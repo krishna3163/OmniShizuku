@@ -1,4 +1,4 @@
-package moe.shizuku.manager
+﻿package moe.shizuku.manager
 
 import android.app.Application
 import android.content.Context
@@ -89,6 +89,7 @@ class ShizukuApplication : Application() {
 
         moe.shizuku.manager.service.WatchdogManager.init(this)
         moe.shizuku.manager.service.WatchdogManager.reconcileService(this)
+        moe.shizuku.manager.notifications.NotificationLifecycleOwner.init(this)
         moe.shizuku.manager.service.SheveryNotificationManager.setup(this)
         moe.shizuku.manager.service.StartupNotificationManager.setup(this)
         moe.shizuku.manager.worker.AdbNetworkObserver.register(this)
@@ -104,6 +105,9 @@ class ShizukuApplication : Application() {
         }
         moe.shizuku.manager.receiver.UserUnlockedStarter.registerIfLocked(this)
         moe.shizuku.manager.receiver.WatchdogAlarmReceiver.schedule(this)
+
+        runCatching { moe.shizuku.manager.legacy.LegacyRishCompatibilityManager.init(this) }
+            .onFailure { Log.w("ShizukuApplication", "Legacy Rish compatibility init failed", it) }
 
         if (moe.shizuku.manager.manage.Hiding.isActive() || moe.shizuku.manager.manage.ForceDark.hasWorkToDo()) {
             kotlin.concurrent.thread(name = "hiding-watch-restart") {
@@ -122,3 +126,5 @@ class ShizukuApplication : Application() {
     }
 
 }
+
+
