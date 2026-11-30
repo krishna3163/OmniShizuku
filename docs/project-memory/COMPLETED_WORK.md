@@ -208,3 +208,6 @@
 
 - Completed Labs TODO 31 and 33: Device Info copy-all now includes every loaded category; Files now has clickable breadcrumbs and a selected-file share action through the existing privileged read-only provider. :manager:compileDebugKotlin passed locally with Temurin JDK 21.
 
+
+- Audited existing Labs 15 Audio Master / 18 Sound Master controls (stream volume, per-app routing, EQ, reversible profiles) and 20 Screen Security settings (supported FLAG_SECURE control); checked these TODO rows. Doze app blocklist remains different from the requested system idle whitelist manager and remains open.
+
