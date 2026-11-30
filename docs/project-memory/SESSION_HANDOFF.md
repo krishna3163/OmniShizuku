@@ -110,3 +110,10 @@ cd /home/krishna/Downloads/tv/OmniShizuku
 - Use `OmniTokens.brandPrimary()` instead of `MaterialTheme.colorScheme.primary` for accent colors
 - Use `OmniTokens.bodyMedium()`, `OmniTokens.displayMedium()`, etc. for typography
 - XML Activities (NetworkFirewallActivity, BugReportDialogActivity) use old View system - leave as-is
+
+## Labs TODO continuation (2026-11-30)
+- Completed TODO rows 10 Power, 11 Display (existing timed live preview and reset), 12 SystemUI Tuner (added Minimal/Show all status-bar presets), and 14 Private DNS (existing Cloudflare/AdGuard/Quad9/custom presets).
+- Fixed CI compile errors in Essentials and AppDetailScreen discovered on the previous run.
+- Local :manager:testDebugUnitTest + :manager:assembleDebug passed using C:\Android\jdk21; GitHub Actions run 46449863997 passed and uploaded APK artifact.
+- Continue with Labs rows 13, 15-23 and utilities rows 25-33. Some requirements target separate fork repositories; keep open until their source checkouts are available.
+
