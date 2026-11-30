@@ -99,7 +99,11 @@ import moe.shizuku.manager.utils.shareAppLog
 import moe.shizuku.manager.utils.shareFile
 
 /** Which lines the list is showing. */
-private enum class LogFilter { ALL, PROBLEMS, CRASHES }
+private enum class LogFilter(val level: Char? = null) {
+    ALL,
+    VERBOSE('V'), DEBUG('D'), INFO('I'), WARN('W'), ERROR('E'),
+    PROBLEMS, CRASHES
+}
 
 /**
  * What this app has done, and what the device is saying.
@@ -196,6 +200,7 @@ private fun AppLogTab(bottomPadding: Dp) {
         val byKind = when (filter) {
             LogFilter.ALL, LogFilter.CRASHES -> entries
             LogFilter.PROBLEMS -> entries.filter { it.level == 'W' || it.level == 'E' }
+            else -> entries.filter { it.level == filter.level }
         }
         val byTag = tag?.let { chosen -> byKind.filter { it.tag == chosen } } ?: byKind
         val trimmed = query.trim()
@@ -253,6 +258,22 @@ private fun AppLogTab(bottomPadding: Dp) {
                     selected = tag == name,
                     fill = false,
                     onClick = { tag = if (tag == name) null else name }
+                )
+            }
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            listOf(LogFilter.VERBOSE, LogFilter.DEBUG, LogFilter.INFO, LogFilter.WARN, LogFilter.ERROR).forEach { level ->
+                AppFilterChip(
+                    label = level.name.first().toString(),
+                    count = entries.count { it.level == level.level },
+                    selected = filter == level,
+                    fill = false,
+                    onClick = { filter = if (filter == level) LogFilter.ALL else level }
                 )
             }
         }
@@ -481,6 +502,15 @@ private fun CaptureTab(bottomPadding: Dp) {
                 fill = false,
                 onClick = { filter = LogFilter.CRASHES }
             )
+            listOf(LogFilter.VERBOSE, LogFilter.DEBUG, LogFilter.INFO, LogFilter.WARN, LogFilter.ERROR).forEach { level ->
+                AppFilterChip(
+                    label = level.name.first().toString(),
+                    count = state.lines.count { it.level == level.level },
+                    selected = filter == level,
+                    fill = false,
+                    onClick = { filter = if (filter == level) LogFilter.ALL else level }
+                )
+            }
             if (lastCrash >= 0) {
                 val jump = rememberCoroutineScope()
                 PillButtonQuiet(onClick = { jump.launch { listState.animateScrollToItem(lastCrash) } }) {
@@ -719,6 +749,7 @@ private fun filterLines(lines: List<Logcat.Line>, query: String, filter: LogFilt
         LogFilter.ALL -> lines
         LogFilter.PROBLEMS -> lines.filter { it.level == 'W' || it.level == 'E' }
         LogFilter.CRASHES -> lines.filter { it.crash }
+        else -> lines.filter { it.level == filter.level }
     }
     val trimmed = query.trim()
     if (trimmed.isBlank()) return byKind
