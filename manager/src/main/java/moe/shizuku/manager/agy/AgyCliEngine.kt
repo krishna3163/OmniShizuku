@@ -479,13 +479,22 @@ object AgyCliEngine {
      * Executes an arbitrary command through OmniShizuku's privileged shell service (UID 2000/0).
      */
     fun executePrivilegedShell(cmd: String): Pair<String, Boolean> {
+        val trimmed = cmd.trim()
+        val effectiveCmd = if (trimmed.startsWith("adb shell ", ignoreCase = true)) {
+            trimmed.substring("adb shell ".length).trim()
+        } else {
+            trimmed
+        }
+        if (effectiveCmd.contains("libshizuku.so") && effectiveCmd.contains("--apk=") && Shizuku.pingBinder()) {
+            return Pair("[OK] OmniShizuku service is already running. The 'adb shell' starter command is only needed from a PC when Shizuku is stopped.", false)
+        }
         if (!Shizuku.pingBinder()) {
             return Pair("[E] Shizuku service is not running. Please start OmniShizuku service first.", true)
         }
         val binder = Shizuku.getBinder() ?: return Pair("[E] Shizuku binder unavailable.", true)
         val service = IShizukuService.Stub.asInterface(binder)
         return try {
-            val remote = service.newProcess(arrayOf("sh", "-c", cmd), null, null)
+            val remote = service.newProcess(arrayOf("sh", "-c", effectiveCmd), null, null)
             val stdoutPfd = remote.inputStream
             val stderrPfd = remote.errorStream
 
