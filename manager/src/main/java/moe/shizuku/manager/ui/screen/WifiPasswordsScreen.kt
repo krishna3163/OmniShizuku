@@ -600,9 +600,9 @@ fun WifiPasswordsScreen(bottomPadding: Dp, onBack: () -> Unit) {
             title = { Text(network.ssid) },
             text = {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    if (qrBitmap != null) {
-                        Image(qrBitmap.asImageBitmap(), contentDescription = "Wi-Fi QR code for ${network.ssid}", modifier = Modifier.size(240.dp))
-                    } else {
+                    qrBitmap?.let { bitmap ->
+                        Image(bitmap.asImageBitmap(), contentDescription = "Wi-Fi QR code for ${network.ssid}", modifier = Modifier.size(240.dp))
+                    } ?: run {
                         Text("Could not create a QR code for this network.")
                     }
                     Text("Anyone who scans this code can join this Wi-Fi network.", style = MaterialTheme.typography.bodySmall)
