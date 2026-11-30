@@ -247,3 +247,11 @@
 |----|----------|------|----------|--------|
 | MANAGE-01 | P1 | Bulk select apps and set a curated app-op mode from Manage, with explicit confirmation and result count | `ManageScreen.kt`, `PackageTools.kt` | [x] |
 | HIDE-01 | P1 | Bulk hide/unhide selected apps with confirmation, while retaining system/user filtering | `LabsToggleScreen.kt`, `Hiding.kt` | [x] |
+
+## Core Labs UI and Bulk Actions
+
+| ID | Priority | Task | Affected | Status |
+|----|----------|------|----------|--------|
+| ESS-HUB-01 | P1 | Show tracked active state and provide quick controls for Force Dark, Auto DND, and freezer scheduling | `EssentialsScreen.kt` | [x] |
+| PERM-GROUP-01 | P1 | Group app permissions and summarize granted counts while retaining direct grant/revoke switches | `PackageTools.kt`, `AppDetailScreen.kt` | [x] |
+| FORCE-DARK-01 | P1 | Confirm and apply Force Dark to or from all currently visible apps | `ForceDarkScreen.kt`, `ForceDark.kt` | [x] |

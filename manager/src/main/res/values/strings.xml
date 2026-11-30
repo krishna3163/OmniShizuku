@@ -1170,6 +1170,14 @@ Wi-Fi is required for the first restart because OmniShizuku must connect to the 
     <string name="force_dark_gate">Force dark mode</string>
     <string name="force_dark_gate_disabled">Force dark mode is off</string>
     <string name="force_dark_count">%1$d forced</string>
+    <string name="force_dark_batch_title">Update visible apps</string>
+    <string name="force_dark_batch_force_visible">Force dark for %1$d visible apps</string>
+    <string name="force_dark_batch_clear_visible">Clear force dark for %1$d visible apps</string>
+    <string name="force_dark_batch_force_message">Force dark for %1$d visible apps? Running apps will be restarted so the setting takes effect.</string>
+    <string name="force_dark_batch_clear_message">Clear force dark for %1$d visible apps? Running apps will be restarted so the setting takes effect.</string>
+    <string name="force_dark_batch_force">Force visible</string>
+    <string name="force_dark_batch_clear">Clear visible</string>
+    <string name="force_dark_batch_applying">Updating visible apps…</string>
     <string name="force_dark_filter_forced">Forced</string>
     <string name="force_dark_filter_not">Not forced</string>
     <string name="force_dark_empty">Nothing is forced dark.</string>
@@ -1955,6 +1963,8 @@ Wi-Fi is required for the first restart because OmniShizuku must connect to the 
     <string name="app_section_info">Info</string>
     <string name="app_permissions_note">Only permissions whose protection includes development, or the dangerous ones, can be changed through adb; the platform refuses the rest however trusted Shizuku is, so those rows keep their switch off.</string>
     <string name="app_permissions_none">This app has no system permissions.</string>
+    <string name="app_permission_group_other">Other permissions</string>
+    <string name="app_permission_group_summary">%1$s · %2$d of %3$d granted</string>
     <string name="app_permission_locked">%1$s, cannot be changed through ADB</string>
     <string name="app_permission_granted">Permission granted</string>
     <string name="app_permission_revoked">Permission revoked</string>

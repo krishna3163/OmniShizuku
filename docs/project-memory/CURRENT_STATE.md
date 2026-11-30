@@ -40,6 +40,7 @@
 - Added the installer multi-file queue (up to 50 APK/APKS/XAPK/APKM selections), sequential install progress, and per-file result details while retaining the single-file package preview.
 - Added bulk app-op selection and confirmation to Manage. Local compile attempts stop before Kotlin compilation because IntelliJ JBR lacks `bin/jlink.exe`, required for Android 37.1; GitHub Actions completed the manager unit tests and debug APK build successfully.
 - Added confirmed multi-select hide/unhide actions to the shared Labs app-toggle list; the existing system/user filters and in-screen package cache remain active.
+- Added Essentials status/quick-toggle affordances, permission group counts, and Force Dark bulk changes. Local JBR is still missing `jlink.exe`; push this commit to let GitHub Actions verify the new Kotlin/UI edits.
 
 ## Remaining Parity Backlog
 - Full list tracked in `docs/project-memory/MASTER_TODO.md` (`FORK-12`..`FORK-14` and `ESS-09`..`ESS-12`, plus CI signing keystore secret `KEYSTORE_BASE64` in GitHub repo settings for cross-build APK signature continuity).
