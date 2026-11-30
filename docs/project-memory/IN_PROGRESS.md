@@ -34,3 +34,6 @@
 
 - Labs TODO progress: rows 1-12 and 14 complete; next audit/implementation is rows 13, 15-23 and utilities. Cross-repository fork lists remain dependent on separate source trees.
 
+
+- Labs rows 1-12, 14, 16-17 complete. Rows 13, 15, 18-23 and utilities 25-33 still need implementation/audit.
+

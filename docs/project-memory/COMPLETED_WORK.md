@@ -199,3 +199,6 @@
 - Local: :manager:testDebugUnitTest and :manager:assembleDebug — PASS with Temurin JDK 21.
 - GitHub Actions: run 46449863997 on c6dfbb — PASS (unit tests, debug APK, uploaded artifact).
 
+
+- Audited and checked Labs TODO 16 Carrier Tether (current state plus apply/restore) and 17 Mixed Audio (searchable per-app playback/focus controls). Audio Master output routing remains open because the current Audio Master screen only lists output devices; routing helper exists in SoundMaster service but has no screen control.
+

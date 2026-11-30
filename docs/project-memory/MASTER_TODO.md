@@ -265,3 +265,7 @@
 
 | LAB-TUNER-01 | P2 | Add status-bar icon quick presets while preserving unknown/vendor blacklist entries | SystemUiTunerScreen.kt, SystemSettingsManager.kt | [x] |
 
+
+| LAB-TETHER-01 | P2 | Show tether bypass state and provide apply/restore controls | TetherScreen.kt, TetherManager.kt | [x] |
+| LAB-MIXED-AUDIO-01 | P2 | Search apps and control per-app playback/focus AppOps | MixedAudioScreen.kt | [x] |
+
