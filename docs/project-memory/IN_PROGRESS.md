@@ -52,3 +52,5 @@
 
 - Labs rows 1-20 (except 21, 23), 22, 25, 27, 30-31, and 33 complete. Remaining Labs items are 21, 23, 26, 28-29, and 32; cross-repository/product scope remains in the TODO.
 
+
+- Labs row 32 (Wi-Fi Passwords) is complete: SSID search, sensitive copy, per-network QR join code, import/export, and network actions are available. QR generation uses ZXing Core 3.5.4 and runs off the UI thread. Latest local verification: `:manager:compileDebugKotlin` passed with Temurin JDK 21. The current Labs rows still needing work are 21 (real app/schedule automation), 23 (Monet/accent presets and preview; the checklist's separate polish entry does not prove this feature), 26 (terminal controls), 28 (intent builder/history), and 29 (stealth quick status). The other open TODO sections are much broader and include many features beyond this Labs batch.
