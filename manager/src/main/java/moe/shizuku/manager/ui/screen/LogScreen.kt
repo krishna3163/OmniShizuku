@@ -826,6 +826,13 @@ private fun LogLine(line: Logcat.Line, query: String) {
 
 /** The message with every occurrence of [query] picked out. */
 private fun AnnotatedString.Builder.appendMarked(message: String, query: String) {
+    // A blank query matches at every index without consuming anything, which is a loop that
+    // never ends. The only caller guards against it, and this is the guard that keeps the
+    // function itself safe.
+    if (query.isEmpty()) {
+        append(message)
+        return
+    }
     var index = 0
     while (true) {
         val at = message.indexOf(query, index, ignoreCase = true)

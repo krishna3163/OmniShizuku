@@ -31,6 +31,13 @@ class ModuleWebViewActivity : AppActivity() {
 
     private val pendingCommands = androidx.compose.runtime.mutableStateListOf<PendingCommand>()
 
+    /**
+     * The page's WebView, so it can be torn down. A WebView holds its activity through its
+     * context and its JavaScript bridge, and one that is only dropped from the view tree at
+     * finish keeps that whole screen - and the module's page with it - in memory.
+     */
+    private var webView: WebView? = null
+
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -87,7 +94,7 @@ class ModuleWebViewActivity : AppActivity() {
                                     addJavascriptInterface(bridge, "OmniShizuku")
                                 }
                                 loadUrl(LocalModuleWebViewClient.moduleUrl())
-                            }
+                            }.also { webView = it }
                         },
                         modifier = androidx.compose.ui.Modifier
                             .padding(padding)
@@ -123,6 +130,17 @@ class ModuleWebViewActivity : AppActivity() {
     }
 
     override fun onDestroy() {
+        webView?.let { view ->
+            (view.parent as? android.view.ViewGroup)?.removeView(view)
+            // The bridges name the activity's inner class; drop them before the view goes.
+            view.removeJavascriptInterface("Shizuku")
+            view.removeJavascriptInterface("Nightzuku")
+            view.removeJavascriptInterface("OmniShizuku")
+            view.stopLoading()
+            view.webViewClient = WebViewClient()
+            view.destroy()
+        }
+        webView = null
         super.onDestroy()
         pendingCommands.forEach { pending ->
             if (pending.continuation.isActive) {
