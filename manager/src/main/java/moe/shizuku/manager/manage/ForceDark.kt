@@ -70,6 +70,14 @@ object ForceDark {
         prefs().edit().putStringSet(PREF_APPS, apps).apply()
     }
 
+    /** Changes a visible batch of per-app rules with one preference write. */
+    fun setForced(packageNames: Collection<String>, forced: Boolean) {
+        val apps = apps().toMutableSet()
+        if (forced) apps.addAll(packageNames.filter(String::isNotBlank))
+        else apps.removeAll(packageNames.toSet())
+        prefs().edit().putStringSet(PREF_APPS, apps).apply()
+    }
+
     /** Whether the feature is on and names an app - the only state a watch has anything to do in. */
     fun hasWorkToDo(): Boolean = isEnabled() && apps().isNotEmpty()
 

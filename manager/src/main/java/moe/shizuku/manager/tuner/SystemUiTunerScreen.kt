@@ -123,6 +123,31 @@ fun SystemUiTunerScreen(
                             )
                         }
 
+                        item {
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                OutlinedButton(
+                                    onClick = {
+                                        scope.launch {
+                                            SystemSettingsManager.applyStatusBarPreset(
+                                                setOf("alarm_clock", "headset", "nfc", "hotspot", "cast", "vpn", "location")
+                                            )
+                                            blacklistedIcons = SystemSettingsManager.getBlacklistedIcons()
+                                        }
+                                    },
+                                    modifier = Modifier.weight(1f)
+                                ) { Text("Minimal") }
+                                OutlinedButton(
+                                    onClick = {
+                                        scope.launch {
+                                            SystemSettingsManager.applyStatusBarPreset(emptySet())
+                                            blacklistedIcons = SystemSettingsManager.getBlacklistedIcons()
+                                        }
+                                    },
+                                    modifier = Modifier.weight(1f)
+                                ) { Text("Show all") }
+                            }
+                        }
+
                         items(SystemSettingsManager.STATUS_BAR_ICONS, key = { it.slot }) { icon ->
                             val isVisible = !blacklistedIcons.contains(icon.slot)
                             Card(

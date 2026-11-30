@@ -55,6 +55,7 @@ fun DozeScreen(
     var showPersistentNotif by remember { mutableStateOf(EnforceDozeManager.isShowPersistentNotif(context)) }
 
     var showBlocklistDialog by remember { mutableStateOf(false) }
+    var showWhitelistDialog by remember { mutableStateOf(false) }
     var showTunablesDialog by remember { mutableStateOf(false) }
 
     fun refreshStates() {
@@ -424,9 +425,25 @@ fun DozeScreen(
                 }
             }
 
+            OutlinedButton(
+                onClick = { showWhitelistDialog = true },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Icon(Icons.Outlined.BatteryChargingFull, contentDescription = null)
+                Spacer(modifier = Modifier.width(6.dp))
+                Text("System Idle Whitelist")
+            }
+
             if (showBlocklistDialog) {
                 DozeBlocklistDialog(
                     onDismiss = { showBlocklistDialog = false },
+                    context = context
+                )
+            }
+
+            if (showWhitelistDialog) {
+                DozeWhitelistDialog(
+                    onDismiss = { showWhitelistDialog = false },
                     context = context
                 )
             }

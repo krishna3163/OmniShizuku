@@ -60,4 +60,9 @@ object OptimizerManager {
         val res = runShellCommand("sync")
         res != null
     }
+
+    suspend fun compilePackage(packageName: String): String? = withContext(Dispatchers.IO) {
+        if (!packageName.matches(Regex("[A-Za-z0-9_]+(?:\\.[A-Za-z0-9_]+)+"))) return@withContext null
+        runShellCommand("cmd package compile -m speed-profile -f $packageName")
+    }
 }

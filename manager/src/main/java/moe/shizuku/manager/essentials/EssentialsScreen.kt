@@ -19,12 +19,23 @@ import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import moe.shizuku.manager.R
+import moe.shizuku.manager.manage.ActiveFeaturesRegistry
+import moe.shizuku.manager.manage.ForceDark
+import moe.shizuku.manager.dnd.AutoDndManager
+import moe.shizuku.manager.freeze.FreezerManager
+import moe.shizuku.manager.service.HidingWatchService
+import moe.shizuku.manager.ui.component.ExpressiveSwitch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -54,6 +65,22 @@ fun EssentialsScreen(
     val context = LocalContext.current
     var searchQuery by remember { mutableStateOf("") }
     val expandedStates = remember { mutableStateMapOf<String, Boolean>() }
+    var activeDetails by remember { mutableStateOf<Set<Detail>>(emptySet()) }
+    var quickToggleStates by remember { mutableStateOf<Map<Detail, Boolean>>(emptyMap()) }
+    val scope = rememberCoroutineScope()
+
+    LaunchedEffect(context) {
+        activeDetails = runCatching {
+            withContext(Dispatchers.IO) {
+                ActiveFeaturesRegistry.getActiveDetails(context)
+            }
+        }.getOrDefault(emptySet())
+        quickToggleStates = mapOf(
+            Detail.FORCE_DARK to ForceDark.isEnabled(),
+            Detail.AUTODND to AutoDndManager.isEnabled(context),
+            Detail.FREEZER to FreezerManager.isAutoFreezeEnabled(context)
+        )
+    }
 
     val hiddenDetails = remember {
         emptySet<Detail>()
@@ -462,15 +489,49 @@ fun EssentialsScreen(
                                                         lineHeight = 15.sp,
                                                         maxLines = 2
                                                     )
+                                                    if (item.detail in activeDetails) {
+                                                        Text(
+                                                            text = stringResource(R.string.essentials_status_active),
+                                                            style = MaterialTheme.typography.labelSmall,
+                                                            color = MaterialTheme.colorScheme.primary,
+                                                            modifier = Modifier.padding(top = 3.dp)
+                                                        )
+                                                    }
                                                 }
                                             }
 
-                                            Icon(
-                                                Icons.AutoMirrored.Outlined.KeyboardArrowRight,
-                                                contentDescription = "Open",
-                                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                modifier = Modifier.size(20.dp)
-                                            )
+                                            if (item.detail in quickToggleStates) {
+                                                ExpressiveSwitch(
+                                                    checked = quickToggleStates[item.detail] == true,
+                                                    onCheckedChange = { enabled ->
+                                                        quickToggleStates = quickToggleStates + (item.detail to enabled)
+                                                        scope.launch {
+                                                            withContext(Dispatchers.IO) {
+                                                                when (item.detail) {
+                                                                    Detail.FORCE_DARK -> {
+                                                                        ForceDark.setEnabled(enabled)
+                                                                        if (!enabled) ForceDark.restoreAlways()
+                                                                        HidingWatchService.refresh(context)
+                                                                    }
+                                                                    Detail.AUTODND -> AutoDndManager.setEnabled(context, enabled)
+                                                                    Detail.FREEZER -> FreezerManager.setAutoFreezeEnabled(context, enabled)
+                                                                    else -> Unit
+                                                                }
+                                                            }
+                                                            activeDetails = runCatching {
+                                                                ActiveFeaturesRegistry.getActiveDetails(context)
+                                                            }.getOrDefault(activeDetails)
+                                                        }
+                                                    }
+                                                )
+                                            } else {
+                                                Icon(
+                                                    Icons.AutoMirrored.Outlined.KeyboardArrowRight,
+                                                    contentDescription = "Open",
+                                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                    modifier = Modifier.size(20.dp)
+                                                )
+                                            }
                                         }
                                     }
                                 }

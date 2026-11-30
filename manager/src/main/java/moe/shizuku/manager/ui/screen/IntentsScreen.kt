@@ -8,20 +8,29 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Button
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -39,6 +48,7 @@ import moe.shizuku.manager.ui.component.SegmentedColumn
 import moe.shizuku.manager.ui.component.SegmentedListItem
 import moe.shizuku.manager.ui.theme.OmniTokens
 import rikka.core.util.ClipboardUtils
+import org.json.JSONArray
 
 /**
  * The package as it is now, not as it was built.
@@ -55,6 +65,19 @@ fun IntentsScreen(onBack: () -> Unit) {
     val context = LocalContext.current
     var token by remember { mutableStateOf(ShizukuSettings.getAuthToken()) }
     var requireToken by remember { mutableStateOf(ShizukuSettings.getRequireIntentToken()) }
+    var builderAction by rememberSaveable { mutableStateOf("START") }
+    var extraKey by rememberSaveable { mutableStateOf("") }
+    var extraValue by rememberSaveable { mutableStateOf("") }
+    var builderExtras by remember { mutableStateOf(emptyList<Pair<String, String>>()) }
+    val historyPrefs = remember(context) {
+        context.getSharedPreferences("intent_builder", android.content.Context.MODE_PRIVATE)
+    }
+    var intentHistory by remember {
+        mutableStateOf(runCatching {
+            val saved = JSONArray(historyPrefs.getString("history", "[]") ?: "[]")
+            List(saved.length()) { saved.getString(it) }
+        }.getOrDefault(emptyList()))
+    }
 
     fun copy(label: String, text: String) {
         if (ClipboardUtils.put(context, text)) {
@@ -89,6 +112,81 @@ fun IntentsScreen(onBack: () -> Unit) {
                     text = stringResource(R.string.intents_description),
                     style = MaterialTheme.typography.bodyMedium
                 )
+            }
+
+            item {
+                SegmentedColumn(modifier = Modifier.fillMaxWidth()) {
+                    item {
+                        SegmentedListItem(
+                            headlineContent = { Text("Intent builder") },
+                            supportingContent = {
+                                Column(verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
+                                    Text("Choose a supported action, add optional string extras, then copy its shell command.")
+                                    Row(
+                                        modifier = Modifier.horizontalScroll(rememberScrollState()),
+                                        horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        actions.forEach { (label, action) ->
+                                            FilterChip(
+                                                selected = builderAction == action,
+                                                onClick = { builderAction = action },
+                                                label = { Text(stringResource(label)) }
+                                            )
+                                        }
+                                    }
+                                    OutlinedTextField(
+                                        value = extraKey,
+                                        onValueChange = { extraKey = it },
+                                        label = { Text("Extra name") },
+                                        singleLine = true,
+                                        modifier = Modifier.fillMaxWidth()
+                                    )
+                                    OutlinedTextField(
+                                        value = extraValue,
+                                        onValueChange = { extraValue = it },
+                                        label = { Text("String value") },
+                                        singleLine = true,
+                                        modifier = Modifier.fillMaxWidth()
+                                    )
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Button(
+                                            enabled = extraKey.isNotBlank(),
+                                            onClick = {
+                                                val key = extraKey.trim()
+                                                builderExtras = builderExtras.filterNot { it.first == key } + (key to extraValue)
+                                                extraKey = ""
+                                                extraValue = ""
+                                            }
+                                        ) { Text("Add extra") }
+                                        Spacer(Modifier.width(8.dp))
+                                        Text(builderExtras.joinToString { "${it.first}=${it.second}" })
+                                    }
+                                    val auth = if (requireToken && builderAction in listOf("START", "STOP")) token else null
+                                    val command = buildBroadcast(builderAction, auth, builderExtras)
+                                    Text(command, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall)
+                                    PillButtonQuiet(onClick = {
+                                        copy("Copied", command)
+                                        intentHistory = (listOf(command) + intentHistory).distinct().take(10)
+                                        historyPrefs.edit().putString("history", JSONArray(intentHistory).toString()).apply()
+                                    }) { Text("Copy command") }
+                                    if (intentHistory.isNotEmpty()) {
+                                        Text("Recent commands", style = MaterialTheme.typography.titleSmall)
+                                        intentHistory.forEach { saved ->
+                                            SegmentedListItem(
+                                                headlineContent = { Text(saved, fontFamily = FontFamily.Monospace, maxLines = 2) },
+                                                onClick = { copy("Copied", saved) }
+                                            )
+                                        }
+                                        PillButtonQuiet(onClick = {
+                                            intentHistory = emptyList()
+                                            historyPrefs.edit().remove("history").apply()
+                                        }) { Text("Clear history") }
+                                    }
+                                }
+                            }
+                        )
+                    }
+                }
             }
 
             item {
@@ -290,3 +388,19 @@ private fun broadcast(action: String, token: String?): String = buildString {
         append(" --es auth ").append(token)
     }
 }
+
+private fun buildBroadcast(
+    action: String,
+    token: String?,
+    extras: List<Pair<String, String>>
+): String = buildString {
+    append("adb shell am broadcast -a ")
+        .append(shellQuote("$PACKAGE.$action"))
+        .append(" -p ").append(shellQuote(PACKAGE))
+    if (token != null) append(" --es auth ").append(shellQuote(token))
+    extras.forEach { (key, value) ->
+        append(" --es ").append(shellQuote(key)).append(' ').append(shellQuote(value))
+    }
+}
+
+private fun shellQuote(value: String): String = "'${value.replace("'", "'\\''")}'"
