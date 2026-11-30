@@ -286,3 +286,7 @@
 | LAB-DOZE-WHITELIST-01 | P1 | Search installed user apps, add/remove from the system device-idle whitelist, and verify reported state; preserve existing Doze blocklist selections | DozeScreen.kt, DozeDialogs.kt, EnforceDozeManager.kt | [x] |
 | LAB-PIP-01 | P2 | Search user apps and control the PICTURE_IN_PICTURE app-op per package | UniversalPiPScreen.kt, UniversalPipManager.kt | [x] |
 
+
+| LAB-OPTIMIZER-01 | P1 | Compile an installed package with confirmation/progress/results; retain cache trim and report accurate sync-buffer behavior | OptimizerScreen.kt, OptimizerManager.kt | [x] |
+| LAB-LOCAL-SHELL-01 | P2 | Show local sandbox fallback status when Shizuku is unavailable and cap output at 800 lines | LocalShellScreen.kt | [x] |
+
