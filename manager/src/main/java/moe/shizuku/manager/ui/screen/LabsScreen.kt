@@ -481,81 +481,104 @@ fun LabsScreen(
             }
         )
 
-        Card(
-            onClick = { openDefaultAppsSettings(context) },
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 6.dp),
-            colors = CardDefaults.cardColors(
-                containerColor = if (isDefaultInstaller) {
-                    MaterialTheme.colorScheme.primaryContainer
-                } else {
-                    MaterialTheme.colorScheme.errorContainer
-                }
-            ),
-            shape = RoundedCornerShape(24.dp)
-        ) {
-            Row(
+        var hideDefaultInstallerBanner by remember {
+            mutableStateOf(prefs.getBoolean("labs_hide_default_installer_banner", false))
+        }
+
+        androidx.compose.animation.AnimatedVisibility(visible = !hideDefaultInstallerBanner) {
+            Card(
+                onClick = { openDefaultAppsSettings(context) },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(18.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Surface(
-                    shape = CircleShape,
-                    color = if (isDefaultInstaller) {
-                        MaterialTheme.colorScheme.primary
+                    .padding(horizontal = 16.dp, vertical = 6.dp),
+                colors = CardDefaults.cardColors(
+                    containerColor = if (isDefaultInstaller) {
+                        MaterialTheme.colorScheme.primaryContainer
                     } else {
-                        MaterialTheme.colorScheme.error
-                    },
-                    modifier = Modifier.size(44.dp)
+                        MaterialTheme.colorScheme.secondaryContainer
+                    }
+                ),
+                shape = RoundedCornerShape(24.dp)
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 18.dp, top = 16.dp, bottom = 16.dp, end = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
-                        Icon(
-                            imageVector = if (isDefaultInstaller) {
-                                Icons.Outlined.CheckCircle
+                    Surface(
+                        shape = CircleShape,
+                        color = if (isDefaultInstaller) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.secondary
+                        },
+                        modifier = Modifier.size(44.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
+                            Icon(
+                                imageVector = if (isDefaultInstaller) {
+                                    Icons.Outlined.CheckCircle
+                                } else {
+                                    Icons.Outlined.InstallMobile
+                                },
+                                contentDescription = null,
+                                tint = if (isDefaultInstaller) {
+                                    MaterialTheme.colorScheme.onPrimary
+                                } else {
+                                    MaterialTheme.colorScheme.onSecondary
+                                }
+                            )
+                        }
+                    }
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(horizontal = 14.dp)
+                    ) {
+                        Text(
+                            text = if (isDefaultInstaller) {
+                                "OmniShizuku is the default installer"
                             } else {
-                                Icons.Outlined.Warning
+                                "Set OmniShizuku as default installer"
                             },
-                            contentDescription = null,
-                            tint = if (isDefaultInstaller) {
-                                MaterialTheme.colorScheme.onPrimary
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = if (isDefaultInstaller) {
+                                MaterialTheme.colorScheme.onPrimaryContainer
                             } else {
-                                MaterialTheme.colorScheme.onError
+                                MaterialTheme.colorScheme.onSecondaryContainer
                             }
+                        )
+                        Text(
+                            text = if (isDefaultInstaller) {
+                                "APK and split-package installs are routed through OmniShizuku"
+                            } else {
+                                "Open Android settings to approve OmniShizuku"
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(top = 3.dp)
+                        )
+                    }
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    IconButton(
+                        onClick = {
+                            hideDefaultInstallerBanner = true
+                            prefs.edit().putBoolean("labs_hide_default_installer_banner", true).apply()
+                        }
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Clear,
+                            contentDescription = "Dismiss",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                 }
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .padding(horizontal = 14.dp)
-                ) {
-                    Text(
-                        text = if (isDefaultInstaller) {
-                            "OmniShizuku is the default installer"
-                        } else {
-                            "Set OmniShizuku as default installer"
-                        },
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                    Text(
-                        text = if (isDefaultInstaller) {
-                            "APK and split-package installs are routed through OmniShizuku"
-                        } else {
-                            "Open Android settings to approve OmniShizuku"
-                        },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(top = 3.dp)
-                    )
-                }
-                Icon(
-                    imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant
-                )
             }
         }
 
