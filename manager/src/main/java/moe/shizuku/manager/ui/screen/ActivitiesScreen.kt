@@ -389,15 +389,31 @@ fun ActivitiesScreen(bottomPadding: Dp, onBack: () -> Unit) {
             )
         )
 
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 4.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            FilterChip(selected = exportedFilter == 0, onClick = { exportedFilter = 0 }, label = { Text("All") })
-            FilterChip(selected = exportedFilter == 1, onClick = { exportedFilter = 1 }, label = { Text("Exported") })
-            FilterChip(selected = exportedFilter == 2, onClick = { exportedFilter = 2 }, label = { Text("Not exported") })
+        // The filter only has a meaning for the activity list; on the app picker it would offer
+        // to hide apps by a property they are not being chosen for.
+        if (packageName != null) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                FilterChip(
+                    selected = exportedFilter == 0,
+                    onClick = { exportedFilter = 0 },
+                    label = { Text(stringResource(R.string.activities_filter_all)) }
+                )
+                FilterChip(
+                    selected = exportedFilter == 1,
+                    onClick = { exportedFilter = 1 },
+                    label = { Text(stringResource(R.string.activities_filter_exported)) }
+                )
+                FilterChip(
+                    selected = exportedFilter == 2,
+                    onClick = { exportedFilter = 2 },
+                    label = { Text(stringResource(R.string.activities_filter_not_exported)) }
+                )
+            }
         }
 
         Box(modifier = Modifier.fillMaxSize()) {

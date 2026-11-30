@@ -1,0 +1,56 @@
+name: Verify Android Changes
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+    branches: ["main", "dev", "nightly", "release/*"]
+  workflow_dispatch:
+
+concurrency:
+  group: verify-android-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          submodules: recursive
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
+        with:
+          java-version: "21"
+          distribution: temurin
+          cache: gradle
+
+      - name: Install Android SDK components
+        run: |
+          set -euo pipefail
+          SDKMANAGER="$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
+          set +o pipefail
+          yes 2>/dev/null | "$SDKMANAGER" --licenses >/dev/null 2>&1
+          set -o pipefail
+          "$SDKMANAGER" --channel=3 \
+            "platforms;android-37.1" \
+            "build-tools;37.0.0" \
+            "ndk;29.0.14206865"
+
+      - name: Run manager unit tests and build debug APK
+        run: |
+          chmod +x ./gradlew
+          ./gradlew :manager:testDebugUnitTest :manager:assembleDebug --stacktrace --no-daemon
+
+      - name: Upload debug APK
+        if: success()
+        uses: actions/upload-artifact@4cec3d8aa04e39d1a68397de0c4cd6fb9dce8ec1 # v4.6.1
+        with:
+          name: omnishizuku-debug-apk-${{ github.run_number }}
+          path: manager/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
