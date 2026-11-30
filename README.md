@@ -467,7 +467,18 @@ limitations under the License.
 
 ---
 
-## 📺 Video Tutorial / वीडियो ट्यूटोरियल
+## 📺 Video Tutorial
 
-- **English:** Watch this video tutorial to understand how to set up and use the app: [Watch on YouTube](https://www.youtube.com/watch?app=desktop&v=952NPUiB8SI). Special thanks to the creator for making this helpful guide!
-- **हिन्दी (Hindi):** ऐप को सेटअप और उपयोग करने का तरीका समझने के लिए यह वीडियो ट्यूटोरियल देखें: [YouTube पर देखें](https://www.youtube.com/watch?app=desktop&v=952NPUiB8SI)। इस उपयोगी गाइड को बनाने के लिए क्रिएटर का विशेष धन्यवाद!
+New to OmniShizuku? Watch this tutorial to learn how to use the app and explore its features.
+
+<p align="center">
+  <a href="https://www.youtube.com/watch?v=952NPUiB8SI">
+    <img src="https://img.youtube.com/vi/952NPUiB8SI/maxresdefault.jpg" alt="OmniShizuku Video Tutorial" width="700">
+  </a>
+</p>
+
+<p align="center">
+  🎬 <a href="https://www.youtube.com/watch?v=952NPUiB8SI"><strong>Watch Tutorial on YouTube</strong></a>
+</p>
+
+Special thanks to **Tech Karan** for creating and sharing this helpful tutorial with the OmniShizuku community. ❤️
