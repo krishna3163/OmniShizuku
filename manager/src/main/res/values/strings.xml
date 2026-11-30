@@ -1200,6 +1200,9 @@ Wi-Fi is required for the first restart because OmniShizuku must connect to the 
     <string name="power_bootloader">Reboot to bootloader</string>
     <string name="power_bootloader_summary">Restart into fastboot mode to connect to a computer.</string>
     <string name="power_bootloader_confirm">The phone will restart into the bootloader and stay there until you restart it, usually from a computer.</string>
+    <string name="power_safe_mode">Reboot to safe mode</string>
+    <string name="power_safe_mode_summary">Restart Android with third-party apps disabled.</string>
+    <string name="power_safe_mode_confirm">The phone will restart in safe mode. Third-party apps will be temporarily disabled.</string>
     <string name="power_off">Power off</string>
     <string name="power_off_summary">Turn off the phone.</string>
     <string name="power_off_confirm">The phone will turn off now. Unsaved work will be lost.</string>

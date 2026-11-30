@@ -206,6 +206,7 @@ fun AppDetailScreen(
 
         // Non-null from here on: everything below reads it directly.
         val app = loaded
+        val otherPermissionGroup = stringResource(R.string.app_permission_group_other)
 
         Box(modifier = Modifier.fillMaxSize()) {
             val listState = rememberLazyListState()
@@ -259,7 +260,6 @@ fun AppDetailScreen(
 
                 val privileged = app.permissions.filter { it.kind == PermissionKind.PRIVILEGED }
                 val runtime = app.permissions.filter { it.kind == PermissionKind.RUNTIME }
-                val otherPermissionGroup = stringResource(R.string.app_permission_group_other)
                 val privilegedGroups = privileged
                     .groupBy { it.groupLabel ?: otherPermissionGroup }
                     .toSortedMap()
