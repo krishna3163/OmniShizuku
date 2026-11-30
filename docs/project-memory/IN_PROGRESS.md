@@ -40,3 +40,6 @@
 
 - Labs rows 1-12, 14, 16-17, 25, and 30 complete. Outstanding core Labs rows: 13, 15, 18-23, 26-29, 31-33.
 
+
+- Labs rows 1-12, 14, 16-17, 25, 30-31, and 33 complete. Outstanding core Labs rows: 13, 15, 18-23, 26-29, and 32.
+

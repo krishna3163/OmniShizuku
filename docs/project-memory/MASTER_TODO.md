@@ -273,3 +273,7 @@
 | LAB-SHELL-01 | P2 | Persist command history, save command bookmarks, search output, and copy/export command output | ShellScreen.kt | [x] |
 | LAB-LOG-01 | P2 | Add V/D/I/W/E filters alongside search, export, and live tail-follow | LogScreen.kt | [x] |
 
+
+| LAB-DEVICE-INFO-01 | P2 | Copy an all-sections device report including battery, hardware, memory/storage, thermal, CPU, usage, and Shizuku data | DeviceInfoScreen.kt | [x] |
+| LAB-FILES-01 | P2 | Add clickable path breadcrumbs and share a selected privileged file via a read-only URI grant; retain size/date and file actions | FilesScreen.kt, PrivilegedFileProvider.kt | [x] |
+
