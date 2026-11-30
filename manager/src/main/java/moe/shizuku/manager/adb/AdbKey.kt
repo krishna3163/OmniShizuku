@@ -95,7 +95,10 @@ class AdbKey(private val adbKeyStore: AdbKeyStore, name: String) {
         this.certificate = CertificateFactory.getInstance("X.509")
                 .generateCertificate(ByteArrayInputStream(x509Certificate.encoded)) as X509Certificate
 
-        Log.d(TAG, privateKey.toString())
+        // Never the key itself: RSAPrivateKey.toString() prints the modulus and the private
+        // exponent, and logcat is readable by every process that holds READ_LOGS and by anyone
+        // who pulls a bug report - the ADB key is the phone's trust anchor for every shell.
+        Log.d(TAG, "ADB key ready")
     }
 
     val adbPublicKey: ByteArray by unsafeLazy {
