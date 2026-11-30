@@ -32,4 +32,7 @@
     <string name="essentials_pocket_mode_title">Pocket Mode</string>
     <string name="essentials_shut_up_title">Shut Up</string>
     <string name="essentials_watermark_title">Watermark</string>
+    <string name="activities_filter_all">All</string>
+    <string name="activities_filter_exported">Exported</string>
+    <string name="activities_filter_not_exported">Not exported</string>
 </resources>

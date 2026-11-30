@@ -37,6 +37,7 @@ import androidx.compose.material.icons.outlined.Usb
 import androidx.compose.material.icons.outlined.VpnKey
 import androidx.compose.material.icons.outlined.WifiOff
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -47,6 +48,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -250,6 +252,10 @@ fun LabsToggleScreen(
         }
         ?: stringResource(R.string.hiding_vpn_client_none)
     var pickingVpn by remember { mutableStateOf(false) }
+    var selectionMode by remember { mutableStateOf(false) }
+    val selectedPackages = remember { androidx.compose.runtime.mutableStateListOf<String>() }
+    var pendingBatchState by remember { mutableStateOf<Boolean?>(null) }
+    var batchRunning by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
 
     /** What putting one app on or off this list writes, whichever kind of list it is. */
@@ -329,6 +335,39 @@ fun LabsToggleScreen(
                 withContext(Dispatchers.IO) { HidingWatchService.refresh(context) }
             }
             blocked = withContext(Dispatchers.IO) { readBlocked(feature, context) }
+        }
+    }
+
+    fun applyBatch(shouldBlock: Boolean) {
+        val targets = selectedPackages.toList()
+        if (targets.isEmpty() || batchRunning) return
+        batchRunning = true
+        scope.launch {
+            targets.forEach { packageName ->
+                withContext(Dispatchers.IO) {
+                    when {
+                        feature.signal != null -> writeBlocked(packageName, shouldBlock)
+                        !BlockedGates.isEnabled(feature.name) -> {
+                            val kept = BlockedGates.kept(feature.name)
+                            BlockedGates.setKept(
+                                feature.name,
+                                if (shouldBlock) kept + packageName else kept - packageName
+                            )
+                            true
+                        }
+                        else -> writeBlocked(packageName, shouldBlock)
+                    }
+                }
+            }
+            blocked = withContext(Dispatchers.IO) { readBlocked(feature, context) }
+            if (feature.signal != null) {
+                withContext(Dispatchers.IO) { HidingWatchService.refresh(context) }
+            }
+            selectedPackages.clear()
+            selectionMode = false
+            pendingBatchState = null
+            batchRunning = false
+            version++
         }
     }
 
@@ -521,6 +560,13 @@ fun LabsToggleScreen(
                 }
             },
             actions = {
+                TextButton(
+                    onClick = {
+                        selectionMode = !selectionMode
+                        selectedPackages.clear()
+                    },
+                    enabled = !batchRunning
+                ) { Text(if (selectionMode) "Cancel" else "Select") }
                 // In the header, where the whole screen is about it and one look at the title says
                 // which mode is being switched: on a card of its own it took the top of the list
                 // and said nothing the switch does not say itself.
@@ -690,6 +736,41 @@ fun LabsToggleScreen(
             )
         )
 
+        if (selectionMode) {
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("${selectedPackages.size} selected", style = MaterialTheme.typography.labelLarge)
+                    TextButton(
+                        onClick = {
+                            val visible = shown.map { it.packageName }
+                            if (visible.all { it in selectedPackages }) selectedPackages.removeAll(visible.toSet())
+                            else selectedPackages.addAll(visible.filterNot { it in selectedPackages })
+                        },
+                        enabled = shown.isNotEmpty() && !batchRunning
+                    ) { Text("Select visible") }
+                }
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    TextButton(
+                        modifier = Modifier.weight(1f),
+                        onClick = { pendingBatchState = true },
+                        enabled = selectedPackages.isNotEmpty() && !batchRunning
+                    ) { Text("Hide selected") }
+                    TextButton(
+                        modifier = Modifier.weight(1f),
+                        onClick = { pendingBatchState = false },
+                        enabled = selectedPackages.isNotEmpty() && !batchRunning
+                    ) { Text("Unhide selected") }
+                }
+            }
+        }
+
         Box(modifier = Modifier.fillMaxSize().alpha(contentAlpha)) {
             val listState = rememberSaveable(saver = LazyListState.Saver) { LazyListState() }
             LazyColumn(
@@ -728,7 +809,22 @@ fun LabsToggleScreen(
                     val isBlocked = pi.packageName in blocked
                     SegmentedCard {
                         ListItem(
-                            leadingContent = { AppIcon(pi) },
+                            leadingContent = {
+                                if (selectionMode) {
+                                    Checkbox(
+                                        checked = pi.packageName in selectedPackages,
+                                        onCheckedChange = {
+                                            if (it) selectedPackages.add(pi.packageName)
+                                            else selectedPackages.remove(pi.packageName)
+                                        },
+                                        enabled = !batchRunning
+                                    )
+                                } else AppIcon(pi)
+                            },
+                            modifier = if (selectionMode) Modifier.clickable(enabled = !batchRunning) {
+                                if (pi.packageName in selectedPackages) selectedPackages.remove(pi.packageName)
+                                else selectedPackages.add(pi.packageName)
+                            } else Modifier,
                             headlineContent = { Text(appLabel(pm, pi)) },
                             supportingContent = {
                                 AppRowLine(pi.packageName) {
@@ -770,7 +866,7 @@ fun LabsToggleScreen(
                                         // The gate off means the list is not being applied, and a
                                         // switch that changes nothing is a switch to stop offering:
                                         // it is dimmed with the rest of the list.
-                                        enabled = (!feature.needsShell || running) &&
+                                        enabled = !selectionMode && (!feature.needsShell || running) &&
                                             !carriesSession && gateOn,
                                         onCheckedChange = { checked ->
                                             blocked = if (checked) blocked + pi.packageName
@@ -830,6 +926,27 @@ fun LabsToggleScreen(
                 listState = listState,
                 bottomPadding = bottomPadding,
                 modifier = Modifier.align(Alignment.BottomEnd)
+            )
+        }
+
+        pendingBatchState?.let { shouldBlock ->
+            AlertDialog(
+                onDismissRequest = { if (!batchRunning) pendingBatchState = null },
+                title = { Text(if (shouldBlock) "Hide selected apps?" else "Unhide selected apps?") },
+                text = {
+                    Text("${if (shouldBlock) "Add" else "Remove"} ${selectedPackages.size} apps ${if (shouldBlock) "to" else "from"} this list. System apps are included if selected.")
+                },
+                confirmButton = {
+                    TextButton(
+                        onClick = { applyBatch(shouldBlock) },
+                        enabled = !batchRunning && (!feature.needsShell || running) && !carriesSession
+                    ) { Text(if (batchRunning) "Applying..." else if (shouldBlock) "Hide" else "Unhide") }
+                },
+                dismissButton = {
+                    TextButton(onClick = { pendingBatchState = null }, enabled = !batchRunning) {
+                        Text(stringResource(android.R.string.cancel))
+                    }
+                }
             )
         }
     }

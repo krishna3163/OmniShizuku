@@ -11,6 +11,7 @@ package moe.shizuku.manager.module
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.content.ContextWrapper
 import android.graphics.BitmapFactory
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -107,6 +108,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.fragment.app.FragmentActivity
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import kotlinx.coroutines.launch
@@ -120,6 +122,8 @@ import moe.shizuku.manager.ui.compose.ShizukuLazyScaffold
 import moe.shizuku.manager.ui.theme.LocalAmoledTheme
 import moe.shizuku.manager.ui.theme.OmniTokens
 import moe.shizuku.manager.utils.AiExplainUtil
+import moe.shizuku.manager.security.AuthManager
+import moe.shizuku.manager.security.SecuritySettings
 
 private val MODULE_MIME_TYPES = arrayOf(
     "application/zip",
@@ -138,6 +142,20 @@ fun ModulesScreen(
     val context = LocalContext.current
     val view = LocalView.current
     val scope = rememberCoroutineScope()
+
+    fun authorizeModuleAction(action: () -> Unit) {
+        val protectedAction = SecuritySettings.ProtectedAction.MODULE_MANAGEMENT
+        if (!SecuritySettings.isActionProtected(protectedAction)) {
+            action()
+            return
+        }
+        val activity = context.findFragmentActivity()
+        if (activity == null) {
+            Toast.makeText(context, "Authentication is unavailable; action was not run", Toast.LENGTH_LONG).show()
+            return
+        }
+        AuthManager.executeWithAuth(activity, protectedAction, action)
+    }
     var showCatalog by remember { mutableStateOf(false) }
     var modules by modulesState
     var checkingUpdates by remember { mutableStateOf(false) }
@@ -205,7 +223,7 @@ fun ModulesScreen(
         }
     }
 
-    fun updateModule(module: AdbModule) {
+    fun performModuleUpdate(module: AdbModule) {
         val info = module.updateInfo ?: return
         liveLogHidden = false
         aiExplanation = null
@@ -265,7 +283,11 @@ fun ModulesScreen(
         }
     }
 
-    fun runModuleAction(module: AdbModule) {
+    fun updateModule(module: AdbModule) {
+        authorizeModuleAction { performModuleUpdate(module) }
+    }
+
+    fun performModuleAction(module: AdbModule) {
         liveLogHidden = false
         aiExplanation = null
         aiLoading = false
@@ -278,7 +300,11 @@ fun ModulesScreen(
         }
     }
 
-    fun runModuleService(module: AdbModule) {
+    fun runModuleAction(module: AdbModule) {
+        authorizeModuleAction { performModuleAction(module) }
+    }
+
+    fun performModuleService(module: AdbModule) {
         liveLogHidden = false
         aiExplanation = null
         aiLoading = false
@@ -291,31 +317,37 @@ fun ModulesScreen(
         }
     }
 
+    fun runModuleService(module: AdbModule) {
+        authorizeModuleAction { performModuleService(module) }
+    }
+
     val zipLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument()
     ) { uri ->
         uri ?: return@rememberLauncherForActivityResult
-        liveLogHidden = false
-        aiExplanation = null
-        aiLoading = false
-        AdbModuleManager.launchInstallFromUri(
-            context = context,
-            uri = uri,
-            displayName = uri.lastPathSegment?.substringAfterLast('/') ?: "ZIP Module"
-        ) { result ->
-            result.onSuccess { module ->
-                Toast.makeText(
-                    context,
-                    context.getString(R.string.modules_install_success, module.name),
-                    Toast.LENGTH_SHORT
-                ).show()
-                reload()
-            }.onFailure {
-                Toast.makeText(
-                    context,
-                    context.getString(R.string.modules_install_failed, it.message ?: it.javaClass.simpleName),
-                    Toast.LENGTH_LONG
-                ).show()
+        authorizeModuleAction {
+            liveLogHidden = false
+            aiExplanation = null
+            aiLoading = false
+            AdbModuleManager.launchInstallFromUri(
+                context = context,
+                uri = uri,
+                displayName = uri.lastPathSegment?.substringAfterLast('/') ?: "ZIP Module"
+            ) { result ->
+                result.onSuccess { module ->
+                    Toast.makeText(
+                        context,
+                        context.getString(R.string.modules_install_success, module.name),
+                        Toast.LENGTH_SHORT
+                    ).show()
+                    reload()
+                }.onFailure {
+                    Toast.makeText(
+                        context,
+                        context.getString(R.string.modules_install_failed, it.message ?: it.javaClass.simpleName),
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
             }
         }
     }
@@ -340,15 +372,13 @@ fun ModulesScreen(
             },
             actions = {
                 ModuleTabsSwitcher(
-                    onCatalog = { showCatalog = true }
+                    onCatalog = { authorizeModuleAction { showCatalog = true } }
                 )
                 Spacer(modifier = Modifier.size(8.dp))
                 FilledTonalButton(
                     modifier = Modifier.height(36.dp),
                     contentPadding = ButtonDefaults.ButtonWithIconContentPadding,
-                    onClick = {
-                        zipLauncher.launch(MODULE_MIME_TYPES)
-                    }
+                    onClick = { authorizeModuleAction { zipLauncher.launch(MODULE_MIME_TYPES) } }
                 ) {
                     ShizukuIcon(
                         R.drawable.ic_outline_arrow_upward_24,
@@ -363,7 +393,9 @@ fun ModulesScreen(
             item {
                 AnimatedContent(targetState = modules.isEmpty(), label = "module-empty-state") { empty ->
                     if (empty) {
-                        EmptyModulesCard(onInstall = { zipLauncher.launch(MODULE_MIME_TYPES) })
+                        EmptyModulesCard(onInstall = {
+                            authorizeModuleAction { zipLauncher.launch(MODULE_MIME_TYPES) }
+                        })
                     }
                 }
             }
@@ -375,37 +407,43 @@ fun ModulesScreen(
                     trusted = ModuleSettings.isModuleTrusted(module.id),
                     modifier = Modifier.animateItem(),
                     onToggle = {
-                        scope.launch {
-                            AdbModuleManager.setEnabled(module, !module.enabled)
-                            reload()
+                        authorizeModuleAction {
+                            scope.launch {
+                                AdbModuleManager.setEnabled(module, !module.enabled)
+                                reload()
+                            }
                         }
                     },
                     onRunAction = {
-                        if (ModuleSettings.recommandForAction()) {
-                            pendingCommand = ModuleCommandRequest(
-                                module = module,
-                                source = ModuleCommandSource.ACTION,
-                                command = module.actionCommandPreview()
-                            )
-                        } else {
-                            runModuleAction(module)
+                        authorizeModuleAction {
+                            if (ModuleSettings.recommandForAction()) {
+                                pendingCommand = ModuleCommandRequest(
+                                    module = module,
+                                    source = ModuleCommandSource.ACTION,
+                                    command = module.actionCommandPreview()
+                                )
+                            } else {
+                                performModuleAction(module)
+                            }
                         }
                     },
                     onRunService = {
-                        runModuleService(module)
+                        authorizeModuleAction { performModuleService(module) }
                     },
                     onOpenWebUi = {
-                        onOpenWebUi(module.id)
+                        authorizeModuleAction { onOpenWebUi(module.id) }
                     },
                     onCreateShortcut = {
                         onCreateShortcut?.invoke(module) ?: ModuleShortcutHelper.addModuleShortcut(context, module)
                     },
-                    onDelete = { deleteTarget = module },
+                    onDelete = { authorizeModuleAction { deleteTarget = module } },
                     onTrustChange = { trusted ->
-                        scope.launch {
-                            ModuleSettings.setModuleTrusted(module.id, trusted)
-                            AdbModuleManager.setEnabled(module, trusted)
-                            reload()
+                        authorizeModuleAction {
+                            scope.launch {
+                                ModuleSettings.setModuleTrusted(module.id, trusted)
+                                AdbModuleManager.setEnabled(module, trusted)
+                                reload()
+                            }
                         }
                     },
                     onUpdateModule = { updateModule(module) }
@@ -488,10 +526,12 @@ fun ModulesScreen(
             confirmButton = {
                 TextButton(
                     onClick = {
-                        scope.launch {
-                            AdbModuleManager.delete(module)
-                            deleteTarget = null
-                            reload()
+                        authorizeModuleAction {
+                            scope.launch {
+                                AdbModuleManager.delete(module)
+                                deleteTarget = null
+                                reload()
+                            }
                         }
                     }
                 ) {
@@ -520,6 +560,12 @@ fun ModulesScreen(
             }
         )
     }
+}
+
+private tailrec fun Context.findFragmentActivity(): FragmentActivity? = when (this) {
+    is FragmentActivity -> this
+    is ContextWrapper -> baseContext.findFragmentActivity()
+    else -> null
 }
 
 private fun AdbModule.actionCommandPreview(): String {
