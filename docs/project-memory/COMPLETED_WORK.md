@@ -17,12 +17,12 @@
 
 - Added multi-select in Manage, select-visible support, curated operation/mode selection, explicit confirmation that includes system apps, and sequential application with a result count.
 - Updated `labs_ui_todo.md` item 1 after implementing the requested bulk app-op controls alongside the existing search, filters, and package-list performance work.
-- The latest compile attempts stop in `:aidl:compileDebugJavaWithJavac` or `:shared:compileDebugJavaWithJavac` because the configured IntelliJ JBR lacks `bin/jlink.exe` for Android 37.1; latest UI changes need a fresh compiler result.
+- Local compile attempts stop in `:aidl:compileDebugJavaWithJavac` or `:shared:compileDebugJavaWithJavac` because the configured IntelliJ JBR lacks `bin/jlink.exe` for Android 37.1. GitHub Actions verified the latest commit successfully (manager unit tests and debug APK build).
 
 ## App Hiding Batch Controls (2026-11-30)
 
 - Added multi-select, select-visible, and confirmed bulk hide/unhide actions to the shared per-app Labs toggle screen. Existing system/user filters and in-screen package-list state are retained; the same selection workflow applies to the other toggles hosted by this screen.
-- Updated `labs_ui_todo.md` item 3. Compile validation remains blocked by the missing JBR `jlink.exe` noted above.
+- Updated `labs_ui_todo.md` item 3. GitHub Actions verified the latest commit successfully.
 
 ## Audio Mixer Module (2026-11-27)
 
