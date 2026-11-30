@@ -38,7 +38,7 @@
 
 - Wired the existing `SHELL_EXECUTION` authentication setting into shell command submission and `MODULE_MANAGEMENT` into module install, update, toggle, script, WebUI, trust, and delete actions. Module installs recheck after the system picker returns.
 - Added the installer multi-file queue (up to 50 APK/APKS/XAPK/APKM selections), sequential install progress, and per-file result details while retaining the single-file package preview.
-- Added bulk app-op selection and confirmation to Manage. Compile attempts stop before Kotlin compilation at Android library Java compile tasks because IntelliJ JBR lacks `bin/jlink.exe`, required for Android 37.1. Unit tests and physical-device validation were not run.
+- Added bulk app-op selection and confirmation to Manage. Local compile attempts stop before Kotlin compilation because IntelliJ JBR lacks `bin/jlink.exe`, required for Android 37.1; GitHub Actions completed the manager unit tests and debug APK build successfully.
 - Added confirmed multi-select hide/unhide actions to the shared Labs app-toggle list; the existing system/user filters and in-screen package cache remain active.
 
 ## Remaining Parity Backlog
@@ -46,6 +46,6 @@
 
 ## Build Status (as of 2026-11-30)
 
-- Earlier `:manager:compileDebugKotlin` run passed before the bulk Manage and app-toggle changes. Latest attempts are BLOCKED at `:aidl:compileDebugJavaWithJavac` and `:shared:compileDebugJavaWithJavac` by missing `jlink.exe` in configured IntelliJ JBR.
-- `:manager:testDebugUnitTest` — Not run in this session.
+- Local `:manager:compileDebugKotlin` attempts are BLOCKED at Android library Java compile tasks by missing `jlink.exe` in configured IntelliJ JBR.
+- GitHub Actions run `46431679621` — PASS: `:manager:testDebugUnitTest` and `:manager:assembleDebug`; debug APK artifact uploaded.
 - Physical Shizuku/root/ADB/Dhizuku and OEM validation remain NOT_RUN.
