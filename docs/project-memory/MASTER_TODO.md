@@ -282,3 +282,7 @@
 | LAB-SOUNDMASTER-01 | P2 | Provide per-app equalizer controls and reversible sound-profile presets | SoundMasterActivity.kt, SoundProfileManager.kt | [x] |
 | LAB-SCREEN-SECURITY-01 | P2 | Expose supported screenshot/FLAG_SECURE settings with current state | ScreenSecurityScreen.kt, ScreenSecurityManager.kt | [x] |
 
+
+| LAB-DOZE-WHITELIST-01 | P1 | Search installed user apps, add/remove from the system device-idle whitelist, and verify reported state; preserve existing Doze blocklist selections | DozeScreen.kt, DozeDialogs.kt, EnforceDozeManager.kt | [x] |
+| LAB-PIP-01 | P2 | Search user apps and control the PICTURE_IN_PICTURE app-op per package | UniversalPiPScreen.kt, UniversalPipManager.kt | [x] |
+
