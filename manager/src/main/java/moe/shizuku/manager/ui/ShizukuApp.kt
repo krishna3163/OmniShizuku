@@ -41,6 +41,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AdminPanelSettings
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Layers
+import androidx.compose.material.icons.filled.RocketLaunch
 import androidx.compose.material.icons.filled.Science
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.outlined.AdminPanelSettings
@@ -100,6 +101,8 @@ import androidx.compose.ui.layout.boundsInParent
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -141,6 +144,9 @@ import moe.shizuku.manager.lookback.LookbackLauncher
 import moe.shizuku.manager.pip.UniversalPiPScreen
 import moe.shizuku.manager.shell.LocalShellScreen
 import moe.shizuku.manager.themepatcher.ThemePatcherScreen
+import moe.shizuku.manager.ui.antigravity.AntigravityLayer
+import moe.shizuku.manager.ui.antigravity.AntigravityMode
+import moe.shizuku.manager.ui.antigravity.AntigravityMote
 import moe.shizuku.manager.ui.theme.LocalAmoledTheme
 import moe.shizuku.manager.ui.theme.LocalTelevision
 import moe.shizuku.manager.ui.theme.ShizukuTheme
@@ -593,6 +599,29 @@ private fun MainTabs(
         FloatingToolbarDefaults.ScreenOffset +
         WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
 
+    // The five sections as floating bodies, in the colours their tab carries: the antigravity
+    // field is made of this app's own icons rather than of anonymous dots.
+    val motePalette = listOf(
+        MaterialTheme.colorScheme.primaryContainer to MaterialTheme.colorScheme.onPrimaryContainer,
+        MaterialTheme.colorScheme.secondaryContainer to MaterialTheme.colorScheme.onSecondaryContainer,
+        MaterialTheme.colorScheme.tertiaryContainer to MaterialTheme.colorScheme.onTertiaryContainer,
+        MaterialTheme.colorScheme.surfaceContainerHighest to MaterialTheme.colorScheme.onSurface,
+        MaterialTheme.colorScheme.inverseSurface to MaterialTheme.colorScheme.inverseOnSurface
+    )
+    val antigravityMotes = tabs.mapIndexed { index, tab ->
+        val (container, content) = motePalette[index % motePalette.size]
+        AntigravityMote(
+            label = stringResource(tab.label),
+            icon = tab.selectedIcon,
+            container = container,
+            content = content
+        )
+    }
+
+    // Back lands the field before it leaves the app or walks the pager: the escape from a mode
+    // should be the gesture everyone already reaches for.
+    BackHandler(enabled = AntigravityMode.enabled) { AntigravityMode.disable() }
+
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -642,6 +671,11 @@ private fun MainTabs(
                 }
             }
         }
+
+        // Antigravity. Drawn after the pages and before the bar, so the bar - and the switch on
+        // it - stays reachable while the field is up. Nothing under this was moved, which is why
+        // landing needs no layout work: the tab is exactly where it was left.
+        AntigravityLayer(motes = antigravityMotes)
 
         // A module's own page, its action console and the catalog take the whole tab, and the
         // bar leaves with them: a floating bar sitting over somebody else's page is this app's
@@ -837,14 +871,48 @@ private fun MainTabs(
                                     }
                                 }
                             }
+                            // The antigravity switch. Not offered on a TV: the field is thrown
+                            // with a finger, and a remote has none.
+                            val antigravityOn = AntigravityMode.enabled
+                            val antigravityTurnOn = stringResource(R.string.antigravity_turn_on)
+                            val antigravityTurnOff = stringResource(R.string.antigravity_turn_off)
+                            val antigravityStateOn = stringResource(R.string.antigravity_state_on)
+                            val antigravityStateOff = stringResource(R.string.antigravity_state_off)
+                            androidx.compose.material3.FilledTonalIconButton(
+                                onClick = {
+                                    try {
+                                        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
+                                            view.performHapticFeedback(android.view.HapticFeedbackConstants.CONFIRM)
+                                        } else {
+                                            view.performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY)
+                                        }
+                                    } catch (_: Exception) {
+                                    }
+                                    AntigravityMode.toggle()
+                                },
+                                shape = CircleShape,
+                                modifier = Modifier.semantics {
+                                    stateDescription = if (antigravityOn) antigravityStateOn else antigravityStateOff
+                                }
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.RocketLaunch,
+                                    contentDescription = if (antigravityOn) antigravityTurnOff else antigravityTurnOn,
+                                    tint = if (antigravityOn) {
+                                        MaterialTheme.colorScheme.primary
+                                    } else {
+                                        MaterialTheme.colorScheme.onSecondaryContainer
+                                    }
+                                )
+                            }
                             val searchContext = androidx.compose.ui.platform.LocalContext.current
                             androidx.compose.material3.FilledTonalIconButton(
                                 onClick = {
                                     val label = when (pagerState.currentPage) {
                                         0 -> "Universal Search"
                                         1 -> "Search Apps / Modules"
-                                        2 -> "Search Labs"
-                                        3 -> "Search Console"
+                                        2 -> "Search Modules"
+                                        3 -> "Search Labs"
                                         else -> "Search Settings"
                                     }
                                     android.widget.Toast.makeText(searchContext, label, android.widget.Toast.LENGTH_SHORT).show()
