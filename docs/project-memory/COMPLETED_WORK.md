@@ -215,3 +215,6 @@
 - Implemented the searchable system Doze whitelist manager using cmd deviceidle whitelist, with shell availability and readback verification; existing Doze app-blocklist dialog now loads saved selections correctly.
 - Added searchable per-app PiP app-op controls. This grants or ignores Android's PiP app-op; an app must still declare PiP support itself, so the manager does not pretend to force unsupported apps into PiP. Both changes pass local :manager:compileDebugKotlin with Temurin JDK 21.
 
+
+- Added per-package Android speed-profile dexopt to Optimizer with confirmation, progress, and command result details; updated buffer action copy to say it only syncs writes. LocalShell now explicitly reports local sandbox fallback and keeps its 800-line cap. :manager:compileDebugKotlin passed locally with Temurin JDK 21.
+

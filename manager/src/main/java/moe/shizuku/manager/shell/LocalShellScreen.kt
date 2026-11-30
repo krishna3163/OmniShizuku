@@ -235,6 +235,25 @@ fun LocalShellScreen(
                 }
             }
 
+            item {
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = MaterialTheme.shapes.medium,
+                    color = if (shizukuRunning) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh
+                ) {
+                    Text(
+                        text = if (shizukuRunning) {
+                            "Shizuku is running. ADB and Root backends are available when granted."
+                        } else {
+                            "Shizuku is not running. Local Process still works in the app sandbox; elevated commands are unavailable."
+                        },
+                        modifier = Modifier.padding(12.dp),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (shizukuRunning) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+
             // Command Input Field
             item {
                 OutlinedTextField(

@@ -49,3 +49,6 @@
 
 - Labs rows 1-20 (except 21-23), 25, 30-31, and 33 complete. Outstanding rows: 21-23, 26-29, 32.
 
+
+- Labs rows 1-20 (except 21, 23), 22, 25, 27, 30-31, and 33 complete. Remaining Labs items are 21, 23, 26, 28-29, and 32; cross-repository/product scope remains in the TODO.
+
