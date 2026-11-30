@@ -247,3 +247,46 @@
 |----|----------|------|----------|--------|
 | MANAGE-01 | P1 | Bulk select apps and set a curated app-op mode from Manage, with explicit confirmation and result count | `ManageScreen.kt`, `PackageTools.kt` | [x] |
 | HIDE-01 | P1 | Bulk hide/unhide selected apps with confirmation, while retaining system/user filtering | `LabsToggleScreen.kt`, `Hiding.kt` | [x] |
+
+## Core Labs UI and Bulk Actions
+
+| ID | Priority | Task | Affected | Status |
+|----|----------|------|----------|--------|
+| ESS-HUB-01 | P1 | Show tracked active state and provide quick controls for Force Dark, Auto DND, and freezer scheduling | `EssentialsScreen.kt` | [x] |
+| PERM-GROUP-01 | P1 | Group app permissions and summarize granted counts while retaining direct grant/revoke switches | `PackageTools.kt`, `AppDetailScreen.kt` | [x] |
+| FORCE-DARK-01 | P1 | Confirm and apply Force Dark to or from all currently visible apps | `ForceDarkScreen.kt`, `ForceDark.kt` | [x] |
+
+## Power Screen Follow-up
+
+| ID | Priority | Task | Affected | Status |
+|----|----------|------|----------|--------|
+| LAB-POWER-01 | P1 | Add confirmed safe-mode reboot alongside reboot, recovery, bootloader, and shutdown actions | PowerScreen.kt, strings.xml | [x] |
+
+
+| LAB-TUNER-01 | P2 | Add status-bar icon quick presets while preserving unknown/vendor blacklist entries | SystemUiTunerScreen.kt, SystemSettingsManager.kt | [x] |
+
+
+| LAB-TETHER-01 | P2 | Show tether bypass state and provide apply/restore controls | TetherScreen.kt, TetherManager.kt | [x] |
+| LAB-MIXED-AUDIO-01 | P2 | Search apps and control per-app playback/focus AppOps | MixedAudioScreen.kt | [x] |
+
+
+| LAB-SHELL-01 | P2 | Persist command history, save command bookmarks, search output, and copy/export command output | ShellScreen.kt | [x] |
+| LAB-LOG-01 | P2 | Add V/D/I/W/E filters alongside search, export, and live tail-follow | LogScreen.kt | [x] |
+
+
+| LAB-DEVICE-INFO-01 | P2 | Copy an all-sections device report including battery, hardware, memory/storage, thermal, CPU, usage, and Shizuku data | DeviceInfoScreen.kt | [x] |
+| LAB-FILES-01 | P2 | Add clickable path breadcrumbs and share a selected privileged file via a read-only URI grant; retain size/date and file actions | FilesScreen.kt, PrivilegedFileProvider.kt | [x] |
+
+
+| LAB-AUDIO-MASTER-01 | P2 | Provide stream volume controls and supported per-app output routing, with saved sound presets | AudioMasterScreen.kt, SoundMasterActivity.kt, SoundProfileManager.kt | [x] |
+| LAB-SOUNDMASTER-01 | P2 | Provide per-app equalizer controls and reversible sound-profile presets | SoundMasterActivity.kt, SoundProfileManager.kt | [x] |
+| LAB-SCREEN-SECURITY-01 | P2 | Expose supported screenshot/FLAG_SECURE settings with current state | ScreenSecurityScreen.kt, ScreenSecurityManager.kt | [x] |
+
+
+| LAB-DOZE-WHITELIST-01 | P1 | Search installed user apps, add/remove from the system device-idle whitelist, and verify reported state; preserve existing Doze blocklist selections | DozeScreen.kt, DozeDialogs.kt, EnforceDozeManager.kt | [x] |
+| LAB-PIP-01 | P2 | Search user apps and control the PICTURE_IN_PICTURE app-op per package | UniversalPiPScreen.kt, UniversalPipManager.kt | [x] |
+
+
+| LAB-OPTIMIZER-01 | P1 | Compile an installed package with confirmation/progress/results; retain cache trim and report accurate sync-buffer behavior | OptimizerScreen.kt, OptimizerManager.kt | [x] |
+| LAB-LOCAL-SHELL-01 | P2 | Show local sandbox fallback status when Shizuku is unavailable and cap output at 800 lines | LocalShellScreen.kt | [x] |
+

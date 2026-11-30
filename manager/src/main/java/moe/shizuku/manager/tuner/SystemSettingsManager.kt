@@ -79,6 +79,14 @@ object SystemSettingsManager {
         putSetting(Table.SECURE, "icon_blacklist", newValue)
     }
 
+    suspend fun applyStatusBarPreset(hiddenSlots: Set<String>): Boolean = withContext(Dispatchers.IO) {
+        // Keep vendor-specific entries from the user's existing blacklist intact.
+        val knownSlots = STATUS_BAR_ICONS.mapTo(mutableSetOf()) { it.slot }
+        val updated = getBlacklistedIcons().filterNot { it in knownSlots }.toMutableSet()
+        updated.addAll(hiddenSlots.intersect(knownSlots))
+        putSetting(Table.SECURE, "icon_blacklist", updated.joinToString(","))
+    }
+
     suspend fun getImmersiveMode(): ImmersiveMode = withContext(Dispatchers.IO) {
         val value = getSetting(Table.GLOBAL, "policy_control")
         when (value) {

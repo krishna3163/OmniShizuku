@@ -24,6 +24,13 @@
 - Added multi-select, select-visible, and confirmed bulk hide/unhide actions to the shared per-app Labs toggle screen. Existing system/user filters and in-screen package-list state are retained; the same selection workflow applies to the other toggles hosted by this screen.
 - Updated `labs_ui_todo.md` item 3. GitHub Actions verified the latest commit successfully.
 
+## Core Labs Follow-up (2026-11-30)
+
+- Essentials now shows active state for tracked tools and has quick switches for Force Dark, Auto DND, and screen-off auto-freeze. Category/search calculations remain remembered to avoid repeated filtering work.
+- Manage app permissions now show per-group granted counts while preserving each permission's existing grant/revoke switch and privileged-grant confirmation.
+- Force Dark adds a confirmed action to set or clear the rule for the currently visible apps; settings are written once and running apps are restarted so changes take effect.
+- Audited existing code and checked Labs TODO items 2, 4, 5, 7, 8, and 9: Essentials quick controls, Freezer selection/screen-off scheduling, Debloater safety/batch/restore list, permission summary/actions, Activities search/filter/direct launch, and Force Dark controls.
+
 ## Audio Mixer Module (2026-11-27)
 
 - Created new `audio/mixer` package under `manager/src/main/java/moe/shizuku/manager/audio/mixer/`
@@ -178,3 +185,36 @@
 - Full Gradle build could not be run in this sandbox (no network access to Maven repositories)
 - All changes verified via manual syntax review
 - Build must be verified on the user's machine: `./gradlew :manager:compileDebugKotlin`
+
+## Labs TODO continuation (2026-11-30)
+- Added a safe-mode reboot card with clear effect description and confirmation.
+- Fixed two Kotlin compile errors found by GitHub Actions: imported stringResource for Essentials and moved localized permission-group fallback resolution out of the lazy-list DSL.
+- The prior commit f29e68 CI failure is addressed; final status awaits a fresh workflow run.
+
+
+- Continued Labs work: added status-bar quick presets (Minimal, Show all) that preserve vendor-specific icon blacklist entries. Audited the existing Display preview/rollback and DNS preset catalog; checked TODO entries 11, 12, and 14.
+
+
+### Validation for Labs follow-up
+- Local: :manager:testDebugUnitTest and :manager:assembleDebug — PASS with Temurin JDK 21.
+- GitHub Actions: run 46449863997 on c6dfbb — PASS (unit tests, debug APK, uploaded artifact).
+
+
+- Audited and checked Labs TODO 16 Carrier Tether (current state plus apply/restore) and 17 Mixed Audio (searchable per-app playback/focus controls). Audio Master output routing remains open because the current Audio Master screen only lists output devices; routing helper exists in SoundMaster service but has no screen control.
+
+
+- Completed Labs TODO 25 and 30: verified Shell history/bookmarks/output copy-export/search; added explicit V/D/I/W/E level chips to app log and logcat capture filters, preserving existing search, export, and tail-follow behavior.
+
+
+- Completed Labs TODO 31 and 33: Device Info copy-all now includes every loaded category; Files now has clickable breadcrumbs and a selected-file share action through the existing privileged read-only provider. :manager:compileDebugKotlin passed locally with Temurin JDK 21.
+
+
+- Audited existing Labs 15 Audio Master / 18 Sound Master controls (stream volume, per-app routing, EQ, reversible profiles) and 20 Screen Security settings (supported FLAG_SECURE control); checked these TODO rows. Doze app blocklist remains different from the requested system idle whitelist manager and remains open.
+
+
+- Implemented the searchable system Doze whitelist manager using cmd deviceidle whitelist, with shell availability and readback verification; existing Doze app-blocklist dialog now loads saved selections correctly.
+- Added searchable per-app PiP app-op controls. This grants or ignores Android's PiP app-op; an app must still declare PiP support itself, so the manager does not pretend to force unsupported apps into PiP. Both changes pass local :manager:compileDebugKotlin with Temurin JDK 21.
+
+
+- Added per-package Android speed-profile dexopt to Optimizer with confirmation, progress, and command result details; updated buffer action copy to say it only syncs writes. LocalShell now explicitly reports local sandbox fallback and keeps its 800-line cap. :manager:compileDebugKotlin passed locally with Temurin JDK 21.
+

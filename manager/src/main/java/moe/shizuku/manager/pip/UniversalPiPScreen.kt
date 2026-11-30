@@ -4,8 +4,10 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.widget.Toast
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
@@ -22,6 +24,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.app.ActivityCompat
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import moe.shizuku.manager.R
@@ -36,12 +39,30 @@ fun UniversalPiPScreen(
     onBack: () -> Unit
 ) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     var persistentNoti by remember { mutableStateOf(false) }
+    var apps by remember { mutableStateOf<List<PipAppState>>(emptyList()) }
+    var search by remember { mutableStateOf("") }
+    var loadingApps by remember { mutableStateOf(true) }
+    var refreshApps by remember { mutableIntStateOf(0) }
 
     LaunchedEffect(Unit) {
         persistentNoti = withContext(Dispatchers.IO) {
             context.getSharedPreferences("universal_pip", Context.MODE_PRIVATE)
                 .getBoolean("persistent_noti", false)
+        }
+    }
+
+    LaunchedEffect(refreshApps) {
+        loadingApps = true
+        apps = UniversalPipManager.list(context)
+        loadingApps = false
+    }
+
+    val filteredApps = remember(apps, search) {
+        val query = search.trim()
+        if (query.isEmpty()) apps else apps.filter {
+            it.label.contains(query, ignoreCase = true) || it.packageName.contains(query, ignoreCase = true)
         }
     }
 
@@ -141,6 +162,57 @@ fun UniversalPiPScreen(
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold
                 )
+            }
+
+            item {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("Per-app PiP access", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                        Text("An app must also declare PiP support. Changes use Android's picture-in-picture app-op.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    IconButton(onClick = { refreshApps++ }, enabled = !loadingApps) {
+                        Icon(Icons.Outlined.Refresh, contentDescription = "Refresh apps")
+                    }
+                }
+                OutlinedTextField(
+                    value = search,
+                    onValueChange = { search = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    label = { Text("Search apps") }
+                )
+                if (loadingApps) {
+                    LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                }
+            }
+
+            items(filteredApps, key = { it.packageName }) { app ->
+                Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(app.label, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
+                            Text(app.packageName, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Switch(
+                            checked = app.allowed == true,
+                            enabled = app.allowed != null,
+                            onCheckedChange = { allowed ->
+                                scope.launch {
+                                    val ok = UniversalPipManager.setAllowed(app.packageName, allowed)
+                                    if (ok) refreshApps++
+                                    else Toast.makeText(context, "Could not update PiP access", Toast.LENGTH_SHORT).show()
+                                }
+                            }
+                        )
+                    }
+                }
             }
 
             item {

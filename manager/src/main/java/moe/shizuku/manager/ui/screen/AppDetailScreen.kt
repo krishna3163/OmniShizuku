@@ -206,6 +206,7 @@ fun AppDetailScreen(
 
         // Non-null from here on: everything below reads it directly.
         val app = loaded
+        val otherPermissionGroup = stringResource(R.string.app_permission_group_other)
 
         Box(modifier = Modifier.fillMaxSize()) {
             val listState = rememberLazyListState()
@@ -259,6 +260,12 @@ fun AppDetailScreen(
 
                 val privileged = app.permissions.filter { it.kind == PermissionKind.PRIVILEGED }
                 val runtime = app.permissions.filter { it.kind == PermissionKind.RUNTIME }
+                val privilegedGroups = privileged
+                    .groupBy { it.groupLabel ?: otherPermissionGroup }
+                    .toSortedMap()
+                val runtimeGroups = runtime
+                    .groupBy { it.groupLabel ?: otherPermissionGroup }
+                    .toSortedMap()
 
                 item { NoteCard(R.string.app_permissions_note) }
 
@@ -268,15 +275,20 @@ fun AppDetailScreen(
                     if (privileged.isNotEmpty()) {
                         item {
                             SegmentedColumn {
-                                privileged.forEach { permission ->
+                                privilegedGroups.forEach { (group, permissions) ->
                                     item {
-                                        PermissionRow(permission, running && !busy) { checked ->
-                                            // Confirmation is for handing an app adb-level power.
-                                            // A runtime permission is the user turning on a
-                                            // switch they can see, and asking again would be
-                                            // ceremony for a decision they just made.
-                                            if (checked && permission.dangerous) confirmGrant = permission
-                                            else changePermission(permission, checked)
+                                        PermissionGroupSummary(group, permissions.count { it.granted }, permissions.size)
+                                    }
+                                    permissions.forEach { permission ->
+                                        item {
+                                            PermissionRow(permission, running && !busy) { checked ->
+                                                // Confirmation is for handing an app adb-level power.
+                                                // A runtime permission is the user turning on a
+                                                // switch they can see, and asking again would be
+                                                // ceremony for a decision they just made.
+                                                if (checked && permission.dangerous) confirmGrant = permission
+                                                else changePermission(permission, checked)
+                                            }
                                         }
                                     }
                                 }
@@ -288,13 +300,18 @@ fun AppDetailScreen(
                         item { SectionHeader(R.string.app_section_runtime) }
                         item {
                             SegmentedColumn {
-                                runtime.forEach { permission ->
+                                runtimeGroups.forEach { (group, permissions) ->
                                     item {
-                                        // No confirmation here: these are the permissions the
-                                        // user can also change in system settings, and the
-                                        // switch they just touched is the whole decision.
-                                        PermissionRow(permission, running && !busy) { checked ->
-                                            changePermission(permission, checked)
+                                        PermissionGroupSummary(group, permissions.count { it.granted }, permissions.size)
+                                    }
+                                    permissions.forEach { permission ->
+                                        item {
+                                            // No confirmation here: these are the permissions the
+                                            // user can also change in system settings, and the
+                                            // switch they just touched is the whole decision.
+                                            PermissionRow(permission, running && !busy) { checked ->
+                                                changePermission(permission, checked)
+                                            }
                                         }
                                     }
                                 }
@@ -705,6 +722,16 @@ private fun PermissionRow(
         // The protection string can wrap, and a switch level with the headline looks
         // broken rather than deliberate.
         centerSlots = true
+    )
+}
+
+@Composable
+private fun PermissionGroupSummary(group: String, granted: Int, total: Int) {
+    Text(
+        text = stringResource(R.string.app_permission_group_summary, group, granted, total),
+        style = MaterialTheme.typography.labelMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
     )
 }
 

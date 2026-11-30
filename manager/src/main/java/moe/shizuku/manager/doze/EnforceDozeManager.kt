@@ -198,6 +198,25 @@ object EnforceDozeManager {
         runShellCommand("dumpsys deviceidle whitelist +$pkgName")
     }
 
+    suspend fun getSystemIdleWhitelist(): Set<String>? = withContext(Dispatchers.IO) {
+        val output = runShellCommand("cmd deviceidle whitelist") ?: return@withContext null
+        if (output.contains("error", true) || output.contains("exception", true) || output.contains("permission denied", true)) {
+            return@withContext null
+        }
+        val packageName = Regex("[A-Za-z0-9_]+(?:\\.[A-Za-z0-9_]+)+")
+        packageName.findAll(output).map { it.value }.toSet()
+    }
+
+    suspend fun setSystemIdleWhitelist(packageName: String, enabled: Boolean): Boolean = withContext(Dispatchers.IO) {
+        if (!packageName.matches(Regex("[A-Za-z0-9_]+(?:\\.[A-Za-z0-9_]+)+"))) return@withContext false
+        val output = runShellCommand("cmd deviceidle whitelist ${if (enabled) "+" else "-"}$packageName")
+            ?: return@withContext false
+        if (output.contains("error", true) || output.contains("exception", true) || output.contains("permission denied", true)) {
+            return@withContext false
+        }
+        getSystemIdleWhitelist()?.contains(packageName) == enabled
+    }
+
     suspend fun suspendPackage(pkg: String): String? = withContext(Dispatchers.IO) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
             runShellCommand("pm unsuspend $pkg")

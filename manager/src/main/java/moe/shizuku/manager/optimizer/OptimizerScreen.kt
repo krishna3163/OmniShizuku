@@ -35,6 +35,9 @@ fun OptimizerScreen(
     var activeProfile by remember { mutableStateOf<PerformanceProfile?>(null) }
     var confirmingProfile by remember { mutableStateOf<PerformanceProfile?>(null) }
     var confirmingAction by remember { mutableStateOf<String?>(null) }
+    var compilePackage by remember { mutableStateOf("") }
+    var optimizing by remember { mutableStateOf(false) }
+    var operationResult by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(Unit) {
         activeProfile = withContext(Dispatchers.IO) {
@@ -132,6 +135,30 @@ fun OptimizerScreen(
             }
 
             item {
+                Card(modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.extraLarge) {
+                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("Compile app (dexopt)", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                        Text("Compile one installed package with Android's speed-profile compiler filter. This can take a while and Android may recompile it later.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        OutlinedTextField(
+                            value = compilePackage,
+                            onValueChange = { compilePackage = it },
+                            modifier = Modifier.fillMaxWidth(),
+                            singleLine = true,
+                            label = { Text("Package name") },
+                            placeholder = { Text("com.example.app") }
+                        )
+                        Button(
+                            onClick = { confirmingAction = "compile" },
+                            enabled = !optimizing && compilePackage.matches(Regex("[A-Za-z0-9_]+(?:\\.[A-Za-z0-9_]+)+")),
+                            modifier = Modifier.fillMaxWidth()
+                        ) { Text(if (optimizing) "Compiling…" else "Compile app") }
+                        if (optimizing) LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                        operationResult?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                    }
+                }
+            }
+
+            item {
                 Spacer(Modifier.height(4.dp))
                 Text(
                     "MEMORY & KERNEL RECLAMATION",
@@ -191,12 +218,31 @@ fun OptimizerScreen(
         )
     }
     confirmingAction?.let { action ->
-        val (title, msg, runAction) = if (action == "trim") Triple("Trim system caches?", "This requests system cache trimming. Effects depend on device and backend.", suspend { OptimizerManager.clearSystemCaches(); Toast.makeText(context, "System caches trimmed", Toast.LENGTH_SHORT).show() }) else Triple("Purge page buffers?", "This requests kernel buffer purging where supported. Effects depend on device and backend.", suspend { OptimizerManager.dropLinuxBuffers(); Toast.makeText(context, "Page buffers purged", Toast.LENGTH_SHORT).show() })
+        val compileTarget = compilePackage.trim()
+        val (title, msg, runAction) = when (action) {
+            "trim" -> Triple("Trim system caches?", "Android will decide which cached data can be removed. Effects vary by device.", suspend { OptimizerManager.clearSystemCaches().toString() })
+            "compile" -> Triple("Compile this app?", "Run dexopt for $compileTarget. Android can recompile it later; this does not clear app data.", suspend { OptimizerManager.compilePackage(compileTarget) })
+            else -> Triple("Synchronize filesystem writes?", "This asks the filesystem to flush pending writes; it does not purge kernel caches.", suspend { OptimizerManager.dropLinuxBuffers().toString() })
+        }
         AlertDialog(
             onDismissRequest = { confirmingAction = null },
             title = { Text(title) },
             text = { Text(msg) },
-            confirmButton = { TextButton(onClick = { scope.launch { runAction(); confirmingAction = null } }) { Text("Continue") } },
+            confirmButton = { TextButton(onClick = {
+                scope.launch {
+                    confirmingAction = null
+                    optimizing = action == "compile"
+                    val result = runAction()
+                    optimizing = false
+                    operationResult = when {
+                        result == null || result == "false" -> "Operation failed or was refused by the device."
+                        result == "true" -> "Operation completed."
+                        result.isBlank() -> "Operation completed with no output."
+                        else -> result
+                    }
+                    Toast.makeText(context, if (result == null || result == "false") "Operation failed" else "Operation finished", Toast.LENGTH_SHORT).show()
+                }
+            }) { Text("Continue") } },
             dismissButton = { TextButton(onClick = { confirmingAction = null }) { Text("Cancel") } }
         )
     }

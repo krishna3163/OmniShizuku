@@ -40,6 +40,7 @@
 - Added the installer multi-file queue (up to 50 APK/APKS/XAPK/APKM selections), sequential install progress, and per-file result details while retaining the single-file package preview.
 - Added bulk app-op selection and confirmation to Manage. Local compile attempts stop before Kotlin compilation because IntelliJ JBR lacks `bin/jlink.exe`, required for Android 37.1; GitHub Actions completed the manager unit tests and debug APK build successfully.
 - Added confirmed multi-select hide/unhide actions to the shared Labs app-toggle list; the existing system/user filters and in-screen package cache remain active.
+- Added Essentials status/quick-toggle affordances, permission group counts, and Force Dark bulk changes. Local JBR is still missing `jlink.exe`; push this commit to let GitHub Actions verify the new Kotlin/UI edits.
 
 ## Remaining Parity Backlog
 - Full list tracked in `docs/project-memory/MASTER_TODO.md` (`FORK-12`..`FORK-14` and `ESS-09`..`ESS-12`, plus CI signing keystore secret `KEYSTORE_BASE64` in GitHub repo settings for cross-build APK signature continuity).
@@ -49,3 +50,8 @@
 - Local `:manager:compileDebugKotlin` attempts are BLOCKED at Android library Java compile tasks by missing `jlink.exe` in configured IntelliJ JBR.
 - GitHub Actions run `46431679621` — PASS: `:manager:testDebugUnitTest` and `:manager:assembleDebug`; debug APK artifact uploaded.
 - Physical Shizuku/root/ADB/Dhizuku and OEM validation remain NOT_RUN.
+
+- Labs TODO items 10-12 and 14 are complete: safe-mode reboot card, status-bar quick presets, and audited Display/DNS implementations.
+- Local verification with Temurin JDK 21: :manager:testDebugUnitTest and :manager:assembleDebug both passed on 2026-11-30 (12m 43s).
+- GitHub Actions Verify Android Changes run 46449863997 for c6dfbb passed tests, debug APK build, and artifact upload.
+
