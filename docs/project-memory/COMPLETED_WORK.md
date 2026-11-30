@@ -191,3 +191,6 @@
 - Fixed two Kotlin compile errors found by GitHub Actions: imported stringResource for Essentials and moved localized permission-group fallback resolution out of the lazy-list DSL.
 - The prior commit f29e68 CI failure is addressed; final status awaits a fresh workflow run.
 
+
+- Continued Labs work: added status-bar quick presets (Minimal, Show all) that preserve vendor-specific icon blacklist entries. Audited the existing Display preview/rollback and DNS preset catalog; checked TODO entries 11, 12, and 14.
+
