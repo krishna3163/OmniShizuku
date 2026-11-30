@@ -204,6 +204,11 @@ private val OPS = listOf(
 
 object PackageTools {
 
+    /** Curated app-op set shared by per-app and batch management controls. */
+    fun supportedOps(): List<AppOp> = OPS.map { (name, label, note) ->
+        AppOp(name, label, note, OpMode.DEFAULT)
+    }
+
     /** Where the firewall list's own record of what it blocked is kept. */
     private const val PREF_FIREWALL_BLOCKED = "firewall_blocked_packages"
 

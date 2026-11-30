@@ -41,11 +41,11 @@ jobs:
           EVENT_NAME: ${{ github.event_name }}
         run: |
           if [[ "$EVENT_NAME" != "pull_request" && "$GITHUB_REF" == "refs/heads/main" ]]; then
-            VERSION="v1.0.0"
+            VERSION="v2.0.0"
           elif [[ "$REF_TYPE" == "tag" ]]; then
             VERSION="$REF_NAME"
           else
-            VERSION="v1.0.0"
+            VERSION="v2.0.0"
           fi
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "Selected OmniShizuku version: $VERSION"
@@ -105,13 +105,13 @@ jobs:
           OMNI_VERSION_NAME: ${{ steps.version.outputs.version }}
         run: ./gradlew :manager:testDebugUnitTest "-PomniVersionName=${OMNI_VERSION_NAME}" --stacktrace --no-daemon
 
-      - name: Build debug APK
+      - name: Build debug and release APKs (arm64-v8a, armeabi-v7a, universal, debug)
         env:
           OMNI_VERSION_NAME: ${{ steps.version.outputs.version }}
         run: |
           set -e -o pipefail
           chmod +x gradlew 2>/dev/null || true
-          ./gradlew :manager:assembleDebug "-PomniVersionName=${OMNI_VERSION_NAME}" --stacktrace --no-daemon 2>&1 | tee build-debug.log
+          ./gradlew :manager:assembleDebug :manager:assembleRelease "-PomniVersionName=${OMNI_VERSION_NAME}" --stacktrace --no-daemon 2>&1 | tee build-debug.log
 
       - name: Dump build log on failure
         if: failure()
@@ -126,14 +126,16 @@ jobs:
           echo "=== FOUND APKS IN BUILD ==="
           find . -name "*.apk" 2>/dev/null || true
 
-      - name: Verify APK signature
+      - name: Verify APK signatures
         if: success()
         run: |
-          APK=$(find manager/build/outputs/apk/debug -maxdepth 1 -name "*.apk" -print -quit)
-          test -n "$APK" && test -f "$APK"
           APKSIGNER="$ANDROID_SDK_ROOT/build-tools/37.0.0/apksigner"
           test -x "$APKSIGNER"
-          "$APKSIGNER" verify --verbose --print-certs "$APK"
+          for APK in manager/build/outputs/apk/debug/*.apk manager/build/outputs/apk/release/*.apk; do
+            test -f "$APK"
+            echo "Verifying $APK"
+            "$APKSIGNER" verify --verbose --print-certs "$APK"
+          done
 
       - name: Upload build logs
         if: always()
@@ -143,19 +145,23 @@ jobs:
           path: build-debug.log
           if-no-files-found: ignore
 
-      - name: Upload debug APK as Artifact
+      - name: Upload all APKs as Artifact
         if: success()
         uses: actions/upload-artifact@4cec3d8aa04e39d1a68397de0c4cd6fb9dce8ec1 # v4.6.1
         with:
-          name: omnishizuku-debug-apk
-          path: manager/build/outputs/apk/debug/*.apk
+          name: omnishizuku-apks
+          path: |
+            manager/build/outputs/apk/debug/*.apk
+            manager/build/outputs/apk/release/*.apk
           if-no-files-found: warn
 
-      - name: Upload debug APK for publishing
+      - name: Upload APKs for publishing
         uses: actions/upload-artifact@4cec3d8aa04e39d1a68397de0c4cd6fb9dce8ec1 # v4.6.1
         with:
-          name: manager-debug-apk
-          path: manager/build/outputs/apk/debug/*.apk
+          name: manager-apks
+          path: |
+            manager/build/outputs/apk/debug/*.apk
+            manager/build/outputs/apk/release/*.apk
           if-no-files-found: error
 
   publish:

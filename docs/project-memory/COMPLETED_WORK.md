@@ -1,5 +1,29 @@
 # Completed Work - OmniShizuku
 
+## Security Action Gates (2026-11-30)
+
+- Wired `SecuritySettings.ProtectedAction.SHELL_EXECUTION` into the in-app shell submission path. When shell authentication is enabled, commands wait for `AuthManager` authentication; the non-executing `clear` command remains available.
+- Wired `MODULE_MANAGEMENT` authentication into module install, update, enable/disable, action/service execution, WebUI access, trust changes, and deletion flows. The install callback rechecks after the system document picker returns.
+- Validation: `:manager:compileDebugKotlin` succeeded on 2026-11-30. Unit tests were not run.
+- Per-app sensor/camera/microphone indicators and work in separate fork repositories remain open.
+
+## Installer Batch Queue (2026-11-30)
+
+- Added multi-document selection for up to 50 APK/APKS/XAPK/APKM files, sequential staging and install, current-item progress, and per-file success/failure output.
+- Preserved the existing single-package metadata preview and split-package install path.
+- Validation: `:manager:compileDebugKotlin` succeeded on 2026-11-30. Unit tests and on-device installation were not run.
+
+## Manage Batch App Ops (2026-11-30)
+
+- Added multi-select in Manage, select-visible support, curated operation/mode selection, explicit confirmation that includes system apps, and sequential application with a result count.
+- Updated `labs_ui_todo.md` item 1 after implementing the requested bulk app-op controls alongside the existing search, filters, and package-list performance work.
+- Local compile attempts stop in `:aidl:compileDebugJavaWithJavac` or `:shared:compileDebugJavaWithJavac` because the configured IntelliJ JBR lacks `bin/jlink.exe` for Android 37.1. GitHub Actions verified the latest commit successfully (manager unit tests and debug APK build).
+
+## App Hiding Batch Controls (2026-11-30)
+
+- Added multi-select, select-visible, and confirmed bulk hide/unhide actions to the shared per-app Labs toggle screen. Existing system/user filters and in-screen package-list state are retained; the same selection workflow applies to the other toggles hosted by this screen.
+- Updated `labs_ui_todo.md` item 3. GitHub Actions verified the latest commit successfully.
+
 ## Audio Mixer Module (2026-11-27)
 
 - Created new `audio/mixer` package under `manager/src/main/java/moe/shizuku/manager/audio/mixer/`

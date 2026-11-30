@@ -45,6 +45,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -100,6 +101,14 @@ private val Users = listOf(
     "all" to R.string.install_user_all
 )
 
+private const val MAX_BATCH_INSTALLS = 50
+
+private data class BatchInstallResult(
+    val name: String,
+    val outcome: AppInstall.Outcome,
+    val output: String
+)
+
 /**
  * Installing a package with the flags a terminal would need a cable for.
  *
@@ -139,6 +148,12 @@ fun InstallerScreen(path: String?, bottomPadding: Dp, onBack: () -> Unit) {
     var installed by remember { mutableStateOf<PackageInspect.Installed?>(null) }
     var reading by remember { mutableStateOf(false) }
     var unreadable by remember { mutableStateOf(false) }
+    var batchQueue by remember { mutableStateOf<List<Uri>>(emptyList()) }
+    var batchNames by remember { mutableStateOf<List<String>>(emptyList()) }
+    var batchResults by remember { mutableStateOf<List<BatchInstallResult>>(emptyList()) }
+    var batchRunning by remember { mutableStateOf(false) }
+    var batchCurrent by remember { mutableIntStateOf(0) }
+    var batchSelectionWarning by remember { mutableStateOf(false) }
 
     LaunchedEffect(target) {
         val file = target
@@ -203,6 +218,54 @@ fun InstallerScreen(path: String?, bottomPadding: Dp, onBack: () -> Unit) {
         }
     }
 
+    val batchPicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenMultipleDocuments()
+    ) { selected ->
+        batchQueue = selected.take(MAX_BATCH_INSTALLS)
+        batchNames = batchQueue.mapIndexed { index, uri ->
+            displayName(context, uri) ?: "Package ${index + 1}"
+        }
+        batchSelectionWarning = selected.size > MAX_BATCH_INSTALLS
+        batchResults = emptyList()
+        batchCurrent = 0
+    }
+
+    fun installBatch() {
+        if (batchRunning || batchQueue.isEmpty()) return
+        val queue = batchQueue
+        val selectedOptions = options
+        batchResults = emptyList()
+        batchRunning = true
+        scope.launch {
+            val completed = mutableListOf<BatchInstallResult>()
+            queue.forEachIndexed { index, uri ->
+                batchCurrent = index + 1
+                val name = batchNames.getOrNull(index) ?: "Package ${index + 1}"
+                val file = withContext(Dispatchers.IO) { stage(context, uri) }
+                if (file == null) {
+                    completed += BatchInstallResult(
+                        name,
+                        AppInstall.Outcome.Failed(context.getString(R.string.install_could_not_read)),
+                        ""
+                    )
+                } else {
+                    val output = StringBuilder()
+                    val outcome = runCatching {
+                        AppInstall.install(file, selectedOptions) { output.append(it) }
+                    }.getOrElse { error ->
+                        AppInstall.Outcome.Failed(error.message ?: error.javaClass.simpleName)
+                    }
+                    withContext(Dispatchers.IO) {
+                        runCatching { PrivilegedFiles.delete(file) }
+                    }
+                    completed += BatchInstallResult(name, outcome, output.toString())
+                }
+                batchResults = completed.toList()
+            }
+            batchRunning = false
+        }
+    }
+
     // The staged copy is left until the screen is, which is what keeps a second press working.
     DisposableEffect(Unit) {
         onDispose {
@@ -262,10 +325,16 @@ fun InstallerScreen(path: String?, bottomPadding: Dp, onBack: () -> Unit) {
                             )
                         },
                         trailingContent = {
-                            PillButton(
-                                enabled = !running,
-                                onClick = { picker.launch(arrayOf("*/*")) }
-                            ) { Text(stringResource(R.string.install_choose)) }
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                PillButton(
+                                    enabled = !running && !batchRunning,
+                                    onClick = { picker.launch(arrayOf("*/*")) }
+                                ) { Text(stringResource(R.string.install_choose)) }
+                                PillButton(
+                                    enabled = !running && !batchRunning,
+                                    onClick = { batchPicker.launch(arrayOf("*/*")) }
+                                ) { Text("Batch") }
+                            }
                         },
                         centerSlots = true
                     )
@@ -274,6 +343,65 @@ fun InstallerScreen(path: String?, bottomPadding: Dp, onBack: () -> Unit) {
 
             if (target != null) {
                 item { PackageDetailsCard(details, installed, reading, unreadable) }
+            }
+
+            if (batchQueue.isNotEmpty()) {
+                item {
+                    SegmentedCard {
+                        Column(
+                            modifier = Modifier.padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text("Batch queue (${batchQueue.size})", style = MaterialTheme.typography.titleSmall)
+                            if (batchSelectionWarning) {
+                                Text(
+                                    "The queue is limited to $MAX_BATCH_INSTALLS files. The remaining selections were skipped.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.error
+                                )
+                            }
+                            batchQueue.forEachIndexed { index, uri ->
+                                val name = batchNames.getOrNull(index) ?: "Package ${index + 1}"
+                                Text(
+                                    text = buildString {
+                                        append(if (batchRunning && batchCurrent == index + 1) "Installing · " else "")
+                                        append(name)
+                                    },
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            PillButton(
+                                modifier = Modifier.fillMaxWidth(),
+                                enabled = !running && !batchRunning,
+                                onClick = { installBatch() }
+                            ) {
+                                Text(if (batchRunning) "Installing $batchCurrent of ${batchQueue.size}" else "Install ${batchQueue.size} packages")
+                            }
+                            batchResults.forEach { entry ->
+                                val success = entry.outcome is AppInstall.Outcome.Done
+                                Text(
+                                    text = if (success) "Installed: ${entry.name}" else "Failed: ${entry.name}",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = if (success) OmniTokens.brandPrimary() else MaterialTheme.colorScheme.error
+                                )
+                                if (!success) {
+                                    val message = (entry.outcome as? AppInstall.Outcome.Failed)?.message.orEmpty()
+                                    if (message.isNotBlank()) Text(message, style = MaterialTheme.typography.bodySmall)
+                                }
+                                val detail = detail(entry.output)
+                                if (detail.isNotBlank()) {
+                                    Text(
+                                        detail,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        fontFamily = FontFamily.Monospace,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
             }
 
             item {
@@ -398,7 +526,7 @@ fun InstallerScreen(path: String?, bottomPadding: Dp, onBack: () -> Unit) {
             item {
                 PillButton(
                     modifier = Modifier.fillMaxWidth(),
-                    enabled = target != null && !running,
+                    enabled = target != null && !running && !batchRunning,
                     onClick = { target?.let { file -> scope.launch { perform(file) } } }
                 ) { Text(stringResource(R.string.install_action)) }
             }
