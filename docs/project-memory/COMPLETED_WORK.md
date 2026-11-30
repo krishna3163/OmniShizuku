@@ -205,3 +205,6 @@
 
 - Completed Labs TODO 25 and 30: verified Shell history/bookmarks/output copy-export/search; added explicit V/D/I/W/E level chips to app log and logcat capture filters, preserving existing search, export, and tail-follow behavior.
 
+
+- Completed Labs TODO 31 and 33: Device Info copy-all now includes every loaded category; Files now has clickable breadcrumbs and a selected-file share action through the existing privileged read-only provider. :manager:compileDebugKotlin passed locally with Temurin JDK 21.
+

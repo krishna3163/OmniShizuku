@@ -2138,6 +2138,7 @@ Wi-Fi is required for the first restart because OmniShizuku must connect to the 
     <string name="files_action_select_all">Select all</string>
     <string name="files_action_rename">Rename</string>
     <string name="files_action_copy">Copy</string>
+    <string name="files_action_share">Share</string>
     <string name="files_action_cut">Cut</string>
     <string name="files_action_paste_copy">Paste here</string>
     <string name="files_action_paste_move">Move here</string>
