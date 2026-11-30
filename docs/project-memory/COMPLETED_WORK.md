@@ -202,3 +202,6 @@
 
 - Audited and checked Labs TODO 16 Carrier Tether (current state plus apply/restore) and 17 Mixed Audio (searchable per-app playback/focus controls). Audio Master output routing remains open because the current Audio Master screen only lists output devices; routing helper exists in SoundMaster service but has no screen control.
 
+
+- Completed Labs TODO 25 and 30: verified Shell history/bookmarks/output copy-export/search; added explicit V/D/I/W/E level chips to app log and logcat capture filters, preserving existing search, export, and tail-follow behavior.
+

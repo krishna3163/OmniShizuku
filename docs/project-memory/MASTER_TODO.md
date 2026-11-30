@@ -269,3 +269,7 @@
 | LAB-TETHER-01 | P2 | Show tether bypass state and provide apply/restore controls | TetherScreen.kt, TetherManager.kt | [x] |
 | LAB-MIXED-AUDIO-01 | P2 | Search apps and control per-app playback/focus AppOps | MixedAudioScreen.kt | [x] |
 
+
+| LAB-SHELL-01 | P2 | Persist command history, save command bookmarks, search output, and copy/export command output | ShellScreen.kt | [x] |
+| LAB-LOG-01 | P2 | Add V/D/I/W/E filters alongside search, export, and live tail-follow | LogScreen.kt | [x] |
+
