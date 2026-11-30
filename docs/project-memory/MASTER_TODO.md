@@ -262,3 +262,6 @@
 |----|----------|------|----------|--------|
 | LAB-POWER-01 | P1 | Add confirmed safe-mode reboot alongside reboot, recovery, bootloader, and shutdown actions | PowerScreen.kt, strings.xml | [x] |
 
+
+| LAB-TUNER-01 | P2 | Add status-bar icon quick presets while preserving unknown/vendor blacklist entries | SystemUiTunerScreen.kt, SystemSettingsManager.kt | [x] |
+
