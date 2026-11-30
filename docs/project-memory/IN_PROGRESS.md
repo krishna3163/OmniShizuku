@@ -31,3 +31,6 @@
 - Instrumentation executed 5 tests: 5 passed, 0 failed, 0 skipped.
 - Physical Shizuku/root/ADB/Dhizuku and OEM verification remain NOT_RUN.
 - Coverage percentage is not yet measured; no coverage gate is claimed.
+
+- Labs TODO progress: rows 1-12 and 14 complete; next audit/implementation is rows 13, 15-23 and utilities. Cross-repository fork lists remain dependent on separate source trees.
+

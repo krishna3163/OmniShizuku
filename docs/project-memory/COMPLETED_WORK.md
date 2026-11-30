@@ -194,3 +194,8 @@
 
 - Continued Labs work: added status-bar quick presets (Minimal, Show all) that preserve vendor-specific icon blacklist entries. Audited the existing Display preview/rollback and DNS preset catalog; checked TODO entries 11, 12, and 14.
 
+
+### Validation for Labs follow-up
+- Local: :manager:testDebugUnitTest and :manager:assembleDebug — PASS with Temurin JDK 21.
+- GitHub Actions: run 46449863997 on c6dfbb — PASS (unit tests, debug APK, uploaded artifact).
+
