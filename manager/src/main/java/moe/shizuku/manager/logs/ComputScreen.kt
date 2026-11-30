@@ -476,13 +476,23 @@ fun ComputScreen(
                 recordedCommands.add(cmd)
             }
 
-            if (isAdbMode) {
-                outputLog = context.getString(R.string.comput_adb_translate, cmd)
-            } else {
-                outputLog = context.getString(R.string.comput_executing, cmd)
+            val normalizedCmd = cmd.trim().let {
+                if (it.startsWith("adb shell ", ignoreCase = true)) it.substring("adb shell ".length).trim() else it
+            }
+            if (normalizedCmd.contains("libshizuku.so") && normalizedCmd.contains("--apk=") && Shizuku.pingBinder()) {
+                outputLog = "[OK] OmniShizuku service is already running. The 'adb shell' starter command is only needed from a PC when Shizuku is stopped."
+                isRunning = false
+                lastFailed = false
+                return@launch
             }
 
-            val (result, hasFailed) = executeCommandInternal(cmd)
+            if (isAdbMode) {
+                outputLog = context.getString(R.string.comput_adb_translate, normalizedCmd)
+            } else {
+                outputLog = context.getString(R.string.comput_executing, normalizedCmd)
+            }
+
+            val (result, hasFailed) = executeCommandInternal(normalizedCmd)
             val cancelled = cancelRequested.get()
             outputLog = result
             isRunning = false
