@@ -583,8 +583,14 @@ public class ShizukuService extends Service<ShizukuUserServiceManager, ShizukuCl
                 if (Objects.equals(MANAGER_APPLICATION_ID, pi.packageName))
                     continue;
 
+                // Shevery 14.6.1 binder dispatch guard: skip force-stopped / never-launched
+                // client packages during bulk startup so stopped apps are not woken or force-killed.
+                // BinderSender's ProcessObserver/UidObserver will deliver the binder when they start.
+                if (pi.applicationInfo != null && (pi.applicationInfo.flags & ApplicationInfo.FLAG_STOPPED) != 0)
+                    continue;
+
                 if (ArraysKt.contains(pi.requestedPermissions, PERMISSION)) {
-                    sendBinderToUserApp(binder, pi.packageName, userId);
+                    sendBinderToUserApp(binder, pi.packageName, userId, false, 0);
                 }
             }
         } catch (Throwable tr) {
@@ -616,18 +622,25 @@ public class ShizukuService extends Service<ShizukuUserServiceManager, ShizukuCl
     }
 
     static void sendBinderToUserApp(Binder binder, String packageName, int userId) {
-        sendBinderToUserApp(binder, packageName, userId, true);
+        sendBinderToUserApp(binder, packageName, userId, true, NULL_PROVIDER_RETRY_BACKOFF_MS.length);
     }
 
     private static final long[] NULL_PROVIDER_RETRY_BACKOFF_MS = {250L, 500L, 1000L, 1500L};
 
     static void sendBinderToUserApp(Binder binder, String packageName, int userId, boolean retry) {
-        try {
-            DeviceIdleControllerApis.addPowerSaveTempWhitelistApp(packageName, 30 * 1000, userId,
-                    316, "shell");
-            LOGGER.v("Add %d:%s to power save temp whitelist for 30s", userId, packageName);
-        } catch (Throwable tr) {
-            LOGGER.e(tr, "Failed to add %d:%s to power save temp whitelist", userId, packageName);
+        sendBinderToUserApp(binder, packageName, userId, retry, NULL_PROVIDER_RETRY_BACKOFF_MS.length);
+    }
+
+    static void sendBinderToUserApp(Binder binder, String packageName, int userId, boolean retry, int maxNullRetries) {
+        boolean isManager = Objects.equals(MANAGER_APPLICATION_ID, packageName);
+        if (isManager || maxNullRetries > 0) {
+            try {
+                DeviceIdleControllerApis.addPowerSaveTempWhitelistApp(packageName, 30 * 1000, userId,
+                        316, "shell");
+                LOGGER.v("Add %d:%s to power save temp whitelist for 30s", userId, packageName);
+            } catch (Throwable tr) {
+                LOGGER.e(tr, "Failed to add %d:%s to power save temp whitelist", userId, packageName);
+            }
         }
 
         String name = packageName + ".shizuku";
@@ -635,19 +648,24 @@ public class ShizukuService extends Service<ShizukuUserServiceManager, ShizukuCl
         IBinder token = null;
 
         try {
+            int allowedRetries = Math.min(Math.max(0, maxNullRetries), NULL_PROVIDER_RETRY_BACKOFF_MS.length);
             for (int attempt = 0; ; attempt++) {
                 provider = ActivityManagerApis.getContentProviderExternal(name, userId, token, name);
                 if (provider != null) {
                     break;
                 }
-                if (attempt >= NULL_PROVIDER_RETRY_BACKOFF_MS.length) {
-                    Log.e(TAG, "Failed to get content provider for " + name + " (user " + userId + ")");
-                    LOGGER.e("provider is null %s %d (gave up after %d attempts)", name, userId, attempt + 1);
+                if (attempt >= allowedRetries) {
+                    if (isManager || allowedRetries > 0) {
+                        Log.e(TAG, "Failed to get content provider for " + name + " (user " + userId + ")");
+                        LOGGER.e("provider is null %s %d (gave up after %d attempts)", name, userId, attempt + 1);
+                    } else {
+                        LOGGER.d("startup skip %s %d: content provider not active", name, userId);
+                    }
                     return;
                 }
                 long backoff = NULL_PROVIDER_RETRY_BACKOFF_MS[attempt];
                 LOGGER.w("provider is null %s %d, retrying in %dms (attempt %d/%d)",
-                        name, userId, backoff, attempt + 1, NULL_PROVIDER_RETRY_BACKOFF_MS.length + 1);
+                        name, userId, backoff, attempt + 1, allowedRetries + 1);
                 Thread.sleep(backoff);
             }
             boolean isAlive = provider.asBinder().pingBinder();
@@ -655,11 +673,11 @@ public class ShizukuService extends Service<ShizukuUserServiceManager, ShizukuCl
                 Log.e(TAG, "Provider is dead: " + name + " (user " + userId + ")");
                 LOGGER.e("provider is dead %s %d", name, userId);
 
-                if (retry) {
+                if (retry && isManager) {
                     ActivityManagerApis.forceStopPackageNoThrow(packageName, userId);
                     LOGGER.e("kill %s in user %d and try again", packageName, userId);
                     Thread.sleep(1000);
-                    sendBinderToUserApp(binder, packageName, userId, false);
+                    sendBinderToUserApp(binder, packageName, userId, false, allowedRetries);
                 }
                 return;
             }

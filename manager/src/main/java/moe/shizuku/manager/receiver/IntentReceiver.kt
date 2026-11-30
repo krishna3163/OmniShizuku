@@ -37,6 +37,14 @@ class IntentReceiver : BroadcastReceiver() {
         val lockUntil = prefs.getLong("intent_shell_lock_until", defaultPrefs.getLong("intent_shell_lock_until", 0L))
         if (!enabled || lockUntil > System.currentTimeMillis()) return
 
+        if (moe.shizuku.manager.security.SecuritySettings.restrictUsbAdbOnLockscreen) {
+            val km = appCtx.getSystemService(android.app.KeyguardManager::class.java)
+            if (km?.isDeviceLocked == true) {
+                Log.w("IntentReceiver", "Blocked intent execution while device is locked")
+                return
+            }
+        }
+
         val storedKey = (prefs.getString("key", null) ?: defaultPrefs.getString("intent_shell_key", null))?.replace("-", "")
         if (storedKey == null || storedKey != key) {
             val lockTime = System.currentTimeMillis() + 300000

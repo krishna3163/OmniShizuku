@@ -33,8 +33,11 @@ class UsbDebuggingHideService : Service() {
     override fun onCreate() {
         super.onCreate()
         startAsForeground()
-        // Check and recover from any prior crash or unhandled journal immediately on startup
-        UsbDebuggingHideManager.recoverFromCrashIfPending(this)
+        // Keep a lock-screen restriction in force across a service restart. The saved journal is
+        // still restored as soon as the device is unlocked or the restriction is turned off.
+        if (!shouldKeepUsbDebuggingHiddenWhileLocked()) {
+            UsbDebuggingHideManager.recoverFromCrashIfPending(this)
+        }
         UsbDebuggingHideManager.dispatchEvent(UsbDebuggingEvent.StartMonitoring)
         watchJob = serviceScope.launch { watch() }
     }
@@ -43,8 +46,11 @@ class UsbDebuggingHideService : Service() {
 
     override fun onDestroy() {
         watchJob?.cancel()
-        UsbDebuggingHideManager.restore(applicationContext)
-        UsbDebuggingHideManager.dispatchEvent(UsbDebuggingEvent.StopMonitoring)
+        val preserveLockscreenRestriction = shouldKeepUsbDebuggingHiddenWhileLocked()
+        if (!preserveLockscreenRestriction) {
+            UsbDebuggingHideManager.restore(applicationContext)
+            UsbDebuggingHideManager.dispatchEvent(UsbDebuggingEvent.StopMonitoring)
+        }
         serviceScope.cancel()
         super.onDestroy()
     }
@@ -52,16 +58,8 @@ class UsbDebuggingHideService : Service() {
     private suspend fun watch() {
         while (serviceScope.isActive) {
             val targets = runCatching { UsbDebuggingHideManager.targetPackages() }.getOrDefault(emptySet())
-            if (targets.isEmpty()) {
-                if (UsbDebuggingHideManager.restore(this)) {
-                    stopSelf()
-                    return
-                }
-                delay(5_000)
-                continue
-            }
-
-            if (!runCatching { UsbDebuggingHideManager.hasUsageAccess(this) }.getOrDefault(false)) {
+            val lockscreenRestriction = UsbDebuggingHideManager.isLockscreenRestrictionEnabled()
+            if (targets.isEmpty() && !lockscreenRestriction) {
                 if (UsbDebuggingHideManager.restore(this)) {
                     stopSelf()
                     return
@@ -71,30 +69,60 @@ class UsbDebuggingHideService : Service() {
             }
 
             val locked = getSystemService(KeyguardManager::class.java)?.isKeyguardLocked == true
+            if (targets.isNotEmpty() &&
+                !(locked && lockscreenRestriction) &&
+                !runCatching { UsbDebuggingHideManager.hasUsageAccess(this) }.getOrDefault(false)
+            ) {
+                if (UsbDebuggingHideManager.restore(this) && !lockscreenRestriction) {
+                    stopSelf()
+                    return
+                }
+                delay(5_000)
+                continue
+            }
+
             val foreground = if (!locked) {
                 runCatching { foregroundPackage() }.getOrNull()
             } else {
                 null
             }
+            val shouldHide = UsbDebuggingStateMachine.shouldHide(
+                isDeviceLocked = locked,
+                lockscreenRestrictionEnabled = lockscreenRestriction,
+                targetAppForeground = foreground != null && foreground in targets
+            )
+            val target = when {
+                locked && lockscreenRestriction -> "lockscreen"
+                shouldHide -> foreground
+                else -> null
+            }
 
             runCatching {
-                if (foreground != null && foreground in targets) {
+                if (shouldHide && target != null) {
                     val currentSnapshot = UsbDebuggingHideManager.snapshot
-                    if (currentSnapshot.activeTargetPackage != foreground) {
-                        UsbDebuggingHideManager.dispatchEvent(UsbDebuggingEvent.TargetAppForeground(foreground))
+                    if (currentSnapshot.activeTargetPackage != target) {
+                        UsbDebuggingHideManager.dispatchEvent(UsbDebuggingEvent.TargetAppForeground(target))
                     }
-                    UsbDebuggingHideManager.hide(this, foreground)
+                    UsbDebuggingHideManager.hide(this, target)
                 } else {
                     val currentSnapshot = UsbDebuggingHideManager.snapshot
-                    if (currentSnapshot.isHidden || currentSnapshot.activeTargetPackage != null) {
+                    if (currentSnapshot.isHidden ||
+                        currentSnapshot.activeTargetPackage != null ||
+                        UsbDebuggingHideManager.hasPendingRestore()
+                    ) {
                         UsbDebuggingHideManager.dispatchEvent(UsbDebuggingEvent.TargetAppBackground)
                         UsbDebuggingHideManager.restore(this)
                     }
                 }
+
             }
             delay(1_000)
         }
     }
+
+    private fun shouldKeepUsbDebuggingHiddenWhileLocked(): Boolean =
+        UsbDebuggingHideManager.isLockscreenRestrictionEnabled() &&
+            getSystemService(KeyguardManager::class.java)?.isKeyguardLocked == true
 
     private fun foregroundPackage(): String? {
         val now = System.currentTimeMillis()
@@ -149,6 +177,7 @@ class UsbDebuggingHideService : Service() {
         fun refresh(context: Context) {
             val appContext = context.applicationContext
             if (UsbDebuggingHideManager.targetPackages().isEmpty() &&
+                !UsbDebuggingHideManager.isLockscreenRestrictionEnabled() &&
                 !UsbDebuggingHideManager.hasPendingRestore()
             ) {
                 appContext.stopService(Intent(appContext, UsbDebuggingHideService::class.java))

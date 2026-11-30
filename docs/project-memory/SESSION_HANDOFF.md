@@ -1,5 +1,11 @@
 # Session Handoff - OmniShizuku
 
+## Top Forks, Security, Auto-Update & Essentials Parity Pass (2026-11-26)
+- Verified Temurin JDK 21 (`C:\Android\jdk21`) + Android SDK 37.1 (`C:\Android\Sdk`) local build/test environment.
+- Fixed Issue #73 (`ShizukuConfigManager.java`), Issue #86 (`AgyCliEngine.kt` + `TerminalScreen.kt`), self-update / rolling `latest` detection & `AppUpdateInstaller` race condition, Crashlytics opt-in consent & repo links (`BugReportDialog.kt`, `HomeScreen.kt`, `SettingsScreen.kt`), Shizuku+ App Safety Check (`AppSafetyChecker.kt`, `AppSafetyCheckSection.kt`, `RequestPermissionActivity.kt`), Auto-Restart after update (`AppUpdateRestartReceiver.kt`), Manual Add App (`AddAuthorizedAppDialog.kt`, `AppsScreen.kt`), Shevery 14.6.1 binder startup guard (`ShizukuService.java`, `BinderSender.kt`), and `AdbPairingService.kt` timeout watchdog.
+- Analyzed `sameerasw/essentials` (all 112 releases & 200 issues) and replaced OmniShizuku's broken Essentials stubs (`PocketModeService`/`PocketModeEngine`, `SmartPixelsEngine`, `EdgeLightingEngine`, `VolumeSkipperEngine`, `IslandService`/`IslandEngine`) with real `EssentialsAccessibilityService` + `EssentialsNotificationListener` + `EssentialsHealth` (`#1895`, `#1899`) + `PocketModeController` + `SmartPixelsController` + `EdgeLightingOverlayController` + `ButtonRemapController` + `IslandStateStore`/`IslandOverlayController` + 6 Quick Settings tiles (`EssentialsTiles.kt`), unhiding fixed items in `EssentialsScreen.kt` and `LabsScreen.kt`.
+- Added unit tests across `:server` and `:manager` (`ShizukuConfigManagerTest`, `AgyCliEngineTest`, `UpdateRollingReleaseTest`, `AppSafetyCheckerAndRestartTest`, `EssentialsServiceLogicTest`).
+
 ## Essentials-inspired Labs expansion (2026-11-13)
 
 - Added the centralized feature registry under `manager/.../feature/registry/`.

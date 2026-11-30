@@ -27,43 +27,66 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import moe.shizuku.manager.utils.runShellCommand
 
+import moe.shizuku.manager.essentials.service.ButtonRemapController
+import moe.shizuku.manager.essentials.service.EssentialsHealthBanner
+
 /**
- * Volume Key Track Skipper & Button Remap Controller
- * Authoritative port from Essentials (com.sameerasw.essentials.input.VolumeLongPressDetector)
- *
- * Allows controlling music playback with physical hardware volume buttons when screen is off:
- * - Long-Press Volume Up: Skip to Next Track
- * - Long-Press Volume Down: Skip to Previous Track
- * - Double Tap / Long-Press Play/Pause trigger
+ * Volume Key Track Skipper & Button Remap settings facade backed by
+ * [ButtonRemapController] inside [EssentialsAccessibilityService].
  */
 object VolumeSkipperEngine {
-    private const val PREFS_NAME = "essentials_volume_skipper"
-    private const val KEY_ENABLED = "volume_skip_enabled"
-    private const val KEY_DURATION = "volume_skip_duration"
-    private const val KEY_HAPTIC = "volume_skip_haptic"
-
     private fun getPrefs(context: Context): SharedPreferences =
-        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        context.applicationContext.getSharedPreferences(ButtonRemapController.PREFS, Context.MODE_PRIVATE)
 
     fun isEnabled(context: Context): Boolean =
-        getPrefs(context).getBoolean(KEY_ENABLED, false)
+        getPrefs(context).getBoolean(ButtonRemapController.KEY_ENABLED, false)
 
     fun getDuration(context: Context): Int =
-        getPrefs(context).getInt(KEY_DURATION, 500)
+        getPrefs(context).getInt(ButtonRemapController.KEY_DURATION, 500)
 
     fun isHapticEnabled(context: Context): Boolean =
-        getPrefs(context).getBoolean(KEY_HAPTIC, true)
+        getPrefs(context).getBoolean(ButtonRemapController.KEY_HAPTIC, true)
+
+    fun isScreenOffOnly(context: Context): Boolean =
+        getPrefs(context).getBoolean(ButtonRemapController.KEY_SCREEN_OFF_ONLY, false)
+
+    fun isPauseOnVolumeDialog(context: Context): Boolean =
+        getPrefs(context).getBoolean(ButtonRemapController.KEY_PAUSE_DIALOG, true)
+
+    fun getUpAction(context: Context): String =
+        getPrefs(context).getString(ButtonRemapController.KEY_ACTION_UP, ButtonRemapController.ButtonAction.NEXT_TRACK.name)
+            ?: ButtonRemapController.ButtonAction.NEXT_TRACK.name
+
+    fun getDownAction(context: Context): String =
+        getPrefs(context).getString(ButtonRemapController.KEY_ACTION_DOWN, ButtonRemapController.ButtonAction.PREV_TRACK.name)
+            ?: ButtonRemapController.ButtonAction.PREV_TRACK.name
 
     fun setEnabled(context: Context, enabled: Boolean) {
-        getPrefs(context).edit().putBoolean(KEY_ENABLED, enabled).apply()
+        getPrefs(context).edit().putBoolean(ButtonRemapController.KEY_ENABLED, enabled).commit()
     }
 
     fun setDuration(context: Context, durationMs: Int) {
-        getPrefs(context).edit().putInt(KEY_DURATION, durationMs).apply()
+        getPrefs(context).edit().putInt(ButtonRemapController.KEY_DURATION, durationMs).commit()
     }
 
     fun setHapticEnabled(context: Context, enabled: Boolean) {
-        getPrefs(context).edit().putBoolean(KEY_HAPTIC, enabled).apply()
+        getPrefs(context).edit().putBoolean(ButtonRemapController.KEY_HAPTIC, enabled).commit()
+    }
+
+    fun setScreenOffOnly(context: Context, enabled: Boolean) {
+        getPrefs(context).edit().putBoolean(ButtonRemapController.KEY_SCREEN_OFF_ONLY, enabled).commit()
+    }
+
+    fun setPauseOnVolumeDialog(context: Context, enabled: Boolean) {
+        getPrefs(context).edit().putBoolean(ButtonRemapController.KEY_PAUSE_DIALOG, enabled).commit()
+    }
+
+    fun setUpAction(context: Context, action: String) {
+        getPrefs(context).edit().putString(ButtonRemapController.KEY_ACTION_UP, action).commit()
+    }
+
+    fun setDownAction(context: Context, action: String) {
+        getPrefs(context).edit().putString(ButtonRemapController.KEY_ACTION_DOWN, action).commit()
     }
 
     fun performHaptic(context: Context) {
@@ -114,6 +137,10 @@ fun MediaKeyScreen(
     var isEnabled by remember { mutableStateOf(VolumeSkipperEngine.isEnabled(context)) }
     var duration by remember { mutableIntStateOf(VolumeSkipperEngine.getDuration(context)) }
     var haptic by remember { mutableStateOf(VolumeSkipperEngine.isHapticEnabled(context)) }
+    var screenOffOnly by remember { mutableStateOf(VolumeSkipperEngine.isScreenOffOnly(context)) }
+    var pauseVolumeDialog by remember { mutableStateOf(VolumeSkipperEngine.isPauseOnVolumeDialog(context)) }
+    var upAction by remember { mutableStateOf(VolumeSkipperEngine.getUpAction(context)) }
+    var downAction by remember { mutableStateOf(VolumeSkipperEngine.getDownAction(context)) }
 
     Scaffold(
         topBar = {
@@ -140,6 +167,8 @@ fun MediaKeyScreen(
                 .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
+            EssentialsHealthBanner(requireAccessibility = true)
+
             // Master Switch
             Card(
                 shape = RoundedCornerShape(20.dp),
@@ -232,6 +261,98 @@ fun MediaKeyScreen(
                             },
                             enabled = isEnabled
                         )
+                    }
+
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Pause while volume slider open", fontWeight = FontWeight.SemiBold)
+                            Text("Avoids intercepting holds while adjusting volume UI", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Switch(
+                            checked = pauseVolumeDialog,
+                            onCheckedChange = {
+                                pauseVolumeDialog = it
+                                VolumeSkipperEngine.setPauseOnVolumeDialog(context, it)
+                            },
+                            enabled = isEnabled
+                        )
+                    }
+
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Only when screen is off", fontWeight = FontWeight.SemiBold)
+                            Text("Keeps volume buttons standard while screen is awake (#107)", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Switch(
+                            checked = screenOffOnly,
+                            onCheckedChange = {
+                                screenOffOnly = it
+                                VolumeSkipperEngine.setScreenOffOnly(context, it)
+                            },
+                            enabled = isEnabled
+                        )
+                    }
+                }
+            }
+
+            // Button Action Mapping
+            Card(
+                shape = RoundedCornerShape(20.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(20.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Text("Volume Long-Press Actions", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                    val choices = listOf(
+                        ButtonRemapController.ButtonAction.NEXT_TRACK to "Next Track",
+                        ButtonRemapController.ButtonAction.PREV_TRACK to "Prev Track",
+                        ButtonRemapController.ButtonAction.PLAY_PAUSE to "Play/Pause",
+                        ButtonRemapController.ButtonAction.TOGGLE_FLASHLIGHT to "Flashlight",
+                        ButtonRemapController.ButtonAction.MUTE_MEDIA to "Mute Media",
+                        ButtonRemapController.ButtonAction.TOGGLE_RINGER to "Ring Mode",
+                    )
+                    Text("Volume Up Hold", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        choices.take(4).forEach { (act, label) ->
+                            FilterChip(
+                                selected = upAction == act.name,
+                                onClick = {
+                                    upAction = act.name
+                                    VolumeSkipperEngine.setUpAction(context, act.name)
+                                },
+                                label = { Text(label, fontSize = 11.sp) },
+                                enabled = isEnabled,
+                            )
+                        }
+                    }
+                    Text("Volume Down Hold", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        choices.take(4).forEach { (act, label) ->
+                            FilterChip(
+                                selected = downAction == act.name,
+                                onClick = {
+                                    downAction = act.name
+                                    VolumeSkipperEngine.setDownAction(context, act.name)
+                                },
+                                label = { Text(label, fontSize = 11.sp) },
+                                enabled = isEnabled,
+                            )
+                        }
                     }
                 }
             }

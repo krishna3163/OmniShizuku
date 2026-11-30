@@ -6,13 +6,14 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageInstaller
+import android.net.Uri
 import android.os.Build
 import android.os.Process
+import android.provider.Settings
 import androidx.core.content.ContextCompat
 import java.io.File
-import kotlin.coroutines.resume
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 
@@ -51,24 +52,62 @@ object AppUpdateInstaller {
     suspend fun install(context: Context, apkFile: File): Result = withContext(Dispatchers.IO) {
         val appContext = context.applicationContext ?: context
         val pm = appContext.packageManager
-        val sessionId: Int
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !pm.canRequestPackageInstalls()) {
+            val permIntent = Intent(
+                Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                Uri.parse("package:${appContext.packageName}")
+            ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            return@withContext Result.UserActionRequired(permIntent)
+        }
+
+        val deferred = CompletableDeferred<Result>()
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(ctx: Context?, intent: Intent?) {
+                if (intent?.action != ACTION_INSTALL_STATUS) return
+                val status = intent.getIntExtra(
+                    PackageInstaller.EXTRA_STATUS,
+                    PackageInstaller.STATUS_FAILURE
+                )
+                when (status) {
+                    PackageInstaller.STATUS_PENDING_USER_ACTION -> {
+                        deferred.complete(Result.UserActionRequired(confirmIntent(intent)))
+                    }
+                    PackageInstaller.STATUS_SUCCESS -> {
+                        deferred.complete(Result.Success(status))
+                    }
+                    else -> {
+                        val msg = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE)
+                        deferred.complete(Result.Failed(status, msg ?: "install_status_$status"))
+                    }
+                }
+            }
+        }
+        val filter = IntentFilter(ACTION_INSTALL_STATUS)
+        val flags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            ContextCompat.RECEIVER_NOT_EXPORTED
+        } else {
+            0
+        }
+        // Register BEFORE session.commit() so immediate system callbacks cannot be missed.
+        ContextCompat.registerReceiver(appContext, receiver, filter, flags)
+
         try {
             val params = PackageInstaller.SessionParams(
-                            PackageInstaller.SessionParams.MODE_FULL_INSTALL,
-                        ).apply {
-                            setOriginatingUid(Process.myUid())
-                        }
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) { // 34: this package may replace itself
+                PackageInstaller.SessionParams.MODE_FULL_INSTALL,
+            ).apply {
+                setOriginatingUid(Process.myUid())
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
                 params.setRequestUpdateOwnership(true)
             }
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) { // 31: always surface the explicit user confirm
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 params.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_REQUIRED)
             }
-            sessionId = pm.packageInstaller.createSession(params)
+            val sessionId = pm.packageInstaller.createSession(params)
             val session = pm.packageInstaller.openSession(sessionId)
             try {
                 apkFile.inputStream().use { input ->
-                    val output = session.openWrite("base.apk", 0, apkFile.length() )
+                    val output = session.openWrite("base.apk", 0, apkFile.length())
                     input.copyTo(output, 64 * 1024)
                     session.fsync(output)
                     output.close()
@@ -77,10 +116,14 @@ object AppUpdateInstaller {
             } finally {
                 session.close()
             }
+            withTimeout(INSTALL_TIMEOUT_MINUTES * 60 * 1000) {
+                deferred.await()
+            }
         } catch (e: Exception) {
-            return@withContext Result.Failed(null, e.message ?: e.javaClass.simpleName)
+            Result.Failed(null, e.message ?: e.javaClass.simpleName)
+        } finally {
+            runCatching { appContext.unregisterReceiver(receiver) }
         }
-        awaitStatus(appContext, sessionId)
     }
 
     /** The broadcast is targeted at our own package so no other receiver can race us. */
@@ -92,47 +135,6 @@ object AppUpdateInstaller {
             intent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE
         )
-    }
-
-    private suspend fun awaitStatus(context: Context, sessionId: Int): Result = withContext(Dispatchers.Main.immediate) {
-        withTimeout(INSTALL_TIMEOUT_MINUTES * 60 * 1000) {
-            suspendCancellableCoroutine { cont ->
-                val receiver = object : BroadcastReceiver() {
-                    override fun onReceive(ctx: Context?, intent: Intent?) {
-                        if (intent?.action != ACTION_INSTALL_STATUS) return
-                        val status = intent.getIntExtra(
-                            PackageInstaller.EXTRA_STATUS,
-                            PackageInstaller.STATUS_FAILURE
-                        )
-                        when (status) {
-                            PackageInstaller.STATUS_PENDING_USER_ACTION -> {
-                                val confirm = confirmIntent(intent)
-                                if (cont.isActive) cont.resume(Result.UserActionRequired(confirm))
-                            }
-                            PackageInstaller.STATUS_SUCCESS -> {
-                                if (cont.isActive) cont.resume(Result.Success(status))
-                            }
-                            else -> {
-                                val msg = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE)
-                                if (cont.isActive) {
-                                    cont.resume(Result.Failed(status, msg ?: "install_status_$status"))
-                                }
-                            }
-                        }
-                        runCatching { context.unregisterReceiver(this) }
-                    }
-                }
-                val filter = IntentFilter(ACTION_INSTALL_STATUS)
-                val flags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
- // 33: implicit broadcast from the system install dialog
-                    ContextCompat.RECEIVER_NOT_EXPORTED
-                } else {
-                    0
-                }
-                ContextCompat.registerReceiver(context, receiver, filter, flags)
-                cont.invokeOnCancellation { runCatching { context.unregisterReceiver(receiver) } }
-            }
-        }
     }
 
     private fun confirmIntent(intent: Intent): Intent? {

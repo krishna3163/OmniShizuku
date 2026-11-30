@@ -61,3 +61,43 @@ suspend fun shareAppLog(context: Context): Boolean {
 
     return shareFile(context, file)
 }
+
+suspend fun shareAppLogByGmail(context: Context, crashDetails: String): Boolean {
+    val file = withContext(Dispatchers.IO) {
+        File(context.cacheDir, SHARED_LOG).takeIf { Diag.write(it) }
+    } ?: return false
+
+    return runCatching {
+        val uri = FileProvider.getUriForFile(
+            context,
+            "${context.packageName}.fileprovider",
+            file
+        )
+        val gmail = Intent(Intent.ACTION_SEND).apply {
+            setPackage("com.google.android.gm")
+            type = "text/plain"
+            putExtra(Intent.EXTRA_EMAIL, arrayOf("kk3163019@gmail.com"))
+            putExtra(Intent.EXTRA_SUBJECT, "OmniShizuku crash report")
+            putExtra(Intent.EXTRA_TEXT, crashDetails)
+            putExtra(Intent.EXTRA_STREAM, uri)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        val fallback = Intent.createChooser(
+            Intent(Intent.ACTION_SEND).apply {
+                type = "text/plain"
+                putExtra(Intent.EXTRA_EMAIL, arrayOf("kk3163019@gmail.com"))
+                putExtra(Intent.EXTRA_SUBJECT, "OmniShizuku crash report")
+                putExtra(Intent.EXTRA_TEXT, crashDetails)
+                putExtra(Intent.EXTRA_STREAM, uri)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            },
+            "Send crash report"
+        )
+        context.startActivity(
+            if (context.packageManager.resolveActivity(gmail, 0) != null) gmail else fallback
+        )
+        true
+    }.onFailure {
+        Diag.warn(AppConstants.TAG, "could not open Gmail for a crash report", it)
+    }.getOrDefault(false)
+}

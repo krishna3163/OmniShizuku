@@ -71,6 +71,12 @@ sealed interface UsbDebuggingEvent {
 
 object UsbDebuggingStateMachine {
 
+    fun shouldHide(
+        isDeviceLocked: Boolean,
+        lockscreenRestrictionEnabled: Boolean,
+        targetAppForeground: Boolean
+    ): Boolean = if (isDeviceLocked) lockscreenRestrictionEnabled else targetAppForeground
+
     fun reduce(snapshot: UsbDebuggingSnapshot, event: UsbDebuggingEvent): UsbDebuggingSnapshot {
         return when (event) {
             UsbDebuggingEvent.StartMonitoring -> when (snapshot.state) {
@@ -144,6 +150,12 @@ object UsbDebuggingStateMachine {
 
             is UsbDebuggingEvent.HideCompleted -> when (snapshot.state) {
                 UsbDebuggingState.HIDING -> snapshot.copy(
+                    state = UsbDebuggingState.HIDDEN,
+                    lastVerifiedSetting = event.verifiedSetting,
+                    lastError = null
+                )
+                UsbDebuggingState.MONITORING,
+                UsbDebuggingState.HIDE_REQUESTED -> snapshot.copy(
                     state = UsbDebuggingState.HIDDEN,
                     lastVerifiedSetting = event.verifiedSetting,
                     lastError = null

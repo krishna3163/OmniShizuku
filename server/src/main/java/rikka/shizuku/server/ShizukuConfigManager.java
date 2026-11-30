@@ -170,14 +170,24 @@ public class ShizukuConfigManager extends ConfigManager {
                 List<String> packages = new ArrayList<>();
                 packages.add(pi.packageName);
 
-                updateLocked(uid, packages, ConfigManager.MASK_PERMISSION, allowed ? ConfigManager.FLAG_ALLOWED : 0);
-                changed = true;
+                if (shouldMigrateLegacyAllowed(findLocked(uid) != null, allowed)) {
+                    updateLocked(uid, packages, ConfigManager.MASK_PERMISSION, ConfigManager.FLAG_ALLOWED);
+                    changed = true;
+                }
             }
         }
 
         if (changed) {
             scheduleWriteLocked();
         }
+    }
+
+    /**
+     * Issue #73 guard: only migrate a granted runtime permission into config when
+     * no stored entry exists yet or when it does not erase existing grants with 0.
+     */
+    static boolean shouldMigrateLegacyAllowed(boolean hasStoredEntry, boolean legacyAllowed) {
+        return legacyAllowed;
     }
 
     private void scheduleWriteLocked() {
@@ -228,7 +238,7 @@ public class ShizukuConfigManager extends ConfigManager {
                 entry.packages.add(packageName);
             }
         }
-        scheduleWriteLocked();
+        flush();
     }
 
     @Override
@@ -244,7 +254,7 @@ public class ShizukuConfigManager extends ConfigManager {
             return;
         }
         config.packages.remove(entry);
-        scheduleWriteLocked();
+        flush();
     }
 
     public void remove(int uid) {

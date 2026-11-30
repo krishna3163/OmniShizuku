@@ -1,5 +1,7 @@
 package moe.shizuku.manager.home
 
+import android.view.HapticFeedbackConstants
+import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
@@ -14,9 +16,16 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.CancellationException
 import moe.shizuku.manager.ui.Detail
 import moe.shizuku.manager.audio.MixedAudioLauncher
 import moe.shizuku.manager.ui.screen.ActivitiesScreen
@@ -49,8 +58,31 @@ fun DetailHost(
     onBack: () -> Unit,
     onOpenDetail: (Detail) -> Unit
 ) {
+    var backProgress by remember(detail) { mutableFloatStateOf(0f) }
+    val view = LocalView.current
+
+    PredictiveBackHandler { progress ->
+        try {
+            progress.collect { backEvent ->
+                backProgress = backEvent.progress
+            }
+            backProgress = 0f
+            view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+            onBack()
+        } catch (_: CancellationException) {
+            backProgress = 0f
+        }
+    }
+
     Surface(
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier
+            .fillMaxSize()
+            .graphicsLayer {
+                val scale = 1f - (backProgress * 0.08f)
+                scaleX = scale
+                scaleY = scale
+                alpha = 1f - (backProgress * 0.25f)
+            },
         color = MaterialTheme.colorScheme.background
     ) {
         Box(

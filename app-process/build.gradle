@@ -9,7 +9,7 @@ android {
 
     defaultConfig {
         minSdk = 21
-        targetSdk = 36
+        targetSdk = 37
     }
 
     buildFeatures {

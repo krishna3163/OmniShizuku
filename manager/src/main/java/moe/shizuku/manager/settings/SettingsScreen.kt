@@ -352,6 +352,7 @@ fun SettingsScreen(
     var expHaptics by remember { mutableStateOf(ModuleSettings.isServiceStateHapticsEnabled()) }
     var expUptime by remember { mutableStateOf(ModuleSettings.isServiceUptimeShown()) }
     var expKeepScreen by remember { mutableStateOf(ModuleSettings.isKeepScreenOnWhileStarting()) }
+    var shakeToReportBug by remember { mutableStateOf(ShizukuSettings.isShakeToReportBug()) }
     var showUnsafeDialog by remember { mutableStateOf(false) }
     var showRevokeDialog by remember { mutableStateOf(false) }
     var recreateTick by remember { mutableIntStateOf(0) }
@@ -858,6 +859,7 @@ fun SettingsScreen(
                             expHaptics = expHaptics,
                             expUptime = expUptime,
                             expKeepScreen = expKeepScreen,
+                            shakeToReportBug = shakeToReportBug,
                             onNotifyRecoveryChange = { value ->
                                 notifyRecovery = value
                                 ModuleSettings.setNotifyOnRecovery(value)
@@ -885,6 +887,10 @@ fun SettingsScreen(
                             onExpKeepScreenChange = { value ->
                                 expKeepScreen = value
                                 ModuleSettings.setKeepScreenOnWhileStarting(value)
+                            },
+                            onShakeToReportBugChange = { value ->
+                                shakeToReportBug = value
+                                ShizukuSettings.setShakeToReportBug(value)
                             },
                             onOpenAccessibility = {
                                 context.startActivity(Intent(context, AccessibilityManagerActivity::class.java))
@@ -1905,6 +1911,7 @@ private fun LazyListScope.extrasSectionContent(
     expHaptics: Boolean,
     expUptime: Boolean,
     expKeepScreen: Boolean,
+    shakeToReportBug: Boolean,
     onNotifyRecoveryChange: (Boolean) -> Unit,
     onAutoRefreshChange: (Boolean) -> Unit,
     onVerboseLoggingChange: (Boolean) -> Unit,
@@ -1912,6 +1919,7 @@ private fun LazyListScope.extrasSectionContent(
     onExpHapticsChange: (Boolean) -> Unit,
     onExpUptimeChange: (Boolean) -> Unit,
     onExpKeepScreenChange: (Boolean) -> Unit,
+    onShakeToReportBugChange: (Boolean) -> Unit,
     onOpenAccessibility: () -> Unit,
     onRestartService: () -> Unit,
     onClearUpdateBanner: () -> Unit,
@@ -1956,6 +1964,14 @@ private fun LazyListScope.extrasSectionContent(
                 summary = stringResource(R.string.lab_verbose_logging_summary),
                 checked = verboseLogging,
                 onCheckedChange = onVerboseLoggingChange
+            )
+            GroupDivider()
+            SwitchSettingsRow(
+                icon = R.drawable.ic_warning_24,
+                title = stringResource(R.string.settings_shake_to_report_title),
+                summary = stringResource(R.string.settings_shake_to_report_summary),
+                checked = shakeToReportBug,
+                onCheckedChange = onShakeToReportBugChange
             )
             GroupDivider()
             SettingsRow(

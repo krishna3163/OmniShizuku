@@ -20,11 +20,12 @@ plugins {
 }
 
 android {
-    compileSdk = 36
+    compileSdk = 37
+    compileSdkMinor = 1
     minSdk = 24
-    targetSdk = 36
-    ndkVersion = "30.0.14904198"
-    buildToolsVersion = "36.0.0"
+    targetSdk = 37
+    ndkVersion = "29.0.14206865"
+    buildToolsVersion = "37.0.0"
 }
 
 dependencyResolutionManagement {

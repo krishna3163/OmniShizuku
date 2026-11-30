@@ -12,6 +12,9 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.*
@@ -32,6 +35,7 @@ import kotlinx.coroutines.withContext
 import moe.shizuku.manager.ui.component.SegmentedListItem
 import moe.shizuku.manager.ui.theme.OmniTokens
 import moe.shizuku.manager.utils.ShizukuStateMachine
+import moe.shizuku.manager.security.SensitiveClipboard
 
 private const val PREFS = "local_shell"
 
@@ -80,6 +84,8 @@ fun LocalShellScreen(
     var outputLines by remember { mutableStateOf<List<ShellLine>>(emptyList()) }
     var exitCode by remember { mutableStateOf<Int?>(null) }
     var executionDurationMs by remember { mutableStateOf<Long?>(null) }
+    var commandHistory by remember { mutableStateOf<List<String>>(emptyList()) }
+    var outputFilter by remember { mutableStateOf("") }
 
     val session = remember { ShellSession() }
     val shizukuRunning = remember { ShizukuStateMachine.isRunning() }
@@ -106,6 +112,7 @@ fun LocalShellScreen(
         exitCode = null
         executionDurationMs = null
         outputLines = listOf(ShellLine("$ $trimmed", ShellLine.Kind.COMMAND))
+        commandHistory = (listOf(trimmed) + commandHistory.filterNot { it == trimmed }).take(10)
 
         scope.launch {
             val startTime = System.currentTimeMillis()
@@ -237,6 +244,8 @@ fun LocalShellScreen(
                     placeholder = { Text("e.g. pm list packages, getprop, dumpsys") },
                     singleLine = false,
                     maxLines = 3,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
+                    keyboardActions = KeyboardActions(onSend = { executeCommand(commandText) }),
                     trailingIcon = {
                         if (commandText.isNotEmpty()) {
                             IconButton(onClick = { commandText = "" }) {
@@ -246,6 +255,22 @@ fun LocalShellScreen(
                     },
                     modifier = Modifier.fillMaxWidth()
                 )
+                if (commandHistory.isNotEmpty()) {
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        commandHistory.forEach { histCmd ->
+                            AssistChip(
+                                onClick = { commandText = histCmd },
+                                label = { Text(histCmd, maxLines = 1, fontFamily = FontFamily.Monospace) }
+                            )
+                        }
+                    }
+                }
             }
 
             // Execution Controls & Save Default
@@ -462,9 +487,12 @@ fun LocalShellScreen(
                                 Text(intentShellKey, style = MaterialTheme.typography.bodyMedium, fontFamily = FontFamily.Monospace)
                             }
                             IconButton(onClick = {
-                                val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                                clipboard.setPrimaryClip(ClipData.newPlainText("access_key", intentShellKey))
-                                Toast.makeText(context, "Key copied to clipboard", Toast.LENGTH_SHORT).show()
+                                val copied = SensitiveClipboard.put(context, "access_key", intentShellKey)
+                                Toast.makeText(
+                                    context,
+                                    if (copied) "Key copied to clipboard" else "Could not copy key",
+                                    Toast.LENGTH_SHORT
+                                ).show()
                             }) {
                                 Icon(Icons.Outlined.ContentCopy, contentDescription = "Copy access key")
                             }

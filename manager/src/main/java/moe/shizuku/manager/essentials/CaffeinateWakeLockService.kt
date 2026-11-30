@@ -129,11 +129,14 @@ class CaffeinateWakeLockService : Service() {
             else -> {
                 generation = intent?.getLongExtra("generation", CaffeinateController.coordinator.generation)
                     ?: CaffeinateController.coordinator.generation
-                val newTimeout = intent?.getIntExtra("timeout_minutes", -1) ?: -1
+                val newTimeout = intent?.getIntExtra(
+                    "timeout_minutes",
+                    getSharedPreferences("caffeinate_prefs", MODE_PRIVATE).getInt("active_timeout", -1)
+                ) ?: getSharedPreferences("caffeinate_prefs", MODE_PRIVATE).getInt("active_timeout", -1)
 
                 timeoutMinutes = newTimeout
                 val safetyTimeoutMs = if (timeoutMinutes > 0) {
-                    timeoutMinutes * 60 * 1000L + 15_000L
+                    timeoutMinutes.toLong() * 60_000L + 15_000L
                 } else {
                     24 * 60 * 60 * 1000L
                 }
@@ -147,8 +150,9 @@ class CaffeinateWakeLockService : Service() {
 
                 if (timeoutMinutes != -1) {
                     startElapsedRealtime = SystemClock.elapsedRealtime()
-                    remainingMillis = timeoutMinutes * 60 * 1000L
+                    remainingMillis = timeoutMinutes.toLong() * 60_000L
                     handler.removeCallbacks(countdownRunnable)
+                    updateNotification()
                     handler.post(countdownRunnable)
                 } else {
                     remainingMillis = 0L
@@ -201,20 +205,13 @@ class CaffeinateWakeLockService : Service() {
         val activeText = if (timeoutMinutes == -1) {
             "∞"
         } else {
-            val totalSeconds = (remainingMillis / 1000).toInt()
-            val minutes = totalSeconds / 60
-            val seconds = totalSeconds % 60
-            if (minutes > 0) "${minutes}m" else "${seconds}s"
+            formatRemainingTime(remainingMillis)
         }
 
         val descText = if (timeoutMinutes == -1) {
             "Screen is being kept awake"
         } else {
-            val totalSeconds = (remainingMillis / 1000).toInt()
-            val minutes = totalSeconds / 60
-            val seconds = totalSeconds % 60
-            val timeStr = if (minutes > 0) "${minutes}m" else "${seconds}s"
-            "$timeStr remaining"
+            "${formatRemainingTime(remainingMillis)} remaining"
         }
 
         if (Build.VERSION.SDK_INT >= 35) {
@@ -278,5 +275,17 @@ class CaffeinateWakeLockService : Service() {
     private fun updateNotification() {
         val manager = getSystemService(NotificationManager::class.java)
         manager.notify(2, createNotification())
+    }
+
+    private fun formatRemainingTime(remainingMs: Long): String {
+        val totalSeconds = (remainingMs.coerceAtLeast(0L) + 999L) / 1000L
+        val hours = totalSeconds / 3600
+        val minutes = (totalSeconds % 3600) / 60
+        val seconds = totalSeconds % 60
+        return buildList {
+            if (hours > 0) add("${hours}h")
+            if (minutes > 0) add("${minutes}m")
+            if (seconds > 0 || isEmpty()) add("${seconds}s")
+        }.joinToString(" ")
     }
 }

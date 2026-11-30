@@ -7,8 +7,8 @@ import retrofit2.http.Query
 interface Bing {
     @GET("HPImageArchive.aspx")
     suspend fun getImages(
-        // limit must be <= 7
-        @Query("n") limit: Int = 7,
+        @Query("n") limit: Int = 8,
+        @Query("idx") index: Int = 0,
         @Query("format") format: String = "js"
     ): BingImageResponse
 }

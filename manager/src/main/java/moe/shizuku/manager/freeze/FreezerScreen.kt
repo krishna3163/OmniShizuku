@@ -1,13 +1,16 @@
 package moe.shizuku.manager.freeze
 
 import android.widget.Toast
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -19,6 +22,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -27,9 +31,12 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.graphics.drawable.toBitmap
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import moe.shizuku.manager.ui.component.ScrollToTopButton
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 fun FreezerScreen(
     bottomPadding: Dp,
@@ -46,6 +53,9 @@ fun FreezerScreen(
     var autoFreeze by remember { mutableStateOf(FreezerManager.isAutoFreezeEnabled(context)) }
     var confirmFreezeTag by remember { mutableStateOf<String?>(null) }
     var confirmUnfreezeTag by remember { mutableStateOf<String?>(null) }
+    var selectionMode by remember { mutableStateOf(false) }
+    val selectedPackages = remember { mutableStateListOf<String>() }
+    val listState = rememberLazyListState()
 
     fun refresh() {
         loading = true
@@ -100,8 +110,30 @@ fun FreezerScreen(
                     }
                 },
                 actions = {
-                    IconButton(onClick = { refresh() }) {
-                        Icon(Icons.Outlined.Refresh, contentDescription = "Refresh")
+                    if (selectionMode) {
+                        IconButton(onClick = {
+                            if (selectedPackages.size == filteredApps.size) {
+                                selectedPackages.clear()
+                            } else {
+                                selectedPackages.clear()
+                                selectedPackages.addAll(filteredApps.map { it.packageName })
+                            }
+                        }) {
+                            Icon(Icons.Outlined.SelectAll, contentDescription = "Select All")
+                        }
+                        IconButton(onClick = {
+                            selectionMode = false
+                            selectedPackages.clear()
+                        }) {
+                            Icon(Icons.Outlined.Close, contentDescription = "Exit Selection")
+                        }
+                    } else {
+                        IconButton(onClick = { selectionMode = true }) {
+                            Icon(Icons.Outlined.Checklist, contentDescription = "Batch Select")
+                        }
+                        IconButton(onClick = { refresh() }) {
+                            Icon(Icons.Outlined.Refresh, contentDescription = "Refresh")
+                        }
                     }
                 }
             )
@@ -170,7 +202,7 @@ fun FreezerScreen(
                     .padding(horizontal = 16.dp, vertical = 6.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                items(availableTags) { tag ->
+                items(availableTags, key = { it }) { tag ->
                     FilterChip(
                         selected = selectedTag == tag,
                         onClick = { selectedTag = tag },
@@ -211,39 +243,141 @@ fun FreezerScreen(
                 }
             }
 
+            // Batch Action Bar for Multi-Select
+            if (selectionMode && selectedPackages.isNotEmpty()) {
+                Surface(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 4.dp),
+                    shape = RoundedCornerShape(12.dp),
+                    color = MaterialTheme.colorScheme.secondaryContainer
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text(
+                            "${selectedPackages.size} selected",
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.weight(1f)
+                        )
+                        FilledTonalButton(
+                            onClick = {
+                                val targets = selectedPackages.toList()
+                                scope.launch {
+                                    var count = 0
+                                    targets.forEach { pkg ->
+                                        if (FreezerManager.freezeApp(pkg)) count++
+                                    }
+                                    Toast.makeText(context, "Froze $count/${targets.size} apps", Toast.LENGTH_SHORT).show()
+                                    selectionMode = false
+                                    selectedPackages.clear()
+                                    refresh()
+                                }
+                            },
+                            colors = ButtonDefaults.filledTonalButtonColors(
+                                containerColor = MaterialTheme.colorScheme.errorContainer,
+                                contentColor = MaterialTheme.colorScheme.onErrorContainer
+                            )
+                        ) {
+                            Icon(Icons.Outlined.AcUnit, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text("Freeze")
+                        }
+                        FilledTonalButton(
+                            onClick = {
+                                val targets = selectedPackages.toList()
+                                scope.launch {
+                                    var count = 0
+                                    targets.forEach { pkg ->
+                                        if (FreezerManager.unfreezeApp(pkg)) count++
+                                    }
+                                    Toast.makeText(context, "Unfroze $count/${targets.size} apps", Toast.LENGTH_SHORT).show()
+                                    selectionMode = false
+                                    selectedPackages.clear()
+                                    refresh()
+                                }
+                            }
+                        ) {
+                            Icon(Icons.Outlined.WbSunny, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text("Unfreeze")
+                        }
+                    }
+                }
+            }
+
             // App List
             if (loading) {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     CircularProgressIndicator()
                 }
             } else {
-                LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    items(filteredApps, key = { it.packageName }) { app ->
-                        FreezerAppCard(
-                            app = app,
-                            onToggleFreeze = {
-                                scope.launch {
-                                    val success = if (app.isFrozen) {
-                                        FreezerManager.unfreezeApp(app.packageName)
-                                    } else {
-                                        FreezerManager.freezeApp(app.packageName)
+                Text(
+                    text = "${filteredApps.size} apps",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp)
+                )
+                Box(modifier = Modifier.fillMaxSize()) {
+                    LazyColumn(
+                        state = listState,
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(
+                            start = 16.dp,
+                            top = 8.dp,
+                            end = 16.dp,
+                            bottom = bottomPadding + 16.dp
+                        ),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        items(filteredApps, key = { it.packageName }) { app ->
+                            val isSelected = app.packageName in selectedPackages
+                            FreezerAppCard(
+                                app = app,
+                                selectionMode = selectionMode,
+                                isSelected = isSelected,
+                                onClick = {
+                                    if (selectionMode) {
+                                        if (isSelected) selectedPackages.remove(app.packageName)
+                                        else selectedPackages.add(app.packageName)
                                     }
-                                    if (success) {
-                                        refresh()
-                                    } else {
-                                        Toast.makeText(context, "Action failed", Toast.LENGTH_SHORT).show()
+                                },
+                                onLongClick = {
+                                    if (!selectionMode) {
+                                        selectionMode = true
+                                        selectedPackages.add(app.packageName)
                                     }
+                                },
+                                onToggleFreeze = {
+                                    scope.launch {
+                                        val success = if (app.isFrozen) {
+                                            FreezerManager.unfreezeApp(app.packageName)
+                                        } else {
+                                            FreezerManager.freezeApp(app.packageName)
+                                        }
+                                        if (success) {
+                                            refresh()
+                                        } else {
+                                            Toast.makeText(context, "Action failed", Toast.LENGTH_SHORT).show()
+                                        }
+                                    }
+                                },
+                                onManageTags = {
+                                    selectedAppForTags = app
                                 }
-                            },
-                            onManageTags = {
-                                selectedAppForTags = app
-                            }
-                        )
+                            )
+                        }
                     }
+                    ScrollToTopButton(
+                        listState = listState,
+                        bottomPadding = bottomPadding,
+                        modifier = Modifier.align(Alignment.BottomEnd)
+                    )
                 }
             }
         }
@@ -283,27 +417,40 @@ fun FreezerScreen(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun FreezerAppCard(
     app: FreezableApp,
+    selectionMode: Boolean,
+    isSelected: Boolean,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit,
     onToggleFreeze: () -> Unit,
     onManageTags: () -> Unit
 ) {
     val context = LocalContext.current
-    val iconBitmap = remember(app.packageName) {
-        runCatching {
-            context.packageManager.getApplicationIcon(app.packageName).toBitmap(96, 96).asImageBitmap()
-        }.getOrNull()
+    val iconBitmap by produceState<ImageBitmap?>(initialValue = null, app.packageName) {
+        value = withContext(Dispatchers.IO) {
+            runCatching {
+                context.packageManager.getApplicationIcon(app.packageName).toBitmap(96, 96).asImageBitmap()
+            }.getOrNull()
+        }
     }
 
     Card(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .combinedClickable(
+                onClick = onClick,
+                onLongClick = onLongClick
+            ),
         shape = RoundedCornerShape(12.dp),
         colors = CardDefaults.cardColors(
-            containerColor = if (app.isFrozen)
-                MaterialTheme.colorScheme.surfaceContainerHigh
-            else
-                MaterialTheme.colorScheme.surface
+            containerColor = when {
+                isSelected -> MaterialTheme.colorScheme.secondaryContainer
+                app.isFrozen -> MaterialTheme.colorScheme.surfaceContainerHigh
+                else -> MaterialTheme.colorScheme.surface
+            }
         )
     ) {
         Row(
@@ -312,9 +459,10 @@ private fun FreezerAppCard(
                 .padding(12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            if (iconBitmap != null) {
+            val currentIcon = iconBitmap
+            if (currentIcon != null) {
                 Image(
-                    bitmap = iconBitmap,
+                    bitmap = currentIcon,
                     contentDescription = null,
                     modifier = Modifier
                         .size(44.dp)
@@ -389,27 +537,34 @@ private fun FreezerAppCard(
                 }
             }
 
-            IconButton(onClick = onManageTags) {
-                Icon(Icons.Outlined.Label, contentDescription = "Tags")
-            }
+            if (selectionMode) {
+                Checkbox(
+                    checked = isSelected,
+                    onCheckedChange = { onClick() }
+                )
+            } else {
+                IconButton(onClick = onManageTags) {
+                    Icon(Icons.Outlined.Label, contentDescription = "Tags")
+                }
 
-            FilledIconButton(
-                onClick = onToggleFreeze,
-                colors = IconButtonDefaults.filledIconButtonColors(
-                    containerColor = if (app.isFrozen)
-                        MaterialTheme.colorScheme.primary
-                    else
-                        MaterialTheme.colorScheme.errorContainer,
-                    contentColor = if (app.isFrozen)
-                        MaterialTheme.colorScheme.onPrimary
-                    else
-                        MaterialTheme.colorScheme.onErrorContainer
-                )
-            ) {
-                Icon(
-                    if (app.isFrozen) Icons.Outlined.WbSunny else Icons.Outlined.AcUnit,
-                    contentDescription = if (app.isFrozen) "Unfreeze" else "Freeze"
-                )
+                FilledIconButton(
+                    onClick = onToggleFreeze,
+                    colors = IconButtonDefaults.filledIconButtonColors(
+                        containerColor = if (app.isFrozen)
+                            MaterialTheme.colorScheme.primary
+                        else
+                            MaterialTheme.colorScheme.errorContainer,
+                        contentColor = if (app.isFrozen)
+                            MaterialTheme.colorScheme.onPrimary
+                        else
+                            MaterialTheme.colorScheme.onErrorContainer
+                    )
+                ) {
+                    Icon(
+                        if (app.isFrozen) Icons.Outlined.WbSunny else Icons.Outlined.AcUnit,
+                        contentDescription = if (app.isFrozen) "Unfreeze" else "Freeze"
+                    )
+                }
             }
         }
     }

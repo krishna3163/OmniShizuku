@@ -19,6 +19,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import moe.shizuku.manager.R
 import moe.shizuku.manager.audio.data.AudioOutputBase
 import moe.shizuku.manager.audio.dialog.SoundMasterDialog
@@ -36,12 +38,25 @@ fun SoundMasterScreen(
 ) {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("soundmaster", Context.MODE_PRIVATE) }
-    var showNoti by remember { mutableStateOf(prefs.getBoolean("show_notification", false)) }
-    var showOnVolChange by remember { mutableStateOf(prefs.getBoolean("show_on_volume_change", false)) }
-    var autoHide by remember { mutableStateOf(prefs.getBoolean("auto_hide", false)) }
+    var showNoti by remember { mutableStateOf(false) }
+    var showOnVolChange by remember { mutableStateOf(false) }
+    var autoHide by remember { mutableStateOf(false) }
+    var sliders by remember { mutableStateOf<List<AudioOutputBase>>(emptyList()) }
 
-    var sliders by remember {
-        mutableStateOf(loadPackageSliders(context))
+    LaunchedEffect(Unit) {
+        val loaded = withContext(Dispatchers.IO) {
+            listOf(
+                prefs.getBoolean("show_notification", false),
+                prefs.getBoolean("show_on_volume_change", false),
+                prefs.getBoolean("auto_hide", false),
+                loadPackageSliders(context)
+            )
+        }
+        showNoti = loaded[0] as Boolean
+        showOnVolChange = loaded[1] as Boolean
+        autoHide = loaded[2] as Boolean
+        @Suppress("UNCHECKED_CAST")
+        sliders = loaded[3] as List<AudioOutputBase>
     }
 
     LabToolScaffold(

@@ -45,6 +45,7 @@ object CaffeinateController {
     private var screenOffReceiver: BroadcastReceiver? = null
 
     val timeoutPresets = listOf(5, 10, 30, 60, -1)
+    private const val ACTIVE_TIMEOUT_KEY = "active_timeout"
 
     init {
         coordinator.addListener { _, new, _ ->
@@ -58,7 +59,21 @@ object CaffeinateController {
     }
 
     fun check(context: Context) {
-        isActive.value = coordinator.isActive || isWakeLockServiceRunning(context)
+        val serviceRunning = isWakeLockServiceRunning(context)
+        if (serviceRunning && !coordinator.isRunning) {
+            val prefs = context.getSharedPreferences("caffeinate_prefs", Context.MODE_PRIVATE)
+            val timeout = prefs.getInt(ACTIVE_TIMEOUT_KEY, prefs.getInt("default_timeout", -1))
+            coordinator.transition(
+                CaffeinateEvent.StartSelection(
+                    generation = coordinator.nextGeneration(),
+                    timeoutMinutes = timeout,
+                    skipCountdown = true,
+                    abortOnScreenOff = getAbortOnScreenOff(context),
+                    currentTimeMs = SystemClock.elapsedRealtime()
+                )
+            )
+        }
+        isActive.value = coordinator.isActive || serviceRunning
     }
 
     fun toggle(context: Context) {
@@ -67,6 +82,19 @@ object CaffeinateController {
         } else {
             startSelection(context)
         }
+        refreshTile(context)
+    }
+
+    /**
+     * Cycles tile state: Off -> 5m -> 10m -> 30m -> 1h (60m) -> Infinite (-1) -> Off.
+     */
+    fun cycleOrStart(context: Context) {
+        if (!coordinator.isRunning && !isActive.value && !isStarting.value) {
+            startFor(context, getEnabledPresets(context).firstOrNull() ?: timeoutPresets.first())
+            refreshTile(context)
+            return
+        }
+        cycleTimeout(context)
         refreshTile(context)
     }
 
@@ -91,13 +119,14 @@ object CaffeinateController {
         val skip = isSkipCountdownEnabled(context)
         val gen = coordinator.nextGeneration()
         val abortScreenOff = getAbortOnScreenOff(context)
+        val updateActiveSession = coordinator.isActive || (isActive.value && isWakeLockServiceRunning(context))
 
         coordinator.transition(
             CaffeinateEvent.StartSelection(
                 generation = gen,
                 timeoutMinutes = timeoutMinutes,
                 countdownSeconds = 5,
-                skipCountdown = skip,
+                skipCountdown = skip || updateActiveSession,
                 abortOnScreenOff = abortScreenOff,
                 currentTimeMs = SystemClock.elapsedRealtime()
             )
@@ -105,7 +134,7 @@ object CaffeinateController {
 
         registerScreenOffReceiver(context)
 
-        if (skip) {
+        if (skip || updateActiveSession) {
             startService(context)
             return
         }
@@ -161,18 +190,29 @@ object CaffeinateController {
     }
 
     fun cycleTimeout(context: Context) {
-        if (!coordinator.isStarting && !isStarting.value) return
+        if (!coordinator.isStarting && !coordinator.isActive && !isStarting.value && !isActive.value) return
 
-        val enabledPresets = getEnabledPresets(context)
-        val sortedPresets = timeoutPresets.filter { enabledPresets.contains(it) }
+        val wasActive = coordinator.isActive || isActive.value
+        val enabledPresets = getEnabledPresets(context).ifEmpty { timeoutPresets }
+        val currentTimeout = if (wasActive) coordinator.snapshot.selectedTimeoutMinutes else selectedTimeout.value
+        if (currentTimeout in enabledPresets && currentTimeout == enabledPresets.last()) {
+            cancelAll(context)
+            return
+        }
+        coordinator.transition(
+            CaffeinateEvent.CycleTimeout(
+                availablePresets = enabledPresets,
+                resetCountdownSeconds = 5,
+                currentTimeMs = SystemClock.elapsedRealtime()
+            )
+        )
 
-        coordinator.transition(CaffeinateEvent.CycleTimeout(sortedPresets, resetCountdownSeconds = 5))
-
-        if (coordinator.isActive) {
+        if (wasActive) {
             startService(context)
+        } else {
+            resetSelectionTimer(context, coordinator.generation)
         }
 
-        resetSelectionTimer(context, coordinator.generation)
         refreshTile(context)
     }
 
@@ -195,6 +235,10 @@ object CaffeinateController {
     private fun startService(context: Context) {
         unregisterScreenOffReceiver(context)
         val timeout = coordinator.snapshot.selectedTimeoutMinutes
+        context.getSharedPreferences("caffeinate_prefs", Context.MODE_PRIVATE)
+            .edit()
+            .putInt(ACTIVE_TIMEOUT_KEY, timeout)
+            .apply()
         val intent = Intent(context, CaffeinateWakeLockService::class.java).apply {
             putExtra("timeout_minutes", timeout)
             putExtra("generation", coordinator.generation)
@@ -207,14 +251,28 @@ object CaffeinateController {
         unregisterScreenOffReceiver(context)
         startingJob?.cancel()
         coordinator.stop("User requested cancel")
+        context.getSharedPreferences("caffeinate_prefs", Context.MODE_PRIVATE)
+            .edit()
+            .remove(ACTIVE_TIMEOUT_KEY)
+            .apply()
         context.stopService(Intent(context, CaffeinateWakeLockService::class.java))
         refreshTile(context)
     }
 
-    private fun getEnabledPresets(context: Context): Set<Int> {
+    fun getEnabledPresets(context: Context): List<Int> {
         val prefs = context.getSharedPreferences("caffeinate_prefs", Context.MODE_PRIVATE)
         val savedPresets = prefs.getStringSet("enabled_presets", timeoutPresets.map { it.toString() }.toSet())
-        return savedPresets?.map { it.toInt() }?.toSet() ?: timeoutPresets.toSet()
+        val enabled = savedPresets.orEmpty().mapNotNull { it.toIntOrNull() }.toSet()
+        return timeoutPresets.filter { it in enabled }
+    }
+
+    fun setEnabledPresets(context: Context, presets: Set<Int>) {
+        val supported = presets.intersect(timeoutPresets.toSet())
+        require(supported.isNotEmpty())
+        context.getSharedPreferences("caffeinate_prefs", Context.MODE_PRIVATE)
+            .edit()
+            .putStringSet("enabled_presets", supported.map { it.toString() }.toSet())
+            .apply()
     }
 
     private fun isSkipCountdownEnabled(context: Context): Boolean {

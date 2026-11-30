@@ -34,6 +34,7 @@ class AdbPairingService : Service() {
         private const val replyAction = "reply"
         private const val remoteInputResultKey = "paring_code"
         private const val portKey = "paring_code"
+        private const val PAIRING_TIMEOUT_MS = 10 * 60 * 1000L
 
         fun startIntent(context: Context): Intent {
             return Intent(context, AdbPairingService::class.java).setAction(startAction)
@@ -49,6 +50,13 @@ class AdbPairingService : Service() {
     }
 
     private var adbMdns: AdbMdns? = null
+    private val watchdogHandler = android.os.Handler(android.os.Looper.getMainLooper())
+    private val pairingTimeoutRunnable = Runnable {
+        Log.w(tag, "Pairing watchdog timeout reached; stopping foreground service")
+        stopSearch()
+        stopForeground(STOP_FOREGROUND_REMOVE)
+        stopSelf()
+    }
 
     private val observer = Observer<Int> { port ->
         Log.i(tag, "Pairing service port: $port")
@@ -96,6 +104,7 @@ class AdbPairingService : Service() {
                 }
             }
             stopAction -> {
+                stopSearch()
                 stopForeground(STOP_FOREGROUND_REMOVE)
                 stopSelf()
                 null
@@ -121,18 +130,22 @@ class AdbPairingService : Service() {
     }
 
     private fun startSearch() {
+        watchdogHandler.removeCallbacks(pairingTimeoutRunnable)
+        watchdogHandler.postDelayed(pairingTimeoutRunnable, PAIRING_TIMEOUT_MS)
         if (started) return
         started = true
         adbMdns = AdbMdns(this, AdbMdns.TLS_PAIRING, observer).apply { start() }
     }
 
     private fun stopSearch() {
+        watchdogHandler.removeCallbacks(pairingTimeoutRunnable)
         if (!started) return
         started = false
         adbMdns?.stop()
     }
 
     override fun onDestroy() {
+        watchdogHandler.removeCallbacks(pairingTimeoutRunnable)
         super.onDestroy()
         stopSearch()
     }

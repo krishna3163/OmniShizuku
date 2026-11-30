@@ -18,7 +18,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -37,9 +39,18 @@ fun AudioMasterScreen(
     var customName by remember { mutableStateOf("") }
 
     fun refresh() {
-        streams = AudioMasterManager.getStreamVolumes(context)
-        devices = AudioMasterManager.getOutputDevices(context)
-        profiles = SoundProfileManager.builtIns(context) + SoundProfileManager.customProfiles(context)
+        scope.launch {
+            val (s, d, p) = withContext(Dispatchers.IO) {
+                Triple(
+                    AudioMasterManager.getStreamVolumes(context),
+                    AudioMasterManager.getOutputDevices(context),
+                    SoundProfileManager.builtIns(context) + SoundProfileManager.customProfiles(context)
+                )
+            }
+            streams = s
+            devices = d
+            profiles = p
+        }
     }
 
     LaunchedEffect(Unit) {
@@ -175,7 +186,7 @@ fun AudioMasterScreen(
                 }
             }
 
-            items(streams) { streamInfo ->
+            items(streams, key = { it.name }) { streamInfo ->
                 var currentVal by remember(streamInfo.currentVolume) { mutableFloatStateOf(streamInfo.currentVolume.toFloat()) }
 
                 Card(

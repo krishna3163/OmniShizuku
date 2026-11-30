@@ -8,6 +8,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.decodeFromString
+import moe.shizuku.manager.BuildConfig
 import moe.shizuku.manager.R
 import moe.shizuku.manager.ShizukuApplication
 import moe.shizuku.manager.ShizukuSettings
@@ -18,6 +19,9 @@ import okhttp3.Response
 import java.io.File
 import java.io.IOException
 import java.security.MessageDigest
+import java.text.SimpleDateFormat
+import java.util.Locale
+import java.util.TimeZone
 
 object UpdateHelper {
     private val app = ShizukuApplication.application
@@ -64,21 +68,27 @@ object UpdateHelper {
         val version: Version,
         val filename: String,
         val url: String,
-        val digest: String
-    )
+        val digest: String? = null,
+        val publishedAt: Long = 0L,
+        val rolling: Boolean = false,
+    ) {
+        val promptKey: String
+            get() = if (rolling) "rolling:$publishedAt" else version.toString()
+    }
 
     @Serializable
     data class GitHubRelease(
         val tag_name: String,
-        val prerelease: Boolean,
-        val assets: List<GitHubAsset>
+        val prerelease: Boolean = false,
+        val published_at: String? = null,
+        val assets: List<GitHubAsset> = emptyList(),
     )
 
     @Serializable
     data class GitHubAsset(
         val name: String,
         val browser_download_url: String,
-        val digest: String
+        val digest: String? = null,
     )
 
     private lateinit var latestRelease: Release
@@ -120,16 +130,32 @@ object UpdateHelper {
 
     /** A background check: it reports through its result, so it never toasts on its own. */
     suspend fun isNewUpdateAvailable(): Boolean {
-        val lastPromptedVersion =
-            Version.parse(ShizukuSettings.getLastPromptedVersion())
-                ?: Version.parse(getVersionName())
-                ?: return false
         val result = check()
-        return result is CheckResult.Available && result.release.version > lastPromptedVersion
+        if (result !is CheckResult.Available) return false
+        val release = result.release
+        val last = ShizukuSettings.getLastPromptedVersion()
+        return if (release.rolling) {
+            release.publishedAt > (last.removePrefix("rolling:").toLongOrNull() ?: 0L)
+        } else {
+            val lastPromptedVersion =
+                Version.parse(last)
+                    ?: Version.parse(getVersionName())
+                    ?: return false
+            release.version > lastPromptedVersion
+        }
     }
 
     /** A background check as well, used as [update]'s guard; failures are swallowed. */
     suspend fun isUpdateAvailable(): Boolean = check() is CheckResult.Available
+
+    private fun installedBuildTime(): Long =
+        try {
+            appContext.packageManager
+                .getPackageInfo(appContext.packageName, 0)
+                .lastUpdateTime
+        } catch (_: Exception) {
+            0L
+        }
 
     /**
      * Asks GitHub for the newest release and compares it with the running version. Every
@@ -140,15 +166,19 @@ object UpdateHelper {
         try {
             val current = Version.parse(getVersionName())
             val latest = fetchLatestRelease()
-            if (current == null || latest.version <= current) CheckResult.UpToDate
-            else CheckResult.Available(latest)
+            val newer = when {
+                latest.rolling -> latest.publishedAt > installedBuildTime() + 60_000L
+                current == null -> false
+                else -> latest.version > current
+            }
+            if (newer) CheckResult.Available(latest) else CheckResult.UpToDate
         } catch (e: UpdateCheckException) {
             CheckResult.Failed(e.message ?: appContext.getString(R.string.update_check_failed))
         } catch (e: Exception) {
             CheckResult.Failed(appContext.getString(R.string.update_check_failed))
         }
 
-    fun updateLastPromptedVersion() = ShizukuSettings.setLastPromptedVersion(latestRelease.version.toString())
+    fun updateLastPromptedVersion() = ShizukuSettings.setLastPromptedVersion(latestRelease.promptKey)
 
     /**
      * Forgets that this version has been offered, so the next check offers it again.
@@ -263,8 +293,21 @@ object UpdateHelper {
             }
         }
 
+    private fun parseIsoTime(value: String?): Long {
+        if (value.isNullOrBlank()) return 0L
+        for (pattern in arrayOf("yyyy-MM-dd'T'HH:mm:ss.SSSXXX", "yyyy-MM-dd'T'HH:mm:ssXXX", "yyyy-MM-dd'T'HH:mm:ss'Z'")) {
+            try {
+                return SimpleDateFormat(pattern, Locale.US)
+                    .apply { timeZone = TimeZone.getTimeZone("UTC"); isLenient = false }
+                    .parse(value)?.time ?: 0L
+            } catch (_: Exception) {
+            }
+        }
+        return 0L
+    }
+
     private fun requestLatestRelease(): Release {
-        val url = "https://api.github.com/repos/rushiranpise/Shizuku-Next/releases"
+        val url = "https://api.github.com/repos/krishna3163/OmniShizuku/releases"
         val request =
             Request.Builder()
                 .url(url)
@@ -302,14 +345,13 @@ object UpdateHelper {
                     releases.filter { !it.prerelease }
                 }
 
-            return filtered
+            val candidates = filtered
                 .mapNotNull { release ->
-                    val version =
-                        Version.parse(release.tag_name)
-                            ?: return@mapNotNull null
-                    // Each release carries the debug APK as well, and the API lists it
-                    // first, so prefer the one that is not debug: it is the only one
-                    // signed with the release key and able to install over this build.
+                    val parsed = Version.parse(release.tag_name)
+                    val rolling = parsed == null
+                    val version = parsed
+                        ?: Version.parse(BuildConfig.VERSION_NAME)
+                        ?: Version(0, 0, 0)
                     val asset =
                         release.assets.firstOrNull {
                             it.name.endsWith(".apk") && !it.name.endsWith("-debug.apk")
@@ -320,12 +362,19 @@ object UpdateHelper {
                         version = version,
                         filename = asset.name,
                         url = asset.browser_download_url,
-                        digest = asset.digest
+                        digest = asset.digest,
+                        publishedAt = parseIsoTime(release.published_at),
+                        rolling = rolling
                     )
-                }.maxByOrNull { it.version }
-                ?: throw UpdateCheckException(
-                    appContext.getString(R.string.update_check_no_release)
-                )
+                }
+
+            return candidates.maxWithOrNull(
+                compareBy<Release> { it.publishedAt }
+                    .thenBy { if (it.rolling) 0 else 1 }
+                    .thenBy { it.version }
+            ) ?: throw UpdateCheckException(
+                appContext.getString(R.string.update_check_no_release)
+            )
         }
     }
 
@@ -343,16 +392,25 @@ object UpdateHelper {
     private suspend fun Release.download(): File =
         withContext(Dispatchers.IO) {
             val request = Request.Builder().url(url).build()
-            val response = client.newCall(request).execute()
-
             val apkFile = File(appContext.cacheDir, filename)
-            apkFile.outputStream().use { out ->
-                response.body?.byteStream()?.copyTo(out)
+
+            client.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) {
+                    throw IOException("Download of $filename failed: HTTP ${response.code}")
+                }
+                val body = response.body ?: throw IOException("Download of $filename returned an empty body")
+                apkFile.outputStream().use { out ->
+                    body.byteStream().use { it.copyTo(out) }
+                }
             }
 
-            val downloadedDigest = "sha256:" + apkFile.sha256()
-            if (downloadedDigest != digest)
-                throw SecurityException("Digest of downloaded file does not match the one reported by GitHub")
+            digest?.trim()?.takeIf { it.isNotEmpty() }?.let { expected ->
+                val downloadedDigest = "sha256:" + apkFile.sha256()
+                if (!downloadedDigest.equals(expected, ignoreCase = true)) {
+                    apkFile.delete()
+                    throw SecurityException("Digest of downloaded file does not match the one reported by GitHub")
+                }
+            }
 
             apkFile
         }

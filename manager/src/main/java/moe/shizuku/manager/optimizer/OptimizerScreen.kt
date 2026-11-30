@@ -3,6 +3,8 @@ package moe.shizuku.manager.optimizer
 import android.widget.Toast
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
@@ -17,7 +19,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -28,9 +32,15 @@ fun OptimizerScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
-    var activeProfile by remember { mutableStateOf(OptimizerManager.getActiveProfile(context)) }
+    var activeProfile by remember { mutableStateOf<PerformanceProfile?>(null) }
     var confirmingProfile by remember { mutableStateOf<PerformanceProfile?>(null) }
     var confirmingAction by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(Unit) {
+        activeProfile = withContext(Dispatchers.IO) {
+            OptimizerManager.getActiveProfile(context)
+        }
+    }
 
     Scaffold(
         topBar = {
@@ -54,27 +64,29 @@ fun OptimizerScreen(
             )
         }
     ) { innerPadding ->
-        Column(
+        LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding)
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+                .padding(innerPadding),
+            contentPadding = PaddingValues(start = 16.dp, top = 8.dp, end = 16.dp, bottom = bottomPadding + 16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Text(
-                "SYSTEM PERFORMANCE PROFILES",
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Bold,
-                color = OmniTokens.brandPrimary()
-            )
+            item {
+                Text(
+                    "SYSTEM PERFORMANCE PROFILES",
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = OmniTokens.brandPrimary()
+                )
+            }
 
-            PerformanceProfile.entries.forEach { profile ->
+            items(PerformanceProfile.entries, key = { it.name }) { profile ->
                 val isSelected = activeProfile == profile
                 Card(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clickable { if (activeProfile != profile) confirmingProfile = profile },
-                    shape = RoundedCornerShape(12.dp),
+                    shape = MaterialTheme.shapes.extraLarge,
                     colors = CardDefaults.cardColors(
                         containerColor = if (isSelected)
                             MaterialTheme.colorScheme.primaryContainer
@@ -119,45 +131,49 @@ fun OptimizerScreen(
                 }
             }
 
-            Spacer(Modifier.height(8.dp))
-            Text(
-                "MEMORY & KERNEL RECLAMATION",
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Bold,
-                color = OmniTokens.brandPrimary()
-            )
+            item {
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    "MEMORY & KERNEL RECLAMATION",
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = OmniTokens.brandPrimary()
+                )
+            }
 
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(12.dp)
-            ) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    Text("1-Tap Memory Reclaimer", fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        "Forces system cache trimming across all background apps and purges inactive filesystem page caches to immediately free RAM before launching intensive 3D games.",
-                        fontSize = 13.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Spacer(Modifier.height(12.dp))
+            item {
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = MaterialTheme.shapes.extraLarge
+                ) {
+                    Column(modifier = Modifier.padding(16.dp)) {
+                        Text("1-Tap Memory Reclaimer", fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            "Forces system cache trimming across all background apps and purges inactive filesystem page caches to immediately free RAM before launching intensive 3D games.",
+                            fontSize = 13.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Spacer(Modifier.height(12.dp))
 
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(
-                            onClick = { confirmingAction = "trim" },
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Icon(Icons.Outlined.CleaningServices, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text("Trim Caches")
-                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Button(
+                                onClick = { confirmingAction = "trim" },
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Icon(Icons.Outlined.CleaningServices, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text("Trim Caches")
+                            }
 
-                        OutlinedButton(
-                            onClick = { confirmingAction = "purge" },
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Icon(Icons.Outlined.Memory, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text("Purge Buffers")
+                            OutlinedButton(
+                                onClick = { confirmingAction = "purge" },
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Icon(Icons.Outlined.Memory, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text("Purge Buffers")
+                            }
                         }
                     }
                 }

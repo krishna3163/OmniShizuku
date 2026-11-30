@@ -159,6 +159,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.boundsInParent
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -188,9 +195,12 @@ fun ExpressiveFloatingNavigationBar(
     items: List<NavItem>,
     selectedIndex: Int,
     onItemSelected: (Int) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onLongPress: (() -> Unit)? = null,
+    onSearchClick: (() -> Unit)? = null
 ) {
     val navBarState = LocalFloatingNavBarVisible.current
+    val haptic = LocalHapticFeedback.current
     val isKeyboardVisible = WindowInsets.ime.asPaddingValues().calculateBottomPadding() > 0.dp
     AnimatedVisibility(
         visible = !isKeyboardVisible && navBarState.value,
@@ -198,12 +208,13 @@ fun ExpressiveFloatingNavigationBar(
         enter = fadeIn(),
         exit = fadeOut()
     ) {
-        Box(
+        Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom))
-                .padding(bottom = 16.dp),
-            contentAlignment = Alignment.BottomCenter
+                .padding(bottom = 16.dp, start = 12.dp, end = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
+            verticalAlignment = Alignment.CenterVertically
         ) {
         val buttonBounds = remember { mutableStateMapOf<Int, Rect>() }
         val targetRect = buttonBounds[selectedIndex]
@@ -214,16 +225,16 @@ fun ExpressiveFloatingNavigationBar(
         val pillAnimatedX by animateFloatAsState(
             targetValue = pillRelativeX,
             animationSpec = spring(
-                dampingRatio = Spring.DampingRatioLowBouncy,
-                stiffness = Spring.StiffnessLow
+                dampingRatio = Spring.DampingRatioNoBouncy,
+                stiffness = Spring.StiffnessMedium
             ),
             label = "pillX"
         )
         val pillAnimatedWidth by animateFloatAsState(
             targetValue = targetRect?.width ?: 0f,
             animationSpec = spring(
-                dampingRatio = Spring.DampingRatioLowBouncy,
-                stiffness = Spring.StiffnessLow
+                dampingRatio = Spring.DampingRatioNoBouncy,
+                stiffness = Spring.StiffnessMedium
             ),
             label = "pillWidth"
         )
@@ -232,6 +243,20 @@ fun ExpressiveFloatingNavigationBar(
 
         HorizontalFloatingToolbar(
             expanded = true,
+            modifier = Modifier.then(
+                if (onLongPress != null) {
+                    Modifier.pointerInput(onLongPress) {
+                        detectTapGestures(
+                            onLongPress = {
+                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                onLongPress()
+                            }
+                        )
+                    }
+                } else {
+                    Modifier
+                }
+            ),
             colors = FloatingToolbarDefaults.vibrantFloatingToolbarColors(
                 toolbarContainerColor = MaterialTheme.colorScheme.primaryContainer,
                 toolbarContentColor = MaterialTheme.colorScheme.onPrimaryContainer
@@ -306,8 +331,24 @@ fun ExpressiveFloatingNavigationBar(
                 }
             }
         }
+        if (onSearchClick != null) {
+            FilledTonalIconButton(
+                onClick = onSearchClick,
+                modifier = Modifier.size(56.dp),
+                shape = CircleShape,
+                colors = IconButtonDefaults.filledTonalIconButtonColors(
+                    containerColor = MaterialTheme.colorScheme.primaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                )
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Search,
+                    contentDescription = "Search"
+                )
+            }
+        }
+        }
     }
-}
 }
 
 @Composable

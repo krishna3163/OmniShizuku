@@ -3,7 +3,10 @@ package moe.shizuku.manager.ui.screen
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Build
+import android.provider.Settings
 import android.widget.Toast
 import androidx.annotation.StringRes
 import androidx.compose.foundation.BorderStroke
@@ -165,9 +168,11 @@ fun LabsScreen(
     var essentialsHubUnlocked by remember {
         mutableStateOf(DeveloperFeatures.isEssentialsHubUnlocked(context))
     }
+    var isDefaultInstaller by remember { mutableStateOf(isOmniShizukuDefaultInstaller(context)) }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         refresh++
         essentialsHubUnlocked = DeveloperFeatures.isEssentialsHubUnlocked(context)
+        isDefaultInstaller = isOmniShizukuDefaultInstaller(context)
     }
     LaunchedEffect(refresh) {
         active = withContext(Dispatchers.IO) { ActiveFeaturesRegistry.getActiveDetails(context) }
@@ -181,8 +186,20 @@ fun LabsScreen(
                 LabCategory.APP_MANAGEMENT, "app permissions app ops"
             ),
             LabEntry(
-                R.string.tab_essentials, Icons.Outlined.AutoAwesome, Detail.ESSENTIALS,
-                LabCategory.UTILITIES, "essentials hub"
+                R.string.essentials_battery_center_title, Icons.Outlined.BatteryChargingFull, Detail.BATTERY_CENTER,
+                LabCategory.SYSTEM_CONTROLS, "battery health charging cycle"
+            ),
+            LabEntry(
+                R.string.essentials_pocket_mode_title, Icons.Outlined.PhonelinkLock, Detail.POCKET_MODE,
+                LabCategory.SYSTEM_CONTROLS, "pocket proximity lock"
+            ),
+            LabEntry(
+                R.string.essentials_shut_up_title, Icons.Outlined.VolumeOff, Detail.SHUT_UP,
+                LabCategory.SYSTEM_CONTROLS, "shut up mute apps"
+            ),
+            LabEntry(
+                R.string.essentials_watermark_title, Icons.Outlined.BrandingWatermark, Detail.WATERMARK,
+                LabCategory.UTILITIES, "watermark photo"
             ),
             LabEntry(
                 R.string.tab_shell, Icons.Outlined.Terminal, Detail.SHELL,
@@ -367,14 +384,7 @@ fun LabsScreen(
     }
 
     val hiddenLabDetails = remember {
-        setOf(
-            Detail.ESSENTIALS,
-            Detail.SMART_PIXELS,
-            Detail.MEDIA_KEYS,
-            Detail.WATERMARK,
-            Detail.EDGE_LIGHTING,
-            Detail.ISLAND
-        )
+        emptySet<Detail>()
     }
     val visibleEntries = remember(entries, hiddenLabDetails) {
         entries.filterNot { it.detail in hiddenLabDetails }
@@ -471,6 +481,84 @@ fun LabsScreen(
             }
         )
 
+        Card(
+            onClick = { openDefaultAppsSettings(context) },
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 6.dp),
+            colors = CardDefaults.cardColors(
+                containerColor = if (isDefaultInstaller) {
+                    MaterialTheme.colorScheme.primaryContainer
+                } else {
+                    MaterialTheme.colorScheme.errorContainer
+                }
+            ),
+            shape = RoundedCornerShape(24.dp)
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(18.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Surface(
+                    shape = CircleShape,
+                    color = if (isDefaultInstaller) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        MaterialTheme.colorScheme.error
+                    },
+                    modifier = Modifier.size(44.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
+                        Icon(
+                            imageVector = if (isDefaultInstaller) {
+                                Icons.Outlined.CheckCircle
+                            } else {
+                                Icons.Outlined.Warning
+                            },
+                            contentDescription = null,
+                            tint = if (isDefaultInstaller) {
+                                MaterialTheme.colorScheme.onPrimary
+                            } else {
+                                MaterialTheme.colorScheme.onError
+                            }
+                        )
+                    }
+                }
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(horizontal = 14.dp)
+                ) {
+                    Text(
+                        text = if (isDefaultInstaller) {
+                            "OmniShizuku is the default installer"
+                        } else {
+                            "Set OmniShizuku as default installer"
+                        },
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        text = if (isDefaultInstaller) {
+                            "APK and split-package installs are routed through OmniShizuku"
+                        } else {
+                            "Open Android settings to approve OmniShizuku"
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 3.dp)
+                    )
+                }
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -492,6 +580,23 @@ fun LabsScreen(
                 colors = FilterChipDefaults.filterChipColors(
                     selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
                     selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
+                )
+            )
+            var filterExperimentalOnly by rememberSaveable { mutableStateOf(false) }
+            FilterChip(
+                selected = filterExperimentalOnly,
+                onClick = { filterExperimentalOnly = !filterExperimentalOnly },
+                label = { Text("Experimental features") },
+                leadingIcon = {
+                    Icon(
+                        imageVector = Icons.Outlined.Science,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp)
+                    )
+                },
+                colors = FilterChipDefaults.filterChipColors(
+                    selectedContainerColor = MaterialTheme.colorScheme.tertiaryContainer,
+                    selectedLabelColor = MaterialTheme.colorScheme.onTertiaryContainer
                 )
             )
         }
@@ -700,6 +805,36 @@ fun LabsScreen(
                 )
             }
         }
+    }
+}
+
+@Suppress("DEPRECATION")
+private fun isOmniShizukuDefaultInstaller(context: Context): Boolean =
+    runCatching {
+        val intent = Intent(Intent.ACTION_VIEW).apply {
+            addCategory(Intent.CATEGORY_DEFAULT)
+            setDataAndType(
+                Uri.parse("content://storage/emulated/0/omnishizuku-package.apk"),
+                "application/vnd.android.package-archive"
+            )
+        }
+        val resolved = context.packageManager.resolveActivity(intent, PackageManager.MATCH_DEFAULT_ONLY)
+        resolved?.activityInfo?.packageName == context.packageName
+    }.getOrDefault(false)
+
+private fun openDefaultAppsSettings(context: Context) {
+    val intents = buildList {
+        add(Intent(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            add(
+                Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
+                    .setData(Uri.parse("package:${context.packageName}"))
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            )
+        }
+    }
+    for (intent in intents) {
+        if (runCatching { context.startActivity(intent); true }.getOrDefault(false)) return
     }
 }
 

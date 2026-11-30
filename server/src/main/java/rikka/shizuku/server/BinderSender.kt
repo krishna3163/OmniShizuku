@@ -26,6 +26,9 @@ object BinderSender {
     private const val PERMISSION = "moe.shizuku.manager.permission.API_V23"
 
     private var shizukuService: ShizukuService? = null
+    private val dispatchExecutor = java.util.concurrent.Executors.newFixedThreadPool(2) { runnable ->
+        Thread(runnable, "shizuku-binder-dispatch").apply { isDaemon = true }
+    }
 
     private class ProcessObserver : ProcessObserverAdapter() {
 
@@ -145,6 +148,16 @@ object BinderSender {
     @Throws(RemoteException::class)
     private fun sendBinder(uid: Int, pid: Int) {
         val service = shizukuService ?: return
+        dispatchExecutor.execute {
+            try {
+                dispatchBinderToUid(service, uid, pid)
+            } catch (tr: Throwable) {
+                logger.e(tr, "sendBinder failed for uid=%d pid=%d", uid, pid)
+            }
+        }
+    }
+
+    private fun dispatchBinderToUid(service: ShizukuService, uid: Int, pid: Int) {
         val packages = PackageManagerApis.getPackagesForUidNoThrow(uid)
         if (packages.isEmpty()) {
             return
@@ -176,7 +189,7 @@ object BinderSender {
             }
 
             if (requestedPermissions.contains(PERMISSION)) {
-                ShizukuService.sendBinderToUserApp(service, packageName, userId)
+                ShizukuService.sendBinderToUserApp(service, packageName, userId, false, 1)
             }
         }
     }

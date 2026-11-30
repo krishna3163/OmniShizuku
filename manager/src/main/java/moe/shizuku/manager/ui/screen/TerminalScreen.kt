@@ -248,6 +248,7 @@ private fun EmbeddedAgyTerminal(modifier: Modifier = Modifier) {
     var isRunning by remember { mutableStateOf(false) }
     var lastFailed by remember { mutableStateOf(false) }
     var lastExecutedCmd by remember { mutableStateOf("") }
+    var executionMs by remember { mutableStateOf<Long?>(null) }
 
     val isBinderAlive = remember { Shizuku.pingBinder() }
     val uid = runCatching { if (isBinderAlive) Shizuku.getUid() else -1 }.getOrDefault(-1)
@@ -272,11 +273,18 @@ private fun EmbeddedAgyTerminal(modifier: Modifier = Modifier) {
         isRunning = true
         lastFailed = false
         lastExecutedCmd = trimmed
+        executionMs = null
         outputText = "Executing: $trimmed ...\n"
 
         scope.launch {
+            val start = System.currentTimeMillis()
             val (result, failed) = AgyCliEngine.runAgyOrShell(context, trimmed)
-            outputText = result
+            executionMs = System.currentTimeMillis() - start
+            outputText = if (result.length > 32_000) {
+                "... (truncated ${result.length - 32_000} chars)\n" + result.takeLast(32_000)
+            } else {
+                result
+            }
             lastFailed = failed
             isRunning = false
         }
@@ -332,7 +340,7 @@ private fun EmbeddedAgyTerminal(modifier: Modifier = Modifier) {
                     color = MaterialTheme.colorScheme.primaryContainer
                 ) {
                     Text(
-                        text = "AGY Pre-installed",
+                        text = executionMs?.let { "${it}ms" } ?: "AGY Pre-installed",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onPrimaryContainer,
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
@@ -410,7 +418,9 @@ private fun EmbeddedAgyTerminal(modifier: Modifier = Modifier) {
         }
 
         // Failure Action Row
-        if (lastFailed) {
+        val isMissingApiKeyNotice = outputText.contains("API Key required", ignoreCase = true) ||
+            outputText.contains("No AI API Key", ignoreCase = true)
+        if (lastFailed && !isMissingApiKeyNotice) {
             val isBinderAliveNow = Shizuku.pingBinder()
             if (isBinderAliveNow) {
                 Row(

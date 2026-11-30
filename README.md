@@ -464,3 +464,10 @@ limitations under the License.
 *If you find OmniShizuku useful, please consider giving it a ⭐ on GitHub!*
 
 </div>
+
+---
+
+## 📺 Video Tutorial / वीडियो ट्यूटोरियल
+
+- **English:** Watch this video tutorial to understand how to set up and use the app: [Watch on YouTube](https://www.youtube.com/watch?app=desktop&v=952NPUiB8SI). Special thanks to the creator for making this helpful guide!
+- **हिन्दी (Hindi):** ऐप को सेटअप और उपयोग करने का तरीका समझने के लिए यह वीडियो ट्यूटोरियल देखें: [YouTube पर देखें](https://www.youtube.com/watch?app=desktop&v=952NPUiB8SI)। इस उपयोगी गाइड को बनाने के लिए क्रिएटर का विशेष धन्यवाद!
