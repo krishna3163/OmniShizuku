@@ -10,6 +10,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -23,6 +25,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.MoreVert
+import androidx.compose.material.icons.outlined.QrCode2
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
@@ -38,12 +41,14 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -51,6 +56,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.style.TextAlign
@@ -62,6 +68,9 @@ import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import android.graphics.Bitmap
+import com.google.zxing.BarcodeFormat
+import com.google.zxing.qrcode.QRCodeWriter
 import moe.shizuku.manager.ui.component.televisionTextInput
 import moe.shizuku.manager.ui.theme.OmniTokens
 import moe.shizuku.manager.R
@@ -141,6 +150,7 @@ fun WifiPasswordsScreen(bottomPadding: Dp, onBack: () -> Unit) {
     // A file that turned out to be encrypted: kept so the same bytes do not have to be read twice.
     var pendingImport by remember { mutableStateOf<ByteArray?>(null) }
     var importPassword by remember { mutableStateOf("") }
+    var qrNetwork by remember { mutableStateOf<WifiRow?>(null) }
 
     // All three are asked for together: which row is drawn first depends on the radio, and a list
     // that arrives before the name it should be sorted by reorders itself under the reader's eyes.
@@ -461,6 +471,13 @@ fun WifiPasswordsScreen(bottomPadding: Dp, onBack: () -> Unit) {
                                             }
                                         }
 
+                                        IconButton(onClick = { qrNetwork = network }) {
+                                            Icon(
+                                                Icons.Outlined.QrCode2,
+                                                contentDescription = "Show Wi-Fi QR code"
+                                            )
+                                        }
+
                                         // Connecting and forgetting are what a saved network can be
                                         // asked to do, and both are one shell command away.
                                         Box {
@@ -571,6 +588,27 @@ fun WifiPasswordsScreen(bottomPadding: Dp, onBack: () -> Unit) {
                     Text(stringResource(android.R.string.cancel))
                 }
             }
+        )
+    }
+
+    qrNetwork?.let { network ->
+        val qrBitmap by produceState<Bitmap?>(null, network) {
+            value = withContext(Dispatchers.Default) { createWifiQrBitmap(network) }
+        }
+        AlertDialog(
+            onDismissRequest = { qrNetwork = null },
+            title = { Text(network.ssid) },
+            text = {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    if (qrBitmap != null) {
+                        Image(qrBitmap.asImageBitmap(), contentDescription = "Wi-Fi QR code for ${network.ssid}", modifier = Modifier.size(240.dp))
+                    } else {
+                        Text("Could not create a QR code for this network.")
+                    }
+                    Text("Anyone who scans this code can join this Wi-Fi network.", style = MaterialTheme.typography.bodySmall)
+                }
+            },
+            confirmButton = { TextButton(onClick = { qrNetwork = null }) { Text("Done") } }
         )
     }
 
@@ -706,6 +744,25 @@ fun WifiPasswordsScreen(bottomPadding: Dp, onBack: () -> Unit) {
         )
     }
 }
+
+private fun createWifiQrBitmap(network: WifiRow): Bitmap? = runCatching {
+    val type = when (network.security.uppercase(Locale.ROOT)) {
+        "", "NONE", "OPEN" -> "nopass"
+        "WEP" -> "WEP"
+        else -> "WPA"
+    }
+    fun escape(value: String) = value.replace("\\", "\\\\")
+        .replace(";", "\\;").replace(",", "\\,").replace(":", "\\:").replace("\"", "\\\"")
+    val payload = "WIFI:T:$type;S:${escape(network.ssid)};P:${escape(network.password)};;"
+    val matrix = QRCodeWriter().encode(payload, BarcodeFormat.QR_CODE, 640, 640)
+    val colors = IntArray(matrix.width * matrix.height) { index ->
+        if (matrix[index % matrix.width, index / matrix.width]) android.graphics.Color.BLACK
+        else android.graphics.Color.WHITE
+    }
+    Bitmap.createBitmap(matrix.width, matrix.height, Bitmap.Config.ARGB_8888).apply {
+        setPixels(colors, 0, matrix.width, 0, 0, matrix.width, matrix.height)
+    }
+}.getOrNull()
 
 /** The search box, the same shape the app's other lists use. */
 @Composable
