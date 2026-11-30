@@ -88,6 +88,13 @@ private enum class PowerAction(
         R.string.power_bootloader_confirm
     ),
 
+    SAFE_MODE(
+        R.string.power_safe_mode,
+        R.string.power_safe_mode_summary,
+        "svc power reboot safemode",
+        R.string.power_safe_mode_confirm
+    ),
+
     POWER_OFF(
         R.string.power_off,
         R.string.power_off_summary,

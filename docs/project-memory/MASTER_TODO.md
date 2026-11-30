@@ -255,3 +255,10 @@
 | ESS-HUB-01 | P1 | Show tracked active state and provide quick controls for Force Dark, Auto DND, and freezer scheduling | `EssentialsScreen.kt` | [x] |
 | PERM-GROUP-01 | P1 | Group app permissions and summarize granted counts while retaining direct grant/revoke switches | `PackageTools.kt`, `AppDetailScreen.kt` | [x] |
 | FORCE-DARK-01 | P1 | Confirm and apply Force Dark to or from all currently visible apps | `ForceDarkScreen.kt`, `ForceDark.kt` | [x] |
+
+## Power Screen Follow-up
+
+| ID | Priority | Task | Affected | Status |
+|----|----------|------|----------|--------|
+| LAB-POWER-01 | P1 | Add confirmed safe-mode reboot alongside reboot, recovery, bootloader, and shutdown actions | PowerScreen.kt, strings.xml | [x] |
+

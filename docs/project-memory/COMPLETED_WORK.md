@@ -185,3 +185,9 @@
 - Full Gradle build could not be run in this sandbox (no network access to Maven repositories)
 - All changes verified via manual syntax review
 - Build must be verified on the user's machine: `./gradlew :manager:compileDebugKotlin`
+
+## Labs TODO continuation (2026-11-30)
+- Added a safe-mode reboot card with clear effect description and confirmation.
+- Fixed two Kotlin compile errors found by GitHub Actions: imported stringResource for Essentials and moved localized permission-group fallback resolution out of the lazy-list DSL.
+- The prior commit f29e68 CI failure is addressed; final status awaits a fresh workflow run.
+
