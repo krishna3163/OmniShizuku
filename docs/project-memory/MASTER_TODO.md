@@ -277,3 +277,8 @@
 | LAB-DEVICE-INFO-01 | P2 | Copy an all-sections device report including battery, hardware, memory/storage, thermal, CPU, usage, and Shizuku data | DeviceInfoScreen.kt | [x] |
 | LAB-FILES-01 | P2 | Add clickable path breadcrumbs and share a selected privileged file via a read-only URI grant; retain size/date and file actions | FilesScreen.kt, PrivilegedFileProvider.kt | [x] |
 
+
+| LAB-AUDIO-MASTER-01 | P2 | Provide stream volume controls and supported per-app output routing, with saved sound presets | AudioMasterScreen.kt, SoundMasterActivity.kt, SoundProfileManager.kt | [x] |
+| LAB-SOUNDMASTER-01 | P2 | Provide per-app equalizer controls and reversible sound-profile presets | SoundMasterActivity.kt, SoundProfileManager.kt | [x] |
+| LAB-SCREEN-SECURITY-01 | P2 | Expose supported screenshot/FLAG_SECURE settings with current state | ScreenSecurityScreen.kt, ScreenSecurityManager.kt | [x] |
+
