@@ -24,6 +24,13 @@
 - Added multi-select, select-visible, and confirmed bulk hide/unhide actions to the shared per-app Labs toggle screen. Existing system/user filters and in-screen package-list state are retained; the same selection workflow applies to the other toggles hosted by this screen.
 - Updated `labs_ui_todo.md` item 3. GitHub Actions verified the latest commit successfully.
 
+## Core Labs Follow-up (2026-11-30)
+
+- Essentials now shows active state for tracked tools and has quick switches for Force Dark, Auto DND, and screen-off auto-freeze. Category/search calculations remain remembered to avoid repeated filtering work.
+- Manage app permissions now show per-group granted counts while preserving each permission's existing grant/revoke switch and privileged-grant confirmation.
+- Force Dark adds a confirmed action to set or clear the rule for the currently visible apps; settings are written once and running apps are restarted so changes take effect.
+- Audited existing code and checked Labs TODO items 2, 4, 5, 7, 8, and 9: Essentials quick controls, Freezer selection/screen-off scheduling, Debloater safety/batch/restore list, permission summary/actions, Activities search/filter/direct launch, and Force Dark controls.
+
 ## Audio Mixer Module (2026-11-27)
 
 - Created new `audio/mixer` package under `manager/src/main/java/moe/shizuku/manager/audio/mixer/`

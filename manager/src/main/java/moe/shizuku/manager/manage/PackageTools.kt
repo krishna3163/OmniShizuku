@@ -53,6 +53,7 @@ enum class PermissionKind { PRIVILEGED, RUNTIME }
 data class AppPermission(
     val name: String,
     val short: String,
+    val groupLabel: String?,
     val kind: PermissionKind,
     val granted: Boolean,
     val changeable: Boolean,
@@ -322,6 +323,10 @@ object PackageTools {
                 AppPermission(
                     name = name,
                     short = name.substringAfterLast('.'),
+                    groupLabel = pi?.group?.let { groupName ->
+                        runCatching { pm.getPermissionGroupInfo(groupName, 0).loadLabel(pm).toString() }
+                            .getOrNull()
+                    },
                     kind = kind,
                     granted = granted,
 

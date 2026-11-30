@@ -35,4 +35,5 @@
     <string name="activities_filter_all">All</string>
     <string name="activities_filter_exported">Exported</string>
     <string name="activities_filter_not_exported">Not exported</string>
+    <string name="essentials_status_active">Active</string>
 </resources>

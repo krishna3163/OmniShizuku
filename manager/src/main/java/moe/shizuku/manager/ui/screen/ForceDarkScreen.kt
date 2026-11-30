@@ -18,6 +18,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
@@ -27,6 +28,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -96,6 +98,8 @@ fun ForceDarkScreen(bottomPadding: Dp, onBack: () -> Unit) {
     var gateOn by remember { mutableStateOf(ForceDark.isEnabled()) }
     var systemTheme by remember { mutableStateOf(ForceDark.usesSystemTheme()) }
     var justToggled by remember { mutableStateOf<String?>(null) }
+    var confirmVisibleBatch by remember { mutableStateOf<Boolean?>(null) }
+    var batchRunning by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
 
     LaunchedEffect(version) {
@@ -229,6 +233,21 @@ fun ForceDarkScreen(bottomPadding: Dp, onBack: () -> Unit) {
             }
         )
 
+        val allVisibleForced = shown.isNotEmpty() && shown.all { it.packageName in forced }
+        TextButton(
+            onClick = { confirmVisibleBatch = !allVisibleForced },
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+            enabled = running && gateOn && shown.isNotEmpty() && !batchRunning
+        ) {
+            Text(
+                when {
+                    batchRunning -> stringResource(R.string.force_dark_batch_applying)
+                    allVisibleForced -> stringResource(R.string.force_dark_batch_clear_visible, shown.size)
+                    else -> stringResource(R.string.force_dark_batch_force_visible, shown.size)
+                }
+            )
+        }
+
         // The switch itself is in the header; what used to be here was a card saying "Enabled" or
         // "Disabled" above the list, which is the one thing a switch already says.
 
@@ -352,7 +371,7 @@ fun ForceDarkScreen(bottomPadding: Dp, onBack: () -> Unit) {
                                         // Dimmed and inert while the gate is off: the list is being
                                         // kept, not applied, and a switch that changes nothing is
                                         // one to stop offering.
-                                        enabled = running && gateOn,
+                                        enabled = running && gateOn && !batchRunning,
                                         onCheckedChange = { checked -> toggle(pi.packageName, checked) }
                                     )
                                 }
@@ -403,5 +422,49 @@ fun ForceDarkScreen(bottomPadding: Dp, onBack: () -> Unit) {
                 modifier = Modifier.align(Alignment.BottomEnd)
             )
         }
+    }
+
+    confirmVisibleBatch?.let { wanted ->
+        val targets = shown.map { it.packageName }
+        AlertDialog(
+            onDismissRequest = { if (!batchRunning) confirmVisibleBatch = null },
+            title = { Text(stringResource(R.string.force_dark_batch_title)) },
+            text = {
+                Text(
+                    stringResource(
+                        if (wanted) R.string.force_dark_batch_force_message
+                        else R.string.force_dark_batch_clear_message,
+                        targets.size
+                    )
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        if (targets.isNotEmpty() && !batchRunning) {
+                            batchRunning = true
+                            forced = if (wanted) forced + targets else forced - targets.toSet()
+                            scope.launch {
+                                withContext(Dispatchers.IO) {
+                                    ForceDark.setForced(targets, wanted)
+                                    if (running) targets.forEach { ForceDark.restart(it) }
+                                    HidingWatchService.refresh(context)
+                                }
+                                batchRunning = false
+                                confirmVisibleBatch = null
+                            }
+                        }
+                    },
+                    enabled = !batchRunning && targets.isNotEmpty()
+                ) {
+                    Text(stringResource(if (wanted) R.string.force_dark_batch_force else R.string.force_dark_batch_clear))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmVisibleBatch = null }, enabled = !batchRunning) {
+                    Text(stringResource(android.R.string.cancel))
+                }
+            }
+        )
     }
 }
