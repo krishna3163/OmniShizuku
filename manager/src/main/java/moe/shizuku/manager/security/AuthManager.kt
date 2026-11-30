@@ -143,6 +143,8 @@ object AuthManager : Application.ActivityLifecycleCallbacks {
             SecuritySettings.ProtectedAction.PERMISSIONS -> activity.getString(moe.shizuku.manager.R.string.security_action_permissions)
             SecuritySettings.ProtectedAction.SERVER_TOGGLE -> activity.getString(moe.shizuku.manager.R.string.security_action_server)
             SecuritySettings.ProtectedAction.STUB_MANAGEMENT -> activity.getString(moe.shizuku.manager.R.string.security_action_stubs)
+            SecuritySettings.ProtectedAction.SHELL_EXECUTION -> "Authenticate to run privileged shell commands"
+            SecuritySettings.ProtectedAction.MODULE_MANAGEMENT -> "Authenticate to manage ADB modules"
             SecuritySettings.ProtectedAction.APP_OPEN -> null
         }
         executeWithAuth(

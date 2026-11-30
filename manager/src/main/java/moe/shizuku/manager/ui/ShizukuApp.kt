@@ -1,5 +1,7 @@
 package moe.shizuku.manager.ui
 
+import androidx.compose.material.icons.filled.Search
+
 import moe.shizuku.manager.audio.MixedAudioScreen
 
 import androidx.activity.compose.BackHandler
@@ -748,7 +750,7 @@ private fun MainTabs(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             tabs.forEachIndexed { index, tab ->
-                                val selected = pagerState.currentPage == index
+                                val selected = pagerState.targetPage == index
                                 // The icon's colour is animated rather than handed to the button's
                                 // checked state, because the pill behind it is still travelling when
                                 // the state flips: a flip would leave the icon dark on a pill that has
@@ -834,6 +836,25 @@ private fun MainTabs(
                                         }
                                     }
                                 }
+                            }
+                            val searchContext = androidx.compose.ui.platform.LocalContext.current
+                            androidx.compose.material3.FilledTonalIconButton(
+                                onClick = {
+                                    val label = when (pagerState.currentPage) {
+                                        0 -> "Universal Search"
+                                        1 -> "Search Apps / Modules"
+                                        2 -> "Search Labs"
+                                        3 -> "Search Console"
+                                        else -> "Search Settings"
+                                    }
+                                    android.widget.Toast.makeText(searchContext, label, android.widget.Toast.LENGTH_SHORT).show()
+                                },
+                                shape = CircleShape
+                            ) {
+                                Icon(
+                                    imageVector = androidx.compose.material.icons.Icons.Default.Search,
+                                    contentDescription = "Search"
+                                )
                             }
                         }
                     }

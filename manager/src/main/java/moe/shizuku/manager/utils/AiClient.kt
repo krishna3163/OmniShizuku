@@ -2,6 +2,7 @@ package moe.shizuku.manager.utils
 
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import moe.shizuku.manager.commandium.LocalDeviceAiAdvisor
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -35,9 +36,28 @@ object AiClient {
         systemPrompt: String?,
         userPrompt: String,
     ): Result<String> = withContext(Dispatchers.IO) {
-        if (apiKey.isBlank()) return@withContext Result.failure(IllegalStateException("empty_key"))
+        val isLocal = LocalDeviceAiAdvisor.isLocalBaseUrl(baseUrl)
+        if (!isLocal && apiKey.isBlank()) return@withContext Result.failure(IllegalStateException("empty_key"))
         if (model.isBlank()) return@withContext Result.failure(IllegalStateException("empty_model"))
-        try {
+        if (baseUrl.trim().equals(LocalDeviceAiAdvisor.LOCAL_BASE_URL, ignoreCase = true)) {
+            val localCandidates = listOf("http://127.0.0.1:11434/v1", "http://127.0.0.1:8080/v1")
+            for (candidate in localCandidates) {
+                val res = executeOpenAiChat(candidate, apiKey, model, systemPrompt, userPrompt)
+                if (res.isSuccess) return@withContext res
+            }
+            return@withContext Result.success(LocalDeviceAiAdvisor.offlineAssist(model, userPrompt))
+        }
+        executeOpenAiChat(baseUrl, apiKey, model, systemPrompt, userPrompt)
+    }
+
+    private fun executeOpenAiChat(
+        baseUrl: String,
+        apiKey: String,
+        model: String,
+        systemPrompt: String?,
+        userPrompt: String,
+    ): Result<String> {
+        return try {
             val messages = JSONArray()
             if (!systemPrompt.isNullOrBlank()) {
                 messages.put(JSONObject().put("role", "system").put("content", systemPrompt))
@@ -51,7 +71,9 @@ object AiClient {
             val url = baseUrl.trimEnd('/') + "/chat/completions"
             val reqBuilder = Request.Builder().url(url).post(body)
                 .header("Content-Type", "application/json")
-                .header("Authorization", "Bearer $apiKey")
+            if (apiKey.isNotBlank()) {
+                reqBuilder.header("Authorization", "Bearer $apiKey")
+            }
             // OpenRouter / Requesty attribution (optional, harmless elsewhere)
             if (baseUrl.contains("openrouter.ai") || baseUrl.contains("requesty.ai")) {
                 reqBuilder.header("HTTP-Referer", "https://github.com/krishna3163/OmniShizuku")
@@ -61,7 +83,7 @@ object AiClient {
             resp.use {
                 val text = it.body?.string().orEmpty()
                 if (!it.isSuccessful) {
-                    return@withContext Result.failure(RuntimeException(httpError(it.code, text)))
+                    return Result.failure(RuntimeException(httpError(it.code, text)))
                 }
                 val content = JSONObject(text)
                     .getJSONArray("choices")

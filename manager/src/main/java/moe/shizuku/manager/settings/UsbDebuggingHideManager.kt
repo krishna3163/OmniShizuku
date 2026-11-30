@@ -13,6 +13,7 @@ import java.util.concurrent.atomic.AtomicReference
 object UsbDebuggingHideManager {
 
     private const val KEY_TARGET_PACKAGES = "usb_debugging_hide_packages"
+    private const val KEY_LOCK_WHEN_DEVICE_LOCKED = "usb_debugging_lock_when_device_locked"
 
     private val stateRef = AtomicReference(UsbDebuggingSnapshot())
 
@@ -30,6 +31,16 @@ object UsbDebuggingHideManager {
             .getStringSet(KEY_TARGET_PACKAGES, emptySet())
             .orEmpty()
             .toSet()
+
+    fun isLockscreenRestrictionEnabled(): Boolean =
+        ShizukuSettings.getPreferences().getBoolean(KEY_LOCK_WHEN_DEVICE_LOCKED, false)
+
+    fun setLockscreenRestrictionEnabled(context: Context, enabled: Boolean) {
+        ShizukuSettings.getPreferences().edit()
+            .putBoolean(KEY_LOCK_WHEN_DEVICE_LOCKED, enabled)
+            .apply()
+        UsbDebuggingHideService.refresh(context)
+    }
 
     fun hasPendingRestore(): Boolean {
         val s = storage()
@@ -110,6 +121,16 @@ object UsbDebuggingHideManager {
                 return@runCatching false
             }
             dispatchEvent(UsbDebuggingEvent.JournalPersisted(opId, currentSetting, targetPackage))
+        } else if (snapshot.state == UsbDebuggingState.MONITORING ||
+            snapshot.state == UsbDebuggingState.HIDE_REQUESTED
+        ) {
+            dispatchEvent(
+                UsbDebuggingEvent.JournalPersisted(
+                    record.operationId,
+                    record.originalSetting,
+                    targetPackage
+                )
+            )
         }
 
         // Apply disable command
@@ -143,7 +164,19 @@ object UsbDebuggingHideManager {
      */
     fun restore(context: Context): Boolean = runCatching {
         val s = storage()
-        val record = UsbDebuggingRecoveryJournal.read(s) ?: return@runCatching true
+        val record = UsbDebuggingRecoveryJournal.read(s) ?: run {
+            dispatchEvent(UsbDebuggingEvent.RestoreRequested("No pending USB debugging change"))
+            dispatchEvent(
+                UsbDebuggingEvent.RestoreCompleted(
+                    Settings.Global.getInt(
+                        context.contentResolver,
+                        Settings.Global.ADB_ENABLED,
+                        0
+                    )
+                )
+            )
+            return@runCatching true
+        }
 
         val currentSetting = Settings.Global.getInt(
             context.contentResolver,

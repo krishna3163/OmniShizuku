@@ -1,5 +1,6 @@
 package moe.shizuku.manager.quicktiles
 
+import android.content.ComponentName
 import android.content.Intent
 import android.os.Bundle
 import android.widget.Toast
@@ -22,15 +23,30 @@ class QuickActionDialogActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         setShowWhenLocked(true)
 
-        val componentName = intent?.getStringExtra(Intent.EXTRA_COMPONENT_NAME)
-            ?: intent?.component?.className.orEmpty()
+        val componentName = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
+            intent?.getParcelableExtra(Intent.EXTRA_COMPONENT_NAME, ComponentName::class.java)?.className
+                ?: intent?.getStringExtra(Intent.EXTRA_COMPONENT_NAME)
+        } else {
+            @Suppress("DEPRECATION")
+            (intent?.getParcelableExtra<ComponentName>(Intent.EXTRA_COMPONENT_NAME)?.className
+                ?: intent?.getStringExtra(Intent.EXTRA_COMPONENT_NAME))
+        } ?: intent?.component?.className.orEmpty()
 
         setContent {
             ShizukuTheme {
                 val isUsb = componentName.contains("Usb", ignoreCase = true)
+                val isCaffeinate = componentName.contains("Caffeinate", ignoreCase = true)
                 QuickActionDialog(
-                    title = if (isUsb) "USB Debugging Actions" else "Private DNS Actions",
-                    actions = if (isUsb) getUsbActions() else getDnsActions(),
+                    title = when {
+                        isCaffeinate -> "Caffeinate Actions"
+                        isUsb -> "USB Debugging Actions"
+                        else -> "Private DNS Actions"
+                    },
+                    actions = when {
+                        isCaffeinate -> getCaffeinateActions()
+                        isUsb -> getUsbActions()
+                        else -> getDnsActions()
+                    },
                     onDismiss = { finish() },
                     onOpenApp = {
                         startActivity(Intent(this@QuickActionDialogActivity, MainActivity::class.java).apply {
@@ -45,6 +61,24 @@ class QuickActionDialogActivity : ComponentActivity() {
                 )
             }
         }
+    }
+
+    private fun getCaffeinateActions(): List<Pair<String, () -> Unit>> {
+        val ctx = this@QuickActionDialogActivity
+        val controller = moe.shizuku.manager.essentials.CaffeinateController
+        val prefs = ctx.getSharedPreferences("caffeinate_prefs", MODE_PRIVATE)
+        val customDefault = prefs.getInt("default_timeout", 5)
+        val durations = controller.getEnabledPresets(ctx).toMutableList().apply {
+            if (customDefault !in controller.timeoutPresets && customDefault > 0) add(customDefault)
+        }
+        return durations.map { minutes ->
+            val label = when {
+                minutes == -1 -> "Infinite"
+                minutes % 60 == 0 -> "${minutes / 60} hour${if (minutes == 60) "" else "s"}"
+                else -> "$minutes minutes"
+            }
+            label to { controller.startFor(ctx, minutes) }
+        } + ("Turn Off" to { controller.cancelAll(ctx) })
     }
 
     private fun getUsbActions(): List<Pair<String, () -> Unit>> {

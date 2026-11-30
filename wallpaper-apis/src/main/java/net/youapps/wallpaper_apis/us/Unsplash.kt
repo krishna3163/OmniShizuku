@@ -4,6 +4,7 @@ import net.youapps.wallpaper_apis.us.obj.UsImage
 import net.youapps.wallpaper_apis.us.obj.UsSearch
 import retrofit2.http.GET
 import retrofit2.http.Headers
+import retrofit2.http.Path
 import retrofit2.http.Query
 
 // The headers set below are required to bypass the Anubis bot detection
@@ -27,6 +28,14 @@ interface Unsplash {
         @Query("orientation") orientation: String?,
         @Query("order_by") order: String
     ): UsSearch
+
+    @Headers("User-Agent: $USER_AGENT", "Accept: */*")
+    @GET("/napi/collections/{id}/photos")
+    suspend fun getCollectionPhotos(
+        @Path("id") collectionId: String,
+        @Query("page") page: Int,
+        @Query("per_page") perPage: Int = 20
+    ): List<UsImage>
 
     @Headers("User-Agent: $USER_AGENT", "Accept: */*")
     @GET("/napi/photos/random")

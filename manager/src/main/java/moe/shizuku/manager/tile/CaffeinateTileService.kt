@@ -33,15 +33,12 @@ class CaffeinateTileService : TileService() {
 
     override fun onClick() {
         super.onClick()
-        if (CaffeinateController.isStarting.value) {
-            CaffeinateController.cycleTimeout(this)
-        } else {
-            CaffeinateController.toggle(this)
-        }
+        CaffeinateController.cycleOrStart(this)
         handler.removeCallbacks(refreshRunnable)
         handler.post(refreshRunnable)
         updateTile()
     }
+
 
     private fun updateTile() {
         val tile = qsTile ?: return

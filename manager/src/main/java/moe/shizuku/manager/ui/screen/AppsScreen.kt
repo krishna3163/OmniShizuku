@@ -28,6 +28,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Sort
@@ -151,6 +152,7 @@ fun AppsScreen(
     // Set to the state every listed app should end up in, once the user confirms.
     var pendingToggleAll by remember { mutableStateOf<Boolean?>(null) }
     var permissionLimited by remember { mutableStateOf(false) }
+    var showAddAppDialog by remember { mutableStateOf(false) }
     var loading by remember { mutableStateOf(true) }
     var running by remember { mutableStateOf(ShizukuStateMachine.isRunning()) }
     // Pull-to-refresh. While this is set the list is being read again behind the rows
@@ -399,6 +401,12 @@ fun AppsScreen(
                         }) { Text(stringResource(R.string.app_management_toggle_all)) }
                     }
                     TelevisionRefreshButton(refreshing, refresh)
+                    IconButton(onClick = { showAddAppDialog = true }) {
+                        Icon(
+                            Icons.Filled.Add,
+                            contentDescription = stringResource(R.string.app_management_add_authorized_app)
+                        )
+                    }
                     IconButton(onClick = { sortMenu = true }) {
                         Icon(Icons.Filled.Sort, contentDescription = null)
                     }
@@ -670,6 +678,18 @@ fun AppsScreen(
         bottomPadding = bottomPadding,
         modifier = Modifier.align(Alignment.BottomEnd)
     )
+    }
+
+    if (showAddAppDialog) {
+        AddAuthorizedAppDialog(
+            onDismiss = { showAddAppDialog = false },
+            onGranted = {
+                refreshing = true
+                derivedFor = null
+                refreshKey++
+            },
+            onPermissionLimited = { permissionLimited = true }
+        )
     }
 
     if (permissionLimited) {

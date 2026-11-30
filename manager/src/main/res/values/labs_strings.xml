@@ -28,4 +28,8 @@
     <string name="labs_systemui_tuner_desc">Adjust supported System UI settings. Some options may not apply on all devices.</string>
     <string name="labs_doze_desc">Configure Doze behavior where supported. May affect background work and notifications.</string>
     <string name="labs_private_dns_desc">Configure Private DNS. Use a valid hostname or automatic/off modes.</string>
+    <string name="essentials_battery_center_title">Battery Center</string>
+    <string name="essentials_pocket_mode_title">Pocket Mode</string>
+    <string name="essentials_shut_up_title">Shut Up</string>
+    <string name="essentials_watermark_title">Watermark</string>
 </resources>

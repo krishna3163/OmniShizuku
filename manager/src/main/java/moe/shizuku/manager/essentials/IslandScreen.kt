@@ -29,6 +29,9 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
+import moe.shizuku.manager.essentials.service.EssentialsAccessibilityService
+import moe.shizuku.manager.essentials.service.EssentialsHealthBanner
+
 enum class CutoutPosition {
     LEFT,
     CENTER,
@@ -36,11 +39,8 @@ enum class CutoutPosition {
 }
 
 /**
- * Dynamic Island Controller & Overlay Preview
- * Authoritative port from Essentials (com.sameerasw.essentials.ui.features.display.IslandSettingsUI & IslandWindowHost)
- *
- * Implements interactive floating punch-hole pill overlay for live media playback visualizers,
- * charging battery rings, notifications, OTP quick-copy, and system status cues.
+ * Dynamic Island settings helper backed by [IslandOverlayController] inside
+ * [EssentialsAccessibilityService] and fallback [IslandService].
  */
 object IslandEngine {
     private const val PREFS_NAME = "essentials_island"
@@ -50,9 +50,10 @@ object IslandEngine {
     private const val KEY_MEDIA_PLUGIN = "island_plugin_media"
     private const val KEY_BATTERY_PLUGIN = "island_plugin_battery"
     private const val KEY_TIMER_PLUGIN = "island_plugin_timer"
+    private const val KEY_NOTIF_PLUGIN = "island_plugin_notifications"
 
     private fun getPrefs(context: Context): SharedPreferences =
-        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
     fun isEnabled(context: Context): Boolean =
         getPrefs(context).getBoolean(KEY_ENABLED, false)
@@ -63,7 +64,7 @@ object IslandEngine {
     }
 
     fun getPillWidth(context: Context): Float =
-        getPrefs(context).getFloat(KEY_PILL_WIDTH, 140f)
+        getPrefs(context).getFloat(KEY_PILL_WIDTH, 156f)
 
     fun isMediaPlugin(context: Context): Boolean =
         getPrefs(context).getBoolean(KEY_MEDIA_PLUGIN, true)
@@ -74,28 +75,42 @@ object IslandEngine {
     fun isTimerPlugin(context: Context): Boolean =
         getPrefs(context).getBoolean(KEY_TIMER_PLUGIN, true)
 
+    fun isNotificationsPlugin(context: Context): Boolean =
+        getPrefs(context).getBoolean(KEY_NOTIF_PLUGIN, true)
+
     fun setEnabled(context: Context, enabled: Boolean) {
-        getPrefs(context).edit().putBoolean(KEY_ENABLED, enabled).apply()
+        getPrefs(context).edit().putBoolean(KEY_ENABLED, enabled).commit()
+        EssentialsAccessibilityService.requestRefresh(context)
     }
 
     fun setPosition(context: Context, pos: CutoutPosition) {
-        getPrefs(context).edit().putString(KEY_POSITION, pos.name).apply()
+        getPrefs(context).edit().putString(KEY_POSITION, pos.name).commit()
+        EssentialsAccessibilityService.requestRefresh(context)
     }
 
     fun setPillWidth(context: Context, width: Float) {
-        getPrefs(context).edit().putFloat(KEY_PILL_WIDTH, width).apply()
+        getPrefs(context).edit().putFloat(KEY_PILL_WIDTH, width).commit()
+        EssentialsAccessibilityService.requestRefresh(context)
     }
 
     fun setMediaPlugin(context: Context, enabled: Boolean) {
-        getPrefs(context).edit().putBoolean(KEY_MEDIA_PLUGIN, enabled).apply()
+        getPrefs(context).edit().putBoolean(KEY_MEDIA_PLUGIN, enabled).commit()
+        EssentialsAccessibilityService.requestRefresh(context)
     }
 
     fun setBatteryPlugin(context: Context, enabled: Boolean) {
-        getPrefs(context).edit().putBoolean(KEY_BATTERY_PLUGIN, enabled).apply()
+        getPrefs(context).edit().putBoolean(KEY_BATTERY_PLUGIN, enabled).commit()
+        EssentialsAccessibilityService.requestRefresh(context)
     }
 
     fun setTimerPlugin(context: Context, enabled: Boolean) {
-        getPrefs(context).edit().putBoolean(KEY_TIMER_PLUGIN, enabled).apply()
+        getPrefs(context).edit().putBoolean(KEY_TIMER_PLUGIN, enabled).commit()
+        EssentialsAccessibilityService.requestRefresh(context)
+    }
+
+    fun setNotificationsPlugin(context: Context, enabled: Boolean) {
+        getPrefs(context).edit().putBoolean(KEY_NOTIF_PLUGIN, enabled).commit()
+        EssentialsAccessibilityService.requestRefresh(context)
     }
 }
 
@@ -113,6 +128,7 @@ fun IslandScreen(
     var mediaPlugin by remember { mutableStateOf(IslandEngine.isMediaPlugin(context)) }
     var batteryPlugin by remember { mutableStateOf(IslandEngine.isBatteryPlugin(context)) }
     var timerPlugin by remember { mutableStateOf(IslandEngine.isTimerPlugin(context)) }
+    var notifPlugin by remember { mutableStateOf(IslandEngine.isNotificationsPlugin(context)) }
     var isPreviewing by remember { mutableStateOf(false) }
     var isExpanded by remember { mutableStateOf(false) }
 
@@ -154,6 +170,12 @@ fun IslandScreen(
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
+                EssentialsHealthBanner(
+                    requireAccessibility = true,
+                    requireNotificationListener = true,
+                    requireOverlay = true,
+                )
+
                 // Master Toggle
                 Card(
                     shape = RoundedCornerShape(20.dp),
@@ -320,12 +342,34 @@ fun IslandScreen(
                                 enabled = isEnabled
                             )
                         }
+
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text("Live Notification Bubbles", fontWeight = FontWeight.SemiBold)
+                                Text("Tracks active notifications by key & clears dismissed alerts automatically", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            Switch(
+                                checked = notifPlugin,
+                                onCheckedChange = {
+                                    notifPlugin = it
+                                    IslandEngine.setNotificationsPlugin(context, it)
+                                },
+                                enabled = isEnabled
+                            )
+                        }
                     }
                 }
 
                 // Interactive Preview Trigger
                 Button(
                     onClick = {
+                        EssentialsAccessibilityService.triggerIslandDemo()
                         coroutineScope.launch {
                             isPreviewing = true
                             isExpanded = false

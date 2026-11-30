@@ -167,7 +167,7 @@
 | LAB-020 | P1 | Screen Security & DRM redesign | FLAG_SECURE info | SecurityScreen | LAB-000 | Redesigned + tested | [ ] |
 | LAB-021 | P1 | Auto DND redesign | DND automation | AutoDndScreen | LAB-000 | Redesigned + tested | [ ] |
 | LAB-022 | P1 | Theme Patcher redesign | Theme patching | ThemePatcherScreen | LAB-000 | Redesigned + tested | [ ] |
-| LAB-023 | P1 | DFRoot redesign | Kernel compat | DfrootScreen | LAB-000 | Redesigned + tested | [ ] |
+| LAB-023 | P1 | DFRoot redesign | Kernel compat | DfrootScreen | LAB-000 | Redesigned + tested | [x] |
 | LAB-024 | P1 | Shell redesign | Terminal | ShellScreen | LAB-000 | Redesigned + tested | [ ] |
 | LAB-025 | P1 | Log redesign | Logcat | LogScreen | LAB-000 | Redesigned + tested | [ ] |
 | LAB-026 | P1 | Device Info redesign | Hardware info | DeviceInfoScreen | LAB-000 | Redesigned + tested | [ ] |
@@ -184,3 +184,44 @@
 | LAB-037 | P1 | WallYou redesign | Wallpaper engine | WallYouScreen | LAB-000 | Redesigned + tested | [ ] |
 | LAB-038 | P1 | Quick Settings Tiles companion | Integration | Companion entry | LAB-000 | Redesigned + tested | [ ] |
 | LAB-039 | P1 | ShizuWall companion | Integration | Companion entry | LAB-000 | Redesigned + tested | [ ] |
+
+---
+
+## Top Shizuku Forks & GitHub Issues Parity
+
+| ID | Priority | Title | Source / Reference | Affected | Status |
+|----|----------|-------|-------------------|----------|--------|
+| FORK-01 | P0 | Fix Issue #73 permission reset across stop/start | Issue #73 | `ShizukuConfigManager.java` | [x] |
+| FORK-02 | P0 | Fix Issue #86 `agy fix` missing fallback key & empty logcat bug | Issue #86 | `AgyCliEngine.kt`, `TerminalScreen.kt` | [x] |
+| FORK-03 | P0 | In-app self-update race fix + rolling `latest` push detection + installer fallback | `krishna3163/OmniShizuku` | `AppUpdateInstaller.kt`, `SheveryUpdateChecker.kt`, `UpdateHelper.kt`, `AppUpdateSettingsGroup.kt`, `HomeScreen.kt`, `SettingsScreen.kt` | [x] |
+| FORK-04 | P0 | Crash reporting opt-in consent (`Send reports` / `Don't send`) & Firebase `omnishiziku` gating | `ShizukuSettings`, Crashlytics | `ShizukuApplication.kt`, `HomeScreen.kt`, `SettingsScreen.kt`, `AndroidManifest.xml`, `BugReportDialog.kt` | [x] |
+| FORK-05 | P0 | Legacy `rish` compatibility foreground service (low-priority notif for older clients e.g. MT Manager) | `LegacyRishCompatibilityService` | `LegacyRishCompatibilityService.kt`, `AndroidManifest.xml` | [x] |
+| FORK-06 | P0 | Shizuku+ App Safety Check in access requests & Settings (Offline Source & Signer, VirusTotal 70 scanners, Pithus malware intel, Key-required skip state) | `thejaustin/ShizukuPlus` | `AppSafetyChecker.kt`, `AppSafetyInfo.kt`, `AppSafetyCheckSection.kt`, `RequestPermissionActivity.kt`, `SettingsScreen.kt` | [x] |
+| FORK-07 | P0 | Auto-restart server after app update (`MY_PACKAGE_REPLACED`) | `thejaustin/ShizukuPlus` | `AppUpdateRestartReceiver.kt`, `AndroidManifest.xml`, `SettingsScreen.kt` | [x] |
+| FORK-08 | P1 | Manual "Add app by package name" in App Management | `HmnDev-Tech/shevery` | `AddAuthorizedAppDialog.kt`, `AppsScreen.kt` | [x] |
+| FORK-09 | P0 | Binder dispatch startup guard (skip `FLAG_STOPPED` apps on startup, eliminate client `forceStop` retry storm, bounded dispatch pool) | `HmnDev-Tech/shevery` 14.6.1 | `ShizukuService.java`, `BinderSender.kt` | [x] |
+| FORK-10 | P1 | `AdbPairingService` timeout watchdog & search teardown + Android 14+ `foregroundServiceType` audit | `thedjchi/Shizuku`, `roro2239/Stellar` | `AdbPairingService.kt`, `AndroidManifest.xml` | [x] |
+| FORK-11 | P2 | Unit test regression suite (`ShizukuConfigManagerTest`, `AgyCliEngineTest`, `UpdateRollingReleaseTest`, `AppSafetyCheckerAndRestartTest`) | Internal | `server/src/test`, `manager/src/test` | [x] |
+| FORK-12 | P2 | Service Doctor crash notice naming likely cause (`PhantomProcessKiller`, USB off, battery optimization) | `ShizukuPlus` | `HomeDiagnostics.kt`, `HomeScreen.kt` | [ ] |
+| FORK-13 | P2 | Apps list expand-to-stop attached client processes & per-surface look / custom hex accent | `Shizuku-Next`, `ShizukuPlus` | `AppsScreen.kt`, `Theme.kt` | [ ] |
+| FORK-14 | P3 | Share APK (`ACTION_SEND`) direct into Package Installer Pro & multi-process same-UID client isolation | `InstallWithOptions`, `Stellar` | `InstallerScreen.kt`, `ShizukuClientManager.java` | [ ] |
+
+---
+
+## `sameerasw/essentials` Parity (Releases v1.0–v22.0-beta.1 & Issues #1711–#1913)
+
+| ID | Priority | Feature / Fix | Source Ref | Affected | Status |
+|----|----------|--------------|------------|----------|--------|
+| ESS-01 | P0 | Unified `EssentialsAccessibilityService` + `EssentialsNotificationListener` + `EssentialsHealth` (`#1895` Settings.Secure reconciliation + 1-tap Shizuku auto-enable) | Essentials Core / `#1895` | `essentials/service/EssentialsAccessibilityService.kt`, `EssentialsNotificationListener.kt`, `EssentialsHealth.kt`, `EssentialsHealthBanner.kt` | [x] |
+| ESS-02 | P0 | Replace broken `PocketModeEngine` (`pocketContext=null` bug) & leaking `PocketModeService` with `PocketModeController` (proximity+light, double-tap bypass, auto-lock, screen-off cleanup) | Essentials `PocketModeHandler` | `PocketModeController.kt`, `PocketModeService.kt`, `PocketModeScreen.kt` | [x] |
+| ESS-03 | P0 | Replace leaking static `SmartPixelsEngine` with `SmartPixelsController` (`DisplayManager` external-display pause, API 35 screen-recording guard, 30m burn-in shift) | Essentials `SmartPixelsHandler` | `SmartPixelsController.kt`, `SmartPixelsScreen.kt` | [x] |
+| ESS-04 | P0 | Replace preview-only `EdgeLightingEngine` with real `EdgeLightingOverlayController` (`Pulse`/`Neon Glow`/`Sweep`/`Indicator`/`Ripple`, `#1899` screen-off wake window, `#28/#55` skip silent/ongoing, `#61` teardown) | Essentials `NotificationLightingHandler` / `#1899` | `EdgeLightingOverlayController.kt`, `EdgeLightingScreen.kt` | [x] |
+| ESS-05 | P0 | Replace shell-only `VolumeSkipperEngine` with real `ButtonRemapController` (`onKeyEvent` volume hold, volume-dialog pause, screen-off gate `#107`, Next/Prev/Play-Pause/Flashlight/Mute/Ringer) | Essentials `ButtonRemapHandler` | `ButtonRemapController.kt`, `MediaKeyScreen.kt` | [x] |
+| ESS-06 | P0 | Replace empty 51-line `IslandService` with live `IslandStateStore` + `IslandOverlayController` (`smallIcon` `#1726`, keyed notification removal `#1740/#1711`, AOD screen-off teardown `#1861`, safe width clamp `#1738`) | Essentials `IslandCoordinator` | `IslandStateStore.kt`, `IslandOverlayController.kt`, `IslandService.kt`, `IslandScreen.kt` | [x] |
+| ESS-07 | P1 | Unhide all fixed Essentials modules in `EssentialsScreen.kt` and `LabsScreen.kt` | UI Navigation | `EssentialsScreen.kt`, `LabsScreen.kt` | [x] |
+| ESS-08 | P1 | Add 6 Essentials Quick Settings tiles (`SmartPixels`, `EdgeLighting`, `SoundMode`, `StayAwake`, `LockScreen`, `RefreshRate`) | Essentials `services/tiles/*` | `EssentialsTiles.kt`, `AndroidManifest.xml`, `strings.xml` | [x] |
+| ESS-09 | P2 | Duo overlay + Island secondary bubble & orbital charging tracer + OTP quick-copy | Essentials v17–v22 | `IslandOverlayController.kt`, `EssentialsNotificationListener.kt` | [ ] |
+| ESS-10 | P2 | DIY Automation Modes / Geofence & Time triggers + Widget Stack + App Lock / Conscious Gate (excluding WebView `#1775`) + Freeze by tags | Essentials v14–v22 | `essentials/`, `freeze/`, `security/` | [ ] |
+| ESS-11 | P2 | Dynamic AOD Wallpaper (with OneUI wake teardown & bitmap downscaling), Face Unlock screen illumination, Config share/import | Essentials v15–v21 | `display/`, `essentials/` | [ ] |
+| ESS-12 | P2 | Universal/Essential Search (apps, MediaStore, math evaluator) & Screenshot Auto-Clean | Essentials v17–v21 | `ui/screen/`, `files/` | [ ] |
+

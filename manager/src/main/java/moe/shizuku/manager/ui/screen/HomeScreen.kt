@@ -131,6 +131,10 @@ import moe.shizuku.manager.utils.SettingsPage
 import moe.shizuku.manager.utils.ShizukuStateMachine
 import moe.shizuku.manager.utils.permissionOwnership
 import moe.shizuku.manager.utils.runShellCommand
+import com.google.firebase.crashlytics.FirebaseCrashlytics
+import moe.shizuku.manager.module.update.SheveryAppUpdateDialog
+import moe.shizuku.manager.module.update.SheveryAppUpdateResult
+import moe.shizuku.manager.module.update.SheveryUpdateChecker
 import moe.shizuku.manager.utils.UpdateHelper
 import moe.shizuku.manager.notifications.ServerHealth
 import moe.shizuku.manager.notifications.ServerHealthSnapshot
@@ -150,7 +154,11 @@ fun HomeScreen(bottomPadding: Dp) {
     var showAdbCommand by remember { mutableStateOf(false) }
     var permissionOwner by remember { mutableStateOf<PermissionOwnership>(PermissionOwnership.Ours) }
     var permissionWarningDismissed by remember { mutableStateOf<PermissionOwnership?>(null) }
-    var updateAvailable by remember { mutableStateOf(false) }
+    var pendingUpdate by remember { mutableStateOf<SheveryAppUpdateResult?>(null) }
+    var showUpdateDialog by remember { mutableStateOf(false) }
+    var showCrashConsentDialog by rememberSaveable {
+        mutableStateOf(!ShizukuSettings.hasCrashReportsConsentPrompted())
+    }
     var rooted by remember { mutableStateOf(false) }
     var startMethod by remember { mutableStateOf(ShizukuSettings.getStartMethod()) }
     var developerOptionsOn by remember { mutableStateOf(context.isDeveloperOptionsEnabled()) }
@@ -263,11 +271,12 @@ fun HomeScreen(bottomPadding: Dp) {
     LaunchedEffect(Unit) {
         refresh()
         permissionOwner = readPermissionOwnership(context)
-        updateAvailable = runCatching {
-            UpdateHelper.isCheckForUpdatesEnabled() && UpdateHelper.isNewUpdateAvailable()
-        }.getOrDefault(false)
-        if (updateAvailable) {
-            runCatching { UpdateHelper.updateLastPromptedVersion() }
+        if (UpdateHelper.isCheckForUpdatesEnabled()) {
+            pendingUpdate = withContext(Dispatchers.IO) {
+                runCatching {
+                    SheveryUpdateChecker.getInstance().checkAppUpdate(context)
+                }.getOrNull()?.takeIf { it.hasUpdate }
+            }
         }
     }
 
@@ -332,7 +341,8 @@ fun HomeScreen(bottomPadding: Dp) {
                 }
 
                 // Update available banner
-                if (updateAvailable) {
+                val availableUpdate = pendingUpdate
+                if (availableUpdate != null) {
                     item(key = "update_banner", contentType = "banner") {
                         Surface(
                             modifier = Modifier.fillMaxWidth(),
@@ -345,17 +355,19 @@ fun HomeScreen(bottomPadding: Dp) {
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
-                                    text = stringResource(R.string.snackbar_update_available),
+                                    text = buildString {
+                                        append(stringResource(R.string.snackbar_update_available))
+                                        availableUpdate.latestVersion?.takeIf { it.isNotBlank() }?.let {
+                                            append(" (").append(it).append(")")
+                                        }
+                                    },
                                     modifier = Modifier.weight(1f),
                                     style = moe.shizuku.manager.ui.theme.OmniTokens.bodyMedium(),
                                     color = MaterialTheme.colorScheme.onTertiaryContainer
                                 )
-                                PillButton(onClick = {
-                                    scope.launch {
-                                        runCatching { UpdateHelper.update() }
-                                        updateAvailable = false
-                                    }
-                                }) { Text(stringResource(R.string.snackbar_action_update)) }
+                                PillButton(onClick = { showUpdateDialog = true }) {
+                                    Text(stringResource(R.string.snackbar_action_update))
+                                }
                             }
                         }
                     }
@@ -715,6 +727,58 @@ fun HomeScreen(bottomPadding: Dp) {
                 PillButtonQuiet(onClick = { showAdbCommand = false }) {
                     Text(stringResource(android.R.string.cancel))
                 }
+            }
+        )
+    }
+
+    val dialogUpdate = pendingUpdate
+    if (showUpdateDialog && dialogUpdate != null) {
+        SheveryAppUpdateDialog(
+            result = dialogUpdate,
+            onDismiss = { showUpdateDialog = false }
+        )
+    }
+
+    if (showCrashConsentDialog) {
+        AlertDialog(
+            onDismissRequest = {
+                showCrashConsentDialog = false
+                ShizukuSettings.setCrashReportsEnabled(false)
+                ShizukuSettings.setCrashReportsConsentPrompted(true)
+                runCatching {
+                    FirebaseCrashlytics.getInstance().apply {
+                        setCrashlyticsCollectionEnabled(false)
+                        deleteUnsentReports()
+                    }
+                }
+            },
+            title = { Text(stringResource(R.string.settings_crash_reports)) },
+            text = { Text(stringResource(R.string.settings_crash_reports_prompt_message)) },
+            confirmButton = {
+                PillButton(onClick = {
+                    showCrashConsentDialog = false
+                    ShizukuSettings.setCrashReportsEnabled(true)
+                    ShizukuSettings.setCrashReportsConsentPrompted(true)
+                    runCatching {
+                        FirebaseCrashlytics.getInstance().apply {
+                            setCrashlyticsCollectionEnabled(true)
+                            sendUnsentReports()
+                        }
+                    }
+                }) { Text(stringResource(R.string.settings_crash_reports_send)) }
+            },
+            dismissButton = {
+                PillButtonQuiet(onClick = {
+                    showCrashConsentDialog = false
+                    ShizukuSettings.setCrashReportsEnabled(false)
+                    ShizukuSettings.setCrashReportsConsentPrompted(true)
+                    runCatching {
+                        FirebaseCrashlytics.getInstance().apply {
+                            setCrashlyticsCollectionEnabled(false)
+                            deleteUnsentReports()
+                        }
+                    }
+                }) { Text(stringResource(R.string.settings_crash_reports_dont_send)) }
             }
         )
     }

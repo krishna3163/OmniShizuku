@@ -69,6 +69,11 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
+import androidx.compose.material3.TextButton
+import com.google.firebase.crashlytics.FirebaseCrashlytics
+import moe.shizuku.manager.module.update.SheveryAppUpdateDialog
+import moe.shizuku.manager.module.update.SheveryAppUpdateResult
+import moe.shizuku.manager.module.update.SheveryUpdateChecker
 import moe.shizuku.manager.ui.component.PillButton
 import moe.shizuku.manager.ui.component.PillButtonQuiet
 import moe.shizuku.manager.ui.component.ChoiceRow
@@ -198,6 +203,16 @@ fun SettingsScreen(bottomPadding: Dp, onOpenDetail: (Detail) -> Unit) {
         mutableStateOf(ShizukuSettings.getAdbWithoutDeveloperOptions())
     }
     var adbWithoutDeveloperOptionsPrompt by remember { mutableStateOf(false) }
+    var crashReportsEnabled by remember { mutableStateOf(ShizukuSettings.isCrashReportsEnabled()) }
+    var autoRestartAfterUpdate by remember { mutableStateOf(ShizukuSettings.getAutoRestartAfterUpdate()) }
+    var safetyOfflineEnabled by remember { mutableStateOf(ShizukuSettings.isSafetyOfflineEnabled()) }
+    var safetyVtEnabled by remember { mutableStateOf(ShizukuSettings.isSafetyVirusTotalEnabled()) }
+    var safetyVtKey by remember { mutableStateOf(ShizukuSettings.getVirusTotalApiKey()) }
+    var safetyPithusEnabled by remember { mutableStateOf(ShizukuSettings.isSafetyPithusEnabled()) }
+    var safetyPithusKey by remember { mutableStateOf(ShizukuSettings.getPithusApiKey()) }
+    var vtKeyDialog by remember { mutableStateOf(false) }
+    var pithusKeyDialog by remember { mutableStateOf(false) }
+    var checkUpdateResult by remember { mutableStateOf<SheveryAppUpdateResult?>(null) }
 
     /**
      * Whether the persistent ADB port can be written here at all.
@@ -451,6 +466,19 @@ fun SettingsScreen(bottomPadding: Dp, onOpenDetail: (Detail) -> Unit) {
                                         .putBoolean(ShizukuSettings.Keys.KEY_AUTO_DISABLE_WIRELESS_DEBUGGING, it).apply()
                                     autoDisableWireless = it
                                 }
+                        )
+                    }
+                    item {
+                        SegmentedListItem(
+                            centerSlots = true,
+                            leadingContent = { SettingsIcon(Icons.Outlined.AutoMode) },
+                            headlineContent = { Text(stringResource(R.string.settings_auto_restart_after_update)) },
+                            supportingContent = { Text(stringResource(R.string.settings_auto_restart_after_update_summary)) },
+                            switchState = autoRestartAfterUpdate,
+                            onSwitchChange = { enabled ->
+                                ShizukuSettings.setAutoRestartAfterUpdate(enabled)
+                                autoRestartAfterUpdate = enabled
+                            }
                         )
                     }
                     item {
@@ -1082,6 +1110,87 @@ fun SettingsScreen(bottomPadding: Dp, onOpenDetail: (Detail) -> Unit) {
             }
 
             item {
+                SettingsSectionHeader(R.string.app_safety_section_title)
+            }
+            item {
+                SegmentedColumn(modifier = Modifier.fillMaxWidth()) {
+                    item {
+                        SegmentedListItem(
+                            centerSlots = true,
+                            leadingContent = { SettingsIcon(Icons.Outlined.VerifiedUser) },
+                            headlineContent = { Text(stringResource(R.string.app_safety_offline_title)) },
+                            supportingContent = { Text(stringResource(R.string.app_safety_offline_summary)) },
+                            switchState = safetyOfflineEnabled,
+                            onSwitchChange = { enabled ->
+                                ShizukuSettings.setSafetyOfflineEnabled(enabled)
+                                safetyOfflineEnabled = enabled
+                            }
+                        )
+                    }
+                    item {
+                        SegmentedListItem(
+                            centerSlots = true,
+                            leadingContent = { SettingsIcon(Icons.Outlined.NetworkCheck) },
+                            headlineContent = { Text(stringResource(R.string.app_safety_virustotal, 70)) },
+                            supportingContent = { Text(stringResource(R.string.app_safety_virustotal_summary)) },
+                            switchState = safetyVtEnabled,
+                            onSwitchChange = { enabled ->
+                                ShizukuSettings.setSafetyVirusTotalEnabled(enabled)
+                                safetyVtEnabled = enabled
+                            }
+                        )
+                    }
+                    item {
+                        SegmentedListItem(
+                            centerSlots = true,
+                            leadingContent = { SettingsIcon(Icons.Outlined.AdminPanelSettings) },
+                            headlineContent = { Text(stringResource(R.string.app_safety_virustotal_key)) },
+                            supportingContent = {
+                                Text(
+                                    if (safetyVtKey.isBlank()) stringResource(R.string.app_safety_key_not_set)
+                                    else maskSettingApiKey(safetyVtKey)
+                                )
+                            },
+                            trailingContent = {
+                                Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null)
+                            },
+                            onClick = { vtKeyDialog = true }
+                        )
+                    }
+                    item {
+                        SegmentedListItem(
+                            centerSlots = true,
+                            leadingContent = { SettingsIcon(Icons.Outlined.NetworkCheck) },
+                            headlineContent = { Text(stringResource(R.string.app_safety_pithus)) },
+                            supportingContent = { Text(stringResource(R.string.app_safety_pithus_summary)) },
+                            switchState = safetyPithusEnabled,
+                            onSwitchChange = { enabled ->
+                                ShizukuSettings.setSafetyPithusEnabled(enabled)
+                                safetyPithusEnabled = enabled
+                            }
+                        )
+                    }
+                    item {
+                        SegmentedListItem(
+                            centerSlots = true,
+                            leadingContent = { SettingsIcon(Icons.Outlined.AdminPanelSettings) },
+                            headlineContent = { Text(stringResource(R.string.app_safety_pithus_key)) },
+                            supportingContent = {
+                                Text(
+                                    if (safetyPithusKey.isBlank()) stringResource(R.string.app_safety_key_not_set)
+                                    else maskSettingApiKey(safetyPithusKey)
+                                )
+                            },
+                            trailingContent = {
+                                Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null)
+                            },
+                            onClick = { pithusKeyDialog = true }
+                        )
+                    }
+                }
+            }
+
+            item {
                 SettingsSectionHeader(R.string.settings_section_about)
             }
             item {
@@ -1132,6 +1241,26 @@ fun SettingsScreen(bottomPadding: Dp, onOpenDetail: (Detail) -> Unit) {
                             },
                             onClick = {
                                 CustomTabsHelper.launchUrlOrCopy(context, context.getString(R.string.help_url))
+                            }
+                        )
+                    }
+                    item {
+                        SegmentedListItem(
+                            centerSlots = true,
+                            leadingContent = { SettingsIcon(Icons.Outlined.BugReport) },
+                            headlineContent = { Text(stringResource(R.string.settings_crash_reports)) },
+                            supportingContent = { Text(stringResource(R.string.settings_crash_reports_summary)) },
+                            switchState = crashReportsEnabled,
+                            onSwitchChange = { enabled ->
+                                ShizukuSettings.setCrashReportsEnabled(enabled)
+                                ShizukuSettings.setCrashReportsConsentPrompted(true)
+                                crashReportsEnabled = enabled
+                                runCatching {
+                                    FirebaseCrashlytics.getInstance().apply {
+                                        setCrashlyticsCollectionEnabled(enabled)
+                                        if (enabled) sendUnsentReports() else deleteUnsentReports()
+                                    }
+                                }
                             }
                         )
                     }
@@ -1570,11 +1699,114 @@ fun SettingsScreen(bottomPadding: Dp, onOpenDetail: (Detail) -> Unit) {
             confirmButton = {
                 PillButton(onClick = {
                     updateDialog = false
-                    scope.launch { runCatching { UpdateHelper.checkAndInstallUpdates() } }
+                    scope.launch {
+                        val res = runCatching {
+                            SheveryUpdateChecker.getInstance().checkAppUpdate(context)
+                        }.getOrElse {
+                            SheveryAppUpdateResult(
+                                hasUpdate = false,
+                                currentVersion = BuildConfig.VERSION_NAME,
+                                latestVersion = null,
+                                releaseTitle = null,
+                                releaseNotes = null,
+                                downloadUrl = null,
+                                htmlUrl = null,
+                                isPreRelease = false,
+                                publishedAt = null,
+                                error = it.message ?: "check_failed"
+                            )
+                        }
+                        checkUpdateResult = res
+                    }
                 }) { Text(stringResource(R.string.check_for_updates_now)) }
             }
         )
     }
+
+    checkUpdateResult?.let { result ->
+        SheveryAppUpdateDialog(
+            result = result,
+            onDismiss = { checkUpdateResult = null }
+        )
+    }
+
+    if (vtKeyDialog) {
+        SafetyApiKeyDialog(
+            title = stringResource(R.string.app_safety_virustotal_key),
+            initial = safetyVtKey,
+            onDismiss = { vtKeyDialog = false },
+            onSave = { newKey ->
+                ShizukuSettings.setVirusTotalApiKey(newKey)
+                safetyVtKey = ShizukuSettings.getVirusTotalApiKey()
+                vtKeyDialog = false
+            }
+        )
+    }
+
+    if (pithusKeyDialog) {
+        SafetyApiKeyDialog(
+            title = stringResource(R.string.app_safety_pithus_key),
+            initial = safetyPithusKey,
+            onDismiss = { pithusKeyDialog = false },
+            onSave = { newKey ->
+                ShizukuSettings.setPithusApiKey(newKey)
+                safetyPithusKey = ShizukuSettings.getPithusApiKey()
+                pithusKeyDialog = false
+            }
+        )
+    }
+}
+
+private fun maskSettingApiKey(key: String): String {
+    if (key.length <= 4) return "•".repeat(key.length.coerceAtLeast(1))
+    return "•".repeat((key.length - 4).coerceAtMost(20)) + key.takeLast(4)
+}
+
+@Composable
+private fun SafetyApiKeyDialog(
+    title: String,
+    initial: String,
+    onDismiss: () -> Unit,
+    onSave: (String) -> Unit,
+) {
+    var value by rememberSaveable(initial) { mutableStateOf(initial) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(
+                    value = value,
+                    onValueChange = { value = it },
+                    singleLine = true,
+                    label = { Text(stringResource(R.string.app_safety_api_key_label)) },
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Text(
+                    text = stringResource(R.string.app_safety_api_key_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        },
+        confirmButton = {
+            PillButton(onClick = { onSave(value.trim()) }) {
+                Text(stringResource(android.R.string.ok))
+            }
+        },
+        dismissButton = {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (initial.isNotBlank()) {
+                    TextButton(onClick = { onSave("") }) {
+                        Text(stringResource(R.string.app_safety_clear))
+                    }
+                }
+                PillButtonQuiet(onClick = onDismiss) {
+                    Text(stringResource(android.R.string.cancel))
+                }
+            }
+        }
+    )
 }
 
 private fun needsRestart(setting: String, newValue: Any? = null): Boolean {

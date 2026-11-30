@@ -9,6 +9,38 @@ import org.junit.Test
 
 class UsbDebuggingStateMachineTest {
 
+    @Test
+    fun lockscreenRestrictionOnlyHidesWhileLockedAndEnabled() {
+        assertTrue(
+            UsbDebuggingStateMachine.shouldHide(
+                isDeviceLocked = true,
+                lockscreenRestrictionEnabled = true,
+                targetAppForeground = false
+            )
+        )
+        assertFalse(
+            UsbDebuggingStateMachine.shouldHide(
+                isDeviceLocked = true,
+                lockscreenRestrictionEnabled = false,
+                targetAppForeground = true
+            )
+        )
+        assertTrue(
+            UsbDebuggingStateMachine.shouldHide(
+                isDeviceLocked = false,
+                lockscreenRestrictionEnabled = true,
+                targetAppForeground = true
+            )
+        )
+        assertFalse(
+            UsbDebuggingStateMachine.shouldHide(
+                isDeviceLocked = false,
+                lockscreenRestrictionEnabled = true,
+                targetAppForeground = false
+            )
+        )
+    }
+
     // 1. Disabled -> Monitoring
     @Test
     fun testDisabledToMonitoring() {

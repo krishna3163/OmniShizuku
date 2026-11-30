@@ -12,6 +12,9 @@ import moe.shizuku.manager.module.catalog.TokenStore
 import moe.shizuku.manager.module.discovery.RateLimitTracker
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import java.text.SimpleDateFormat
+import java.util.Locale
+import java.util.TimeZone
 import java.util.concurrent.TimeUnit
 
 @Serializable
@@ -107,7 +110,20 @@ class SheveryUpdateChecker private constructor() {
                     )
                 }
 
-                val hasUpdate = isReleaseNewer(targetRelease.tagName, currentVersion, BuildConfig.VERSION_CODE)
+                val installedAtMs = try {
+                    @Suppress("DEPRECATION")
+                    context.packageManager.getPackageInfo(context.packageName, 0).lastUpdateTime
+                } catch (e: Exception) {
+                    Log.w(TAG, "Could not read lastUpdateTime", e)
+                    0L
+                }
+                val hasUpdate = isReleaseNewer(
+                    targetRelease.tagName,
+                    currentVersion,
+                    BuildConfig.VERSION_CODE,
+                    targetRelease.publishedAt,
+                    installedAtMs
+                )
                 val apkAsset = targetRelease.assets.firstOrNull { it.name.endsWith(".apk", ignoreCase = true) }
                 val downloadUrl = apkAsset?.browserDownloadUrl ?: targetRelease.htmlUrl
 
@@ -142,52 +158,84 @@ class SheveryUpdateChecker private constructor() {
         }
     }
 
-    private fun isReleaseNewer(releaseTag: String, currentVersion: String, currentVersionCode: Int): Boolean {
-        // Extract revision number (e.g., r32 in Shevery-r32-beta1 or v13.9.0-r31)
-        val releaseRevision = extractRevisionNumber(releaseTag)
-        val currentRevision = extractRevisionNumber(currentVersion) ?: currentVersionCode
-
-        if (releaseRevision != null && currentRevision != null) {
-            if (releaseRevision > currentRevision) return true
-            if (releaseRevision < currentRevision) return false
-        }
-
-        // Compare semantic version parts
-        val cleanRelease = releaseTag.removePrefix("v").removePrefix("Shevery-").substringBefore("-")
-        val cleanCurrent = currentVersion.removePrefix("v").substringBefore(".r").substringBefore("-")
-
-        val relParts = cleanRelease.split(".").mapNotNull { it.toIntOrNull() }
-        val curParts = cleanCurrent.split(".").mapNotNull { it.toIntOrNull() }
-
-        for (i in 0 until maxOf(relParts.size, curParts.size)) {
-            val rp = relParts.getOrElse(i) { 0 }
-            val cp = curParts.getOrElse(i) { 0 }
-            if (rp > cp) return true
-            if (rp < cp) return false
-        }
-
-        return false
-    }
-
-    private fun extractRevisionNumber(versionString: String): Int? {
-        val rMatch = Regex("(?i)r(\\d+)").find(versionString)
-        return rMatch?.groupValues?.get(1)?.toIntOrNull()
-    }
-
     companion object {
         private const val TAG = "SheveryUpdateChecker"
         private const val REPO_OWNER = "krishna3163"
         private const val REPO_NAME = "OmniShizuku"
+        private const val PUBLISH_BUFFER_MS = 60_000L
+        private val ISO_PATTERNS = arrayOf(
+            "yyyy-MM-dd'T'HH:mm:ss.SSSXXX",
+            "yyyy-MM-dd'T'HH:mm:ssXXX",
+            "yyyy-MM-dd'T'HH:mm:ss'Z'"
+        )
 
         @Volatile
         private var instance: SheveryUpdateChecker? = null
 
         fun getInstance(): SheveryUpdateChecker {
             return instance ?: synchronized(this) {
-                instance ?: SheveryUpdateChecker().also {
-                    instance = it
+                instance ?: SheveryUpdateChecker().also { instance = it }
+            }
+        }
+
+        internal fun isReleaseNewer(
+            releaseTag: String,
+            currentVersion: String,
+            currentVersionCode: Int,
+            publishedAt: String? = null,
+            installedAtMs: Long = 0L
+        ): Boolean {
+            val tag = releaseTag.trim()
+            val releaseRevision = extractRevisionNumber(tag)
+            val cleanRelease = tag.removePrefix("v").removePrefix("Shevery-").substringBefore("-")
+            val relParts = cleanRelease.split(".").mapNotNull { it.toIntOrNull() }
+            val isPlaceholder = releaseRevision == null && relParts.isEmpty()
+
+            if (!isPlaceholder) {
+                val currentRevision = extractRevisionNumber(currentVersion) ?: currentVersionCode
+                if (releaseRevision != null) {
+                    if (releaseRevision > currentRevision) return true
+                    if (releaseRevision < currentRevision) return false
+                }
+
+                val cleanCurrent = currentVersion.removePrefix("v").substringBefore(".r").substringBefore("-")
+                val curParts = cleanCurrent.split(".").mapNotNull { it.toIntOrNull() }
+
+                for (i in 0 until maxOf(relParts.size, curParts.size)) {
+                    val rp = relParts.getOrElse(i) { 0 }
+                    val cp = curParts.getOrElse(i) { 0 }
+                    if (rp > cp) return true
+                    if (rp < cp) return false
                 }
             }
+
+            return isPublishedAfterInstall(publishedAt, installedAtMs)
+        }
+
+        internal fun isPublishedAfterInstall(publishedAt: String?, installedAtMs: Long): Boolean {
+            if (installedAtMs <= 0L) return false
+            val publishedMs = parseIsoTimestamp(publishedAt) ?: return false
+            return publishedMs > installedAtMs + PUBLISH_BUFFER_MS
+        }
+
+        internal fun parseIsoTimestamp(value: String?): Long? {
+            if (value.isNullOrBlank()) return null
+            for (pattern in ISO_PATTERNS) {
+                try {
+                    val sdf = SimpleDateFormat(pattern, Locale.US).apply {
+                        timeZone = TimeZone.getTimeZone("UTC")
+                        isLenient = false
+                    }
+                    return sdf.parse(value)?.time
+                } catch (_: Exception) {
+                }
+            }
+            return null
+        }
+
+        internal fun extractRevisionNumber(versionString: String): Int? {
+            val rMatch = Regex("(?i)r(\\d+)").find(versionString)
+            return rMatch?.groupValues?.get(1)?.toIntOrNull()
         }
 
         /**
@@ -197,7 +245,7 @@ class SheveryUpdateChecker private constructor() {
          */
         fun isTagNewerThanInstalled(releaseTag: String?): Boolean {
             if (releaseTag.isNullOrBlank()) return false
-            return getInstance().isReleaseNewer(
+            return isReleaseNewer(
                 releaseTag,
                 BuildConfig.VERSION_NAME,
                 BuildConfig.VERSION_CODE

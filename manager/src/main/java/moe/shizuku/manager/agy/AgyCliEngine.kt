@@ -98,7 +98,7 @@ object AgyCliEngine {
                     setGeminiKey(args.trim())
                     Pair("[✓] Gemini API Key saved successfully!\nProvider: Google Gemini ($GEMINI_DEFAULT_MODEL)\nEndpoint: $GEMINI_BASE_URL\n\nAGY is now authorized and ready to execute commands.", false)
                 } else {
-                    val activeKey = AiProviderRepository.getActiveKey()
+                    val activeKey = resolveApiKey()
                     if (activeKey.isNotBlank()) {
                         val masked = if (activeKey.length > 8) "${activeKey.take(6)}...${activeKey.takeLast(4)}" else "********"
                         Pair("[✓] Authenticated. Active Key: $masked\nProvider: ${AiProviderRepository.getActive()?.name ?: "Google Gemini"}\nModel: ${AiProviderRepository.getActive()?.model?.ifBlank { GEMINI_DEFAULT_MODEL } ?: GEMINI_DEFAULT_MODEL}\n\nTo change key, run: agy auth <NEW_KEY>", false)
@@ -134,19 +134,59 @@ object AgyCliEngine {
 
             // "agy fix" or "agy fix-error"
             subcmd in listOf("fix", "fix-error", "diagnose") -> {
+                val emptyOutputMsg = runCatching {
+                    context.getString(moe.shizuku.manager.R.string.comput_command_no_output)
+                }.getOrDefault("Command completed with no output.")
+
+                if (!Shizuku.pingBinder()) {
+                    val notice = buildString {
+                        appendLine("⚠️ [Privileged OmniShizuku Service Inactive]")
+                        appendLine("──────────────────────────────────────────")
+                        appendLine("Shizuku is not running, so 'agy fix' cannot read logcat or apply repairs.")
+                        appendLine("Start OmniShizuku first (Wireless Debugging, USB ADB, or Root), then re-run: agy fix")
+                        if (!hasConfiguredKey()) {
+                            appendLine("\nNote: an AI key is also required — run: agy auth <YOUR_GEMINI_KEY>")
+                        }
+                    }
+                    return@withContext Pair(notice, false)
+                }
+
                 if (!hasConfiguredKey()) {
                     return@withContext Pair("[!] API Key required for AI diagnostics.\nRun: agy auth <YOUR_GEMINI_KEY>\nGet free key: https://aistudio.google.com/app/apikey", true)
                 }
-                val (logcatOutput, _) = executeShell("logcat -d -t 60 *:E")
-                val logSnippet = if (logcatOutput.isBlank()) "No recent error logs found in logcat." else logcatOutput.takeLast(2500)
+                val (rawLogs, _) = runCatching { executeShell("logcat -d -t 60 *:E") }
+                    .getOrElse { Pair("[E] logcat failed: ${it.message}", true) }
+                val cleanLogs = rawLogs.trim()
+                if (isNoLogcatOutput(cleanLogs, emptyOutputMsg)) {
+                    val healthy = buildString {
+                        appendLine("✅ [AGY Error Diagnostic Scan]")
+                        appendLine("──────────────────────────────────────────")
+                        appendLine("No recent error-level logcat entries found — the device looks healthy.")
+                        appendLine("Nothing to diagnose or fix.")
+                    }
+                    return@withContext Pair(healthy, false)
+                }
 
+                val logSnippet = cleanLogs.takeLast(2500)
                 val prompt = "Recent Android system and application error logcat on ${Build.MANUFACTURER} ${Build.MODEL} (Android ${Build.VERSION.RELEASE}):\n\n```\n$logSnippet\n```\n\nAnalyze this failure. Identify why it happened, explain clearly, and if there is an actionable ADB shell command to fix it (like pm grant, settings put, am force-stop, pm clear, etc.), write the command in a ```bash ... ``` block."
-                val aiResponse = queryGemini(prompt)
+                val aiResponse = runCatching { queryGemini(prompt) }.getOrElse { Result.failure(it) }
+                val aiText = aiResponse.getOrElse { "Diagnostic failed: ${it.message ?: it.javaClass.simpleName}" }
+                val commands = extractCommands(aiText)
 
                 val res = buildString {
                     appendLine("🔍 [AGY Error Diagnostic Scan]")
                     appendLine("──────────────────────────────────────────")
-                    appendLine(aiResponse.getOrElse { "Diagnostic failed: ${it.message}" })
+                    appendLine(aiText)
+                    if (commands.isNotEmpty()) {
+                        appendLine("\n▶ Applying safe fixes...")
+                        for (cmd in commands) {
+                            appendLine("$ $cmd")
+                            val (out, failed) = runCatching { executeShell(cmd) }
+                                .getOrElse { Pair("[E] ${it.message}", true) }
+                            if (out.isNotBlank()) appendLine(out.trim())
+                            if (failed) appendLine("[Status: Failed]")
+                        }
+                    }
                 }
                 Pair(res, aiResponse.isFailure)
             }
@@ -342,24 +382,54 @@ object AgyCliEngine {
         }
     }
 
-    private fun extractCommands(text: String): List<String> {
-        val regex = "```(?:bash|sh)?\\s*([\\s\\S]*?)```".toRegex()
+    private val DESTRUCTIVE_COMMANDS = listOf(
+        "rm -rf /", "rm -rf /*", "mkfs", "dd if=/dev/zero", ":(){", "reboot bootloader"
+    )
+
+    internal fun extractCommands(text: String): List<String> {
+        val regex = "```(?:bash|sh|shell)?\\s*([\\s\\S]*?)```".toRegex()
         val matches = regex.findAll(text)
         val list = mutableListOf<String>()
         for (m in matches) {
             val lines = m.groupValues[1].lines()
             for (line in lines) {
-                val trimmed = line.trim()
-                if (trimmed.isNotBlank() && !trimmed.startsWith("#")) {
+                val trimmed = line.trim().removePrefix("$ ").removePrefix("# ").trim()
+                if (trimmed.isNotBlank() &&
+                    !trimmed.startsWith("#") &&
+                    !trimmed.startsWith("//") &&
+                    DESTRUCTIVE_COMMANDS.none { trimmed.contains(it, ignoreCase = true) }
+                ) {
                     list.add(trimmed)
                 }
             }
         }
-        return list
+        return list.distinct()
+    }
+
+    internal fun isNoLogcatOutput(raw: String, emptyOutputMsg: String): Boolean {
+        val t = raw.trim()
+        return t.isEmpty() ||
+            t.equals(emptyOutputMsg.trim(), ignoreCase = true) ||
+            t.equals("Command completed with no output.", ignoreCase = true) ||
+            t.startsWith("[E] Shizuku service is not running") ||
+            t.startsWith("[E] Execution failed") ||
+            t.startsWith("Error: Privileged OmniShizuku Service", ignoreCase = true)
+    }
+
+    internal fun selectApiKey(repoKey: String?, fallbackKey: String?): String {
+        val primary = repoKey.orEmpty().trim()
+        if (primary.isNotBlank()) return primary
+        return fallbackKey.orEmpty().trim()
+    }
+
+    private fun resolveApiKey(): String {
+        val repoKey = runCatching { AiProviderRepository.getActiveKey() }.getOrNull()
+        val fallbackKey = runCatching { ModuleSettings.getComputApiKey() }.getOrNull()
+        return selectApiKey(repoKey, fallbackKey)
     }
 
     private fun hasConfiguredKey(): Boolean {
-        return AiProviderRepository.getActiveKey().isNotBlank()
+        return resolveApiKey().isNotBlank()
     }
 
     fun setGeminiKey(apiKey: String) {

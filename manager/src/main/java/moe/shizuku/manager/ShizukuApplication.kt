@@ -66,25 +66,26 @@ class ShizukuApplication : Application() {
         appContext = applicationContext
         init(this)
 
-        // Crash reporting: Firebase Crashlytics is wired up in the build. Initialize safely so
-        // crashes are recorded instead of silently closing the app ("auto close") with no trace if unconfigured.
-        try {
-            FirebaseCrashlytics.getInstance().setCrashlyticsCollectionEnabled(true)
-        } catch (e: Throwable) {
-            Log.w("ShizukuCrash", "Crashlytics init failed", e)
-        }
-
-        // Last-resort safety net: catch any uncaught throwable that escapes the UI thread so the
-        // process is reported or logged rather than dying silently.
+        // Capture the handler installed before ours so original crash delivery stays intact.
         val previousHandler = Thread.getDefaultUncaughtExceptionHandler()
+
         Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
             Log.e("ShizukuCrash", "Uncaught exception", throwable)
-            try {
-                FirebaseCrashlytics.getInstance().recordException(throwable)
-            } catch (e: Throwable) {
-                // Ignore if Crashlytics is unavailable
+            runCatching {
+                moe.shizuku.manager.utils.CrashReporter.capture(this, thread, throwable)
             }
-            previousHandler?.uncaughtException(thread, throwable)
+            if (ShizukuSettings.isCrashReportsEnabled()) {
+                runCatching { FirebaseCrashlytics.getInstance().recordException(throwable) }
+            }
+            runCatching { previousHandler?.uncaughtException(thread, throwable) }
+        }
+
+        // Crashlytics collection strictly follows explicit user consent ("Send reports" / "Don't send").
+        try {
+            FirebaseCrashlytics.getInstance()
+                .setCrashlyticsCollectionEnabled(ShizukuSettings.isCrashReportsEnabled())
+        } catch (e: Throwable) {
+            Log.w("ShizukuCrash", "Crashlytics init failed", e)
         }
 
         moe.shizuku.manager.service.WatchdogManager.init(this)

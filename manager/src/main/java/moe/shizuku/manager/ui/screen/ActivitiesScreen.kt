@@ -26,6 +26,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
@@ -104,6 +105,7 @@ fun ActivitiesScreen(bottomPadding: Dp, onBack: () -> Unit) {
     var loading by remember { mutableStateOf(true) }
     var activitiesLoading by remember { mutableStateOf(false) }
     var query by remember { mutableStateOf("") }
+    var exportedFilter by rememberSaveable { mutableIntStateOf(0) } // 0 all, 1 exported, 2 not exported
     var message by remember { mutableStateOf<Int?>(null) }
     // The activity whose whole name is being shown. A row has one line for a package and a class,
     // which is not enough for either of them, and the name is the thing needed to find the
@@ -218,15 +220,15 @@ fun ActivitiesScreen(bottomPadding: Dp, onBack: () -> Unit) {
         filtered.sortedBy { appLabel(pm, it).lowercase() }
     }
 
-    val shownActivities = remember(activities, query) {
+    val shownActivities = remember(activities, query, exportedFilter) {
         val trimmed = query.trim()
-        if (trimmed.isBlank()) {
-            activities
-        } else {
-            activities.filter {
-                it.title.contains(trimmed, ignoreCase = true) ||
-                    it.name.contains(trimmed, ignoreCase = true)
-            }
+        activities.filter { activity ->
+            (trimmed.isBlank() || activity.title.contains(trimmed, ignoreCase = true) || activity.name.contains(trimmed, ignoreCase = true)) &&
+                when (exportedFilter) {
+                    1 -> activity.exported || activity.launcher
+                    2 -> !activity.exported && !activity.launcher
+                    else -> true
+                }
         }
     }
 
@@ -386,6 +388,17 @@ fun ActivitiesScreen(bottomPadding: Dp, onBack: () -> Unit) {
                 focusedBorderColor = OmniTokens.brandPrimary()
             )
         )
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            FilterChip(selected = exportedFilter == 0, onClick = { exportedFilter = 0 }, label = { Text("All") })
+            FilterChip(selected = exportedFilter == 1, onClick = { exportedFilter = 1 }, label = { Text("Exported") })
+            FilterChip(selected = exportedFilter == 2, onClick = { exportedFilter = 2 }, label = { Text("Not exported") })
+        }
 
         Box(modifier = Modifier.fillMaxSize()) {
             val listState = rememberLazyListState()

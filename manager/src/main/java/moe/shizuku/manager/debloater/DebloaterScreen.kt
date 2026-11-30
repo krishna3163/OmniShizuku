@@ -1,13 +1,16 @@
 package moe.shizuku.manager.debloater
 
 import android.widget.Toast
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -31,6 +34,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.graphics.drawable.toBitmap
 import kotlinx.coroutines.launch
+import moe.shizuku.manager.ui.component.ScrollToTopButton
 
 private enum class FilterTab(val label: String) {
     ALL("All"),
@@ -43,7 +47,7 @@ private enum class FilterTab(val label: String) {
     UNINSTALLED("Uninstalled")
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 fun DebloaterScreen(
     bottomPadding: Dp,
@@ -60,6 +64,11 @@ fun DebloaterScreen(
     var selectedFilter by remember { mutableStateOf(FilterTab.ALL) }
     var selectedApp by remember { mutableStateOf<DebloatApp?>(null) }
     var updatingDatabase by remember { mutableStateOf(false) }
+    var selectionMode by remember { mutableStateOf(false) }
+    val selectedPackages = remember { mutableStateListOf<String>() }
+    var confirmBatchDebloat by remember { mutableStateOf(false) }
+    var batchExecuting by remember { mutableStateOf(false) }
+    val listState = rememberLazyListState()
 
     fun refreshApps() {
         scope.launch {
@@ -115,31 +124,53 @@ fun DebloaterScreen(
                     }
                 },
                 actions = {
-                    IconButton(
-                        onClick = {
-                            scope.launch {
-                                updatingDatabase = true
-                                Toast.makeText(context, "Updating UAD list from GitHub...", Toast.LENGTH_SHORT).show()
-                                val result = UadRepository.updateFromRemote(context)
-                                updatingDatabase = false
-                                result.onSuccess { count ->
-                                    Toast.makeText(context, "Updated $count UAD definitions", Toast.LENGTH_SHORT).show()
-                                    refreshApps()
-                                }.onFailure { e ->
-                                    Toast.makeText(context, "Update failed: ${e.message}", Toast.LENGTH_LONG).show()
-                                }
+                    if (selectionMode) {
+                        IconButton(onClick = {
+                            if (selectedPackages.size == filteredApps.size) {
+                                selectedPackages.clear()
+                            } else {
+                                selectedPackages.clear()
+                                selectedPackages.addAll(filteredApps.map { it.packageName })
                             }
-                        },
-                        enabled = !updatingDatabase
-                    ) {
-                        if (updatingDatabase) {
-                            CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
-                        } else {
-                            Icon(Icons.Outlined.CloudDownload, contentDescription = "Update UAD Database")
+                        }) {
+                            Icon(Icons.Outlined.SelectAll, contentDescription = "Select All")
                         }
-                    }
-                    IconButton(onClick = { refreshApps() }, enabled = !loading) {
-                        Icon(Icons.Outlined.Refresh, contentDescription = "Refresh")
+                        IconButton(onClick = {
+                            selectionMode = false
+                            selectedPackages.clear()
+                        }) {
+                            Icon(Icons.Outlined.Close, contentDescription = "Exit Selection")
+                        }
+                    } else {
+                        IconButton(onClick = { selectionMode = true }) {
+                            Icon(Icons.Outlined.Checklist, contentDescription = "Batch Select")
+                        }
+                        IconButton(
+                            onClick = {
+                                scope.launch {
+                                    updatingDatabase = true
+                                    Toast.makeText(context, "Updating UAD list from GitHub...", Toast.LENGTH_SHORT).show()
+                                    val result = UadRepository.updateFromRemote(context)
+                                    updatingDatabase = false
+                                    result.onSuccess { count ->
+                                        Toast.makeText(context, "Updated $count UAD definitions", Toast.LENGTH_SHORT).show()
+                                        refreshApps()
+                                    }.onFailure { e ->
+                                        Toast.makeText(context, "Update failed: ${e.message}", Toast.LENGTH_LONG).show()
+                                    }
+                                }
+                            },
+                            enabled = !updatingDatabase
+                        ) {
+                            if (updatingDatabase) {
+                                CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+                            } else {
+                                Icon(Icons.Outlined.CloudDownload, contentDescription = "Update UAD Database")
+                            }
+                        }
+                        IconButton(onClick = { refreshApps() }, enabled = !loading) {
+                            Icon(Icons.Outlined.Refresh, contentDescription = "Refresh")
+                        }
                     }
                 }
             )
@@ -178,12 +209,64 @@ fun DebloaterScreen(
                     .padding(horizontal = 16.dp, vertical = 4.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                items(FilterTab.entries) { tab ->
+                items(FilterTab.entries, key = { it.name }) { tab ->
                     FilterChip(
                         selected = selectedFilter == tab,
                         onClick = { selectedFilter = tab },
                         label = { Text(tab.label) }
                     )
+                }
+            }
+
+            if (selectionMode && selectedPackages.isNotEmpty()) {
+                Surface(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 4.dp),
+                    shape = RoundedCornerShape(12.dp),
+                    color = MaterialTheme.colorScheme.secondaryContainer
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text(
+                            "${selectedPackages.size} selected",
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.weight(1f)
+                        )
+                        OutlinedButton(
+                            onClick = {
+                                val targets = selectedPackages.toList()
+                                scope.launch {
+                                    batchExecuting = true
+                                    var ok = 0
+                                    targets.forEach { pkg ->
+                                        if (DebloaterManager.disablePackage(pkg).isSuccess) ok++
+                                    }
+                                    batchExecuting = false
+                                    Toast.makeText(context, "Disabled $ok/${targets.size} packages", Toast.LENGTH_SHORT).show()
+                                    selectionMode = false
+                                    selectedPackages.clear()
+                                    refreshApps()
+                                }
+                            },
+                            enabled = !batchExecuting
+                        ) {
+                            Text("Disable")
+                        }
+                        Button(
+                            onClick = { confirmBatchDebloat = true },
+                            enabled = !batchExecuting,
+                            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
+                        ) {
+                            Text("Debloat")
+                        }
+                    }
                 }
             }
 
@@ -206,24 +289,79 @@ fun DebloaterScreen(
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
                 )
 
-                LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    items(filteredApps, key = { it.packageName }) { app ->
-                        DebloatAppCard(
-                            app = app,
-                            onClick = {
-                                focusManager.clearFocus()
-                                keyboardController?.hide()
-                                selectedApp = app
-                            }
-                        )
+                Box(modifier = Modifier.fillMaxSize()) {
+                    LazyColumn(
+                        state = listState,
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        items(filteredApps, key = { it.packageName }) { app ->
+                            val isSelected = app.packageName in selectedPackages
+                            DebloatAppCard(
+                                app = app,
+                                selectionMode = selectionMode,
+                                isSelected = isSelected,
+                                onClick = {
+                                    if (selectionMode) {
+                                        if (isSelected) selectedPackages.remove(app.packageName)
+                                        else selectedPackages.add(app.packageName)
+                                    } else {
+                                        focusManager.clearFocus()
+                                        keyboardController?.hide()
+                                        selectedApp = app
+                                    }
+                                },
+                                onLongClick = {
+                                    if (!selectionMode) {
+                                        selectionMode = true
+                                        selectedPackages.add(app.packageName)
+                                    }
+                                }
+                            )
+                        }
                     }
+                    ScrollToTopButton(
+                        listState = listState,
+                        bottomPadding = bottomPadding,
+                        modifier = Modifier.align(Alignment.BottomEnd)
+                    )
                 }
             }
         }
+    }
+
+    if (confirmBatchDebloat) {
+        val count = selectedPackages.size
+        AlertDialog(
+            onDismissRequest = { if (!batchExecuting) confirmBatchDebloat = false },
+            title = { Text("Debloat $count packages?") },
+            text = { Text("Uninstall $count selected packages for User 0? Review UAD safety levels before continuing.") },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        val targets = selectedPackages.toList()
+                        scope.launch {
+                            batchExecuting = true
+                            var ok = 0
+                            targets.forEach { pkg ->
+                                if (DebloaterManager.uninstallUser0(pkg).isSuccess) ok++
+                            }
+                            batchExecuting = false
+                            confirmBatchDebloat = false
+                            Toast.makeText(context, "Debloated $ok/${targets.size} packages", Toast.LENGTH_SHORT).show()
+                            selectionMode = false
+                            selectedPackages.clear()
+                            refreshApps()
+                        }
+                    },
+                    enabled = !batchExecuting
+                ) { Text("Debloat") }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmBatchDebloat = false }, enabled = !batchExecuting) { Text("Cancel") }
+            }
+        )
     }
 
     selectedApp?.let { app ->
@@ -238,18 +376,25 @@ fun DebloaterScreen(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun DebloatAppCard(
     app: DebloatApp,
-    onClick: () -> Unit
+    selectionMode: Boolean,
+    isSelected: Boolean,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit
 ) {
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick),
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick),
         shape = MaterialTheme.shapes.extraLarge,
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainer
+            containerColor = if (isSelected)
+                MaterialTheme.colorScheme.secondaryContainer
+            else
+                MaterialTheme.colorScheme.surfaceContainer
         )
     ) {
         Row(

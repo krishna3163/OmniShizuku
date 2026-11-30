@@ -299,14 +299,22 @@ internal fun SheveryAppUpdateDialog(
                 when (val outcome = AppUpdateInstaller.install(context.applicationContext, apkFile)) {
 
                     is AppUpdateInstaller.Result.UserActionRequired -> {
-                        outcome.confirmIntent?.let { confirm ->
-                            runCatching {
-                                if (SafeIntentUtils.isSafeInstallerIntent(context, confirm)) {
-                                    context.startActivity(SafeIntentUtils.sanitizeInstallerIntent(confirm))
-                                }
+                        val confirm = outcome.confirmIntent
+                        val launched = confirm != null && runCatching {
+                            if (SafeIntentUtils.isSafeInstallerIntent(context, confirm)) {
+                                context.startActivity(SafeIntentUtils.sanitizeInstallerIntent(confirm))
+                                true
+                            } else {
+                                false
                             }
+                        }.getOrDefault(false)
+                        if (launched) {
+                            onDismiss()
+                        } else {
+                            apkFile.delete()
+                            phase = AppUpdatePhase.Failed
+                            errorMessage = context.getString(R.string.shevery_update_install_failed_title)
                         }
-                        onDismiss()
                     }
                     is AppUpdateInstaller.Result.Success -> {
                         runCatching {

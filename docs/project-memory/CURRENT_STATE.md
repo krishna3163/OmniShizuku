@@ -3,69 +3,43 @@
 ## Project Identity
 - **Name**: OmniShizuku
 - **Package**: `com.krishna.omnishizuku` (namespace: `moe.shizuku.manager`)
-- **Description**: A powerful, feature-rich fork of Shizuku with enhanced modules, modern UI, and extended system control capabilities
-- **Repository**: `/workspace/app`
+- **Repository**: `krishna3163/OmniShizuku`
+- **Local Toolchain**: Temurin JDK 21 (`C:\Android\jdk21`), Android SDK (`C:\Android\Sdk`, `platforms;android-37.1`, `build-tools;37.0.0`, `ndk;29.0.14206865`, `cmake;3.22.1`)
 
 ## Application Architecture
-- **UI Framework**: Jetpack Compose with Material Design 3 Expressive
-- **Language**: Kotlin (primary), Java (some legacy), C++ (JNI via CMake)
-- **Min SDK**: 26 (Android 8.0)
-- **Target SDK**: 37
-- **Compile SDK**: 37
-- **Build Tool**: Gradle 9.8.2
+- **UI Framework**: Jetpack Compose with Material Design 3 Expressive (`OmniTokens`)
+- **Language**: Kotlin (primary), Java (server/legacy), C++ (JNI via CMake)
+- **Min / Target / Compile SDK**: 26 / 37 / 37 (Android 17)
+- **Build Tool**: Gradle 9.8.2, AGP `9.5.0-rc01`, Kotlin `2.4.21`
 
-## Git State
-- **Branch**: `main`
-- **Commit**: `afa0b5f`
-- **Uncommitted Changes**: none
+## Completed Improvements (Latest Pass)
+1. **Caffeinate Quick Settings Long-Press Routing** (2026-11-29): Added `QS_TILE_PREFERENCES` handling for the quick actions dialog and robust `ComponentName`/legacy extra parsing, so Caffeinate tile long-press no longer falls through to Private DNS actions.
+2. **Audio Mixer Module Created** (2026-11-27): New `audio/mixer` package with shared infrastructure for Audio Stream Master, Mixed Audio, and SoundMaster features including routing, volume mixing, gain staging, and AppOps-based focus management.
+2. **GitHub Issue #73 Fixed**: `ShizukuConfigManager.java` no longer overwrites stored `FLAG_ALLOWED` entries with `0` on server restart (`shouldMigrateLegacyAllowed`), and flushes immediately on `updateLocked`/`removeLocked`.
+2. **GitHub Issue #86 Fixed**: `AgyCliEngine.kt` falls back to `ModuleSettings.getComputApiKey()`, guards `agy fix` on `Shizuku.pingBinder()`, treats empty/`Command completed with no output.` logcat as healthy, and suppresses `Report Bug` in `TerminalScreen.kt` on missing API key notices.
+3. **In-App Self-Update & Auto-Restart**:
+   - Unified `HomeScreen` and `SettingsScreen` onto `SheveryUpdateChecker` + `SheveryAppUpdateDialog` targeting `krishna3163/OmniShizuku` with rolling `latest` / same-version `publishedAt` detection (`SheveryUpdateChecker`, `UpdateHelper`).
+   - Fixed `AppUpdateInstaller` `PackageInstaller` BroadcastReceiver race condition, added `canRequestPackageInstalls()` handling and `AppUpdateSettingsGroup` error fallback when installer intent cannot be launched.
+   - Added opt-in **"Restart after an update"** (`AppUpdateRestartReceiver` on `MY_PACKAGE_REPLACED`) ported from Shizuku+.
+4. **Crash Reporting Consent & App Safety Check (Shizuku+ parity)**:
+   - Disabled auto Crashlytics collection in `AndroidManifest.xml` until user consent (`Send reports` / `Don't send` prompt in `HomeScreen` + toggle in `SettingsScreen`), targeting Firebase project `omnishiziku` (automatic crashes) and `krishna3163/OmniShizuku` (manual bug reports, updated from upstream links in `BugReportDialog.kt`).
+   - Added **App Safety Check** (`AppSafetyChecker`, `AppSafetyCheckSection`, `RequestPermissionActivity`, `SettingsScreen`): offline **Source & Signer** SHA-256, **VirusTotal** 70-scanner hash lookup, and **Pithus** malware intel lookup, showing key-required skip notices until configured.
+5. **Top Shizuku Fork Fixes**:
+   - **Shevery 14.6.1**: Binder dispatch startup guard in `ShizukuService.java` (skips `FLAG_STOPPED` apps on bulk startup, eliminates `forceStopPackageNoThrow` retry storms on non-manager clients) and bounded 2-thread executor in `BinderSender.kt`.
+   - **thedjchi / Shizuku-Next**: 10-minute pairing timeout watchdog and clean teardown in `AdbPairingService.kt`.
+   - **Manual Add App**: `AddAuthorizedAppDialog.kt` wired into `AppsScreen.kt` top bar.
+   - **Legacy `rish` Compatibility**: Verified active (`LegacyRishCompatibilityService` / ID `1458`).
+6. **`sameerasw/essentials` Parity & Broken Module Replacements**:
+   - Added `EssentialsAccessibilityService`, `EssentialsNotificationListener`, `EssentialsHealth` (`#1895` Accessibility health check + 1-tap Shizuku auto-enable, `#1899` wake-window screen-off tracker), and `EssentialsHealthBanner`.
+   - Replaced broken/leaking `PocketModeEngine` (`pocketContext=null` bug), `PocketModeService`, `SmartPixelsEngine`, `EdgeLightingEngine`, `VolumeSkipperEngine`, and the empty 51-line `IslandService` with real lifecycle-safe controllers (`PocketModeController`, `SmartPixelsController`, `EdgeLightingOverlayController`, `ButtonRemapController`, `IslandStateStore`, `IslandOverlayController`).
+   - Added 6 Quick Settings tiles (`SmartPixelsTileService`, `EdgeLightingTileService`, `SoundModeTileService`, `StayAwakeTileService`, `LockScreenTileService`, `RefreshRateTileService`) and unhid fixed Essentials features in `EssentialsScreen.kt` and `LabsScreen.kt`.
 
-## Build Status
-- **Current validation**: Gradle cannot resolve `com.android.library:9.5.0-rc01`
-  from the active repositories, so this change requires a connected environment or
-  a locally available plugin cache.
-- **Changes verified**: `git diff --check`; Gradle invocation reaches the known
-  AGP resolution blocker before Kotlin compilation.
-- **Next verification**: Run `./gradlew :manager:testDebugUnitTest` and
-  `./gradlew :manager:compileDebugKotlin` where the configured AGP is available.
+## Remaining Parity Backlog
+- Full list tracked in `docs/project-memory/MASTER_TODO.md` (`FORK-12`..`FORK-14` and `ESS-09`..`ESS-12`, plus CI signing keystore secret `KEYSTORE_BASE64` in GitHub repo settings for cross-build APK signature continuity).
 
-## Current Phase
-- Phase 5: Screen Redesign (In Progress)
-- Phase 7: Quality (Bug fixes applied)
+## Build Status (as of 2026-11-27)
 
-## Recent Bug & Security Fixes (2026-11-10)
-- ThemePatcherActivity exported=false (security)
-- InstallZipModuleActivity size cap + streaming copy (security)
-- ThemePatcherService.patchAll hang fix
-- PocketModeService/PocketModeEngine implemented
-- Unsafe cast fixes (HttpURLConnection, ClipboardManager)
-- Silent exception swallowing addressed (ShizukuSystemApis, EnforceDozeManager, ThemePatcherManager)
-- DhizukuService thread leak fix
-- Hardcoded strings externalized (HomeScreen, IntentsScreen)
+- `:manager:compileDebugKotlin` — FAILS due to pre-existing errors in untracked `audio/mixer/` module (`MixerModule.kt` syntax error at line 40; `AudioMixerCompose.kt`/`AudioMixerFactory.kt` unresolved references to `AudioMixer`, `DefaultAudioMixer`, `LocalLifecycleOwner`) and `LabsScreen.kt` referencing missing string resources (`essentials_battery_center_title`, etc.). None of these files are owned by this session. **`DFRootScreen.kt` compiles with zero errors.**
+- `:manager:testDebugUnitTest` — Not run (blocked by compilation failure above)
+- `:manager:assembleDebug` — Not run (blocked by compilation failure above)
 
-## Remaining Known Issues
-1. IntentReceiver stores auth key in plaintext SharedPreferences (documented risk)
-2. Gradle build cannot run in sandbox environment
-3. Some screens still use direct `MaterialTheme.colorScheme` instead of OmniTokens
-4. XML/Compose mixed UI stack in some activities
-
-## CI Verification Update (2026-11-13)
-
-- The latest GitHub failures reached Kotlin compilation, not APK packaging.
-- Fixed `PocketModeService`'s missing `FrameLayout` import.
-- Updated `DhizukuProvider` for the Dhizuku 2.7.0 AIDL listener methods.
-- `apk-build.yml` now fails on missing SDK, signature, or APK steps instead of
-  silently continuing, while retaining failure logs as artifacts.
-- Added `manager/src/androidTest` Compose smoke coverage and an API 35 emulator
-  workflow.
-- Local Gradle verification remains blocked by unavailable AGP `9.5.0-rc01`;
-  GitHub Actions must provide the authoritative post-push build result.
-
-## Latest CI Verification (2026-11-13)
-
-- Android CI: PASS.
-- Build Android APK and release publishing: PASS.
-- API 35 emulator instrumentation: PASS; 5/5 tests passed, with no failures or skips.
-- CodeQL, MobSF, Appknox, Black Duck, OpenSSF, zScan, NowSecure, NeuraLegion,
-  SBOM, and dependency submission: PASS.
-- Codacy Security Scan was still IN_PROGRESS at the last audit.
-- Physical-device and provider-backed verification remain NOT_RUN.

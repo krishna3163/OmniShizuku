@@ -14,6 +14,8 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -28,8 +30,11 @@ import androidx.compose.ui.unit.dp
 import androidx.core.graphics.drawable.toBitmap
 import com.rosan.dhizuku.aidl.IDhizukuRequestPermissionListener
 import com.rosan.dhizuku.shared.DhizukuVariables
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import moe.shizuku.manager.Helps
+import moe.shizuku.manager.MainActivity
 import moe.shizuku.manager.ui.theme.OmniTokens
 import moe.shizuku.manager.R
 import moe.shizuku.manager.ShizukuSettings
@@ -38,6 +43,10 @@ import moe.shizuku.manager.deviceowner.DeviceOwnerManager
 import moe.shizuku.manager.dhizuku.DhizukuAuthManager
 import moe.shizuku.manager.security.AuthManager
 import moe.shizuku.manager.security.SecuritySettings
+import moe.shizuku.manager.security.safety.AppSafetyChecker
+import moe.shizuku.manager.security.safety.AppSafetyInfo
+import moe.shizuku.manager.security.safety.SafetyCheckStatus
+import moe.shizuku.manager.ui.compose.AppSafetyCheckSection
 import moe.shizuku.manager.ui.compose.ShizukuExpressiveTheme
 import moe.shizuku.manager.ui.compose.htmlToPlainText
 import moe.shizuku.manager.utils.CustomTabsHelper
@@ -401,6 +410,17 @@ class RequestPermissionActivity : AppActivity() {
             ShizukuExpressiveTheme {
                 var secondsRemaining by remember { mutableIntStateOf(20) }
                 var isAuthenticating by remember { mutableStateOf(false) }
+                val safetyInfo by produceState(
+                    initialValue = AppSafetyInfo(
+                        virusTotal = SafetyCheckStatus.Loading,
+                        pithus = SafetyCheckStatus.Loading,
+                    ),
+                    key1 = ai.packageName
+                ) {
+                    value = withContext(Dispatchers.IO) {
+                        AppSafetyChecker.evaluate(this@RequestPermissionActivity, ai)
+                    }
+                }
 
                 fun denyPermission() {
                     if (isDhizuku) {
@@ -590,19 +610,35 @@ class RequestPermissionActivity : AppActivity() {
                             stringResource(R.string.permission_group_description)
                         }
 
-                        Text(
-                            text = htmlToPlainText(
-                                getString(
-                                    R.string.permission_warning_template,
-                                    label,
-                                    scopeDesc
-                                )
-                            ),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier.fillMaxWidth()
-                        )
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .verticalScroll(rememberScrollState()),
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Text(
+                                text = htmlToPlainText(
+                                    getString(
+                                        R.string.permission_warning_template,
+                                        label,
+                                        scopeDesc
+                                    )
+                                ),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            AppSafetyCheckSection(
+                                info = safetyInfo,
+                                onOpenSettings = {
+                                    startActivity(
+                                        Intent(this@RequestPermissionActivity, MainActivity::class.java)
+                                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                    )
+                                }
+                            )
+                        }
                     },
                     confirmButton = {
                         Column(

@@ -91,6 +91,9 @@ fun BatteryCenterScreen(
     var chargeLimitEnabled by remember { mutableStateOf(false) }
     var chargeModeAllowed by remember { mutableStateOf(false) }
     val supportsPixelChargingMode = remember { DeviceUtils.isGoogleDevice() }
+    var guardEnabled by remember { mutableStateOf(BatteryGuardPrefs.isEnabled(context)) }
+    var guardLimitPercent by remember { mutableIntStateOf(BatteryGuardPrefs.getLimitPercent(context)) }
+    var guardMaxTempC by remember { mutableIntStateOf(BatteryGuardPrefs.getMaxTempC(context)) }
 
     fun refreshStats() {
         scope.launch {
@@ -99,13 +102,17 @@ fun BatteryCenterScreen(
     }
 
     LaunchedEffect(Unit) {
-        refreshStats()
         val chargeModeState = withContext(Dispatchers.IO) {
             ChargingModeUtil.hasPermission(context) to
                 (ChargingModeUtil.getMode(context) == ChargingMode.LIMITED)
         }
         chargeModeAllowed = chargeModeState.first
         chargeLimitEnabled = chargeModeState.second
+        if (guardEnabled) BatteryGuardWorker.schedule(context)
+        while (true) {
+            stats = withContext(Dispatchers.IO) { BatteryCenterEngine.getBatteryStats(context) }
+            kotlinx.coroutines.delay(3000L)
+        }
     }
 
     Scaffold(
@@ -219,6 +226,79 @@ fun BatteryCenterScreen(
                             Text("Charge Cycle Count", color = MaterialTheme.colorScheme.onSurfaceVariant)
                             Text("${stats.cycleCount} cycles", fontWeight = FontWeight.SemiBold)
                         }
+                    }
+                }
+            }
+
+            // Charging Guard & Background Monitoring Card
+            Card(
+                shape = RoundedCornerShape(20.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(20.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Charging Guard", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                            Text(
+                                if (guardEnabled) "System-scheduled background checks about every 15 minutes"
+                                else "Alert when target charge or temperature threshold is reached",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Switch(
+                            checked = guardEnabled,
+                            onCheckedChange = { enabled ->
+                                guardEnabled = enabled
+                                BatteryGuardPrefs.setEnabled(context, enabled)
+                                if (enabled) BatteryGuardWorker.schedule(context)
+                                else BatteryGuardWorker.cancel(context)
+                            }
+                        )
+                    }
+
+                    Column {
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text("Charge Limit Alert", style = MaterialTheme.typography.bodyMedium)
+                            Text("$guardLimitPercent%", fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary)
+                        }
+                        Slider(
+                            value = guardLimitPercent.toFloat(),
+                            onValueChange = {
+                                val v = it.toInt()
+                                guardLimitPercent = v
+                                BatteryGuardPrefs.setLimitPercent(context, v)
+                            },
+                            valueRange = 60f..100f,
+                            steps = 7
+                        )
+                    }
+
+                    Column {
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text("Overheat Alert", style = MaterialTheme.typography.bodyMedium)
+                            Text("$guardMaxTempC °C", fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary)
+                        }
+                        Slider(
+                            value = guardMaxTempC.toFloat(),
+                            onValueChange = {
+                                val v = it.toInt()
+                                guardMaxTempC = v
+                                BatteryGuardPrefs.setMaxTempC(context, v)
+                            },
+                            valueRange = 36f..48f,
+                            steps = 11
+                        )
                     }
                 }
             }

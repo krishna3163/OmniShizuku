@@ -44,14 +44,21 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import net.youapps.wallpaper_apis.Wallpaper
 import net.youapps.wallpaper_apis.bi.BingApi
+import net.youapps.wallpaper_apis.im.ImgthApi
+import net.youapps.wallpaper_apis.le.LemmyApi
 import net.youapps.wallpaper_apis.na.NasaPotdApi
 import net.youapps.wallpaper_apis.ow.OwallsApi
 import net.youapps.wallpaper_apis.pb.PixabayApi
+import net.youapps.wallpaper_apis.pi.PinterestApi
 import net.youapps.wallpaper_apis.ps.PicsumApi
 import net.youapps.wallpaper_apis.px.GooglePixelApi
 import net.youapps.wallpaper_apis.re.RedditApi
+import net.youapps.wallpaper_apis.sp.MicrosoftSpotlightApi
+import net.youapps.wallpaper_apis.us.UnsplashApi
+import net.youapps.wallpaper_apis.wc.WallpaperCaveApi
 import net.youapps.wallpaper_apis.wh.WallhavenApi
 import net.youapps.wallpaper_apis.wi.WikipediaPotdApi
+import net.youapps.wallpaper_apis.ze.ZedgeApi
 import moe.shizuku.manager.ui.Detail
 
 data class WallpaperEngineOption(
@@ -63,14 +70,22 @@ data class WallpaperEngineOption(
 
 private val ENGINES = listOf(
     WallpaperEngineOption("Wallhaven", "Ultra HD & Anime", Icons.Outlined.AutoAwesome, supportsSearch = true),
-    WallpaperEngineOption("Bing", "Daily Highlights", Icons.Outlined.Today, supportsSearch = false),
+    WallpaperEngineOption("Unsplash", "Curated Photography", Icons.Outlined.PhotoLibrary, supportsSearch = true),
+    WallpaperEngineOption("Unsplash Likes", "Curated Likes Collection", Icons.Outlined.Favorite, supportsSearch = false),
     WallpaperEngineOption("Pixabay", "4K Curated Photos", Icons.Outlined.Camera, supportsSearch = true),
-    WallpaperEngineOption("Picsum", "Minimalist Art", Icons.Outlined.Palette, supportsSearch = false),
+    WallpaperEngineOption("Pinterest", "Visual Discovery Pins", Icons.Outlined.PushPin, supportsSearch = true),
+    WallpaperEngineOption("WallpaperCave", "Featured & Latest Packs", Icons.Outlined.Collections, supportsSearch = false),
+    WallpaperEngineOption("Zedge", "Popular Phone Walls", Icons.Outlined.PhoneAndroid, supportsSearch = true),
+    WallpaperEngineOption("Windows Spotlight", "Microsoft Daily Scenic", Icons.Outlined.Window, supportsSearch = false),
+    WallpaperEngineOption("Bing", "Daily Highlights", Icons.Outlined.Today, supportsSearch = false),
     WallpaperEngineOption("Reddit", "Community Choice", Icons.Outlined.Forum, supportsSearch = false),
+    WallpaperEngineOption("Lemmy", "Fediverse Photography", Icons.Outlined.Forum, supportsSearch = false),
+    WallpaperEngineOption("Imgth", "HD Community Galleries", Icons.Outlined.Image, supportsSearch = false),
     WallpaperEngineOption("Google Pixel", "Stock Pixel Walls", Icons.Outlined.Smartphone, supportsSearch = false),
     WallpaperEngineOption("NASA", "Astronomy of the Day", Icons.Outlined.NightsStay, supportsSearch = false),
     WallpaperEngineOption("OWalls", "Minimalist Vector", Icons.Outlined.Brush, supportsSearch = false),
-    WallpaperEngineOption("Wikipedia", "Cultural Landmarks", Icons.Outlined.Public, supportsSearch = false)
+    WallpaperEngineOption("Wikipedia", "Cultural Landmarks", Icons.Outlined.Public, supportsSearch = false),
+    WallpaperEngineOption("Picsum", "Minimalist Art", Icons.Outlined.Palette, supportsSearch = false)
 )
 
 private val POPULAR_TAGS = listOf(
@@ -123,6 +138,16 @@ fun WallYouScreen(
                                 selectedTags = listOf(searchQuery.ifBlank { activeTag })
                             }
                         }
+                        "Unsplash" -> UnsplashApi().apply {
+                            if (searchQuery.isNotBlank()) {
+                                selectedTags = listOf(searchQuery)
+                            } else if (activeTag != "Trending") {
+                                selectedTags = listOf(activeTag)
+                            }
+                        }
+                        "Unsplash Likes" -> UnsplashApi().apply {
+                            collectionId = "LqO9knU9z2A"
+                        }
                         "Bing" -> BingApi()
                         "Pixabay" -> PixabayApi().apply {
                             if (searchQuery.isNotBlank()) {
@@ -131,8 +156,26 @@ fun WallYouScreen(
                                 selectedTags = listOf(activeTag)
                             }
                         }
+                        "Pinterest" -> PinterestApi().apply {
+                            if (searchQuery.isNotBlank()) {
+                                selectedTags = listOf(searchQuery)
+                            } else if (activeTag != "Trending") {
+                                selectedTags = listOf(activeTag)
+                            }
+                        }
+                        "WallpaperCave" -> WallpaperCaveApi()
+                        "Zedge" -> ZedgeApi().apply {
+                            if (searchQuery.isNotBlank()) {
+                                selectedTags = listOf(searchQuery)
+                            } else if (activeTag != "Trending") {
+                                selectedTags = listOf(activeTag)
+                            }
+                        }
+                        "Windows Spotlight" -> MicrosoftSpotlightApi()
                         "Picsum" -> PicsumApi()
                         "Reddit" -> RedditApi()
+                        "Lemmy" -> LemmyApi()
+                        "Imgth" -> ImgthApi()
                         "Google Pixel" -> GooglePixelApi()
                         "NASA" -> NasaPotdApi()
                         "OWalls" -> OwallsApi()
@@ -401,7 +444,11 @@ fun WallYouScreen(
                         WallpaperGridList(
                             wallpapers = wallpapers,
                             onWallpaperClick = { activeWallpaperDetail = it },
-                            canLoadMore = selectedEngine.name in listOf("Wallhaven", "Pixabay"),
+                            canLoadMore = selectedEngine.name in listOf(
+                                "Wallhaven", "Pixabay", "Unsplash", "Unsplash Likes",
+                                "WallpaperCave", "Zedge", "Bing", "Google Pixel",
+                                "Reddit", "Lemmy", "Imgth", "Picsum"
+                            ),
                             isLoadingMore = loading,
                             onLoadMore = {
                                 page += 1

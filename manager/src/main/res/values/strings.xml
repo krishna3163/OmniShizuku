@@ -376,7 +376,10 @@ Wi-Fi is required for the first restart because OmniShizuku must connect to the 
     <string name="usb_debugging_hide_apps">Selected apps</string>
     <string name="usb_debugging_hide_notification_channel">USB debugging hide</string>
     <string name="usb_debugging_hide_notification_title">USB debugging is being managed</string>
-    <string name="usb_debugging_hide_notification_summary">USB debugging is turned off only while a selected app is in the foreground</string>
+    <string name="usb_debugging_hide_notification_summary">USB debugging is off while a selected app is open or the optional lock-screen restriction applies</string>
+    <string name="usb_debugging_hide_lockscreen_title">Disable USB debugging while locked</string>
+    <string name="usb_debugging_hide_lockscreen_summary">Turn USB debugging off while the device is locked, then restore its previous state after unlock.</string>
+    <string name="usb_debugging_hide_lockscreen_warning">This is a device-wide change, not a per-USB-port control. Turning off USB debugging can disconnect ADB and stop ADB-backed Shizuku sessions while the device is locked. Keep OmniShizuku running and grant secure-settings access; after a force-stop or reboot, recovery may wait until you open the app.</string>
     <string name="network_firewall_title">Firewall</string>
     <string name="network_firewall_open_summary">Block selected apps from network access without a VPN</string>
     <string name="network_firewall_summary">Uses Androidâ€™s platform firewall (Android 11 or newer), not a VPN. OmniShizuku shows rules it created; the firewall chain is shared, so enabling it may also activate rules set by other apps.</string>
@@ -2521,5 +2524,73 @@ Wi-Fi is required for the first restart because OmniShizuku must connect to the 
     <string name="notification_usb_action_adb">ADB tools</string>
     <string name="notification_usb_action_diagnostics">Diagnostics</string>
     <string name="notification_usb_action_dashboard">Dashboard</string>
+
+    <!-- Crash Reporting Consent -->
+    <string name="settings_crash_reports">Help fix crashes</string>
+    <string name="settings_crash_reports_summary">Send crash reports to help fix crashes and improve OmniShizuku</string>
+    <string name="settings_crash_reports_prompt_message">Send crash reports to help fix crashes and improve OmniShizuku? Reports help identify crashes and can be turned off at any time in Settings.</string>
+    <string name="settings_crash_reports_send">Send reports</string>
+    <string name="settings_crash_reports_dont_send">Don\'t send</string>
+    <string name="crash_report_title">OmniShizuku stopped unexpectedly</string>
+    <string name="crash_report_message">The app crashed and a log was prepared. Would you like to send the bug report to the developer?</string>
+    <string name="crash_report_yes">Yes, report by Gmail</string>
+    <string name="crash_report_no">Close app</string>
+    <string name="crash_report_restart">Restart app</string>
+
+    <!-- App Safety Check (Shizuku+ parity) -->
+    <string name="app_safety_check_title">App safety check</string>
+    <string name="app_safety_check_subtitle">App details in access requests: Source &amp; signer, VirusTotal, Pithus</string>
+    <string name="app_safety_section_title">App safety check</string>
+    <string name="app_safety_source_signer">Source &amp; signer</string>
+    <string name="app_safety_source_unknown">Unknown installer (sideloaded)</string>
+    <string name="app_safety_signer_sha256">Signing certificate SHA-256</string>
+    <string name="app_safety_signer_unavailable">Signing certificate could not be read</string>
+    <string name="app_safety_virustotal">VirusTotal (%1$d scanners)</string>
+    <string name="app_safety_virustotal_summary">Hash lookup across 70 antivirus scanners</string>
+    <string name="app_safety_pithus">Pithus (malware intel)</string>
+    <string name="app_safety_pithus_summary">Hash lookup in open-source malware intelligence</string>
+    <string name="app_safety_key_required">Key required — this check is skipped until you add one</string>
+    <string name="app_safety_add_key">Add key</string>
+    <string name="app_safety_scanning">Checking hash…</string>
+    <string name="app_safety_offline_title">App details in access requests</string>
+    <string name="app_safety_offline_summary">Source &amp; signer (offline)</string>
+    <string name="app_safety_virustotal_key">VirusTotal API key</string>
+    <string name="app_safety_pithus_key">Pithus API key</string>
+    <string name="app_safety_key_not_set">Not set — check skipped until you add one</string>
+    <string name="app_safety_api_key_label">API key</string>
+    <string name="app_safety_api_key_hint">Stored locally on this device and sent only to the selected provider API.</string>
+    <string name="app_safety_clear">Clear</string>
+    <string name="app_safety_add">Add</string>
+    <string name="app_safety_edit">Edit</string>
+    <string name="app_safety_show">Show</string>
+    <string name="app_safety_hide">Hide</string>
+    <string name="app_safety_expand">Expand</string>
+    <string name="app_safety_collapse">Collapse</string>
+
+    <!-- Auto-restart after update & Manual Add App -->
+    <string name="settings_auto_restart_after_update">Restart after an update</string>
+    <string name="settings_auto_restart_after_update_summary">Automatically restart the Shizuku server after OmniShizuku updates</string>
+    <string name="app_management_add_authorized_app">Add app by package name</string>
+    <string name="app_management_package_name">Package name</string>
+    <string name="app_management_package_name_hint">Enter exact package ID (e.g. com.example.app)</string>
+    <string name="app_management_invalid_package_name">Invalid package name</string>
+    <string name="app_management_package_not_installed">%1$s is not installed</string>
+    <string name="app_management_package_already_granted">%1$s is already granted</string>
+    <string name="app_management_grant_failed">Failed to grant %1$s</string>
+    <string name="app_management_permission_limited">Start Shizuku server first to grant apps</string>
+    <string name="app_management_granted_one">Granted Shizuku access to %1$s</string>
+
+    <!-- Essentials Services & Quick Settings Tiles -->
+    <string name="essentials_accessibility_label">OmniShizuku Essentials Service</string>
+    <string name="essentials_accessibility_description">Enables Pocket Mode touch guard, Smart Pixels OLED grid, Notification Edge Lighting, Volume Key Remapping, Dynamic Island overlays, and automatic screen-off cleanup.</string>
+    <string name="essentials_notification_listener_label">OmniShizuku Essentials Notifications</string>
+    <string name="tile_smart_pixels">Smart Pixels</string>
+    <string name="tile_edge_lighting">Edge Lighting</string>
+    <string name="tile_sound_mode">Sound Mode</string>
+    <string name="tile_stay_awake">Stay Awake</string>
+    <string name="tile_lock_screen">Lock Screen</string>
+    <string name="tile_refresh_rate">Refresh Rate</string>
+    <string name="settings_shake_to_report_title">Shake to report bug</string>
+    <string name="settings_shake_to_report_summary">Shake your phone to quickly open the bug report and log capture dialog</string>
 </resources>
 

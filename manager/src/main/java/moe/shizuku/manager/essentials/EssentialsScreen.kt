@@ -56,13 +56,7 @@ fun EssentialsScreen(
     val expandedStates = remember { mutableStateMapOf<String, Boolean>() }
 
     val hiddenDetails = remember {
-        setOf(
-            Detail.ISLAND,
-            Detail.SMART_PIXELS,
-            Detail.MEDIA_KEYS,
-            Detail.EDGE_LIGHTING,
-            Detail.WATERMARK
-        )
+        emptySet<Detail>()
     }
 
     val categories = remember {
@@ -192,6 +186,12 @@ fun EssentialsScreen(
                 icon = Icons.Outlined.Highlight,
                 items = listOf(
                     EssentialItem(
+                        title = "Notification Lighting & Flashlight Pulse",
+                        summary = "Edge lighting and optional camera-flash notification alerts",
+                        icon = Icons.Outlined.NotificationsActive,
+                        detail = Detail.EDGE_LIGHTING
+                    ),
+                    EssentialItem(
                         title = "Auto DND (Zen Mode)",
                         summary = "Automated Do-Not-Disturb scheduling based on app focus and schedules",
                         icon = Icons.Outlined.DoNotDisturbOn,
@@ -292,6 +292,18 @@ fun EssentialsScreen(
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back")
                     }
+                },
+                actions = {
+                    val allExpanded = categories.all { expandedStates[it.title] == true }
+                    IconButton(onClick = {
+                        val target = !allExpanded
+                        categories.forEach { expandedStates[it.title] = target }
+                    }) {
+                        Icon(
+                            if (allExpanded) Icons.Outlined.UnfoldLess else Icons.Outlined.UnfoldMore,
+                            contentDescription = if (allExpanded) "Collapse All" else "Expand All"
+                        )
+                    }
                 }
             )
         }
@@ -301,7 +313,7 @@ fun EssentialsScreen(
                 .fillMaxSize()
                 .padding(innerPadding)
                 .padding(horizontal = 16.dp),
-            contentPadding = PaddingValues(vertical = 12.dp),
+            contentPadding = PaddingValues(top = 12.dp, bottom = bottomPadding + 12.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             // Search field

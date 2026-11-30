@@ -18,7 +18,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -38,10 +40,12 @@ fun PrivateDnsScreen(
     fun refresh() {
         scope.launch {
             loading = true
-            selectedMode = PrivateDnsManager.getCurrentMode()
-            val host = PrivateDnsManager.getCurrentHostname().orEmpty()
+            val (mode, host) = withContext(Dispatchers.IO) {
+                PrivateDnsManager.getCurrentMode() to PrivateDnsManager.getCurrentHostname().orEmpty()
+            }
+            selectedMode = mode
             currentHostname = host
-            if (selectedMode == PrivateDnsManager.DnsMode.CUSTOM && customInput.isEmpty()) {
+            if (mode == PrivateDnsManager.DnsMode.CUSTOM && customInput.isEmpty()) {
                 customInput = host
             }
             loading = false
@@ -80,6 +84,9 @@ fun PrivateDnsScreen(
                 .padding(insets)
                 .padding(bottom = bottomPadding)
         ) {
+            if (loading) {
+                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+            }
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(16.dp),
@@ -147,7 +154,7 @@ fun PrivateDnsScreen(
                         )
                     }
 
-                    items(DnsPresetCatalog.presets) { preset ->
+                    items(DnsPresetCatalog.presets, key = { it.hostname }) { preset ->
                         val isCurrent = customInput.trim() == preset.hostname
                         Card(
                             modifier = Modifier
@@ -186,7 +193,9 @@ fun PrivateDnsScreen(
                         onClick = {
                             scope.launch {
                                 applying = true
-                                val success = PrivateDnsManager.applyDns(selectedMode, customInput)
+                                val success = withContext(Dispatchers.IO) {
+                                    PrivateDnsManager.applyDns(selectedMode, customInput.trim())
+                                }
                                 applying = false
                                 if (success) {
                                     Toast.makeText(context, "Private DNS configuration applied!", Toast.LENGTH_SHORT).show()

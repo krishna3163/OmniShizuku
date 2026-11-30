@@ -8,16 +8,14 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.widget.Toast
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.*
-import moe.shizuku.manager.ui.theme.OmniTokens
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -30,6 +28,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.*
+import moe.shizuku.manager.ui.theme.LocalAmoledTheme
+import moe.shizuku.manager.ui.theme.OmniTokens
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -38,22 +38,22 @@ fun DFRootScreen(onBack: () -> Unit) {
     val activity = context as? Activity
     val scope = rememberCoroutineScope()
     val scrollState = rememberScrollState()
-    
+
     val isSamsung = remember {
         val m = Build.MANUFACTURER.lowercase(Locale.ROOT)
         val b = Build.BRAND.lowercase(Locale.ROOT)
         m.contains("samsung") || b.contains("samsung")
     }
-    
+
     var suManagers by remember { mutableStateOf<List<SuManagerEntry>>(emptyList()) }
     var selectedSuManager by remember { mutableStateOf<String?>(null) }
     var expanded by remember { mutableStateOf(false) }
     var isRunning by remember { mutableStateOf(false) }
     var output by remember { mutableStateOf("") }
-    val isAlreadyHooked = remember { File("/dev/df").exists() }
-    
+    var isAlreadyHooked by remember { mutableStateOf(false) }
+
     val prefs = remember { context.createDeviceProtectedStorageContext().getSharedPreferences("dfroot", Context.MODE_PRIVATE) }
-    
+
     val openUrl = { url: String ->
         try {
             val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
@@ -67,6 +67,7 @@ fun DFRootScreen(onBack: () -> Unit) {
 
     LaunchedEffect(Unit) {
         withContext(Dispatchers.IO) {
+            val hooked = File("/dev/df").exists()
             val pm = context.packageManager
             val entries = mutableListOf<SuManagerEntry>()
             for (ai in pm.getInstalledApplications(0)) {
@@ -76,6 +77,7 @@ fun DFRootScreen(onBack: () -> Unit) {
             }
             entries.sortBy { it.label.lowercase() }
             withContext(Dispatchers.Main) {
+                isAlreadyHooked = hooked
                 suManagers = entries
                 val saved = prefs.getString("su_manager", null)
                 selectedSuManager = saved
@@ -86,16 +88,17 @@ fun DFRootScreen(onBack: () -> Unit) {
             }
         }
     }
-    
+
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Column { Text("DFRoot"); Text("Diagnostics and supported integration only. Requires explicit user action and compatibility checks.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1) } },
+                title = { Column { Text("DFRoot"); Text("Diagnostics and supported integration only. Requires explicit user action and compatibility checks.", style = OmniTokens.bodySmall(), color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1) } },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back")
+                        Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Navigate up")
                     }
-                }
+                },
+                windowInsets = WindowInsets(0.dp, 0.dp, 0.dp, 0.dp)
             )
         }
     ) { padding ->
@@ -107,28 +110,34 @@ fun DFRootScreen(onBack: () -> Unit) {
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            Card {
+            Card(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .then(cardBorderModifier()),
+                shape = OmniTokens.shapeMedium,
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)
+            ) {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text("About", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    Text("About", style = OmniTokens.labelLarge(), fontWeight = FontWeight.SemiBold)
                     Text(
                         "DFRoot exploits CVE-2026-43284 (DirtyFrag) — a kernel page cache write primitive — to load a custom kernel module without requiring an unlocked bootloader. It is intentionally designed to be SU Manager agnostic and works with any KernelSU-compatible SU manager.",
-                        style = MaterialTheme.typography.bodyMedium
+                        style = OmniTokens.bodyMedium()
                     )
                     Text(
                         "This is GPL-2.0 licensed software. Source code and attribution preserved.",
-                        style = MaterialTheme.typography.bodySmall,
+                        style = OmniTokens.captionStyle(),
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }
-            
+
             // Device-tailored SU Manager Download card
             Card(
-                shape = MaterialTheme.shapes.extraLarge,
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainer
-                ),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .then(cardBorderModifier()),
+                shape = OmniTokens.shapeMedium,
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)
             ) {
                 Column(
                     modifier = Modifier
@@ -142,28 +151,28 @@ fun DFRootScreen(onBack: () -> Unit) {
                     ) {
                         Icon(
                             Icons.Outlined.Security,
-                            contentDescription = null,
+                            contentDescription = "SU Manager security",
                             tint = OmniTokens.brandPrimary()
                         )
                         Text(
                             "Install a SU Manager",
-                            style = MaterialTheme.typography.titleMedium,
+                            style = OmniTokens.labelLarge(),
                             fontWeight = FontWeight.Bold
                         )
                     }
 
                     Text(
                         if (isSamsung) {
-                            "Root access lene ke liye Samsung device par niche diya gaya KernelSU manager install karein:"
+                            "To obtain root access on a Samsung device, install the KernelSU manager below:"
                         } else {
-                            "Root access lene ke liye in teeno mein se kisi ek SU Manager ko install karna hoga:"
+                            "To obtain root access, install one of these KernelSU-compatible SU managers:"
                         },
-                        style = MaterialTheme.typography.bodyMedium,
+                        style = OmniTokens.bodyMedium(),
                         color = MaterialTheme.colorScheme.onSurface
                     )
 
                     Surface(
-                        shape = RoundedCornerShape(12.dp),
+                        shape = OmniTokens.shapeMedium,
                         color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f),
                         modifier = Modifier.fillMaxWidth()
                     ) {
@@ -173,7 +182,7 @@ fun DFRootScreen(onBack: () -> Unit) {
                             } else {
                                 "Detected Device: ${Build.MANUFACTURER.replaceFirstChar { if (it.isLowerCase()) it.titlecase(Locale.ROOT) else it.toString() }} (${Build.MODEL})"
                             },
-                            style = MaterialTheme.typography.labelMedium,
+                            style = OmniTokens.labelMedium(),
                             fontWeight = FontWeight.SemiBold,
                             color = MaterialTheme.colorScheme.onSecondaryContainer,
                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
@@ -181,7 +190,6 @@ fun DFRootScreen(onBack: () -> Unit) {
                     }
 
                     if (isSamsung) {
-                        // Samsung-only SU Manager
                         SuManagerDownloadItem(
                             name = "diabl0w's KernelSU",
                             description = "KernelSU build tailored specifically for Samsung kernels & Knox",
@@ -189,7 +197,6 @@ fun DFRootScreen(onBack: () -> Unit) {
                             onDownload = { openUrl("https://github.com/diabl0w/KernelSU/releases/latest") }
                         )
                     } else {
-                        // Other devices: 3 options
                         SuManagerDownloadItem(
                             name = "KernelSU",
                             description = "Official KernelSU manager app by tiann",
@@ -211,10 +218,16 @@ fun DFRootScreen(onBack: () -> Unit) {
                     }
                 }
             }
-            
-            Card {
+
+            Card(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .then(cardBorderModifier()),
+                shape = OmniTokens.shapeMedium,
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)
+            ) {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text("SU Manager Selection", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    Text("SU Manager Selection", style = OmniTokens.labelLarge(), fontWeight = FontWeight.SemiBold)
                     ExposedDropdownMenuBox(
                         expanded = expanded,
                         onExpandedChange = { expanded = !expanded }
@@ -246,18 +259,24 @@ fun DFRootScreen(onBack: () -> Unit) {
                     }
                 }
             }
-            
-            Card {
+
+            Card(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .then(cardBorderModifier()),
+                shape = OmniTokens.shapeMedium,
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)
+            ) {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text("Status", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    Text("Status", style = OmniTokens.labelLarge(), fontWeight = FontWeight.SemiBold)
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(
                             if (isAlreadyHooked) Icons.Outlined.CheckCircle else Icons.Outlined.Warning,
-                            contentDescription = null,
+                            contentDescription = if (isAlreadyHooked) "Already hooked" else "Not hooked",
                             tint = if (isAlreadyHooked) OmniTokens.brandPrimary() else MaterialTheme.colorScheme.error
                         )
                         Spacer(Modifier.width(8.dp))
-                        Text(if (isAlreadyHooked) "Already hooked (/dev/df exists)" else "Not hooked")
+                        Text(if (isAlreadyHooked) "Already hooked (/dev/df exists)" else "Not hooked", style = OmniTokens.bodyMedium())
                     }
                     Button(
                         onClick = {
@@ -294,36 +313,48 @@ fun DFRootScreen(onBack: () -> Unit) {
                             }
                         },
                         enabled = selectedSuManager != null && !isRunning && !isAlreadyHooked,
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier.fillMaxWidth().height(48.dp)
                     ) {
                         if (isRunning) {
                             CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
                             Spacer(Modifier.width(8.dp))
                         }
-                        Text(if (isRunning) "Running..." else "Run Exploit")
+                        Text(if (isRunning) "Running..." else "Run Exploit", style = OmniTokens.labelLarge())
                     }
                 }
             }
-            
+
             if (output.isNotEmpty()) {
-                Card {
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .then(cardBorderModifier()),
+                    shape = OmniTokens.shapeMedium,
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)
+                ) {
                     Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("Log", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                        Text("Log", style = OmniTokens.labelLarge(), fontWeight = FontWeight.SemiBold)
                         Text(
                             output,
-                            style = MaterialTheme.typography.bodySmall,
-                            fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace
+                            style = OmniTokens.terminalTypography(),
+                            modifier = Modifier.fillMaxWidth()
                         )
                     }
                 }
             }
-            
-            Card {
+
+            Card(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .then(cardBorderModifier()),
+                shape = OmniTokens.shapeMedium,
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)
+            ) {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Notes", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    Text("Notes", style = OmniTokens.labelLarge(), fontWeight = FontWeight.SemiBold)
                     Text(
                         "• Requires a vulnerable kernel (DirtyFrag CVE-2026-43284)\n• Works with KernelSU, KernelSU-Next, and compatible SU managers\n• libksud.so must be present in selected manager\n• Developer Options 'Log buffer size' must not be set to Off\n• This feature is optional and does not affect other OmniShizuku functionality",
-                        style = MaterialTheme.typography.bodySmall,
+                        style = OmniTokens.bodySmall(),
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
@@ -331,6 +362,19 @@ fun DFRootScreen(onBack: () -> Unit) {
         }
     }
 }
+
+@androidx.compose.runtime.Composable
+private fun cardBorderModifier() = Modifier.then(
+    if (LocalAmoledTheme.current) {
+        Modifier.border(
+            width = OmniTokens.hairlineWidth,
+            color = OmniTokens.hairlineColor(),
+            shape = OmniTokens.shapeMedium
+        )
+    } else {
+        Modifier
+    }
+)
 
 data class SuManagerEntry(
     val packageName: String,
@@ -350,10 +394,11 @@ private fun SuManagerDownloadItem(
     onDownload: () -> Unit
 ) {
     Surface(
-        shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
-        modifier = Modifier.fillMaxWidth()
+        modifier = Modifier
+            .fillMaxWidth()
+            .then(cardBorderModifier()),
+        shape = OmniTokens.shapeMedium,
+        color = MaterialTheme.colorScheme.surfaceContainerHigh
     ) {
         Row(
             modifier = Modifier
@@ -368,29 +413,30 @@ private fun SuManagerDownloadItem(
             ) {
                 Text(
                     text = name,
-                    style = MaterialTheme.typography.titleSmall,
+                    style = OmniTokens.labelLarge(),
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurface
                 )
                 Text(
                     text = description,
-                    style = MaterialTheme.typography.bodySmall,
+                    style = OmniTokens.bodySmall(),
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
             Spacer(Modifier.width(10.dp))
             FilledTonalButton(
                 onClick = onDownload,
-                shape = RoundedCornerShape(12.dp),
-                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+                shape = OmniTokens.shapeLarge,
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                modifier = Modifier.heightIn(min = 48.dp)
             ) {
                 Icon(
                     Icons.AutoMirrored.Filled.OpenInNew,
-                    contentDescription = null,
+                    contentDescription = "Open $name release page",
                     modifier = Modifier.size(16.dp)
                 )
                 Spacer(Modifier.width(6.dp))
-                Text("Get", fontWeight = FontWeight.SemiBold)
+                Text("Get", fontWeight = FontWeight.SemiBold, style = OmniTokens.labelLarge())
             }
         }
     }

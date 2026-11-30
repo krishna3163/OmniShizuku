@@ -106,6 +106,44 @@ class CaffeinateStateMachineTest {
     }
 
     @Test
+    fun cycleTimeoutResetsActiveDeadlineAndRemainingDuration() {
+        val active = CaffeinateSnapshot(
+            state = CaffeinateState.ACTIVE,
+            generation = 3L,
+            selectedTimeoutMinutes = 5,
+            deadlineMonotonicMs = 310_000L,
+            remainingActiveMillis = 290_000L,
+            totalActiveDurationMillis = 300_000L,
+            wakeLockHeld = true
+        )
+
+        val finite = CaffeinateStateMachine.reduce(
+            active,
+            CaffeinateEvent.CycleTimeout(
+                availablePresets = listOf(5, 10, -1),
+                currentTimeMs = 20_000L
+            )
+        )
+        assertEquals(10, finite.selectedTimeoutMinutes)
+        assertEquals(620_000L, finite.deadlineMonotonicMs)
+        assertEquals(600_000L, finite.remainingActiveMillis)
+        assertEquals(600_000L, finite.totalActiveDurationMillis)
+        assertTrue(finite.wakeLockHeld)
+
+        val infinite = CaffeinateStateMachine.reduce(
+            finite,
+            CaffeinateEvent.CycleTimeout(
+                availablePresets = listOf(5, 10, -1),
+                currentTimeMs = 21_000L
+            )
+        )
+        assertEquals(-1, infinite.selectedTimeoutMinutes)
+        assertEquals(0L, infinite.deadlineMonotonicMs)
+        assertEquals(0L, infinite.remainingActiveMillis)
+        assertEquals(0L, infinite.totalActiveDurationMillis)
+    }
+
+    @Test
     fun selectionTickDecrementsRemainingSeconds() {
         val selection = CaffeinateSnapshot(
             state = CaffeinateState.COUNTDOWN_SELECTION,

@@ -20,11 +20,12 @@ class BingApi : WallpaperApi() {
     }
 
     override suspend fun getWallpapers(page: Int): List<Wallpaper> {
-        // doesn't support pagination, at most 7 images are available
-        if (page != 1) return emptyList()
+        // Bing HPImageArchive supports idx up to 7 with n=8 (~15 daily images across 2 pages)
+        if (page > 2) return emptyList()
+        val idx = (page - 1) * 7
         val resolution = selectedFilters["resolution"] ?: "1920x1080"
 
-        return api.getImages().images.map {
+        return api.getImages(limit = 8, index = idx).images.map {
             Wallpaper(
                 imgSrc = getImgSrc(it.urlBase, resolution),
                 thumb = getImgSrc(it.urlBase, previewResolution),

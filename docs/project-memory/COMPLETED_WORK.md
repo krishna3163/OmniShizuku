@@ -1,5 +1,31 @@
 # Completed Work - OmniShizuku
 
+## Audio Mixer Module (2026-11-27)
+
+- Created new `audio/mixer` package under `manager/src/main/java/moe/shizuku/manager/audio/mixer/`
+- Provides shared audio mixing infrastructure for Audio Stream Master, Mixed Audio, and SoundMaster features
+- Core components:
+  - **AudioRoute.kt**: Data classes for audio routing (AudioRoute, AudioDeviceRoute, MixPolicy)
+  - **AudioMixer.kt**: Main interface and default implementation with per-package playback threads
+  - **AudioMixerFactory.kt**: Factory for creating mixer instances with lifecycle integration
+  - **AudioMixerCompose.kt**: Compose integration (rememberAudioMixer, MixerUiState)
+  - **VolumeMixer.kt**: Volume mixing algorithms (power-sum mixing, gain staging, limiter, auto-gain)
+  - **AudioFocusManager.kt**: AppOps-based audio focus control via Shizuku
+  - **MixerModule.kt**: Public API documentation and exports
+  - **VolumeMixerTest.kt**: Unit tests for volume mixing logic
+
+## Phase 5 Screen Redesign — DFRoot (LAB-023) (2026-11-27)
+
+- Redesigned `DFRootScreen.kt` (`manager/src/main/java/moe/shizuku/manager/dfroot/DFRootScreen.kt`) per DESIGN.md / OmniTokens design system:
+  - Replaced default-elevation `Card`s with `Card` + `OmniTokens.shapeMedium` (8dp) + conditional `Modifier.border(OmniTokens.hairlineWidth, OmniTokens.hairlineColor())` on AMOLED (matches TerminalScreen / ExpressiveCard pattern)
+  - Replaced `MaterialTheme.shapes.extraLarge` with `OmniTokens.shapeMedium`
+  - Replaced direct `MaterialTheme.colorScheme.primary` with `OmniTokens.brandPrimary()`
+  - Replaced `MaterialTheme.typography.*` with `OmniTokens.labelLarge()`, `OmniTokens.bodyMedium()`, `OmniTokens.bodySmall()`, `OmniTokens.labelMedium()`, `OmniTokens.captionStyle()`, `OmniTokens.terminalTypography()`
+  - Added accessibility content descriptions on all icons
+  - Set `Button` min height to 48dp for touch-target compliance
+  - All existing functionality preserved (SU manager detection, download links, dropdown selection, DFRootExploit.run, output log, status checks)
+  - Zero compiler errors in DFRootScreen.kt
+
 ## Essentials-Inspired Labs Foundation (2026-11-13)
 
 - Added a centralized Labs feature registry covering every `Detail` entry, including

@@ -100,14 +100,14 @@ fun HidingScreen(
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { refresh++ }
 
     LaunchedEffect(refresh) {
-        restartOnOpen = Hiding.isRestartOnOpenEnabled()
-        rows = withContext(Dispatchers.IO) {
+        val (loadedRestart, loadedRows) = withContext(Dispatchers.IO) {
             // The first screen most people reach hiding from, so the two grants it needs are asked
             // for here and not left to a settings page somebody has to go and find. Nothing is
             // shown for it: there is no decision in it.
             HidingGrants.ensureQuietly()
 
-            Signal.entries.map { signal ->
+            val restart = Hiding.isRestartOnOpenEnabled()
+            val mapped = Signal.entries.map { signal ->
                 ModeRow(
                     signal = signal,
                     enabled = Hiding.isSignalEnabled(signal),
@@ -115,7 +115,10 @@ fun HidingScreen(
                     carriesSession = Hiding.carriesSession(signal)
                 )
             }
+            restart to mapped
         }
+        restartOnOpen = loadedRestart
+        rows = loadedRows
     }
 
     /**

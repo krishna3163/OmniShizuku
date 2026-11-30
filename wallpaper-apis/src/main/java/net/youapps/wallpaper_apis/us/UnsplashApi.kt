@@ -10,17 +10,23 @@ class UnsplashApi : WallpaperApi() {
 
     override val availableFilters: Map<String, List<String>> = mapOf(
         "orientation" to listOf("any", "landscape", "portrait", "squarish"),
-       "order_by" to listOf("latest", "oldest", "popular")
+        "order_by" to listOf("latest", "oldest", "popular"),
+        "collection" to listOf("all", "LqO9knU9z2A")
     )
     override val supportsTags: Boolean = true
+
+    var collectionId: String? = null
 
     private val api = RetrofitHelper.create<Unsplash>(baseUrl)
 
     override suspend fun getWallpapers(page: Int): List<Wallpaper> {
         val sortOrder = selectedFilters["order_by"] ?: "latest"
         val orientation = selectedFilters["orientation"].takeIf { it != "any" }
+        val activeCollection = collectionId ?: selectedFilters["collection"]?.takeIf { it != "all" }
 
-        val wallpapers = if (selectedTags.isEmpty()) {
+        val wallpapers = if (!activeCollection.isNullOrBlank() && selectedTags.isEmpty()) {
+            api.getCollectionPhotos(activeCollection, page)
+        } else if (selectedTags.isEmpty()) {
             api.getWallpapers(page, orientation, sortOrder)
         } else {
             val tagString = selectedTags.joinToString(" ")

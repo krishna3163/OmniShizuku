@@ -1,6 +1,10 @@
 package moe.shizuku.manager.ui.screen
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import android.util.Log
+import android.widget.Toast
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -19,6 +23,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -42,6 +47,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
@@ -75,6 +81,7 @@ import moe.shizuku.manager.utils.ShizukuStateMachine
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DeviceInfoScreen(bottomPadding: Dp, onBack: () -> Unit) {
+    val context = LocalContext.current
     var battery by remember { mutableStateOf<DeviceInfo.Battery?>(null) }
     var capacity by remember { mutableStateOf<DeviceInfo.Capacity?>(null) }
     var history by remember { mutableStateOf<List<DeviceInfo.Sample>>(emptyList()) }
@@ -131,6 +138,28 @@ fun DeviceInfoScreen(bottomPadding: Dp, onBack: () -> Unit) {
                 }
             },
             actions = {
+                if (!loading && !loadFailed) {
+                    IconButton(onClick = {
+                        val summary = buildString {
+                            battery?.let {
+                                appendLine("Battery: ${it.level}% (${DeviceInfo.statusText(it.status)}, ${DeviceInfo.celsius(it.temperatureC)})")
+                            }
+                            system?.let {
+                                appendLine("Device: ${it.model} (Android ${it.android}, SDK ${it.sdk})")
+                                appendLine("Kernel: ${it.kernel}")
+                            }
+                            cpu?.let { appendLine("CPU: $it") }
+                            shizuku?.let { appendLine("Shizuku: ${if (it.running) "Running (UID ${it.uid})" else "Stopped"}") }
+                        }.trim()
+                        if (summary.isNotEmpty()) {
+                            val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                            cm.setPrimaryClip(ClipData.newPlainText("Device Info", summary))
+                            Toast.makeText(context, "Device info copied", Toast.LENGTH_SHORT).show()
+                        }
+                    }) {
+                        Icon(Icons.Outlined.ContentCopy, contentDescription = "Copy")
+                    }
+                }
                 IconButton(onClick = { version++ }) {
                     Icon(Icons.Outlined.Refresh, contentDescription = stringResource(R.string.device_refresh))
                 }

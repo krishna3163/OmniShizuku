@@ -6,6 +6,7 @@
 
     <queries>
         <package android:name="moe.shizuku.privileged.api" />
+        <package android:name="com.google.android.gm" />
         <package android:name="com.kitsumed.shizucallrecorder" />
         <package android:name="com.rbn.qtsettings" />
         <package android:name="com.arslan.shizuwall" />
@@ -48,6 +49,10 @@
     <uses-permission android:name="android.permission.HIDE_OVERLAY_WINDOWS" />
     <uses-permission android:name="android.permission.SET_WALLPAPER" />
     <uses-permission android:name="android.permission.SET_WALLPAPER_HINTS" />
+    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
+    <uses-permission
+        android:name="android.permission.READ_EXTERNAL_STORAGE"
+        android:maxSdkVersion="32" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission
         android:name="android.permission.WRITE_SECURE_SETTINGS"
@@ -75,6 +80,7 @@
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <uses-permission android:name="android.permission.READ_CONTACTS" />
     <uses-permission android:name="android.permission.VIBRATE" />
+    <uses-permission android:name="android.permission.CAMERA" />
     <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" tools:ignore="PackageVisibilityPolicy,QueryAllPackagesPermission" />
 
     <uses-feature
@@ -143,6 +149,9 @@
         <meta-data
             android:name="moe.shizuku.manager.STEALTH_LABEL"
             android:value="SheveryStealthLabelPlaceholder32" />
+        <meta-data
+            android:name="firebase_crashlytics_collection_enabled"
+            android:value="false" />
 
         <activity
             android:name=".MainActivity"
@@ -352,6 +361,15 @@
         </receiver>
 
         <receiver
+            android:name=".receiver.AppUpdateRestartReceiver"
+            android:enabled="true"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+
+        <receiver
             android:name=".receiver.SheveryDeviceAdminReceiver"
             android:description="@string/device_admin_description"
             android:label="@string/app_name"
@@ -501,7 +519,7 @@
 
         <activity
             android:name=".quicktiles.QuickActionDialogActivity"
-            android:exported="false"
+            android:exported="true"
             android:excludeFromRecents="true"
             android:noHistory="true"
             android:taskAffinity=""
@@ -553,7 +571,12 @@
             android:name=".essentials.IslandService"
             android:enabled="true"
             android:exported="false"
-            android:foregroundServiceType="specialUse" />
+            android:foregroundServiceType="specialUse"
+            tools:targetApi="34">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Renders the floating punch-hole Dynamic Island overlay for active media, battery, timer, and notification capsules." />
+        </service>
 
         <service
             android:name=".essentials.PocketModeService"
@@ -712,6 +735,13 @@
             android:excludeFromRecents="true"
             android:launchMode="singleTop"
             android:exported="false" />
+        <activity
+            android:name=".settings.CrashReportActivity"
+            android:theme="@style/Theme.App.DialogHost"
+            android:taskAffinity=""
+            android:excludeFromRecents="true"
+            android:launchMode="singleTop"
+            android:exported="false" />
 
         <activity
             android:name=".audio.MixedAudioActivity"
@@ -863,6 +893,38 @@
             android:name=".themepatcher.ThemePatcherService"
             android:exported="false"
             android:foregroundServiceType="shortService" />
+
+        <!-- Essentials Accessibility & Notification Listener Services (#1895/#1899 parity) -->
+        <service
+            android:name=".essentials.service.EssentialsAccessibilityService"
+            android:label="@string/essentials_accessibility_label"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/accessibility_essentials_config" />
+        </service>
+
+        <service
+            android:name=".essentials.service.EssentialsNotificationListener"
+            android:label="@string/essentials_notification_listener_label"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
+
+        <!-- Essentials Quick Settings Tiles -->
+        <service android:name=".tile.SmartPixelsTileService" android:icon="@drawable/ic_tile_display" android:label="@string/tile_smart_pixels" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE" android:exported="true"><intent-filter><action android:name="android.service.quicksettings.action.QS_TILE"/></intent-filter></service>
+        <service android:name=".tile.EdgeLightingTileService" android:icon="@drawable/ic_tile_notification_history" android:label="@string/tile_edge_lighting" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE" android:exported="true"><intent-filter><action android:name="android.service.quicksettings.action.QS_TILE"/></intent-filter></service>
+        <service android:name=".tile.SoundModeTileService" android:icon="@drawable/ic_system_icon" android:label="@string/tile_sound_mode" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE" android:exported="true"><intent-filter><action android:name="android.service.quicksettings.action.QS_TILE"/></intent-filter></service>
+        <service android:name=".tile.StayAwakeTileService" android:icon="@drawable/ic_system_icon" android:label="@string/tile_stay_awake" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE" android:exported="true"><intent-filter><action android:name="android.service.quicksettings.action.QS_TILE"/></intent-filter></service>
+        <service android:name=".tile.LockScreenTileService" android:icon="@drawable/ic_system_icon" android:label="@string/tile_lock_screen" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE" android:exported="true"><intent-filter><action android:name="android.service.quicksettings.action.QS_TILE"/></intent-filter></service>
+        <service android:name=".tile.RefreshRateTileService" android:icon="@drawable/ic_tile_display" android:label="@string/tile_refresh_rate" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE" android:exported="true"><intent-filter><action android:name="android.service.quicksettings.action.QS_TILE"/></intent-filter></service>
     </application>
 
 </manifest>

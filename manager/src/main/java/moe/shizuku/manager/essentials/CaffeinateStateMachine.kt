@@ -57,7 +57,8 @@ sealed interface CaffeinateEvent {
 
     data class CycleTimeout(
         val availablePresets: List<Int>,
-        val resetCountdownSeconds: Int = 5
+        val resetCountdownSeconds: Int = 5,
+        val currentTimeMs: Long = 0L
     ) : CaffeinateEvent
 
     data class SelectionTick(val secondsRemaining: Int) : CaffeinateEvent
@@ -131,13 +132,30 @@ object CaffeinateStateMachine {
                 if (snapshot.state != CaffeinateState.COUNTDOWN_SELECTION && snapshot.state != CaffeinateState.ACTIVE) {
                     snapshot
                 } else {
-                    val presets = if (event.availablePresets.isNotEmpty()) event.availablePresets else listOf(5, 10, 30, 60, -1)
+                    val presets = event.availablePresets
+                        .filter { it == -1 || it > 0 }
+                        .distinct()
+                        .ifEmpty { listOf(5, 10, 30, 60, -1) }
                     val idx = presets.indexOf(snapshot.selectedTimeoutMinutes)
                     val nextTimeout = if (idx == -1 || idx == presets.size - 1) presets.first() else presets[idx + 1]
+                    val activeDurationMs = if (snapshot.isActive && nextTimeout > 0) {
+                        nextTimeout * 60 * 1000L
+                    } else {
+                        0L
+                    }
 
                     snapshot.copy(
                         selectedTimeoutMinutes = nextTimeout,
-                        selectionSecondsRemaining = event.resetCountdownSeconds
+                        selectionSecondsRemaining = if (snapshot.isStarting) event.resetCountdownSeconds else 0,
+                        deadlineMonotonicMs = if (snapshot.isActive && activeDurationMs > 0L) {
+                            event.currentTimeMs + activeDurationMs
+                        } else if (snapshot.isActive) {
+                            0L
+                        } else {
+                            snapshot.deadlineMonotonicMs
+                        },
+                        remainingActiveMillis = if (snapshot.isActive) activeDurationMs else snapshot.remainingActiveMillis,
+                        totalActiveDurationMillis = if (snapshot.isActive) activeDurationMs else snapshot.totalActiveDurationMillis
                     )
                 }
             }

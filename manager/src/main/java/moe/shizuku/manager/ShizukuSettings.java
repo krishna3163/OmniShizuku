@@ -31,6 +31,7 @@ public class ShizukuSettings {
     public static final String AUTO_DISABLE_USB_DEBUGGING = "auto_disable_usb_debugging";
     public static final String START_ON_BOOT_ADB = "start_on_boot_adb";
     public static final String USE_CLASSIC_NAV = "use_classic_nav";
+    public static final String SHAKE_TO_REPORT_BUG = "shake_to_report_bug";
 
 
     private static SharedPreferences sPreferences;
@@ -303,6 +304,14 @@ public class ShizukuSettings {
         public static final String KEY_MESSAGES_OVER_OTHER_APPS = "messages_over_other_apps_enabled";
         public static final String KEY_LIVE_ACTIVITY_NOTIFICATIONS = "live_activity_notifications_enabled";
         public static final String KEY_USB_CONNECTION_NOTIFICATION = "usb_connection_notification_enabled";
+        public static final String KEY_CRASH_REPORTS_ENABLED = "crash_reports_enabled";
+        public static final String KEY_CRASH_REPORTS_CONSENT_PROMPTED = "crash_reports_consent_prompted";
+        public static final String KEY_AUTO_RESTART_AFTER_UPDATE = "auto_restart_after_update";
+        public static final String KEY_SAFETY_OFFLINE_ENABLED = "safety_offline_enabled";
+        public static final String KEY_SAFETY_VT_ENABLED = "safety_vt_enabled";
+        public static final String KEY_SAFETY_VT_API_KEY = "safety_vt_api_key";
+        public static final String KEY_SAFETY_PITHUS_ENABLED = "safety_pithus_enabled";
+        public static final String KEY_SAFETY_PITHUS_API_KEY = "safety_pithus_api_key";
     }
 
     public static final String KEY_HELP = "help";
@@ -575,6 +584,78 @@ public class ShizukuSettings {
                 moe.shizuku.manager.receiver.WatchdogAlarmReceiver.cancel(context);
             }
         } catch (Throwable ignored) {}
+    }
+
+    public static boolean isCrashReportsEnabled() {
+        return getPreferences().getBoolean(Keys.KEY_CRASH_REPORTS_ENABLED, false);
+    }
+
+    public static void setCrashReportsEnabled(boolean enabled) {
+        getPreferences().edit().putBoolean(Keys.KEY_CRASH_REPORTS_ENABLED, enabled).commit();
+    }
+
+    public static boolean hasCrashReportsConsentPrompted() {
+        return getPreferences().getBoolean(Keys.KEY_CRASH_REPORTS_CONSENT_PROMPTED, false);
+    }
+
+    public static void setCrashReportsConsentPrompted(boolean prompted) {
+        getPreferences().edit().putBoolean(Keys.KEY_CRASH_REPORTS_CONSENT_PROMPTED, prompted).commit();
+    }
+
+    public static boolean getAutoRestartAfterUpdate() {
+        return getPreferences().getBoolean(Keys.KEY_AUTO_RESTART_AFTER_UPDATE, false);
+    }
+
+    public static void setAutoRestartAfterUpdate(boolean enabled) {
+        getPreferences().edit().putBoolean(Keys.KEY_AUTO_RESTART_AFTER_UPDATE, enabled).apply();
+    }
+
+    public static boolean isSafetyOfflineEnabled() {
+        return getPreferences().getBoolean(Keys.KEY_SAFETY_OFFLINE_ENABLED, true);
+    }
+
+    public static void setSafetyOfflineEnabled(boolean enabled) {
+        getPreferences().edit().putBoolean(Keys.KEY_SAFETY_OFFLINE_ENABLED, enabled).apply();
+    }
+
+    public static boolean isSafetyVirusTotalEnabled() {
+        return getPreferences().getBoolean(Keys.KEY_SAFETY_VT_ENABLED, true);
+    }
+
+    public static void setSafetyVirusTotalEnabled(boolean enabled) {
+        getPreferences().edit().putBoolean(Keys.KEY_SAFETY_VT_ENABLED, enabled).apply();
+    }
+
+    public static String getVirusTotalApiKey() {
+        return getPreferences().getString(Keys.KEY_SAFETY_VT_API_KEY, "");
+    }
+
+    public static void setVirusTotalApiKey(String key) {
+        getPreferences().edit().putString(Keys.KEY_SAFETY_VT_API_KEY, key == null ? "" : key.trim()).apply();
+    }
+
+    public static boolean isSafetyPithusEnabled() {
+        return getPreferences().getBoolean(Keys.KEY_SAFETY_PITHUS_ENABLED, true);
+    }
+
+    public static void setSafetyPithusEnabled(boolean enabled) {
+        getPreferences().edit().putBoolean(Keys.KEY_SAFETY_PITHUS_ENABLED, enabled).apply();
+    }
+
+    public static String getPithusApiKey() {
+        return getPreferences().getString(Keys.KEY_SAFETY_PITHUS_API_KEY, "");
+    }
+
+    public static void setPithusApiKey(String key) {
+        getPreferences().edit().putString(Keys.KEY_SAFETY_PITHUS_API_KEY, key == null ? "" : key.trim()).apply();
+    }
+
+    public static boolean isShakeToReportBug() {
+        return getPreferences().getBoolean(SHAKE_TO_REPORT_BUG, false);
+    }
+
+    public static void setShakeToReportBug(boolean enabled) {
+        getPreferences().edit().putBoolean(SHAKE_TO_REPORT_BUG, enabled).apply();
     }
 }
 

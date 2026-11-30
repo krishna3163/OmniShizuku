@@ -81,6 +81,12 @@ private enum class ShizuWallFilter {
     ALL, BLOCKED, ALLOWED, TRACKERS, SYSTEM
 }
 
+private data class ShizuWallAppItem(
+    val pkg: PackageInfo,
+    val label: String,
+    val isSystem: Boolean
+)
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ShizuWallScreen(
@@ -92,7 +98,7 @@ fun ShizuWallScreen(
     val scope = rememberCoroutineScope()
 
     var isMasterActive by remember { mutableStateOf(ShizuWallManager.isMasterEnabled(context)) }
-    var apps by remember { mutableStateOf<List<PackageInfo>>(emptyList()) }
+    var apps by remember { mutableStateOf<List<ShizuWallAppItem>>(emptyList()) }
     var blockedSet by remember { mutableStateOf<Set<String>>(emptySet()) }
     var trackersMap by remember { mutableStateOf<Map<String, List<Tracker>>>(emptyMap()) }
     var loading by remember { mutableStateOf(true) }
@@ -107,10 +113,15 @@ fun ShizuWallScreen(
         scope.launch {
             loading = true
             val (pkgList, blockedList) = withContext(Dispatchers.IO) {
-                val installed = InstalledPackages.all(context, 0)
+                val installed = InstalledPackages.all(context, 0).map { pkg ->
+                    val appInfo = pkg.applicationInfo
+                    val isSystem = (appInfo?.flags ?: 0) and ApplicationInfo.FLAG_SYSTEM != 0
+                    val label = appInfo?.loadLabel(pm)?.toString() ?: pkg.packageName
+                    ShizuWallAppItem(pkg = pkg, label = label, isSystem = isSystem)
+                }.sortedBy { it.label.lowercase() }
                 val blocked = installed.filter {
-                    PackageTools.readNetworkBlocked(context, it.packageName) == true
-                }.map { it.packageName }.toSet()
+                    PackageTools.readNetworkBlocked(context, it.pkg.packageName) == true
+                }.map { it.pkg.packageName }.toSet()
                 Pair(installed, blocked)
             }
             apps = pkgList
@@ -125,12 +136,10 @@ fun ShizuWallScreen(
     }
 
     val filteredApps = remember(apps, blockedSet, trackersMap, searchQuery, activeFilter) {
-        apps.filter { pkg ->
-            val appInfo = pkg.applicationInfo
-            val isSystem = (appInfo?.flags ?: 0) and ApplicationInfo.FLAG_SYSTEM != 0
-            val label = appInfo?.loadLabel(pm)?.toString().orEmpty()
+        apps.filter { item ->
+            val pkg = item.pkg
             val matchesQuery = searchQuery.isBlank() ||
-                label.contains(searchQuery, ignoreCase = true) ||
+                item.label.contains(searchQuery, ignoreCase = true) ||
                 pkg.packageName.contains(searchQuery, ignoreCase = true)
 
             if (!matchesQuery) return@filter false
@@ -140,7 +149,7 @@ fun ShizuWallScreen(
                 ShizuWallFilter.BLOCKED -> pkg.packageName in blockedSet
                 ShizuWallFilter.ALLOWED -> pkg.packageName !in blockedSet
                 ShizuWallFilter.TRACKERS -> trackersMap[pkg.packageName]?.isNotEmpty() == true
-                ShizuWallFilter.SYSTEM -> isSystem
+                ShizuWallFilter.SYSTEM -> item.isSystem
             }
         }
     }
@@ -306,9 +315,10 @@ fun ShizuWallScreen(
                         .weight(1f),
                     contentPadding = PaddingValues(bottom = bottomPadding + 16.dp)
                 ) {
-                    items(filteredApps, key = { it.packageName }) { pkg ->
+                    items(filteredApps, key = { it.pkg.packageName }) { item ->
+                        val pkg = item.pkg
                         val isBlocked = pkg.packageName in blockedSet
-                        val label = pkg.applicationInfo?.loadLabel(pm)?.toString() ?: pkg.packageName
+                        val label = item.label
                         val detectedTrackers = trackersMap[pkg.packageName]
                         val isScanning = scanningTrackersFor == pkg.packageName
 

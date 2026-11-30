@@ -19,7 +19,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -30,15 +32,28 @@ fun AutoDndScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
-    var enabled by remember { mutableStateOf(AutoDndManager.isEnabled(context)) }
+    var enabled by remember { mutableStateOf(false) }
     var currentZen by remember { mutableIntStateOf(0) }
-    var targetZen by remember { mutableIntStateOf(AutoDndManager.getTargetZenMode(context)) }
-    var selectedApps by remember { mutableStateOf(AutoDndManager.getTargetApps(context)) }
+    var targetZen by remember { mutableIntStateOf(1) }
+    var selectedApps by remember { mutableStateOf<Set<String>>(emptySet()) }
     var newAppPkg by remember { mutableStateOf("") }
 
     fun refresh() {
         scope.launch {
-            currentZen = AutoDndManager.getCurrentZenMode()
+            val (zen, isEn, tZen, apps) = withContext(Dispatchers.IO) {
+                listOf(
+                    AutoDndManager.getCurrentZenMode(),
+                    AutoDndManager.isEnabled(context),
+                    AutoDndManager.getTargetZenMode(context),
+                    AutoDndManager.getTargetApps(context)
+                )
+            }
+            @Suppress("UNCHECKED_CAST")
+            currentZen = zen as Int
+            enabled = isEn as Boolean
+            targetZen = tZen as Int
+            @Suppress("UNCHECKED_CAST")
+            selectedApps = apps as Set<String>
         }
     }
 
@@ -228,7 +243,7 @@ fun AutoDndScreen(
                 }
             }
 
-            items(selectedApps.toList()) { pkg ->
+            items(selectedApps.toList(), key = { it }) { pkg ->
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(8.dp),
