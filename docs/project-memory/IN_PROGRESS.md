@@ -1,7 +1,8 @@
 # In Progress - OmniShizuku
 
 ## Active Tasks
-- **Audio Mixer Module**: Created shared `audio/mixer` package with core mixing infrastructure for LAB-015 (Audio Stream Master), LAB-017 (Mixed Audio), and LAB-018 (SoundMaster). Ready for integration into existing audio screens. NOTE: `MixerModule.kt`, `AudioMixerCompose.kt`, `AudioMixerFactory.kt` have pre-existing compilation errors blocking `:manager:compileDebugKotlin` — unrelated to DFRootScreen.
+- **Cross-fork additions from `labs_ui_todo.md`**: Entries for Nightzuku, Xhizuku, Stellar, Shizuku-Next, Shizako, Mixer, MicUp, Porter, and shevery target repositories not present in this checkout; keep them open until those source trees are supplied.
+- **Security hardening remainder**: Per-app sensor/camera/microphone indicators remain open. Shell and ADB module action authentication gates compile successfully.
 - Phase 2 Advanced Labs: Audio Stream Master profiles and the first Advanced
   Display Manager implementation are staged for build/device validation.
   Privacy Dashboard and automation remain staged work.

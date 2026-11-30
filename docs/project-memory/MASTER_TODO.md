@@ -225,3 +225,25 @@
 | ESS-11 | P2 | Dynamic AOD Wallpaper (with OneUI wake teardown & bitmap downscaling), Face Unlock screen illumination, Config share/import | Essentials v15–v21 | `display/`, `essentials/` | [ ] |
 | ESS-12 | P2 | Universal/Essential Search (apps, MediaStore, math evaluator) & Screenshot Auto-Clean | Essentials v17–v21 | `ui/screen/`, `files/` | [ ] |
 
+
+---
+
+## Security Action Gates
+
+| ID | Priority | Task | Affected | Status |
+|----|----------|------|----------|--------|
+| SEC-01 | P1 | Require configured biometric/session authentication before in-app shell commands and ADB module install/update/toggle/script/WebUI/trust/delete actions; recheck installation after the document picker returns | `ShellScreen.kt`, `ModulesScreen.kt`, `AuthManager.kt`, `SecuritySettings.kt` | [x] |
+| SEC-02 | P2 | Per-app camera, microphone, and sensor privacy indicators | `security/`, app operation state | [ ] |
+
+## Installer Batch Queue
+
+| ID | Priority | Task | Affected | Status |
+|----|----------|------|----------|--------|
+| INST-01 | P1 | Select and install APK/APKS/XAPK/APKM batches sequentially with progress and per-package results; retain metadata preview and split-package support | `InstallerScreen.kt`, `AppInstall.kt` | [x] |
+
+## Manage and Hiding Batch Actions
+
+| ID | Priority | Task | Affected | Status |
+|----|----------|------|----------|--------|
+| MANAGE-01 | P1 | Bulk select apps and set a curated app-op mode from Manage, with explicit confirmation and result count | `ManageScreen.kt`, `PackageTools.kt` | [x] |
+| HIDE-01 | P1 | Bulk hide/unhide selected apps with confirmation, while retaining system/user filtering | `LabsToggleScreen.kt`, `Hiding.kt` | [x] |

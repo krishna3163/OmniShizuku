@@ -67,7 +67,7 @@ gitCommitId = gitOutput(['rev-parse', '--short', 'HEAD'], gitCommitId)
 
 def gitCommitCount = gitOutput(['rev-list', '--count', 'HEAD'], '45').toInteger()
 
-def defaultVersionName = "v1.0.0"
+def defaultVersionName = "v2.0.0"
 def baseVersionName = providers.gradleProperty("omniVersionName").getOrElse(defaultVersionName)
 ext {
     versionCode = gitCommitCount

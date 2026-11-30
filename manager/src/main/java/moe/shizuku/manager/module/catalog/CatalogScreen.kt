@@ -1,5 +1,7 @@
 package moe.shizuku.manager.module.catalog
 
+import android.content.Context
+import android.content.ContextWrapper
 import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
@@ -79,6 +81,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.fragment.app.FragmentActivity
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import kotlinx.coroutines.Dispatchers
@@ -95,6 +98,8 @@ import moe.shizuku.manager.module.discovery.DiscoveredModule
 import moe.shizuku.manager.ui.theme.OmniTokens
 import moe.shizuku.manager.module.discovery.ModuleDiscoveryManager
 import moe.shizuku.manager.module.update.ModuleInstaller
+import moe.shizuku.manager.security.AuthManager
+import moe.shizuku.manager.security.SecuritySettings
 import moe.shizuku.manager.ui.compose.ShizukuExpressiveTheme
 import moe.shizuku.manager.ui.compose.ShizukuIcon
 import moe.shizuku.manager.ui.compose.ShizukuLazyScaffold
@@ -123,6 +128,21 @@ fun CatalogScreen(onNavigateUp: () -> Unit) {
         }
     }
     val context = LocalContext.current
+
+    fun authorizeModuleInstall(action: () -> Unit) {
+        val protectedAction = SecuritySettings.ProtectedAction.MODULE_MANAGEMENT
+        if (!SecuritySettings.isActionProtected(protectedAction)) {
+            action()
+            return
+        }
+        val activity = context.findFragmentActivity()
+        if (activity == null) {
+            Toast.makeText(context, "Authentication is unavailable; installation was not started", Toast.LENGTH_LONG).show()
+            return
+        }
+        AuthManager.executeWithAuth(activity, protectedAction, action)
+    }
+
     val discoveryManager = remember { ModuleDiscoveryManager.getInstance(context) }
     val installer = remember { ModuleInstaller.getInstance() }
 
@@ -142,16 +162,23 @@ fun CatalogScreen(onNavigateUp: () -> Unit) {
     val client = remember { OkHttpClient() }
 
     LaunchedEffect(token) {
-        if (token.isNullOrBlank()) { showTokenDialog = true; isLoading = false }
-        else {
+        isLoading = true
+        error = null
+        try {
             val cached = discoveryManager.getModules(forceRefresh = false)
-            if (cached.isNotEmpty()) { modules = cached; isLoading = false }
-            else {
-                isLoading = true; error = null
-                try { modules = discoveryManager.getModules(forceRefresh = true) }
-                catch (e: Exception) { error = e.message }
-                finally { isLoading = false }
+            if (cached.isNotEmpty()) {
+                modules = cached
+            } else {
+                modules = discoveryManager.getModules(forceRefresh = true)
             }
+            val discoveryErr = discoveryManager.error.value
+            if (!discoveryErr.isNullOrBlank() && modules.isEmpty()) {
+                error = discoveryErr
+            }
+        } catch (e: Exception) {
+            error = e.message
+        } finally {
+            isLoading = false
         }
     }
 
@@ -231,7 +258,7 @@ fun CatalogScreen(onNavigateUp: () -> Unit) {
 
         if (showTokenDialog) {
             TokenInputDialog(
-                onDismiss = { showTokenDialog = false; if (TokenStore.getToken(context).isNullOrBlank()) onNavigateUp() },
+                onDismiss = { showTokenDialog = false },
                 onTokenSet = { pat -> TokenStore.setToken(context, pat); token = pat; showTokenDialog = false }
             )
         }
@@ -241,28 +268,30 @@ fun CatalogScreen(onNavigateUp: () -> Unit) {
                 module = module,
                 onDismiss = { showInstallDialog = null },
                 onInstall = { mode ->
-                    showInstallDialog = null
-                    ModuleSettings.setInstallMode(mode)
-                    installing = module.moduleId
-                    val owner = module.repoFullName.substringBefore('/')
-                    val repo = module.repoFullName.substringAfter('/')
-                    AdbModuleManager.launchCatalogInstall(
-                        context = context,
-                        moduleId = module.moduleId,
-                        moduleName = module.moduleName,
-                        owner = owner,
-                        repo = repo,
-                        subPath = module.subPath
-                    ) { result ->
-                        installing = null
-                        result.fold(
-                            onSuccess = {
-                                Toast.makeText(context, context.getString(R.string.modules_install_success, module.moduleName), Toast.LENGTH_SHORT).show()
-                            },
-                            onFailure = {
-                                Toast.makeText(context, context.getString(R.string.modules_catalog_install_failed, it.message ?: it.javaClass.simpleName), Toast.LENGTH_LONG).show()
-                            }
-                        )
+                    authorizeModuleInstall {
+                        showInstallDialog = null
+                        ModuleSettings.setInstallMode(mode)
+                        installing = module.moduleId
+                        val owner = module.repoFullName.substringBefore('/')
+                        val repo = module.repoFullName.substringAfter('/')
+                        AdbModuleManager.launchCatalogInstall(
+                            context = context,
+                            moduleId = module.moduleId,
+                            moduleName = module.moduleName,
+                            owner = owner,
+                            repo = repo,
+                            subPath = module.subPath
+                        ) { result ->
+                            installing = null
+                            result.fold(
+                                onSuccess = {
+                                    Toast.makeText(context, context.getString(R.string.modules_install_success, module.moduleName), Toast.LENGTH_SHORT).show()
+                                },
+                                onFailure = {
+                                    Toast.makeText(context, context.getString(R.string.modules_catalog_install_failed, it.message ?: it.javaClass.simpleName), Toast.LENGTH_LONG).show()
+                                }
+                            )
+                        }
                     }
                 }
             )
@@ -312,6 +341,12 @@ fun CatalogScreen(onNavigateUp: () -> Unit) {
             )
         }
     }
+}
+
+private tailrec fun Context.findFragmentActivity(): FragmentActivity? = when (this) {
+    is FragmentActivity -> this
+    is ContextWrapper -> baseContext.findFragmentActivity()
+    else -> null
 }
 
 private suspend fun checkModuleDanger(client: OkHttpClient, module: DiscoveredModule): String? {
@@ -383,9 +418,17 @@ private fun CatalogListScreen(
 
         if (!isLoading && error != null) {
             item {
-                Surface(modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.errorContainer) {
-                    Column(modifier = Modifier.padding(16.dp)) {
-                        Text(error ?: "Error", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onErrorContainer)
+                Surface(modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.secondaryContainer) {
+                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(error ?: "Error", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSecondaryContainer)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            FilledTonalButton(onClick = onRefresh) {
+                                Text(stringResource(R.string.modules_catalog_empty_retry), style = MaterialTheme.typography.labelLarge)
+                            }
+                            OutlinedButton(onClick = onEditToken) {
+                                Text(stringResource(R.string.modules_catalog_empty_token), style = MaterialTheme.typography.labelLarge)
+                            }
+                        }
                     }
                 }
             }

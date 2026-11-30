@@ -34,12 +34,18 @@
    - Replaced broken/leaking `PocketModeEngine` (`pocketContext=null` bug), `PocketModeService`, `SmartPixelsEngine`, `EdgeLightingEngine`, `VolumeSkipperEngine`, and the empty 51-line `IslandService` with real lifecycle-safe controllers (`PocketModeController`, `SmartPixelsController`, `EdgeLightingOverlayController`, `ButtonRemapController`, `IslandStateStore`, `IslandOverlayController`).
    - Added 6 Quick Settings tiles (`SmartPixelsTileService`, `EdgeLightingTileService`, `SoundModeTileService`, `StayAwakeTileService`, `LockScreenTileService`, `RefreshRateTileService`) and unhid fixed Essentials features in `EssentialsScreen.kt` and `LabsScreen.kt`.
 
+## Latest Validation (2026-11-30)
+
+- Wired the existing `SHELL_EXECUTION` authentication setting into shell command submission and `MODULE_MANAGEMENT` into module install, update, toggle, script, WebUI, trust, and delete actions. Module installs recheck after the system picker returns.
+- Added the installer multi-file queue (up to 50 APK/APKS/XAPK/APKM selections), sequential install progress, and per-file result details while retaining the single-file package preview.
+- Added bulk app-op selection and confirmation to Manage. Compile attempts stop before Kotlin compilation at Android library Java compile tasks because IntelliJ JBR lacks `bin/jlink.exe`, required for Android 37.1. Unit tests and physical-device validation were not run.
+- Added confirmed multi-select hide/unhide actions to the shared Labs app-toggle list; the existing system/user filters and in-screen package cache remain active.
+
 ## Remaining Parity Backlog
 - Full list tracked in `docs/project-memory/MASTER_TODO.md` (`FORK-12`..`FORK-14` and `ESS-09`..`ESS-12`, plus CI signing keystore secret `KEYSTORE_BASE64` in GitHub repo settings for cross-build APK signature continuity).
 
-## Build Status (as of 2026-11-27)
+## Build Status (as of 2026-11-30)
 
-- `:manager:compileDebugKotlin` — FAILS due to pre-existing errors in untracked `audio/mixer/` module (`MixerModule.kt` syntax error at line 40; `AudioMixerCompose.kt`/`AudioMixerFactory.kt` unresolved references to `AudioMixer`, `DefaultAudioMixer`, `LocalLifecycleOwner`) and `LabsScreen.kt` referencing missing string resources (`essentials_battery_center_title`, etc.). None of these files are owned by this session. **`DFRootScreen.kt` compiles with zero errors.**
-- `:manager:testDebugUnitTest` — Not run (blocked by compilation failure above)
-- `:manager:assembleDebug` — Not run (blocked by compilation failure above)
-
+- Earlier `:manager:compileDebugKotlin` run passed before the bulk Manage and app-toggle changes. Latest attempts are BLOCKED at `:aidl:compileDebugJavaWithJavac` and `:shared:compileDebugJavaWithJavac` by missing `jlink.exe` in configured IntelliJ JBR.
+- `:manager:testDebugUnitTest` — Not run in this session.
+- Physical Shizuku/root/ADB/Dhizuku and OEM validation remain NOT_RUN.
