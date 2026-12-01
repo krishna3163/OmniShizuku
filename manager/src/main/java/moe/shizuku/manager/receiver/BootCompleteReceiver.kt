@@ -33,6 +33,9 @@ class BootCompleteReceiver : BroadcastReceiver() {
             return
         }
 
+        // Re-arm the Auto DND schedule window after a reboot; alarms do not survive it.
+        runCatching { moe.shizuku.manager.dnd.AutoDndScheduler.reschedule(context.applicationContext) }
+
         if (UserHandleCompat.myUserId() > 0 || Shizuku.pingBinder()) {
             // Server already alive (or secondary user): still ensure ErrorProtect
             // watchdog keeps running so later deaths are caught.
