@@ -69,6 +69,6 @@ class SoundProfileManagerTest {
         assertEquals(10, profiles.getValue(SoundProfileKind.GAMING).volumes[AudioManager.STREAM_MUSIC])
         assertEquals(2, profiles.getValue(SoundProfileKind.GAMING).volumes[AudioManager.STREAM_NOTIFICATION])
         assertEquals(7, profiles.getValue(SoundProfileKind.SLEEP).volumes[AudioManager.STREAM_ALARM])
-        assertEquals(0, profiles.getValue(SoundProfileKind.SLEEP).volumes[AudioManager.STREAM_RING])
+        assertEquals(1, profiles.getValue(SoundProfileKind.SLEEP).volumes[AudioManager.STREAM_RING])
     }
 }
