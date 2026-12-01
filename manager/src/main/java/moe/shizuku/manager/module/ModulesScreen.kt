@@ -491,6 +491,7 @@ fun ModulesScreen(
                 mainTab == 0 && subTab == 0 -> ShizukuAuthorizedAppsView(modifier = Modifier.weight(1f))
                 mainTab == 0 && subTab == 1 -> StoreCategoryView(
                     slugs = listOf(MagiskModuleStore.CAT_SHIZUKU_APPS, MagiskModuleStore.CAT_NON_ROOT_MODULES),
+                    websiteUrl = "https://rushiranpise.github.io/shizuku-modules/",
                     modifier = Modifier.weight(1f)
                 )
                 mainTab == 1 && subTab == 0 -> Box(
@@ -504,10 +505,13 @@ fun ModulesScreen(
                 }
                 mainTab == 1 && subTab == 1 -> StoreCategoryView(
                     slugs = listOf(MagiskModuleStore.CAT_AXMANAGER_PLUGIN),
+                    websiteUrl = "https://www.magiskmodule.com/category/axmanager-plugin",
+                    disclaimerText = "Disclaimer: Third-party plugins are hosted on magiskmodule.com. Review before installing.",
                     modifier = Modifier.weight(1f)
                 )
                 mainTab == 2 && subTab == 1 -> StoreCategoryView(
                     slugs = listOf(MagiskModuleStore.CAT_ROOT_MODULES, MagiskModuleStore.CAT_NON_ROOT_MODULES),
+                    websiteUrl = "https://www.magiskmodule.com/category/root-modules",
                     modifier = Modifier.weight(1f)
                 )
                 else -> Box(modifier = Modifier.weight(1f)) {

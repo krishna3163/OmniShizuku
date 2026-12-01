@@ -1,7 +1,9 @@
 package moe.shizuku.manager.module
 
+import android.content.Context
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import org.json.JSONArray
 import java.net.HttpURLConnection
 import java.net.URL
 
@@ -24,20 +26,61 @@ object MagiskModuleStore {
     const val CAT_ROOT_MODULES = "root-modules"
     const val CAT_NON_ROOT_MODULES = "non-root-modules"
 
-    suspend fun fetchCategory(slug: String, forceRefresh: Boolean = false): List<StoreCategoryItem> =
+    suspend fun fetchCategory(
+        slug: String,
+        forceRefresh: Boolean = false,
+        context: Context? = null
+    ): List<StoreCategoryItem> =
         withContext(Dispatchers.IO) {
             if (!forceRefresh) {
                 cache[slug]?.let { return@withContext it }
             }
-            val items = runCatching {
-                val html = fetchUrl("https://www.magiskmodule.com/category/$slug")
-                parseCategoryHtml(html, slug)
-            }.getOrDefault(emptyList()).ifEmpty { fallbackFor(slug) }
+            val assetItems = if (slug == CAT_AXMANAGER_PLUGIN && context != null) {
+                loadAxManagerAssets(context)
+            } else emptyList()
+            val items = assetItems.ifEmpty {
+                runCatching {
+                    val html = fetchUrl("https://www.magiskmodule.com/category/$slug")
+                    parseCategoryHtml(html, slug)
+                }.getOrDefault(emptyList()).ifEmpty { fallbackFor(slug) }
+            }
             if (items.isNotEmpty()) {
                 cache[slug] = items
             }
             items
         }
+
+    private fun loadAxManagerAssets(context: Context): List<StoreCategoryItem> = runCatching {
+        val raw = context.assets.open("axmanager_plugins.json").bufferedReader().use { it.readText() }
+        val arr = JSONArray(raw)
+        buildList {
+            for (i in 0 until arr.length()) {
+                val obj = arr.getJSONObject(i)
+                val name = obj.optString("name").trim()
+                val author = obj.optString("author").trim()
+                val version = obj.optString("version").trim()
+                val installs = obj.optString("installs").trim()
+                val url = obj.optString("url").trim()
+                if (name.isBlank() || url.isBlank()) continue
+                val summary = listOfNotNull(
+                    author.takeIf { it.isNotBlank() },
+                    version.takeIf { it.isNotBlank() },
+                    installs.takeIf { it.isNotBlank() }?.let { "$it installs" }
+                ).joinToString(" · ")
+                add(
+                    StoreCategoryItem(
+                        id = url.hashCode() + i,
+                        title = name,
+                        summary = summary,
+                        contentHtml = "",
+                        link = url,
+                        imageUrl = null,
+                        categorySlug = CAT_AXMANAGER_PLUGIN
+                    )
+                )
+            }
+        }
+    }.getOrDefault(emptyList())
 
     suspend fun fetchPostHtml(link: String): String = withContext(Dispatchers.IO) {
         detailCache[link]?.let { return@withContext it }
