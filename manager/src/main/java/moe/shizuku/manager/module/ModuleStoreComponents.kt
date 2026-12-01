@@ -207,7 +207,8 @@ fun StoreCategoryView(
                                     val url = item.imageUrl ?: return@produceState
                                     value = withContext(Dispatchers.IO) {
                                         runCatching {
-                                            URL(url).openStream().use { BitmapFactory.decodeStream(it)?.asImageBitmap() }
+                                            val opts = BitmapFactory.Options().apply { inSampleSize = 4 }
+                                            URL(url).openStream().use { BitmapFactory.decodeStream(it, null, opts)?.asImageBitmap() }
                                         }.getOrNull()
                                     }
                                 }
