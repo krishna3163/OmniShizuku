@@ -5,6 +5,7 @@ import android.content.pm.PackageInfo
 import android.os.Process
 import android.widget.Toast
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -29,6 +30,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.DeleteSweep
+import androidx.compose.material.icons.outlined.Pause
 import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.SaveAlt
@@ -63,6 +65,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
@@ -76,6 +79,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import moe.shizuku.manager.ui.component.televisionTextInput
@@ -183,16 +187,32 @@ fun LogScreen(bottomPadding: Dp, onBack: () -> Unit) {
 private fun AppLogTab(bottomPadding: Dp) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val prefs = remember { ShizukuSettings.getPreferences() }
 
     var entries by remember { mutableStateOf<List<Diag.Entry>>(emptyList()) }
     var query by remember { mutableStateOf("") }
-    var filter by remember { mutableStateOf(LogFilter.ALL) }
+    var filter by remember { mutableStateOf(storedLogFilter()) }
     var tag by remember { mutableStateOf<String?>(null) }
     var pulling by remember { mutableStateOf(false) }
+    var live by remember { mutableStateOf(prefs.getBoolean(PREF_LOG_LIVE, false)) }
     var version by remember { mutableIntStateOf(0) }
 
     LaunchedEffect(version) {
         entries = withContext(Dispatchers.IO) { Diag.entries() }
+    }
+
+    // Auto-refresh, one read a second, so a service that is writing while this screen is open
+    // reads as it happens rather than as it was when the screen opened. Every fifth beat also
+    // asks logcat for the lines this app did not write itself, which is the only part that
+    // needs a shell and so the only part not worth doing every second.
+    LaunchedEffect(live) {
+        if (!live) return@LaunchedEffect
+        var beat = 0
+        while (true) {
+            delay(1_000L)
+            if (++beat % 5 == 0) withContext(Dispatchers.IO) { pullLogcat() }
+            version++
+        }
     }
 
     val tags = remember(entries) { Diag.tags().take(6) }
@@ -227,6 +247,14 @@ private fun AppLogTab(bottomPadding: Dp) {
         }
     }
 
+    // The filter outlives the screen: it is a choice about what this log is being read for,
+    // not a scratch state of one visit.
+    fun chooseFilter(next: LogFilter, nextTag: String? = tag) {
+        filter = next
+        tag = nextTag
+        prefs.edit().putString(PREF_LOG_FILTER, next.name).apply()
+    }
+
     Column(modifier = Modifier.fillMaxSize()) {
         Row(
             modifier = Modifier
@@ -240,7 +268,7 @@ private fun AppLogTab(bottomPadding: Dp) {
                 count = entries.size,
                 selected = filter == LogFilter.ALL && tag == null,
                 fill = false,
-                onClick = { filter = LogFilter.ALL; tag = null }
+                onClick = { chooseFilter(LogFilter.ALL, null) }
             )
             AppFilterChip(
                 label = stringResource(R.string.log_filter_problems),
@@ -248,7 +276,7 @@ private fun AppLogTab(bottomPadding: Dp) {
                 selected = filter == LogFilter.PROBLEMS,
                 fill = false,
                 onClick = {
-                    filter = if (filter == LogFilter.PROBLEMS) LogFilter.ALL else LogFilter.PROBLEMS
+                    chooseFilter(if (filter == LogFilter.PROBLEMS) LogFilter.ALL else LogFilter.PROBLEMS)
                 }
             )
             tags.forEach { name ->
@@ -257,7 +285,7 @@ private fun AppLogTab(bottomPadding: Dp) {
                     count = entries.count { it.tag == name },
                     selected = tag == name,
                     fill = false,
-                    onClick = { tag = if (tag == name) null else name }
+                    onClick = { chooseFilter(filter, if (tag == name) null else name) }
                 )
             }
         }
@@ -273,12 +301,25 @@ private fun AppLogTab(bottomPadding: Dp) {
                     count = entries.count { it.level == level.level },
                     selected = filter == level,
                     fill = false,
-                    onClick = { filter = if (filter == level) LogFilter.ALL else level }
+                    onClick = { chooseFilter(if (filter == level) LogFilter.ALL else level) }
                 )
             }
         }
 
         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            IconButton(
+                onClick = {
+                    live = !live
+                    prefs.edit().putBoolean(PREF_LOG_LIVE, live).apply()
+                }
+            ) {
+                Icon(
+                    if (live) Icons.Outlined.Pause else Icons.Outlined.PlayArrow,
+                    contentDescription = stringResource(
+                        if (live) R.string.log_live_stop else R.string.log_live_start
+                    )
+                )
+            }
             IconButton(onClick = { pull() }, enabled = !pulling) {
                 Icon(Icons.Outlined.Refresh, contentDescription = stringResource(R.string.log_refresh))
             }
@@ -828,6 +869,8 @@ private fun LogLineList(
 
 @Composable
 private fun LogLine(line: Logcat.Line, query: String) {
+    val context = LocalContext.current
+    val clipboard = LocalClipboardManager.current
     val tone = when {
         line.crash -> MaterialTheme.colorScheme.error
         line.level == 'E' -> MaterialTheme.colorScheme.error
@@ -837,6 +880,19 @@ private fun LogLine(line: Logcat.Line, query: String) {
     }
 
     Surface(
+        modifier = Modifier.combinedClickable(
+            onClick = {},
+            onLongClick = {
+                clipboard.setText(
+                    AnnotatedString("${Diag.stamp(line.at)}  ${line.level}  ${line.tag}  ${line.message}")
+                )
+                Toast.makeText(
+                    context,
+                    context.getString(R.string.log_line_copied),
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
+        ),
         color = if (line.crash) MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.35f) else Color.Transparent
     ) {
         Text(
@@ -898,6 +954,18 @@ private fun AnnotatedString.Builder.appendMarked(message: String, query: String)
  * does not import the same window again either.
  */
 private const val PREF_PULLED_UP_TO = "log_pulled_up_to"
+
+/** Whether the app's log reads itself again every second. */
+private const val PREF_LOG_LIVE = "log_live_refresh"
+
+/** The filter that was in force the last time the log was read. */
+private const val PREF_LOG_FILTER = "log_filter"
+
+private fun storedLogFilter(): LogFilter {
+    val name = ShizukuSettings.getPreferences().getString(PREF_LOG_FILTER, null)
+        ?: return LogFilter.ALL
+    return runCatching { LogFilter.valueOf(name) }.getOrDefault(LogFilter.ALL)
+}
 
 private fun pulledUpTo(): Long =
     ShizukuSettings.getPreferences().getLong(PREF_PULLED_UP_TO, 0L)

@@ -15,7 +15,13 @@ import android.util.Log
 import android.view.KeyEvent
 import android.view.accessibility.AccessibilityEvent
 import androidx.core.content.ContextCompat
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 import moe.shizuku.manager.agy.AgyCliEngine
+import moe.shizuku.manager.dnd.AutoDndManager
 import moe.shizuku.manager.essentials.IslandService
 import rikka.shizuku.Shizuku
 
@@ -36,6 +42,7 @@ class EssentialsAccessibilityService : AccessibilityService() {
     @Volatile
     private var torchEnabled = false
     private val mainHandler = Handler(Looper.getMainLooper())
+    private val autoDndScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     private val screenReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
@@ -100,6 +107,14 @@ class EssentialsAccessibilityService : AccessibilityService() {
             buttonRemap?.isVolumeDialogVisible =
                 pkg == "com.android.systemui" &&
                 event.className?.toString()?.contains("VolumeDialog", ignoreCase = true) == true
+
+            // Auto DND app rules: the manager returns immediately unless rules are enabled and
+            // the foreground package actually changed.
+            if (pkg.isNotEmpty() && pkg != "com.android.systemui") {
+                autoDndScope.launch {
+                    runCatching { AutoDndManager.onForegroundPackage(this@EssentialsAccessibilityService, pkg) }
+                }
+            }
         }
     }
 
@@ -124,6 +139,7 @@ class EssentialsAccessibilityService : AccessibilityService() {
     private fun cleanup() {
         if (instance === this) instance = null
         mainHandler.removeCallbacksAndMessages(null)
+        autoDndScope.cancel()
         runCatching { unregisterReceiver(screenReceiver) }
         pocketMode?.destroy()
         pocketMode = null

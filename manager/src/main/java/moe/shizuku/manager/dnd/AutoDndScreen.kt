@@ -1,5 +1,6 @@
 package moe.shizuku.manager.dnd
 
+import android.app.TimePickerDialog
 import android.widget.Toast
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -19,9 +20,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
+import java.util.Calendar
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -37,24 +37,32 @@ fun AutoDndScreen(
     var targetZen by remember { mutableIntStateOf(1) }
     var selectedApps by remember { mutableStateOf<Set<String>>(emptySet()) }
     var newAppPkg by remember { mutableStateOf("") }
+    var scheduleEnabled by remember { mutableStateOf(false) }
+    var scheduleStart by remember { mutableIntStateOf(22 * 60) }
+    var scheduleEnd by remember { mutableIntStateOf(7 * 60) }
+    var scheduleDays by remember { mutableIntStateOf(AutoDndManager.ALL_DAYS) }
+    var appRules by remember { mutableStateOf(false) }
 
     fun refresh() {
-        scope.launch {
-            val (zen, isEn, tZen, apps) = withContext(Dispatchers.IO) {
-                listOf(
-                    AutoDndManager.getCurrentZenMode(),
-                    AutoDndManager.isEnabled(context),
-                    AutoDndManager.getTargetZenMode(context),
-                    AutoDndManager.getTargetApps(context)
-                )
-            }
-            @Suppress("UNCHECKED_CAST")
-            currentZen = zen as Int
-            enabled = isEn as Boolean
-            targetZen = tZen as Int
-            @Suppress("UNCHECKED_CAST")
-            selectedApps = apps as Set<String>
-        }
+        enabled = AutoDndManager.isEnabled(context)
+        targetZen = AutoDndManager.getTargetZenMode(context)
+        selectedApps = AutoDndManager.getTargetApps(context)
+        scheduleEnabled = AutoDndManager.getScheduleEnabled(context)
+        scheduleStart = AutoDndManager.getScheduleStartMinute(context)
+        scheduleEnd = AutoDndManager.getScheduleEndMinute(context)
+        scheduleDays = AutoDndManager.getScheduleDays(context)
+        appRules = AutoDndManager.isAppRulesEnabled(context)
+        scope.launch { currentZen = AutoDndManager.getCurrentZenMode() }
+    }
+
+    fun pickTime(currentMinute: Int, onPicked: (Int) -> Unit) {
+        TimePickerDialog(
+            context,
+            { _, hour, minute -> onPicked(hour * 60 + minute) },
+            currentMinute / 60,
+            currentMinute % 60,
+            true
+        ).show()
     }
 
     LaunchedEffect(Unit) {
@@ -84,6 +92,7 @@ fun AutoDndScreen(
                 }
             )
         }
+
     ) { innerPadding ->
         LazyColumn(
             modifier = Modifier
@@ -126,6 +135,104 @@ fun AutoDndScreen(
                                 enabled = checked
                                 AutoDndManager.setEnabled(context, checked)
                             }
+                        )
+                    }
+                }
+            }
+
+            // Schedule Card
+            item {
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Column(modifier = Modifier.padding(16.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text("DND Schedule", fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                                Text(
+                                    if (scheduleEnabled && scheduleDays != 0) {
+                                        "Window ${formatMinuteOfDay(scheduleStart)} - ${formatMinuteOfDay(scheduleEnd)}"
+                                    } else {
+                                        "Apply the DND profile on the selected days"
+                                    },
+                                    fontSize = 12.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            Switch(
+                                checked = scheduleEnabled,
+                                onCheckedChange = { checked ->
+                                    scheduleEnabled = checked
+                                    AutoDndManager.setScheduleEnabled(context, checked)
+                                    AutoDndScheduler.reschedule(context)
+                                }
+                            )
+                        }
+
+                        Spacer(Modifier.height(10.dp))
+
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            val dayLabels = listOf("M", "T", "W", "T", "F", "S", "S")
+                            dayLabels.forEachIndexed { bit, label ->
+                                val selected = (scheduleDays and (1 shl bit)) != 0
+                                FilterChip(
+                                    selected = selected,
+                                    onClick = {
+                                        val updated = scheduleDays xor (1 shl bit)
+                                        scheduleDays = updated
+                                        AutoDndManager.setScheduleDays(context, updated)
+                                        AutoDndScheduler.reschedule(context)
+                                    },
+                                    label = { Text(label, fontSize = 12.sp) },
+                                    enabled = scheduleEnabled
+                                )
+                            }
+                        }
+
+                        Spacer(Modifier.height(10.dp))
+
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedButton(
+                                onClick = {
+                                    pickTime(scheduleStart) { picked ->
+                                        scheduleStart = picked
+                                        AutoDndManager.setScheduleStartMinute(context, picked)
+                                        AutoDndScheduler.reschedule(context)
+                                    }
+                                },
+                                enabled = scheduleEnabled,
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Text("Start ${formatMinuteOfDay(scheduleStart)}")
+                            }
+                            OutlinedButton(
+                                onClick = {
+                                    pickTime(scheduleEnd) { picked ->
+                                        scheduleEnd = picked
+                                        AutoDndManager.setScheduleEndMinute(context, picked)
+                                        AutoDndScheduler.reschedule(context)
+                                    }
+                                },
+                                enabled = scheduleEnabled,
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Text("End ${formatMinuteOfDay(scheduleEnd)}")
+                            }
+                        }
+
+                        Spacer(Modifier.height(10.dp))
+
+                        val activeNow = scheduleEnabled && AutoDndManager.isScheduleActiveNow(context)
+                        Text(
+                            if (activeNow) "Inside the window now - DND profile is applied"
+                            else "Outside the window - normal interruptions are restored",
+                            fontSize = 12.sp,
+                            color = if (activeNow) MaterialTheme.colorScheme.primary
+                            else MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                 }
@@ -210,12 +317,31 @@ fun AutoDndScreen(
 
             // Target Apps List
             item {
-                Text(
-                    "TRIGGER APPS (GAMES, CAMERA, NAVIGATION)",
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = OmniTokens.brandPrimary()
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            "TRIGGER APPS (GAMES, CAMERA, NAVIGATION)",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = OmniTokens.brandPrimary()
+                        )
+                        Text(
+                            "App rules need the Essentials accessibility service to see the foreground app",
+                            fontSize = 11.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Switch(
+                        checked = appRules,
+                        onCheckedChange = { checked ->
+                            appRules = checked
+                            AutoDndManager.setAppRulesEnabled(context, checked)
+                        }
+                    )
+                }
             }
 
             item {
@@ -272,3 +398,6 @@ fun AutoDndScreen(
         }
     }
 }
+
+private fun formatMinuteOfDay(minuteOfDay: Int): String =
+    String.format("%02d:%02d", minuteOfDay / 60, minuteOfDay % 60)

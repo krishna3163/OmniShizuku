@@ -59,10 +59,32 @@ import moe.shizuku.manager.utils.UserHandleCompat
  * the same list about different questions, and they should not drift apart.
  */
 
-/** In-memory cache for app labels and icons to eliminate scrolling jank/lag. */
+/**
+ * In-memory cache for app labels and icons to eliminate scrolling jank/lag.
+ *
+ * Icons are keyed by the package *and* the size they were decoded at. A package name on its own
+ * is not enough: the same app is drawn at 40dp in a list row, larger on a detail header and small
+ * in a dense grid, and one bitmap shared between them is either upscaled to fuzz or downscaled to
+ * wasted memory, depending on which caller touched it first. The size in the key means each
+ * surface gets a bitmap at the resolution it asked for.
+ *
+ * The cache is bounded by bytes rather than by entries, because an entry is not one size any
+ * more: at three-times density a 40dp icon is about 57 KB, so a fixed count of 150 could quietly
+ * hold several screens' worth of large icons.
+ */
 object AppIconCache {
-    private val iconCache = android.util.LruCache<String, ImageBitmap>(150)
+    /** The size an icon is decoded at when a caller does not say, matching the default row icon. */
+    const val DEFAULT_ICON_SIZE_PX = 96
+
+    private const val ICON_CACHE_BYTES = 16 * 1024 * 1024
+
+    private val iconCache = object : android.util.LruCache<String, ImageBitmap>(ICON_CACHE_BYTES) {
+        override fun sizeOf(key: String, value: ImageBitmap): Int =
+            value.width * value.height * 4
+    }
     private val labelCache = android.util.LruCache<String, String>(300)
+
+    private fun iconKey(packageName: String, sizePx: Int): String = "$packageName@$sizePx"
 
     fun getLabel(pm: PackageManager, pi: PackageInfo): String {
         val cached = labelCache.get(pi.packageName)
@@ -75,12 +97,11 @@ object AppIconCache {
         return label
     }
 
-    fun getIcon(packageName: String): ImageBitmap? {
-        return iconCache.get(packageName)
-    }
+    fun getIcon(packageName: String, sizePx: Int = DEFAULT_ICON_SIZE_PX): ImageBitmap? =
+        iconCache.get(iconKey(packageName, sizePx))
 
-    fun putIcon(packageName: String, bitmap: ImageBitmap) {
-        iconCache.put(packageName, bitmap)
+    fun putIcon(packageName: String, sizePx: Int, bitmap: ImageBitmap) {
+        iconCache.put(iconKey(packageName, sizePx), bitmap)
     }
 }
 
@@ -483,33 +504,39 @@ fun CenteredMessage(content: @Composable ColumnScope.() -> Unit) {
     }
 }
 
+/** The size a list row draws an app icon at. */
+val DefaultAppIconSize = 40.dp
+
 @Composable
-fun AppIcon(pi: PackageInfo) {
+fun AppIcon(pi: PackageInfo, size: Dp = DefaultAppIconSize) {
     val context = LocalContext.current
     val pkg = pi.packageName
-    val cached = remember(pkg) { AppIconCache.getIcon(pkg) }
+    // Decoded at the pixels this icon will actually be drawn at, not at a fixed 96, so the
+    // bitmap is sharp on a three-times-density screen instead of being stretched to fit.
+    val sizePx = with(LocalDensity.current) { size.roundToPx() }
+    val cached = remember(pkg, sizePx) { AppIconCache.getIcon(pkg, sizePx) }
     if (cached != null) {
-        Image(bitmap = cached, contentDescription = null, modifier = Modifier.size(40.dp))
+        Image(bitmap = cached, contentDescription = null, modifier = Modifier.size(size))
         return
     }
 
-    val bitmap by produceState<ImageBitmap?>(null, pkg) {
+    val bitmap by produceState<ImageBitmap?>(null, pkg, sizePx) {
         value = withContext(Dispatchers.IO) {
             val loaded = runCatching {
                 val drawable = pi.applicationInfo?.loadIcon(context.packageManager)
-                drawable?.toBitmap(96, 96)?.asImageBitmap()
+                drawable?.toBitmap(sizePx, sizePx)?.asImageBitmap()
             }.getOrNull()
             if (loaded != null) {
-                AppIconCache.putIcon(pkg, loaded)
+                AppIconCache.putIcon(pkg, sizePx, loaded)
             }
             loaded
         }
     }
     val current = bitmap
     if (current != null) {
-        Image(bitmap = current, contentDescription = null, modifier = Modifier.size(40.dp))
+        Image(bitmap = current, contentDescription = null, modifier = Modifier.size(size))
     } else {
-        Spacer(modifier = Modifier.size(40.dp))
+        Spacer(modifier = Modifier.size(size))
     }
 }
 
@@ -518,30 +545,31 @@ fun AppIcon(pi: PackageInfo) {
  * name, or one whose application record is gone because it is no longer installed.
  */
 @Composable
-fun AppIcon(packageName: String) {
+fun AppIcon(packageName: String, size: Dp = DefaultAppIconSize) {
     val context = LocalContext.current
-    val cached = remember(packageName) { AppIconCache.getIcon(packageName) }
+    val sizePx = with(LocalDensity.current) { size.roundToPx() }
+    val cached = remember(packageName, sizePx) { AppIconCache.getIcon(packageName, sizePx) }
     if (cached != null) {
-        Image(bitmap = cached, contentDescription = null, modifier = Modifier.size(40.dp))
+        Image(bitmap = cached, contentDescription = null, modifier = Modifier.size(size))
         return
     }
 
-    val bitmap by produceState<ImageBitmap?>(null, packageName) {
+    val bitmap by produceState<ImageBitmap?>(null, packageName, sizePx) {
         value = withContext(Dispatchers.IO) {
             val loaded = runCatching {
                 val drawable = context.packageManager.getApplicationIcon(packageName)
-                drawable.toBitmap(96, 96).asImageBitmap()
+                drawable.toBitmap(sizePx, sizePx).asImageBitmap()
             }.getOrNull()
             if (loaded != null) {
-                AppIconCache.putIcon(packageName, loaded)
+                AppIconCache.putIcon(packageName, sizePx, loaded)
             }
             loaded
         }
     }
     val current = bitmap
     if (current != null) {
-        Image(bitmap = current, contentDescription = null, modifier = Modifier.size(40.dp))
+        Image(bitmap = current, contentDescription = null, modifier = Modifier.size(size))
     } else {
-        Spacer(modifier = Modifier.size(40.dp))
+        Spacer(modifier = Modifier.size(size))
     }
 }

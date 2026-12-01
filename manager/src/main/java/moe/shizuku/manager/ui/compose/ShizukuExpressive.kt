@@ -243,7 +243,7 @@ fun ExpressiveFloatingNavigationBar(
 
         HorizontalFloatingToolbar(
             expanded = true,
-            modifier = Modifier.then(
+            modifier = Modifier.weight(1f).then(
                 if (onLongPress != null) {
                     Modifier.pointerInput(onLongPress) {
                         detectTapGestures(
