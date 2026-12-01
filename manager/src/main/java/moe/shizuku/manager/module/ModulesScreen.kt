@@ -43,7 +43,10 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -360,6 +363,154 @@ fun ModulesScreen(
             }
         )
     } else {
+        var mainTab by remember { mutableStateOf(0) }
+        var subTab by remember { mutableStateOf(0) }
+        val mainTabs = listOf("Shizuku Apps", "AxManager Plugins", "ADB / Magisk")
+        val subTabs = when (mainTab) {
+            0 -> listOf("Authorized Apps", "Shizuku Store")
+            1 -> listOf("Installed", "AVX Plugin Store")
+            else -> listOf("Installed Modules", "Module Store")
+        }
+
+        Column(modifier = Modifier.fillMaxSize().statusBarsPadding()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(
+                    text = stringResource(R.string.modules_title),
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.SemiBold
+                )
+                FilledTonalButton(
+                    modifier = Modifier.height(36.dp),
+                    contentPadding = ButtonDefaults.ButtonWithIconContentPadding,
+                    onClick = { authorizeModuleAction { zipLauncher.launch(MODULE_MIME_TYPES) } }
+                ) {
+                    ShizukuIcon(
+                        R.drawable.ic_outline_arrow_upward_24,
+                        modifier = Modifier
+                            .padding(end = 6.dp)
+                            .size(16.dp)
+                    )
+                    Text(stringResource(R.string.modules_install_zip))
+                }
+            }
+
+            Surface(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp),
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.surfaceContainerHigh
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    mainTabs.forEachIndexed { index, title ->
+                        val selected = mainTab == index
+                        Surface(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clickable {
+                                    mainTab = index
+                                    subTab = 0
+                                },
+                            shape = CircleShape,
+                            color = if (selected) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent
+                        ) {
+                            Box(
+                                modifier = Modifier.padding(vertical = 8.dp, horizontal = 6.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = title,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                                    color = if (selected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            Surface(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp),
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.surfaceContainer
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    subTabs.forEachIndexed { index, title ->
+                        val selected = subTab == index
+                        Surface(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clickable { subTab = index },
+                            shape = CircleShape,
+                            color = if (selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent
+                        ) {
+                            Box(
+                                modifier = Modifier.padding(vertical = 7.dp, horizontal = 8.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = title,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                                    color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(4.dp))
+
+            when {
+                mainTab == 0 && subTab == 0 -> ShizukuAuthorizedAppsView(modifier = Modifier.weight(1f))
+                mainTab == 0 && subTab == 1 -> StoreCategoryView(
+                    slugs = listOf(MagiskModuleStore.CAT_SHIZUKU_APPS, MagiskModuleStore.CAT_NON_ROOT_MODULES),
+                    modifier = Modifier.weight(1f)
+                )
+                mainTab == 1 && subTab == 0 -> Box(
+                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        "No AxManager plugins installed yet. Check AVX Plugin Store!",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                mainTab == 1 && subTab == 1 -> StoreCategoryView(
+                    slugs = listOf(MagiskModuleStore.CAT_AXMANAGER_PLUGIN),
+                    modifier = Modifier.weight(1f)
+                )
+                mainTab == 2 && subTab == 1 -> StoreCategoryView(
+                    slugs = listOf(MagiskModuleStore.CAT_ROOT_MODULES, MagiskModuleStore.CAT_NON_ROOT_MODULES),
+                    modifier = Modifier.weight(1f)
+                )
+                else -> Box(modifier = Modifier.weight(1f)) {
         ShizukuLazyScaffold(
             title = stringResource(R.string.modules_title),
             onNavigateUp = null,
@@ -449,6 +600,9 @@ fun ModulesScreen(
                     onUpdateModule = { updateModule(module) }
                 )
             }
+        }
+            }
+        }
         }
     }
 
