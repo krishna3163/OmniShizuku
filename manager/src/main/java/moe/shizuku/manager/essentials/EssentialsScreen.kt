@@ -1,4 +1,4 @@
-package moe.shizuku.manager.essentials
+﻿package moe.shizuku.manager.essentials
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
@@ -249,10 +249,8 @@ fun EssentialsScreen(
                         detail = Detail.WALLYOU
                     ),
                     EssentialItem(
-                        title = "Photo Watermark & EXIF Studio",
                         summary = "Luxury Leica frame & Hasselblad minimal branding with live EXIF strip",
                         icon = Icons.Outlined.PhotoCamera,
-                        detail = Detail.WATERMARK
                     ),
                     EssentialItem(
                         title = "Universal Android Debloater (UAD)",
@@ -348,7 +346,7 @@ fun EssentialsScreen(
                 OutlinedTextField(
                     value = searchQuery,
                     onValueChange = { searchQuery = it },
-                    placeholder = { Text("Search Essentials features…") },
+                    placeholder = { Text("Search Essentials featuresâ€¦") },
                     leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
                     trailingIcon = {
                         if (searchQuery.isNotEmpty()) {
