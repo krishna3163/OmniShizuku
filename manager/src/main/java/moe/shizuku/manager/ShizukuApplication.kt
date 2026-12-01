@@ -72,6 +72,11 @@ class ShizukuApplication : Application() {
         Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
             Log.e("ShizukuCrash", "Uncaught exception", throwable)
             runCatching {
+                getSharedPreferences("crash_reporter", Context.MODE_PRIVATE).edit()
+                    .putString("pending_crash", "${throwable.javaClass.simpleName}: ${throwable.message}")
+                    .apply()
+            }
+            runCatching {
                 moe.shizuku.manager.utils.CrashReporter.capture(this, thread, throwable)
             }
             if (ShizukuSettings.isCrashReportsEnabled()) {

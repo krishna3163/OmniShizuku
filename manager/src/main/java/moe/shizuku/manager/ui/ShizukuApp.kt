@@ -1,4 +1,4 @@
-﻿package moe.shizuku.manager.ui
+package moe.shizuku.manager.ui
 
 import androidx.compose.material.icons.filled.Search
 
@@ -324,6 +324,55 @@ private val tabs = listOf(
 
 @Composable
 fun ShizukuApp() {
+    val appContext = androidx.compose.ui.platform.LocalContext.current
+    var pendingCrash by remember {
+        val prefs = appContext.getSharedPreferences("crash_reporter", android.content.Context.MODE_PRIVATE)
+        mutableStateOf(prefs.getString("pending_crash", null))
+    }
+    if (pendingCrash != null) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = {
+                appContext.getSharedPreferences("crash_reporter", android.content.Context.MODE_PRIVATE)
+                    .edit().remove("pending_crash").apply()
+                pendingCrash = null
+            },
+            title = { Text("Crash Detected") },
+            text = { Text("An unexpected error occurred:\n\n$pendingCrash\n\nWould you like to report it?") },
+            confirmButton = {
+                androidx.compose.material3.TextButton(onClick = {
+                    val err = pendingCrash.orEmpty()
+                    appContext.getSharedPreferences("crash_reporter", android.content.Context.MODE_PRIVATE)
+                        .edit().remove("pending_crash").apply()
+                    pendingCrash = null
+                    val intent = android.content.Intent(android.content.Intent.ACTION_SENDTO).apply {
+                        data = android.net.Uri.parse("mailto:")
+                        putExtra(android.content.Intent.EXTRA_SUBJECT, "OmniShizuku Crash Report")
+                        putExtra(
+                            android.content.Intent.EXTRA_TEXT,
+                            "Device: ${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}\n" +
+                                "Android: ${android.os.Build.VERSION.RELEASE}\nError: $err\n"
+                        )
+                    }
+                    runCatching { appContext.startActivity(android.content.Intent.createChooser(intent, "Report via Email")) }
+                }) { Text("Email") }
+            },
+            dismissButton = {
+                androidx.compose.material3.TextButton(onClick = {
+                    appContext.getSharedPreferences("crash_reporter", android.content.Context.MODE_PRIVATE)
+                        .edit().remove("pending_crash").apply()
+                    pendingCrash = null
+                    runCatching {
+                        appContext.startActivity(
+                            android.content.Intent(
+                                android.content.Intent.ACTION_VIEW,
+                                android.net.Uri.parse("https://github.com/krishna3163/OmniShizuku/issues/new")
+                            )
+                        )
+                    }
+                }) { Text("GitHub") }
+            }
+        )
+    }
     ShizukuTheme {
         // Detail screens are shown outside the Scaffold, so wrap everything in a
         // Surface otherwise LocalContentColor falls back to black and plain
