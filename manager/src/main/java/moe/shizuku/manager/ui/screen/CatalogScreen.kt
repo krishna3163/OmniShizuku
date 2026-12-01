@@ -332,7 +332,7 @@ fun CatalogScreen(
     }
 
     val shown by androidx.compose.runtime.produceState(
-        initialValue = emptyList<CatalogRepo>(),
+        initialValue = emptyList<ModuleRepo>(),
         all, query, sort, category, updatedWithin, onlyWithApk, favoritesOnly, favoriteIds
     ) {
         value = withContext(Dispatchers.Default) {
