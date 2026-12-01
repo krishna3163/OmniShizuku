@@ -545,13 +545,17 @@ private fun WallpaperGridList(
                     if (isLoadingMore) {
                         CircularProgressIndicator(modifier = Modifier.size(32.dp))
                     } else {
-                        OutlinedButton(
+                        FilledTonalButton(
                             onClick = onLoadMore,
-                            shape = RoundedCornerShape(14.dp)
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 12.dp)
+                                .height(52.dp),
+                            shape = RoundedCornerShape(16.dp)
                         ) {
-                            Icon(Icons.Default.ExpandMore, contentDescription = null)
+                            Icon(Icons.Default.Add, contentDescription = null)
                             Spacer(modifier = Modifier.width(8.dp))
-                            Text("Load More Wallpapers")
+                            Text("Add more wallpapers", fontWeight = FontWeight.SemiBold)
                         }
                     }
                 }
@@ -664,6 +668,7 @@ private fun WallpaperDetailDialog(
 
     var filteredBitmap by remember { mutableStateOf<Bitmap?>(null) }
     var showApplyChoiceDialog by remember { mutableStateOf(false) }
+    var showWallpaperDetails by remember(wallpaper.imgSrc) { mutableStateOf(false) }
 
     // Preload bitmap in background
     LaunchedEffect(wallpaper.imgSrc) {
@@ -811,25 +816,66 @@ private fun WallpaperDetailDialog(
                         .fillMaxWidth(),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    if (!wallpaper.title.isNullOrBlank() || !wallpaper.author.isNullOrBlank()) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = wallpaper.title?.takeIf { it.isNotBlank() } ?: "Wallpaper",
+                                color = Color.White,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 17.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            wallpaper.author?.takeIf { it.isNotBlank() }?.let { author ->
                                 Text(
-                                    text = wallpaper.title ?: "Wallpaper",
-                                    color = Color.White,
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 15.sp,
+                                    text = "By $author",
+                                    color = Color.LightGray,
+                                    fontSize = 12.sp,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
+                            }
+                        }
+                        TextButton(onClick = { showWallpaperDetails = !showWallpaperDetails }) {
+                            Text(if (showWallpaperDetails) "Less" else "Details")
+                            Icon(
+                                imageVector = if (showWallpaperDetails) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    }
+
+                    AnimatedVisibility(visible = showWallpaperDetails) {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            wallpaper.description?.takeIf { it.isNotBlank() }?.let { description ->
                                 Text(
-                                    text = "By ${wallpaper.author ?: "Unknown"} • ${wallpaper.resolution ?: "HD"}",
-                                    color = Color.LightGray,
-                                    fontSize = 12.sp
+                                    text = description,
+                                    color = Color.White.copy(alpha = 0.82f),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    maxLines = 3,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                            val metadata = listOfNotNull(
+                                wallpaper.resolution?.takeIf { it.isNotBlank() }?.let { "Resolution · $it" },
+                                wallpaper.category?.takeIf { it.isNotBlank() }?.let { "Category · $it" },
+                                wallpaper.creationDate?.takeIf { it.isNotBlank() }?.let { "Added · $it" },
+                                wallpaper.fileSize?.takeIf { it > 0 }?.let {
+                                    "File size · ${if (it < 1024) "$it B" else "${it / 1024} KB"}"
+                                }
+                            )
+                            metadata.forEach { detail ->
+                                Text(
+                                    text = detail,
+                                    color = Color.White.copy(alpha = 0.68f),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                             }
                         }
@@ -844,9 +890,9 @@ private fun WallpaperDetailDialog(
                             onClick = { showApplyChoiceDialog = true },
                             modifier = Modifier
                                 .weight(1f)
-                                .height(50.dp),
-                            shape = RoundedCornerShape(14.dp),
-                            enabled = !isApplying
+                                .height(54.dp),
+                            shape = RoundedCornerShape(16.dp),
+                            enabled = !isApplying && !isDownloading
                         ) {
                             if (isApplying) {
                                 CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
@@ -876,9 +922,9 @@ private fun WallpaperDetailDialog(
                                     isDownloading = false
                                 }
                             },
-                            modifier = Modifier.height(50.dp),
-                            shape = RoundedCornerShape(14.dp),
-                            enabled = !isDownloading
+                            modifier = Modifier.height(54.dp),
+                            shape = RoundedCornerShape(16.dp),
+                            enabled = !isDownloading && !isApplying
                         ) {
                             if (isDownloading) {
                                 CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
