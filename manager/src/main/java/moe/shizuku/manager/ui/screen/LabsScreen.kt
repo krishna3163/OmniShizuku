@@ -1,4 +1,4 @@
-package moe.shizuku.manager.ui.screen
+﻿package moe.shizuku.manager.ui.screen
 
 import android.content.ActivityNotFoundException
 import android.content.Context
@@ -1101,4 +1101,5 @@ private fun LabGridCard(
         }
     }
 }
+
 

@@ -1,4 +1,4 @@
-package moe.shizuku.manager.home
+﻿package moe.shizuku.manager.home
 
 import android.view.HapticFeedbackConstants
 import androidx.activity.compose.PredictiveBackHandler
@@ -186,7 +186,6 @@ fun DetailHost(
                     Detail.ISLAND -> moe.shizuku.manager.essentials.IslandScreen(bottomPadding = 0.dp, onBack = onBack)
                     Detail.BATTERY_CENTER -> moe.shizuku.manager.essentials.BatteryCenterScreen(bottomPadding = 0.dp, onBack = onBack)
                     Detail.SMART_PIXELS -> moe.shizuku.manager.essentials.SmartPixelsScreen(bottomPadding = 0.dp, onBack = onBack)
-                    Detail.WATERMARK -> moe.shizuku.manager.essentials.WatermarkScreen(bottomPadding = 0.dp, onBack = onBack)
                     Detail.POCKET_MODE -> moe.shizuku.manager.essentials.PocketModeScreen(bottomPadding = 0.dp, onBack = onBack)
                     Detail.SHUT_UP -> moe.shizuku.manager.essentials.ShutUpScreen(bottomPadding = 0.dp, onBack = onBack)
                     Detail.TERMINAL -> TerminalScreen(onBack = onBack)

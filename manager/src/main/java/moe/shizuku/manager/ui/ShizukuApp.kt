@@ -1,4 +1,4 @@
-package moe.shizuku.manager.ui
+﻿package moe.shizuku.manager.ui
 
 import androidx.compose.material.icons.filled.Search
 
@@ -216,7 +216,6 @@ enum class Detail(
     ISLAND,
     BATTERY_CENTER,
     SMART_PIXELS,
-    WATERMARK,
     POCKET_MODE,
     SHUT_UP,
     STEALTH,
@@ -489,7 +488,6 @@ fun ShizukuApp() {
                             Detail.ISLAND -> moe.shizuku.manager.essentials.IslandScreen(bottomPadding = 0.dp, onBack = { detail = null })
                             Detail.BATTERY_CENTER -> moe.shizuku.manager.essentials.BatteryCenterScreen(bottomPadding = 0.dp, onBack = { detail = null })
                             Detail.SMART_PIXELS -> moe.shizuku.manager.essentials.SmartPixelsScreen(bottomPadding = 0.dp, onBack = { detail = null })
-                            Detail.WATERMARK -> moe.shizuku.manager.essentials.WatermarkScreen(bottomPadding = 0.dp, onBack = { detail = null })
                             Detail.POCKET_MODE -> moe.shizuku.manager.essentials.PocketModeScreen(bottomPadding = 0.dp, onBack = { detail = null })
                             Detail.SHUT_UP -> moe.shizuku.manager.essentials.ShutUpScreen(bottomPadding = 0.dp, onBack = { detail = null })
                             Detail.TERMINAL -> TerminalScreen(onBack = { detail = null })
@@ -596,7 +594,7 @@ private fun MainTabs(
     )
     // The bar's height as a constant, rather than as something it reports back. Measuring it
     // and feeding that measurement into every page as bottom padding made the pages re-lay out
-    // whenever the bar re-measured mid-animation — a scroll, a tab change — which is what read
+    // whenever the bar re-measured mid-animation â€” a scroll, a tab change â€” which is what read
     // as the content bouncing and left a gap the size of the bar's largest frame.
     val bottomPadding = FloatingToolbarDefaults.ContainerSize +
         FloatingToolbarDefaults.ScreenOffset +
@@ -709,7 +707,7 @@ private fun MainTabs(
                 contentAlignment = Alignment.TopCenter
             ) {
                 // The bar hides by moving down by its own height, and it stands clear of the
-                // gesture area — so it came to rest exactly that gap above the bottom of the
+                // gesture area â€” so it came to rest exactly that gap above the bottom of the
                 // screen with a strip of itself still showing. Clipping this box to its own edge
                 // cuts that strip off, and leaves the library's own timing alone: the box is
                 // exactly the bar's height, so at rest nothing is cut, and on the way down all of
