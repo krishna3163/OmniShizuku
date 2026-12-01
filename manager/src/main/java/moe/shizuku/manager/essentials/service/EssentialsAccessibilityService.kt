@@ -22,7 +22,10 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import moe.shizuku.manager.agy.AgyCliEngine
 import moe.shizuku.manager.dnd.AutoDndManager
+import moe.shizuku.manager.optimizer.OptimizerManager
+import moe.shizuku.manager.tuner.ImmersivePerApp
 import moe.shizuku.manager.essentials.IslandService
+import moe.shizuku.manager.essentials.ShutUpController
 import rikka.shizuku.Shizuku
 
 /**
@@ -57,6 +60,13 @@ class EssentialsAccessibilityService : AccessibilityService() {
                     edgeLighting?.onScreenOn()
                     pocketMode?.onScreenOn()
                     islandOverlay?.onScreenOn()
+                }
+                Intent.ACTION_HEADSET_PLUG -> {
+                    autoDndScope.launch {
+                        runCatching {
+                            ShutUpController.refresh(this@EssentialsAccessibilityService)
+                        }
+                    }
                 }
                 Intent.ACTION_BATTERY_CHANGED -> {
                     val level = intent.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)
@@ -94,6 +104,9 @@ class EssentialsAccessibilityService : AccessibilityService() {
             addAction(Intent.ACTION_SCREEN_OFF)
             addAction(Intent.ACTION_SCREEN_ON)
             addAction(Intent.ACTION_BATTERY_CHANGED)
+            // A headset or speaker coming and going changes which volume rules apply, and the
+            // foreground app does not have to change for that to be worth re-checking.
+            addAction(Intent.ACTION_HEADSET_PLUG)
         }
         ContextCompat.registerReceiver(this, screenReceiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
         reloadAllControllers()
@@ -113,6 +126,19 @@ class EssentialsAccessibilityService : AccessibilityService() {
             if (pkg.isNotEmpty() && pkg != "com.android.systemui") {
                 autoDndScope.launch {
                     runCatching { AutoDndManager.onForegroundPackage(this@EssentialsAccessibilityService, pkg) }
+                }
+                // Shut Up!: same foreground signal, its own rules, and equally cheap when off.
+                autoDndScope.launch {
+                    runCatching { ShutUpController.onForegroundPackage(this@EssentialsAccessibilityService, pkg) }
+                }
+                // Axeron game detection: applies a game's profile on entering and restores the
+                // previous one on leaving. One preference read when the feature is off.
+                autoDndScope.launch {
+                    runCatching { OptimizerManager.onForegroundPackage(this@EssentialsAccessibilityService, pkg) }
+                }
+                // SystemUI Tuner per-app immersive: one policy write per app change at most.
+                autoDndScope.launch {
+                    runCatching { ImmersivePerApp.onForegroundPackage(this@EssentialsAccessibilityService, pkg) }
                 }
             }
         }

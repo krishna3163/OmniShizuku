@@ -134,6 +134,19 @@ object WifiControl {
         return answer
     }
 
+    suspend fun disconnect(ssid: String): Boolean {
+        val before = state()
+        if (before?.connected?.equals(ssid, ignoreCase = true) != true) return false
+
+        val result = runCommand("cmd wifi disconnect") ?: return false
+        val after = state()
+        val disconnected = result.first == 0 &&
+            after != null &&
+            after.connected?.equals(ssid, ignoreCase = true) != true
+        Diag.info(TAG, "disconnect from $ssid: exit ${result.first}, disconnected: $disconnected")
+        return disconnected
+    }
+
     /**
      * What a connection attempt came to.
      *

@@ -1,9 +1,17 @@
 package moe.shizuku.manager.dns
 
+import android.content.Context
+import android.net.ConnectivityManager
+import android.os.Build
+import android.os.SystemClock
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import moe.shizuku.manager.utils.DnsHostnameValidator
 import moe.shizuku.manager.utils.runShellCommand
+import java.net.Inet4Address
+import java.net.Inet6Address
+import java.net.InetAddress
+import java.net.UnknownHostException
 
 object PrivateDnsManager {
 
@@ -13,19 +21,100 @@ object PrivateDnsManager {
         CUSTOM("hostname", "Private DNS Provider Hostname")
     }
 
-    suspend fun getCurrentMode(): DnsMode = withContext(Dispatchers.IO) {
-        val out = runShellCommand("settings get global private_dns_mode")?.trim()
-        when (out) {
-            "off" -> DnsMode.OFF
-            "hostname" -> DnsMode.CUSTOM
-            "opportunistic" -> DnsMode.AUTOMATIC
-            else -> DnsMode.AUTOMATIC
-        }
+    data class Configuration(
+        val mode: DnsMode,
+        val hostname: String?
+    )
+
+    data class HealthReport(
+        val configuration: Configuration?,
+        val configurationValid: Boolean,
+        val privateDnsActive: Boolean?,
+        val activeProviderHostname: String?,
+        val successfulLookups: Int,
+        val lookupCount: Int,
+        val medianLookupLatencyMs: Long?,
+        val ipv4Resolved: Boolean,
+        val ipv6Resolved: Boolean
+    )
+
+    suspend fun getCurrentConfiguration(): Configuration? = withContext(Dispatchers.IO) {
+        readCurrentConfiguration()
     }
 
-    suspend fun getCurrentHostname(): String? = withContext(Dispatchers.IO) {
-        val out = runShellCommand("settings get global private_dns_specifier")?.trim()
-        if (out == "null" || out.isNullOrBlank()) null else out
+    private fun readCurrentConfiguration(): Configuration? {
+        val out = runShellCommand("settings get global private_dns_mode")?.trim()
+            ?: return null
+        val mode = DnsMode.entries.firstOrNull { it.modeKey == out } ?: return null
+        val host = runShellCommand("settings get global private_dns_specifier")?.trim()
+            ?: return null
+        return Configuration(
+            mode = mode,
+            hostname = host.takeUnless { it.isBlank() || it == "null" }
+        )
+    }
+
+    suspend fun getCurrentMode(): DnsMode =
+        getCurrentConfiguration()?.mode ?: DnsMode.AUTOMATIC
+
+    suspend fun getCurrentHostname(): String? =
+        getCurrentConfiguration()?.hostname
+
+    suspend fun diagnose(context: Context): HealthReport = withContext(Dispatchers.IO) {
+        val configuration = readCurrentConfiguration()
+        val configurationValid = configuration != null &&
+            (configuration.mode != DnsMode.CUSTOM ||
+                DnsHostnameValidator.normalize(configuration.hostname.orEmpty()) != null)
+
+        val connectivity = context.getSystemService(ConnectivityManager::class.java)
+        val activeNetwork = connectivity?.activeNetwork
+        val linkProperties = activeNetwork?.let { connectivity.getLinkProperties(it) }
+        val privateDnsActive = if (
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && linkProperties != null
+        ) {
+            linkProperties.isPrivateDnsActive
+        } else {
+            null
+        }
+        val activeProviderHostname = if (
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.P
+        ) {
+            linkProperties?.privateDnsServerName
+        } else {
+            null
+        }
+
+        val probeHosts = listOf("example.com", "example.org", "iana.org")
+        val lookupTimes = mutableListOf<Long>()
+        var ipv4Resolved = false
+        var ipv6Resolved = false
+        for (host in probeHosts) {
+            val startedAt = SystemClock.elapsedRealtime()
+            try {
+                val addresses = InetAddress.getAllByName(host)
+                lookupTimes += SystemClock.elapsedRealtime() - startedAt
+                ipv4Resolved = ipv4Resolved || addresses.any { it is Inet4Address }
+                ipv6Resolved = ipv6Resolved || addresses.any { it is Inet6Address }
+            } catch (_: UnknownHostException) {
+                // A failed probe is reflected by the success count in the health report.
+            }
+        }
+        val sortedTimes = lookupTimes.sorted()
+        val medianLookupLatencyMs = sortedTimes.takeIf { it.isNotEmpty() }?.let {
+            it[it.size / 2]
+        }
+
+        HealthReport(
+            configuration = configuration,
+            configurationValid = configurationValid,
+            privateDnsActive = privateDnsActive,
+            activeProviderHostname = activeProviderHostname,
+            successfulLookups = lookupTimes.size,
+            lookupCount = probeHosts.size,
+            medianLookupLatencyMs = medianLookupLatencyMs,
+            ipv4Resolved = ipv4Resolved,
+            ipv6Resolved = ipv6Resolved
+        )
     }
 
     suspend fun applyDns(mode: DnsMode, hostname: String? = null): Boolean = withContext(Dispatchers.IO) {

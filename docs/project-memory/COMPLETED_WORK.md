@@ -1,5 +1,14 @@
 # Completed Work - OmniShizuku
 
+## Installer Stage 1: ZIP Bulk Install & One Labs Entry (2026-12-01)
+
+- `AppInstall` now unpacks `.zip` bundles, groups the APKs inside into packages (a `base.apk` with its `split_*` / `config.*` neighbours is one package, every other APK is its own), and installs them one after another, so a single refused file no longer stops the rest of a batch.
+- Fixed single-APK installs from an unpacked bundle: the staged path no longer empties its own working directory before `pm install`, and an archive's unpacked directory is removed once, after all of its packages have been installed.
+- `InstallerScreen` no longer copies archives into the cache to parse them as packages; `.apks` / `.apkm` / `.xapk` / `.zip` show a bundle note instead of "not a valid app package". The bulk queue UI is localized and both pickers accept every one of those file types.
+- Labs keeps a single "App installer" entry that covers the combined surface of InstallerX-Revived and InstallWithOptions: APK, APKS, APKM, XAPK and ZIP installs, split installs, batch installs, and the `pm` flags (test-only, downgrade, grant-all, bypass low target SDK, and the rest), with search keywords for all of them.
+- Licencing: no InstallerX-Revived (GPL-3.0) code was copied; the existing shell `pm` implementation was extended.
+- Validation: `:manager:compileDebugKotlin` BUILD SUCCESSFUL on 2026-12-01. Unit tests and on-device installation of a real ZIP/APKS were not run.
+
 ## Security Action Gates (2026-11-30)
 
 - Wired `SecuritySettings.ProtectedAction.SHELL_EXECUTION` into the in-app shell submission path. When shell authentication is enabled, commands wait for `AuthManager` authentication; the non-executing `clear` command remains available.
@@ -196,8 +205,8 @@
 
 
 ### Validation for Labs follow-up
-- Local: :manager:testDebugUnitTest and :manager:assembleDebug — PASS with Temurin JDK 21.
-- GitHub Actions: run 46449863997 on c6dfbb — PASS (unit tests, debug APK, uploaded artifact).
+- Local: :manager:testDebugUnitTest and :manager:assembleDebug ï¿½ PASS with Temurin JDK 21.
+- GitHub Actions: run 46449863997 on c6dfbb ï¿½ PASS (unit tests, debug APK, uploaded artifact).
 
 
 - Audited and checked Labs TODO 16 Carrier Tether (current state plus apply/restore) and 17 Mixed Audio (searchable per-app playback/focus controls). Audio Master output routing remains open because the current Audio Master screen only lists output devices; routing helper exists in SoundMaster service but has no screen control.
@@ -218,3 +227,6 @@
 
 - Added per-package Android speed-profile dexopt to Optimizer with confirmation, progress, and command result details; updated buffer action copy to say it only syncs writes. LocalShell now explicitly reports local sandbox fallback and keeps its 800-line cap. :manager:compileDebugKotlin passed locally with Temurin JDK 21.
 
+
+- Expanded the SystemUI Tuner into Status bar, Immersive (global + per-app), Navigation, Shade, Advanced and Explorer tabs; every write is read back and unsupported settings are shown read-only with the reason.
+- Expanded App Ops with Running, Privileged and Special access filters, and added the permission audit screen with a risk score, unused-app detector and JSON/CSV report export.

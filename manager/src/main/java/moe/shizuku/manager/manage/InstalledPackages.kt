@@ -117,6 +117,24 @@ object InstalledPackages {
      * fallback is what this did everywhere before, and it is wrong in the same way for the same
      * reason.
      */
+    /**
+     * Process names that belong to a running app, from the shell.
+     *
+     * Android stopped handing other apps' processes to `getRunningAppProcesses`; `ps` does
+     * not care. Service processes are reported as `package:service`, so the name is cut at the
+     * colon and matched against package names by the caller. Null means no shell to ask, which
+     * the Running filter says out loud instead of showing an empty list.
+     */
+    fun runningPackages(): Set<String>? {
+        if (!ShizukuStateMachine.isRunning()) return null
+        val output = runShellCommand("ps -A -o NAME") ?: return null
+        return output.lineSequence()
+            .map { it.trim() }
+            .filter { it.isNotEmpty() && it != "NAME" && it.contains('.') }
+            .map { it.substringBefore(':') }
+            .toSet()
+    }
+
     fun launcherless(context: Context, apps: List<PackageInfo>): Set<String> {
         val launchable = launchable()
         if (launchable != null) {
