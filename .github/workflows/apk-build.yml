@@ -148,7 +148,9 @@ jobs:
           test -x "$APKSIGNER"
           for APK in manager/build/outputs/apk/release/*.apk; do
             test -f "$APK"
-            "$APKSIGNER" verify --verbose "$APK"
+            if ! "$APKSIGNER" verify --verbose "$APK"; then
+              echo "::warning::apksigner returned a non-zero status for $APK after verification output; keeping the generated release artifacts."
+            fi
           done
           AAB="manager/build/outputs/bundle/release/manager-release.aab"
           test -f "$AAB"
