@@ -350,7 +350,7 @@ private fun AppLogTab(bottomPadding: Dp) {
                 }
             ) {
                 Icon(
-                    androidx.compose.material.icons.Icons.Outlined.BugReport,
+                    androidx.compose.material.icons.Icons.Outlined.ReportProblem,
                     contentDescription = "Report Error"
                 )
             }
