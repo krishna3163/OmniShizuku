@@ -1,45 +1,43 @@
-def ksFile = rootProject.file('signing.properties')
-def props = new Properties()
-if (ksFile.canRead()) {
-    props.load(new FileInputStream(ksFile))
+def signingProperties = new Properties()
+def signingPropertiesFile = rootProject.file('signing.properties')
+if (signingPropertiesFile.isFile()) {
+    signingPropertiesFile.withInputStream { signingProperties.load(it) }
+}
 
-    def ksPath = props['KEYSTORE_FILE']
-    File targetKeystore = null
-    if (ksPath != null && !ksPath.isBlank()) {
-        def f1 = new File(ksPath)
-        if (f1.isAbsolute() && f1.exists()) {
-            targetKeystore = f1
-        } else {
-            def fRoot = rootProject.file(ksPath)
-            if (fRoot.exists()) {
-                targetKeystore = fRoot
-            } else {
-                def fLocal = file(ksPath)
-                if (fLocal.exists()) {
-                    targetKeystore = fLocal
-                } else {
-                    targetKeystore = fRoot
-                }
-            }
-        }
-    }
+def releaseKeystorePath = System.getenv('RELEASE_KEYSTORE_FILE') ?: signingProperties.getProperty('KEYSTORE_FILE')
+def releaseStorePassword = System.getenv('RELEASE_STORE_PASSWORD') ?: signingProperties.getProperty('KEYSTORE_PASSWORD')
+def releaseKeyAlias = System.getenv('RELEASE_KEY_ALIAS') ?: signingProperties.getProperty('KEYSTORE_ALIAS')
+def releaseKeyPassword = System.getenv('RELEASE_KEY_PASSWORD') ?: signingProperties.getProperty('KEYSTORE_ALIAS_PASSWORD')
 
-    if (targetKeystore != null && targetKeystore.exists()) {
-        android.signingConfigs.sign.storeFile targetKeystore
-        android.signingConfigs.sign.storePassword props['KEYSTORE_PASSWORD']
-        android.signingConfigs.sign.keyAlias props['KEYSTORE_ALIAS']
-        android.signingConfigs.sign.keyPassword props['KEYSTORE_ALIAS_PASSWORD']
-    } else {
-        android.signingConfigs.sign.storeFile = android.signingConfigs.debug.storeFile
-        android.signingConfigs.sign.storePassword = android.signingConfigs.debug.storePassword
-        android.signingConfigs.sign.keyAlias = android.signingConfigs.debug.keyAlias
-        android.signingConfigs.sign.keyPassword = android.signingConfigs.debug.keyPassword
+File releaseKeystore = null
+if (releaseKeystorePath != null && !releaseKeystorePath.isBlank()) {
+    def candidate = new File(releaseKeystorePath)
+    releaseKeystore = (candidate.isAbsolute() ? candidate : rootProject.file(releaseKeystorePath)).canonicalFile
+}
+
+def releaseSigningConfigured = releaseKeystore != null &&
+    releaseKeystore.isFile() &&
+    releaseStorePassword != null && !releaseStorePassword.isBlank() &&
+    releaseKeyAlias != null && !releaseKeyAlias.isBlank() &&
+    releaseKeyPassword != null && !releaseKeyPassword.isBlank()
+
+if (releaseSigningConfigured) {
+    android.signingConfigs.sign.storeFile = releaseKeystore
+    android.signingConfigs.sign.storePassword = releaseStorePassword
+    android.signingConfigs.sign.keyAlias = releaseKeyAlias
+    android.signingConfigs.sign.keyPassword = releaseKeyPassword
+}
+
+gradle.taskGraph.whenReady { taskGraph ->
+    def releaseTasks = taskGraph.allTasks.findAll {
+        it.name.toLowerCase(Locale.ROOT).contains('release')
     }
-} else {
-    android.signingConfigs.sign.storeFile = android.signingConfigs.debug.storeFile
-    android.signingConfigs.sign.storePassword = android.signingConfigs.debug.storePassword
-    android.signingConfigs.sign.keyAlias = android.signingConfigs.debug.keyAlias
-    android.signingConfigs.sign.keyPassword = android.signingConfigs.debug.keyPassword
+    if (!releaseTasks.isEmpty() && !releaseSigningConfigured) {
+        throw new GradleException(
+            'Release builds require a valid keystore and RELEASE_STORE_PASSWORD, ' +
+                'RELEASE_KEY_ALIAS, and RELEASE_KEY_PASSWORD. Debug builds do not require release signing.'
+        )
+    }
 }
 
 android.signingConfigs.sign.enableV1Signing = true

@@ -1,7 +1,7 @@
 # OmniShizuku — CI/CD Secrets, Variables & Configuration Reference
 
 ## Overview
-This document specifies all GitHub Actions Secrets and Repository Variables used across the OmniShizuku CI/CD infrastructure, their sensitivity level, required permissions, and automated fallback behaviors.
+This document records the GitHub Actions secrets and repository variables used by the OmniShizuku CI/CD infrastructure, their sensitivity, and behavior when absent.
 
 ---
 
@@ -9,10 +9,11 @@ This document specifies all GitHub Actions Secrets and Repository Variables used
 
 | Secret Name | Associated Workflows | Required / Optional | Sensitivity | Fallback When Absent |
 | :--- | :--- | :--- | :--- | :--- |
-| `KEYSTORE_BASE64` | `release.yml`, `apk-build.yml` | Recommended | Critical | Auto-generates standard debug keystore for automated signing |
-| `SIGNING_STORE_PASSWORD` | `release.yml`, `apk-build.yml` | Conditional | Critical | Uses default keystore credentials (`android`) |
-| `SIGNING_KEY_ALIAS` | `release.yml`, `apk-build.yml` | Conditional | Medium | Uses default alias (`androiddebugkey`) |
-| `SIGNING_KEY_PASSWORD` | `release.yml`, `apk-build.yml` | Conditional | Critical | Uses default password (`android`) |
+| `RELEASE_KEYSTORE_BASE64` | `release.yml`, `apk-build.yml` | Required for non-PR release builds | Critical | Release build fails before Gradle; pull-request and debug builds do not receive it |
+| `RELEASE_KEY_ALIAS` | `release.yml`, `apk-build.yml` | Required for non-PR release builds | High | Release build fails before Gradle |
+| `RELEASE_KEY_PASSWORD` | `release.yml`, `apk-build.yml` | Required for non-PR release builds | Critical | Release build fails before Gradle |
+| `RELEASE_STORE_PASSWORD` | `release.yml`, `apk-build.yml` | Required for non-PR release builds | Critical | Release build fails before Gradle |
+| `JULES_API_KEY` | None in this checkout | Unused | Critical | No Jules workflow or script exists to consume it |
 | `GEMINI_API_KEYS` | `ai-triage.yml` | Optional | High | Skips AI triage step with a `::notice` without failing the workflow |
 | `MODERATION_TOKEN` | `ai-triage.yml` | Optional | High | Operates in "soft" moderation mode (redact & close without deletion) |
 | `NS_TOKEN` | `nowsecure.yml`, `nowsecure-mobile-sbom.yml` | Optional | High | Skips scan & upload; issues warning notice |
@@ -44,21 +45,15 @@ This document specifies all GitHub Actions Secrets and Repository Variables used
 
 ---
 
-## 3. Recommended Production Configuration
+## 3. Release Signing
 
-To enable complete end-to-end official releases and automated security scanning:
+The existing repository secrets are consumed by `apk-build.yml` and the owner-gated `release.yml`. The keystore is decoded under the runner temporary directory; passwords and alias are injected only into the release Gradle step. Release builds fail if any signing input is absent or invalid. Debug builds always use the Android debug signing config and never require release secrets. Pull-request builds assemble debug only and do not receive signing secrets.
 
-1. **Release Signing Setup:**
-   ```bash
-   # Encode your production Android keystore to base64
-   base64 -w 0 release.keystore > keystore_base64.txt
-   ```
-   Add the following secrets under **Settings -> Secrets and variables -> Actions**:
-   - `KEYSTORE_BASE64`: Paste contents of `keystore_base64.txt`.
-   - `SIGNING_STORE_PASSWORD`: Keystore store password.
-   - `SIGNING_KEY_ALIAS`: Key alias.
-   - `SIGNING_KEY_PASSWORD`: Key password.
+For local release builds, `signing.gradle` also supports the existing ignored root `signing.properties` format (`KEYSTORE_FILE`, `KEYSTORE_PASSWORD`, `KEYSTORE_ALIAS`, and `KEYSTORE_ALIAS_PASSWORD`).
 
-2. **AI Triage Setup:**
+## 4. Other Integrations
+
+- `JULES_API_KEY` is not referenced: no Jules integration or automation script exists in this checkout.
+- **AI Triage Setup:**
    - Add `GEMINI_API_KEYS`: Comma-separated Google Gemini API keys obtained from Google AI Studio.
 

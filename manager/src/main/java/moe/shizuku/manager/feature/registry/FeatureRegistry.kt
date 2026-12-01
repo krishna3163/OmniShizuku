@@ -40,7 +40,12 @@ object FeatureRegistry {
         definition(Detail.PRIVATE_DNS, FeatureCategory.SYSTEM_CONTROLS, "Private DNS", "dns hostname resolver"),
         definition(Detail.AUDIO_MASTER, FeatureCategory.SYSTEM_CONTROLS, "Audio stream master", "volume media ring alarm notification"),
         definition(Detail.TETHER, FeatureCategory.SYSTEM_CONTROLS, "Tethering", "hotspot network sharing"),
-        definition(Detail.MIXED_AUDIO, FeatureCategory.SYSTEM_CONTROLS, "Mixed audio", "audio focus routing"),
+        definition(
+            Detail.MIXED_AUDIO,
+            FeatureCategory.SYSTEM_CONTROLS,
+            "Mixed Audio & Focus Manager",
+            "per-app audio AppOps focus playback"
+        ),
         definition(Detail.SOUND_MASTER, FeatureCategory.SYSTEM_CONTROLS, "Sound master", "per app volume mixer"),
         definition(Detail.UNIVERSAL_PIP, FeatureCategory.SYSTEM_CONTROLS, "Universal picture-in-picture", "pip floating window"),
         definition(Detail.SECURITY, FeatureCategory.SYSTEM_CONTROLS, "Screen security", "secure screenshot capture drm"),

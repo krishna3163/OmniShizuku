@@ -173,11 +173,9 @@ data class AppDetail(
  */
 private val OPS = listOf(
     Triple("RUN_IN_BACKGROUND", R.string.app_op_background, R.string.app_op_background_note),
-    // The blunter half of the same question, and the one autostart managers reach for: it
-    // denies background execution whether or not the app is on screen, which takes its boot
-    // receivers with it. They are separate ops because the platform treats them that way, and
-    // the pairing is worth keeping visible: denying one is a decision about how an app may run,
-    // not a setting that quietly does the same thing twice.
+    // The broader background-execution restriction used by the Autostart screen. It is a
+    // background AppOp, not a universal control over boot receivers; device and Android behavior
+    // can still differ from what the app's label suggests.
     Triple("RUN_ANY_IN_BACKGROUND", R.string.app_op_any_background, R.string.app_op_any_background_note),
     Triple("START_FOREGROUND", R.string.app_op_foreground, R.string.app_op_foreground_note),
     Triple("WAKE_LOCK", R.string.app_op_wake_lock, R.string.app_op_wake_lock_note),
@@ -552,6 +550,8 @@ object PackageTools {
      *
      * Null when neither can say, which is passed on as itself rather than guessed at.
      */
+    fun firewallChainEnabled(): Boolean? = chainEnabled()
+
     private fun chainEnabled(): Boolean? {
         val answer = runShellCommand("cmd connectivity get-chain3-enabled")
         when {

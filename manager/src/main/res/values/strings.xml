@@ -2,12 +2,12 @@
 <resources>
     <string name="app_name" translatable="false">OmniShizuku</string>
 
-    <string name="mixedaudio">MixedAudio</string>
-    <string name="desc_mixedaudio">Allow multiple apps to play audio at the same time, or mute specific apps.</string>
-    <string name="force_applying_mixedaudio_may_crash">Force applying MixedAudio may crash some apps, and doing so on system apps may crash your entire system.</string>
+    <string name="mixedaudio">Mixed Audio &amp; Focus Manager</string>
+    <string name="desc_mixedaudio">Configure per-app audio AppOps. Concurrent playback depends on Android and app focus handling.</string>
+    <string name="force_applying_mixedaudio_may_crash">AppOps audio changes may disrupt apps. Concurrent playback is not guaranteed.</string>
     <string name="do_not_un_mute_apps_that_are_being_controlled_by_soundmaster">Do not un-mute apps that are being controlled by SoundMaster, while SoundMaster is running.</string>
     <string name="unmute_all_apps">Unmute All Apps</string>
-    <string name="disable_all_mixedaudio">Disable All MixedAudio</string>
+    <string name="disable_all_mixedaudio">Reset All Focus Overrides</string>
 
     
     <string name="translation_contributors">sermart1234, ruvlad</string>
@@ -1115,7 +1115,7 @@ Wi-Fi is required for the first restart because OmniShizuku must connect to the 
     <string name="dfroot_title">DFRoot (CVE-2026-43284)</string>
     <string name="lab_companion_quick_tiles">Quick Settings tiles</string>
     <string name="lab_companion_shizuwall">ShizuWall firewall</string>
-    <string name="lab_mixed_audio">Mixed Audio</string>
+    <string name="lab_mixed_audio">Mixed Audio &amp; Focus Manager</string>
     <string name="lab_sound_master">SoundMaster</string>
     <string name="lab_call_recording">Call Recording (ShizuCallRecorder)</string>
     <string name="lab_dfroot">DFRoot (DirtyFrag Kernel Exploit)</string>

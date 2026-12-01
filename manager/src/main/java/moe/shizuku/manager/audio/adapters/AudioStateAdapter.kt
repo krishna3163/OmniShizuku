@@ -27,9 +27,9 @@ class AudioStateAdapter(val context: Context, private val data: HashMap<String, 
         holder.container.setOnClickListener { onItemClick(dataList[position].key, currentItem) }
         holder.appName.text = currentItem.name
         val txt = (if (currentItem.muted) "Muted, " else "") + when (currentItem.focus) {
-            AudioState.Focus.ALLOWED -> "MixedAudio disabled, interrupts media"
-            AudioState.Focus.DENIED -> "MixedAudio enabled, forcing not to interrupt media"
-            AudioState.Focus.IGNORED -> "MixedAudio enabled, does not interrupt media"
+            AudioState.Focus.ALLOWED -> "No mixed-audio override detected"
+            AudioState.Focus.DENIED -> "Audio-focus requests denied by AppOps"
+            AudioState.Focus.IGNORED -> "AppOps focus-ignore override; playback unverified"
         }
         holder.appState.text = txt
         if (currentItem.muted) {
