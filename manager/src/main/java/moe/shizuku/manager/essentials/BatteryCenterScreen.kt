@@ -189,25 +189,34 @@ fun BatteryCenterScreen(
         }
     }
 
+    var showInfoDialog by remember { mutableStateOf(false) }
+
+    if (showInfoDialog) {
+        AlertDialog(
+            onDismissRequest = { showInfoDialog = false },
+            title = { Text("Battery Center & Guard") },
+            text = {
+                Text("Health, charging telemetry and guard alerts.\n\nNotifications plus the actions this phone allows: the Pixel charging limit and battery saver. Other charging controls need hardware support, and the guard does not pretend to have them.")
+            },
+            confirmButton = {
+                TextButton(onClick = { showInfoDialog = false }) { Text("OK") }
+            }
+        )
+    }
+
     Scaffold(
         topBar = {
             TopAppBar(
-                title = {
-                    Column {
-                        Text("Battery Center & Guard", fontWeight = FontWeight.Bold, fontSize = 18.sp)
-                        Text(
-                            "Health, charging telemetry and guard alerts",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                },
+                title = { Text("Battery Center & Guard", fontWeight = FontWeight.Bold, fontSize = 18.sp) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back")
                     }
                 },
                 actions = {
+                    IconButton(onClick = { showInfoDialog = true }) {
+                        Icon(Icons.Outlined.Info, contentDescription = "Info")
+                    }
                     IconButton(onClick = {
                         scope.launch {
                             stats = withContext(Dispatchers.IO) {

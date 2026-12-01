@@ -1,0 +1,368 @@
+package moe.shizuku.manager.module
+
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.webkit.WebView
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Download
+import androidx.compose.material.icons.outlined.Extension
+import androidx.compose.material.icons.outlined.OpenInBrowser
+import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ElevatedCard
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.foundation.Image
+import androidx.compose.runtime.produceState
+import androidx.compose.ui.graphics.asImageBitmap
+import android.graphics.BitmapFactory
+import java.net.URL
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import moe.shizuku.manager.authorization.AuthorizationManager
+import moe.shizuku.manager.ui.component.AppIcon
+import moe.shizuku.manager.utils.ShizukuStateMachine
+
+@Composable
+fun StoreCategoryView(
+    slugs: List<String>,
+    emptyMessage: String = "No items found.",
+    modifier: Modifier = Modifier
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var items by remember(slugs) { mutableStateOf<List<StoreCategoryItem>>(emptyList()) }
+    var loading by remember(slugs) { mutableStateOf(true) }
+    var query by remember { mutableStateOf("") }
+    var selectedItem by remember { mutableStateOf<StoreCategoryItem?>(null) }
+
+    fun load(force: Boolean = false) {
+        scope.launch {
+            loading = true
+            val merged = slugs.flatMap { MagiskModuleStore.fetchCategory(it, forceRefresh = force) }
+                .distinctBy { it.id }
+            items = merged
+            loading = false
+        }
+    }
+
+    LaunchedEffect(slugs) { load() }
+
+    selectedItem?.let { item ->
+        StoreItemDetailDialog(
+            item = item,
+            onDismiss = { selectedItem = null },
+            onOpenLink = {
+                runCatching {
+                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(item.link)))
+                }
+            }
+        )
+    }
+
+    Column(modifier = modifier.fillMaxSize()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            OutlinedTextField(
+                value = query,
+                onValueChange = { query = it },
+                placeholder = { Text("Search store...") },
+                singleLine = true,
+                modifier = Modifier.weight(1f),
+                shape = RoundedCornerShape(24.dp)
+            )
+            IconButton(onClick = { load(force = true) }) {
+                Icon(Icons.Outlined.Refresh, contentDescription = "Refresh")
+            }
+        }
+
+        if (loading) {
+            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator()
+            }
+        } else {
+            val filtered = remember(items, query) {
+                if (query.isBlank()) items
+                else items.filter {
+                    it.title.contains(query, ignoreCase = true) ||
+                        it.summary.contains(query, ignoreCase = true)
+                }
+            }
+            if (filtered.isEmpty()) {
+                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Text(emptyMessage, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            } else {
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    items(filtered, key = { it.id }) { item ->
+                        ElevatedCard(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { selectedItem = item },
+                            shape = RoundedCornerShape(16.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                val thumb by produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, item.imageUrl) {
+                                    val url = item.imageUrl ?: return@produceState
+                                    value = withContext(Dispatchers.IO) {
+                                        runCatching {
+                                            URL(url).openStream().use { BitmapFactory.decodeStream(it)?.asImageBitmap() }
+                                        }.getOrNull()
+                                    }
+                                }
+                                if (thumb != null) {
+                                    Image(
+                                        bitmap = thumb!!,
+                                        contentDescription = item.title,
+                                        modifier = Modifier
+                                            .size(56.dp)
+                                            .clip(RoundedCornerShape(12.dp)),
+                                        contentScale = ContentScale.Crop
+                                    )
+                                } else {
+                                    Box(
+                                        modifier = Modifier.size(56.dp),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(
+                                            Icons.Outlined.Extension,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(32.dp),
+                                            tint = MaterialTheme.colorScheme.primary
+                                        )
+                                    }
+                                }
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = item.title,
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.SemiBold,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    if (item.summary.isNotBlank()) {
+                                        Text(
+                                            text = item.summary,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                }
+                                Button(
+                                    onClick = { selectedItem = item },
+                                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)
+                                ) {
+                                    Icon(
+                                        Icons.Outlined.Download,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                    Spacer(Modifier.size(4.dp))
+                                    Text("Get")
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun StoreItemDetailDialog(
+    item: StoreCategoryItem,
+    onDismiss: () -> Unit,
+    onOpenLink: () -> Unit
+) {
+    var loadedHtml by remember(item.link) { mutableStateOf(item.contentHtml) }
+    var loadingDetail by remember(item.link) { mutableStateOf(item.contentHtml.isBlank()) }
+
+    LaunchedEffect(item.link) {
+        if (loadedHtml.isBlank()) {
+            loadingDetail = true
+            loadedHtml = MagiskModuleStore.fetchPostHtml(item.link)
+            loadingDetail = false
+        }
+    }
+
+    val bgColor = String.format("#%06X", 0xFFFFFF and MaterialTheme.colorScheme.surface.toArgb())
+    val textColor = String.format("#%06X", 0xFFFFFF and MaterialTheme.colorScheme.onSurface.toArgb())
+    val htmlDoc = remember(loadedHtml, bgColor, textColor) {
+        """
+        <html><head><meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <style>
+            body { background-color: $bgColor; color: $textColor; font-family: sans-serif; font-size: 14px; line-height: 1.5; margin: 0; padding: 4px; }
+            img { max-width: 100%; height: auto; border-radius: 10px; margin: 8px 0; }
+            a { color: #8AB4F8; }
+            pre, code { background: rgba(128,128,128,0.15); padding: 4px 6px; border-radius: 6px; overflow-x: auto; }
+        </style></head><body>$loadedHtml</body></html>
+        """.trimIndent()
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(item.title, maxLines = 2, overflow = TextOverflow.Ellipsis) },
+        text = {
+            Box(modifier = Modifier.fillMaxWidth().height(380.dp), contentAlignment = Alignment.Center) {
+                if (loadingDetail) {
+                    CircularProgressIndicator()
+                } else {
+                    AndroidView(
+                        factory = { ctx ->
+                            WebView(ctx).apply {
+                                settings.javaScriptEnabled = false
+                                setBackgroundColor(android.graphics.Color.TRANSPARENT)
+                            }
+                        },
+                        update = { webView ->
+                            webView.loadDataWithBaseURL(item.link, htmlDoc, "text/html", "UTF-8", null)
+                        },
+                        modifier = Modifier.fillMaxSize()
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            Button(onClick = onOpenLink) {
+                Icon(Icons.Outlined.OpenInBrowser, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.size(6.dp))
+                Text("Install / Download")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Close") }
+        }
+    )
+}
+
+@Composable
+fun ShizukuAuthorizedAppsView(modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    val pm = context.packageManager
+    val scope = rememberCoroutineScope()
+    var packages by remember { mutableStateOf<List<android.content.pm.PackageInfo>>(emptyList()) }
+    var loading by remember { mutableStateOf(true) }
+
+    LaunchedEffect(Unit) {
+        loading = true
+        packages = withContext(Dispatchers.IO) {
+            if (!ShizukuStateMachine.isRunning()) {
+                emptyList()
+            } else {
+                runCatching { AuthorizationManager.getPackages() }.getOrDefault(emptyList())
+            }
+        }
+        loading = false
+    }
+
+    if (loading) {
+        Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            CircularProgressIndicator()
+        }
+    } else if (packages.isEmpty()) {
+        Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Text(
+                "No Shizuku apps found (or Shizuku is not running).",
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    } else {
+        LazyColumn(
+            modifier = modifier.fillMaxSize(),
+            contentPadding = PaddingValues(vertical = 8.dp)
+        ) {
+            items(packages, key = { it.packageName }) { pi ->
+                val appInfo = pi.applicationInfo
+                val label = appInfo?.loadLabel(pm)?.toString() ?: pi.packageName
+                var granted by remember(pi.packageName) {
+                    mutableStateOf(
+                        appInfo != null && AuthorizationManager.granted(pi.packageName, appInfo.uid)
+                    )
+                }
+                ListItem(
+                    leadingContent = {
+                        if (appInfo != null) {
+                            AppIcon(pi = pi, size = 40.dp)
+                        }
+                    },
+                    headlineContent = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    supportingContent = { Text(pi.packageName, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    trailingContent = {
+                        Switch(
+                            checked = granted,
+                            onCheckedChange = { checked ->
+                                if (appInfo != null) {
+                                    scope.launch(Dispatchers.IO) {
+                                        if (checked) AuthorizationManager.grant(pi.packageName, appInfo.uid)
+                                        else AuthorizationManager.revoke(pi.packageName, appInfo.uid)
+                                    }
+                                    granted = checked
+                                }
+                            }
+                        )
+                    }
+                )
+            }
+        }
+    }
+}

@@ -366,6 +366,9 @@ fun ShizukuApp() {
                 val tvReturn = remember { TelevisionReturn() }
                 val current = detail
 
+                val screenWidthDp = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp
+                val useRail = LocalTelevision.current || screenWidthDp >= 600
+
                 if (current != null) {
                     SideEffect { tvDetailWasOpen = true }
                     BackHandler { detail = null }
@@ -506,7 +509,7 @@ fun ShizukuApp() {
                             Detail.QUICK_TILES -> moe.shizuku.manager.quicktiles.QuickTileSettingsScreen(bottomPadding = 0.dp, onBack = { detail = null })
                         }
                     }
-                } else if (LocalTelevision.current) {
+                } else if (useRail) {
                     TelevisionTabs(
                         selected = tvTab,
                         onSelect = { tvTab = it },
@@ -638,7 +641,7 @@ private fun MainTabs(
                 // and it is also what keeps a tab's contents across a visit - the android
                 // tab bar's own pages are cheap to hold, and only the rows on screen are
                 // ever built.
-                beyondViewportPageCount = tabs.size
+                beyondViewportPageCount = 1
             ) { page ->
                 // Each page is told whether it is the one on screen, because the pager
                 // composes the page being dragged in as well. The two that read every
@@ -724,8 +727,8 @@ private fun MainTabs(
                     // bar's padding puts it.
                     val selectedBounds = pill.bounds[pagerState.currentPage]
                     val pillSpec = spring<Float>(
-                        dampingRatio = Spring.DampingRatioLowBouncy,
-                        stiffness = Spring.StiffnessLow
+                        dampingRatio = Spring.DampingRatioNoBouncy,
+                        stiffness = Spring.StiffnessMediumLow
                     )
                     LaunchedEffect(selectedBounds) {
                         val bounds = selectedBounds ?: return@LaunchedEffect
@@ -748,6 +751,13 @@ private fun MainTabs(
                         contentPadding = PaddingValues(0.dp),
                         scrollBehavior = scrollBehavior
                     ) {
+                        val isCompactWidth = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 360
+                        val tabSpacing = if (isCompactWidth) 2.dp else 4.dp
+                        val tabContentPadding = if (isCompactWidth) {
+                            PaddingValues(horizontal = 6.dp, vertical = 6.dp)
+                        } else {
+                            PaddingValues(horizontal = 10.dp, vertical = 8.dp)
+                        }
                         Row(
                             modifier = Modifier
                                 .heightIn(min = FloatingToolbarDefaults.ContainerSize)
@@ -780,7 +790,7 @@ private fun MainTabs(
                                     }
                                     drawContent()
                                 },
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            horizontalArrangement = Arrangement.spacedBy(tabSpacing),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             tabs.forEachIndexed { index, tab ->
@@ -801,14 +811,13 @@ private fun MainTabs(
                                 )
                                 ToggleButton(
                                     checked = selected,
-                                    modifier = Modifier.onGloballyPositioned {
-                                        pill.bounds[index] = it.boundsInParent()
-                                    },
+                                    contentPadding = tabContentPadding,
+                                    modifier = Modifier
+                                        .widthIn(min = if (isCompactWidth) 36.dp else 40.dp)
+                                        .onGloballyPositioned {
+                                            pill.bounds[index] = it.boundsInParent()
+                                        },
                                 onCheckedChange = {
-                                    // Straight to the page, not through the ones between: the pager
-                                    // composes what it scrolls past, so going from Settings to Home
-                                    // started loading the Manage tab's six hundred apps on the way.
-                                    // Swiping still animates, because that is the gesture.
                                     if (!selected) {
                                         try {
                                             if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
@@ -817,7 +826,15 @@ private fun MainTabs(
                                                 view.performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY)
                                             }
                                         } catch (_: Exception) {}
-                                        scope.launch { pagerState.scrollToPage(index) }
+                                        scope.launch {
+                                            pagerState.animateScrollToPage(
+                                                page = index,
+                                                animationSpec = spring(
+                                                    dampingRatio = Spring.DampingRatioNoBouncy,
+                                                    stiffness = Spring.StiffnessMediumLow
+                                                )
+                                            )
+                                        }
                                     }
                                 },
                                     shapes = ToggleButtonShapes(
