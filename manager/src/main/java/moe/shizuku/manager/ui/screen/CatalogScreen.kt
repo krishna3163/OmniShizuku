@@ -330,28 +330,33 @@ fun CatalogScreen(
             .sorted()
     }
 
-    val shown = remember(all, query, sort, category, updatedWithin, onlyWithApk, favoritesOnly, favoriteIds) {
-        val now = System.currentTimeMillis()
+    val shown by androidx.compose.runtime.produceState(
+        initialValue = emptyList<CatalogRepo>(),
+        all, query, sort, category, updatedWithin, onlyWithApk, favoritesOnly, favoriteIds
+    ) {
+        value = withContext(Dispatchers.Default) {
+            val now = System.currentTimeMillis()
+            val hasQuery = query.isNotBlank()
+            all.filter { repo ->
+                if (category != null && repo.category != category) return@filter false
+                if (onlyWithApk && repo.release?.apkUrl.isNullOrBlank()) return@filter false
+                if (favoritesOnly && repo.fullName.lowercase(Locale.ROOT) !in favoriteIds) return@filter false
+                if (!withinDays(repo.updatedAt, updatedWithin.days, now)) return@filter false
+                if (!hasQuery) return@filter true
 
-        all.filter { repo ->
-            val searchText = listOf(
-                repo.fullName,
-                repo.description,
-                repo.language.orEmpty(),
-                repo.owner?.login.orEmpty(),
-                repo.category,
-                repo.topics.joinToString(" "),
-                repo.release?.tag.orEmpty(),
-                repo.release?.name.orEmpty()
-            ).joinToString(" ")
-            val isFavorite = repo.fullName.lowercase(Locale.ROOT) in favoriteIds
-
-            fuzzyCatalogMatch(searchText, query) &&
-                (category == null || repo.category == category) &&
-                withinDays(repo.updatedAt, updatedWithin.days, now) &&
-                (!onlyWithApk || !repo.release?.apkUrl.isNullOrBlank()) &&
-                (!favoritesOnly || isFavorite)
-        }.sortedWith(sort.order)
+                val searchText = buildString {
+                    append(repo.fullName).append(' ')
+                    append(repo.description).append(' ')
+                    append(repo.language.orEmpty()).append(' ')
+                    append(repo.owner?.login.orEmpty()).append(' ')
+                    append(repo.category).append(' ')
+                    append(repo.topics.joinToString(" ")).append(' ')
+                    append(repo.release?.tag.orEmpty()).append(' ')
+                    append(repo.release?.name.orEmpty())
+                }
+                fuzzyCatalogMatch(searchText, query)
+            }.sortedWith(sort.order)
+        }
     }
 
     fun refreshCatalog() {

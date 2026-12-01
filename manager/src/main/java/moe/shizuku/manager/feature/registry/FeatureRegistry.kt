@@ -1,4 +1,4 @@
-package moe.shizuku.manager.feature.registry
+﻿package moe.shizuku.manager.feature.registry
 
 import android.content.Context
 import android.os.Build
@@ -60,7 +60,6 @@ object FeatureRegistry {
         definition(Detail.ISLAND, FeatureCategory.UTILITIES, "Island providers", "notification island providers", experimental = true),
         definition(Detail.BATTERY_CENTER, FeatureCategory.SYSTEM_CONTROLS, "Battery center", "battery charging power"),
         definition(Detail.SMART_PIXELS, FeatureCategory.SYSTEM_CONTROLS, "Smart pixels", "oled pixel power saving", experimental = true),
-        definition(Detail.WATERMARK, FeatureCategory.SYSTEM_CONTROLS, "Watermark", "screen watermark", experimental = true),
         definition(Detail.POCKET_MODE, FeatureCategory.SYSTEM_CONTROLS, "Pocket mode", "proximity accidental touch", experimental = true),
         definition(Detail.SHUT_UP, FeatureCategory.SYSTEM_CONTROLS, "Notification controls", "silence notifications", experimental = true),
         definition(Detail.DEVICE_INFO, FeatureCategory.UTILITIES, "Device information", "hardware battery thermal system"),

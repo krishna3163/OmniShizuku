@@ -68,6 +68,8 @@ import moe.shizuku.manager.utils.ShizukuStateMachine
 @Composable
 fun StoreCategoryView(
     slugs: List<String>,
+    websiteUrl: String? = null,
+    disclaimerText: String? = null,
     emptyMessage: String = "No items found.",
     modifier: Modifier = Modifier
 ) {
@@ -77,11 +79,36 @@ fun StoreCategoryView(
     var loading by remember(slugs) { mutableStateOf(true) }
     var query by remember { mutableStateOf("") }
     var selectedItem by remember { mutableStateOf<StoreCategoryItem?>(null) }
+    var disclaimerDismissed by remember(disclaimerText) {
+        val prefs = context.getSharedPreferences("store_prefs", android.content.Context.MODE_PRIVATE)
+        mutableStateOf(disclaimerText == null || prefs.getBoolean("ax_disclaimer_seen", false))
+    }
+
+    if (!disclaimerDismissed && !disclaimerText.isNullOrBlank()) {
+        AlertDialog(
+            onDismissRequest = {
+                context.getSharedPreferences("store_prefs", android.content.Context.MODE_PRIVATE)
+                    .edit().putBoolean("ax_disclaimer_seen", true).apply()
+                disclaimerDismissed = true
+            },
+            title = { Text("Disclaimer") },
+            text = { Text(disclaimerText) },
+            confirmButton = {
+                Button(onClick = {
+                    context.getSharedPreferences("store_prefs", android.content.Context.MODE_PRIVATE)
+                        .edit().putBoolean("ax_disclaimer_seen", true).apply()
+                    disclaimerDismissed = true
+                }) {
+                    Text("I Understand")
+                }
+            }
+        )
+    }
 
     fun load(force: Boolean = false) {
         scope.launch {
             loading = true
-            val merged = slugs.flatMap { MagiskModuleStore.fetchCategory(it, forceRefresh = force) }
+            val merged = slugs.flatMap { MagiskModuleStore.fetchCategory(it, forceRefresh = force, context = context) }
                 .distinctBy { it.id }
             items = merged
             loading = false
@@ -118,9 +145,26 @@ fun StoreCategoryView(
                 modifier = Modifier.weight(1f),
                 shape = RoundedCornerShape(24.dp)
             )
+            if (websiteUrl != null) {
+                IconButton(onClick = {
+                    runCatching {
+                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(websiteUrl)))
+                    }
+                }) {
+                    Icon(Icons.Outlined.OpenInBrowser, contentDescription = "Open Website")
+                }
+            }
             IconButton(onClick = { load(force = true) }) {
                 Icon(Icons.Outlined.Refresh, contentDescription = "Refresh")
             }
+        }
+        if (!disclaimerText.isNullOrBlank()) {
+            Text(
+                text = disclaimerText,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp)
+            )
         }
 
         if (loading) {
@@ -163,7 +207,8 @@ fun StoreCategoryView(
                                     val url = item.imageUrl ?: return@produceState
                                     value = withContext(Dispatchers.IO) {
                                         runCatching {
-                                            URL(url).openStream().use { BitmapFactory.decodeStream(it)?.asImageBitmap() }
+                                            val opts = BitmapFactory.Options().apply { inSampleSize = 4 }
+                                            URL(url).openStream().use { BitmapFactory.decodeStream(it, null, opts)?.asImageBitmap() }
                                         }.getOrNull()
                                     }
                                 }

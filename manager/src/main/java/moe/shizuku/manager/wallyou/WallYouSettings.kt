@@ -270,6 +270,105 @@ fun WallYouSettingsScreen(onBack: () -> Unit) {
                             )
                         }
                     }
+                    var customHours by remember { mutableStateOf("") }
+                    var customMins by remember { mutableStateOf("") }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        OutlinedTextField(
+                            value = customHours,
+                            onValueChange = { customHours = it.filter { ch -> ch.isDigit() } },
+                            label = { Text("Hours") },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f)
+                        )
+                        OutlinedTextField(
+                            value = customMins,
+                            onValueChange = { customMins = it.filter { ch -> ch.isDigit() } },
+                            label = { Text("Minutes") },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Button(onClick = {
+                            val h = customHours.toLongOrNull() ?: 0L
+                            val m = customMins.toLongOrNull() ?: 0L
+                            val total = (h * 60L + m).coerceAtLeast(15L)
+                            intervalMinutes = total
+                            WallYouChangerPrefs.setIntervalMinutes(context, total)
+                            if (enabled) {
+                                WallYouAutoChanger.schedule(context, total)
+                            }
+                            Toast.makeText(context, "Interval set to ${total}m", Toast.LENGTH_SHORT).show()
+                        }) {
+                            Text("Apply")
+                        }
+                    }
+                }
+            }
+
+            // Favorites Export / Import & Cache Limit
+            var cacheLimitMb by remember { mutableStateOf(WallYouChangerPrefs.getCacheLimitMb(context)) }
+            val exportLauncher = rememberLauncherForActivityResult(
+                ActivityResultContracts.CreateDocument("application/json")
+            ) { uri ->
+                if (uri != null) {
+                    runCatching {
+                        context.contentResolver.openOutputStream(uri)?.use { os ->
+                            os.write(WallYouChangerPrefs.exportFavoritesJson(context).toByteArray())
+                        }
+                        Toast.makeText(context, "Favorites exported", Toast.LENGTH_SHORT).show()
+                    }
+                }
+            }
+            val importLauncher = rememberLauncherForActivityResult(
+                ActivityResultContracts.OpenDocument()
+            ) { uri ->
+                if (uri != null) {
+                    runCatching {
+                        val json = context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() } ?: "[]"
+                        val ok = WallYouChangerPrefs.importFavoritesJson(context, json)
+                        Toast.makeText(context, if (ok) "Favorites imported" else "Invalid file", Toast.LENGTH_SHORT).show()
+                    }
+                }
+            }
+            ElevatedCard(modifier = Modifier.fillMaxWidth()) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Text(
+                        "Favorites & Cache",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        OutlinedButton(
+                            onClick = { exportLauncher.launch("wallyou_favorites.json") },
+                            modifier = Modifier.weight(1f)
+                        ) { Text("Export Favorites") }
+                        OutlinedButton(
+                            onClick = { importLauncher.launch(arrayOf("application/json")) },
+                            modifier = Modifier.weight(1f)
+                        ) { Text("Import Favorites") }
+                    }
+                    Text("Image Cache Limit", style = MaterialTheme.typography.labelLarge)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf(100, 200, 500).forEach { mb ->
+                            FilterChip(
+                                selected = cacheLimitMb == mb,
+                                onClick = {
+                                    cacheLimitMb = mb
+                                    WallYouChangerPrefs.setCacheLimitMb(context, mb)
+                                },
+                                label = { Text("${mb} MB") }
+                            )
+                        }
+                    }
                 }
             }
 

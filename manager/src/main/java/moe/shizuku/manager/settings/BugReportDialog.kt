@@ -58,6 +58,19 @@ class BugReportDialog : DialogFragment() {
             .setPositiveButton("GitHub") { _, _ ->
                 CustomTabsHelper.launchUrlOrCopy(context, ISSUES_NEW)
             }
+            .setNegativeButton("Gmail") { _, _ ->
+                val intent = android.content.Intent(android.content.Intent.ACTION_SENDTO).apply {
+                    data = android.net.Uri.parse("mailto:")
+                    putExtra(android.content.Intent.EXTRA_SUBJECT, "OmniShizuku Bug Report")
+                    putExtra(
+                        android.content.Intent.EXTRA_TEXT,
+                        "Device: ${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}\n" +
+                            "Android: ${android.os.Build.VERSION.RELEASE} (SDK ${android.os.Build.VERSION.SDK_INT})\n\n" +
+                            "Describe the issue:\n"
+                    )
+                }
+                runCatching { startActivity(android.content.Intent.createChooser(intent, "Report via Email")) }
+            }
             .setNeutralButton(android.R.string.cancel) { dialog, _ ->
                 dialog.cancel()
             }
