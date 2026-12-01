@@ -259,7 +259,8 @@ fun LabsScreen(
             ),
             LabEntry(
                 R.string.tab_install, Icons.Outlined.Android, Detail.INSTALL,
-                LabCategory.UTILITIES, "install apk package"
+                LabCategory.UTILITIES,
+                "install apk package apks apkm xapk split bundle bulk zip shizuku"
             ),
             LabEntry(
                 R.string.tab_debloater, Icons.Outlined.Delete, Detail.DEBLOATER,

@@ -50,9 +50,12 @@ fun FreezerScreen(
     var query by remember { mutableStateOf("") }
     var selectedTag by remember { mutableStateOf("All") }
     var selectedAppForTags by remember { mutableStateOf<FreezableApp?>(null) }
+    var selectedAppForDetails by remember { mutableStateOf<FreezableApp?>(null) }
     var autoFreeze by remember { mutableStateOf(FreezerManager.isAutoFreezeEnabled(context)) }
+    var autoUnfreeze by remember { mutableStateOf(FreezerManager.isAutoUnfreezeEnabled(context)) }
     var confirmFreezeTag by remember { mutableStateOf<String?>(null) }
     var confirmUnfreezeTag by remember { mutableStateOf<String?>(null) }
+    var confirmEmergencyUnfreeze by remember { mutableStateOf(false) }
     var selectionMode by remember { mutableStateOf(false) }
     val selectedPackages = remember { mutableStateListOf<String>() }
     val listState = rememberLazyListState()
@@ -70,10 +73,11 @@ fun FreezerScreen(
     }
 
     val availableTags = remember(apps) {
-        listOf("All", "Frozen", "Active") + FreezerManager.getAllCustomTags(context)
+        (listOf("All", "Frozen", "Active", "User Apps", "System Apps", "Excluded", "Auto-Freeze") +
+            FreezerManager.getAllCustomTags(context)).distinct()
     }
 
-    val filteredApps = remember(apps, query, selectedTag) {
+    val filteredApps = remember(apps, query, selectedTag, autoFreeze) {
         apps.filter { app ->
             val matchQuery = query.isEmpty() ||
                     app.label.contains(query, ignoreCase = true) ||
@@ -83,6 +87,11 @@ fun FreezerScreen(
                 "All" -> true
                 "Frozen" -> app.isFrozen
                 "Active" -> !app.isFrozen
+                "User Apps" -> !app.isSystem
+                "System Apps" -> app.isSystem
+                "Excluded" -> app.isExcluded
+                "Auto-Freeze" -> autoFreeze && app.tags.isNotEmpty() &&
+                    app.canFreeze && !app.isExcluded
                 else -> selectedTag in app.tags
             }
 
@@ -128,6 +137,11 @@ fun FreezerScreen(
                             Icon(Icons.Outlined.Close, contentDescription = "Exit Selection")
                         }
                     } else {
+                        if (apps.any { it.isFrozenByUs }) {
+                            IconButton(onClick = { confirmEmergencyUnfreeze = true }) {
+                                Icon(Icons.Outlined.Restore, contentDescription = "Unfreeze all managed apps")
+                            }
+                        }
                         IconButton(onClick = { selectionMode = true }) {
                             Icon(Icons.Outlined.Checklist, contentDescription = "Batch Select")
                         }
@@ -157,7 +171,7 @@ fun FreezerScreen(
                 shape = RoundedCornerShape(12.dp)
             )
 
-            // Auto-freeze banner
+            // Screen-state automation
             Card(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -173,25 +187,48 @@ fun FreezerScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            "Auto-Freeze on Screen Off",
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 14.sp
-                        )
-                        Text(
-                            "Freezes tagged apps when screen locks to save RAM & battery",
-                            fontSize = 12.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    Switch(
-                        checked = autoFreeze,
-                        onCheckedChange = {
-                            autoFreeze = it
-                            FreezerManager.setAutoFreezeEnabled(context, it)
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text("Freeze tagged apps on screen off", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                                Text(
+                                    "User apps only; protected apps and exclusions are skipped.",
+                                    fontSize = 12.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            Switch(
+                                checked = autoFreeze,
+                                onCheckedChange = {
+                                    autoFreeze = it
+                                    FreezerManager.setAutoFreezeEnabled(context, it)
+                                }
+                            )
                         }
-                    )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text("Restore on screen on", fontWeight = FontWeight.Medium, fontSize = 14.sp)
+                                Text(
+                                    "Only restores apps this freezer suspended during screen-off.",
+                                    fontSize = 12.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            Switch(
+                                checked = autoUnfreeze,
+                                onCheckedChange = {
+                                    autoUnfreeze = it
+                                    FreezerManager.setAutoUnfreezeEnabled(context, it)
+                                }
+                            )
+                        }
+                    }
                 }
             }
 
@@ -212,7 +249,7 @@ fun FreezerScreen(
             }
 
             // Batch Action Buttons for Selected Tag
-            if (selectedTag !in listOf("All", "Frozen", "Active") && filteredApps.isNotEmpty()) {
+            if (selectedTag in FreezerManager.getAllCustomTags(context) && filteredApps.isNotEmpty()) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -271,7 +308,7 @@ fun FreezerScreen(
                                 scope.launch {
                                     var count = 0
                                     targets.forEach { pkg ->
-                                        if (FreezerManager.freezeApp(pkg)) count++
+                                        if (FreezerManager.freezeApp(context, pkg)) count++
                                     }
                                     Toast.makeText(context, "Froze $count/${targets.size} apps", Toast.LENGTH_SHORT).show()
                                     selectionMode = false
@@ -294,7 +331,7 @@ fun FreezerScreen(
                                 scope.launch {
                                     var count = 0
                                     targets.forEach { pkg ->
-                                        if (FreezerManager.unfreezeApp(pkg)) count++
+                                        if (FreezerManager.unfreezeApp(context, pkg)) count++
                                     }
                                     Toast.makeText(context, "Unfroze $count/${targets.size} apps", Toast.LENGTH_SHORT).show()
                                     selectionMode = false
@@ -345,6 +382,8 @@ fun FreezerScreen(
                                     if (selectionMode) {
                                         if (isSelected) selectedPackages.remove(app.packageName)
                                         else selectedPackages.add(app.packageName)
+                                    } else {
+                                        selectedAppForDetails = app
                                     }
                                 },
                                 onLongClick = {
@@ -356,9 +395,9 @@ fun FreezerScreen(
                                 onToggleFreeze = {
                                     scope.launch {
                                         val success = if (app.isFrozen) {
-                                            FreezerManager.unfreezeApp(app.packageName)
+                                            FreezerManager.unfreezeApp(context, app.packageName)
                                         } else {
-                                            FreezerManager.freezeApp(app.packageName)
+                                            FreezerManager.freezeApp(context, app.packageName)
                                         }
                                         if (success) {
                                             refresh()
@@ -404,6 +443,27 @@ fun FreezerScreen(
         )
     }
 
+    if (confirmEmergencyUnfreeze) {
+        AlertDialog(
+            onDismissRequest = { confirmEmergencyUnfreeze = false },
+            title = { Text("Restore managed apps?") },
+            text = { Text("Unfreeze only the ${FreezerManager.getOwnedFrozenApps(context).size} apps suspended by this freezer. Apps suspended by other controllers will not be changed.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    scope.launch {
+                        val count = FreezerManager.emergencyUnfreeze(context)
+                        Toast.makeText(context, "Restored $count apps", Toast.LENGTH_SHORT).show()
+                        confirmEmergencyUnfreeze = false
+                        refresh()
+                    }
+                }) { Text("Restore apps") }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmEmergencyUnfreeze = false }) { Text("Cancel") }
+            }
+        )
+    }
+
     selectedAppForTags?.let { app ->
         TagEditorDialog(
             app = app,
@@ -412,6 +472,68 @@ fun FreezerScreen(
                 FreezerManager.setAppTags(context, app.packageName, updatedTags)
                 selectedAppForTags = null
                 refresh()
+            }
+        )
+    }
+
+    selectedAppForDetails?.let { app ->
+        AlertDialog(
+            onDismissRequest = { selectedAppForDetails = null },
+            title = { Text(app.label) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(app.packageName, style = MaterialTheme.typography.bodySmall)
+                    Text(
+                        when {
+                            app.isFrozenByUs -> "Suspended by App Freezer"
+                            app.isFrozen -> "Suspended by another controller; this app will not override it"
+                            app.isSystem -> "System app - protected from freezing"
+                            app.isExcluded -> "Excluded from freezer rules"
+                            app.canFreeze -> "Active · available to freeze"
+                            else -> "Unavailable for safe freezing"
+                        },
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                    app.frozenAt?.let {
+                        val durationMinutes = ((System.currentTimeMillis() - it) / 60_000L).coerceAtLeast(0L)
+                        Text("Frozen for ${durationMinutes / 60}h ${durationMinutes % 60}m")
+                    }
+                    if (app.tags.isNotEmpty()) Text("Rules: ${app.tags.joinToString()}")
+                    if (!app.isSystem) {
+                        TextButton(onClick = {
+                            FreezerManager.setAppExcluded(context, app.packageName, !app.isExcluded)
+                            selectedAppForDetails = app.copy(isExcluded = !app.isExcluded)
+                            refresh()
+                        }) {
+                            Text(if (app.isExcluded) "Remove exclusion" else "Exclude from freeze rules")
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                if (app.isFrozenByUs || app.canFreeze) {
+                    TextButton(onClick = {
+                        scope.launch {
+                            val success = if (app.isFrozenByUs) {
+                                FreezerManager.unfreezeApp(context, app.packageName)
+                            } else {
+                                FreezerManager.freezeApp(context, app.packageName)
+                            }
+                            if (!success) {
+                                Toast.makeText(context, "Could not change suspension state", Toast.LENGTH_SHORT).show()
+                            }
+                            selectedAppForDetails = null
+                            refresh()
+                        }
+                    }) {
+                        Text(if (app.isFrozenByUs) "Unfreeze" else "Freeze")
+                    }
+                } else {
+                    TextButton(onClick = { selectedAppForDetails = null }) { Text("Done") }
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { selectedAppForDetails = null }) { Text("Close") }
             }
         )
     }
@@ -493,7 +615,7 @@ private fun FreezerAppCard(
                     if (app.isFrozen) {
                         Spacer(Modifier.width(6.dp))
                         Text(
-                            text = "FROZEN",
+                            text = if (app.isFrozenByUs) "SUSPENDED" else "OTHER CONTROLLER",
                             fontSize = 10.sp,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.error,
@@ -514,6 +636,14 @@ private fun FreezerAppCard(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
+
+                if (app.isSystem || app.isExcluded) {
+                    Text(
+                        text = if (app.isSystem) "System - protected" else "Excluded",
+                        fontSize = 11.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
 
                 if (app.tags.isNotEmpty()) {
                     Row(
@@ -549,6 +679,7 @@ private fun FreezerAppCard(
 
                 FilledIconButton(
                     onClick = onToggleFreeze,
+                    enabled = app.canFreeze || app.isFrozenByUs,
                     colors = IconButtonDefaults.filledIconButtonColors(
                         containerColor = if (app.isFrozen)
                             MaterialTheme.colorScheme.primary

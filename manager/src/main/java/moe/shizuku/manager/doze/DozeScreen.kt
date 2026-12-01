@@ -21,6 +21,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import moe.shizuku.manager.service.EnforceDozeServiceStarter
 
@@ -35,6 +36,10 @@ fun DozeScreen(
 
     var deepState by remember { mutableStateOf("Querying...") }
     var lightState by remember { mutableStateOf("Querying...") }
+    var deviceIdleMode by remember { mutableStateOf(false) }
+    var batteryLevel by remember { mutableStateOf(-1) }
+    var charging by remember { mutableStateOf(false) }
+    var analytics by remember { mutableStateOf(DozeAnalyticsSummary()) }
     var aggressiveDoze by remember { mutableStateOf(DozeManager.isAggressiveDozeEnabled(context)) }
     var motionKill by remember { mutableStateOf(DozeManager.isMotionKillEnabled(context)) }
     var dozeConstants by remember { mutableStateOf("Loading...") }
@@ -58,16 +63,34 @@ fun DozeScreen(
     var showWhitelistDialog by remember { mutableStateOf(false) }
     var showTunablesDialog by remember { mutableStateOf(false) }
 
-    fun refreshStates() {
-        scope.launch {
-            deepState = DozeManager.getDeepDozeState()
-            lightState = DozeManager.getLightDozeState()
+    suspend fun refreshStates(includeDozeConstants: Boolean = false) {
+        val diagnostics = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            Triple(
+                DozeManager.getDeepDozeState() to DozeManager.getLightDozeState(),
+                DozeManager.isDeviceIdleMode(context),
+                EnforceDozeManager.getBatteryLevel(context) to EnforceDozeManager.isCharging(context)
+            )
+        }
+        deepState = diagnostics.first.first
+        lightState = diagnostics.first.second
+        deviceIdleMode = diagnostics.second
+        batteryLevel = diagnostics.third.first.takeIf { it in 0..100 } ?: -1
+        charging = diagnostics.third.second
+        analytics = DozeAnalytics.summarize(
+            EnforceDozeManager.getDozeUsageData(context),
+            System.currentTimeMillis()
+        )
+        if (includeDozeConstants) {
             dozeConstants = DozeManager.getDozeSettingsRaw()
         }
     }
 
     LaunchedEffect(Unit) {
-        refreshStates()
+        refreshStates(includeDozeConstants = true)
+        while (true) {
+            delay(15_000L)
+            refreshStates()
+        }
     }
 
     Scaffold(
@@ -85,7 +108,7 @@ fun DozeScreen(
                     }
                 },
                 actions = {
-                    IconButton(onClick = { refreshStates() }) {
+                    IconButton(onClick = { scope.launch { refreshStates(includeDozeConstants = true) } }) {
                         Icon(Icons.Outlined.Refresh, contentDescription = "Refresh")
                     }
                 }
@@ -124,6 +147,13 @@ fun DozeScreen(
                     }
 
                     Spacer(modifier = Modifier.height(12.dp))
+                    Text(
+                        text = if (deviceIdleMode) "System deep idle: Active" else "System deep idle: Inactive",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = if (deviceIdleMode) Color(0xFF2E7D32) else MaterialTheme.colorScheme.onPrimaryContainer
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
 
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -148,6 +178,42 @@ fun DozeScreen(
                             )
                         }
                     }
+
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Text(
+                        text = buildString {
+                            append(if (charging) "Charging" else "On battery")
+                            if (batteryLevel >= 0) append(" · $batteryLevel%")
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
+                    )
+                }
+            }
+
+            Card(
+                shape = MaterialTheme.shapes.extraLarge,
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
+            ) {
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Text("Doze Analytics", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Text(
+                        "Recorded idle time: ${formatDozeDuration(analytics.totalDurationMs)}",
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                    Text(
+                        "Entries: ${analytics.idleEntryCount} · Exits: ${analytics.idleExitCount}",
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                    Text(
+                        analytics.batteryDrainPercent?.let { "Recorded battery change during idle: ${it}% drained" }
+                            ?: "Battery drain is unavailable for the recorded sessions.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
             }
 
@@ -162,7 +228,7 @@ fun DozeScreen(
                             executing = true
                             val res = DozeManager.forceDeepIdle()
                             executing = false
-                            Toast.makeText(context, "Deep Doze Forced: $res", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, "Deep Doze request: $res", Toast.LENGTH_SHORT).show()
                             refreshStates()
                         }
                     },
@@ -191,6 +257,24 @@ fun DozeScreen(
                     Spacer(modifier = Modifier.width(6.dp))
                     Text("Reset Doze")
                 }
+            }
+
+            OutlinedButton(
+                onClick = {
+                    scope.launch {
+                        executing = true
+                        val result = DozeManager.forceLightIdle()
+                        executing = false
+                        Toast.makeText(context, "Light Doze request: $result", Toast.LENGTH_SHORT).show()
+                        refreshStates()
+                    }
+                },
+                enabled = !executing,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Icon(Icons.Outlined.Bolt, contentDescription = null)
+                Spacer(modifier = Modifier.width(6.dp))
+                Text("Force Light Doze")
             }
 
             Text(
@@ -476,5 +560,17 @@ fun DozeScreen(
                 }
             }
         }
+    }
+}
+
+private fun formatDozeDuration(durationMs: Long): String {
+    val totalMinutes = durationMs.coerceAtLeast(0L) / 60_000L
+    val days = totalMinutes / (24 * 60)
+    val hours = (totalMinutes / 60) % 24
+    val minutes = totalMinutes % 60
+    return when {
+        days > 0 -> "${days}d ${hours}h"
+        hours > 0 -> "${hours}h ${minutes}m"
+        else -> "${minutes}m"
     }
 }

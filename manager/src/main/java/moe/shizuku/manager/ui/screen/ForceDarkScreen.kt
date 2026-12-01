@@ -69,6 +69,12 @@ import moe.shizuku.manager.ui.component.SegmentedCard
 import moe.shizuku.manager.ui.component.appLabel
 import moe.shizuku.manager.utils.ShizukuStateMachine
 
+private enum class ForceDarkFilter {
+    ALL,
+    FORCED,
+    NOT_FORCED
+}
+
 /**
  * One switch per app, over the force-dark rule.
  *
@@ -92,7 +98,6 @@ fun ForceDarkScreen(bottomPadding: Dp, onBack: () -> Unit) {
     var forced by remember { mutableStateOf<Set<String>>(emptySet()) }
     var loading by remember { mutableStateOf(true) }
     var query by remember { mutableStateOf("") }
-    var showOnlyForced by remember { mutableStateOf(false) }
     var version by remember { mutableIntStateOf(0) }
     var running by remember { mutableStateOf(ShizukuStateMachine.isRunning()) }
     var gateOn by remember { mutableStateOf(ForceDark.isEnabled()) }
@@ -100,6 +105,7 @@ fun ForceDarkScreen(bottomPadding: Dp, onBack: () -> Unit) {
     var justToggled by remember { mutableStateOf<String?>(null) }
     var confirmVisibleBatch by remember { mutableStateOf<Boolean?>(null) }
     var batchRunning by remember { mutableStateOf(false) }
+    var filter by remember { mutableStateOf(ForceDarkFilter.ALL) }
     val scope = rememberCoroutineScope()
 
     LaunchedEffect(version) {
@@ -154,8 +160,12 @@ fun ForceDarkScreen(bottomPadding: Dp, onBack: () -> Unit) {
         }
     }
 
-    val shown = remember(apps, forced, query, showOnlyForced) {
-        val byState = if (showOnlyForced) apps.filter { it.packageName in forced } else apps
+    val shown = remember(apps, forced, query, filter) {
+        val byState = when (filter) {
+            ForceDarkFilter.ALL -> apps
+            ForceDarkFilter.FORCED -> apps.filter { it.packageName in forced }
+            ForceDarkFilter.NOT_FORCED -> apps.filter { it.packageName !in forced }
+        }
         val trimmed = query.trim()
         val searched = if (trimmed.isBlank()) {
             byState
@@ -233,6 +243,32 @@ fun ForceDarkScreen(bottomPadding: Dp, onBack: () -> Unit) {
             }
         )
 
+        SegmentedCard(modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Text(
+                    text = stringResource(R.string.force_dark_overview_title),
+                    style = MaterialTheme.typography.titleMedium
+                )
+                Text(
+                    text = stringResource(R.string.force_dark_overview_summary, forced.size),
+                    style = MaterialTheme.typography.bodyMedium
+                )
+                Text(
+                    text = stringResource(R.string.force_dark_compatibility_note),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Text(
+                    text = stringResource(R.string.force_dark_advanced_limits),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+
         val allVisibleForced = shown.isNotEmpty() && shown.all { it.packageName in forced }
         TextButton(
             onClick = { confirmVisibleBatch = !allVisibleForced },
@@ -254,6 +290,12 @@ fun ForceDarkScreen(bottomPadding: Dp, onBack: () -> Unit) {
         SegmentedCard(modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
             ListItem(
                 headlineContent = { Text(stringResource(R.string.force_dark_system_theme)) },
+                supportingContent = {
+                    Text(
+                        text = stringResource(R.string.force_dark_system_theme_summary),
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                },
                 trailingContent = {
                     ExpressiveSwitch(
                         checked = systemTheme,
@@ -289,19 +331,27 @@ fun ForceDarkScreen(bottomPadding: Dp, onBack: () -> Unit) {
         ) {
             AppFilterChip(
                 modifier = Modifier.weight(1f),
-                label = stringResource(R.string.force_dark_filter_not),
-                count = apps.count { it.packageName !in forced },
-                selected = !showOnlyForced,
+                label = stringResource(R.string.force_dark_filter_all),
+                count = apps.size,
+                selected = filter == ForceDarkFilter.ALL,
                 enabled = gateOn,
-                onClick = { showOnlyForced = false }
+                onClick = { filter = ForceDarkFilter.ALL }
             )
             AppFilterChip(
                 modifier = Modifier.weight(1f),
                 label = stringResource(R.string.force_dark_filter_forced),
                 count = apps.count { it.packageName in forced },
-                selected = showOnlyForced,
+                selected = filter == ForceDarkFilter.FORCED,
                 enabled = gateOn,
-                onClick = { showOnlyForced = true }
+                onClick = { filter = ForceDarkFilter.FORCED }
+            )
+            AppFilterChip(
+                modifier = Modifier.weight(1f),
+                label = stringResource(R.string.force_dark_filter_not),
+                count = apps.count { it.packageName !in forced },
+                selected = filter == ForceDarkFilter.NOT_FORCED,
+                enabled = gateOn,
+                onClick = { filter = ForceDarkFilter.NOT_FORCED }
             )
         }
 
@@ -356,23 +406,31 @@ fun ForceDarkScreen(bottomPadding: Dp, onBack: () -> Unit) {
                             leadingContent = { AppIcon(pi) },
                             headlineContent = { Text(appLabel(pm, pi)) },
                             supportingContent = {
-                                AppRowLine(
-                                    // The line under the name answers the one question the switch
-                                    // raises the moment it moves: whether anything happened.
-                                    text = if (justToggled == pi.packageName) {
-                                        stringResource(R.string.force_dark_toggled)
-                                    } else {
-                                        pi.packageName
+                                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    AppRowLine(
+                                        text = if (justToggled == pi.packageName) {
+                                            stringResource(R.string.force_dark_toggled)
+                                        } else {
+                                            pi.packageName
+                                        }
+                                    ) {
+                                        AppStatusChips(pi, hidden = false)
+                                        ExpressiveSwitch(
+                                            checked = isForced,
+                                            enabled = running && gateOn && !batchRunning,
+                                            onCheckedChange = { checked -> toggle(pi.packageName, checked) }
+                                        )
                                     }
-                                ) {
-                                    AppStatusChips(pi, hidden = false)
-                                    ExpressiveSwitch(
-                                        checked = isForced,
-                                        // Dimmed and inert while the gate is off: the list is being
-                                        // kept, not applied, and a switch that changes nothing is
-                                        // one to stop offering.
-                                        enabled = running && gateOn && !batchRunning,
-                                        onCheckedChange = { checked -> toggle(pi.packageName, checked) }
+                                    Text(
+                                        text = stringResource(
+                                            when {
+                                                !gateOn -> R.string.force_dark_status_disabled
+                                                isForced -> R.string.force_dark_status_forced
+                                                else -> R.string.force_dark_status_unknown
+                                            }
+                                        ),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
                             },
@@ -400,8 +458,14 @@ fun ForceDarkScreen(bottomPadding: Dp, onBack: () -> Unit) {
                                 textAlign = TextAlign.Center
                             )
 
-                            showOnlyForced -> Text(
+                            filter == ForceDarkFilter.FORCED -> Text(
                                 text = stringResource(R.string.force_dark_empty),
+                                style = MaterialTheme.typography.bodyMedium,
+                                textAlign = TextAlign.Center
+                            )
+
+                            filter == ForceDarkFilter.NOT_FORCED -> Text(
+                                text = stringResource(R.string.force_dark_none_unforced),
                                 style = MaterialTheme.typography.bodyMedium,
                                 textAlign = TextAlign.Center
                             )

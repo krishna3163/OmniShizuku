@@ -22,6 +22,7 @@ import android.view.Menu
 import android.view.WindowManager
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.PredictiveBackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.DrawableRes
@@ -96,6 +97,7 @@ import com.hamondev.shevery.tasker.Command
 import com.hamondev.shevery.tasker.PluginContract
 import androidx.compose.runtime.livedata.observeAsState
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableFloatStateOf
 import moe.shizuku.manager.security.AuthManager
 import moe.shizuku.manager.security.SecuritySettings
 import androidx.compose.runtime.mutableStateOf
@@ -110,6 +112,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.blur
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import moe.shizuku.manager.ui.compose.scrollMotionBlur
@@ -128,6 +131,7 @@ import moe.shizuku.manager.ShizukuSettings
 import moe.shizuku.manager.settings.UsbDebuggingHideManager
 import moe.shizuku.manager.settings.UsbDebuggingHideService
 import moe.shizuku.manager.ui.theme.OmniTokens
+import kotlinx.coroutines.CancellationException
 import moe.shizuku.manager.settings.SettingsSection
 import moe.shizuku.manager.adb.AdbArm
 import moe.shizuku.manager.adb.AdbStarter
@@ -371,6 +375,7 @@ abstract class HomeActivity : AppActivity() {
                     PluginContract.TARGET_SECTION_AUTOMATION
             }
             var selectedTab by rememberSaveable { mutableIntStateOf(if (isTargetAutomation) 4 else 0) }
+            var tabBackProgress by remember { mutableFloatStateOf(0f) }
             var settingsTargetSection by remember {
                 mutableStateOf(if (isTargetAutomation) SettingsSection.AUTOMATION else null)
             }
@@ -538,7 +543,16 @@ abstract class HomeActivity : AppActivity() {
                 ) {
                     var showSplashAnimation by rememberSaveable { mutableStateOf(true) }
 
-                    Box(Modifier.fillMaxSize()) {
+                    Box(
+                        Modifier
+                            .fillMaxSize()
+                            .graphicsLayer {
+                                scaleX = 1f - tabBackProgress * 0.04f
+                                scaleY = 1f - tabBackProgress * 0.04f
+                                translationX = size.width * tabBackProgress * 0.08f
+                                alpha = 1f - tabBackProgress * 0.08f
+                            }
+                    ) {
                         if (!unlocked) {
                         LockedScreen(
                             onUnlock = {
@@ -568,8 +582,16 @@ abstract class HomeActivity : AppActivity() {
                             )
                         }
                     } else {
-                        BackHandler(enabled = selectedTab != 0) {
-                            selectedTab = 0
+                        PredictiveBackHandler(enabled = selectedTab != 0) { progress ->
+                            try {
+                                progress.collect { event ->
+                                    tabBackProgress = event.progress
+                                }
+                                tabBackProgress = 0f
+                                selectedTab = 0
+                            } catch (e: CancellationException) {
+                                tabBackProgress = 0f
+                            }
                         }
                         Box(Modifier.fillMaxSize()) {
                         Scaffold(

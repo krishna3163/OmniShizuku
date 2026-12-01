@@ -29,11 +29,8 @@ class DozeReceiver : BroadcastReceiver() {
                                 DozeManager.disableMotion()
                             }
                         }
-                        if (moe.shizuku.manager.freeze.FreezerManager.isAutoFreezeEnabled(context)) {
-                            val autoApps = moe.shizuku.manager.freeze.FreezerManager.loadApps(context)
-                                .filter { it.tags.isNotEmpty() && !it.isFrozen }
-                            moe.shizuku.manager.freeze.FreezerManager.freezeBatch(autoApps.map { it.packageName })
-                        }
+                        moe.shizuku.manager.freeze.FreezerManager
+                            .freezeTaggedAppsOnScreenOff(context)
                     }
                     Intent.ACTION_SCREEN_ON -> {
                         if (DozeManager.isAggressiveDozeEnabled(context)) {
@@ -42,6 +39,10 @@ class DozeReceiver : BroadcastReceiver() {
                             if (DozeManager.isMotionKillEnabled(context)) {
                                 DozeManager.enableMotion()
                             }
+                        }
+                        if (moe.shizuku.manager.freeze.FreezerManager.isAutoUnfreezeEnabled(context)) {
+                            moe.shizuku.manager.freeze.FreezerManager
+                                .unfreezeAppsFrozenOnScreenOff(context)
                         }
                     }
                 }
