@@ -15,6 +15,7 @@ import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import android.os.PowerManager
 import android.provider.Settings
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
@@ -137,12 +138,32 @@ class AccessibilityDaemonService : Service() {
         }
     }
 
+    /**
+     * The heartbeat converges instead of ticking at one flat rate.
+     *
+     * A 60-second tick costs a binder call each minute for as long as the daemon lives, and the
+     * moment it is least useful is the moment it fires most: with the screen off nothing is
+     * going to notice a killed service until the user unlocks anyway, and a device in battery
+     * saver does not want a wakeup every minute from a keep-alive. So the interval follows the
+     * power state, and the screen-on broadcast above brings it back to the fast rate as soon as
+     * somebody is looking at the phone again.
+     */
     private fun startHeartbeat() {
         heartbeatJob = serviceScope.launch {
             while (true) {
-                delay(HEARTBEAT_INTERVAL_MS)
+                delay(currentHeartbeatIntervalMs())
                 scheduleCheck(delayMs = 0L)
             }
+        }
+    }
+
+    private fun currentHeartbeatIntervalMs(): Long {
+        val power = getSystemService(Context.POWER_SERVICE) as? PowerManager
+            ?: return HEARTBEAT_INTERVAL_MS
+        return when {
+            power.isPowerSaveMode -> HEARTBEAT_BATTERY_SAVER_MS
+            !power.isInteractive -> HEARTBEAT_SCREEN_OFF_MS
+            else -> HEARTBEAT_INTERVAL_MS
         }
     }
 
@@ -215,7 +236,15 @@ class AccessibilityDaemonService : Service() {
     companion object {
         private const val CHANNEL_ID = "accessibility_keep_alive"
         private const val NOTIFICATION_ID = 1006
+        /** Screen on: a minute, so a kill is undone while the user is still holding the phone. */
         private const val HEARTBEAT_INTERVAL_MS = 60_000L
+
+        /** Screen off: nothing is watching, so five minutes is enough to stay ahead of a kill. */
+        private const val HEARTBEAT_SCREEN_OFF_MS = 5 * 60_000L
+
+        /** Battery saver: ten minutes, so the keep-alive is not why the battery drains. */
+        private const val HEARTBEAT_BATTERY_SAVER_MS = 10 * 60_000L
+
         private const val MIN_CHECK_INTERVAL_MS = 2_000L
         private var channelCreated = false
 

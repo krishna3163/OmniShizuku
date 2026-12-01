@@ -1382,6 +1382,9 @@ Wi-Fi is required for the first restart because OmniShizuku must connect to the 
     <string name="log_filter_all">All</string>
     <string name="log_filter_problems">Error</string>
     <string name="log_refresh">Pull the newest from logcat</string>
+    <string name="log_live_start">Refresh every second</string>
+    <string name="log_live_stop">Stop refreshing every second</string>
+    <string name="log_line_copied">Line copied</string>
     <string name="log_save">Save</string>
     <string name="log_clear">Clear</string>
     <string name="log_cleared">Log cleared</string>
