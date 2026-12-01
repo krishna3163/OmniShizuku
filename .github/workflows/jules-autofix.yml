@@ -24,7 +24,7 @@ jobs:
 
           PAYLOAD=$(cat <<EOF
           {
-            "prompt": "Inspect every file and folder in krishna3163/OmniShizuku (branch: ${TARGET_BRANCH}). Find and fix all Kotlin/Java compile errors, UI/Compose layout bugs, missing imports, unused/conflicting code, and Gradle/CI build issues. Verify that :manager:compileDebugKotlin and :manager:assembleRelease pass cleanly, and open a PR with all fixes.",
+            "prompt": "Inspect every file and folder in krishna3163/OmniShizuku (branch: ${TARGET_BRANCH}). Find and fix all Kotlin/Java compile errors, UI/Compose layout bugs, missing imports, unused/conflicting code, and Gradle/CI build issues. Also write unit tests for new/modified features, run :manager:testDebugUnitTest, fix any failing tests, verify :manager:compileDebugKotlin and :manager:assembleRelease pass cleanly, and open a PR with all fixes.",
             "sourceContext": {
               "source": "sources/github/krishna3163/OmniShizuku",
               "githubRepoContext": {
