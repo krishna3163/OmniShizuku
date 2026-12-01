@@ -67,41 +67,13 @@ fun AudioMasterScreen(
         refresh()
     }
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Column { Text("Audio Stream Master"); Text("Control supported audio streams and volumes.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1) } },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back")
-                    }
-                },
-                actions = {
-                    IconButton(onClick = { refresh() }) {
-                        Icon(Icons.Outlined.Refresh, contentDescription = "Refresh")
-                    }
-                }
-            )
-        }
-    ) { innerPadding ->
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding),
-            contentPadding = PaddingValues(start = 16.dp, top = 8.dp, end = 16.dp, bottom = bottomPadding + 16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
-        ) {
-            // Stream Volumes Card
-            item {
-                Text(
-                    "AUDIO OVERVIEW",
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = OmniTokens.brandPrimary()
-                )
-            }
+    var showInfoDialog by remember { mutableStateOf(false) }
 
-            item {
+    if (showInfoDialog) {
+        AlertDialog(
+            onDismissRequest = { showInfoDialog = false },
+            title = { Text("Audio Overview") },
+            text = {
                 AudioDiagnosticsCard(
                     diagnostics = diagnostics,
                     outputCount = devices.size,
@@ -117,8 +89,40 @@ fun AudioMasterScreen(
                         ).show()
                     }
                 )
+            },
+            confirmButton = {
+                TextButton(onClick = { showInfoDialog = false }) { Text("OK") }
             }
+        )
+    }
 
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Column { Text("Audio Stream Master"); Text("Control supported audio streams and volumes.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1) } },
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back")
+                    }
+                },
+                actions = {
+                    IconButton(onClick = { showInfoDialog = true }) {
+                        Icon(Icons.Outlined.Info, contentDescription = "Info")
+                    }
+                    IconButton(onClick = { refresh() }) {
+                        Icon(Icons.Outlined.Refresh, contentDescription = "Refresh")
+                    }
+                }
+            )
+        }
+    ) { innerPadding ->
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding),
+            contentPadding = PaddingValues(start = 16.dp, top = 8.dp, end = 16.dp, bottom = bottomPadding + 16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
             item {
                 Text(
                     "SOUND PROFILES",
