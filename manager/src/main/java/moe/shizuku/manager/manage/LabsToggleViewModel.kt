@@ -55,7 +55,7 @@ class LabsToggleViewModel : ViewModel() {
             val blocked = withContext(Dispatchers.IO) {
                 when {
                     feature.signal != null -> Hiding.appsFor(feature.signal)
-                    feature == AppToggleFeature.AUTOSTART -> PackageTools.readOpDeniedInstalled("RUN_IN_BACKGROUND")
+                    feature == AppToggleFeature.AUTOSTART -> PackageTools.readOpDeniedInstalled(feature.op)
                     else -> PackageTools.readFirewallBlocked(context)
                 }
             }
@@ -90,7 +90,8 @@ class LabsToggleViewModel : ViewModel() {
             val newBlockedState = !currentlyBlocked
             val success = when {
                 feature.signal != null -> Hiding.setOnList(feature.signal, pkg, newBlockedState)
-                feature == AppToggleFeature.AUTOSTART -> PackageTools.setOpBlocked(context, pkg, "RUN_IN_BACKGROUND", newBlockedState)
+                feature == AppToggleFeature.AUTOSTART ->
+                    PackageTools.setOpBlocked(context, pkg, feature.op, newBlockedState)
                 else -> PackageTools.setNetworkBlocked(context, pkg, newBlockedState)
             }
             if (success) {

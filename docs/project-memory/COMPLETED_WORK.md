@@ -1,5 +1,13 @@
 # Completed Work - OmniShizuku
 
+## Release Signing Configuration (2026-12-01)
+
+- Updated the existing APK build and manual release workflows to decode `RELEASE_KEYSTORE_BASE64` into runner-temporary storage and pass the alias/password secrets only to release Gradle tasks.
+- Release builds require signing inputs and verify APK/AAB signatures; debug and pull-request builds remain separate from release credentials. Temporary keystore files are removed after the build.
+- Updated the shared Gradle signing configuration and manager/stub variants so release tasks cannot silently fall back to debug signing; local `signing.properties` support remains.
+- No Jules automation target exists in this checkout, so `JULES_API_KEY` is intentionally not wired to a fabricated workflow or script.
+- Validation status: workflow/configuration and debug-build checks are pending. Repository secrets are not available to the local checkout, so a signed release has not been produced or verified.
+
 ## Installer Stage 1: ZIP Bulk Install & One Labs Entry (2026-12-01)
 
 - `AppInstall` now unpacks `.zip` bundles, groups the APKs inside into packages (a `base.apk` with its `split_*` / `config.*` neighbours is one package, every other APK is its own), and installs them one after another, so a single refused file no longer stops the rest of a batch.

@@ -126,6 +126,8 @@ enum class AppFilter {
     REVOKED
 }
 
+private enum class AppsKindFilter { ALL, USER, SYSTEM, DISABLED, HIDDEN }
+
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 fun AppsScreen(
@@ -146,8 +148,8 @@ fun AppsScreen(
     var version by remember { mutableIntStateOf(0) }
     var sortMenu by remember { mutableStateOf(false) }
     var filter by remember { mutableStateOf(AppFilter.ALL) }
-    // The kind of app, from the same set of filters the app-ops and Labs lists use.
-    var kind by remember { mutableStateOf(ManageFilter.ALL) }
+    // Keep this list's package categories separate from Manage's diagnostic filters.
+    var kind by remember { mutableStateOf(AppsKindFilter.ALL) }
     var pendingBatch by remember { mutableStateOf<Boolean?>(null) }
     // Set to the state every listed app should end up in, once the user confirms.
     var pendingToggleAll by remember { mutableStateOf<Boolean?>(null) }
@@ -253,11 +255,11 @@ fun AppsScreen(
     ) {
         val q = query.trim()
         val byKind = when (kind) {
-            ManageFilter.ALL -> all
-            ManageFilter.USER -> all.filter { it.packageName in userPackages }
-            ManageFilter.SYSTEM -> all.filter { it.packageName in systemPackages }
-            ManageFilter.DISABLED -> all.filter { it.packageName in disabledPackages }
-            ManageFilter.HIDDEN -> all.filter { it.packageName in launcherless }
+            AppsKindFilter.ALL -> all
+            AppsKindFilter.USER -> all.filter { it.packageName in userPackages }
+            AppsKindFilter.SYSTEM -> all.filter { it.packageName in systemPackages }
+            AppsKindFilter.DISABLED -> all.filter { it.packageName in disabledPackages }
+            AppsKindFilter.HIDDEN -> all.filter { it.packageName in launcherless }
         }
         val byFilter = when (filter) {
             AppFilter.ALL -> byKind
@@ -443,22 +445,22 @@ fun AppsScreen(
                 .padding(horizontal = 16.dp, vertical = 4.dp),
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            ManageFilter.entries.forEach { option ->
+            AppsKindFilter.entries.forEach { option ->
                 val count = when (option) {
-                    ManageFilter.ALL -> all.size
-                    ManageFilter.USER -> userPackages.size
-                    ManageFilter.SYSTEM -> systemPackages.size
-                    ManageFilter.DISABLED -> disabledPackages.size
-                    ManageFilter.HIDDEN -> launcherless.size
+                    AppsKindFilter.ALL -> all.size
+                    AppsKindFilter.USER -> userPackages.size
+                    AppsKindFilter.SYSTEM -> systemPackages.size
+                    AppsKindFilter.DISABLED -> disabledPackages.size
+                    AppsKindFilter.HIDDEN -> launcherless.size
                 }
                 AppFilterChip(
                     label = stringResource(
                         when (option) {
-                            ManageFilter.ALL -> R.string.manage_filter_all
-                            ManageFilter.USER -> R.string.manage_filter_user
-                            ManageFilter.SYSTEM -> R.string.manage_filter_system
-                            ManageFilter.DISABLED -> R.string.manage_filter_disabled
-                            ManageFilter.HIDDEN -> R.string.manage_filter_hidden
+                            AppsKindFilter.ALL -> R.string.manage_filter_all
+                            AppsKindFilter.USER -> R.string.manage_filter_user
+                            AppsKindFilter.SYSTEM -> R.string.manage_filter_system
+                            AppsKindFilter.DISABLED -> R.string.manage_filter_disabled
+                            AppsKindFilter.HIDDEN -> R.string.manage_filter_hidden
                         }
                     ),
                     count = count,
@@ -646,7 +648,7 @@ fun AppsScreen(
 
                     // A filter can legitimately hold nothing (Hidden often does), which is
                     // not the same as there being no apps at all.
-                    filter != AppFilter.ALL || kind != ManageFilter.ALL -> Text(
+                    filter != AppFilter.ALL || kind != AppsKindFilter.ALL -> Text(
                         text = stringResource(R.string.apps_filter_empty),
                         style = OmniTokens.bodyMedium(),
                         textAlign = TextAlign.Center
