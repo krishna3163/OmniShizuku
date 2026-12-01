@@ -2,13 +2,16 @@ package moe.shizuku.manager.debloater
 
 import android.content.Context
 import android.content.pm.ApplicationInfo
+import android.content.pm.PackageInfo
 import android.content.pm.PackageManager
 import android.os.Build
 import android.util.Log
+import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import moe.shizuku.manager.utils.runShellCommand
 import moe.shizuku.manager.utils.PackageNameValidator
+import moe.shizuku.manager.utils.UserHandleCompat
 
 object DebloaterManager {
     private const val TAG = "DebloaterManager"
@@ -17,23 +20,23 @@ object DebloaterManager {
         val pm = context.packageManager
         val uadDb = UadRepository.getDatabase(context)
 
-        // Read uninstalled system packages via shell if available
-        val uninstalledSystemPkgs = getUninstalledUser0Packages()
+        val uninstalledPackages = getUninstalledForCurrentUser()
 
         val flags = PackageManager.GET_META_DATA or
                 PackageManager.MATCH_UNINSTALLED_PACKAGES or
                 PackageManager.MATCH_DISABLED_COMPONENTS
 
         val installedList = try {
-            pm.getInstalledApplications(flags)
+            pm.getInstalledPackages(flags)
         } catch (e: Exception) {
-            pm.getInstalledApplications(0)
+            pm.getInstalledPackages(0)
         }
 
         val result = mutableListOf<DebloatApp>()
         val seenPackages = HashSet<String>()
 
-        for (appInfo in installedList) {
+        for (packageInfo in installedList) {
+            val appInfo = packageInfo.applicationInfo ?: continue
             val pkg = appInfo.packageName
             seenPackages.add(pkg)
 
@@ -41,8 +44,9 @@ object DebloaterManager {
                     (appInfo.flags and ApplicationInfo.FLAG_UPDATED_SYSTEM_APP) != 0
 
             val state = when {
-                uninstalledSystemPkgs.contains(pkg) -> AppState.UNINSTALLED
-                !appInfo.enabled -> AppState.DISABLED
+                uninstalledPackages.contains(pkg) -> AppState.UNINSTALLED
+                !appInfo.enabled ||
+                    (appInfo.flags and ApplicationInfo.FLAG_SUSPENDED) != 0 -> AppState.DISABLED
                 else -> AppState.ACTIVE
             }
 
@@ -59,6 +63,21 @@ object DebloaterManager {
             }
 
             val uadEntry = uadDb[pkg]
+            val sourceFiles = buildList {
+                appInfo.sourceDir?.let(::add)
+                appInfo.splitSourceDirs?.forEach(::add)
+            }
+            val apkSizeBytes = sourceFiles.sumOf { path ->
+                runCatching { File(path).length() }.getOrDefault(0L)
+            }
+            val installerPackage = runCatching {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                    pm.getInstallSourceInfo(pkg).installingPackageName
+                } else {
+                    @Suppress("DEPRECATION")
+                    pm.getInstallerPackageName(pkg)
+                }
+            }.getOrNull()
 
             result.add(
                 DebloatApp(
@@ -67,13 +86,17 @@ object DebloaterManager {
                     isSystem = isSystem,
                     state = state,
                     uadEntry = uadEntry,
-                    icon = icon
+                    icon = icon,
+                    versionName = packageInfo.versionName,
+                    installerPackage = installerPackage,
+                    apkSizeBytes = apkSizeBytes,
+                    firstInstallTime = packageInfo.firstInstallTime
                 )
             )
         }
 
-        // Add any uninstalled system packages that were not in getInstalledApplications
-        for (pkg in uninstalledSystemPkgs) {
+        // Add packages removed for this user that the package manager did not return.
+        for (pkg in uninstalledPackages) {
             if (!seenPackages.contains(pkg)) {
                 val uadEntry = uadDb[pkg]
                 result.add(
@@ -103,8 +126,9 @@ object DebloaterManager {
         )
     }
 
-    private fun getUninstalledUser0Packages(): Set<String> {
-        val output = runShellCommand("pm list packages -u") ?: return emptySet()
+    private fun getUninstalledForCurrentUser(): Set<String> {
+        val userId = UserHandleCompat.myUserId()
+        val output = runShellCommand("pm list packages --user $userId -u") ?: return emptySet()
         val allPkgs = output.lines()
             .mapNotNull { line ->
                 val trimmed = line.trim()
@@ -112,7 +136,7 @@ object DebloaterManager {
             }
             .toSet()
 
-        val activeOutput = runShellCommand("pm list packages") ?: return emptySet()
+        val activeOutput = runShellCommand("pm list packages --user $userId") ?: return emptySet()
         val activePkgs = activeOutput.lines()
             .mapNotNull { line ->
                 val trimmed = line.trim()
@@ -123,83 +147,47 @@ object DebloaterManager {
         return allPkgs - activePkgs
     }
 
-    suspend fun uninstallUser0(packageName: String): Result<String> = withContext(Dispatchers.IO) {
+    suspend fun uninstallForCurrentUser(packageName: String): Result<String> = withContext(Dispatchers.IO) {
         runCatching {
             require(PackageNameValidator.isValid(packageName)) { "Invalid package name" }
-            // Try standard uninstall for user 0 with -k (keep data)
-            val cmd1 = "pm uninstall -k --user 0 $packageName"
-            val out1 = runShellCommand(cmd1)
-            if (out1 != null && out1.contains("Success", ignoreCase = true)) {
-                return@runCatching out1
-            }
-
-            // On Android 14+ / non-root shell, pm uninstall --user 0 on system apps may fail with
-            // "only root can delete system app for a particular user" or "DELETE_FAILED_INTERNAL_ERROR"
-            // For regular apps or updated system apps, pm uninstall without --user removes the update or app
-            val cmd2 = "pm uninstall $packageName"
-            val out2 = runShellCommand(cmd2)
-            if (out2 != null && out2.contains("Success", ignoreCase = true)) {
-                return@runCatching out2
-            }
-
-            // If system app cannot be uninstalled by non-root shell, fallback to disable-user --user 0
-            val cmd3 = "pm disable-user --user 0 $packageName"
-            val out3 = runShellCommand(cmd3)
-            if (out3 != null && (out3.contains("new state", ignoreCase = true) || out3.contains("disabled", ignoreCase = true))) {
-                return@runCatching "Disabled (System uninstall restricted on this Android version)"
-            }
-
-            // If disable-user also fails, try pm suspend
-            val cmd4 = "pm suspend $packageName"
-            val out4 = runShellCommand(cmd4)
-            if (out4 != null && out4.contains("suspended", ignoreCase = true)) {
-                return@runCatching "Suspended (System package protected)"
-            }
-
-            throw IllegalStateException(out1 ?: out2 ?: out3 ?: "Command failed without output")
+            val userId = UserHandleCompat.myUserId()
+            val output = runShellCommand("pm uninstall -k --user $userId $packageName")
+                ?: throw IllegalStateException("Uninstall command returned no output")
+            if (output.contains("Success", ignoreCase = true)) return@runCatching output
+            throw IllegalStateException(output)
         }
     }
 
-    suspend fun restoreUser0(packageName: String): Result<String> = withContext(Dispatchers.IO) {
+    suspend fun restoreForCurrentUser(packageName: String): Result<String> = withContext(Dispatchers.IO) {
         runCatching {
             require(PackageNameValidator.isValid(packageName)) { "Invalid package name" }
-            val cmd = "pm install-existing --user 0 $packageName"
-            val output = runShellCommand(cmd)
-            if (output != null && (output.contains("installed", ignoreCase = true) || output.contains("Package", ignoreCase = true))) {
-                return@runCatching output
+            val userId = UserHandleCompat.myUserId()
+            val output = runShellCommand("pm install-existing --user $userId $packageName")
+                ?: throw IllegalStateException("Restore command returned no output")
+            if (output.contains("Error", ignoreCase = true) ||
+                output.contains("Exception", ignoreCase = true) ||
+                (!output.contains("installed", ignoreCase = true) &&
+                    !output.contains("Success", ignoreCase = true))
+            ) {
+                throw IllegalStateException(output)
             }
 
-            // Also ensure it is enabled and unsuspended
-            runShellCommand("pm enable --user 0 $packageName")
-            runShellCommand("pm unsuspend $packageName")
-
-            if (output != null && output.contains("Success", ignoreCase = true)) {
-                output
-            } else if (output != null && !output.contains("Error", ignoreCase = true) && !output.contains("Exception", ignoreCase = true)) {
-                output
-            } else {
-                throw IllegalStateException(output ?: "Failed to restore package")
-            }
+            runShellCommand("pm enable --user $userId $packageName")
+            runShellCommand("pm unsuspend --user $userId $packageName")
+            output
         }
     }
 
     suspend fun disablePackage(packageName: String): Result<String> = withContext(Dispatchers.IO) {
         runCatching {
             require(PackageNameValidator.isValid(packageName)) { "Invalid package name" }
-            val cmd = "pm disable-user --user 0 $packageName"
+            val userId = UserHandleCompat.myUserId()
+            val cmd = "pm disable-user --user $userId $packageName"
             val output = runShellCommand(cmd)
             if (output != null && (output.contains("new state", ignoreCase = true) || output.contains("disabled", ignoreCase = true))) {
                 return@runCatching output
             }
-
-            // Fallback for non-disable packages: pm suspend
-            val suspendCmd = "pm suspend $packageName"
-            val suspendOut = runShellCommand(suspendCmd)
-            if (suspendOut != null && suspendOut.contains("suspended", ignoreCase = true)) {
-                return@runCatching "Suspended (Package cannot be fully disabled)"
-            }
-
-            throw IllegalStateException(output ?: suspendOut ?: "Failed to disable package")
+            throw IllegalStateException(output ?: "Disable command returned no output")
         }
     }
 
@@ -207,34 +195,43 @@ object DebloaterManager {
         runCatching {
             require(PackageNameValidator.isValid(packageName)) { "Invalid package name" }
             // Try unsuspend first if it was suspended
-            runShellCommand("pm unsuspend $packageName")
+            val userId = UserHandleCompat.myUserId()
+            runShellCommand("pm unsuspend --user $userId $packageName")
 
-            val cmd = "pm enable --user 0 $packageName"
+            val cmd = "pm enable --user $userId $packageName"
             val output = runShellCommand(cmd)
             if (output != null && (output.contains("new state", ignoreCase = true) || output.contains("enabled", ignoreCase = true))) {
                 return@runCatching output
             }
 
-            val cmdFallback = "pm enable $packageName"
-            val outputFallback = runShellCommand(cmdFallback)
-            if (outputFallback != null && (outputFallback.contains("new state", ignoreCase = true) || outputFallback.contains("enabled", ignoreCase = true))) {
-                return@runCatching outputFallback
-            }
-
-            throw IllegalStateException(output ?: outputFallback ?: "Failed to enable package")
+            throw IllegalStateException(output ?: "Enable command returned no output")
         }
     }
 
     suspend fun clearData(packageName: String): Result<String> = withContext(Dispatchers.IO) {
         runCatching {
             require(PackageNameValidator.isValid(packageName)) { "Invalid package name" }
-            val cmd = "pm clear --user 0 $packageName"
+            val cmd = "pm clear --user ${UserHandleCompat.myUserId()} $packageName"
             val output = runShellCommand(cmd) ?: throw IllegalStateException("Failed to run shell command")
             if (output.contains("Success", ignoreCase = true)) {
                 output
             } else {
                 throw IllegalStateException(output)
             }
+        }
+    }
+
+    suspend fun forceStopForCurrentUser(packageName: String): Result<String> = withContext(Dispatchers.IO) {
+        runCatching {
+            require(PackageNameValidator.isValid(packageName)) { "Invalid package name" }
+            val userId = UserHandleCompat.myUserId()
+            val output = runShellCommand(
+                "am force-stop --user $userId $packageName && echo UAD_FORCE_STOP_OK"
+            ) ?: throw IllegalStateException("Force-stop command returned no output")
+            if (!output.contains("UAD_FORCE_STOP_OK")) {
+                throw IllegalStateException(output)
+            }
+            output
         }
     }
 }

@@ -1,13 +1,19 @@
 package moe.shizuku.manager.ui.screen
 
+import android.content.Context
+import android.net.ConnectivityManager
+import android.os.Build
+import android.provider.Settings
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -18,6 +24,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
@@ -50,6 +57,7 @@ import moe.shizuku.manager.ui.component.FeaturePlateIcon
 import moe.shizuku.manager.ui.component.ScrollToTopButton
 import moe.shizuku.manager.ui.component.SegmentedCard
 import moe.shizuku.manager.ui.theme.OmniTokens
+import moe.shizuku.manager.utils.EnvironmentUtils
 
 /**
  * One mode, and the three things worth knowing about it from here.
@@ -69,6 +77,168 @@ private data class ModeRow(
      */
     val carriesSession: Boolean
 )
+
+private enum class ReportedState(val labelRes: Int) {
+    ENABLED(R.string.hiding_scan_enabled),
+    DISABLED(R.string.hiding_scan_disabled),
+    LIMITED(R.string.hiding_scan_limited),
+    UNKNOWN(R.string.hiding_scan_unknown)
+}
+
+private data class EnvironmentReading(
+    val labelRes: Int,
+    val state: ReportedState,
+    val sourceRes: Int
+)
+
+private data class CompatibilityRow(
+    val labelRes: Int,
+    val androidApiRes: Int,
+    val shizukuRes: Int,
+    val adbRes: Int,
+    val rootRes: Int
+)
+
+private data class HidingOverviewSnapshot(
+    val restartOnOpen: Boolean,
+    val modes: List<ModeRow>,
+    val environment: List<EnvironmentReading>,
+    val appsWithRules: Int
+)
+
+private val compatibilityRows = listOf(
+    CompatibilityRow(
+        R.string.hiding_matrix_settings,
+        R.string.hiding_matrix_read_only,
+        R.string.hiding_matrix_not_used,
+        R.string.hiding_matrix_not_used,
+        R.string.hiding_matrix_not_used
+    ),
+    CompatibilityRow(
+        R.string.hiding_matrix_root_signal,
+        R.string.hiding_matrix_limited,
+        R.string.hiding_matrix_not_used,
+        R.string.hiding_matrix_not_used,
+        R.string.hiding_matrix_capability_check
+    ),
+    CompatibilityRow(
+        R.string.hiding_matrix_limited_signals,
+        R.string.hiding_matrix_limited,
+        R.string.hiding_matrix_not_checked,
+        R.string.hiding_matrix_not_checked,
+        R.string.hiding_matrix_not_checked
+    )
+)
+
+private fun readEnvironment(context: Context): List<EnvironmentReading> {
+    val resolver = context.contentResolver
+
+    fun globalEnabled(key: String): ReportedState =
+        runCatching { Settings.Global.getInt(resolver, key, -1) }
+            .getOrNull()
+            ?.let { if (it == 1) ReportedState.ENABLED else if (it == 0) ReportedState.DISABLED else ReportedState.UNKNOWN }
+            ?: ReportedState.UNKNOWN
+
+    fun secureEnabled(key: String): ReportedState =
+        runCatching { Settings.Secure.getInt(resolver, key, -1) }
+            .getOrNull()
+            ?.let { if (it == 1) ReportedState.ENABLED else if (it == 0) ReportedState.DISABLED else ReportedState.UNKNOWN }
+            ?: ReportedState.UNKNOWN
+
+    val privateDns = runCatching {
+        Settings.Global.getString(resolver, "private_dns_mode")
+    }.getOrNull()
+    val connectivity = context.getSystemService(ConnectivityManager::class.java)
+    val networkCapabilities = runCatching {
+        connectivity?.let { manager -> manager.activeNetwork?.let(manager::getNetworkCapabilities) }
+    }.getOrNull()
+    val vpnState = networkCapabilities?.let {
+        if (it.hasTransport(android.net.NetworkCapabilities.TRANSPORT_VPN)) {
+            ReportedState.ENABLED
+        } else {
+            ReportedState.DISABLED
+        }
+    } ?: ReportedState.UNKNOWN
+    val proxyState = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+        runCatching {
+            if (connectivity?.defaultProxy == null) ReportedState.DISABLED else ReportedState.ENABLED
+        }.getOrDefault(ReportedState.UNKNOWN)
+    } else {
+        ReportedState.LIMITED
+    }
+
+    return listOf(
+        EnvironmentReading(
+            R.string.hiding_signal_developer_options,
+            globalEnabled(Settings.Global.DEVELOPMENT_SETTINGS_ENABLED),
+            R.string.hiding_scan_source_settings
+        ),
+        EnvironmentReading(
+            R.string.hiding_signal_usb_debugging,
+            globalEnabled(Settings.Global.ADB_ENABLED),
+            R.string.hiding_scan_source_settings
+        ),
+        EnvironmentReading(
+            R.string.hiding_signal_wireless_debugging,
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                globalEnabled("adb_wifi_enabled")
+            } else {
+                ReportedState.LIMITED
+            },
+            R.string.hiding_scan_source_settings
+        ),
+        EnvironmentReading(
+            R.string.hiding_signal_accessibility,
+            secureEnabled(Settings.Secure.ACCESSIBILITY_ENABLED),
+            R.string.hiding_scan_source_settings
+        ),
+        EnvironmentReading(
+            R.string.hiding_signal_private_dns,
+            when (privateDns) {
+                "off" -> ReportedState.DISABLED
+                "opportunistic", "hostname" -> ReportedState.ENABLED
+                else -> ReportedState.UNKNOWN
+            },
+            R.string.hiding_scan_source_settings
+        ),
+        EnvironmentReading(
+            R.string.hiding_signal_vpn,
+            vpnState,
+            R.string.hiding_scan_source_connectivity
+        ),
+        EnvironmentReading(
+            R.string.hiding_scan_proxy,
+            proxyState,
+            R.string.hiding_scan_source_connectivity
+        ),
+        EnvironmentReading(
+            R.string.hiding_scan_root,
+            runCatching {
+                if (EnvironmentUtils.isRooted()) ReportedState.ENABLED else ReportedState.DISABLED
+            }.getOrDefault(ReportedState.UNKNOWN),
+            R.string.hiding_scan_source_root_check
+        ),
+        EnvironmentReading(
+            R.string.hiding_scan_mock_location,
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) {
+                secureEnabled("mock_location")
+            } else {
+                ReportedState.LIMITED
+            },
+            R.string.hiding_scan_source_platform_limit
+        ),
+        EnvironmentReading(
+            R.string.hiding_scan_bootloader,
+            ReportedState.LIMITED,
+            R.string.hiding_scan_source_platform_limit
+        ),
+        EnvironmentReading(
+            R.string.hiding_scan_emulator,
+            ReportedState.LIMITED,
+            R.string.hiding_scan_source_platform_limit
+        )
+    )
+}
 
 /**
  * All of hiding on one screen: the modes, whether each is on, and what each covers.
@@ -91,6 +261,8 @@ fun HidingScreen(
     val scope = rememberCoroutineScope()
 
     var rows by remember { mutableStateOf<List<ModeRow>>(emptyList()) }
+    var environment by remember { mutableStateOf<List<EnvironmentReading>>(emptyList()) }
+    var appsWithRules by remember { mutableIntStateOf(0) }
     var restartOnOpen by remember { mutableStateOf(false) }
     var refresh by remember { mutableIntStateOf(0) }
 
@@ -100,7 +272,7 @@ fun HidingScreen(
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { refresh++ }
 
     LaunchedEffect(refresh) {
-        val (loadedRestart, loadedRows) = withContext(Dispatchers.IO) {
+        val loaded = withContext(Dispatchers.IO) {
             // The first screen most people reach hiding from, so the two grants it needs are asked
             // for here and not left to a settings page somebody has to go and find. Nothing is
             // shown for it: there is no decision in it.
@@ -115,10 +287,17 @@ fun HidingScreen(
                     carriesSession = Hiding.carriesSession(signal)
                 )
             }
-            restart to mapped
+            HidingOverviewSnapshot(
+                restartOnOpen = restart,
+                modes = mapped,
+                environment = readEnvironment(context),
+                appsWithRules = Signal.entries.flatMap(Hiding::appsFor).toSet().size
+            )
         }
-        restartOnOpen = loadedRestart
-        rows = loadedRows
+        restartOnOpen = loaded.restartOnOpen
+        rows = loaded.modes
+        environment = loaded.environment
+        appsWithRules = loaded.appsWithRules
     }
 
     /**
@@ -180,6 +359,109 @@ fun HidingScreen(
                 ),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
+            item(key = "environment_overview") {
+                SegmentedCard {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Text(
+                            text = stringResource(R.string.hiding_scan_title),
+                            style = MaterialTheme.typography.titleMedium
+                        )
+                        Text(
+                            text = stringResource(R.string.hiding_scan_description),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Text(
+                            text = stringResource(
+                                R.string.hiding_scan_overview,
+                                appsWithRules,
+                                rows.count { it.enabled && it.listed > 0 }
+                            ),
+                            style = MaterialTheme.typography.labelLarge
+                        )
+
+                        if (environment.isEmpty()) {
+                            Text(
+                                text = stringResource(R.string.hiding_scan_loading),
+                                style = MaterialTheme.typography.bodyMedium
+                            )
+                        } else {
+                            environment.forEach { reading ->
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = stringResource(reading.labelRes),
+                                            style = MaterialTheme.typography.bodyMedium
+                                        )
+                                        Text(
+                                            text = stringResource(reading.sourceRes),
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                    Surface(
+                                        shape = MaterialTheme.shapes.small,
+                                        color = MaterialTheme.colorScheme.secondaryContainer
+                                    ) {
+                                        Text(
+                                            text = stringResource(reading.state.labelRes),
+                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = MaterialTheme.colorScheme.onSecondaryContainer
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        Text(
+                            text = stringResource(R.string.hiding_scan_global_warning),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error
+                        )
+
+                        Text(
+                            text = stringResource(R.string.hiding_matrix_title),
+                            style = MaterialTheme.typography.titleSmall
+                        )
+                        compatibilityRows.forEach { matrix ->
+                            Text(
+                                text = stringResource(matrix.labelRes),
+                                style = MaterialTheme.typography.labelLarge
+                            )
+                            Text(
+                                text = stringResource(
+                                    R.string.hiding_matrix_row,
+                                    stringResource(R.string.hiding_matrix_android_api),
+                                    stringResource(matrix.androidApiRes),
+                                    stringResource(R.string.hiding_matrix_shizuku),
+                                    stringResource(matrix.shizukuRes),
+                                    stringResource(R.string.hiding_matrix_adb),
+                                    stringResource(matrix.adbRes),
+                                    stringResource(R.string.hiding_matrix_backend_root),
+                                    stringResource(matrix.rootRes)
+                                ),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Text(
+                            text = stringResource(R.string.hiding_scan_verification_note),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
+
             items(rows, key = { it.signal.name }) { row ->
                 // The icon and the route both come from the feature the signal belongs to, which
                 // is where the two are decided; a signal with no feature has no list to open.

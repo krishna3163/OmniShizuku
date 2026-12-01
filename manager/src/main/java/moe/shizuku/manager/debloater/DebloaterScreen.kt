@@ -1,6 +1,7 @@
 package moe.shizuku.manager.debloater
 
 import android.widget.Toast
+import android.content.Intent
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -11,8 +12,10 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.*
@@ -35,6 +38,16 @@ import androidx.compose.ui.unit.sp
 import androidx.core.graphics.drawable.toBitmap
 import kotlinx.coroutines.launch
 import moe.shizuku.manager.ui.component.ScrollToTopButton
+import java.text.DateFormat
+import java.util.Date
+
+private const val RECENT_INSTALL_WINDOW_MS = 7L * 24 * 60 * 60 * 1000
+private const val LARGE_APK_SIZE_BYTES = 100L * 1024 * 1024
+
+private enum class BatchAction {
+    DISABLE,
+    UNINSTALL
+}
 
 private enum class FilterTab(val label: String) {
     ALL("All"),
@@ -42,9 +55,21 @@ private enum class FilterTab(val label: String) {
     ADVANCED("Advanced"),
     EXPERT("Expert"),
     UNSAFE("Unsafe"),
-    SYSTEM("System"),
+    SYSTEM("UAD System"),
+    USER_APPS("User apps"),
+    SYSTEM_APPS("System apps"),
+    OEM("OEM / ROM"),
+    GOOGLE("Google"),
+    CARRIER("Carrier"),
     DISABLED("Disabled"),
-    UNINSTALLED("Uninstalled")
+    UNINSTALLED("Uninstalled"),
+    RECENTLY_INSTALLED("Recently installed"),
+    LOW_RISK("Low risk"),
+    MEDIUM_RISK("Medium risk"),
+    HIGH_RISK("High risk"),
+    CRITICAL("Critical"),
+    UNRATED("Unrated"),
+    LARGE("Large APKs")
 }
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
@@ -66,7 +91,7 @@ fun DebloaterScreen(
     var updatingDatabase by remember { mutableStateOf(false) }
     var selectionMode by remember { mutableStateOf(false) }
     val selectedPackages = remember { mutableStateListOf<String>() }
-    var confirmBatchDebloat by remember { mutableStateOf(false) }
+    var batchAction by remember { mutableStateOf<BatchAction?>(null) }
     var batchExecuting by remember { mutableStateOf(false) }
     val listState = rememberLazyListState()
 
@@ -96,8 +121,22 @@ fun DebloaterScreen(
                 FilterTab.EXPERT -> app.uadEntry?.removal == UadRemoval.EXPERT
                 FilterTab.UNSAFE -> app.uadEntry?.removal == UadRemoval.UNSAFE
                 FilterTab.SYSTEM -> app.uadEntry?.removal == UadRemoval.SYSTEM
+                FilterTab.USER_APPS -> !app.isSystem && app.state != AppState.UNINSTALLED
+                FilterTab.SYSTEM_APPS -> app.isSystem
+                FilterTab.OEM -> app.uadEntry?.list.equals("Oem", ignoreCase = true)
+                FilterTab.GOOGLE -> app.uadEntry?.list.equals("Google", ignoreCase = true)
+                FilterTab.CARRIER -> app.uadEntry?.list.equals("Carrier", ignoreCase = true)
                 FilterTab.DISABLED -> app.state == AppState.DISABLED
                 FilterTab.UNINSTALLED -> app.state == AppState.UNINSTALLED
+                FilterTab.RECENTLY_INSTALLED ->
+                    app.firstInstallTime > 0 &&
+                        System.currentTimeMillis() - app.firstInstallTime <= RECENT_INSTALL_WINDOW_MS
+                FilterTab.LOW_RISK -> app.removalRisk == RemovalRisk.LOW
+                FilterTab.MEDIUM_RISK -> app.removalRisk == RemovalRisk.MEDIUM
+                FilterTab.HIGH_RISK -> app.removalRisk == RemovalRisk.HIGH
+                FilterTab.CRITICAL -> app.removalRisk == RemovalRisk.CRITICAL
+                FilterTab.UNRATED -> app.removalRisk == RemovalRisk.UNKNOWN
+                FilterTab.LARGE -> app.apkSizeBytes >= LARGE_APK_SIZE_BYTES
             }
 
             matchesQuery && matchesFilter
@@ -126,11 +165,13 @@ fun DebloaterScreen(
                 actions = {
                     if (selectionMode) {
                         IconButton(onClick = {
-                            if (selectedPackages.size == filteredApps.size) {
-                                selectedPackages.clear()
+                            val visiblePackages = filteredApps
+                                .filterNot { it.state == AppState.UNINSTALLED }
+                                .map { it.packageName }
+                            if (visiblePackages.all { it in selectedPackages }) {
+                                selectedPackages.removeAll(visiblePackages.toSet())
                             } else {
-                                selectedPackages.clear()
-                                selectedPackages.addAll(filteredApps.map { it.packageName })
+                                selectedPackages.addAll(visiblePackages.filterNot { it in selectedPackages })
                             }
                         }) {
                             Icon(Icons.Outlined.SelectAll, contentDescription = "Select All")
@@ -218,6 +259,23 @@ fun DebloaterScreen(
                 }
             }
 
+            Surface(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+                shape = MaterialTheme.shapes.large,
+                color = MaterialTheme.colorScheme.surfaceContainerHigh
+            ) {
+                Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
+                    Text("Package overview", style = MaterialTheme.typography.titleSmall)
+                    Text(
+                        "${apps.size} packages · ${apps.count { it.uadEntry?.removal == UadRemoval.RECOMMENDED }} UAD-recommended · " +
+                            "${apps.count { it.state == AppState.DISABLED }} disabled · " +
+                            "${apps.count { it.state == AppState.UNINSTALLED }} removed for this user",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+
             if (selectionMode && selectedPackages.isNotEmpty()) {
                 Surface(
                     modifier = Modifier
@@ -240,31 +298,17 @@ fun DebloaterScreen(
                             modifier = Modifier.weight(1f)
                         )
                         OutlinedButton(
-                            onClick = {
-                                val targets = selectedPackages.toList()
-                                scope.launch {
-                                    batchExecuting = true
-                                    var ok = 0
-                                    targets.forEach { pkg ->
-                                        if (DebloaterManager.disablePackage(pkg).isSuccess) ok++
-                                    }
-                                    batchExecuting = false
-                                    Toast.makeText(context, "Disabled $ok/${targets.size} packages", Toast.LENGTH_SHORT).show()
-                                    selectionMode = false
-                                    selectedPackages.clear()
-                                    refreshApps()
-                                }
-                            },
+                            onClick = { batchAction = BatchAction.DISABLE },
                             enabled = !batchExecuting
                         ) {
                             Text("Disable")
                         }
                         Button(
-                            onClick = { confirmBatchDebloat = true },
+                            onClick = { batchAction = BatchAction.UNINSTALL },
                             enabled = !batchExecuting,
                             colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
                         ) {
-                            Text("Debloat")
+                            Text("Uninstall")
                         }
                     }
                 }
@@ -304,8 +348,10 @@ fun DebloaterScreen(
                                 isSelected = isSelected,
                                 onClick = {
                                     if (selectionMode) {
-                                        if (isSelected) selectedPackages.remove(app.packageName)
-                                        else selectedPackages.add(app.packageName)
+                                            if (app.state != AppState.UNINSTALLED) {
+                                                if (isSelected) selectedPackages.remove(app.packageName)
+                                                else selectedPackages.add(app.packageName)
+                                            }
                                     } else {
                                         focusManager.clearFocus()
                                         keyboardController?.hide()
@@ -313,7 +359,7 @@ fun DebloaterScreen(
                                     }
                                 },
                                 onLongClick = {
-                                    if (!selectionMode) {
+                                    if (!selectionMode && app.state != AppState.UNINSTALLED) {
                                         selectionMode = true
                                         selectedPackages.add(app.packageName)
                                     }
@@ -331,35 +377,93 @@ fun DebloaterScreen(
         }
     }
 
-    if (confirmBatchDebloat) {
-        val count = selectedPackages.size
+    batchAction?.let { action ->
+        val targets = apps.filter {
+            it.packageName in selectedPackages && it.state != AppState.UNINSTALLED
+        }
+        val blockedByCritical = targets.any { it.removalRisk == RemovalRisk.CRITICAL }
         AlertDialog(
-            onDismissRequest = { if (!batchExecuting) confirmBatchDebloat = false },
-            title = { Text("Debloat $count packages?") },
-            text = { Text("Uninstall $count selected packages for User 0? Review UAD safety levels before continuing.") },
+            onDismissRequest = { if (!batchExecuting) batchAction = null },
+            title = {
+                Text(
+                    if (action == BatchAction.UNINSTALL) "Review ${targets.size} removals"
+                    else "Review ${targets.size} disables"
+                )
+            },
+            text = {
+                Column(
+                    modifier = Modifier.heightIn(max = 440.dp).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        if (action == BatchAction.UNINSTALL) {
+                            "Uninstall for the current Android user only. System packages may be restorable if they remain on the image."
+                        } else {
+                            "Disable for the current Android user. Re-enable from the Disabled filter."
+                        }
+                    )
+                    Text("UAD tiers are advisory and do not replace device-specific dependency analysis.")
+                    targets.forEach { target ->
+                        Text("${target.label} — ${target.removalRisk.displayName}")
+                        val neededBy = target.uadEntry?.neededBy.orEmpty()
+                        if (neededBy.isNotEmpty()) {
+                            Text(
+                                "Possible dependents: ${neededBy.joinToString()}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.error
+                            )
+                        }
+                    }
+                    if (blockedByCritical) {
+                        Text(
+                            "Batch action blocked: remove Critical packages from the selection and review them individually.",
+                            color = MaterialTheme.colorScheme.error
+                        )
+                    }
+                }
+            },
             confirmButton = {
                 TextButton(
                     onClick = {
-                        val targets = selectedPackages.toList()
                         scope.launch {
                             batchExecuting = true
                             var ok = 0
-                            targets.forEach { pkg ->
-                                if (DebloaterManager.uninstallUser0(pkg).isSuccess) ok++
+                            val failures = mutableListOf<String>()
+                            targets.forEach { target ->
+                                val result = when (action) {
+                                    BatchAction.DISABLE ->
+                                        DebloaterManager.disablePackage(target.packageName)
+                                    BatchAction.UNINSTALL ->
+                                        DebloaterManager.uninstallForCurrentUser(target.packageName)
+                                }
+                                if (result.isSuccess) ok++
+                                else {
+                                    failures += "${target.packageName}: ${
+                                        result.exceptionOrNull()?.message ?: "operation failed"
+                                    }"
+                                }
                             }
                             batchExecuting = false
-                            confirmBatchDebloat = false
-                            Toast.makeText(context, "Debloated $ok/${targets.size} packages", Toast.LENGTH_SHORT).show()
+                            batchAction = null
+                            val verb = if (action == BatchAction.DISABLE) "Disabled" else "Uninstalled"
+                            val summary = if (failures.isEmpty()) {
+                                "$verb $ok/${targets.size} packages for this user"
+                            } else {
+                                "$verb $ok/${targets.size}; failed: ${failures.take(2).joinToString()}"
+                            }
+                            Toast.makeText(context, summary, Toast.LENGTH_LONG).show()
                             selectionMode = false
                             selectedPackages.clear()
                             refreshApps()
                         }
                     },
-                    enabled = !batchExecuting
-                ) { Text("Debloat") }
+                    enabled = !batchExecuting && targets.isNotEmpty() && !blockedByCritical
+                ) {
+                    Text(if (action == BatchAction.UNINSTALL) "Uninstall for user" else "Disable")
+                }
             },
             dismissButton = {
-                TextButton(onClick = { confirmBatchDebloat = false }, enabled = !batchExecuting) { Text("Cancel") }
+                TextButton(onClick = { batchAction = null }, enabled = !batchExecuting) { Text("Cancel") }
             }
         )
     }
@@ -403,6 +507,14 @@ private fun DebloatAppCard(
                 .padding(12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
+            if (selectionMode) {
+                Checkbox(
+                    checked = isSelected,
+                    onCheckedChange = { onClick() },
+                    enabled = app.state != AppState.UNINSTALLED
+                )
+            }
+
             val bitmap = remember(app.icon) {
                 app.icon?.let { runCatching { it.toBitmap(96, 96).asImageBitmap() }.getOrNull() }
             }
@@ -447,14 +559,14 @@ private fun DebloatAppCard(
                         modifier = Modifier.weight(1f, fill = false)
                     )
 
-                    val removal = app.uadEntry?.removal ?: if (app.isSystem) UadRemoval.SYSTEM else UadRemoval.UNKNOWN
+                    val risk = app.removalRisk
                     Surface(
                         shape = RoundedCornerShape(6.dp),
-                        color = removal.color.copy(alpha = 0.18f)
+                        color = risk.color.copy(alpha = 0.18f)
                     ) {
                         Text(
-                            text = removal.displayName,
-                            color = removal.color,
+                            text = risk.displayName,
+                            color = risk.color,
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.Bold,
                             modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
@@ -465,6 +577,22 @@ private fun DebloatAppCard(
                 Text(
                     text = app.packageName,
                     style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+
+                Text(
+                    text = "${app.versionName ?: "Version unknown"} · " +
+                        if (app.apkSizeBytes > 0) {
+                            android.text.format.Formatter.formatShortFileSize(
+                                LocalContext.current,
+                                app.apkSizeBytes
+                            ) + " APK"
+                        } else {
+                            "APK size unavailable"
+                        },
+                    style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -521,6 +649,7 @@ private fun AppActionBottomSheet(
                 .fillMaxWidth()
                 .padding(20.dp)
                 .navigationBarsPadding()
+                .verticalScroll(rememberScrollState())
         ) {
             Text(
                 text = app.label,
@@ -536,29 +665,56 @@ private fun AppActionBottomSheet(
             Spacer(modifier = Modifier.height(12.dp))
 
             val removal = app.uadEntry?.removal ?: if (app.isSystem) UadRemoval.SYSTEM else UadRemoval.UNKNOWN
+            val risk = app.removalRisk
             Surface(
                 shape = RoundedCornerShape(8.dp),
-                color = removal.color.copy(alpha = 0.15f),
+                color = risk.color.copy(alpha = 0.15f),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(modifier = Modifier.padding(12.dp)) {
                     Text(
-                        text = "Safety Level: ${removal.displayName} (${app.uadEntry?.list ?: "General"})",
+                        text = "Risk: ${risk.displayName} · UAD tier: ${removal.displayName} (${app.uadEntry?.list ?: "Unrated"})",
                         fontWeight = FontWeight.Bold,
-                        color = removal.color
+                        color = risk.color
                     )
                     Text(
-                        text = removal.description,
+                        text = "This estimate comes from the UAD package list and is not a device-specific dependency scan.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurface
                     )
                 }
             }
 
+            Spacer(modifier = Modifier.height(10.dp))
+            Text(
+                text = "Package information",
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.Bold
+            )
+            Text(
+                text = "Version: ${app.versionName ?: "Unknown"} · " +
+                    "APK: ${if (app.apkSizeBytes > 0) android.text.format.Formatter.formatShortFileSize(context, app.apkSizeBytes) else "Unavailable"}",
+                style = MaterialTheme.typography.bodySmall
+            )
+            Text(
+                text = "Installed by: ${app.installerPackage ?: "Unknown or preinstalled"}",
+                style = MaterialTheme.typography.bodySmall
+            )
+            if (app.firstInstallTime > 0) {
+                Text(
+                    text = "First installed: ${DateFormat.getDateTimeInstance().format(Date(app.firstInstallTime))}",
+                    style = MaterialTheme.typography.bodySmall
+                )
+            }
+            Text(
+                text = if (app.isSystem) "System package" else "User-installed package",
+                style = MaterialTheme.typography.bodySmall
+            )
+
             if (!app.uadEntry?.description.isNullOrBlank()) {
                 Spacer(modifier = Modifier.height(10.dp))
                 Text(
-                    text = "Description & Advice:",
+                    text = "Possible removal impact",
                     style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.Bold
                 )
@@ -572,14 +728,46 @@ private fun AppActionBottomSheet(
             }
 
             val deps = app.uadEntry?.dependencies
+            val neededBy = app.uadEntry?.neededBy
+            Spacer(modifier = Modifier.height(8.dp))
             if (!deps.isNullOrEmpty()) {
-                Spacer(modifier = Modifier.height(8.dp))
                 Text(
-                    text = "Dependencies: ${deps.joinToString()}",
+                    text = "UAD dependencies: ${deps.joinToString()}",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.error
                 )
             }
+            if (!neededBy.isNullOrEmpty()) {
+                Text(
+                    text = "Packages listed as depending on this: ${neededBy.joinToString()}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error
+                )
+            }
+            if (deps.isNullOrEmpty() && neededBy.isNullOrEmpty()) {
+                Text(
+                    text = "No dependency entries are listed. This does not prove that no installed app depends on it.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(
+                text = "Suggested action: " + when (risk) {
+                    RemovalRisk.LOW -> "UAD recommends removal; verify the package's role first."
+                    RemovalRisk.MEDIUM -> "Remove only if you do not use the related feature; disable first when unsure."
+                    RemovalRisk.HIGH -> "Prefer disabling and verify OEM, carrier, and system dependencies."
+                    RemovalRisk.CRITICAL -> "Do not remove or disable this critical package."
+                    RemovalRisk.UNKNOWN -> "No curated rating is available; do not assume it is safe to remove."
+                },
+                style = MaterialTheme.typography.bodySmall,
+                color = if (risk == RemovalRisk.CRITICAL || risk == RemovalRisk.HIGH) {
+                    MaterialTheme.colorScheme.error
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                }
+            )
 
             Spacer(modifier = Modifier.height(20.dp))
 
@@ -593,10 +781,10 @@ private fun AppActionBottomSheet(
                         onClick = {
                             scope.launch {
                                 executing = true
-                                val res = DebloaterManager.restoreUser0(app.packageName)
+                                val res = DebloaterManager.restoreForCurrentUser(app.packageName)
                                 executing = false
                                 res.onSuccess {
-                                    Toast.makeText(context, "Restored for User 0", Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(context, "Restored for this user", Toast.LENGTH_SHORT).show()
                                     onRefresh()
                                 }.onFailure {
                                     Toast.makeText(context, "Failed: ${it.message}", Toast.LENGTH_LONG).show()
@@ -608,7 +796,7 @@ private fun AppActionBottomSheet(
                     ) {
                         Icon(Icons.Outlined.Restore, contentDescription = null)
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("Restore User 0")
+                        Text("Restore for this user")
                     }
                 } else {
                     OutlinedButton(
@@ -629,7 +817,8 @@ private fun AppActionBottomSheet(
                                 }
                             }
                         },
-                        enabled = !executing,
+                        enabled = !executing &&
+                            (app.state == AppState.DISABLED || risk != RemovalRisk.CRITICAL),
                         modifier = Modifier.weight(1f)
                     ) {
                         Icon(
@@ -642,26 +831,95 @@ private fun AppActionBottomSheet(
 
                     Button(
                         onClick = { confirmDebloat = true },
-                        enabled = !executing,
+                        enabled = !executing && risk != RemovalRisk.CRITICAL,
                         colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
                         modifier = Modifier.weight(1f)
                     ) {
                         Icon(Icons.Outlined.Delete, contentDescription = null)
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("Debloat")
+                        Text("Uninstall for user")
                     }
                 }
+            }
+
+            if (risk == RemovalRisk.CRITICAL && app.state != AppState.UNINSTALLED) {
+                Text(
+                    text = "Disable, uninstall, and data-clear actions are blocked for critical UAD entries.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error
+                )
             }
 
             Spacer(modifier = Modifier.height(10.dp))
             OutlinedButton(
                 onClick = { confirmClearData = true },
-                enabled = !executing && app.state != AppState.UNINSTALLED,
+                enabled = !executing &&
+                    app.state != AppState.UNINSTALLED &&
+                    risk != RemovalRisk.CRITICAL,
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Icon(Icons.Outlined.CleaningServices, contentDescription = null)
                 Spacer(modifier = Modifier.width(6.dp))
                 Text("Clear App Data & Cache")
+            }
+
+            Spacer(modifier = Modifier.height(8.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                OutlinedButton(
+                    onClick = {
+                        scope.launch {
+                            executing = true
+                            val result = DebloaterManager.forceStopForCurrentUser(app.packageName)
+                            executing = false
+                            result.onSuccess {
+                                Toast.makeText(context, "App stopped", Toast.LENGTH_SHORT).show()
+                            }.onFailure {
+                                Toast.makeText(context, "Failed: ${it.message}", Toast.LENGTH_LONG).show()
+                            }
+                        }
+                    },
+                    enabled = !executing && app.state != AppState.UNINSTALLED,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Icon(Icons.Outlined.Block, contentDescription = null)
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("Force stop")
+                }
+                OutlinedButton(
+                    onClick = {
+                        val report = buildString {
+                            appendLine("Application: ${app.label}")
+                            appendLine("Package: ${app.packageName}")
+                            appendLine("Version: ${app.versionName ?: "Unknown"}")
+                            appendLine("System package: ${app.isSystem}")
+                            appendLine("State: ${app.state.label}")
+                            appendLine("Install source: ${app.installerPackage ?: "Unknown"}")
+                            appendLine("APK size: ${app.apkSizeBytes}")
+                            appendLine("UAD category: ${app.uadEntry?.list ?: "Unrated"}")
+                            appendLine("Risk estimate: ${app.removalRisk.displayName}")
+                            appendLine("Impact: ${app.uadEntry?.description ?: "No UAD impact data"}")
+                            appendLine("Dependencies: ${app.uadEntry?.dependencies.orEmpty().joinToString()}")
+                            appendLine("Needed by: ${app.uadEntry?.neededBy.orEmpty().joinToString()}")
+                        }
+                        context.startActivity(
+                            Intent.createChooser(
+                                Intent(Intent.ACTION_SEND)
+                                    .setType("text/plain")
+                                    .putExtra(Intent.EXTRA_TEXT, report),
+                                "Export package info"
+                            )
+                        )
+                    },
+                    enabled = app.state != AppState.UNINSTALLED,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Icon(Icons.Outlined.Share, contentDescription = null)
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("Export info")
+                }
             }
         }
     }
@@ -669,9 +927,34 @@ private fun AppActionBottomSheet(
     if (confirmDebloat) {
         AlertDialog(
             onDismissRequest = { if (!executing) confirmDebloat = false },
-            title = { Text("Confirm debloat") },
-            text = { Text("Uninstall ${app.label} (${app.packageName}) for User 0? App data may be kept where supported. Review removal safety before continuing.") },
-            confirmButton = { TextButton(onClick = { scope.launch { executing = true; val res = DebloaterManager.uninstallUser0(app.packageName); executing = false; confirmDebloat = false; res.onSuccess { Toast.makeText(context, "Uninstalled for User 0 (Data Kept)", Toast.LENGTH_SHORT).show(); onRefresh() }.onFailure { Toast.makeText(context, "Failed: ${it.message}", Toast.LENGTH_LONG).show() } } }, enabled = !executing) { Text("Debloat") } },
+            title = { Text("Pre-removal safety check") },
+            text = {
+                Column(
+                    modifier = Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text("Uninstall ${app.label} for the current Android user?")
+                    Text("Package: ${app.packageName}")
+                    Text("Risk: ${app.removalRisk.displayName} · UAD tier: ${app.uadEntry?.removal?.displayName ?: "Unrated"}")
+                    Text(app.uadEntry?.description?.takeIf(String::isNotBlank)
+                        ?: "No device-specific removal impact information is available.")
+                    val dependents = app.uadEntry?.neededBy.orEmpty()
+                    if (dependents.isNotEmpty()) {
+                        Text("UAD lists these dependents: ${dependents.joinToString()}")
+                    } else {
+                        Text("No UAD dependent packages are listed; runtime dependencies have not been checked.")
+                    }
+                    Text(
+                        if (app.isSystem) {
+                            "Recovery may be possible with install-existing if the package remains on the system image."
+                        } else {
+                            "This is a user-installed app. Reinstall it from its original source if needed."
+                        }
+                    )
+                    Text("Only this user is targeted. App data is kept where Android supports it.")
+                }
+            },
+            confirmButton = { TextButton(onClick = { scope.launch { executing = true; val res = DebloaterManager.uninstallForCurrentUser(app.packageName); executing = false; confirmDebloat = false; res.onSuccess { Toast.makeText(context, "Uninstalled for this user", Toast.LENGTH_SHORT).show(); onRefresh() }.onFailure { Toast.makeText(context, "Failed: ${it.message}", Toast.LENGTH_LONG).show() } } }, enabled = !executing && app.removalRisk != RemovalRisk.CRITICAL) { Text("Uninstall for user") } },
             dismissButton = { TextButton(onClick = { confirmDebloat = false }, enabled = !executing) { Text("Cancel") } }
         )
     }

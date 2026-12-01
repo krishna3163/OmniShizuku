@@ -7,6 +7,8 @@ import android.provider.Settings
 import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
 import moe.shizuku.manager.agy.AgyCliEngine
+import moe.shizuku.manager.essentials.ShutUpController
+import moe.shizuku.manager.essentials.ShutUpEngine
 import moe.shizuku.manager.essentials.service.EssentialsAccessibilityService
 import rikka.shizuku.Shizuku
 
@@ -166,6 +168,40 @@ class LockScreenTileService : TileService() {
     override fun onClick() {
         super.onClick()
         EssentialsAccessibilityService.lockScreenNow()
+    }
+}
+
+class ShutUpTileService : TileService() {
+    override fun onStartListening() {
+        super.onStartListening()
+        syncTile()
+    }
+
+    override fun onClick() {
+        super.onClick()
+        val context = applicationContext
+        ShutUpEngine.setEnabled(context, !ShutUpEngine.isEnabled(context))
+        // Switching the rules off has to put the volume back now, not at the next app change.
+        ShutUpController.refresh(context)
+        syncTile()
+    }
+
+    private fun syncTile() {
+        val tile = qsTile ?: return
+        val context = applicationContext
+        val enabled = ShutUpEngine.isEnabled(context)
+        val targets = ShutUpEngine.getMutedPackages(context).size
+        tile.state = if (enabled) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
+        tile.label = "Shut Up!"
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            tile.subtitle = when {
+                !enabled -> "Off"
+                targets == 0 -> "No targets"
+                targets == 1 -> "1 app"
+                else -> "$targets apps"
+            }
+        }
+        tile.updateTile()
     }
 }
 

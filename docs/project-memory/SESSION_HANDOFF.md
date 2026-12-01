@@ -1,5 +1,12 @@
 # Session Handoff - OmniShizuku
 
+## Installer Stage 1: ZIP Bulk + One Labs Entry (2026-12-01)
+- `AppInstall.install` treats `.zip` as a bundle: unpack, group APKs (base + splits per directory, everything else standalone), install each package in turn, aggregate refusals into one outcome.
+- Fixed the staged single-APK script deleting its own directory, and moved archive cleanup to a single `finally` so multi-package zips keep their unpacked files until the end.
+- `InstallerScreen`: archives skip the package-details read (no cache copy) and show a bundle note; bulk queue labels are string resources; pickers already accept `*/*`.
+- Labs `Detail.INSTALL` entry unchanged in shape, keywords extended (apks/apkm/xapk/split/bulk/zip).
+- Build: `:manager:compileDebugKotlin` BUILD SUCCESSFUL in 17m 43s on 2026-12-01 (`/tmp/omni_compile7.log`). Not done: device test with a real multi-app ZIP / APKS; `labs_ui_todo.md` "Installer Trust List & Batch Queue" stays open (no signature+UID trust list, no 200-entry history).
+
 ## Top Forks, Security, Auto-Update & Essentials Parity Pass (2026-11-26)
 - Verified Temurin JDK 21 (`C:\Android\jdk21`) + Android SDK 37.1 (`C:\Android\Sdk`) local build/test environment.
 - Fixed Issue #73 (`ShizukuConfigManager.java`), Issue #86 (`AgyCliEngine.kt` + `TerminalScreen.kt`), self-update / rolling `latest` detection & `AppUpdateInstaller` race condition, Crashlytics opt-in consent & repo links (`BugReportDialog.kt`, `HomeScreen.kt`, `SettingsScreen.kt`), Shizuku+ App Safety Check (`AppSafetyChecker.kt`, `AppSafetyCheckSection.kt`, `RequestPermissionActivity.kt`), Auto-Restart after update (`AppUpdateRestartReceiver.kt`), Manual Add App (`AddAuthorizedAppDialog.kt`, `AppsScreen.kt`), Shevery 14.6.1 binder startup guard (`ShizukuService.java`, `BinderSender.kt`), and `AdbPairingService.kt` timeout watchdog.
@@ -117,3 +124,11 @@ cd /home/krishna/Downloads/tv/OmniShizuku
 - Local :manager:testDebugUnitTest + :manager:assembleDebug passed using C:\Android\jdk21; GitHub Actions run 46449863997 passed and uploaded APK artifact.
 - Continue with Labs rows 13, 15-23 and utilities rows 25-33. Some requirements target separate fork repositories; keep open until their source checkouts are available.
 
+
+## SystemUI Tuner + App Ops expansion (2026-12-01)
+- SystemUI Tuner is now six tabs: Status bar (icon blacklist, clock seconds, battery percentage, clock position with read-back verification), Immersive (global policies plus per-app rules driven by the accessibility foreground hook), Navigation (gesture/three-button), Shade (current QS tile list, honest unsupported rows), Advanced (three animation scales, root-only SystemUI restart, restore defaults) and the existing Settings Explorer.
+- Per-app immersive stores the policy that was in force when it was switched on and restores it when a listed app leaves; it writes at most one policy per app change.
+- Every tuner write reads back: a rejected key is reported "Not supported on this build" rather than shown as applied. Settings with no AOSP key are listed with the reason they are read-only.
+- App Ops list gained Running (shell `ps`), Privileged (/system/priv-app) and Special access (overlay, notification listener, accessibility) filters, with the chip row now horizontally scrollable.
+- New App audit screen (shield in the Apps toolbar): permission risk score from granted sensitive permissions, unused-app detector (real last-use with usage access, otherwise labelled last-update fallback), and JSON/CSV report sharing. The score is shown as reach, never as a malware verdict.
+- :manager:compileDebugKotlin passed locally with C:\Android\jdk21 after the SystemUI Tuner changes; the App Ops additions are compiling in the follow-up build.

@@ -45,7 +45,8 @@ enum class UadRemoval(
             "advanced" -> ADVANCED
             "expert" -> EXPERT
             "unsafe" -> UNSAFE
-            else -> SYSTEM
+            "system" -> SYSTEM
+            else -> UNKNOWN
         }
     }
 }
@@ -62,7 +63,15 @@ data class UadEntry(
 enum class AppState(val label: String, val color: Color) {
     ACTIVE("Active", Color(0xFF1E88E5)),
     DISABLED("Disabled", Color(0xFFE53935)),
-    UNINSTALLED("Uninstalled (User 0)", Color(0xFF8E24AA))
+    UNINSTALLED("Uninstalled for user", Color(0xFF8E24AA))
+}
+
+enum class RemovalRisk(val displayName: String, val color: Color) {
+    LOW("Low risk", Color(0xFF2E7D32)),
+    MEDIUM("Medium risk", Color(0xFFF9A825)),
+    HIGH("High risk", Color(0xFFEF6C00)),
+    CRITICAL("Critical", Color(0xFFC62828)),
+    UNKNOWN("Unrated", Color(0xFF78909C))
 }
 
 data class DebloatApp(
@@ -71,5 +80,19 @@ data class DebloatApp(
     val isSystem: Boolean,
     val state: AppState,
     val uadEntry: UadEntry?,
-    val icon: Drawable? = null
-)
+    val icon: Drawable? = null,
+    val versionName: String? = null,
+    val installerPackage: String? = null,
+    val apkSizeBytes: Long = 0,
+    val firstInstallTime: Long = 0
+) {
+    val removalRisk: RemovalRisk
+        get() = when (uadEntry?.removal) {
+            UadRemoval.RECOMMENDED -> RemovalRisk.LOW
+            UadRemoval.ADVANCED -> RemovalRisk.MEDIUM
+            UadRemoval.EXPERT -> RemovalRisk.HIGH
+            UadRemoval.UNSAFE -> RemovalRisk.CRITICAL
+            UadRemoval.SYSTEM -> if (isSystem) RemovalRisk.HIGH else RemovalRisk.UNKNOWN
+            UadRemoval.UNKNOWN, null -> RemovalRisk.UNKNOWN
+        }
+}
