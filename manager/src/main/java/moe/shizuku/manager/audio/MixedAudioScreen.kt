@@ -135,11 +135,33 @@ fun MixedAudioScreen(
     }
     val modifiedCount = appList.count { it.hasBackup }
 
+    var showInfoDialog by remember { mutableStateOf(false) }
+
+    if (showInfoDialog) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { showInfoDialog = false },
+            title = { Text("Mixed Audio & Focus Manager") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Manage manual per-app AppOps rules; playback and focus behavior are not guaranteed.")
+                    CapabilityCard()
+                }
+            },
+            confirmButton = {
+                androidx.compose.material3.TextButton(onClick = { showInfoDialog = false }) {
+                    Text("OK")
+                }
+            }
+        )
+    }
+
     LabToolScaffold(
         title = "Mixed Audio & Focus Manager",
-        description = "Manage manual per-app AppOps rules; playback and focus behavior are not guaranteed.",
         onBack = onBack,
         actions = {
+            IconButton(onClick = { showInfoDialog = true }) {
+                Icon(androidx.compose.material.icons.Icons.Outlined.Info, contentDescription = "Info")
+            }
             IconButton(
                 onClick = { showRestoreDialog = true },
                 enabled = modifiedCount > 0 && !actionInProgress
@@ -158,8 +180,6 @@ fun MixedAudioScreen(
                 .padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            CapabilityCard()
-
             OutlinedTextField(
                 value = searchQuery,
                 onValueChange = { searchQuery = it },

@@ -44,7 +44,8 @@ import java.util.concurrent.TimeUnit
 enum class WallpaperSourceType(val title: String) {
     GALLERY_FOLDER("Gallery Folder"),
     DOWNLOADED_WALLPAPERS("Downloaded"),
-    ONLINE_SOURCES("Online Sources")
+    ONLINE_SOURCES("Online Sources"),
+    FAVORITES_ONLY("Only Favorite Wallpapers")
 }
 
 enum class WallpaperNetworkFilter(val title: String) {
@@ -73,6 +74,28 @@ object WallYouChangerPrefs {
     private const val KEY_NETWORK_FILTER = "network_filter"
     private const val KEY_ONLINE_SOURCES = "enabled_online_sources"
     private const val KEY_HISTORY = "wallpaper_history"
+    private const val KEY_CACHE_LIMIT_MB = "cache_limit_mb"
+    private const val KEY_FAVORITES = "wallyou_favorites_json"
+
+    fun getCacheLimitMb(context: Context): Int =
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .getInt(KEY_CACHE_LIMIT_MB, 100)
+
+    fun setCacheLimitMb(context: Context, mb: Int) {
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit().putInt(KEY_CACHE_LIMIT_MB, mb).apply()
+    }
+
+    fun exportFavoritesJson(context: Context): String =
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .getString(KEY_FAVORITES, "[]") ?: "[]"
+
+    fun importFavoritesJson(context: Context, json: String): Boolean = runCatching {
+        org.json.JSONArray(json)
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit().putString(KEY_FAVORITES, json).apply()
+        true
+    }.getOrDefault(false)
 
     val ALL_ONLINE_SOURCES = listOf(
         "Wallhaven", "Unsplash", "Unsplash Likes", "Pixabay", "Bing",
