@@ -198,10 +198,6 @@ fun LabsScreen(
                 LabCategory.SYSTEM_CONTROLS, "shut up mute apps"
             ),
             LabEntry(
-                R.string.essentials_watermark_title, Icons.Outlined.BrandingWatermark, Detail.WATERMARK,
-                LabCategory.UTILITIES, "watermark photo"
-            ),
-            LabEntry(
                 R.string.tab_shell, Icons.Outlined.Terminal, Detail.SHELL,
                 LabCategory.UTILITIES, "command line shell"
             ),

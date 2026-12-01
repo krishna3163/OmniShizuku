@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
@@ -631,8 +632,7 @@ fun CatalogScreen(
                         }
                     }
 
-                    items(shown.size, key = { shown[it].fullName }) { index ->
-                        val repo = shown[index]
+                    itemsIndexed(shown, key = { _, repo -> repo.fullName }) { index, repo ->
                         val apkUrl = repo.release?.apkUrl?.takeIf { it.isNotBlank() }
                         val isFavorite = repo.fullName.lowercase(Locale.ROOT) in favoriteIds
 
