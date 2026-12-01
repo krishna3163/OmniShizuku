@@ -30,6 +30,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.DeleteSweep
+import androidx.compose.material.icons.outlined.BugReport
 import androidx.compose.material.icons.outlined.Pause
 import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.Refresh
@@ -350,7 +351,7 @@ private fun AppLogTab(bottomPadding: Dp) {
                 }
             ) {
                 Icon(
-                    androidx.compose.material.icons.Icons.Outlined.ReportProblem,
+                    Icons.Outlined.BugReport,
                     contentDescription = "Report Error"
                 )
             }

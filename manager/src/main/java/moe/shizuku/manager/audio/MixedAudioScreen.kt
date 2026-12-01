@@ -23,6 +23,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.VolumeOff
 import androidx.compose.material.icons.automirrored.outlined.VolumeUp
 import androidx.compose.material.icons.outlined.GraphicEq
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Restore
 import androidx.compose.material.icons.outlined.Search
@@ -160,7 +161,7 @@ fun MixedAudioScreen(
         onBack = onBack,
         actions = {
             IconButton(onClick = { showInfoDialog = true }) {
-                Icon(androidx.compose.material.icons.Icons.Outlined.Info, contentDescription = "Info")
+                Icon(Icons.Outlined.Info, contentDescription = "Info")
             }
             IconButton(
                 onClick = { showRestoreDialog = true },
