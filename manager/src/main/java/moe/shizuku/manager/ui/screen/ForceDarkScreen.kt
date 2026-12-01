@@ -15,6 +15,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -203,6 +205,36 @@ fun ForceDarkScreen(bottomPadding: Dp, onBack: () -> Unit) {
         }
     }
 
+    var showInfoDialog by remember { mutableStateOf(false) }
+
+    if (showInfoDialog) {
+        AlertDialog(
+            onDismissRequest = { showInfoDialog = false },
+            title = { Text(stringResource(R.string.force_dark_overview_title)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(stringResource(R.string.labs_force_dark_desc))
+                    Text(stringResource(R.string.force_dark_overview_summary, forced.size))
+                    Text(
+                        text = stringResource(R.string.force_dark_compatibility_note),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Text(
+                        text = stringResource(R.string.force_dark_advanced_limits),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showInfoDialog = false }) {
+                    Text(stringResource(android.R.string.ok))
+                }
+            }
+        )
+    }
+
     Column(modifier = Modifier.fillMaxSize()) {
         TopAppBar(
             title = {
@@ -217,12 +249,6 @@ fun ForceDarkScreen(bottomPadding: Dp, onBack: () -> Unit) {
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    Text(
-                        text = stringResource(R.string.labs_force_dark_desc),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1
-                    )
                 }
             },
             windowInsets = WindowInsets(0.dp, 0.dp, 0.dp, 0.dp),
@@ -232,6 +258,9 @@ fun ForceDarkScreen(bottomPadding: Dp, onBack: () -> Unit) {
                 }
             },
             actions = {
+                IconButton(onClick = { showInfoDialog = true }) {
+                    Icon(Icons.Outlined.Info, contentDescription = "Info")
+                }
                 // In the header, where one look at the title says which mode is being switched,
                 // and inset the way the title is: this bar has no padding of its own, so a switch
                 // put in it without any lands on the glass.
@@ -242,32 +271,6 @@ fun ForceDarkScreen(bottomPadding: Dp, onBack: () -> Unit) {
                 )
             }
         )
-
-        SegmentedCard(modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
-            Column(
-                modifier = Modifier.fillMaxWidth().padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                Text(
-                    text = stringResource(R.string.force_dark_overview_title),
-                    style = MaterialTheme.typography.titleMedium
-                )
-                Text(
-                    text = stringResource(R.string.force_dark_overview_summary, forced.size),
-                    style = MaterialTheme.typography.bodyMedium
-                )
-                Text(
-                    text = stringResource(R.string.force_dark_compatibility_note),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Text(
-                    text = stringResource(R.string.force_dark_advanced_limits),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-        }
 
         val allVisibleForced = shown.isNotEmpty() && shown.all { it.packageName in forced }
         TextButton(

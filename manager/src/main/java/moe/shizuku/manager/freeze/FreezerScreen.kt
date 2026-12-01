@@ -101,24 +101,88 @@ fun FreezerScreen(
 
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = {
-                    Column {
-                        Text("App Freezer")
-                        Text(
-                            "Suspend or restore apps. Availability depends on device and backend.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 2
-                        )
+            var showInfoDialog by remember { mutableStateOf(false) }
+            var showSettingsDialog by remember { mutableStateOf(false) }
+
+            if (showInfoDialog) {
+                AlertDialog(
+                    onDismissRequest = { showInfoDialog = false },
+                    title = { Text("App Freezer") },
+                    text = { Text("Suspend or restore apps. Availability depends on device and backend.") },
+                    confirmButton = {
+                        TextButton(onClick = { showInfoDialog = false }) { Text("OK") }
                     }
-                },
+                )
+            }
+
+            if (showSettingsDialog) {
+                AlertDialog(
+                    onDismissRequest = { showSettingsDialog = false },
+                    title = { Text("Freezer Settings") },
+                    text = {
+                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text("Freeze tagged apps on screen off", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                                    Text(
+                                        "User apps only; protected apps and exclusions are skipped.",
+                                        fontSize = 12.sp,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                Switch(
+                                    checked = autoFreeze,
+                                    onCheckedChange = {
+                                        autoFreeze = it
+                                        FreezerManager.setAutoFreezeEnabled(context, it)
+                                    }
+                                )
+                            }
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text("Restore on screen on", fontWeight = FontWeight.Medium, fontSize = 14.sp)
+                                    Text(
+                                        "Only restores apps this freezer suspended during screen-off.",
+                                        fontSize = 12.sp,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                Switch(
+                                    checked = autoUnfreeze,
+                                    onCheckedChange = {
+                                        autoUnfreeze = it
+                                        FreezerManager.setAutoUnfreezeEnabled(context, it)
+                                    }
+                                )
+                            }
+                        }
+                    },
+                    confirmButton = {
+                        TextButton(onClick = { showSettingsDialog = false }) { Text("Done") }
+                    }
+                )
+            }
+
+            TopAppBar(
+                title = { Text("App Freezer") },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back")
                     }
                 },
                 actions = {
+                    IconButton(onClick = { showInfoDialog = true }) {
+                        Icon(Icons.Outlined.Info, contentDescription = "Info")
+                    }
+                    IconButton(onClick = { showSettingsDialog = true }) {
+                        Icon(Icons.Outlined.Settings, contentDescription = "Settings")
+                    }
                     if (selectionMode) {
                         IconButton(onClick = {
                             if (selectedPackages.size == filteredApps.size) {
@@ -172,66 +236,6 @@ fun FreezerScreen(
             )
 
             // Screen-state automation
-            Card(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 4.dp),
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceVariant
-                )
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text("Freeze tagged apps on screen off", fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                                Text(
-                                    "User apps only; protected apps and exclusions are skipped.",
-                                    fontSize = 12.sp,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                            Switch(
-                                checked = autoFreeze,
-                                onCheckedChange = {
-                                    autoFreeze = it
-                                    FreezerManager.setAutoFreezeEnabled(context, it)
-                                }
-                            )
-                        }
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text("Restore on screen on", fontWeight = FontWeight.Medium, fontSize = 14.sp)
-                                Text(
-                                    "Only restores apps this freezer suspended during screen-off.",
-                                    fontSize = 12.sp,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                            Switch(
-                                checked = autoUnfreeze,
-                                onCheckedChange = {
-                                    autoUnfreeze = it
-                                    FreezerManager.setAutoUnfreezeEnabled(context, it)
-                                }
-                            )
-                        }
-                    }
-                }
-            }
-
             // Tag Filter Chips
             LazyRow(
                 modifier = Modifier

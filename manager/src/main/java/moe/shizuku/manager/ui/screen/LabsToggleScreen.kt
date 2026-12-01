@@ -30,6 +30,7 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.outlined.AccessibilityNew
 import androidx.compose.material.icons.outlined.DeveloperMode
 import androidx.compose.material.icons.outlined.Dns
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.OpenInNew
 import androidx.compose.material.icons.outlined.RestartAlt
 import androidx.compose.material.icons.outlined.Shield
@@ -560,6 +561,41 @@ fun LabsToggleScreen(
         }
     }
 
+    var showInfoDialog by remember { mutableStateOf(false) }
+
+    if (showInfoDialog) {
+        AlertDialog(
+            onDismissRequest = { showInfoDialog = false },
+            title = { Text(stringResource(feature.titleRes)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(stringResource(feature.descriptionRes))
+                    if (feature == AppToggleFeature.FIREWALL) {
+                        FirewallDashboard(
+                            totalApps = apps.size,
+                            configuredBlocked = firewallConfiguredBlockedCount,
+                            gateOn = gateOn,
+                            shizukuRunning = running,
+                            chainEnabled = firewallChainEnabled
+                        )
+                    } else if (feature == AppToggleFeature.AUTOSTART) {
+                        AutostartDashboard(
+                            totalApps = apps.size,
+                            configuredRestricted = apps.count { it.packageName in blocked },
+                            gateOn = gateOn,
+                            shizukuRunning = running
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showInfoDialog = false }) {
+                    Text(stringResource(android.R.string.ok))
+                }
+            }
+        )
+    }
+
     Column(modifier = Modifier.fillMaxSize()) {
         TopAppBar(
             title = {
@@ -594,6 +630,9 @@ fun LabsToggleScreen(
                 }
             },
             actions = {
+                IconButton(onClick = { showInfoDialog = true }) {
+                    Icon(Icons.Outlined.Info, contentDescription = "Info")
+                }
                 TextButton(
                     onClick = {
                         selectionMode = !selectionMode
@@ -616,29 +655,6 @@ fun LabsToggleScreen(
             }
         )
 
-        Text(
-            text = stringResource(feature.descriptionRes),
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        if (feature == AppToggleFeature.FIREWALL) {
-            FirewallDashboard(
-                totalApps = apps.size,
-                configuredBlocked = firewallConfiguredBlockedCount,
-                gateOn = gateOn,
-                shizukuRunning = running,
-                chainEnabled = firewallChainEnabled
-            )
-        }
-        if (feature == AppToggleFeature.AUTOSTART) {
-            AutostartDashboard(
-                totalApps = apps.size,
-                configuredRestricted = apps.count { it.packageName in blocked },
-                gateOn = gateOn,
-                shizukuRunning = running
-            )
-        }
         if (feature.needsShell && !running) {
             Text(
                 text = stringResource(R.string.apps_needs_shizuku),

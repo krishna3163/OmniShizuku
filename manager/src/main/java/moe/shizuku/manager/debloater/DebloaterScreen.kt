@@ -1,5 +1,7 @@
 package moe.shizuku.manager.debloater
 
+import androidx.compose.animation.AnimatedVisibility
+
 import android.widget.Toast
 import android.content.Intent
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -259,20 +261,27 @@ fun DebloaterScreen(
                 }
             }
 
-            Surface(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
-                shape = MaterialTheme.shapes.large,
-                color = MaterialTheme.colorScheme.surfaceContainerHigh
-            ) {
-                Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
-                    Text("Package overview", style = MaterialTheme.typography.titleSmall)
-                    Text(
-                        "${apps.size} packages · ${apps.count { it.uadEntry?.removal == UadRemoval.RECOMMENDED }} UAD-recommended · " +
-                            "${apps.count { it.state == AppState.DISABLED }} disabled · " +
-                            "${apps.count { it.state == AppState.UNINSTALLED }} removed for this user",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+            val showOverview by remember {
+                derivedStateOf {
+                    listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 0
+                }
+            }
+            AnimatedVisibility(visible = showOverview) {
+                Surface(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+                    shape = MaterialTheme.shapes.large,
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh
+                ) {
+                    Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
+                        Text("Package overview", style = MaterialTheme.typography.titleSmall)
+                        Text(
+                            "${apps.size} packages · ${apps.count { it.uadEntry?.removal == UadRemoval.RECOMMENDED }} UAD-recommended · " +
+                                "${apps.count { it.state == AppState.DISABLED }} disabled · " +
+                                "${apps.count { it.state == AppState.UNINSTALLED }} removed for this user",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                 }
             }
 
