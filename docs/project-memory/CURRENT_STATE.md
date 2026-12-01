@@ -13,6 +13,7 @@
 - **Build Tool**: Gradle 9.8.2, AGP `9.5.0-rc01`, Kotlin `2.4.21`
 
 ## Completed Improvements (Latest Pass)
+1. **Release Signing Configuration** (2026-12-01): The existing APK and manual release workflows now consume `RELEASE_KEYSTORE_BASE64`, `RELEASE_KEY_ALIAS`, `RELEASE_KEY_PASSWORD`, and `RELEASE_STORE_PASSWORD`; release builds fail closed when signing inputs are absent, while PR/debug builds remain independent. No Jules automation exists in this checkout, so `JULES_API_KEY` is not consumed. Workflow execution and signing with repository secrets have not yet been verified.
 1. **Caffeinate Quick Settings Long-Press Routing** (2026-11-29): Added `QS_TILE_PREFERENCES` handling for the quick actions dialog and robust `ComponentName`/legacy extra parsing, so Caffeinate tile long-press no longer falls through to Private DNS actions.
 2. **Audio Mixer Module Created** (2026-11-27): New `audio/mixer` package with shared infrastructure for Audio Stream Master, Mixed Audio, and SoundMaster features including routing, volume mixing, gain staging, and AppOps-based focus management.
 2. **GitHub Issue #73 Fixed**: `ShizukuConfigManager.java` no longer overwrites stored `FLAG_ALLOWED` entries with `0` on server restart (`shouldMigrateLegacyAllowed`), and flushes immediately on `updateLocked`/`removeLocked`.
@@ -43,7 +44,7 @@
 - Added Essentials status/quick-toggle affordances, permission group counts, and Force Dark bulk changes. Local JBR is still missing `jlink.exe`; push this commit to let GitHub Actions verify the new Kotlin/UI edits.
 
 ## Remaining Parity Backlog
-- Full list tracked in `docs/project-memory/MASTER_TODO.md` (`FORK-12`..`FORK-14` and `ESS-09`..`ESS-12`, plus CI signing keystore secret `KEYSTORE_BASE64` in GitHub repo settings for cross-build APK signature continuity).
+- Full list tracked in `docs/project-memory/MASTER_TODO.md` (`FORK-12`..`FORK-14` and `ESS-09`..`ESS-12`).
 
 ## Build Status (as of 2026-11-30)
 

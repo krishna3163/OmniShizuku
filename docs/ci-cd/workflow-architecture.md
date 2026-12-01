@@ -29,7 +29,7 @@ flowchart TD
     subgraph Release_Stage ["Phase 3: Release Packaging & Promotion"]
         Gate["Owner Gate (krishna3163 check)"]
         SignAPK["APK Signing & Alignment\n(v1/v2/v3 signing schemes)"]
-        PublishRelease["Publish GitHub Release\n• Universal APK\n• Debug APK\n• Release Notes"]
+        PublishRelease["Publish GitHub Release\n• Signed APK variants\n• Signed AAB\n• Release Notes"]
     end
 
     PR --> AndroidCI
@@ -71,8 +71,9 @@ flowchart TD
 - **Trigger:** Manual dispatch by repository owner or tag push.
 - **Execution Flow:**
   1. **Owner Gate:** Validates that the initiating actor is `krishna3163`; aborts with `exit 1` for unauthorized callers.
-  2. **Tag Validation:** Verifies semantic versioning format (e.g. `v1.0.0`).
-  3. **Keystore Extraction:** Decodes `${{ secrets.KEYSTORE_BASE64 }}`; if omitted, generates a valid fallback debug keystore for automated testing.
-  4. **Compilation & Packaging:** Runs `./gradlew :manager:assembleRelease :manager:assembleDebug "-PomniVersionName=v1.0.0"`.
-  5. **Artifact Publishing:** Creates GitHub Release `v1.0.0`, attaches signed APKs, and generates markdown release changelog.
+  2. **Tag Validation:** Verifies the requested release tag.
+  3. **Debug Build:** Runs tests and `:manager:assembleDebug` without release credentials.
+  4. **Release Signing:** Decodes `${{ secrets.RELEASE_KEYSTORE_BASE64 }}` to `$RUNNER_TEMP`; injects `RELEASE_KEY_ALIAS`, `RELEASE_KEY_PASSWORD`, and `RELEASE_STORE_PASSWORD` only into release Gradle tasks. Missing credentials fail the release; no debug-signing fallback is used.
+  5. **Compilation & Verification:** Builds `:manager:assembleRelease` and `:manager:bundleRelease`, verifies APK signatures with `apksigner` and AAB signatures with `jarsigner`.
+  6. **Artifact Publishing:** Uploads signed APK variants and AAB as workflow artifacts and attaches them to the GitHub Release.
 

@@ -14,7 +14,9 @@
     <string name="labs_tools_count">%1$d tools</string>
     <string name="labs_total_tools">%1$d tools available</string>
     <string name="labs_firewall_desc">Control per-app network access. Blocked apps are denied network access where supported by the backend.</string>
-    <string name="labs_autostart_desc">Control which apps may run in the background or start automatically. Requires Shizuku/ADB.</string>
+    <string name="labs_autostart_desc">Manage Android\'s RUN_ANY_IN_BACKGROUND AppOp. This restricts background execution where supported; it does not universally block boot receivers or monitor background activity. Requires Shizuku/ADB.</string>
+    <string name="labs_filter_background_allowed">Background allowed</string>
+    <string name="labs_filter_background_restricted">Background restricted</string>
     <string name="labs_hiding_desc">Manage app visibility for selected system signals. Availability and behavior depend on device and backend.</string>
     <string name="labs_force_dark_desc">Force dark mode for supported apps. Toggling may close the target app to apply changes.</string>
     <string name="labs_hiding_screen_desc">Choose a hiding mode, then select which apps should see that signal hidden. Behavior depends on device and backend.</string>

@@ -239,7 +239,7 @@ class MixedAudioActivity : AppActivity() {
             text = context.getString(R.string.unmute_all_apps)
             setOnClickListener {
                 focusMap.filter { it.value.muted }.forEach { (t, u) ->
-                    runCommand("appops set $t PLAY_AUDIO allow", false)
+                    runCommand("appops set $t PLAY_AUDIO default", false)
                 }
                 dialog.dismiss()
                 reloadApps()
@@ -249,7 +249,7 @@ class MixedAudioActivity : AppActivity() {
             text = context.getString(R.string.disable_all_mixedaudio)
             setOnClickListener {
                 focusMap.filter { it.value.focus != AudioState.Focus.ALLOWED }.forEach { (t, u) ->
-                    runCommand("appops set $t TAKE_AUDIO_FOCUS allow", false)
+                    runCommand("appops set $t TAKE_AUDIO_FOCUS default", false)
                 }
                 dialog.dismiss()
                 reloadApps()
@@ -272,14 +272,12 @@ class MixedAudioActivity : AppActivity() {
         layout.setPadding(50, 0, 50, 0)
         layout.orientation = LinearLayout.VERTICAL
         val btns = linkedMapOf(
-            "Mute app audio" to "appops set $packageName PLAY_AUDIO deny",
-            "Unmute app audio" to "appops set $packageName PLAY_AUDIO allow",
-            "Disable MixedAudio" to "appops set $packageName TAKE_AUDIO_FOCUS allow",
-            "Enable MixedAudio" to "appops set $packageName TAKE_AUDIO_FOCUS ignore",
-            "Force Enable MixedAudio" to "appops set $packageName TAKE_AUDIO_FOCUS deny"
+            "Mute app audio (AppOps)" to "appops set $packageName PLAY_AUDIO deny",
+            "Allow app audio (AppOps)" to "appops set $packageName PLAY_AUDIO allow",
+            "Allow mixed audio focus (AppOps advisory)" to
+                "appops set $packageName TAKE_AUDIO_FOCUS ignore",
+            "Reset audio focus override" to "appops set $packageName TAKE_AUDIO_FOCUS default"
         )
-        btns.remove(btns.keys.toList()[if (state.muted) 0 else 1])
-        btns.remove(btns.keys.toList()[state.focus.ordinal + 1])
 
         btns.forEach { (t, u) ->
             layout.addView(MaterialButton(this).apply {
