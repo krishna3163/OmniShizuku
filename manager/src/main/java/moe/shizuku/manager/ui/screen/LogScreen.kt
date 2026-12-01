@@ -341,6 +341,21 @@ private fun AppLogTab(bottomPadding: Dp) {
             // dialog to do it.
             IconButton(
                 onClick = {
+                    context.startActivity(
+                        android.content.Intent(
+                            context,
+                            moe.shizuku.manager.settings.BugReportDialogActivity::class.java
+                        )
+                    )
+                }
+            ) {
+                Icon(
+                    androidx.compose.material.icons.Icons.Outlined.BugReport,
+                    contentDescription = "Report Error"
+                )
+            }
+            IconButton(
+                onClick = {
                     scope.launch {
                         if (!shareAppLog(context)) {
                             Toast.makeText(
