@@ -161,6 +161,10 @@ fun InstallerScreen(path: String?, bottomPadding: Dp, onBack: () -> Unit) {
         installed = null
         unreadable = false
         if (file == null) return@LaunchedEffect
+        // A bundle is not a package, and there is nothing about an app to show until one has been
+        // unpacked: reading the archive as a package would be a copy of all of it into the cache
+        // for an answer already known - that it is not one.
+        if (isArchive(file)) return@LaunchedEffect
         reading = true
         val read = withContext(Dispatchers.IO) { PackageInspect.read(context, file) }
         // Only once the package has a name is there anything to look up, and a package that cannot
@@ -223,7 +227,7 @@ fun InstallerScreen(path: String?, bottomPadding: Dp, onBack: () -> Unit) {
     ) { selected ->
         batchQueue = selected.take(MAX_BATCH_INSTALLS)
         batchNames = batchQueue.mapIndexed { index, uri ->
-            displayName(context, uri) ?: "Package ${index + 1}"
+            displayName(context, uri) ?: context.getString(R.string.install_bulk_file, index + 1)
         }
         batchSelectionWarning = selected.size > MAX_BATCH_INSTALLS
         batchResults = emptyList()
@@ -240,7 +244,8 @@ fun InstallerScreen(path: String?, bottomPadding: Dp, onBack: () -> Unit) {
             val completed = mutableListOf<BatchInstallResult>()
             queue.forEachIndexed { index, uri ->
                 batchCurrent = index + 1
-                val name = batchNames.getOrNull(index) ?: "Package ${index + 1}"
+                val name = batchNames.getOrNull(index)
+                    ?: context.getString(R.string.install_bulk_file, index + 1)
                 val file = withContext(Dispatchers.IO) { stage(context, uri) }
                 if (file == null) {
                     completed += BatchInstallResult(
@@ -333,7 +338,7 @@ fun InstallerScreen(path: String?, bottomPadding: Dp, onBack: () -> Unit) {
                                 PillButton(
                                     enabled = !running && !batchRunning,
                                     onClick = { batchPicker.launch(arrayOf("*/*")) }
-                                ) { Text("Batch") }
+                                ) { Text(stringResource(R.string.install_bulk)) }
                             }
                         },
                         centerSlots = true
@@ -341,8 +346,15 @@ fun InstallerScreen(path: String?, bottomPadding: Dp, onBack: () -> Unit) {
                 }
             }
 
-            if (target != null) {
-                item { PackageDetailsCard(details, installed, reading, unreadable) }
+            val chosen = target
+            if (chosen != null) {
+                // A zip has no package of its own to describe; what can be said about it is that
+                // everything inside goes, which is the thing the details below cannot say.
+                if (isArchive(chosen)) {
+                    item { BundleNoteCard(isZip = chosen.endsWith(".zip", ignoreCase = true)) }
+                } else {
+                    item { PackageDetailsCard(details, installed, reading, unreadable) }
+                }
             }
 
             if (batchQueue.isNotEmpty()) {
@@ -352,20 +364,25 @@ fun InstallerScreen(path: String?, bottomPadding: Dp, onBack: () -> Unit) {
                             modifier = Modifier.padding(16.dp),
                             verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Text("Batch queue (${batchQueue.size})", style = MaterialTheme.typography.titleSmall)
+                            Text(
+                                stringResource(R.string.install_bulk_queue, batchQueue.size),
+                                style = MaterialTheme.typography.titleSmall
+                            )
                             if (batchSelectionWarning) {
                                 Text(
-                                    "The queue is limited to $MAX_BATCH_INSTALLS files. The remaining selections were skipped.",
+                                    stringResource(R.string.install_bulk_limit, MAX_BATCH_INSTALLS),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.error
                                 )
                             }
                             batchQueue.forEachIndexed { index, uri ->
-                                val name = batchNames.getOrNull(index) ?: "Package ${index + 1}"
+                                val name = batchNames.getOrNull(index)
+                                    ?: stringResource(R.string.install_bulk_file, index + 1)
                                 Text(
-                                    text = buildString {
-                                        append(if (batchRunning && batchCurrent == index + 1) "Installing · " else "")
-                                        append(name)
+                                    text = if (batchRunning && batchCurrent == index + 1) {
+                                        stringResource(R.string.install_bulk_current, name)
+                                    } else {
+                                        name
                                     },
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -376,12 +393,26 @@ fun InstallerScreen(path: String?, bottomPadding: Dp, onBack: () -> Unit) {
                                 enabled = !running && !batchRunning,
                                 onClick = { installBatch() }
                             ) {
-                                Text(if (batchRunning) "Installing $batchCurrent of ${batchQueue.size}" else "Install ${batchQueue.size} packages")
+                                Text(
+                                    if (batchRunning) {
+                                        stringResource(
+                                            R.string.install_bulk_running,
+                                            batchCurrent,
+                                            batchQueue.size
+                                        )
+                                    } else {
+                                        stringResource(R.string.install_bulk_action, batchQueue.size)
+                                    }
+                                )
                             }
                             batchResults.forEach { entry ->
                                 val success = entry.outcome is AppInstall.Outcome.Done
                                 Text(
-                                    text = if (success) "Installed: ${entry.name}" else "Failed: ${entry.name}",
+                                    text = if (success) {
+                                        stringResource(R.string.install_bulk_installed, entry.name)
+                                    } else {
+                                        stringResource(R.string.install_bulk_failed, entry.name)
+                                    },
                                     style = MaterialTheme.typography.labelLarge,
                                     color = if (success) OmniTokens.brandPrimary() else MaterialTheme.colorScheme.error
                                 )
@@ -1010,6 +1041,45 @@ private suspend fun stage(context: Context, uri: Uri): String? = runCatching {
     val input = context.contentResolver.openInputStream(uri) ?: return null
     input.use { source -> AppInstall.stage(source, name) }
 }.getOrNull()
+
+/** Whether [path] is an archive of packages rather than one package. */
+private fun isArchive(path: String): Boolean =
+    listOf(".apks", ".apkm", ".xapk", ".zip").any { path.endsWith(it, ignoreCase = true) }
+
+/** What a zip does, in the place its package details would otherwise be. */
+@Composable
+private fun BundleNoteCard(isZip: Boolean) {
+    SegmentedCard {
+        SegmentedListItem(
+            headlineContent = {
+                Text(
+                    stringResource(
+                        if (isZip) R.string.install_zip_bundle else R.string.install_split_bundle
+                    )
+                )
+            },
+            supportingContent = {
+                Text(
+                    stringResource(
+                        if (isZip) {
+                            R.string.install_zip_bundle_desc
+                        } else {
+                            R.string.install_split_bundle_desc
+                        }
+                    )
+                )
+            },
+            leadingContent = {
+                Icon(
+                    Icons.Outlined.Android,
+                    contentDescription = null,
+                    modifier = Modifier.size(22.dp)
+                )
+            },
+            centerSlots = true
+        )
+    }
+}
 
 private fun displayName(context: Context, uri: Uri): String? = runCatching {
     context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)

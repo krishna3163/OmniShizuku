@@ -37,7 +37,19 @@ object DozeManager {
     }
 
     suspend fun forceDeepIdle(): String = withContext(Dispatchers.IO) {
-        runShellCommand("dumpsys deviceidle force-idle deep") ?: "Executed"
+        requestAndVerifyIdle(
+            command = "dumpsys deviceidle force-idle deep",
+            stateCommand = "dumpsys deviceidle get deep",
+            label = "deep idle"
+        )
+    }
+
+    suspend fun forceLightIdle(): String = withContext(Dispatchers.IO) {
+        requestAndVerifyIdle(
+            command = "dumpsys deviceidle force-idle light",
+            stateCommand = "dumpsys deviceidle get light",
+            label = "light idle"
+        )
     }
 
     suspend fun stepIdle(): String = withContext(Dispatchers.IO) {
@@ -45,7 +57,11 @@ object DozeManager {
     }
 
     suspend fun unforceIdle(): String = withContext(Dispatchers.IO) {
-        runShellCommand("dumpsys deviceidle unforce") ?: "Reset"
+        val result = runShellCommand("dumpsys deviceidle unforce")
+            ?: return@withContext "Reset command unavailable; check Shizuku."
+        val deep = runShellCommand("dumpsys deviceidle get deep")?.trim() ?: "unavailable"
+        val light = runShellCommand("dumpsys deviceidle get light")?.trim() ?: "unavailable"
+        "Reset command sent; actual deep/light states: $deep / $light. $result".trim()
     }
 
     suspend fun disableMotion(): String = withContext(Dispatchers.IO) {
@@ -65,5 +81,21 @@ object DozeManager {
         } else {
             out.take(500)
         }
+    }
+
+    fun isDeviceIdleMode(context: Context): Boolean =
+        (context.getSystemService(Context.POWER_SERVICE) as? android.os.PowerManager)
+            ?.isDeviceIdleMode == true
+
+    private fun requestAndVerifyIdle(
+        command: String,
+        stateCommand: String,
+        label: String
+    ): String {
+        val result = runShellCommand(command)
+            ?: return "$label command unavailable; check Shizuku."
+        val state = runShellCommand(stateCommand)?.trim()
+            ?: return "$label command sent, but actual state could not be verified."
+        return "$label command sent; actual state: $state. $result".trim()
     }
 }

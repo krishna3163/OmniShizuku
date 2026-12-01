@@ -81,6 +81,7 @@ fun DetailHost(
                 val scale = 1f - (backProgress * 0.08f)
                 scaleX = scale
                 scaleY = scale
+                translationX = size.width * backProgress * 0.08f
                 alpha = 1f - (backProgress * 0.25f)
             },
         color = MaterialTheme.colorScheme.background

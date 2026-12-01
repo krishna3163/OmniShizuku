@@ -10,6 +10,7 @@ import android.content.pm.PackageInfo
 import android.content.pm.PackageManager
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -30,6 +31,7 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Sort
+import androidx.compose.material.icons.outlined.Security
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.AlertDialog
@@ -73,6 +75,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import moe.shizuku.manager.R
+import moe.shizuku.manager.manage.AppAudit
 import moe.shizuku.manager.manage.AppOp
 import moe.shizuku.manager.manage.InstalledPackages
 import moe.shizuku.manager.manage.OpMode
@@ -112,7 +115,16 @@ enum class ManageFilter {
      * Apps with no launcher entry, so they never appear in the app drawer services,
      * system pieces and background components. The same meaning the Apps tab gives it.
      */
-    HIDDEN
+    HIDDEN,
+
+    /** Apps with a process alive right now, read from the shell's process list. */
+    RUNNING,
+
+    /** Apps installed in /system/priv-app, which hold permissions no ordinary app can. */
+    PRIVILEGED,
+
+    /** Apps holding overlay, notification listener or accessibility access. */
+    SPECIAL
 }
 
 /**
@@ -152,6 +164,12 @@ fun ManageScreen(
     // a different filter afterwards).
     var version by remember { mutableIntStateOf(0) }
     var selectionMode by rememberSaveable { mutableStateOf(false) }
+    // The audit and its app rows share this screen's navigation, so opening an app from the
+    // audit lands on the same detail page the list uses.
+    var auditOpen by rememberSaveable { mutableStateOf(false) }
+    var runningPackages by remember { mutableStateOf<Set<String>?>(null) }
+    var privilegedPackages by remember { mutableStateOf(emptySet<String>()) }
+    var specialPackages by remember { mutableStateOf(emptySet<String>()) }
     val selectedPackages = remember { mutableStateListOf<String>() }
     val batchOps = remember { PackageTools.supportedOps() }
     var selectedBatchOp by remember { mutableStateOf(batchOps.firstOrNull()) }
@@ -247,15 +265,24 @@ fun ManageScreen(
             return@LaunchedEffect
         }
         if (derivedFor == version) return@LaunchedEffect
-        launcherless = withContext(Dispatchers.IO) {
-            InstalledPackages.launcherless(context, apps)
+        val derived = withContext(Dispatchers.IO) {
+            Triple(
+                InstalledPackages.launcherless(context, apps),
+                InstalledPackages.runningPackages(),
+                AppAudit.privileged(apps)
+            )
         }
+        launcherless = derived.first
+        runningPackages = derived.second
+        privilegedPackages = derived.third
+        specialPackages = withContext(Dispatchers.IO) { AppAudit.specialAccess(context, apps) }
         derivedFor = version
     }
 
     val shown = remember(
         apps, query, sortOrder, filter,
-        systemPackages, userPackages, disabledPackages, launcherless
+        systemPackages, userPackages, disabledPackages, launcherless,
+        runningPackages, privilegedPackages, specialPackages
     ) {
         val byFilter = when (filter) {
             ManageFilter.ALL -> apps
@@ -263,6 +290,9 @@ fun ManageScreen(
             ManageFilter.SYSTEM -> apps.filter { it.packageName in systemPackages }
             ManageFilter.DISABLED -> apps.filter { it.packageName in disabledPackages }
             ManageFilter.HIDDEN -> apps.filter { it.packageName in launcherless }
+            ManageFilter.RUNNING -> apps.filter { it.packageName in runningPackages.orEmpty() }
+            ManageFilter.PRIVILEGED -> apps.filter { it.packageName in privilegedPackages }
+            ManageFilter.SPECIAL -> apps.filter { it.packageName in specialPackages }
         }
         val trimmed = query.trim()
         val filtered = if (trimmed.isBlank()) {
@@ -285,6 +315,19 @@ fun ManageScreen(
         selectionMode = false
         selectedPackages.clear()
     }
+    if (auditOpen) {
+        BackHandler { auditOpen = false }
+        AppAuditScreen(
+            bottomPadding = bottomPadding,
+            onBack = { auditOpen = false },
+            onOpenApp = { packageName ->
+                auditOpen = false
+                openPackage = packageName
+            }
+        )
+        return
+    }
+
     if (open != null) {
         BackHandler { openPackage = null }
         AppDetailScreen(
@@ -332,6 +375,9 @@ fun ManageScreen(
             },
             actions = {
                 TelevisionRefreshButton(refreshing, refresh)
+                IconButton(onClick = { auditOpen = true }) {
+                    Icon(Icons.Outlined.Security, contentDescription = "Permission audit")
+                }
                 TextButton(
                     onClick = {
                         selectionMode = !selectionMode
@@ -366,8 +412,9 @@ fun ManageScreen(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp, vertical = 4.dp),
-            horizontalArrangement = Arrangement.SpaceBetween
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             ManageFilter.entries.forEach { option ->
                 val count = when (option) {
@@ -376,6 +423,9 @@ fun ManageScreen(
                     ManageFilter.SYSTEM -> systemPackages.size
                     ManageFilter.DISABLED -> disabledPackages.size
                     ManageFilter.HIDDEN -> launcherless.size
+                    ManageFilter.RUNNING -> runningPackages?.size ?: 0
+                    ManageFilter.PRIVILEGED -> privilegedPackages.size
+                    ManageFilter.SPECIAL -> specialPackages.size
                 }
                 AppFilterChip(
                     label = stringResource(
@@ -385,6 +435,9 @@ fun ManageScreen(
                             ManageFilter.SYSTEM -> R.string.manage_filter_system
                             ManageFilter.DISABLED -> R.string.manage_filter_disabled
                             ManageFilter.HIDDEN -> R.string.manage_filter_hidden
+                            ManageFilter.RUNNING -> R.string.manage_filter_running
+                            ManageFilter.PRIVILEGED -> R.string.manage_filter_privileged
+                            ManageFilter.SPECIAL -> R.string.manage_filter_special
                         }
                     ),
                     count = count,
@@ -549,6 +602,12 @@ fun ManageScreen(
                     when {
                         query.isNotBlank() -> Text(
                             text = stringResource(R.string.apps_no_match),
+                            style = MaterialTheme.typography.bodyMedium,
+                            textAlign = TextAlign.Center
+                        )
+
+                        filter == ManageFilter.RUNNING && runningPackages == null -> Text(
+                            text = stringResource(R.string.manage_filter_running_unavailable),
                             style = MaterialTheme.typography.bodyMedium,
                             textAlign = TextAlign.Center
                         )
