@@ -68,7 +68,11 @@ object PrivateDnsManager {
 
         val connectivity = context.getSystemService(ConnectivityManager::class.java)
         val activeNetwork = connectivity?.activeNetwork
-        val linkProperties = activeNetwork?.let { connectivity.getLinkProperties(it) }
+        val linkProperties = if (connectivity != null && activeNetwork != null) {
+            connectivity.getLinkProperties(activeNetwork)
+        } else {
+            null
+        }
         val privateDnsActive = if (
             Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && linkProperties != null
         ) {

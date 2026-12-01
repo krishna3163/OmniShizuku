@@ -177,8 +177,8 @@ fun EssentialsScreen(
                         detail = Detail.PRIVATE_DNS
                     ),
                     EssentialItem(
-                        title = "Carrier Tethering Bypass",
-                        summary = "Unlocks carrier-restricted hotspot without tether provisioning checks",
+                        title = "Carrier Tethering Controller",
+                        summary = "Carrier settings, tethering capability and network diagnostics",
                         icon = Icons.Outlined.WifiTethering,
                         detail = Detail.TETHER
                     ),

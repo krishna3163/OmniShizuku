@@ -52,4 +52,23 @@ class SoundProfileManagerTest {
         assertEquals(2, result.restoredStreams)
         assertTrue(!result.applied)
     }
+
+    @Test
+    fun smartPresetsKeepAlarmAudibleAndAdjustIndependentStreams() {
+        val current = mapOf(
+            AudioManager.STREAM_MUSIC to 4,
+            AudioManager.STREAM_NOTIFICATION to 6,
+            AudioManager.STREAM_RING to 5,
+            AudioManager.STREAM_VOICE_CALL to 3,
+            AudioManager.STREAM_ALARM to 7,
+            AudioManager.STREAM_SYSTEM to 4
+        )
+        val maxima = current.keys.associateWith { 10 }
+        val profiles = SoundProfileManager.builtInProfiles(current, maxima).associateBy { it.kind }
+
+        assertEquals(10, profiles.getValue(SoundProfileKind.GAMING).volumes[AudioManager.STREAM_MUSIC])
+        assertEquals(2, profiles.getValue(SoundProfileKind.GAMING).volumes[AudioManager.STREAM_NOTIFICATION])
+        assertEquals(7, profiles.getValue(SoundProfileKind.SLEEP).volumes[AudioManager.STREAM_ALARM])
+        assertEquals(0, profiles.getValue(SoundProfileKind.SLEEP).volumes[AudioManager.STREAM_RING])
+    }
 }

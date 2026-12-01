@@ -53,80 +53,6 @@ fun PrivateDnsScreen(
                 }
             }
 
-            @Composable
-            private fun DnsHealthCard(report: PrivateDnsManager.HealthReport?) {
-                Card(
-                    shape = MaterialTheme.shapes.extraLarge,
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
-                ) {
-                    Column(
-                        modifier = Modifier.fillMaxWidth().padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        Text("DNS Health", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                        if (report == null) {
-                            Text(
-                                "Diagnostics are unavailable until system DNS settings can be read.",
-                                style = MaterialTheme.typography.bodySmall
-                            )
-                            return@Column
-                        }
-
-                        val configuration = report.configuration
-                        Text(
-                            "Configuration: ${
-                                if (configuration == null) "Unavailable"
-                                else if (report.configurationValid) "Valid · ${configuration.mode.title}"
-                                else "Invalid hostname"
-                            }",
-                            style = MaterialTheme.typography.bodyMedium
-                        )
-                        configuration?.hostname?.let { hostname ->
-                            Text("Configured hostname: $hostname", style = MaterialTheme.typography.bodySmall)
-                        }
-
-                        Text(
-                            "Connectivity: ${
-                                when (report.privateDnsActive) {
-                                    true -> "Private DNS active on the current network"
-                                    false -> "Private DNS is not active on the current network"
-                                    null -> "Status unavailable (Android 9+ and an active network required)"
-                                }
-                            }",
-                            style = MaterialTheme.typography.bodySmall
-                        )
-                        report.activeProviderHostname?.let {
-                            Text("Active provider hostname: $it", style = MaterialTheme.typography.bodySmall)
-                        }
-
-                        val lookupStatus = if (report.successfulLookups > 0) {
-                            "${report.successfulLookups}/${report.lookupCount} system DNS lookups succeeded"
-                        } else {
-                            "System DNS lookups failed"
-                        }
-                        val latency = report.medianLookupLatencyMs?.let { " · median ${it} ms" }.orEmpty()
-                        Text("$lookupStatus$latency", style = MaterialTheme.typography.bodySmall)
-                        Text(
-                            "Address records: IPv4 ${if (report.ipv4Resolved) "available" else "not resolved"} · IPv6 ${if (report.ipv6Resolved) "available" else "not resolved"}",
-                            style = MaterialTheme.typography.bodySmall
-                        )
-                        Text(
-                            "Filtering protection: provider-advertised only; this screen cannot verify blocked content.",
-                            style = MaterialTheme.typography.bodySmall
-                        )
-                        Text(
-                            "DNS leak test: upstream resolver identity is not exposed by Android. Automatic-mode fallback is system-managed.",
-                            style = MaterialTheme.typography.bodySmall
-                        )
-                    }
-                }
-            }
-
-            private fun filterLabel(value: Boolean?): String = when (value) {
-                true -> "Yes"
-                false -> "No"
-                null -> "Not listed"
-            }
             loading = false
         }
     }
@@ -353,4 +279,78 @@ fun PrivateDnsScreen(
             }
         }
     }
+}
+
+@Composable
+private fun DnsHealthCard(report: PrivateDnsManager.HealthReport?) {
+    Card(
+        shape = MaterialTheme.shapes.extraLarge,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Text("DNS Health", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            if (report == null) {
+                Text(
+                    "Diagnostics are unavailable until system DNS settings can be read.",
+                    style = MaterialTheme.typography.bodySmall
+                )
+                return@Column
+            }
+
+            val configuration = report.configuration
+            Text(
+                "Configuration: ${
+                    if (configuration == null) "Unavailable"
+                    else if (report.configurationValid) "Valid · ${configuration.mode.title}"
+                    else "Invalid hostname"
+                }",
+                style = MaterialTheme.typography.bodyMedium
+            )
+            configuration?.hostname?.let { hostname ->
+                Text("Configured hostname: $hostname", style = MaterialTheme.typography.bodySmall)
+            }
+            Text(
+                "Connectivity: ${
+                    when (report.privateDnsActive) {
+                        true -> "Private DNS active on the current network"
+                        false -> "Private DNS is not active on the current network"
+                        null -> "Status unavailable (Android 9+ and an active network required)"
+                    }
+                }",
+                style = MaterialTheme.typography.bodySmall
+            )
+            report.activeProviderHostname?.let {
+                Text("Active provider hostname: $it", style = MaterialTheme.typography.bodySmall)
+            }
+
+            val lookupStatus = if (report.successfulLookups > 0) {
+                "${report.successfulLookups}/${report.lookupCount} system DNS lookups succeeded"
+            } else {
+                "System DNS lookups failed"
+            }
+            val latency = report.medianLookupLatencyMs?.let { " · median ${it} ms" }.orEmpty()
+            Text("$lookupStatus$latency", style = MaterialTheme.typography.bodySmall)
+            Text(
+                "Address records: IPv4 ${if (report.ipv4Resolved) "available" else "not resolved"} · IPv6 ${if (report.ipv6Resolved) "available" else "not resolved"}",
+                style = MaterialTheme.typography.bodySmall
+            )
+            Text(
+                "Filtering protection: provider-advertised only; this screen cannot verify blocked content.",
+                style = MaterialTheme.typography.bodySmall
+            )
+            Text(
+                "DNS leak test: upstream resolver identity is not exposed by Android. Automatic-mode fallback is system-managed.",
+                style = MaterialTheme.typography.bodySmall
+            )
+        }
+    }
+}
+
+private fun filterLabel(value: Boolean?): String = when (value) {
+    true -> "Yes"
+    false -> "No"
+    null -> "Not listed"
 }

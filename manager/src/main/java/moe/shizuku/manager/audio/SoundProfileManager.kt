@@ -12,6 +12,12 @@ enum class SoundProfileKind {
     VIBRATE,
     NIGHT,
     MEETING,
+    GAMING,
+    MOVIE,
+    STUDY,
+    DRIVING,
+    OUTDOOR,
+    SLEEP,
     CUSTOM
 }
 
@@ -42,20 +48,93 @@ object SoundProfileManager {
 
     fun builtIns(context: Context): List<SoundProfile> {
         val current = capture(context)
+        val maxima = AudioMasterManager.getStreamVolumes(context)
+            .filter { it.supported }
+            .associate { it.streamType to it.maxVolume }
+        return builtInProfiles(current.volumes, maxima)
+    }
+
+    fun builtInProfiles(
+        currentVolumes: Map<Int, Int>,
+        maxVolumes: Map<Int, Int>
+    ): List<SoundProfile> {
+        fun maximum(stream: Int) = maxVolumes[stream] ?: currentVolumes[stream] ?: 0
+        fun profile(
+            name: String,
+            kind: SoundProfileKind,
+            changes: Map<Int, Int> = emptyMap(),
+            ringerMode: Int? = null
+        ) = SoundProfile(
+            name = name,
+            kind = kind,
+            volumes = currentVolumes + changes,
+            ringerMode = ringerMode
+        )
+
+        val reduced = currentVolumes.mapValues { (_, value) -> value / 2 }
+        val minimal = currentVolumes.mapValues { (stream, value) ->
+            if (stream == AudioManager.STREAM_ALARM) value else value / 5
+        }
         return listOf(
-            SoundProfile("Normal", SoundProfileKind.NORMAL, current.volumes, AudioManager.RINGER_MODE_NORMAL),
-            SoundProfile("Silent", SoundProfileKind.SILENT, current.volumes, AudioManager.RINGER_MODE_SILENT),
-            SoundProfile("Vibrate", SoundProfileKind.VIBRATE, current.volumes, AudioManager.RINGER_MODE_VIBRATE),
-            SoundProfile("Night", SoundProfileKind.NIGHT, current.volumes.mapValues { (_, value) -> value / 2 }, AudioManager.RINGER_MODE_SILENT),
-            SoundProfile("Meeting", SoundProfileKind.MEETING, current.volumes.mapValues { (_, value) -> value / 3 }, AudioManager.RINGER_MODE_VIBRATE)
+            profile("Normal", SoundProfileKind.NORMAL, ringerMode = AudioManager.RINGER_MODE_NORMAL),
+            profile("Silent", SoundProfileKind.SILENT, ringerMode = AudioManager.RINGER_MODE_SILENT),
+            profile("Vibrate", SoundProfileKind.VIBRATE, ringerMode = AudioManager.RINGER_MODE_VIBRATE),
+            profile("Night", SoundProfileKind.NIGHT, reduced, AudioManager.RINGER_MODE_SILENT),
+            profile("Meeting", SoundProfileKind.MEETING, currentVolumes.mapValues { (_, value) -> value / 3 }, AudioManager.RINGER_MODE_VIBRATE),
+            profile(
+                "Gaming",
+                SoundProfileKind.GAMING,
+                mapOf(
+                    AudioManager.STREAM_MUSIC to maximum(AudioManager.STREAM_MUSIC),
+                    AudioManager.STREAM_NOTIFICATION to maximum(AudioManager.STREAM_NOTIFICATION) / 4
+                ),
+                AudioManager.RINGER_MODE_NORMAL
+            ),
+            profile(
+                "Movie",
+                SoundProfileKind.MOVIE,
+                mapOf(
+                    AudioManager.STREAM_MUSIC to maximum(AudioManager.STREAM_MUSIC),
+                    AudioManager.STREAM_SYSTEM to maximum(AudioManager.STREAM_SYSTEM) / 4
+                ),
+                AudioManager.RINGER_MODE_NORMAL
+            ),
+            profile(
+                "Study",
+                SoundProfileKind.STUDY,
+                mapOf(
+                    AudioManager.STREAM_RING to 0,
+                    AudioManager.STREAM_NOTIFICATION to 0
+                ),
+                AudioManager.RINGER_MODE_SILENT
+            ),
+            profile(
+                "Driving",
+                SoundProfileKind.DRIVING,
+                mapOf(
+                    AudioManager.STREAM_RING to maximum(AudioManager.STREAM_RING),
+                    AudioManager.STREAM_VOICE_CALL to maximum(AudioManager.STREAM_VOICE_CALL)
+                ),
+                AudioManager.RINGER_MODE_NORMAL
+            ),
+            profile(
+                "Outdoor",
+                SoundProfileKind.OUTDOOR,
+                mapOf(
+                    AudioManager.STREAM_RING to maximum(AudioManager.STREAM_RING),
+                    AudioManager.STREAM_NOTIFICATION to maximum(AudioManager.STREAM_NOTIFICATION)
+                ),
+                AudioManager.RINGER_MODE_NORMAL
+            ),
+            profile("Sleep", SoundProfileKind.SLEEP, minimal, AudioManager.RINGER_MODE_SILENT)
         )
     }
 
     fun capture(context: Context): SoundProfile {
         val audio = context.getSystemService(AudioManager::class.java)
-        val volumes = AudioMasterManager.STREAMS.associate { (stream, _) ->
-            stream to runCatching { audio.getStreamVolume(stream) }.getOrDefault(0)
-        }
+        val volumes = AudioMasterManager.getStreamVolumes(context)
+            .filter { it.supported }
+            .associate { it.streamType to it.currentVolume }
         return SoundProfile(
             name = "Current",
             kind = SoundProfileKind.CUSTOM,
