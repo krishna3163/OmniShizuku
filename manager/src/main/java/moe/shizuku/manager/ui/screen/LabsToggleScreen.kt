@@ -213,6 +213,7 @@ enum class AppToggleFeature(
  * list to choose from, this has nothing else to offer.
  */
 private enum class ToggleFilter { ALL, ALLOWED, BLOCKED }
+private enum class ToggleKindFilter { ALL, USER, SYSTEM, DISABLED, HIDDEN }
 
 /**
  * How much of itself a list keeps while its mode is switched off.
@@ -242,7 +243,7 @@ fun LabsToggleScreen(
     // kind of app it is, so a system package can be told from something you installed.
     var kind by remember(feature) {
         mutableStateOf(
-            if (feature == AppToggleFeature.AUTOSTART) ManageFilter.USER else ManageFilter.ALL
+            if (feature == AppToggleFeature.AUTOSTART) ToggleKindFilter.USER else ToggleKindFilter.ALL
         )
     }
     var version by remember { mutableIntStateOf(0) }
@@ -429,11 +430,11 @@ fun LabsToggleScreen(
         val byKind = if (feature.userAppsOnly) {
             apps.filter { it.packageName in userPackages }
         } else when (kind) {
-            ManageFilter.ALL -> apps
-            ManageFilter.USER -> apps.filter { it.packageName in userPackages }
-            ManageFilter.SYSTEM -> apps.filter { it.packageName in systemPackages }
-            ManageFilter.DISABLED -> apps.filter { it.packageName in disabledPackages }
-            ManageFilter.HIDDEN -> apps.filter { it.packageName in launcherless }
+            ToggleKindFilter.ALL -> apps
+            ToggleKindFilter.USER -> apps.filter { it.packageName in userPackages }
+            ToggleKindFilter.SYSTEM -> apps.filter { it.packageName in systemPackages }
+            ToggleKindFilter.DISABLED -> apps.filter { it.packageName in disabledPackages }
+            ToggleKindFilter.HIDDEN -> apps.filter { it.packageName in launcherless }
         }
         val byState = when (filter) {
             ToggleFilter.ALL -> byKind
@@ -695,22 +696,22 @@ fun LabsToggleScreen(
         ) {
             // Not on a hiding list: everything on one is an app somebody installed, so there
             // is no second kind of app to tell it apart from.
-            if (!feature.userAppsOnly) ManageFilter.entries.forEach { option ->
+            if (!feature.userAppsOnly) ToggleKindFilter.entries.forEach { option ->
                 val count = when (option) {
-                    ManageFilter.ALL -> apps.size
-                    ManageFilter.USER -> userPackages.size
-                    ManageFilter.SYSTEM -> systemPackages.size
-                    ManageFilter.DISABLED -> disabledPackages.size
-                    ManageFilter.HIDDEN -> launcherless.size
+                    ToggleKindFilter.ALL -> apps.size
+                    ToggleKindFilter.USER -> userPackages.size
+                    ToggleKindFilter.SYSTEM -> systemPackages.size
+                    ToggleKindFilter.DISABLED -> disabledPackages.size
+                    ToggleKindFilter.HIDDEN -> launcherless.size
                 }
                 AppFilterChip(
                     label = stringResource(
                         when (option) {
-                            ManageFilter.ALL -> R.string.manage_filter_all
-                            ManageFilter.USER -> R.string.manage_filter_user
-                            ManageFilter.SYSTEM -> R.string.manage_filter_system
-                            ManageFilter.DISABLED -> R.string.manage_filter_disabled
-                            ManageFilter.HIDDEN -> R.string.manage_filter_hidden
+                            ToggleKindFilter.ALL -> R.string.manage_filter_all
+                            ToggleKindFilter.USER -> R.string.manage_filter_user
+                            ToggleKindFilter.SYSTEM -> R.string.manage_filter_system
+                            ToggleKindFilter.DISABLED -> R.string.manage_filter_disabled
+                            ToggleKindFilter.HIDDEN -> R.string.manage_filter_hidden
                         }
                     ),
                     count = count,
@@ -972,7 +973,7 @@ fun LabsToggleScreen(
                                 textAlign = TextAlign.Center
                             )
 
-                            kind != ManageFilter.ALL -> Text(
+                            kind != ToggleKindFilter.ALL -> Text(
                                 text = stringResource(R.string.apps_filter_empty),
                                 style = MaterialTheme.typography.bodyMedium,
                                 textAlign = TextAlign.Center
