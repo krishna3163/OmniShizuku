@@ -1276,44 +1276,115 @@ private val FocusDirection.isVertical: Boolean
 @Composable
 private fun DolphyTabScreen(bottomPadding: androidx.compose.ui.unit.Dp) {
     val context = androidx.compose.ui.platform.LocalContext.current
-    Box(
+    var showInfo by remember { mutableStateOf(false) }
+    var plugins by remember { mutableStateOf<List<Pair<String, String>>>(emptyList()) }
+    var loading by remember { mutableStateOf(true) }
+
+    LaunchedEffect(Unit) {
+        loading = true
+        plugins = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            runCatching {
+                val url = java.net.URL("https://api.github.com/repos/unvoiddd/Dolphy-app-Plugins/contents/")
+                val conn = (url.openConnection() as java.net.HttpURLConnection).apply {
+                    connectTimeout = 10_000
+                    readTimeout = 10_000
+                    setRequestProperty("User-Agent", "OmniShizuku")
+                }
+                val body = conn.inputStream.bufferedReader().use { it.readText() }
+                val arr = org.json.JSONArray(body)
+                buildList {
+                    for (i in 0 until arr.length()) {
+                        val obj = arr.getJSONObject(i)
+                        val name = obj.optString("name")
+                        val htmlUrl = obj.optString("html_url")
+                        if (name.isNotBlank() && !name.startsWith(".") && !name.equals("README.md", true)) {
+                            add(name to htmlUrl)
+                        }
+                    }
+                }
+            }.getOrDefault(emptyList())
+        }
+        loading = false
+    }
+
+    if (showInfo) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { showInfo = false },
+            title = { Text("Dolphy Plugin Store") },
+            text = {
+                Text("Thanks to unvoiddd for maintaining Dolphy-app-Plugins! Tap below to visit the GitHub repository.")
+            },
+            confirmButton = {
+                androidx.compose.material3.Button(onClick = {
+                    showInfo = false
+                    runCatching {
+                        context.startActivity(
+                            android.content.Intent(
+                                android.content.Intent.ACTION_VIEW,
+                                android.net.Uri.parse("https://github.com/unvoiddd/Dolphy-app-Plugins")
+                            )
+                        )
+                    }
+                }) { Text("Open Repo") }
+            },
+            dismissButton = {
+                androidx.compose.material3.TextButton(onClick = { showInfo = false }) { Text("Close") }
+            }
+        )
+    }
+
+    Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(bottom = bottomPadding, start = 24.dp, end = 24.dp),
-        contentAlignment = Alignment.Center
+            .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = bottomPadding),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        androidx.compose.material3.ElevatedCard(modifier = Modifier.fillMaxWidth()) {
-            Column(
-                modifier = Modifier.padding(20.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                Text("Dolphy", style = MaterialTheme.typography.headlineSmall)
-                Text(
-                    "Launch Dolphy hardware & RF toolkit",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                androidx.compose.material3.Button(
-                    onClick = {
-                        val intent = android.content.Intent(context, com.droid.dolphy.MainActivity::class.java)
-                        context.startActivity(intent)
-                    },
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text("Open Dolphy")
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text("Dolphy & Plugin Store", style = MaterialTheme.typography.headlineSmall)
+            Row {
+                androidx.compose.material3.IconButton(onClick = { showInfo = true }) {
+                    Icon(androidx.compose.material.icons.Icons.Outlined.Settings, contentDescription = "Info")
                 }
-                androidx.compose.material3.OutlinedButton(
-                    onClick = {
-                        val intent = android.content.Intent(
-                            android.content.Intent.ACTION_VIEW,
-                            android.net.Uri.parse("https://github.com/unvoiddd/Dolphy-app-Plugins")
-                        )
-                        context.startActivity(intent)
-                    },
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text("Dolphy Plugins (GitHub)")
+                androidx.compose.material3.Button(onClick = {
+                    context.startActivity(android.content.Intent(context, com.droid.dolphy.MainActivity::class.java))
+                }) { Text("Open Dolphy") }
+            }
+        }
+        if (loading) {
+            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                androidx.compose.material3.CircularProgressIndicator()
+            }
+        } else if (plugins.isEmpty()) {
+            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Text("No plugins found.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        } else {
+            androidx.compose.foundation.lazy.LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                items(plugins.size) { idx ->
+                    val (name, url) = plugins[idx]
+                    androidx.compose.material3.ElevatedCard(modifier = Modifier.fillMaxWidth()) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text(name, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+                            androidx.compose.material3.Button(onClick = {
+                                runCatching {
+                                    context.startActivity(
+                                        android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url))
+                                    )
+                                }
+                            }) { Text("Install") }
+                        }
+                    }
                 }
             }
         }
