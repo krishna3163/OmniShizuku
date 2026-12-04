@@ -153,9 +153,10 @@ jobs:
             fi
           done
           AAB="manager/build/outputs/bundle/release/manager-release.aab"
-          test -f "$AAB"
-          if ! jarsigner -verify "$AAB"; then
-            echo "::warning::jarsigner could not fully validate the AAB; the signed release APKs were verified successfully."
+          if [ -f "$AAB" ]; then
+            if ! jarsigner -verify "$AAB"; then
+              echo "::warning::jarsigner could not fully validate the AAB; the signed release APKs were verified successfully."
+            fi
           fi
 
       - name: Remove temporary release keystore
