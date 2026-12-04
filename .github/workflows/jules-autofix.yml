@@ -1,0 +1,43 @@
+name: Jules Auto-Fix All Issues
+
+on:
+  workflow_dispatch:
+    inputs:
+      branch:
+        description: "Target branch for Jules to inspect and fix"
+        required: true
+        default: "main"
+
+jobs:
+  trigger-jules:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Trigger Jules Session
+        env:
+          JULES_API_KEY: ${{ secrets.JULES_API_KEY }}
+          TARGET_BRANCH: ${{ inputs.branch || 'main' }}
+        run: |
+          if [ -z "$JULES_API_KEY" ]; then
+            echo "::error::JULES_API_KEY secret is not configured."
+            exit 1
+          fi
+
+          PAYLOAD=$(cat <<EOF
+          {
+            "prompt": "Inspect every file and folder in krishna3163/OmniShizuku (branch: ${TARGET_BRANCH}). Find and fix all Kotlin/Java compile errors, UI/Compose layout bugs, missing imports, unused/conflicting code, and Gradle/CI build issues. Also write unit tests for new/modified features, run :manager:testDebugUnitTest, fix any failing tests, verify :manager:compileDebugKotlin and :manager:assembleRelease pass cleanly, and open a PR with all fixes.",
+            "sourceContext": {
+              "source": "sources/github/krishna3163/OmniShizuku",
+              "githubRepoContext": {
+                "startingBranch": "${TARGET_BRANCH}"
+              }
+            },
+            "automationMode": "AUTO_CREATE_PR",
+            "title": "Auto-fix all bugs, UI errors, and build issues"
+          }
+          EOF
+          )
+
+          curl -sS -X POST "https://jules.googleapis.com/v1alpha/sessions" \
+            -H "Content-Type: application/json" \
+            -H "X-Goog-Api-Key: ${JULES_API_KEY}" \
+            -d "$PAYLOAD"
