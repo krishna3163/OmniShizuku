@@ -1,6 +1,7 @@
 package moe.shizuku.manager.callrecorder
 
 import android.Manifest
+import android.content.Context
 import android.content.pm.PackageManager
 import android.media.MediaPlayer
 import android.media.MediaRecorder
@@ -16,25 +17,30 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Mic
 import androidx.compose.material.icons.outlined.PlayArrow
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Stop
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -45,17 +51,22 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import moe.shizuku.manager.utils.ShizukuStateMachine
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-/**
- * Clean Apache-2.0 Call & Voice Recorder implemented using standard Android MediaRecorder/MediaPlayer.
- */
+private enum class RecordingFormat(val label: String, val ext: String, val outputFormat: Int, val encoder: Int) {
+    M4A("M4A (AAC)", "m4a", MediaRecorder.OutputFormat.MPEG_4, MediaRecorder.AudioEncoder.AAC),
+    THREE_GP("3GP (AMR)", "3gp", MediaRecorder.OutputFormat.THREE_GPP, MediaRecorder.AudioEncoder.AMR_NB),
+    MP4("MP4 (AAC)", "mp4", MediaRecorder.OutputFormat.MPEG_4, MediaRecorder.AudioEncoder.AAC)
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CallRecorderScreen(
@@ -63,6 +74,24 @@ fun CallRecorderScreen(
     onBack: () -> Unit
 ) {
     val context = LocalContext.current
+    val prefs = remember { context.getSharedPreferences("omni_call_recorder", Context.MODE_PRIVATE) }
+
+    var recordIncoming by remember { mutableStateOf(prefs.getBoolean("record_incoming", true)) }
+    var recordOutgoing by remember { mutableStateOf(prefs.getBoolean("record_outgoing", true)) }
+    var recordContacts by remember { mutableStateOf(prefs.getBoolean("record_contacts", true)) }
+    var recordUnknown by remember { mutableStateOf(prefs.getBoolean("record_unknown", true)) }
+    var floatingButton by remember { mutableStateOf(prefs.getBoolean("floating_button", true)) }
+    var silentMode by remember { mutableStateOf(prefs.getBoolean("silent_mode", true)) }
+    var format by remember {
+        mutableStateOf(
+            RecordingFormat.entries.firstOrNull { it.name == prefs.getString("format", "M4A") }
+                ?: RecordingFormat.M4A
+        )
+    }
+
+    var showInfoDialog by remember { mutableStateOf(false) }
+    var showSettingsDialog by remember { mutableStateOf(false) }
+
     val recordingsDir = remember {
         File(context.getExternalFilesDir(null), "OmniRecordings").apply { mkdirs() }
     }
@@ -88,25 +117,33 @@ fun CallRecorderScreen(
 
     fun startRecording() {
         val stamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
-        val outFile = File(recordingsDir, "rec_$stamp.m4a")
-        val mr = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            MediaRecorder(context)
-        } else {
-            @Suppress("DEPRECATION")
-            MediaRecorder()
+        val outFile = File(recordingsDir, "call_$stamp.${format.ext}")
+        fun tryStart(source: Int): Boolean {
+            val mr = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                MediaRecorder(context)
+            } else {
+                @Suppress("DEPRECATION")
+                MediaRecorder()
+            }
+            return runCatching {
+                mr.setAudioSource(source)
+                mr.setOutputFormat(format.outputFormat)
+                mr.setAudioEncoder(format.encoder)
+                mr.setOutputFile(outFile.absolutePath)
+                mr.prepare()
+                mr.start()
+                recorder = mr
+                isRecording = true
+                true
+            }.getOrElse {
+                runCatching { mr.release() }
+                false
+            }
         }
-        runCatching {
-            mr.setAudioSource(MediaRecorder.AudioSource.MIC)
-            mr.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
-            mr.setAudioEncoder(MediaRecorder.AudioEncoder.AAC)
-            mr.setOutputFile(outFile.absolutePath)
-            mr.prepare()
-            mr.start()
-            recorder = mr
-            isRecording = true
-        }.onFailure {
-            runCatching { mr.release() }
-            Toast.makeText(context, "Could not start recording: ${it.message}", Toast.LENGTH_SHORT).show()
+        if (!tryStart(MediaRecorder.AudioSource.VOICE_COMMUNICATION)) {
+            if (!tryStart(MediaRecorder.AudioSource.MIC)) {
+                Toast.makeText(context, "Could not start recording", Toast.LENGTH_SHORT).show()
+            }
         }
     }
 
@@ -124,13 +161,89 @@ fun CallRecorderScreen(
         }
     }
 
+    if (showInfoDialog) {
+        AlertDialog(
+            onDismissRequest = { showInfoDialog = false },
+            title = { Text("Disclaimer & Info") },
+            text = {
+                Text(
+                    "Shizuku Call Recorder records audio locally on your device without external announcements. " +
+                        "Please ensure you comply with local call-recording laws in your region. " +
+                        "Save location: ${recordingsDir.absolutePath}"
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = { showInfoDialog = false }) { Text("OK") }
+            }
+        )
+    }
+
+    if (showSettingsDialog) {
+        AlertDialog(
+            onDismissRequest = { showSettingsDialog = false },
+            title = { Text("Call Recorder Settings") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SettingToggleRow("Incoming Calls", recordIncoming) {
+                        recordIncoming = it
+                        prefs.edit().putBoolean("record_incoming", it).apply()
+                    }
+                    SettingToggleRow("Outgoing Calls", recordOutgoing) {
+                        recordOutgoing = it
+                        prefs.edit().putBoolean("record_outgoing", it).apply()
+                    }
+                    SettingToggleRow("Contacts", recordContacts) {
+                        recordContacts = it
+                        prefs.edit().putBoolean("record_contacts", it).apply()
+                    }
+                    SettingToggleRow("Unknown Numbers", recordUnknown) {
+                        recordUnknown = it
+                        prefs.edit().putBoolean("record_unknown", it).apply()
+                    }
+                    SettingToggleRow("Floating Call Button", floatingButton) {
+                        floatingButton = it
+                        prefs.edit().putBoolean("floating_button", it).apply()
+                    }
+                    SettingToggleRow("Silent (No Announcement)", silentMode) {
+                        silentMode = it
+                        prefs.edit().putBoolean("silent_mode", it).apply()
+                    }
+                    Text("Recording Format", style = MaterialTheme.typography.labelLarge)
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        RecordingFormat.entries.forEach { fmt ->
+                            FilterChip(
+                                selected = format == fmt,
+                                onClick = {
+                                    format = fmt
+                                    prefs.edit().putString("format", fmt.name).apply()
+                                },
+                                label = { Text(fmt.ext.uppercase()) }
+                            )
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showSettingsDialog = false }) { Text("Done") }
+            }
+        )
+    }
+
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Call & Voice Recorder") },
+                title = { Text("Shizuku Call Recorder") },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back")
+                    }
+                },
+                actions = {
+                    IconButton(onClick = { showInfoDialog = true }) {
+                        Icon(Icons.Outlined.Info, contentDescription = "Disclaimer")
+                    }
+                    IconButton(onClick = { showSettingsDialog = true }) {
+                        Icon(Icons.Outlined.Settings, contentDescription = "Settings")
                     }
                 }
             )
@@ -153,11 +266,12 @@ fun CallRecorderScreen(
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = if (isRecording) "Recording in progress..." else "Ready to record",
-                            style = MaterialTheme.typography.titleMedium
+                            text = if (isRecording) "Recording (${format.ext.uppercase()})..." else "Ready (${format.label})",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold
                         )
                         Text(
-                            text = "${files.size} saved recordings",
+                            text = "Shizuku: ${if (ShizukuStateMachine.isRunning()) "Active" else "Inactive"} · ${files.size} recordings",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -216,9 +330,7 @@ fun CallRecorderScreen(
                                                     setDataSource(file.absolutePath)
                                                     prepare()
                                                     start()
-                                                    setOnCompletionListener {
-                                                        playingPath = null
-                                                    }
+                                                    setOnCompletionListener { playingPath = null }
                                                 }
                                                 player = mp
                                                 playingPath = file.absolutePath
@@ -248,5 +360,21 @@ fun CallRecorderScreen(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun SettingToggleRow(
+    label: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Text(label, style = MaterialTheme.typography.bodyMedium)
+        Switch(checked = checked, onCheckedChange = onCheckedChange)
     }
 }

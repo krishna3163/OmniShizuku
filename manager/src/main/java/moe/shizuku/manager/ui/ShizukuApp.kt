@@ -320,6 +320,7 @@ private val tabs = listOf(
     // once, and it also made the shell's own session the price of switching to Settings.
     Tab(R.string.tab_labs, Icons.Filled.Science, Icons.Outlined.Science),
     Tab(R.string.tab_settings, Icons.Filled.Settings, Icons.Outlined.Settings),
+    Tab(R.string.tab_dolphy, Icons.Filled.RocketLaunch, Icons.Outlined.RocketLaunch),
     // Dolphy, the toolbox this app carries: the GitHub mark for the tab, immediately after
     // Settings, and its own screens underneath rather than a second app bolted on.
     Tab(R.string.tab_dolphy, GitHubIcon, GitHubIcon),
@@ -721,6 +722,7 @@ private fun MainTabs(
                     }
                     3 -> LabsScreen(bottomPadding = bottomPadding, onOpenDetail = onOpenDetail)
                     4 -> SettingsScreen(bottomPadding = bottomPadding, onOpenDetail = onOpenDetail)
+                    5 -> DolphyTabScreen(bottomPadding = bottomPadding)
                     5 -> com.droid.dolphy.DolphyHost()
                 }
             }
@@ -1270,3 +1272,50 @@ fun Modifier.televisionReturnFocus(detail: Detail): Modifier {
 
 private val FocusDirection.isVertical: Boolean
     get() = this == FocusDirection.Up || this == FocusDirection.Down
+
+@Composable
+private fun DolphyTabScreen(bottomPadding: androidx.compose.ui.unit.Dp) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(bottom = bottomPadding, start = 24.dp, end = 24.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        androidx.compose.material3.ElevatedCard(modifier = Modifier.fillMaxWidth()) {
+            Column(
+                modifier = Modifier.padding(20.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Text("Dolphy", style = MaterialTheme.typography.headlineSmall)
+                Text(
+                    "Launch Dolphy hardware & RF toolkit",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                androidx.compose.material3.Button(
+                    onClick = {
+                        val intent = android.content.Intent(context, com.droid.dolphy.MainActivity::class.java)
+                        context.startActivity(intent)
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("Open Dolphy")
+                }
+                androidx.compose.material3.OutlinedButton(
+                    onClick = {
+                        val intent = android.content.Intent(
+                            android.content.Intent.ACTION_VIEW,
+                            android.net.Uri.parse("https://github.com/unvoiddd/Dolphy-app-Plugins")
+                        )
+                        context.startActivity(intent)
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("Dolphy Plugins (GitHub)")
+                }
+            }
+        }
+    }
+}
