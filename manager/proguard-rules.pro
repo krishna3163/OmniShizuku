@@ -83,3 +83,6 @@
 -keep class androidx.compose.** { *; }
 -dontwarn androidx.compose.**
 
+
+# Allow optional transitive classes from embedded modules (e.g., :dolphy Ktor/Netty)
+-ignorewarnings
