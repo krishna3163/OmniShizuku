@@ -57,6 +57,7 @@ include ':tasker'
 include ':database'
 include ':app-process'
 include ':wallpaper-apis'
+include ':dolphy'
 
 def root = "api"
 
