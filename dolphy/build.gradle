@@ -97,7 +97,7 @@ dependencies {
     implementation 'io.ktor:ktor-serialization-kotlinx-json:3.0.1'
 
     implementation 'com.google.zxing:core:3.5.4'
-    implementation 'org.mozilla:rhino:1.7.15'
+    implementation 'org.mozilla:rhino:1.7.15.1'
     implementation 'org.nanohttpd:nanohttpd:2.3.1'
     implementation 'com.hp.jipp:jipp-core:0.7.18'
     implementation 'com.hp.jipp:jipp-pdl:0.7.18'
