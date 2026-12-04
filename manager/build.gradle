@@ -72,7 +72,17 @@ android {
                 '/META-INF/*.kotlin_module',
                 '/META-INF/LICENSE.md',
                 '/META-INF/NOTICE.md',
-                '/META-INF/LICENCE.md'
+                '/META-INF/LICENCE.md',
+                // Dolphy's Ktor/Netty stack ships a JAR index and dependency manifests in
+                // every module, so they collide when the modules are merged into one APK.
+                '/META-INF/INDEX.LIST',
+                '/META-INF/DEPENDENCIES',
+                '/META-INF/LICENSE',
+                '/META-INF/NOTICE',
+                '/META-INF/LICENSE.txt',
+                '/META-INF/NOTICE.txt',
+                '/META-INF/io.netty.versions.properties',
+                '/META-INF/{AL2.0,LGPL2.1}'
             ]
         }
     }
@@ -160,6 +170,7 @@ dependencies {
     implementation project(':tasker')
     implementation project(':database')
     implementation project(':wallpaper-apis')
+    implementation project(':dolphy')
     implementation 'io.coil-kt:coil-compose:2.6.0'
     compileOnly project(':nightdog')
     testImplementation project(':nightdog')

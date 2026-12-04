@@ -258,6 +258,7 @@ class WallYouAutoChanger(
                 WallpaperSourceType.GALLERY_FOLDER -> queryFolderImages(applicationContext)
                 WallpaperSourceType.DOWNLOADED_WALLPAPERS -> queryDownloadedWallpapers(applicationContext)
                 WallpaperSourceType.ONLINE_SOURCES -> emptyList()
+                WallpaperSourceType.FAVORITES_ONLY -> emptyList()
             }
 
             if (candidates.isEmpty()) {

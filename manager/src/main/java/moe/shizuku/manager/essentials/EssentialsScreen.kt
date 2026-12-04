@@ -248,10 +248,7 @@ fun EssentialsScreen(
                         icon = Icons.Outlined.Wallpaper,
                         detail = Detail.WALLYOU
                     ),
-                    EssentialItem(
-                        summary = "Luxury Leica frame & Hasselblad minimal branding with live EXIF strip",
-                        icon = Icons.Outlined.PhotoCamera,
-                    ),
+
                     EssentialItem(
                         title = "Universal Android Debloater (UAD)",
                         summary = "1.6MB community safety-ranked package removal & 1-tap restore",

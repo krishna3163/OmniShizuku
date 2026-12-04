@@ -35,3 +35,13 @@ Essentials project by Sameera Sandakelum. Copyright (c) 2026 sameerasw.com.
 Licensed under MIT; see licenses/ESSENTIALS-MIT.txt. The settings screen,
 target manifest entry, and Quick Settings tile adapter are maintained by
 OmniShizuku.
+
+The Dolphy module (dolphy/) is copied from the Dolphy-App project by unvoiddd
+(https://github.com/unvoiddd/Dolphy-App), with integration, navigation and
+English-only changes made by OmniShizuku.
+Copyright (C) the Dolphy-App contributors. Licensed under GNU GPL-3.0; see
+dolphy/LICENSE.txt. Plugin documentation lives at
+https://github.com/unvoiddd/Dolphy-App/blob/main/docs/plugins.html.
+Bundled third-party assets (Flipper-IRDB remote collections, Flipper firmware IR
+assets, tv_best_remotes, bad_usb_scripts, dolphin art) keep their upstream
+licensing and attribution under dolphy/src/main/assets/attributions/.
