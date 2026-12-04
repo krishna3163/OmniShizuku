@@ -44,6 +44,7 @@ import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.outlined.*
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -62,6 +63,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -76,7 +78,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import com.topjohnwu.superuser.Shell
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import moe.shizuku.manager.R
 import moe.shizuku.manager.manage.ForceDark
@@ -92,6 +96,9 @@ import moe.shizuku.manager.ui.component.SegmentedCard
 import moe.shizuku.manager.ui.component.SegmentedListItem
 import moe.shizuku.manager.ui.televisionReturnFocus
 import moe.shizuku.manager.manage.ActiveFeaturesRegistry
+import moe.shizuku.manager.feature.custom.CustomLabAction
+import moe.shizuku.manager.feature.custom.CustomLabEntry
+import moe.shizuku.manager.feature.custom.CustomLabStore
 import moe.shizuku.manager.feature.registry.FeatureRegistry
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
@@ -115,7 +122,8 @@ private enum class LabCategory(
     APP_MANAGEMENT(R.string.labs_category_app_management, R.string.labs_category_app_management_desc),
     SYSTEM_CONTROLS(R.string.labs_category_system_controls, R.string.labs_category_system_controls_desc),
     UTILITIES(R.string.labs_category_utilities, R.string.labs_category_utilities_desc),
-    COMPANION_APPS(R.string.labs_category_companion_apps, R.string.labs_category_companion_apps_desc)
+    COMPANION_APPS(R.string.labs_category_companion_apps, R.string.labs_category_companion_apps_desc),
+    MY_SERVICES(R.string.labs_category_my_services, R.string.labs_category_my_services_desc)
 }
 
 /**
@@ -169,6 +177,13 @@ fun LabsScreen(
         mutableStateOf(DeveloperFeatures.isEssentialsHubUnlocked(context))
     }
     var isDefaultInstaller by remember { mutableStateOf(isOmniShizukuDefaultInstaller(context)) }
+
+    // The user's own rows. Read once and then kept in step by the add/remove dialog, so a change
+    // shows up behind it immediately rather than after the next time the tab is opened.
+    var customEntries by remember { mutableStateOf(CustomLabStore.load(context)) }
+    var showCustomLabsDialog by rememberSaveable { mutableStateOf(false) }
+    var pendingShellCommand by remember { mutableStateOf<CustomLabEntry?>(null) }
+    val scope = rememberCoroutineScope()
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         refresh++
         essentialsHubUnlocked = DeveloperFeatures.isEssentialsHubUnlocked(context)
@@ -179,7 +194,7 @@ fun LabsScreen(
     }
     // The full Labs catalogue. Descriptive terms are indexed alongside the visible names so a
     // search can find common alternate names without adding duplicate entries to the list.
-    val entries = remember {
+    val builtInEntries = remember {
         listOf(
             LabEntry(
                 R.string.tab_manage, Icons.Outlined.AdminPanelSettings, Detail.APP_OPS,
@@ -380,6 +395,13 @@ fun LabsScreen(
         )
     }
 
+    // Added last so they get a section of their own at the end of the list: a custom row is a
+    // shortcut, and a shortcut sorted in among the built-in tools would be hard to tell apart
+    // from one.
+    val entries = remember(builtInEntries, customEntries) {
+        builtInEntries + customEntries.map { it.asLabEntry() }
+    }
+
     val hiddenLabDetails = remember {
         emptySet<Detail>()
     }
@@ -423,10 +445,27 @@ fun LabsScreen(
             .toSortedMap(compareBy { it.ordinal })
     }
 
+    val onEntryClick: (LabEntry) -> Unit = { entry ->
+        val custom = entry.custom
+        when {
+            custom != null && custom.action == CustomLabAction.SHELL -> pendingShellCommand = custom
+            custom != null -> runCustomLabAction(context, custom)
+            entry.packageName != null && entry.releaseUrl != null ->
+                openCompanionTool(context, entry.packageName, entry.releaseUrl)
+            else -> entry.detail?.let(onOpenDetail)
+        }
+    }
+
     Column(modifier = Modifier.fillMaxSize()) {
         TopAppBar(
             title = { Text(stringResource(R.string.tab_labs)) },
             actions = {
+                IconButton(onClick = { showCustomLabsDialog = true }) {
+                    Icon(
+                        imageVector = Icons.Outlined.Extension,
+                        contentDescription = stringResource(R.string.labs_custom_add)
+                    )
+                }
                 IconButton(
                     onClick = {
                         isGridView = !isGridView
@@ -685,9 +724,7 @@ fun LabsScreen(
                             }
                             items(
                                 items = rows,
-                                key = { row ->
-                                    "${row.entry.labelRes}:${row.entry.labelString.orEmpty()}:${row.entry.packageName.orEmpty()}"
-                                }
+                                key = { row -> row.entry.key() }
                             ) { row ->
                                 val entry = row.entry
                                 LabGridCard(
@@ -698,17 +735,7 @@ fun LabsScreen(
                                     modifier = entry.detail?.let {
                                         Modifier.televisionReturnFocus(it)
                                     } ?: Modifier,
-                                    onClick = {
-                                        if (entry.packageName != null && entry.releaseUrl != null) {
-                                            openCompanionTool(
-                                                context,
-                                                entry.packageName,
-                                                entry.releaseUrl
-                                            )
-                                        } else {
-                                            entry.detail?.let(onOpenDetail)
-                                        }
-                                    }
+                                    onClick = { onEntryClick(entry) }
                                 )
                             }
                         }
@@ -768,9 +795,7 @@ fun LabsScreen(
                             }
                             items(
                                 items = rows,
-                                key = { row ->
-                                    "${row.entry.labelRes}:${row.entry.labelString.orEmpty()}:${row.entry.packageName.orEmpty()}"
-                                }
+                                key = { row -> row.entry.key() }
                             ) { row ->
                                 val entry = row.entry
                                 SegmentedCard {
@@ -800,17 +825,7 @@ fun LabsScreen(
                                                 contentDescription = null
                                             )
                                         },
-                                        onClick = {
-                                            if (entry.packageName != null && entry.releaseUrl != null) {
-                                                openCompanionTool(
-                                                    context,
-                                                    entry.packageName,
-                                                    entry.releaseUrl
-                                                )
-                                            } else {
-                                                entry.detail?.let(onOpenDetail)
-                                            }
-                                        }
+                                        onClick = { onEntryClick(entry) }
                                     )
                                 }
                             }
@@ -824,6 +839,51 @@ fun LabsScreen(
                     modifier = Modifier.align(Alignment.BottomEnd)
                 )
             }
+        }
+
+        if (showCustomLabsDialog) {
+            CustomLabDialog(
+                entries = customEntries,
+                onDismiss = { showCustomLabsDialog = false },
+                onAdd = { entry -> customEntries = CustomLabStore.add(context, entry) },
+                onDelete = { entry -> customEntries = CustomLabStore.remove(context, entry.id) }
+            )
+        }
+
+        // A command from a row you wrote is still a command that runs as root, so it is asked
+        // about every time rather than trusted because you typed it yourself.
+        pendingShellCommand?.let { command ->
+            AlertDialog(
+                onDismissRequest = { pendingShellCommand = null },
+                title = { Text(stringResource(R.string.labs_custom_shell_confirm_title)) },
+                text = { Text(command.target) },
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            pendingShellCommand = null
+                            scope.launch {
+                                val ok = withContext(Dispatchers.IO) {
+                                    runCatching { Shell.cmd(command.target).exec().isSuccess }
+                                        .getOrDefault(false)
+                                }
+                                Toast.makeText(
+                                    context,
+                                    if (ok) R.string.labs_custom_shell_done
+                                    else R.string.labs_custom_shell_failed,
+                                    Toast.LENGTH_SHORT
+                                ).show()
+                            }
+                        }
+                    ) {
+                        Text(stringResource(R.string.labs_custom_run))
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { pendingShellCommand = null }) {
+                        Text(stringResource(R.string.labs_custom_cancel))
+                    }
+                }
+            )
         }
     }
 }
@@ -916,8 +976,14 @@ private data class LabEntry(
     val packageName: String? = null,
     val releaseUrl: String? = null,
     val labelString: String? = null,
-    @StringRes val labelRes: Int = 0
+    @StringRes val labelRes: Int = 0,
+    /** Set only on entries the user added, and what makes a row run instead of open a screen. */
+    val custom: CustomLabEntry? = null
 ) {
+    /** Unique across a list of rows, including two custom rows with the same name. */
+    fun key(): String = custom?.id
+        ?: "$labelRes:${labelString.orEmpty()}:${packageName.orEmpty()}"
+
     constructor(
         @StringRes labelRes: Int,
         icon: ImageVector,
@@ -955,6 +1021,63 @@ private data class LabEntry(
         labelString = labelString,
         labelRes = 0
     )
+}
+
+private fun CustomLabEntry.asLabEntry(): LabEntry = LabEntry(
+    icon = when (action) {
+        CustomLabAction.APP -> Icons.Outlined.Apps
+        CustomLabAction.URL -> Icons.Outlined.Public
+        CustomLabAction.SHELL -> Icons.Outlined.Terminal
+    },
+    category = LabCategory.MY_SERVICES,
+    searchTerms = "$label $description $target ${action.name.lowercase()} custom service",
+    labelString = label,
+    custom = this
+)
+
+/**
+ * Runs one of the user's own rows.
+ *
+ * A shell command is not here: it needs a confirmation first, which is the caller's job.
+ */
+private fun runCustomLabAction(context: Context, entry: CustomLabEntry) {
+    when (entry.action) {
+        CustomLabAction.APP -> {
+            val intent = context.packageManager.getLaunchIntentForPackage(entry.target)
+            if (intent == null) {
+                Toast.makeText(
+                    context,
+                    context.getString(R.string.labs_custom_app_missing, entry.target),
+                    Toast.LENGTH_LONG
+                ).show()
+                return
+            }
+            runCatching {
+                context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            }.onFailure {
+                Toast.makeText(
+                    context,
+                    context.getString(R.string.labs_custom_app_missing, entry.target),
+                    Toast.LENGTH_LONG
+                ).show()
+            }
+        }
+
+        CustomLabAction.URL -> {
+            val uri = runCatching { Uri.parse(entry.target) }.getOrNull()
+            val opened = uri != null && runCatching {
+                context.startActivity(
+                    Intent(Intent.ACTION_VIEW, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                )
+                true
+            }.getOrDefault(false)
+            if (!opened) {
+                Toast.makeText(context, R.string.labs_custom_url_failed, Toast.LENGTH_LONG).show()
+            }
+        }
+
+        CustomLabAction.SHELL -> Unit
+    }
 }
 
 private data class LabDisplayEntry(
