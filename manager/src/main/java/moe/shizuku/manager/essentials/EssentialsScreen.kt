@@ -1,4 +1,4 @@
-package moe.shizuku.manager.essentials
+﻿package moe.shizuku.manager.essentials
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
@@ -342,7 +342,7 @@ fun EssentialsScreen(
                 OutlinedTextField(
                     value = searchQuery,
                     onValueChange = { searchQuery = it },
-                    placeholder = { Text("Search Essentials features…") },
+                    placeholder = { Text("Search Essentials featuresâ€¦") },
                     leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
                     trailingIcon = {
                         if (searchQuery.isNotEmpty()) {
