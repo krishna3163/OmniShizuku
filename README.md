@@ -428,7 +428,7 @@ OmniShizuku stands apart by combining the power of Shizuku with a comprehensive 
 
 ## 📄 License
 
-This project is licensed under the **Apache License 2.0**. See the [LICENSE](LICENSE) file for full details.
+This project is licensed under the **GNU General Public License v3.0 (GPL-3.0)**. See the [LICENSE](LICENSE) file for full details.
 
 ```
 Copyright 2024-2026 krishna3163
