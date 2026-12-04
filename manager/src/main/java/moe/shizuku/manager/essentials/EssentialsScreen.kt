@@ -248,7 +248,6 @@ fun EssentialsScreen(
                         icon = Icons.Outlined.Wallpaper,
                         detail = Detail.WALLYOU
                     ),
-
                     EssentialItem(
                         title = "Universal Android Debloater (UAD)",
                         summary = "1.6MB community safety-ranked package removal & 1-tap restore",

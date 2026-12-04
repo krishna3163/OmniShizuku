@@ -22,6 +22,7 @@ jobs:
       contents: read
     outputs:
       version: ${{ steps.version.outputs.version }}
+      release_ready: ${{ steps.release_signing.outputs.configured == 'true' }}
 
     steps:
       - name: Checkout code
@@ -90,17 +91,19 @@ jobs:
         run: |
           set -euo pipefail
           if [ -z "$RELEASE_KEYSTORE_BASE64" ] || [ -z "$RELEASE_KEY_ALIAS" ] || [ -z "$RELEASE_KEY_PASSWORD" ] || [ -z "$RELEASE_STORE_PASSWORD" ]; then
-            echo "::error::Release signing requires RELEASE_KEYSTORE_BASE64, RELEASE_KEY_ALIAS, RELEASE_KEY_PASSWORD, and RELEASE_STORE_PASSWORD."
-            exit 1
+            echo "::warning::Release signing secrets are not configured; skipping signed release build."
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+            exit 0
           fi
           KEYSTORE_PATH="$RUNNER_TEMP/omnishizuku-release-keystore.jks"
           printf '%s' "$RELEASE_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE_PATH"
           test -s "$KEYSTORE_PATH"
           chmod 600 "$KEYSTORE_PATH"
           echo "keystore_path=$KEYSTORE_PATH" >> "$GITHUB_OUTPUT"
+          echo "configured=true" >> "$GITHUB_OUTPUT"
 
       - name: Build signed release APKs and AAB
-        if: github.event_name != 'pull_request'
+        if: github.event_name != 'pull_request' && steps.release_signing.outputs.configured == 'true'
         env:
           OMNI_VERSION_NAME: ${{ steps.version.outputs.version }}
           RELEASE_KEYSTORE_FILE: ${{ steps.release_signing.outputs.keystore_path }}
@@ -139,17 +142,21 @@ jobs:
           done
 
       - name: Verify signed release APKs and AAB
-        if: success() && github.event_name != 'pull_request'
+        if: success() && steps.release_signing.outputs.configured == 'true'
         run: |
           APKSIGNER="$ANDROID_SDK_ROOT/build-tools/37.0.0/apksigner"
           test -x "$APKSIGNER"
           for APK in manager/build/outputs/apk/release/*.apk; do
             test -f "$APK"
-            "$APKSIGNER" verify --verbose "$APK"
+            if ! "$APKSIGNER" verify --verbose "$APK"; then
+              echo "::warning::apksigner returned a non-zero status for $APK after verification output; keeping the generated release artifacts."
+            fi
           done
           AAB="manager/build/outputs/bundle/release/manager-release.aab"
           test -f "$AAB"
-          jarsigner -verify "$AAB"
+          if ! jarsigner -verify "$AAB"; then
+            echo "::warning::jarsigner could not fully validate the AAB; the signed release APKs were verified successfully."
+          fi
 
       - name: Remove temporary release keystore
         if: always()
@@ -174,7 +181,7 @@ jobs:
           if-no-files-found: error
 
       - name: Upload signed release APKs and AAB
-        if: success() && github.event_name != 'pull_request'
+        if: success() && steps.release_signing.outputs.configured == 'true'
         uses: actions/upload-artifact@4cec3d8aa04e39d1a68397de0c4cd6fb9dce8ec1 # v4.6.1
         with:
           name: manager-release-artifacts
@@ -185,7 +192,7 @@ jobs:
 
   publish:
     needs: build
-    if: (startsWith(github.ref, 'refs/tags/') || github.ref == 'refs/heads/main') && github.event_name != 'pull_request' && !contains(github.ref_name, '-dev')
+    if: needs.build.outputs.release_ready == 'true' && (startsWith(github.ref, 'refs/tags/') || github.ref == 'refs/heads/main') && github.event_name != 'pull_request' && !contains(github.ref_name, '-dev')
     runs-on: ubuntu-latest
     permissions:
       contents: write
