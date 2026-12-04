@@ -217,9 +217,12 @@ jobs:
           mkdir -p release-assets
           mapfile -t APK_FILES < <(find release-artifacts -type f -name '*.apk' -print | sort)
           mapfile -t AAB_FILES < <(find release-artifacts -type f -name '*.aab' -print | sort)
-          if [ "${#APK_FILES[@]}" -eq 0 ] || [ "${#AAB_FILES[@]}" -eq 0 ]; then
-            echo "::error::Signed release APKs and AAB are required; refusing to publish."
+          if [ "${#APK_FILES[@]}" -eq 0 ]; then
+            echo "::error::Signed release APKs are required; refusing to publish."
             exit 1
+          fi
+          if [ "${#AAB_FILES[@]}" -eq 0 ]; then
+            echo "::warning::No signed AAB was produced (release builds use ABI splits); publishing APKs only."
           fi
 
           if [[ "$GITHUB_REF" == refs/heads/main ]]; then
@@ -267,11 +270,17 @@ jobs:
             echo "::error::Universal release APK was not generated."
             exit 1
           fi
-          AAB_FILE="${AAB_FILES[0]}"
+          AAB_FILE="${AAB_FILES[0]:-}"
           LATEST_APK_NAME="omnishizuku-latest.apk"
           LATEST_AAB_NAME="omnishizuku-latest.aab"
           cp "$UNIVERSAL_APK" "latest-assets/${LATEST_APK_NAME}"
-          cp "$AAB_FILE" "latest-assets/${LATEST_AAB_NAME}"
+          if [ -n "$AAB_FILE" ]; then
+            cp "$AAB_FILE" "latest-assets/${LATEST_AAB_NAME}"
+          fi
+          LATEST_NOTES="Automated signed build from commit ${GITHUB_SHA} (${RELEASE_TAG}). APK: [${LATEST_APK_NAME}](https://github.com/${GITHUB_REPOSITORY}/releases/download/latest/${LATEST_APK_NAME})"
+          if [ -n "$AAB_FILE" ]; then
+            LATEST_NOTES="${LATEST_NOTES} · AAB: [${LATEST_AAB_NAME}](https://github.com/${GITHUB_REPOSITORY}/releases/download/latest/${LATEST_AAB_NAME})"
+          fi
           git tag -f latest "$GITHUB_SHA"
           git push origin refs/tags/latest --force
           if gh release view latest >/dev/null 2>&1; then
@@ -282,13 +291,13 @@ jobs:
             done
             gh release edit latest \
               --title "OmniShizuku Latest Build (${RELEASE_TAG})" \
-              --notes "Automated signed build from commit ${GITHUB_SHA} (${RELEASE_TAG}). APK: [${LATEST_APK_NAME}](https://github.com/${GITHUB_REPOSITORY}/releases/download/latest/${LATEST_APK_NAME}) · AAB: [${LATEST_AAB_NAME}](https://github.com/${GITHUB_REPOSITORY}/releases/download/latest/${LATEST_AAB_NAME})" \
+              --notes "$LATEST_NOTES" \
               --latest
             gh release upload latest latest-assets/* --clobber
           else
             gh release create latest latest-assets/* \
               --title "OmniShizuku Latest Build (${RELEASE_TAG})" \
-              --notes "Automated signed build from commit ${GITHUB_SHA} (${RELEASE_TAG}). APK: [${LATEST_APK_NAME}](https://github.com/${GITHUB_REPOSITORY}/releases/download/latest/${LATEST_APK_NAME}) · AAB: [${LATEST_AAB_NAME}](https://github.com/${GITHUB_REPOSITORY}/releases/download/latest/${LATEST_AAB_NAME})" \
+              --notes "$LATEST_NOTES" \
               --target "$GITHUB_SHA" \
               --latest
           fi
