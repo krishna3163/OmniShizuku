@@ -491,7 +491,9 @@ fun ModulesScreen(
                 mainTab == 0 && subTab == 0 -> ShizukuAuthorizedAppsView(modifier = Modifier.weight(1f))
                 mainTab == 0 && subTab == 1 -> Box(modifier = Modifier.weight(1f)) {
                     moe.shizuku.manager.ui.screen.CatalogScreen(
-                        bottomPadding = 0.dp,
+                        kind = moe.shizuku.manager.ui.screen.CatalogKind.APPS,
+                        installedKeys = emptySet(),
+                        onInstalled = {},
                         onBack = { subTab = 0 }
                     )
                 }
