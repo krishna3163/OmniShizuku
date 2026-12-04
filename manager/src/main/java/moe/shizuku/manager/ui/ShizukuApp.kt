@@ -320,7 +320,6 @@ private val tabs = listOf(
     // once, and it also made the shell's own session the price of switching to Settings.
     Tab(R.string.tab_labs, Icons.Filled.Science, Icons.Outlined.Science),
     Tab(R.string.tab_settings, Icons.Filled.Settings, Icons.Outlined.Settings),
-    Tab(R.string.tab_dolphy, Icons.Filled.RocketLaunch, Icons.Filled.RocketLaunch),
     // Dolphy, the toolbox this app carries: the GitHub mark for the tab, immediately after
     // Settings, and its own screens underneath rather than a second app bolted on.
     Tab(R.string.tab_dolphy, GitHubIcon, GitHubIcon),

@@ -489,11 +489,14 @@ fun ModulesScreen(
 
             when {
                 mainTab == 0 && subTab == 0 -> ShizukuAuthorizedAppsView(modifier = Modifier.weight(1f))
-                mainTab == 0 && subTab == 1 -> StoreCategoryView(
-                    slugs = listOf(MagiskModuleStore.CAT_SHIZUKU_APPS, MagiskModuleStore.CAT_NON_ROOT_MODULES),
-                    websiteUrl = "https://rushiranpise.github.io/shizuku-modules/",
-                    modifier = Modifier.weight(1f)
-                )
+                mainTab == 0 && subTab == 1 -> Box(modifier = Modifier.weight(1f)) {
+                    moe.shizuku.manager.ui.screen.CatalogScreen(
+                        kind = moe.shizuku.manager.ui.screen.CatalogKind.APPS,
+                        installedKeys = emptySet(),
+                        onInstalled = {},
+                        onBack = { subTab = 0 }
+                    )
+                }
                 mainTab == 1 && subTab == 0 -> Box(
                     modifier = Modifier.weight(1f).fillMaxWidth(),
                     contentAlignment = Alignment.Center
