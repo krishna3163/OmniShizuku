@@ -1,8 +1,14 @@
 package moe.shizuku.manager.ui.component
 
+import android.Manifest
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageInfo
 import android.content.pm.PackageManager
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Mic
+import androidx.compose.material.icons.outlined.PhotoCamera
+import androidx.compose.material.icons.outlined.Sensors
+import androidx.compose.material3.Icon
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -444,13 +450,45 @@ fun AppStatusChips(
     removed: Boolean = false,
     modifier: Modifier = Modifier
 ) {
+    val context = LocalContext.current
+    val pm = context.packageManager
     val chips = appStatusChips(pi, hidden, removed)
+    val privacyFlags = remember(pi.packageName) {
+        val cam = runCatching { pm.checkPermission(Manifest.permission.CAMERA, pi.packageName) == PackageManager.PERMISSION_GRANTED }.getOrDefault(false)
+        val mic = runCatching { pm.checkPermission(Manifest.permission.RECORD_AUDIO, pi.packageName) == PackageManager.PERMISSION_GRANTED }.getOrDefault(false)
+        val sensor = runCatching { pm.checkPermission(Manifest.permission.BODY_SENSORS, pi.packageName) == PackageManager.PERMISSION_GRANTED }.getOrDefault(false)
+        Triple(cam, mic, sensor)
+    }
 
     Row(
         modifier = modifier,
         horizontalArrangement = Arrangement.spacedBy(ChipGap),
         verticalAlignment = Alignment.CenterVertically
     ) {
+        if (privacyFlags.first) {
+            Icon(
+                imageVector = Icons.Outlined.PhotoCamera,
+                contentDescription = "Camera access granted",
+                modifier = Modifier.size(14.dp),
+                tint = MaterialTheme.colorScheme.tertiary
+            )
+        }
+        if (privacyFlags.second) {
+            Icon(
+                imageVector = Icons.Outlined.Mic,
+                contentDescription = "Microphone access granted",
+                modifier = Modifier.size(14.dp),
+                tint = MaterialTheme.colorScheme.tertiary
+            )
+        }
+        if (privacyFlags.third) {
+            Icon(
+                imageVector = Icons.Outlined.Sensors,
+                contentDescription = "Body sensors access granted",
+                modifier = Modifier.size(14.dp),
+                tint = MaterialTheme.colorScheme.tertiary
+            )
+        }
         chips.forEach { (label, emphasis) ->
             StatusChip(stringResource(label), emphasis = emphasis)
         }
