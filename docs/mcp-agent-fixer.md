@@ -2,23 +2,24 @@
 
 A local MCP server that lets any AI agent inspect open **GitHub issues** or **failing CI builds**, read and surgically patch the code, verify compilation and unit tests, and open a pull request on this repository — without a cloud runner and without ever pushing directly to protected branches like `main`.
 
-- Server: [`tools/mcp/omnishizuku-fixer/server.py`](../tools/mcp/omnishizuku-fixer/server.py)
+- Server: [`tools/mcp/omnishizuku-fixer/server.py`](../tools/mcp/omnishizuku-fixer/server.py) ([`labs_tools.py`](../tools/mcp/omnishizuku-fixer/labs_tools.py))
 - Unit tests: [`tools/mcp/omnishizuku-fixer/test_server.py`](../tools/mcp/omnishizuku-fixer/test_server.py)
 - Client config: [`.mcp.json`](../.mcp.json) at the repository root
-- Dependencies: Python 3.10+ standard library, `git`, and the `gh` CLI. Nothing extra to install.
+- Dependencies: Python 3.10+ standard library, `git`, and the `gh` CLI (plus optional `adb` for live device checks). Nothing extra to install.
 
 ## What it is for
 
-When an issue is filed in GitHub Issues or a CI check goes red (Kotlin compile error, missing string/resource, unit test regression, workflow breakage), this server gives any MCP-compatible AI agent the complete end-to-end loop:
+1. **Fix issues & failing CI builds**: inspect GitHub Issues or Actions failures, patch surgically, run Gradle checks, and open a PR.
+2. **Build & test custom Labs from any use case**: check if a requested feature works on OmniShizuku (Shizuku ADB shell vs Root-only vs Device Owner vs Android API), test commands directly on a connected device via `adb` (`probe_adb`), generate full Labs boilerplate + tests (`scaffold_lab`), verify with `run_checks`, and open a PR.
 
 ```text
-list_issues / get_issue          (for GitHub issues & bug reports)
-list_failed_runs / get_run_log   (for CI workflow failures)
-        ->  list_pull_requests   (avoid duplicate open fix PRs)
-        ->  search_code / read_file
-        ->  edit_file / write_file
-        ->  run_checks
-        ->  create_fix_pr        (pushes fix/* branch + opens PR)
+Fixes:
+  list_issues / get_issue  OR  list_failed_runs / get_run_log
+  -> search_code / read_file -> edit_file / write_file -> run_checks -> create_fix_pr
+
+Custom Labs:
+  get_project_guide / list_labs -> analyze_lab_use_case -> (optional probe_adb)
+  -> scaffold_lab -> edit_file -> run_checks (labs-tests / compile) -> create_fix_pr
 ```
 
 `create_fix_pr` is the only tool that pushes, and it pushes a **new branch** and opens a
@@ -82,8 +83,18 @@ resolving it from its own path — it does not depend on the caller's cwd.
 | `search_code` | `pattern`, `glob?`, `max_results?` | `ripgrep`, falling back to `git grep`. |
 | `edit_file` | `path`, `old_text`, `new_text` | Surgical single-occurrence search-and-replace edit. |
 | `write_file` | `path`, `content` | Writes a whole UTF-8 repo file, creating directories. |
+| `get_project_guide` | `topic?` | Live contributor paths, Shizuku/Root/DeviceOwner helpers, Gradle commands, and Labs guide. |
+| `list_labs` | `category?`, `query?` | List built-in Labs from `FeatureRegistry.kt` with providers and `minApi`. |
+| `analyze_lab_use_case` | `use_case`, `commands?`, `apis?`, `min_api?` | Check whether a use case works on OmniShizuku (`SHIZUKU_AND_ROOT` vs `ROOT_ONLY` vs `ANDROID_API_ONLY`), detect overlap, check `adb` device readiness. |
+| `probe_adb` | `action`, `command?`, `serial?` | Run `devices`, safe `shell_check` commands on a real device, `install_debug`, or `logcat`. |
+| `scaffold_lab` | `detail_name`, `title`, `category`, ... | Wire a new Lab across `Detail.kt`, `FeatureRegistry.kt`, `LabsScreen.kt`, `DetailHost.kt`, `labs_strings.xml`, Screen `.kt`, and Unit Test `.kt` (`dry_run` supported). |
 | `run_checks` | `task`, `timeout_seconds?` | `compile`, `unit-tests`, `all-tests`, `labs-tests`, or `assemble-debug` via Gradle. |
 | `create_fix_pr` | `branch`, `title`, `commit_message`, `files[]`, `issue_number?`, `body?`, `base?`, `draft?` | Commit modified/new/deleted tracked files on a new branch, push, open a PR (`Fixes #<n>` when `issue_number` is set). |
+
+### Built-in MCP Resources & Prompts
+
+- **Resources**: `omnishizuku://guide/contributing`, `omnishizuku://guide/labs`, `omnishizuku://guide/mcp`
+- **Prompts**: `fix-issue`, `fix-ci-error`, `create-custom-lab`
 
 `run_checks` uses `gradlew` (or `gradlew.bat` on Windows) with `--no-daemon`, honours `JAVA_HOME`
 and optional `OMNISHIZUKU_AAPT2` / `AAPT2_OVERRIDE`, and caps at one hour.
@@ -120,6 +131,15 @@ python -m unittest discover -s tools/mcp/omnishizuku-fixer -v
 > Use the `omnishizuku-fixer` MCP server. Find the latest failed CI run via `list_failed_runs`,
 > read the failing job log with `get_run_log`, fix only the broken code, verify with `run_checks`,
 > and open a draft PR on a branch named `fix/ci-<short-reason>`.
+
+**Build and test a custom Lab from a use case:**
+
+> Use the `omnishizuku-fixer` MCP server. I want a new Lab for inspecting active Android media
+> sessions (`dumpsys media_session`). Call `get_project_guide`, `list_labs`, and
+> `analyze_lab_use_case` to verify whether it works on OmniShizuku without root. If an adb
+> device is connected, test the command via `probe_adb`. Then call `scaffold_lab`, customize the
+> generated screen, run `labs-tests` and `compile` via `run_checks`, and open a draft PR on
+> `feat/media-session-lab`.
 
 Two habits worth stating in any prompt:
 

@@ -25,11 +25,16 @@ import sys
 from pathlib import Path
 
 SERVER_NAME = "omnishizuku-fixer"
-SERVER_VERSION = "1.1.0"
+SERVER_VERSION = "1.2.0"
 PROTOCOL_VERSION = "2024-11-05"
 
 # tools/mcp/omnishizuku-fixer/server.py -> repository root
-REPO_ROOT = Path(__file__).resolve().parents[3]
+SCRIPT_DIR = Path(__file__).resolve().parent
+if str(SCRIPT_DIR) not in sys.path:
+    sys.path.insert(0, str(SCRIPT_DIR))
+import labs_tools  # noqa: E402
+
+REPO_ROOT = SCRIPT_DIR.parents[2]
 
 PROTECTED_BRANCHES = {"main", "master", "dev", "nightly"}
 BRANCH_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._/-]{2,80}$")
@@ -278,6 +283,104 @@ TOOLS = [
                 "draft": {"type": "boolean"},
             },
             "required": ["branch", "title", "commit_message", "files"],
+            "additionalProperties": False,
+        },
+    },
+    {
+        "name": "get_project_guide",
+        "description": (
+            "Return live contributor architecture, paths, Shizuku/Root/DeviceOwner helpers, "
+            "Gradle checks, and Labs wiring guide for OmniShizuku."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "topic": {
+                    "type": "string",
+                    "enum": ["overview", "labs", "contributing", "all"],
+                }
+            },
+            "additionalProperties": False,
+        },
+    },
+    {
+        "name": "list_labs",
+        "description": "List all built-in Labs features from FeatureRegistry.kt with categories and provider requirements.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "category": {
+                    "type": "string",
+                    "enum": list(labs_tools.VALID_CATEGORIES),
+                },
+                "query": {"type": "string"},
+            },
+            "additionalProperties": False,
+        },
+    },
+    {
+        "name": "analyze_lab_use_case",
+        "description": (
+            "Evaluate whether a proposed custom Lab use case / command / API will work on OmniShizuku "
+            "(Shizuku ADB shell vs Root-only vs Device Owner vs Android API), check existing Labs overlap, "
+            "minApi notes, and whether an adb test device is connected."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "use_case": {"type": "string"},
+                "commands": {"type": "array", "items": {"type": "string"}},
+                "apis": {"type": "array", "items": {"type": "string"}},
+                "min_api": {"type": "integer", "minimum": 21, "maximum": 37},
+            },
+            "required": ["use_case"],
+            "additionalProperties": False,
+        },
+    },
+    {
+        "name": "probe_adb",
+        "description": (
+            "Interact with a connected Android device/emulator over adb to test if a command works on device "
+            "(`shell_check`), list connected devices/Shizuku status (`devices`), install debug APK "
+            "(`install_debug`), or inspect Shizuku/crash logs (`logcat`)."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "action": {
+                    "type": "string",
+                    "enum": ["devices", "shell_check", "install_debug", "logcat"],
+                },
+                "command": {"type": "string"},
+                "serial": {"type": "string"},
+            },
+            "required": ["action"],
+            "additionalProperties": False,
+        },
+    },
+    {
+        "name": "scaffold_lab",
+        "description": (
+            "Generate and wire a complete built-in Lab across Detail.kt, FeatureRegistry.kt, LabsScreen.kt, "
+            "DetailHost.kt, labs_strings.xml, Compose Screen .kt, and Unit Test .kt from a validated use case. "
+            "Pass dry_run=true to preview touched paths before writing."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "detail_name": {"type": "string"},
+                "title": {"type": "string"},
+                "description": {"type": "string"},
+                "keywords": {"type": "string"},
+                "category": {"type": "string", "enum": list(labs_tools.VALID_CATEGORIES)},
+                "requires_shell": {"type": "boolean"},
+                "min_api": {"type": "integer", "minimum": 26, "maximum": 37},
+                "experimental": {"type": "boolean"},
+                "icon": {"type": "string"},
+                "shell_command": {"type": "string"},
+                "dry_run": {"type": "boolean"},
+            },
+            "required": ["detail_name", "title", "category"],
             "additionalProperties": False,
         },
     },
@@ -747,6 +850,16 @@ def tool_create_fix_pr(args):
     )
 
 
+def _wrap_labs(fn):
+    def _runner(args):
+        try:
+            return fn(REPO_ROOT, args)
+        except (ValueError, RuntimeError, FileNotFoundError) as exc:
+            raise ToolError(str(exc)) from None
+
+    return _runner
+
+
 HANDLERS = {
     "repo_status": tool_repo_status,
     "repo_diff": tool_repo_diff,
@@ -762,7 +875,54 @@ HANDLERS = {
     "write_file": tool_write_file,
     "run_checks": tool_run_checks,
     "create_fix_pr": tool_create_fix_pr,
+    "get_project_guide": _wrap_labs(labs_tools.tool_get_project_guide),
+    "list_labs": _wrap_labs(labs_tools.tool_list_labs),
+    "analyze_lab_use_case": _wrap_labs(labs_tools.tool_analyze_lab_use_case),
+    "probe_adb": _wrap_labs(labs_tools.tool_probe_adb),
+    "scaffold_lab": _wrap_labs(labs_tools.tool_scaffold_lab),
 }
+
+RESOURCES = [
+    {
+        "uri": "omnishizuku://guide/contributing",
+        "name": "Contributing Guidelines",
+        "description": "How to contribute issues, features, and PRs to OmniShizuku.",
+        "mimeType": "text/markdown",
+        "_path": "CONTRIBUTING.md",
+    },
+    {
+        "uri": "omnishizuku://guide/labs",
+        "name": "Labs Guide",
+        "description": "How to design, wire, test, and verify custom or built-in Labs in OmniShizuku.",
+        "mimeType": "text/markdown",
+        "_path": "docs/labs-guide.md",
+    },
+    {
+        "uri": "omnishizuku://guide/mcp",
+        "name": "MCP Agent Fixer & Builder Guide",
+        "description": "Complete reference for all omnishizuku-fixer MCP tools and agent prompts.",
+        "mimeType": "text/markdown",
+        "_path": "docs/mcp-agent-fixer.md",
+    },
+]
+
+PROMPTS = [
+    {
+        "name": "fix-issue",
+        "description": "Investigate a GitHub issue, implement a verified fix, and open a PR.",
+        "arguments": [{"name": "issue_number", "description": "GitHub issue number", "required": True}],
+    },
+    {
+        "name": "fix-ci-error",
+        "description": "Diagnose the latest failing CI run, patch the cause, verify, and open a PR.",
+        "arguments": [],
+    },
+    {
+        "name": "create-custom-lab",
+        "description": "Analyze a use case on OmniShizuku, generate a Lab screen + wiring + tests, verify, and open a PR.",
+        "arguments": [{"name": "use_case", "description": "Describe what the new Lab should do", "required": True}],
+    },
+]
 
 
 def make_result(payload, is_error=False):
@@ -781,14 +941,18 @@ def handle(request):
             "id": request_id,
             "result": {
                 "protocolVersion": PROTOCOL_VERSION,
-                "capabilities": {"tools": {"listChanged": False}},
+                "capabilities": {
+                    "tools": {"listChanged": False},
+                    "resources": {"listChanged": False},
+                    "prompts": {"listChanged": False},
+                },
                 "serverInfo": {"name": SERVER_NAME, "version": SERVER_VERSION},
                 "instructions": (
-                    "Fix GitHub issues or failing OmniShizuku builds. Loop: "
-                    "(list_issues/get_issue or list_failed_runs/list_run_jobs/get_run_log) -> "
+                    "OmniShizuku Contributor & Fixer MCP. "
+                    "Issue/CI fixes: repo_status -> (list_issues/get_issue or list_failed_runs/get_run_log) -> "
                     "search_code/read_file -> edit_file/write_file -> run_checks -> create_fix_pr. "
-                    "create_fix_pr is the only tool that pushes, and it always opens a pull request "
-                    "on a new branch instead of pushing directly to main."
+                    "Custom Labs builder: get_project_guide / list_labs -> analyze_lab_use_case -> "
+                    "(optional probe_adb) -> scaffold_lab -> run_checks ('labs-tests', 'compile') -> create_fix_pr."
                 ),
             },
         }
@@ -801,6 +965,64 @@ def handle(request):
 
     if method == "tools/list":
         return {"jsonrpc": "2.0", "id": request_id, "result": {"tools": TOOLS}}
+
+    if method == "resources/list":
+        public = [{k: v for k, v in r.items() if not k.startswith("_")} for r in RESOURCES]
+        return {"jsonrpc": "2.0", "id": request_id, "result": {"resources": public}}
+
+    if method == "resources/read":
+        uri = params.get("uri")
+        match = next((r for r in RESOURCES if r["uri"] == uri), None)
+        if not match:
+            return {"jsonrpc": "2.0", "id": request_id, "error": {"code": -32602, "message": f"Unknown resource: {uri}"}}
+        text = (REPO_ROOT / match["_path"]).read_text(encoding="utf-8")
+        return {
+            "jsonrpc": "2.0",
+            "id": request_id,
+            "result": {"contents": [{"uri": uri, "mimeType": match["mimeType"], "text": text}]},
+        }
+
+    if method == "prompts/list":
+        return {"jsonrpc": "2.0", "id": request_id, "result": {"prompts": PROMPTS}}
+
+    if method == "prompts/get":
+        pname = params.get("name")
+        pargs = params.get("arguments") or {}
+        if pname == "fix-issue":
+            num = pargs.get("issue_number", "<N>")
+            msg = (
+                f"Use the omnishizuku-fixer MCP: check repo_status, inspect issue #{num} with get_issue, "
+                f"check list_pull_requests, locate the root cause with search_code/read_file, apply a surgical "
+                f"fix with edit_file, verify with run_checks ('all-tests' or 'compile'), and open a PR with "
+                f"create_fix_pr (issue_number: {num})."
+            )
+        elif pname == "fix-ci-error":
+            msg = (
+                "Use the omnishizuku-fixer MCP: check repo_status, inspect list_failed_runs -> list_run_jobs -> "
+                "get_run_log, fix only the failing code/workflow, run_checks ('compile' and 'unit-tests'), "
+                "and open a draft PR with create_fix_pr."
+            )
+        elif pname == "create-custom-lab":
+            uc = pargs.get("use_case", "<describe use case>")
+            msg = (
+                f"Use the omnishizuku-fixer MCP to build and test a custom OmniShizuku Lab for: {uc}. "
+                "1) Call get_project_guide & list_labs to avoid duplicates. "
+                "2) Call analyze_lab_use_case (and probe_adb if a device is connected) to confirm whether it works "
+                "via Shizuku ADB, Root, Device Owner, or Android API. "
+                "3) Call scaffold_lab, customize the generated Screen if needed via edit_file, "
+                "4) Verify with run_checks ('labs-tests' and 'compile'), "
+                "5) Open a PR cleanly via create_fix_pr."
+            )
+        else:
+            return {"jsonrpc": "2.0", "id": request_id, "error": {"code": -32602, "message": f"Unknown prompt: {pname}"}}
+        return {
+            "jsonrpc": "2.0",
+            "id": request_id,
+            "result": {
+                "description": pname,
+                "messages": [{"role": "user", "content": {"type": "text", "text": msg}}],
+            },
+        }
 
     if method == "tools/call":
         name = params.get("name")

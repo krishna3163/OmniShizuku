@@ -47,7 +47,9 @@ Open the same dialog — every entry is listed above the form with a delete butt
 
 ---
 
-## Part 2 — Add a built-in Labs feature (code)
+## Part 2 — Add a built-in Labs feature (code or AI via MCP)
+
+> **Fast path with AI + MCP:** Instead of wiring all files manually, any AI connected to `.mcp.json` (`omnishizuku-fixer`) can call `analyze_lab_use_case` (to verify Shizuku/Root/Android compatibility), `probe_adb` (optional live device test), and `scaffold_lab` (auto-generates Steps 1–6 + a unit test), then verify with `run_checks`. See [MCP Agent Fixer Guide](mcp-agent-fixer.md).
 
 A built-in feature has four pieces: an entry in the `Detail` enum, metadata in `FeatureRegistry`, a row in the Labs list, and a screen that the row opens. Miss one and either the row does nothing or a unit test fails.
 
@@ -113,7 +115,7 @@ Rules of thumb used by the existing rows:
 File: `manager/src/main/java/moe/shizuku/manager/home/DetailHost.kt`
 
 ```kotlin
-Detail.MY_FEATURE -> MyFeatureScreen(onBack = onBack)
+Detail.MY_FEATURE -> moe.shizuku.manager.ui.screen.MyFeatureScreen(onBack = onBack)
 ```
 
 `onBack` is how the screen leaves; every Labs screen takes it. If the screen needs a `bottomPadding`, pass it the way the neighbours do.
