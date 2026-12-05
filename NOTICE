@@ -13,10 +13,10 @@ OmniShizuku is licensed as a whole under the GNU General Public License v3.0
    https://github.com/legendsayantan/ShizuTools
    Copyright (C) legendsayantan
    Licensed under GNU GPL-3.0; see licenses/ShizuTools-GPL-3.0.txt.
-   Used in manager/src/main/java/moe/shizuku/manager/audio/ (MixedAudio,
-   SoundMaster, PipStarter), lookback/LookbackActivity.kt,
-   themepatcher/ThemePatcherActivity.kt, themepatcher/ThemePatcherService.kt,
-   and receiver/IntentReceiver.kt. Original @author attributions are preserved.
+   Used in manager/src/main/java/moe/shizuku/manager/audio/ (SoundMaster,
+   PipStarter), lookback/LookbackActivity.kt,
+   themepatcher/ThemePatcherService.kt, and receiver/IntentReceiver.kt.
+   Original @author attributions are preserved.
 
 3. WallYou (wallpaper-apis)
    https://github.com/you-apps/WallYou

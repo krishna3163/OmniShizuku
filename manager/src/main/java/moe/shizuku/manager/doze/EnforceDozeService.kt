@@ -99,7 +99,9 @@ class EnforceDozeService : Service() {
 
     override fun onDestroy() {
         super.onDestroy()
-        try { unregisterReceiver(localDozeReceiver) } catch (_: Exception) {}
+        try { unregisterReceiver(localDozeReceiver) } catch (e: Exception) {
+            android.util.Log.d("EnforceDozeService", "Receiver already unregistered", e)
+        }
 
         enterDozeJob?.cancel()
         enableSensorsJob?.cancel()
@@ -107,14 +109,17 @@ class EnforceDozeService : Service() {
 
         try {
             tempWakeLock?.let { if (it.isHeld) it.release() }
-        } catch (_: Exception) {}
+        } catch (e: Exception) {
+            android.util.Log.w("EnforceDozeService", "Failed to release temporary wake lock", e)
+        }
         tempWakeLock = null
 
         CoroutineScope(Dispatchers.IO).launch {
             try {
                 runShellCommand("dumpsys sensorservice enable")
                 exitDoze(getDeviceIdleState())
-            } catch (_: Exception) {
+            } catch (e: Exception) {
+                android.util.Log.w("EnforceDozeService", "Failed to restore sensors/doze state on destroy", e)
             } finally {
                 EnforceDozeManager.coordinator.stopService()
             }
@@ -206,7 +211,9 @@ class EnforceDozeService : Service() {
                     val wl = pm?.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "OmniShizuku:EnforceDoze")
                     wl?.acquire(5000L)
                     tempWakeLock = wl
-                } catch (_: Exception) {}
+                } catch (e: Exception) {
+                    android.util.Log.w("EnforceDozeService", "Failed to acquire temporary doze WakeLock", e)
+                }
 
                 try {
                     val modified = computeModifiedSettings(context)
@@ -276,9 +283,11 @@ class EnforceDozeService : Service() {
                         DozeEvent.DozeApplied(EnforceDozeManager.coordinator.generation, newIdleState)
                     )
                 } finally {
-                    try {
+                    runCatching {
                         tempWakeLock?.let { if (it.isHeld) it.release() }
-                    } catch (_: Exception) {}
+                    }.onFailure { e ->
+                        android.util.Log.w("EnforceDozeService", "Failed to release temporary doze WakeLock", e)
+                    }
                     tempWakeLock = null
                 }
             }
@@ -483,7 +492,9 @@ class EnforceDozeService : Service() {
         enterDozeJob?.cancel()
         try {
             tempWakeLock?.let { if (it.isHeld) it.release() }
-        } catch (_: Exception) {}
+        } catch (e: Exception) {
+            android.util.Log.w("EnforceDozeService", "Failed to release temporary wake lock", e)
+        }
         tempWakeLock = null
 
         leaveDozeHandleNetwork(context)
@@ -519,7 +530,9 @@ class EnforceDozeService : Service() {
             Settings.System.putInt(contentResolver, Settings.System.SCREEN_BRIGHTNESS_MODE, if (ab == 1) 0 else 1)
             Thread.sleep(100)
             Settings.System.putInt(contentResolver, Settings.System.SCREEN_BRIGHTNESS_MODE, ab)
-        } catch (_: Exception) {}
+        } catch (e: Exception) {
+            android.util.Log.w("EnforceDozeService", "Failed to toggle sensors/settings after doze", e)
+        }
     }
 
     fun setPackageState(context: Context, packageName: String, enabled: Boolean) {
@@ -541,7 +554,9 @@ class EnforceDozeService : Service() {
             val pkgInfo = packageManager.getPackageInfo(packageName, 0)
             val uid = pkgInfo.applicationInfo?.uid ?: 0
             runShellCommand("service call notification $cmd s16 $packageName i32 $uid i32 ${if (enabled) 1 else 0}")
-        } catch (_: Exception) {}
+        } catch (e: Exception) {
+            android.util.Log.w("EnforceDozeService", "Failed to toggle notifications for $packageName", e)
+        }
     }
 
     fun getDeviceIdleState(): String {

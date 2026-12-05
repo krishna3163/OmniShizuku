@@ -285,11 +285,13 @@ object ShizukuStateMachine {
     }
 
     fun onStartRequested() {
-        try {
+        runCatching {
             if (isRunning() || Shizuku.pingBinder()) {
                 moe.shizuku.manager.service.WatchdogManager.expectingDeath = true
             }
-        } catch (_: Throwable) {}
+        }.onFailure { e ->
+            android.util.Log.d("ShizukuStateMachine", "Pre-start binder check failed", e)
+        }
         set(State.STARTING)
     }
 

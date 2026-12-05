@@ -1,4 +1,4 @@
-﻿package moe.shizuku.manager.home
+package moe.shizuku.manager.home
 
 import android.view.HapticFeedbackConstants
 import androidx.activity.compose.PredictiveBackHandler
@@ -27,7 +27,6 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CancellationException
 import moe.shizuku.manager.ui.Detail
-import moe.shizuku.manager.audio.MixedAudioLauncher
 import moe.shizuku.manager.ui.screen.ActivitiesScreen
 import moe.shizuku.manager.ui.screen.CatalogKind
 import moe.shizuku.manager.ui.screen.CatalogScreen

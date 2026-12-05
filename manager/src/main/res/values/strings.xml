@@ -2748,12 +2748,5 @@ Wi-Fi is required for the first restart because OmniShizuku must connect to the 
     <string name="settings_shake_to_report_title">Shake to report bug</string>
     <string name="settings_shake_to_report_summary">Shake your phone to quickly open the bug report and log capture dialog</string>
     <string name="action_back">Back</string>
-    <string name="antigravity_turn_on">Turn on antigravity</string>
-    <string name="antigravity_turn_off">Turn off antigravity</string>
-    <string name="antigravity_state_on">Antigravity is on</string>
-    <string name="antigravity_state_off">Antigravity is off</string>
-    <string name="antigravity_field_description">Antigravity field. Drag a floating section and throw it; it drifts and bounces inside the screen.</string>
-    <string name="antigravity_hint">Zero gravity · drag to throw</string>
-    <string name="antigravity_land">Land</string>
 </resources>
 

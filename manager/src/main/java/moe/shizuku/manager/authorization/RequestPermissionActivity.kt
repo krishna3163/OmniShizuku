@@ -175,9 +175,11 @@ class RequestPermissionActivity : AppActivity() {
                 android.util.Log.w("RequestPermissionActivity", "Failed to setHideOverlayWindows", e)
             }
         }
-        try {
+        runCatching {
             window.decorView.filterTouchesWhenObscured = true
-        } catch (_: Throwable) {}
+        }.onFailure { e ->
+            LOGGER.w(e, "Failed to enable touch filtering")
+        }
 
         val bundles = listOfNotNull(
             intent.extras,
@@ -312,9 +314,11 @@ class RequestPermissionActivity : AppActivity() {
 
         if (isDhizuku && DhizukuAuthManager.isGranted(this, uid)) {
             LOGGER.i("UID $uid already granted Dhizuku permission, confirming immediately")
-            try {
+            runCatching {
                 dhizukuListener?.onRequestPermission(PackageManager.PERMISSION_GRANTED)
-            } catch (_: Throwable) {}
+            }.onFailure { e ->
+                LOGGER.w(e, "Failed to deliver granted result to Dhizuku listener")
+            }
             setResult(RESULT_OK)
             finish()
             return
@@ -325,9 +329,11 @@ class RequestPermissionActivity : AppActivity() {
                 val isGranted = DhizukuAuthManager.isGranted(this, uid)
                 if (!isGranted) {
                     LOGGER.i("Strict whitelist mode: denying Dhizuku request from UID $uid")
-                    try {
+                    runCatching {
                         dhizukuListener?.onRequestPermission(PackageManager.PERMISSION_DENIED)
-                    } catch (_: Throwable) {}
+                    }.onFailure { e ->
+                        LOGGER.w(e, "Failed to deliver denied result to Dhizuku listener")
+                    }
                     setResult(RESULT_CANCELED)
                     finish()
                     return
@@ -426,17 +432,21 @@ class RequestPermissionActivity : AppActivity() {
                     if (isDhizuku) {
                         DhizukuAuthManager.revoke(this@RequestPermissionActivity, uid)
                         if (isOwner) {
-                            try {
+                            runCatching {
                                 DeviceOwnerManager.setDelegatedScopes(
                                     this@RequestPermissionActivity,
                                     ai.packageName,
                                     emptyList()
                                 )
-                            } catch (_: Throwable) {}
+                            }.onFailure { e ->
+                                LOGGER.w(e, "Failed to revoke delegated scopes")
+                            }
                         }
-                        try {
+                        runCatching {
                             dhizukuListener?.onRequestPermission(PackageManager.PERMISSION_DENIED)
-                        } catch (_: Throwable) {}
+                        }.onFailure { e ->
+                            LOGGER.w(e, "Failed to deliver denied result to Dhizuku listener")
+                        }
                     } else {
                         setShizukuResult(uid, pid, requestCode, allowed = false, onetime = true)
                     }
@@ -469,9 +479,11 @@ class RequestPermissionActivity : AppActivity() {
                                     LOGGER.w(e, "Failed to delegate scopes")
                                 }
                             }
-                            try {
+                            runCatching {
                                 dhizukuListener?.onRequestPermission(PackageManager.PERMISSION_GRANTED)
-                            } catch (_: Throwable) {}
+                            }.onFailure { e ->
+                                LOGGER.w(e, "Failed to deliver granted result to Dhizuku listener")
+                            }
                         } else {
                             if (onetime) {
                                 AuthorizationManager.markOneTime(uid, true)

@@ -236,7 +236,7 @@ private class LiveMetricsCollector(private val context: Context) {
 }
 
 /**
- * Beautiful, Hallmark-compliant device information card with live telemetry.
+ * Device information card with live telemetry.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable

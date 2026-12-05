@@ -218,8 +218,8 @@ class ModuleJsBridge(
                 remote.exitValue()
             } else {
                 remote.destroy()
-                try { stdoutPfd.close() } catch (ignore: Exception) {}
-                try { stderrPfd.close() } catch (ignore: Exception) {}
+                runCatching { stdoutPfd.close() }
+                runCatching { stderrPfd.close() }
                 EXIT_TIMEOUT
             }
             stdoutThread.join(1000)

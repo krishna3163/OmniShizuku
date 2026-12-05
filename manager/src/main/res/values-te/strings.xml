@@ -59,7 +59,7 @@
     <string name="adb_pairing_tutorial_content_left_is_clickable"><![CDATA[దయచేసి గమనించండి, "వైర్‌లెస్ డీబగ్గింగ్" ఎంపిక యొక్క ఎడమ భాగం క్లిక్ చేయడానికి వీలుగా ఉంటుంది, దానిపై నొక్కడం ఒక కొత్త పేజీని తెరుస్తుంది. కుడి వైపున ఉన్న స్విచ్‌ను మాత్రమే ఆన్ చేయడం తప్పు.]]></string>
     <string name="adb_pairing_tutorial_content_finish"><![CDATA[షెవరికి తిరిగి వెళ్లి, షెవరిని ప్రారంభించండి.]]></string>
     <string name="adb_pairing_tutorial_content_network"><![CDATA[షెవరీకి స్థానిక నెట్‌వర్క్‌ను యాక్సెస్ చేయాలి. ఇది నెట్‌వర్క్ అనుమతి ద్వారా నియంత్రించబడుతుంది.]]></string>
-    <string name="adb_pairing_tutorial_content_network_limation_not_foreground"><![CDATA[కొన్ని సిస్టమ్‌లు (MIUI వంటివి) యాప్ ఫోర్‌గ్రౌండ్ సర్వీస్‌ను ప్రామాణికంగా ఉపయోగించినప్పటికీ, అవి కనిపించనప్పుడు యాప్‌లు నెట్‌వర్క్‌ను యాక్సెస్ చేయడానికి అనుమతించవు. అటువంటి సిస్టమ్‌లలో Shevery కోసం బ్యాటరీ ఆప్టిమైజేషన్ ఫీచర్‌లను దయచేసి డిసేబుల్ చేయండి.]]></string>
+    <string name="adb_pairing_tutorial_content_network_limation_not_foreground"><![CDATA[కొన్ని సిస్టమ్‌లు (MIUI వంటివి) యాప్ ఫోర్‌గ్రౌండ్ సర్వీస్‌ను ప్రామాణికంగా ఉపయోగించినప్పటికీ, అవి కనిపించనప్పుడు యాప్‌లు నెట్‌వర్క్‌ను యాక్సెస్ చేయడానికి అనుమతించవు. అటువంటి సిస్టమ్‌లలో OmniShizuku కోసం బ్యాటరీ ఆప్టిమైజేషన్ ఫీచర్‌లను దయచేసి డిసేబుల్ చేయండి.]]></string>
     <string name="home_root_title"><![CDATA[ప్రారంభించండి (రూట్ చేసిన పరికరాల కోసం)]]></string>
     <string name="home_root_description"><![CDATA[అదనంగా, బూట్ అయినప్పుడు షెవరీని ఆటోమేటిక్‌గా ప్రారంభించవచ్చు. ఒకవేళ అలా కాకపోతే, మీ సిస్టమ్ లేదా థర్డ్-పార్టీ టూల్స్ షెవరీని పరిమితం చేశాయేమో దయచేసి తనిఖీ చేయండి. మీరు %sని చూడవచ్చు.]]></string>
     <string name="home_root_description_sui"><![CDATA[మీరు మ్యాజిస్క్ ఉపయోగిస్తుంటే, మీరు %1$sని ప్రయత్నించవచ్చు. రూట్ వినియోగదారుల కోసం, ఇది చివరికి షెవరిని భర్తీ చేస్తుంది. గమనిక, %2$sని ఉపయోగించడానికి ఇప్పటికే ఉన్న అప్లికేషన్‌లను కొద్దిగా మార్చవలసి ఉంటుంది.]]></string>
@@ -540,7 +540,7 @@
     <string name="comput_no_macros">ఇంకా సేవ్ చేయబడిన మాక్రోలు ఏవీ లేవు. కన్సోల్ ఆదేశాలను రికార్డ్ చేయడం ప్రారంభించడానికి \'రికార్డ్ మాక్రో\' క్లిక్ చేయండి.</string>
 
     <string name="tcp_prompt_dialog_title"><![CDATA[నిరంతర TCP మోడ్‌ని ప్రారంభించాలా?]]></string>
-    <string name="tcp_prompt_dialog_message"><![CDATA[Shevery అమలవుతోంది, కానీ పెర్సిస్టెంట్ TCP మోడ్ ప్రస్తుతం నిలిపివేయబడింది.\n\nTCP మోడ్‌ని ప్రారంభించడం వలన మీ పరికరం పునఃప్రారంభించబడే వరకు Wi-Fi లేకుండా కూడా-Shevery రన్ అవుతూనే ఉండటానికి మరియు నేపథ్యంలో స్వయంచాలకంగా మళ్లీ కనెక్ట్ అవ్వడానికి అనుమతిస్తుంది.]]></string>
+    <string name="tcp_prompt_dialog_message"><![CDATA[OmniShizuku అమలవుతోంది, కానీ పెర్సిస్టెంట్ TCP మోడ్ ప్రస్తుతం నిలిపివేయబడింది.\n\nTCP మోడ్‌ని ప్రారంభించడం వలన మీ పరికరం పునఃప్రారంభించబడే వరకు Wi-Fi లేకుండా కూడా-OmniShizuku రన్ అవుతూనే ఉండటానికి మరియు నేపథ్యంలో స్వయంచాలకంగా మళ్లీ కనెక్ట్ అవ్వడానికి అనుమతిస్తుంది.]]></string>
     <string name="tcp_prompt_dialog_enable"><![CDATA[ప్రారంభించు]]></string>
     <string name="tcp_prompt_dialog_later"><![CDATA[ఇప్పుడు కాదు]]></string>
     <string name="tcp_prompt_dialog_do_not_remind"><![CDATA[నాకు మళ్లీ గుర్తు చేయవద్దు]]></string>
@@ -549,7 +549,7 @@
     <string name="automation_settings_title"><![CDATA[Automation]]></string>
     <string name="automation_section_summary"><![CDATA[Tasker, MacroDroid, and broadcast intents]]></string>
     <string name="automation_tasker_macrodroid_title"><![CDATA[Tasker & MacroDroid]]></string>
-    <string name="automation_dialog_description"><![CDATA[Control Shevery with Tasker or MacroDroid via the built-in plugin or by sending explicit broadcast intents. Tap an item to copy.]]></string>
+    <string name="automation_dialog_description"><![CDATA[Control OmniShizuku with Tasker or MacroDroid via the built-in plugin or by sending explicit broadcast intents. Tap an item to copy.]]></string>
     <string name="automation_dialog_actions_header"><![CDATA[Broadcast Actions]]></string>
     <string name="automation_dialog_target_header"><![CDATA[Target Package]]></string>
     <string name="automation_copied_to_clipboard"><![CDATA[Copied to clipboard]]></string>

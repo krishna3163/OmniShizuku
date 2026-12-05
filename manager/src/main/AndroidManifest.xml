@@ -61,14 +61,14 @@
     <uses-permission
         android:name="android.permission.PACKAGE_USAGE_STATS"
         tools:ignore="ProtectedPermissions" />
-    <!-- mDNS discovery for wireless ADB (matches DJG reference) -->
+    <!-- mDNS discovery for wireless ADB -->
     <uses-permission
         android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE"
         tools:ignore="ProtectedPermissions" />
-    <!-- Network state checks (matches DJG reference) -->
+    <!-- Network state checks -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
-    <!-- Prevent the OS from killing Shevery's foreground services on boot (matches DJG reference) -->
+    <!-- Prevent the OS from killing foreground services on boot -->
     <uses-permission
         android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"
         tools:ignore="ProtectedPermissions" />
@@ -747,10 +747,6 @@
             android:exported="false" />
 
         <activity
-            android:name=".audio.MixedAudioActivity"
-            android:exported="false" />
-
-        <activity
             android:name=".lookback.LookbackActivity"
             android:exported="false" />
 
@@ -864,10 +860,6 @@
         <service android:name=".tile.SettingsCastTileService" android:icon="@drawable/ic_tile_cast" android:label="@string/tile_settings_cast" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE" android:exported="true"><intent-filter><action android:name="android.service.quicksettings.action.QS_TILE"/></intent-filter></service>
         <service android:name=".tile.SettingsConnectedDevicesTileService" android:icon="@drawable/ic_tile_devices" android:label="@string/tile_settings_connected_devices" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE" android:exported="true"><intent-filter><action android:name="android.service.quicksettings.action.QS_TILE"/></intent-filter></service>
         <service android:name=".tile.SettingsAboutPhoneTileService" android:icon="@drawable/ic_tile_about_phone" android:label="@string/tile_settings_about_phone" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE" android:exported="true"><intent-filter><action android:name="android.service.quicksettings.action.QS_TILE"/></intent-filter></service>
-
-        <activity
-            android:name=".themepatcher.ThemePatcherActivity"
-            android:exported="false" />
 
         <service
             android:name=".themepatcher.ThemePatcherService"

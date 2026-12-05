@@ -112,7 +112,7 @@
     <string name="shevery_update_auto_check"><![CDATA[Verificați actualizările în fundal]]></string>
     <string name="shevery_update_auto_check_summary"><![CDATA[Căutați versiuni noi chiar și atunci când aplicația este închisă]]></string>
     <string name="update_settings_frequency_label"><![CDATA[Verificați frecvența]]></string>
-    <string name="home_update_available_title"><![CDATA[Actualizare Shevery disponibilă: %s]]></string>
+    <string name="home_update_available_title"><![CDATA[Actualizare OmniShizuku disponibilă: %s]]></string>
     <string name="home_update_available_body"><![CDATA[O versiune mai nouă este gata. Atingeți pentru a descărca.]]></string>
     <string name="accessibility_navigate_up"><![CDATA[Navigare în sus]]></string>
     <string name="accessibility_close"><![CDATA[Închide]]></string>
@@ -127,7 +127,7 @@
     <string name="home_local_network_permission_denied"><![CDATA[Pentru depanarea rețelei fără fir este necesar accesul la rețeaua locală.]]></string>
     <string name="dialog_adb_discovery_message"><![CDATA[Vă rugăm să activați opțiunea „Debugare wireless” din „Opțiuni pentru dezvoltatori”. Opțiunea „Debugare wireless” se dezactivează automat atunci când se modifică setările de rețea.
 
-Atenție: nu dezactivați „Opțiuni pentru dezvoltatori” sau „Debugare USB”, altfel aplicația Shevery va fi oprită.]]></string>
+Atenție: nu dezactivați „Opțiuni pentru dezvoltatori” sau „Debugare USB”, altfel aplicația OmniShizuku va fi oprită.]]></string>
     <string name="dialog_wireless_adb_not_enabled"><![CDATA[Depanarea fără fir nu este activată.
 Rețineți că, înainte de Android 11, pentru a activa depanarea fără fir, este necesară conectarea la un computer.]]></string>
     <string name="dialog_adb_pairing_message"><![CDATA[Vă rugăm să începeți procesul de asociere urmând pașii de mai jos: „Opțiuni pentru dezvoltatori” – „Debugare wireless” – „Asociere dispozitiv folosind codul de asociere”.
@@ -144,24 +144,24 @@ Este posibil ca acest lucru să se datoreze faptului că mecanismul KeyStore al 
     <string name="home_diagnostics_copy"><![CDATA[Copierea rezultatelor diagnosticării]]></string>
     <string name="home_diagnostics_copied"><![CDATA[Datele de diagnosticare au fost copiate.]]></string>
     <string name="home_modules_description"><![CDATA[Instalarea și gestionarea modulelor bazate pe ADB]]></string>
-    <string name="home_adb_is_limited_description"><![CDATA[Producătorul dispozitivului dvs. a restricționat permisiunile ADB, iar aplicațiile care utilizează Shevery nu vor funcționa corect.
+    <string name="home_adb_is_limited_description"><![CDATA[Producătorul dispozitivului dvs. a restricționat permisiunile ADB, iar aplicațiile care utilizează OmniShizuku nu vor funcționa corect.
 
 De obicei, această restricție poate fi eliminată prin modificarea unor opțiuni din „Opțiuni pentru dezvoltatori”. Vă rugăm să consultați secțiunea de ajutor pentru detalii privind modul de procedare.
 
-Este posibil să fie necesar să reporniți Shevery pentru ca modificările să intre în vigoare.]]></string>
+Este posibil să fie necesar să reporniți OmniShizuku pentru ca modificările să intre în vigoare.]]></string>
     <string name="app_management_select_all"><![CDATA[Selectează tot]]></string>
     <string name="app_management_deselect_all"><![CDATA[Deselecționează tot]]></string>
     <string name="app_management_loading"><![CDATA[Se încarcă aplicațiile…]]></string>
     <string name="terminal_tutorial_1_description"><![CDATA[Dacă în folderul selectat există fișiere cu același nume, acestea vor fi șterse.
 
-Funcția de export utilizează SAF (Storage Access Framework). Se pare că MIUI afectează funcționalitatea SAF. Dacă utilizați MIUI, s-ar putea să fie necesar să extrageți fișierul din fișierul APK al aplicației Shevery sau să îl descărcați de pe GitHub.]]></string>
+Funcția de export utilizează SAF (Storage Access Framework). Se pare că MIUI afectează funcționalitatea SAF. Dacă utilizați MIUI, s-ar putea să fie necesar să extrageți fișierul din fișierul APK al aplicației OmniShizuku sau să îl descărcați de pe GitHub.]]></string>
     <string name="settings_start_on_boot_adb"><![CDATA[Porniți la pornirea sistemului prin depanare wireless]]></string>
-    <string name="settings_start_on_boot_adb_summary"><![CDATA[La pornire, activează pentru scurt timp opțiunea „Debugare wireless” și pornește Shevery prin ADB (portul TCP 5555). Nu este necesar acces root, iar conexiunea Wi-Fi este necesară doar pentru o clipă.]]></string>
-    <string name="settings_start_on_boot_adb_summary_no_tcp"><![CDATA[La pornire, activează temporar opțiunea „Debugare wireless” și pornește Shevery prin ADB. Nu este necesar acces root, iar conexiunea Wi-Fi este necesară doar pentru o clipă.]]></string>
+    <string name="settings_start_on_boot_adb_summary"><![CDATA[La pornire, activează pentru scurt timp opțiunea „Debugare wireless” și pornește OmniShizuku prin ADB (portul TCP 5555). Nu este necesar acces root, iar conexiunea Wi-Fi este necesară doar pentru o clipă.]]></string>
+    <string name="settings_start_on_boot_adb_summary_no_tcp"><![CDATA[La pornire, activează temporar opțiunea „Debugare wireless” și pornește OmniShizuku prin ADB. Nu este necesar acces root, iar conexiunea Wi-Fi este necesară doar pentru o clipă.]]></string>
     <string name="settings_start_on_boot_adb_granted"><![CDATA[S-a acordat dreptul WRITE_SECURE_SETTINGS.]]></string>
     <string name="settings_start_on_boot_adb_warning_no_tcp"><![CDATA[Legarea TCP (portul 5555) este dezactivată: depanarea wireless va rămâne activată.]]></string>
     <string name="settings_start_on_boot_adb_missing_permission_title"><![CDATA[Permisiune lipsă]]></string>
-    <string name="settings_start_on_boot_adb_not_running"><![CDATA[Shevery nu rulează. Porniți mai întâi serviciul, apoi reveniți și activați această setare.]]></string>
+    <string name="settings_start_on_boot_adb_not_running"><![CDATA[OmniShizuku nu rulează. Porniți mai întâi serviciul, apoi reveniți și activați această setare.]]></string>
     <string name="settings_start_on_boot_adb_grant_failed"><![CDATA[Acordarea automată a permisiunii a eșuat. Executați această comandă de pe un computer pentru a o acorda manual:]]></string>
     <string name="settings_start_on_boot_adb_missing_permission_copy"><![CDATA[Comanda „Copiere”]]></string>
     <string name="settings_start_on_boot_adb_missing_permission_instruction"><![CDATA[Mod de utilizare:
@@ -169,7 +169,7 @@ Funcția de export utilizează SAF (Storage Access Framework). Se pare că MIUI 
 2. În terminal, executați comanda din câmpul de mai sus.]]></string>
     <string name="modules_title"><![CDATA[Module ADB]]></string>
     <string name="modules_settings_title"><![CDATA[Module]]></string>
-    <string name="modules_settings_summary"><![CDATA[Instalați modulele ZIP și executați acțiunile acestora prin intermediul serverului Shevery ADB/root activ]]></string>
+    <string name="modules_settings_summary"><![CDATA[Instalați modulele ZIP și executați acțiunile acestora prin intermediul serverului OmniShizuku ADB/root activ]]></string>
     <string name="modules_header_summary"><![CDATA[%1$d instalate, %2$d activate]]></string>
     <string name="modules_version_label"><![CDATA[Versiune: %s]]></string>
     <string name="modules_author_label"><![CDATA[Autor: %s]]></string>
@@ -187,7 +187,7 @@ Funcția de export utilizează SAF (Storage Access Framework). Se pare că MIUI 
     <string name="modules_permission_service"><![CDATA[Executare serviciu]]></string>
     <string name="modules_permission_service_summary"><![CDATA[Permiteți rularea scriptului service.sh atunci când sunt activate și acțiunile în fundal.]]></string>
     <string name="modules_permission_web_bridge">Podul shell WebUI</string>
-    <string name="modules_permission_web_bridge_summary"><![CDATA[Afișează fereastra „Shevery” numai pentru interfața WebUI locală și numai atunci când conexiunea la internet a WebView este oprită.]]></string>
+    <string name="modules_permission_web_bridge_summary"><![CDATA[Afișează fereastra „OmniShizuku” numai pentru interfața WebUI locală și numai atunci când conexiunea la internet a WebView este oprită.]]></string>
     <string name="modules_permission_web_network">Internetul WebView</string>
     <string name="modules_permission_web_network_summary"><![CDATA[Permite navigarea/resursele HTTPS. Această opțiune dezactivează expunerea shell bridge pentru acel WebView.]]></string>
     <string name="modules_permission_web_download"><![CDATA[Descărcare WebUI()]]></string>
@@ -215,7 +215,7 @@ Funcția de export utilizează SAF (Storage Access Framework). Se pare că MIUI 
     <string name="modules_webui"><![CDATA[Modulul WebUI]]></string>
     <string name="modules_delete"><![CDATA[Șterge]]></string>
     <string name="modules_delete_title"><![CDATA[Să ștergi modulul?]]></string>
-    <string name="modules_delete_message"><![CDATA[%s va fi eliminat din spațiul de stocare al modulului Shevery.]]></string>
+    <string name="modules_delete_message"><![CDATA[%s va fi eliminat din spațiul de stocare al modulului OmniShizuku.]]></string>
     <string name="modules_action_result"><![CDATA[Acțiunea s-a încheiat: ieșire %d]]></string>
     <string name="modules_action_failed"><![CDATA[Acțiunea a eșuat]]></string>
     <string name="modules_service_result"><![CDATA[Serviciul s-a încheiat: ieșire %d]]></string>
@@ -253,10 +253,10 @@ Funcția de export utilizează SAF (Storage Access Framework). Se pare că MIUI 
     <string name="modules_download_enqueued"><![CDATA[Descărcarea a început în fundal]]></string>
     <string name="modules_search_placeholder"><![CDATA[Căutare module de catalog…]]></string>
     <string name="about_source_code_button"><![CDATA[Cod sursă]]></string>
-    <string name="service_already_stopped"><![CDATA[Serviciul Shevery a fost deja suspendat.]]></string>
-    <string name="service_stop_success"><![CDATA[Serviciul Shevery a fost întrerupt.]]></string>
+    <string name="service_already_stopped"><![CDATA[Serviciul OmniShizuku a fost deja suspendat.]]></string>
+    <string name="service_stop_success"><![CDATA[Serviciul OmniShizuku a fost întrerupt.]]></string>
     <string name="service_stop_still_running"><![CDATA[serviciul funcționează în continuare]]></string>
-    <string name="service_stop_failed"><![CDATA[Nu s-a reușit oprirea lui Shevery: %1$s]]></string>
+    <string name="service_stop_failed"><![CDATA[Nu s-a reușit oprirea lui OmniShizuku: %1$s]]></string>
     <string name="permission_group_label" translatable="false">OmniShizuku</string>
     <string name="permission_group_description"><![CDATA[@string/permission_label]]></string>
     <string name="starting_root_shell"><![CDATA[Se pornește shell-ul de root…]]></string>
@@ -264,68 +264,68 @@ Funcția de export utilizează SAF (Storage Access Framework). Se pare că MIUI 
 a fost copiat în clipboard.]]></string>
     <string name="lab_features_title"><![CDATA[Caracteristici ale laboratorului]]></string>
     <string name="lab_features_summary"><![CDATA[Caracteristici experimentale]]></string>
-    <string name="shizuku_connectors_title"><![CDATA[Conectori Shevery]]></string>
-    <string name="shizuku_connectors_summary"><![CDATA[Permiteți pluginurilor să activeze Shevery]]></string>
+    <string name="shizuku_connectors_title"><![CDATA[Conectori OmniShizuku]]></string>
+    <string name="shizuku_connectors_summary"><![CDATA[Permiteți pluginurilor să activeze OmniShizuku]]></string>
     <string name="unsafe_warning_title"><![CDATA[Avertisment]]></string>
     <string name="unsafe_warning_message"><![CDATA[Activarea acestei funcții este NESIGURĂ. Ești sigur?]]></string>
     <string name="dhizuku_mode_title"><![CDATA[Modul Dhizuku]]></string>
-    <string name="dhizuku_mode_summary"><![CDATA[Permiteți aplicației Shevery să funcționeze prin conectarea la Dhizuku]]></string>
+    <string name="dhizuku_mode_summary"><![CDATA[Permiteți aplicației OmniShizuku să funcționeze prin conectarea la Dhizuku]]></string>
     <string name="home_dhizuku_title"><![CDATA[Start (prin Dhizuku)]]></string>
-    <string name="home_dhizuku_description"><![CDATA[Pentru dispozitivele gestionate de Dhizuku, puteți porni Shevery direct folosind privilegiile de proprietar al dispozitivului.]]></string>
+    <string name="home_dhizuku_description"><![CDATA[Pentru dispozitivele gestionate de Dhizuku, puteți porni OmniShizuku direct folosind privilegiile de proprietar al dispozitivului.]]></string>
     <string name="dhizuku_warning_title"><![CDATA[Avertisment: Modul Dhizuku]]></string>
-    <string name="dhizuku_warning_message"><![CDATA[Dhizuku este conceput pentru a funcționa cu privilegii de proprietar al dispozitivului/administrator. Este posibil ca unele comenzi specifice shell-ului și ADB să nu funcționeze corect sau să nu fie deloc acceptate atunci când rulați Shevery prin Dhizuku. Sunteți sigur că doriți să continuați?]]></string>
+    <string name="dhizuku_warning_message"><![CDATA[Dhizuku este conceput pentru a funcționa cu privilegii de proprietar al dispozitivului/administrator. Este posibil ca unele comenzi specifice shell-ului și ADB să nu funcționeze corect sau să nu fie deloc acceptate atunci când rulați OmniShizuku prin Dhizuku. Sunteți sigur că doriți să continuați?]]></string>
     <string name="settings_tcp_mode"><![CDATA[Modul TCP]]></string>
-    <string name="settings_tcp_mode_summary"><![CDATA[Reporniți ADB pe portul TCP 5555, astfel încât Shevery să se poată reconecta fără a depinde de portul de depanare wireless, care se schimbă.]]></string>
+    <string name="settings_tcp_mode_summary"><![CDATA[Reporniți ADB pe portul TCP 5555, astfel încât OmniShizuku să se poată reconecta fără a depinde de portul de depanare wireless, care se schimbă.]]></string>
     <string name="settings_restart_dialog_title"><![CDATA[Este necesară repornirea]]></string>
-    <string name="settings_restart_dialog_message"><![CDATA[Shevery trebuie să se repornească pentru ca această modificare a modului TCP să fie aplicată.]]></string>
-    <string name="settings_restart_dialog_message_wifi_required"><![CDATA[Pentru prima repornire este necesară o conexiune Wi-Fi, deoarece Shevery trebuie să se conecteze la portul actual de depanare wireless înainte de a comuta ADB pe 5555.]]></string>
+    <string name="settings_restart_dialog_message"><![CDATA[OmniShizuku trebuie să se repornească pentru ca această modificare a modului TCP să fie aplicată.]]></string>
+    <string name="settings_restart_dialog_message_wifi_required"><![CDATA[Pentru prima repornire este necesară o conexiune Wi-Fi, deoarece OmniShizuku trebuie să se conecteze la portul actual de depanare wireless înainte de a comuta ADB pe 5555.]]></string>
     <string name="settings_auto_disable_usb_debugging"><![CDATA[Dezactivare automată a depanării USB]]></string>
-    <string name="settings_auto_disable_usb_debugging_summary"><![CDATA[Dezactivați depanarea USB după repornire, atunci când Shevery nu este configurat să pornească la pornirea sistemului]]></string>
+    <string name="settings_auto_disable_usb_debugging_summary"><![CDATA[Dezactivați depanarea USB după repornire, atunci când OmniShizuku nu este configurat să pornească la pornirea sistemului]]></string>
     <string name="settings_service_group"><![CDATA[Întreținerea serviciilor]]></string>
     <string name="settings_application"><![CDATA[Aplicație]]></string>
     <string name="settings_appearance"><![CDATA[Aspect]]></string>
     <string name="lab_service_behavior_title"><![CDATA[Comportamentul serviciului]]></string>
     <string name="lab_keep_alive_title"><![CDATA[Mențineți serviciul activ]]></string>
-    <string name="lab_keep_alive_summary"><![CDATA[Verificați periodic dacă serviciul Shevery rulează și reporniți-l dacă este necesar]]></string>
+    <string name="lab_keep_alive_summary"><![CDATA[Verificați periodic dacă serviciul OmniShizuku rulează și reporniți-l dacă este necesar]]></string>
     <string name="lab_auto_restart_title"><![CDATA[Repornire automată în caz de blocare]]></string>
-    <string name="lab_auto_restart_summary"><![CDATA[Se va încerca automat repornirea serviciului Shevery în cazul în care acesta se blochează neașteptat]]></string>
+    <string name="lab_auto_restart_summary"><![CDATA[Se va încerca automat repornirea serviciului OmniShizuku în cazul în care acesta se blochează neașteptat]]></string>
     <string name="lab_notify_death_title"><![CDATA[Notificare privind întreruperea serviciului]]></string>
-    <string name="lab_notify_death_summary"><![CDATA[Afișează o notificare atunci când serviciul Shevery se oprește în mod neașteptat]]></string>
+    <string name="lab_notify_death_summary"><![CDATA[Afișează o notificare atunci când serviciul OmniShizuku se oprește în mod neașteptat]]></string>
     <string name="lab_debugging_title"><![CDATA[Depanare]]></string>
     <string name="lab_verbose_logging_title"><![CDATA[Jurnalizare detaliată]]></string>
     <string name="lab_verbose_logging_summary"><![CDATA[Înregistrează jurnale detaliate de depanare în Logcat. Dezactivează această opțiune în mediul de producție pentru a economisi bateria]]></string>
     <string name="notification_channel_watchdog"><![CDATA[Serviciul de monitorizare]]></string>
-    <string name="notification_watchdog_title"><![CDATA[Serviciul Shevery a fost întrerupt]]></string>
-    <string name="notification_watchdog_text"><![CDATA[Serviciul Shevery s-a oprit în mod neașteptat.]]></string>
-    <string name="watchdog_service_title"><![CDATA[Funcția de monitorizare Shevery este activă]]></string>
-    <string name="watchdog_service_text"><![CDATA[Monitorizarea serviciului Shevery pentru recuperarea prin keep-alive]]></string>
+    <string name="notification_watchdog_title"><![CDATA[Serviciul OmniShizuku a fost întrerupt]]></string>
+    <string name="notification_watchdog_text"><![CDATA[Serviciul OmniShizuku s-a oprit în mod neașteptat.]]></string>
+    <string name="watchdog_service_title"><![CDATA[Funcția de monitorizare OmniShizuku este activă]]></string>
+    <string name="watchdog_service_text"><![CDATA[Monitorizarea serviciului OmniShizuku pentru recuperarea prin keep-alive]]></string>
     <string name="watchdog_action_turn_off"><![CDATA[Oprire]]></string>
     <string name="watchdog_action_channel_settings"><![CDATA[Dezactivează alertele]]></string>
     <string name="notification_control_channel_name">OmniShizuku Control</string>
-    <string name="notification_startup_channel_name"><![CDATA[O companie start-up din Shevery]]></string>
-    <string name="notification_startup_title"><![CDATA[Începutul lui Shevery]]></string>
+    <string name="notification_startup_channel_name"><![CDATA[O companie start-up din OmniShizuku]]></string>
+    <string name="notification_startup_title"><![CDATA[Începutul lui OmniShizuku]]></string>
     <string name="notification_startup_enabling_wifi"><![CDATA[Activarea depanării prin Wi-Fi…]]></string>
     <string name="notification_startup_connecting"><![CDATA[Se stabilește conexiunea la ADB…]]></string>
-    <string name="notification_startup_started"><![CDATA[Shevery a început.]]></string>
-    <string name="notification_startup_failed"><![CDATA[Nu s-a reușit pornirea aplicației Shevery.]]></string>
+    <string name="notification_startup_started"><![CDATA[OmniShizuku a început.]]></string>
+    <string name="notification_startup_failed"><![CDATA[Nu s-a reușit pornirea aplicației OmniShizuku.]]></string>
     <string name="notification_startup_no_port"><![CDATA[Portul de depanare fără fir nu a fost găsit în termen de 15 secunde.]]></string>
-    <string name="notification_startup_no_permission"><![CDATA[Nu se poate porni la pornirea sistemului: nu este acordată o permisiune necesară. Deschideți Shevery și acordați mai întâi permisiunea.]]></string>
+    <string name="notification_startup_no_permission"><![CDATA[Nu se poate porni la pornirea sistemului: nu este acordată o permisiune necesară. Deschideți OmniShizuku și acordați mai întâi permisiunea.]]></string>
     <string name="notification_startup_waiting_unlock"><![CDATA[Se așteaptă începerea procesului de deblocare a dispozitivului…]]></string>
     <string name="notification_startup_cancel"><![CDATA[Anulează]]></string>
     <string name="notification_startup_attempt_now"><![CDATA[Încearcă acum]]></string>
-    <string name="wadb_notification_title"><![CDATA[Începe Shevery…]]></string>
+    <string name="wadb_notification_title"><![CDATA[Începe OmniShizuku…]]></string>
     <string name="wadb_notification_wifi_required"><![CDATA[Se așteaptă conectarea la Wi-Fi înainte de a continua]]></string>
     <string name="wadb_notification_retry"><![CDATA[Se așteaptă o nouă încercare]]></string>
     <string name="wadb_error_title"><![CDATA[Eroare la pornire]]></string>
-    <string name="wadb_error_notify_dev"><![CDATA[Atinge ecranul pentru a reporni Shevery.]]></string>
+    <string name="wadb_error_notify_dev"><![CDATA[Atinge ecranul pentru a reporni OmniShizuku.]]></string>
     <string name="wadb_permission_error_notification_title"><![CDATA[Eroare de permisiune]]></string>
-    <string name="wadb_permission_error_notification_content"><![CDATA[Shevery nu a putut porni la pornirea sistemului. Deschideți Shevery pentru a verifica problema.]]></string>
+    <string name="wadb_permission_error_notification_content"><![CDATA[OmniShizuku nu a putut porni la pornirea sistemului. Deschideți OmniShizuku pentru a verifica problema.]]></string>
     <string name="wadb_notification_channel"><![CDATA[Serviciul de pornire automată ADB]]></string>
     <string name="wadb_notification_attempt_now"><![CDATA[Încearcă acum]]></string>
-    <string name="notification_control_title_running"><![CDATA[Shevery candidează]]></string>
-    <string name="notification_control_title_stopped"><![CDATA[Shevery este oprită]]></string>
-    <string name="notification_control_text_running"><![CDATA[Atinge pentru a deschide Shevery sau extinde această notificare pentru a o opri.]]></string>
-    <string name="notification_control_text_stopped"><![CDATA[Atinge ecranul pentru a deschide Shevery sau extinde această notificare pentru a lansa aplicația.]]></string>
+    <string name="notification_control_title_running"><![CDATA[OmniShizuku candidează]]></string>
+    <string name="notification_control_title_stopped"><![CDATA[OmniShizuku este oprită]]></string>
+    <string name="notification_control_text_running"><![CDATA[Atinge pentru a deschide OmniShizuku sau extinde această notificare pentru a o opri.]]></string>
+    <string name="notification_control_text_stopped"><![CDATA[Atinge ecranul pentru a deschide OmniShizuku sau extinde această notificare pentru a lansa aplicația.]]></string>
     <string name="notification_control_action_start"><![CDATA[Început]]></string>
     <string name="notification_control_action_stop"><![CDATA[Stop]]></string>
     <string name="settings_update_group_title"><![CDATA[Actualizare]]></string>
@@ -353,11 +353,11 @@ a fost copiat în clipboard.]]></string>
     <string name="update_settings_github_pat_clear"><![CDATA[Șterge]]></string>
     <string name="update_settings_github_pat_delete"><![CDATA[Șterge tokenul]]></string>
     <string name="update_settings_github_pat_delete_summary"><![CDATA[Ștergeți tokenul GitHub stocat]]></string>
-    <string name="shevery_update_check_title"><![CDATA[Verificați dacă există actualizări pentru Shevery]]></string>
-    <string name="shevery_update_check_summary"><![CDATA[Verificați dacă există versiuni mai noi ale programului Shevery Manager]]></string>
-    <string name="shevery_update_checking"><![CDATA[Se verifică dacă există actualizări pentru Shevery…]]></string>
-    <string name="shevery_update_up_to_date"><![CDATA[Shevery este la zi (%s)]]></string>
-    <string name="shevery_update_available_title"><![CDATA[Este disponibilă o nouă actualizare pentru Shevery!]]></string>
+    <string name="shevery_update_check_title"><![CDATA[Verificați dacă există actualizări pentru OmniShizuku]]></string>
+    <string name="shevery_update_check_summary"><![CDATA[Verificați dacă există versiuni mai noi ale programului OmniShizuku Manager]]></string>
+    <string name="shevery_update_checking"><![CDATA[Se verifică dacă există actualizări pentru OmniShizuku…]]></string>
+    <string name="shevery_update_up_to_date"><![CDATA[OmniShizuku este la zi (%s)]]></string>
+    <string name="shevery_update_available_title"><![CDATA[Este disponibilă o nouă actualizare pentru OmniShizuku!]]></string>
     <string name="shevery_update_available_msg"><![CDATA[Este disponibilă versiunea %1$s (versiunea actuală: %2$s)]]></string>
     <string name="shevery_update_download_apk"><![CDATA[Descărcați fișierul APK]]></string>
     <string name="shevery_update_view_release"><![CDATA[Vizualizare pe GitHub]]></string>
@@ -365,7 +365,7 @@ a fost copiat în clipboard.]]></string>
     <string name="shevery_update_channel_summary"><![CDATA[Alegeți canalul de lansare a actualizărilor]]></string>
     <string name="app_update_channel_stable"><![CDATA[Stabil]]></string>
     <string name="app_update_channel_beta"><![CDATA[Versiuni preliminare și beta]]></string>
-    <string name="shevery_update_group_title"><![CDATA[Actualizări ale aplicației Shevery]]></string>
+    <string name="shevery_update_group_title"><![CDATA[Actualizări ale aplicației OmniShizuku]]></string>
     <string name="shevery_update_modules_group_title"><![CDATA[Actualizări ale modulelor și catalog]]></string>
     <string name="shevery_update_check_failed"><![CDATA[Verificarea actualizărilor a eșuat: %s]]></string>
     <string name="modules_catalog"><![CDATA[Catalog]]></string>
@@ -412,7 +412,7 @@ a fost copiat în clipboard.]]></string>
     <string name="comput_recommand_title"><![CDATA[ReCommand pentru Calculatoare]]></string>
     <string name="comput_recommand_summary"><![CDATA[Afișează o fereastră de dialog de confirmare înainte de a executa comenzi în consola Comput]]></string>
     <string name="comput_recommand_confirmation"><![CDATA[Ești sigur că vrei să execuți această comandă ADB în Comput?]]></string>
-    <string name="comput_ai_api_key_empty"><![CDATA[Cheia API pentru Google AI Studio este goală! Te rugăm să o configurezi în setările Shevery (setările consolei de calcul).]]></string>
+    <string name="comput_ai_api_key_empty"><![CDATA[Cheia API pentru Google AI Studio este goală! Te rugăm să o configurezi în setările OmniShizuku (setările consolei de calcul).]]></string>
     <string name="comput_ai_api_key_title"><![CDATA[Cheia API Google AI Studio]]></string>
     <string name="comput_ai_api_key_not_configured"><![CDATA[Nu este configurat (Gemini AI nu va funcționa)]]></string>
     <string name="comput_gemini_model_title"><![CDATA[Modelul AI Gemini]]></string>
@@ -445,9 +445,9 @@ Se execută...]]></string>
     <string name="comput_exit_code"><![CDATA[[E] Comanda s-a încheiat cu codul %1$d.]]></string>
     <string name="comput_running_macro"><![CDATA[Executare macro: %1$s]]></string>
     <string name="comput_executing_cmd"><![CDATA[> Se execută comanda: %1$s]]></string>
-    <string name="comput_error_not_running"><![CDATA[Eroare: Serviciul Privileged Shevery nu rulează. Vă rugăm să porniți mai întâi serviciul.]]></string>
-    <string name="comput_error_no_binder"><![CDATA[Eroare: Nu s-a putut prelua dosarul „Shevery”.]]></string>
-    <string name="comput_console_initialized"><![CDATA[Consola a fost inițializată. Serviciul privilegiat Shevery este conectat.
+    <string name="comput_error_not_running"><![CDATA[Eroare: Serviciul Privileged OmniShizuku nu rulează. Vă rugăm să porniți mai întâi serviciul.]]></string>
+    <string name="comput_error_no_binder"><![CDATA[Eroare: Nu s-a putut prelua dosarul „OmniShizuku”.]]></string>
+    <string name="comput_console_initialized"><![CDATA[Consola a fost inițializată. Serviciul privilegiat OmniShizuku este conectat.
 Gata să primească comenzi.]]></string>
     <string name="comput_ai_explanation"><![CDATA[Explicația AI]]></string>
     <string name="comput_commandium"><![CDATA[Commandium]]></string>
@@ -461,7 +461,7 @@ Gata să primească comenzi.]]></string>
     <string name="comput_use_command"><![CDATA[Utilizați comanda]]></string>
     <string name="comput_copied_to_clipboard"><![CDATA[Copiat în clipboard]]></string>
     <string name="comput_copy_command"><![CDATA[Comanda „Copiere”]]></string>
-    <string name="comput_hero_title"><![CDATA[Consola Shevery]]></string>
+    <string name="comput_hero_title"><![CDATA[Consola OmniShizuku]]></string>
     <string name="comput_hero_subtitle"><![CDATA[Un terminal shell performant pe dispozitivul tău, bazat pe Shizuku.]]></string>
     <string name="comput_status_ready"><![CDATA[Gata]]></string>
     <string name="comput_status_running"><![CDATA[Alergare]]></string>
@@ -519,13 +519,13 @@ Gata să primească comenzi.]]></string>
     <string name="diagnostics_limited"><![CDATA[limitat]]></string>
     <string name="diagnostics_unknown"><![CDATA[necunoscut]]></string>
     <string name="error_protect_title"><![CDATA[ErrorProtect]]></string>
-    <string name="error_protect_summary"><![CDATA[Monitorizează starea serviciului în mod reactiv. Repornește automat Shevery dacă sunt detectate probleme sau blocări.]]></string>
+    <string name="error_protect_summary"><![CDATA[Monitorizează starea serviciului în mod reactiv. Repornește automat OmniShizuku dacă sunt detectate probleme sau blocări.]]></string>
     <string name="settings_tcp_5555_title"><![CDATA[Legare TCP 5555]]></string>
     <string name="settings_tcp_5555_summary"><![CDATA[Configurează serverul ADB local pe portul 5555 pentru ca acesta să funcționeze în continuare fără a fi necesare actualizări ale portului de depanare wireless.]]></string>
     <string name="settings_tcp_5555_button"><![CDATA[Conectează-te la 5555]]></string>
     <string name="settings_tcp_5555_bind_success"><![CDATA[S-a realizat cu succes conectarea ADB la portul TCP 5555]]></string>
     <string name="settings_tcp_5555_bind_failed"><![CDATA[Nu s-a reușit conectarea ADB la portul 5555: %1$s]]></string>
-    <string name="settings_tcp_5555_bind_failed_generic"><![CDATA[Este necesar Root, Dhizuku sau Shevery activ.]]></string>
+    <string name="settings_tcp_5555_bind_failed_generic"><![CDATA[Este necesar Root, Dhizuku sau OmniShizuku activ.]]></string>
     <string name="accessibility_manager_title"><![CDATA[Responsabil cu accesibilitatea]]></string>
     <string name="accessibility_manager_lab_group"><![CDATA[Accesibilitate]]></string>
     <string name="accessibility_manager_lab_title"><![CDATA[Responsabil cu accesibilitatea]]></string>
@@ -535,27 +535,27 @@ Gata să primească comenzi.]]></string>
     <string name="accessibility_manager_keep_alive_summary"><![CDATA[Reactivează serviciile de accesibilitate fixate atunci când sistemul sau utilizatorul le dezactivează]]></string>
     <string name="accessibility_manager_auto_boot_title"><![CDATA[Pornește la pornirea sistemului]]></string>
     <string name="accessibility_manager_auto_boot_summary"><![CDATA[Pornește automat serviciul keep-alive după repornirea dispozitivului]]></string>
-    <string name="accessibility_manager_shizuku_required"><![CDATA[Shevery nu rulează. Porniți-l pentru a activa sau dezactiva serviciile de accesibilitate.]]></string>
+    <string name="accessibility_manager_shizuku_required"><![CDATA[OmniShizuku nu rulează. Porniți-l pentru a activa sau dezactiva serviciile de accesibilitate.]]></string>
     <string name="accessibility_manager_services_group"><![CDATA[Servicii de accesibilitate (%1$d)]]></string>
     <string name="accessibility_manager_services_empty"><![CDATA[Nu s-au găsit servicii de accesibilitate instalate.]]></string>
     <string name="accessibility_manager_service_no_description"><![CDATA[Serviciul nu oferă nicio descriere.]]></string>
-    <string name="accessibility_manager_write_failed"><![CDATA[Nu s-a putut actualiza serviciile de accesibilitate. Verificați dacă Shevery rulează și dacă are permisiuni.]]></string>
+    <string name="accessibility_manager_write_failed"><![CDATA[Nu s-a putut actualiza serviciile de accesibilitate. Verificați dacă OmniShizuku rulează și dacă are permisiuni.]]></string>
     <string name="accessibility_manager_pin"><![CDATA[Serviciu de fixare pentru a menține activitatea]]></string>
     <string name="accessibility_manager_unpin"><![CDATA[Dezactivare serviciu]]></string>
     <string name="accessibility_daemon_channel_name"><![CDATA[Menținerea conexiunii pentru accesibilitate]]></string>
     <string name="accessibility_daemon_notification_title"><![CDATA[Funcția de menținere a conexiunii pentru accesibilitate este activă]]></string>
     <string name="accessibility_daemon_notification_text"><![CDATA[Serviciile de accesibilitate fixate vor fi restabilite dacă sunt dezactivate]]></string>
     <string name="settings_compat_stub"><![CDATA[Scurtă descriere a lui Legacy Shizuku]]></string>
-    <string name="settings_compat_stub_summary"><![CDATA[Instalează un pachet de tip „stub” (moe.shizuku.privileged.api) pentru ca aplicațiile care verifică strict existența managerului Shizuku vechi să continue să funcționeze. Solicitările de permisiuni și cele legate de Binder sunt redirecționate către Shevery.]]></string>
+    <string name="settings_compat_stub_summary"><![CDATA[Instalează un pachet de tip „stub” (moe.shizuku.privileged.api) pentru ca aplicațiile care verifică strict existența managerului Shizuku vechi să continue să funcționeze. Solicitările de permisiuni și cele legate de Binder sunt redirecționate către OmniShizuku.]]></string>
     <string name="settings_compat_stub_installed"><![CDATA[Stub-ul Legacy a fost instalat prin %1$s]]></string>
     <string name="settings_compat_stub_uninstalled"><![CDATA[S-a eliminat stubul vechi]]></string>
     <string name="settings_compat_stub_failed"><![CDATA[Nu s-a putut %1$s stub-ul vechi prin %2$s: %3$s]]></string>
-    <string name="settings_compat_stub_none"><![CDATA[Nu există niciun canal disponibil (începeți mai întâi cu Shevery)]]></string>
+    <string name="settings_compat_stub_none"><![CDATA[Nu există niciun canal disponibil (începeți mai întâi cu OmniShizuku)]]></string>
     <string name="adb_pairing_tutorial_content_miui">Este posibil ca utilizatorii MIUI să fie nevoiți să schimbe stilul de notificare la „Android” de la „Notificare” - „Nuanță de notificare” în setările sistemului.</string>
     <string name="comput_no_macros">Nicio macrocomandă salvată încă. Faceți clic pe „Înregistrați macrocomandă” pentru a începe înregistrarea comenzilor consolei.</string>
 
     <string name="tcp_prompt_dialog_title"><![CDATA[Activați modul TCP persistent?]]></string>
-    <string name="tcp_prompt_dialog_message"><![CDATA[Shevery rulează, dar Modul TCP persistent este în prezent dezactivat.\n\nActivarea modului TCP îi permite lui Shevery să funcționeze și să se reconecteze automat în fundal, chiar și fără Wi-Fi, până când dispozitivul este repornit.]]></string>
+    <string name="tcp_prompt_dialog_message"><![CDATA[OmniShizuku rulează, dar Modul TCP persistent este în prezent dezactivat.\n\nActivarea modului TCP îi permite lui OmniShizuku să funcționeze și să se reconecteze automat în fundal, chiar și fără Wi-Fi, până când dispozitivul este repornit.]]></string>
     <string name="tcp_prompt_dialog_enable"><![CDATA[Permite]]></string>
     <string name="tcp_prompt_dialog_later"><![CDATA[Nu acum]]></string>
     <string name="tcp_prompt_dialog_do_not_remind"><![CDATA[Nu-mi mai aduce aminte]]></string>
@@ -564,7 +564,7 @@ Gata să primească comenzi.]]></string>
     <string name="automation_settings_title"><![CDATA[Automatizare]]></string>
     <string name="automation_section_summary"><![CDATA[Tasker, MacroDroid și intenții de difuzare]]></string>
     <string name="automation_tasker_macrodroid_title"><![CDATA[Tasker & MacroDroid]]></string>
-    <string name="automation_dialog_description"><![CDATA[Controlați Shevery cu Tasker sau MacroDroid prin pluginul integrat sau trimițând intenții de difuzare explicite. Atingeți pentru a copia.]]></string>
+    <string name="automation_dialog_description"><![CDATA[Controlați OmniShizuku cu Tasker sau MacroDroid prin pluginul integrat sau trimițând intenții de difuzare explicite. Atingeți pentru a copia.]]></string>
     <string name="automation_dialog_actions_header"><![CDATA[Acțiuni de difuzare]]></string>
     <string name="automation_dialog_target_header"><![CDATA[Pachet țintă]]></string>
     <string name="automation_copied_to_clipboard"><![CDATA[Copiat în clipboard]]></string>

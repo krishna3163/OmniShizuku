@@ -182,9 +182,7 @@ object CaffeinateController {
     private fun unregisterScreenOffReceiver(context: Context) {
         val appContext = context.applicationContext
         screenOffReceiver?.let {
-            try {
-                appContext.unregisterReceiver(it)
-            } catch (_: Exception) {}
+            runCatching { appContext.unregisterReceiver(it) }
         }
         screenOffReceiver = null
     }

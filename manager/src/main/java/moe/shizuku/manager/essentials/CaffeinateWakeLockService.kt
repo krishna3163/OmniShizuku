@@ -94,13 +94,13 @@ class CaffeinateWakeLockService : Service() {
 
     override fun onDestroy() {
         handler.removeCallbacks(countdownRunnable)
-        try {
-            unregisterReceiver(screenOffReceiver)
-        } catch (_: Exception) {}
+        runCatching { unregisterReceiver(screenOffReceiver) }
 
-        try {
+        runCatching {
             wakeLock?.let { if (it.isHeld) it.release() }
-        } catch (_: Exception) {}
+        }.onFailure { e ->
+            android.util.Log.w("CaffeinateWakeLockService", "Failed releasing WakeLock on destroy", e)
+        }
         wakeLock = null
 
         CaffeinateController.coordinator.onWakeLockStateChanged(false)
@@ -141,11 +141,13 @@ class CaffeinateWakeLockService : Service() {
                     24 * 60 * 60 * 1000L
                 }
 
-                try {
+                runCatching {
                     if (wakeLock?.isHeld != true) {
                         wakeLock?.acquire(safetyTimeoutMs)
                     }
-                } catch (_: Exception) {}
+                }.onFailure { e ->
+                    android.util.Log.w("CaffeinateWakeLockService", "Failed acquiring WakeLock", e)
+                }
                 CaffeinateController.coordinator.onWakeLockStateChanged(true)
 
                 if (timeoutMinutes != -1) {
@@ -243,7 +245,9 @@ class CaffeinateWakeLockService : Service() {
                 Notification.Builder::class.java
                     .getMethod("setShortCriticalText", CharSequence::class.java)
                     .invoke(builder, activeText)
-            } catch (_: Throwable) {}
+            } catch (e: Throwable) {
+                android.util.Log.d("CaffeinateWakeLockService", "Promoted notification APIs unavailable", e)
+            }
 
             return builder.build()
         }

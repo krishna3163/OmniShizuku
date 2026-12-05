@@ -131,7 +131,7 @@ Android 11未満ではパソコン接続が必要です。]]></string>
     <string name="modules_permission_service"><![CDATA[Serviceの実行]]></string>
     <string name="modules_permission_service_summary"><![CDATA[バックグラウンドアクションが有効な場合に service.sh を許可。]]></string>
     <string name="modules_permission_web_bridge"><![CDATA[WebUIシェルブリッジ]]></string>
-    <string name="modules_permission_web_bridge_summary"><![CDATA[ローカルWebUIかつWebViewインターネット無効時のみ window.Shevery を公開。]]></string>
+    <string name="modules_permission_web_bridge_summary"><![CDATA[ローカルWebUIかつWebViewインターネット無効時のみ window.OmniShizuku を公開。]]></string>
     <string name="modules_permission_web_network"><![CDATA[WebViewインターネット]]></string>
     <string name="modules_permission_web_network_summary"><![CDATA[HTTPSナビゲーションとアセットを許可。このWebViewのシェルブリッジは無効化されます。]]></string>
     <string name="modules_permission_web_download"><![CDATA[WebUIのダウンロード()]]></string>
@@ -238,7 +238,7 @@ Android 11未満ではパソコン接続が必要です。]]></string>
     <string name="dialog_requesting_legacy_button_open_shizuku"><![CDATA[Sheveryを開く]]></string>
     <string name="lab_features_title"><![CDATA[ラボ機能]]></string>
     <string name="lab_features_summary"><![CDATA[実験的な新機能]]></string>
-    <string name="shizuku_connectors_title"><![CDATA[Shevery コネクター]]></string>
+    <string name="shizuku_connectors_title"><![CDATA[OmniShizuku コネクター]]></string>
     <string name="shizuku_connectors_summary"><![CDATA[プラグインによるSheveryの有効化を許可]]></string>
     <string name="unsafe_warning_title"><![CDATA[警告]]></string>
     <string name="unsafe_warning_message"><![CDATA[この機能を有効にするのは危険です。続行しますか？]]></string>
@@ -272,7 +272,7 @@ Android 11未満ではパソコン接続が必要です。]]></string>
     <string name="watchdog_service_text"><![CDATA[常時有効化のためSheveryサービスを監視中]]></string>
     <string name="watchdog_action_turn_off"><![CDATA[無効にする]]></string>
     <string name="watchdog_action_channel_settings"><![CDATA[アラートをオフにする]]></string>
-    <string name="notification_control_channel_name"><![CDATA[Shevery コントロール]]></string>
+    <string name="notification_control_channel_name"><![CDATA[OmniShizuku コントロール]]></string>
     <string name="notification_control_title_running"><![CDATA[Sheveryは実行中です]]></string>
     <string name="notification_control_title_stopped"><![CDATA[Sheveryは停止しています]]></string>
     <string name="notification_control_text_running"><![CDATA[タップしてSheveryを開くか、展開して停止します。]]></string>
@@ -426,7 +426,7 @@ Android 11未満ではパソコン接続が必要です。]]></string>
     <string name="diagnostics_limited"><![CDATA[制限付き]]></string>
     <string name="diagnostics_unknown"><![CDATA[不明]]></string>
     <string name="error_protect_title"><![CDATA[エラープロテクト]]></string>
-    <string name="error_protect_summary"><![CDATA[サービスの健全性をリアクティブに監視します。問題やクラッシュが検出された場合、Shevery を自動的に再起動します。]]></string>
+    <string name="error_protect_summary"><![CDATA[サービスの健全性をリアクティブに監視します。問題やクラッシュが検出された場合、OmniShizuku を自動的に再起動します。]]></string>
     <string name="settings_tcp_5555_title"><![CDATA[TCP 5555 バインド]]></string>
     <string name="settings_tcp_5555_summary"><![CDATA[ローカルADBサーバーをポート5555にバインドし、ワイヤレスデバッグのポート変動なしで接続維持。]]></string>
     <string name="settings_tcp_5555_button"><![CDATA[5555にバインド]]></string>
@@ -476,7 +476,7 @@ Android 11未満ではパソコン接続が必要です。]]></string>
     <string name="notification_startup_waiting_unlock"><![CDATA[デバイスのロック解除が開始されるのを待っています…]]></string>
     <string name="notification_startup_cancel"><![CDATA[キャンセル]]></string>
     <string name="notification_startup_attempt_now"><![CDATA[今すぐ試す]]></string>
-    <string name="wadb_notification_title"><![CDATA[「Shevery」を始めます…]]></string>
+    <string name="wadb_notification_title"><![CDATA[「OmniShizuku」を始めます…]]></string>
     <string name="wadb_notification_wifi_required"><![CDATA[処理を続行する前に、Wi-Fi接続を待機しています]]></string>
     <string name="wadb_notification_retry"><![CDATA[再試行を待機中]]></string>
     <string name="wadb_error_title"><![CDATA[起動時の起動中にエラーが発生しました]]></string>
@@ -486,7 +486,7 @@ Android 11未満ではパソコン接続が必要です。]]></string>
     <string name="wadb_notification_channel"><![CDATA[ADB 自動起動サービス]]></string>
     <string name="wadb_notification_attempt_now"><![CDATA[今すぐ試す]]></string>
     <string name="settings_update_group_title"><![CDATA[更新]]></string>
-    <string name="shevery_update_check_summary"><![CDATA[Shevery Managerの新しいバージョンがないか確認してください]]></string>
+    <string name="shevery_update_check_summary"><![CDATA[OmniShizuku Managerの新しいバージョンがないか確認してください]]></string>
     <string name="shevery_update_checking"><![CDATA[Sheveryの更新を確認中…]]></string>
     <string name="shevery_update_up_to_date"><![CDATA[Sheveryは最新の状態です (%s)]]></string>
     <string name="shevery_update_available_title"><![CDATA[Sheveryの新しいアップデートが公開されました！]]></string>
@@ -539,7 +539,7 @@ Android 11未満ではパソコン接続が必要です。]]></string>
     <string name="accessibility_manager_services_group"><![CDATA[アクセシビリティサービス (%1$d)]]></string>
     <string name="accessibility_manager_services_empty"><![CDATA[インストールされているアクセシビリティサービスが見つかりませんでした。]]></string>
     <string name="accessibility_manager_service_no_description"><![CDATA[このサービスによる説明はありません。]]></string>
-    <string name="accessibility_manager_write_failed"><![CDATA[アクセシビリティサービスの更新に失敗しました。Shevery が実行中であり、権限が与えられていることを確認してください。]]></string>
+    <string name="accessibility_manager_write_failed"><![CDATA[アクセシビリティサービスの更新に失敗しました。OmniShizuku が実行中であり、権限が与えられていることを確認してください。]]></string>
     <string name="accessibility_manager_pin"><![CDATA[サービスを停止しないようにする]]></string>
     <string name="accessibility_manager_unpin"><![CDATA[サービスの固定を解除]]></string>
     <string name="accessibility_daemon_channel_name"><![CDATA[アクセシビリティのキープアライブ]]></string>
@@ -549,13 +549,13 @@ Android 11未満ではパソコン接続が必要です。]]></string>
     <string name="settings_compat_stub_installed"><![CDATA[%1$s を通じてレガシースタブがインストールされました]]></string>
     <string name="settings_compat_stub_uninstalled"><![CDATA[レガシースタブを削除しました]]></string>
     <string name="settings_compat_stub_failed"><![CDATA[%2$s を使用してレガシースタブを %1$s できませんでした: %3$s]]></string>
-    <string name="settings_compat_stub_none"><![CDATA[利用可能なチャンネルはありません（まずは「Shevery」から始めてください）]]></string>
+    <string name="settings_compat_stub_none"><![CDATA[利用可能なチャンネルはありません（まずは「OmniShizuku」から始めてください）]]></string>
     <string name="settings_restart_dialog_message_wifi_required"><![CDATA[最初の再起動時にはWi-Fiが必要です。これは、ADBを5555に切り替える前に、Sheveryが現在のワイヤレスデバッグポートに接続する必要があるためです。]]></string>
     <string name="adb_pairing_tutorial_content_miui">MIUIユーザーは、システム設定の「通知」-「通知シェード」から通知スタイルを「Android」に切り替える必要がある場合があります。</string>
     <string name="comput_no_macros">保存されたマクロはまだありません。 「マクロの記録」をクリックして、コンソール コマンドの記録を開始します。</string>
 
     <string name="tcp_prompt_dialog_title"><![CDATA[永続的な TCP モードを有効にしますか?]]></string>
-    <string name="tcp_prompt_dialog_message"><![CDATA[Shevery は実行されていますが、永続的な TCP モードは現在無効になっています。\n\nTCP モードを有効にすると、デバイスが再起動されるまで、Wi-Fi がなくても Shevery が実行され続け、バックグラウンドで自動再接続されます。]]></string>
+    <string name="tcp_prompt_dialog_message"><![CDATA[OmniShizuku は実行されていますが、永続的な TCP モードは現在無効になっています。\n\nTCP モードを有効にすると、デバイスが再起動されるまで、Wi-Fi がなくても OmniShizuku が実行され続け、バックグラウンドで自動再接続されます。]]></string>
     <string name="tcp_prompt_dialog_enable"><![CDATA[有効にする]]></string>
     <string name="tcp_prompt_dialog_later"><![CDATA[今じゃない]]></string>
     <string name="tcp_prompt_dialog_do_not_remind"><![CDATA[二度と思い出さないでください]]></string>

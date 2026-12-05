@@ -30,7 +30,6 @@ internal object ShizukuApps {
         ShizukuApp("ShizuTools", "Controls the Android system through Shizuku", "https://github.com/legendsayantan/ShizuTools"),
         ShizukuApp("Inure", "App manager with root and Shizuku support", "https://github.com/Hamza417/Inure"),
         ShizukuApp("InstallWithOptions", "Installs APKs on device with advanced options through Shizuku", "https://github.com/zacharee/InstallWithOptions"),
-        ShizukuApp("ShizuCallRecorder", "Records calls on a non-rooted device through Shizuku", "https://github.com/kitsumed/ShizuCallRecorder"),
         ShizukuApp("Universal Installer", "Silent split-APK installs and VirusTotal scanning via Shizuku", "https://github.com/pass-with-high-score/universal-installer"),
         ShizukuApp("AutoTask", "Automation assistant driven by Shizuku and accessibility", "https://github.com/xjunz/AutoTask"),
         ShizukuApp("AutoSkip", "Skips app splash screens using Shizuku", "https://github.com/xjunz/AutoSkip"),

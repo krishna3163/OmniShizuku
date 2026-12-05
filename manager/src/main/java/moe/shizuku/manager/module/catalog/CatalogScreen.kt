@@ -349,18 +349,21 @@ private tailrec fun Context.findFragmentActivity(): FragmentActivity? = when (th
     else -> null
 }
 
+private fun bannerCandidateUrls(module: DiscoveredModule): List<String> {
+    val owner = module.repoFullName.substringBefore('/')
+    val repo = module.repoFullName.substringAfter('/')
+    val subPath = module.subPath?.trim('/')?.let { "$it/" } ?: ""
+    return listOf(
+        "https://raw.githubusercontent.com/$owner/$repo/main/${subPath}banner.png",
+        "https://raw.githubusercontent.com/$owner/$repo/master/${subPath}banner.png",
+        "https://raw.githubusercontent.com/$owner/$repo/main/${subPath}banner.jpg",
+        "https://raw.githubusercontent.com/$owner/$repo/master/${subPath}banner.jpg"
+    )
+}
+
 private suspend fun checkModuleDanger(client: OkHttpClient, module: DiscoveredModule): String? {
     return withContext(Dispatchers.IO) {
-        val owner = module.repoFullName.substringBefore('/')
-        val repo = module.repoFullName.substringAfter('/')
-        val subPath = module.subPath?.trim('/')?.let { "$it/" } ?: ""
-        val candidates = listOf(
-            "https://raw.githubusercontent.com/$owner/$repo/main/${subPath}banner.png",
-            "https://raw.githubusercontent.com/$owner/$repo/master/${subPath}banner.png",
-            "https://raw.githubusercontent.com/$owner/$repo/main/${subPath}banner.jpg",
-            "https://raw.githubusercontent.com/$owner/$repo/master/${subPath}banner.jpg"
-        )
-        for (url in candidates) {
+        for (url in bannerCandidateUrls(module)) {
             try {
                 val req = Request.Builder().url(url).head().build()
                 client.newCall(req).execute().use { resp ->
@@ -370,7 +373,9 @@ private suspend fun checkModuleDanger(client: OkHttpClient, module: DiscoveredMo
                         return@withContext null
                     }
                 }
-            } catch (_: Exception) {}
+            } catch (e: Exception) {
+                android.util.Log.d("CatalogScreen", "Failed banner size check for $url", e)
+            }
         }
         null
     }
@@ -493,19 +498,15 @@ private fun ModuleDetailScreen(
         withContext(Dispatchers.IO) {
             coroutineScope {
                 val bannerDeferred = async {
-                    val candidates = listOf(
-                        "https://raw.githubusercontent.com/$owner/$repo/main/${subPath}banner.png",
-                        "https://raw.githubusercontent.com/$owner/$repo/master/${subPath}banner.png",
-                        "https://raw.githubusercontent.com/$owner/$repo/main/${subPath}banner.jpg",
-                        "https://raw.githubusercontent.com/$owner/$repo/master/${subPath}banner.jpg"
-                    )
-                    for (url in candidates) {
+                    for (url in bannerCandidateUrls(module)) {
                         try {
                             val req = Request.Builder().url(url).head().build()
                             client.newCall(req).execute().use { resp ->
                                 if (resp.isSuccessful) return@async url
                             }
-                        } catch (_: Exception) {}
+                        } catch (e: Exception) {
+                            android.util.Log.d("CatalogScreen", "Failed banner probe for $url", e)
+                        }
                     }
                     null
                 }
@@ -520,13 +521,15 @@ private fun ModuleDetailScreen(
                     for (url in candidates) {
                         try {
                             val req = Request.Builder().url(url).build()
-                            val resp = client.newCall(req).execute()
-                            if (resp.isSuccessful) {
-                                val body = resp.body?.string()?.take(MAX_README_CHARS)
-                                resp.close()
-                                if (!body.isNullOrBlank()) return@async body
+                            client.newCall(req).execute().use { resp ->
+                                if (resp.isSuccessful) {
+                                    val body = resp.body?.string()?.take(MAX_README_CHARS)
+                                    if (!body.isNullOrBlank()) return@async body
+                                }
                             }
-                        } catch (_: Exception) {}
+                        } catch (e: Exception) {
+                            android.util.Log.d("CatalogScreen", "Failed README fetch for $url", e)
+                        }
                     }
                     null
                 }
