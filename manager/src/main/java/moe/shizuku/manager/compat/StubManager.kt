@@ -185,10 +185,12 @@ object StubManager {
                 val packageInstaller = context.packageManager.packageInstaller
                 val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)
                 if (Build.VERSION.SDK_INT >= 34) {
-                    try {
+                    runCatching {
                         val method = params.javaClass.getMethod("setInstallFlags", Int::class.javaPrimitiveType)
                         method.invoke(params, 0x01000000 or 0x00000002)
-                    } catch (_: Throwable) {}
+                    }.onFailure { e ->
+                        android.util.Log.d("StubManager", "setInstallFlags unavailable", e)
+                    }
                 }
                 val sessionId = packageInstaller.createSession(params)
                 val session = packageInstaller.openSession(sessionId)
@@ -252,11 +254,11 @@ object StubManager {
                             }
                         }
                     } finally {
-                        try { context.unregisterReceiver(receiver) } catch (_: Throwable) {}
+                        runCatching { context.unregisterReceiver(receiver) }
                     }
                     installResult ?: Result(false, CHANNEL_DEVICE_OWNER, "install timed out")
                 } catch (e: Throwable) {
-                    try { session.abandon() } catch (_: Throwable) {}
+                    runCatching { session.abandon() }
                     throw e
                 }
             } catch (e: Throwable) {
@@ -319,7 +321,7 @@ object StubManager {
                         }
                     }
                 } finally {
-                    try { context.unregisterReceiver(receiver) } catch (_: Throwable) {}
+                    runCatching { context.unregisterReceiver(receiver) }
                 }
                 uninstallResult ?: Result(false, CHANNEL_DEVICE_OWNER, "uninstall timed out")
             } catch (e: Throwable) {

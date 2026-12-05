@@ -23,6 +23,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import moe.shizuku.manager.R
+import moe.shizuku.manager.notifications.NotificationRegistry
 import moe.shizuku.manager.utils.runShellCommand
 
 class ThemePatcherService : Service() {
@@ -74,12 +75,12 @@ class ThemePatcherService : Service() {
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             startForeground(
-                ThemePatcherActivity.NOTI_ID,
+                NotificationRegistry.Ids.THEME_PATCHER,
                 builder.build(),
                 1024
             )
         } else {
-            startForeground(ThemePatcherActivity.NOTI_ID, builder.build())
+            startForeground(NotificationRegistry.Ids.THEME_PATCHER, builder.build())
         }
 
         val themeStores =
@@ -146,7 +147,7 @@ class ThemePatcherService : Service() {
                         getString(R.string.themepatcher_patching),
                         notiMessage,
                         success = false,
-                        id = ThemePatcherActivity.NOTI_ID
+                        id = NotificationRegistry.Ids.THEME_PATCHER
                     )
                 }
 
@@ -186,7 +187,7 @@ class ThemePatcherService : Service() {
                             getString(R.string.themepatcher),
                             "No trial theme detected within 5 minutes.",
                             success = false,
-                            id = ThemePatcherActivity.NOTI_ID
+                            id = NotificationRegistry.Ids.THEME_PATCHER
                         )
                     }
                 }
@@ -197,7 +198,7 @@ class ThemePatcherService : Service() {
                             getString(R.string.themepatcher),
                             "Error: $err",
                             success = false,
-                            id = ThemePatcherActivity.NOTI_ID
+                            id = NotificationRegistry.Ids.THEME_PATCHER
                         )
                     }
                 }
@@ -310,7 +311,7 @@ class ThemePatcherService : Service() {
             getString(R.string.patched) + " " + items.take(3).filter { it.isNotEmpty() }
                 .joinToString(separator = ", "),
             success = true,
-            id = ThemePatcherActivity.NOTI_ID
+            id = NotificationRegistry.Ids.THEME_PATCHER
         )
     }
 

@@ -127,6 +127,16 @@ enum class ManageFilter {
     SPECIAL
 }
 
+enum class SortOrder {
+    /** Most recently installed first: when the app first appeared on the device. */
+    RECENTLY_INSTALLED,
+
+    /** Most recently updated first: when the APK last changed. */
+    RECENTLY_UPDATED,
+
+    ALPHABETICAL
+}
+
 /**
  * The Manage tab: every installed app, and behind each one the things that are normally
  * only reachable from a computer system permissions, app ops, run state and battery

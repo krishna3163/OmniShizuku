@@ -46,11 +46,11 @@ This may be because KeyStore mechanism of this device is broken.]]></string>
     <string name="adb_pairing_tutorial_title"><![CDATA[شیڤێری جووت بکە لەگەڵ ئامێرەکەت]]></string>
     <string name="adb_pairing_tutorial_content_notification"><![CDATA[ئاگادارکردنەوەیەک لە شیڤێری یارمەتیت دەدات بۆ تەواوکردنی جووتکردنەکە.]]></string>
     <string name="adb_pairing_tutorial_content_enter_pairing_code"><![CDATA[کۆدەکە تێبنووسە لە ئاگانامەکە بۆ تەواوکردنی جووتکردن.]]></string>
-    <string name="adb_pairing_tutorial_content_notification_blocked"><![CDATA[پرۆسەی جووتکردن پێویستی بە کارلێک هەیە لەگەڵ ئاگادارکردنەوەیەک لە Shevery. تکایە ڕێگە بە Shevery بدە ئاگانامەکان بڵاو بکاتەوە.]]></string>
+    <string name="adb_pairing_tutorial_content_notification_blocked"><![CDATA[پرۆسەی جووتکردن پێویستی بە کارلێک هەیە لەگەڵ ئاگادارکردنەوەیەک لە OmniShizuku. تکایە ڕێگە بە OmniShizuku بدە ئاگانامەکان بڵاو بکاتەوە.]]></string>
     <string name="adb_pairing_tutorial_content_miui_2"><![CDATA[ئەگەرنا، لەوانەیە نەتوانیت کۆدی پارینگ تێبنووسیت لە ئاگادارکردنەوەکە.]]></string>
     <string name="adb_pairing_tutorial_content_finish"><![CDATA[گەڕانەوە بۆ شیڤێری و دەست بە شیڤێری بکە.]]></string>
     <string name="adb_pairing_tutorial_content_network"><![CDATA[شیڤێری پێویستی بە دەستگەیشتن بە تۆڕی ناوخۆیی هەیە. بە مۆڵەتی تۆڕ کۆنتڕۆڵ دەکرێت.]]></string>
-    <string name="adb_pairing_tutorial_content_network_limation_not_foreground"><![CDATA[هەندێک سیستەم (وەک MIUI) ڕێگە نادەن کاربەرنامەکان دەستیان بگاتە تۆڕ کاتێک دیار نین، تەنانەت ئەگەر کاربەرنامەکە خزمەتگوزاری پێشەوە وەک ستاندارد بەکار بهێنێت. تکایە تایبەتمەندیەکانی باشکردنی پاتری بۆ Shevery لەسەر ئەم جۆرە سیستەمانە ناچالاک بکە.]]></string>
+    <string name="adb_pairing_tutorial_content_network_limation_not_foreground"><![CDATA[هەندێک سیستەم (وەک MIUI) ڕێگە نادەن کاربەرنامەکان دەستیان بگاتە تۆڕ کاتێک دیار نین، تەنانەت ئەگەر کاربەرنامەکە خزمەتگوزاری پێشەوە وەک ستاندارد بەکار بهێنێت. تکایە تایبەتمەندیەکانی باشکردنی پاتری بۆ OmniShizuku لەسەر ئەم جۆرە سیستەمانە ناچالاک بکە.]]></string>
     <string name="home_root_button_start"><![CDATA[دەسپێکردن]]></string>
     <string name="home_root_button_restart"><![CDATA[دەستپێکردنەوە]]></string>
     <string name="home_app_management_title"><![CDATA[بەڕێوەبردنی بەرجەستەکراو]]></string>
@@ -72,16 +72,16 @@ This may be because KeyStore mechanism of this device is broken.]]></string>
     <string name="app_management_dialog_adb_is_limited_title"><![CDATA[مۆڵه تی ئه ده به ی ئه ده به ی سنووردارە]]></string>
     <string name="app_management_item_summary_requires_root"><![CDATA[* پێویستی بە شیڤێری هەیە لەگەڵ ڕەگ]]></string>
     <string name="app_management_loading"><![CDATA[بارکردنی کاربەرنامەکان...]]></string>
-    <string name="home_terminal_title"><![CDATA[بەکارهێنانی Shevery لە کاربەرنامەکانی تێرمیناڵ]]></string>
-    <string name="home_terminal_description"><![CDATA[ڕادانی فەرمانەکان لە رێگەی Shevery لە کاربەرنامە تێرمیناڵەکان کە حەزت لێیە]]></string>
+    <string name="home_terminal_title"><![CDATA[بەکارهێنانی OmniShizuku لە کاربەرنامەکانی تێرمیناڵ]]></string>
+    <string name="home_terminal_description"><![CDATA[ڕادانی فەرمانەکان لە رێگەی OmniShizuku لە کاربەرنامە تێرمیناڵەکان کە حەزت لێیە]]></string>
     <string name="terminal_tutorial_1"><![CDATA[یەکەم، پەڕگەکان هەناردە بکە بۆ هەر شوێنێک کە دەتەوێت. دوو پەڕگە دەدۆزیتەوە، ٪1$s و ٪2$s.]]></string>
     <string name="terminal_tutorial_1_description"><![CDATA[If there are files with the same name in the selected folder, they will be deleted.
 
-The export function uses SAF (Storage Access Framework). It\'s reported that MIUI breaks the functions of SAF. If you are using MIUI, you may have to extract the file from Shevery\'s apk or download from GitHub.]]></string>
+The export function uses SAF (Storage Access Framework). It\'s reported that MIUI breaks the functions of SAF. If you are using MIUI, you may have to extract the file from OmniShizuku\'s apk or download from GitHub.]]></string>
     <string name="terminal_export_files"><![CDATA[هەناردەکردنی فایلەکان]]></string>
     <string name="terminal_tutorial_2"><![CDATA[پاشان هەر دەستکاریکەرێکی دەق بەکاربێنە بۆ کردنەوە و دەستکاریکردنی ٪1$s.]]></string>
-    <string name="terminal_tutorial_2_description"><![CDATA[بۆ نموونە، ئەگەر بتەوێت Shevery لە ٪1$s بەکاربێنیت، پێویستە ٪2$s بە ٪3$s بگۆڕیت (٪4$s ناوی پاکێجی ٪1$s یە).]]></string>
-    <string name="terminal_tutorial_3"><![CDATA[لە کۆتاییدا، فایلەکان بگوازەوە بۆ شوێنێک کە کاربەرنامەی تێرمیناڵەکەت بتوانێت پێی بگات، دەتوانیت ٪1$s بەکار بهێنیت بۆ ڕادانی فەرمانەکان لە ڕێگەی Shevery.]]></string>
+    <string name="terminal_tutorial_2_description"><![CDATA[بۆ نموونە، ئەگەر بتەوێت OmniShizuku لە ٪1$s بەکاربێنیت، پێویستە ٪2$s بە ٪3$s بگۆڕیت (٪4$s ناوی پاکێجی ٪1$s یە).]]></string>
+    <string name="terminal_tutorial_3"><![CDATA[لە کۆتاییدا، فایلەکان بگوازەوە بۆ شوێنێک کە کاربەرنامەی تێرمیناڵەکەت بتوانێت پێی بگات، دەتوانیت ٪1$s بەکار بهێنیت بۆ ڕادانی فەرمانەکان لە ڕێگەی OmniShizuku.]]></string>
     <string name="terminal_tutorial_3_description"><![CDATA[هەندێک ئامۆژگاری: مۆڵەتی جێبەجێکردن بدە بە ٪1$s و بیخەیتە سەر ٪2$s، دەتوانیت راستەوخۆ ٪1$s بەکاربێنیت.]]></string>
     <string name="settings_title"><![CDATA[ڕێکخستنەکان]]></string>
     <string name="settings_language"><![CDATA[زمان]]></string>
@@ -93,10 +93,10 @@ The export function uses SAF (Storage Access Framework). It\'s reported that MIU
     <string name="settings_translation"><![CDATA[به شداری له وه رگێڕان بکه ن]]></string>
     <string name="settings_translation_summary"><![CDATA[یارمەتیمان بدە بۆ وەرگێڕانی ٪s بۆ زمانی خۆت]]></string>
     <string name="settings_start_on_boot"><![CDATA[دەستپێکردن بە بووت لەڕێی Root]]></string>
-    <string name="settings_start_on_boot_summary"><![CDATA[دەستپێکردنی Shevery بە شێوەیەکی ئۆتۆماتیکی لەسەر بووت بە بەکارهێنانی ئیمتیازاتەکانی ڕەگ.]]></string>
+    <string name="settings_start_on_boot_summary"><![CDATA[دەستپێکردنی OmniShizuku بە شێوەیەکی ئۆتۆماتیکی لەسەر بووت بە بەکارهێنانی ئیمتیازاتەکانی ڕەگ.]]></string>
     <string name="settings_start_on_boot_adb"><![CDATA[دەستپێکردن بە بووت لەڕێی ڕاستکردنەوەی بێتەل]]></string>
-    <string name="settings_start_on_boot_adb_summary"><![CDATA[لە بووتکردندا، بە کورتی ڕاستکردنەوەی بێتەل چالاک بکە و Shevery لەسەر ADB دەست پێبکە (دەرگای TCP 5555). پێویست بە ڕەت ناکات، وای فای تەنها بۆ ساتێک پێویستە.]]></string>
-    <string name="settings_start_on_boot_adb_summary_no_tcp"><![CDATA[لە بووتکردندا، بە کورتی ڕاستکردنەوەی بێتەل چالاک بکە و Shevery لەسەر ADB دەست پێبکە. پێویست بە ڕەت ناکات، وای فای تەنها بۆ ساتێک پێویستە.]]></string>
+    <string name="settings_start_on_boot_adb_summary"><![CDATA[لە بووتکردندا، بە کورتی ڕاستکردنەوەی بێتەل چالاک بکە و OmniShizuku لەسەر ADB دەست پێبکە (دەرگای TCP 5555). پێویست بە ڕەت ناکات، وای فای تەنها بۆ ساتێک پێویستە.]]></string>
+    <string name="settings_start_on_boot_adb_summary_no_tcp"><![CDATA[لە بووتکردندا، بە کورتی ڕاستکردنەوەی بێتەل چالاک بکە و OmniShizuku لەسەر ADB دەست پێبکە. پێویست بە ڕەت ناکات، وای فای تەنها بۆ ساتێک پێویستە.]]></string>
     <string name="settings_start_on_boot_adb_granted"><![CDATA[WRITE_SECURE_SETTINGS پێدراوە.]]></string>
     <string name="settings_start_on_boot_adb_warning_no_tcp"><![CDATA[بەستنەوەی TCP (دەرگای 5555) کوژاوەتەوە: ڕاستکردنەوەی بێتەل بە چالاک دەمێنێتەوە.]]></string>
     <string name="settings_start_on_boot_adb_missing_permission_title"><![CDATA[مۆڵەتی نادیار]]></string>
@@ -109,7 +109,7 @@ The export function uses SAF (Storage Access Framework). It\'s reported that MIU
     <string name="settings_use_system_color"><![CDATA[ڕەنگی ڕووکاری سیستەم بەکاربێنە]]></string>
     <string name="modules_title"><![CDATA[مۆدیولەکانی ADB]]></string>
     <string name="modules_settings_title"><![CDATA[مۆدیوولەکان]]></string>
-    <string name="modules_settings_summary"><![CDATA[مۆدیولەکانی ZIP دابمەزرێنە و کردارەکانیان جێبەجێ بکە لە رێگەی سێرڤەری چالاک Shevery ADB/root Server]]></string>
+    <string name="modules_settings_summary"><![CDATA[مۆدیولەکانی ZIP دابمەزرێنە و کردارەکانیان جێبەجێ بکە لە رێگەی سێرڤەری چالاک OmniShizuku ADB/root Server]]></string>
     <string name="modules_header_summary"><![CDATA[٪1$d دامەزرا، ٪2$d چالاک کرا]]></string>
     <string name="modules_version_label"><![CDATA[وەشان: ٪s]]></string>
     <string name="modules_author_label"><![CDATA[نووسەر: ٪s]]></string>
@@ -127,7 +127,7 @@ The export function uses SAF (Storage Access Framework). It\'s reported that MIU
     <string name="modules_permission_service"><![CDATA[ڕادانی خزمەتگوزاری]]></string>
     <string name="modules_permission_service_summary"><![CDATA[ڕێپێدان service.sh کاتێک کردارەکانی باکگراوند هەروەها بەتوانا کراون.]]></string>
     <string name="modules_permission_web_bridge"><![CDATA[پردی shell WebUI]]></string>
-    <string name="modules_permission_web_bridge_summary"><![CDATA[پەنجەرە ئاشکرا بکە. Shevery تەنها بۆ WebUI ناوخۆیی و تەنها کاتێک ئینتەرنێتی WebView کوژاوەتەوە.]]></string>
+    <string name="modules_permission_web_bridge_summary"><![CDATA[پەنجەرە ئاشکرا بکە. OmniShizuku تەنها بۆ WebUI ناوخۆیی و تەنها کاتێک ئینتەرنێتی WebView کوژاوەتەوە.]]></string>
     <string name="modules_permission_web_network"><![CDATA[ئینتەرنێتی WebView]]></string>
     <string name="modules_permission_web_network_summary"><![CDATA[ڕێپێدانی HTTPS navigation/assets. ئەمە بەرکەوتنی پردی shell ناچالاک دەکات بۆ ئەو WebView.]]></string>
     <string name="modules_permission_web_download"><![CDATA[WebUI داگرتن()]]></string>
@@ -216,7 +216,7 @@ The export function uses SAF (Storage Access Framework). It\'s reported that MIU
     <string name="notification_adb_pairing_failed_title"><![CDATA[جووتکردنەکە سەرکەوتوو نەبوو]]></string>
     <string name="notification_adb_pairing_retry"><![CDATA[دووبارە هەوڵدان]]></string>
     <string name="permission_label"><![CDATA[گەیشتن بە شێڤێری]]></string>
-    <string name="permission_description"><![CDATA[ڕێگە بە کاربەرنامەکە بدە Shevery بەکاربهێنێت.]]></string>
+    <string name="permission_description"><![CDATA[ڕێگە بە کاربەرنامەکە بدە OmniShizuku بەکاربهێنێت.]]></string>
     <string name="grant_dialog_button_allow_always"><![CDATA[ڕێپێدانی هەموو کات]]></string>
     <string name="grant_dialog_button_deny"><![CDATA["نکۆڵی"]]></string>
     <string name="starter"><![CDATA[دەستپێکەر]]></string>
@@ -230,18 +230,18 @@ has been copied to clipboard.]]></string>
     <string name="lab_features_title"><![CDATA[تایبەتمەندیەکانی تاقیگە]]></string>
     <string name="lab_features_summary"><![CDATA[خەسڵەتە ئەزموونییەکان]]></string>
     <string name="shizuku_connectors_title"><![CDATA[پەیوەندیکەرەکانی شێڤێری]]></string>
-    <string name="shizuku_connectors_summary"><![CDATA[ڕێگەدان بە پێوەکراوەکان بۆ چالاککردنی Shevery]]></string>
+    <string name="shizuku_connectors_summary"><![CDATA[ڕێگەدان بە پێوەکراوەکان بۆ چالاککردنی OmniShizuku]]></string>
     <string name="unsafe_warning_title"><![CDATA[ئاگاداری]]></string>
     <string name="unsafe_warning_message"><![CDATA[چالاککردنی ئەم تایبەتمەندیە نادڵنیایە. ئایا دڵنیایت?]]></string>
     <string name="dhizuku_mode_title"><![CDATA[مۆدی دیزوکو]]></string>
     <string name="dhizuku_mode_summary"><![CDATA[ڕێگە بە شیڤێری بدە لە ڕێگەی بەستنەوە بە دیزوکو کار بکات]]></string>
     <string name="dhizuku_warning_title"><![CDATA[ئاگاداری: دۆخی Dhizuku]]></string>
-    <string name="dhizuku_warning_message"><![CDATA[Dhizuku بۆ خاوەن ئامێر/ئیمتیازاتەکانی سەرپەرشتیار داڕێژراوە. هەندێک فەرمانی تایبەت بە shell و ADB لەوانەیە بە باشی کار نەکەن، یان لەوانەیە بەتەواوی پشتگیری نەکرێن لەکاتی رادانی Shevery via Dhizuku. ئایا دڵنیایت کە دەتەوێت بەردەوام بیت؟]]></string>
+    <string name="dhizuku_warning_message"><![CDATA[Dhizuku بۆ خاوەن ئامێر/ئیمتیازاتەکانی سەرپەرشتیار داڕێژراوە. هەندێک فەرمانی تایبەت بە shell و ADB لەوانەیە بە باشی کار نەکەن، یان لەوانەیە بەتەواوی پشتگیری نەکرێن لەکاتی رادانی OmniShizuku via Dhizuku. ئایا دڵنیایت کە دەتەوێت بەردەوام بیت؟]]></string>
     <string name="settings_tcp_mode"><![CDATA[دۆخی TCP]]></string>
-    <string name="settings_tcp_mode_summary"><![CDATA[دەستپێکردنەوەی دەسپێکردنی ADB لەسەر دەرگای TCP 5555 بۆ ئەوەی Shevery بتوانێت دووبارە گرێ بدات بەبێ پشت بەستن بە گۆڕینی دەرگای ڕاستکردنەوەی بێتەل.]]></string>
+    <string name="settings_tcp_mode_summary"><![CDATA[دەستپێکردنەوەی دەسپێکردنی ADB لەسەر دەرگای TCP 5555 بۆ ئەوەی OmniShizuku بتوانێت دووبارە گرێ بدات بەبێ پشت بەستن بە گۆڕینی دەرگای ڕاستکردنەوەی بێتەل.]]></string>
     <string name="settings_restart_dialog_title"><![CDATA[دەستپێکردنەوە پێویستە]]></string>
     <string name="settings_restart_dialog_message"><![CDATA[شیڤێری پێویستی بە دەستپێکردنەوە هەیە بۆ جێبەجێکردنی ئەم گۆڕانکارییە لە دۆخی TCP.]]></string>
-    <string name="settings_restart_dialog_message_wifi_required"><![CDATA[Wi-Fi پێویستە بۆ یەکەم دەستپێکردنەوە لەبەرئەوەی Shevery دەبێت بە دەروازەی ڕاستکردنەوەی بێتەل گرێ بدات پێش گۆڕینی ADB بۆ 5555.]]></string>
+    <string name="settings_restart_dialog_message_wifi_required"><![CDATA[Wi-Fi پێویستە بۆ یەکەم دەستپێکردنەوە لەبەرئەوەی OmniShizuku دەبێت بە دەروازەی ڕاستکردنەوەی بێتەل گرێ بدات پێش گۆڕینی ADB بۆ 5555.]]></string>
     <string name="settings_auto_disable_usb_debugging"><![CDATA[ناچالاککردنی خۆکاری ڕاستکردنەوەی USB]]></string>
     <string name="settings_auto_disable_usb_debugging_summary"><![CDATA[هەڵوەشاندنەوەی یو ئێس بی بکوژێنەوە دوای بووتکردنەوە کاتێک شێڤێری پێک نەهێنراوە بۆ دەستپێکردن لە بووت]]></string>
     <string name="settings_service_group"><![CDATA[چاودێری خزمەتگوزاری]]></string>
@@ -251,9 +251,9 @@ has been copied to clipboard.]]></string>
     <string name="lab_keep_alive_title"><![CDATA[خزمەتگوزاری بە زیندوویی بهێڵەوە]]></string>
     <string name="lab_keep_alive_summary"><![CDATA[بە ناوبەناو بپشکنە کە خزمەتگوزاری شێڤێری ئیش دەکات و ئەگەر پێویست بوو دەستی پێبکەوە]]></string>
     <string name="lab_auto_restart_title"><![CDATA[دەستپێکردنەوە-خۆکار لەسەر تێکشکان]]></string>
-    <string name="lab_auto_restart_summary"><![CDATA[بە شێوەیەکی ئۆتۆماتیکی هەوڵ بدە بۆ دەستپێکردنەوەی خزمەتگوزاری Shevery ئەگەر بەشێوەیەکی چاوەڕوان نەکراو تێکشکا]]></string>
+    <string name="lab_auto_restart_summary"><![CDATA[بە شێوەیەکی ئۆتۆماتیکی هەوڵ بدە بۆ دەستپێکردنەوەی خزمەتگوزاری OmniShizuku ئەگەر بەشێوەیەکی چاوەڕوان نەکراو تێکشکا]]></string>
     <string name="lab_notify_death_title"><![CDATA[ئاگادارکردنەوە لەسەر وەستانی خزمەتگوزاری]]></string>
-    <string name="lab_notify_death_summary"><![CDATA[ئاگانامەیەک پیشان بدە کاتێک خزمەتگوزاری Shevery بە شێوەیەکی چاوەڕوان نەکراو دەوەستێت]]></string>
+    <string name="lab_notify_death_summary"><![CDATA[ئاگانامەیەک پیشان بدە کاتێک خزمەتگوزاری OmniShizuku بە شێوەیەکی چاوەڕوان نەکراو دەوەستێت]]></string>
     <string name="lab_debugging_title"><![CDATA[ڕاستکردنەوە]]></string>
     <string name="lab_verbose_logging_title"><![CDATA[تۆمارکردنی Verbose]]></string>
     <string name="lab_verbose_logging_summary"><![CDATA[تۆماری ڕاستکردنەوەی وردەکاریی بنووسە بۆ Logcat. لە بەرهەمهێنان ناچالاک بکە بۆ پاشەکەوت کردنی پاتری]]></string>
@@ -272,7 +272,7 @@ has been copied to clipboard.]]></string>
     <string name="notification_startup_started"><![CDATA[شیڤێری دەستی پێکرد.]]></string>
     <string name="notification_startup_failed"><![CDATA[شکستی هێنا لە دەستپێکردنی شیڤەری.]]></string>
     <string name="notification_startup_no_port"><![CDATA[دەرگای ڕاستکردنەوەی بێتەل لە ماوەی 15 چرکەدا نەدۆزرایەوە.]]></string>
-    <string name="notification_startup_no_permission"><![CDATA[ناتوانیت لەسەر بووت دەست پێبکەیت: مۆڵەتی پێویست نەدراوە. Shevery بکەوە و سەرەتا مۆڵەتەکە بدە.]]></string>
+    <string name="notification_startup_no_permission"><![CDATA[ناتوانیت لەسەر بووت دەست پێبکەیت: مۆڵەتی پێویست نەدراوە. OmniShizuku بکەوە و سەرەتا مۆڵەتەکە بدە.]]></string>
     <string name="notification_startup_waiting_unlock"><![CDATA[چاوەڕێی کردنەوەی قوفڵی ئامێرە بۆ دەستپێکردن...]]></string>
     <string name="notification_startup_cancel"><![CDATA[هەڵوەشاندنەوه]]></string>
     <string name="notification_startup_attempt_now"><![CDATA[ئێستا هەوڵ بدە]]></string>
@@ -280,15 +280,15 @@ has been copied to clipboard.]]></string>
     <string name="wadb_notification_wifi_required"><![CDATA[چاوەڕێی گرێدانی Wi-Fi یە پێش بەردەوام بوون]]></string>
     <string name="wadb_notification_retry"><![CDATA[چاوەڕێی دووبارە هەوڵدانەوە]]></string>
     <string name="wadb_error_title"><![CDATA[هەڵە لە کاتی دەستپێکردن لە بووتکردن]]></string>
-    <string name="wadb_error_notify_dev"><![CDATA[نەرم لێبدە بۆ دەستپێکردنەوەی Shevery.]]></string>
+    <string name="wadb_error_notify_dev"><![CDATA[نەرم لێبدە بۆ دەستپێکردنەوەی OmniShizuku.]]></string>
     <string name="wadb_permission_error_notification_title"><![CDATA[هەڵەی مۆڵەت]]></string>
     <string name="wadb_permission_error_notification_content"><![CDATA[شیڤێری نەیتوانی دەست بە بووت بکات. شیڤێری بکەوە بۆ پشکنینی کێشەکە.]]></string>
     <string name="wadb_notification_channel"><![CDATA[خزمەتگوزاری دەستپێکردنی خۆکاری ADB]]></string>
     <string name="wadb_notification_attempt_now"><![CDATA[ئێستا هەوڵ بدە]]></string>
     <string name="notification_control_title_running"><![CDATA[شێڤێری خۆی کاندید دەکات]]></string>
     <string name="notification_control_title_stopped"><![CDATA[شێڤێری ڕاگیراوە]]></string>
-    <string name="notification_control_text_running"><![CDATA[نەرم لێبدە بۆ کردنەوەی Shevery، یان فراوانکردنی ئەم ئاگانامەیە بۆ وەستاندنی]]></string>
-    <string name="notification_control_text_stopped"><![CDATA[نەرم لێبدە بۆ کردنەوەی Shevery، یان فراوانکردنی ئەم ئاگانامەیە بۆ دەستپێکردنی.]]></string>
+    <string name="notification_control_text_running"><![CDATA[نەرم لێبدە بۆ کردنەوەی OmniShizuku، یان فراوانکردنی ئەم ئاگانامەیە بۆ وەستاندنی]]></string>
+    <string name="notification_control_text_stopped"><![CDATA[نەرم لێبدە بۆ کردنەوەی OmniShizuku، یان فراوانکردنی ئەم ئاگانامەیە بۆ دەستپێکردنی.]]></string>
     <string name="notification_control_action_start"><![CDATA[دەسپێکردن]]></string>
     <string name="notification_control_action_stop"><![CDATA[وەستان]]></string>
     <string name="settings_update_group_title"><![CDATA[نوێکردنەوە]]></string>
@@ -319,7 +319,7 @@ has been copied to clipboard.]]></string>
     <string name="shevery_update_check_title"><![CDATA[پشکنین بۆ نوێکردنەوەکانی شێڤێری بکە]]></string>
     <string name="shevery_update_check_summary"><![CDATA[پشکنین بۆ وەشانی نوێی بەڕێوەبەری شێڤێری بکە]]></string>
     <string name="shevery_update_checking"><![CDATA[پشکنین بۆ نوێکردنەوەکانی شیڤێری]]></string>
-    <string name="shevery_update_up_to_date"><![CDATA[Shevery نوێکراوەتەوە (٪s)]]></string>
+    <string name="shevery_update_up_to_date"><![CDATA[OmniShizuku نوێکراوەتەوە (٪s)]]></string>
     <string name="shevery_update_available_title"><![CDATA[نوێکردنەوەی نوێی شیڤێری بەردەستە!]]></string>
     <string name="shevery_update_available_msg"><![CDATA[وەشانی ٪1$s بەردەستە (هەنووکەیی: ٪2$s)]]></string>
     <string name="shevery_update_download_apk"><![CDATA[داگرتنی APK]]></string>
@@ -375,7 +375,7 @@ has been copied to clipboard.]]></string>
     <string name="comput_recommand_title"><![CDATA[دووبارە فەرمان بۆ کۆمپیوت]]></string>
     <string name="comput_recommand_summary"><![CDATA[دیالۆگێکی پشتڕاستکردنەوە پیشان بدە پێش ڕادانی فەرمانەکان لە کۆنسۆڵی Comput]]></string>
     <string name="comput_recommand_confirmation"><![CDATA[ئایا تۆ پشتڕاستیت کە دەتەوێت ئەم فەرمانەی ADB جێبەجێ بکەیت لە کۆمپیوتەردا؟]]></string>
-    <string name="comput_ai_api_key_empty"><![CDATA[کلیلی Google AI Studio API بەتاڵە! تکایە لە رێکبەندەکانی Shevery (Comput Console Settings) شێوەبەندی بکە.]]></string>
+    <string name="comput_ai_api_key_empty"><![CDATA[کلیلی Google AI Studio API بەتاڵە! تکایە لە رێکبەندەکانی OmniShizuku (Comput Console Settings) شێوەبەندی بکە.]]></string>
     <string name="comput_ai_api_key_title"><![CDATA[کلیلی Google AI Studio API]]></string>
     <string name="comput_ai_api_key_not_configured"><![CDATA[شێوەبەند نەکراوە (Gemini AI کارناکات)]]></string>
     <string name="comput_gemini_model_title"><![CDATA[مۆدێلی Gemini AI]]></string>
@@ -410,7 +410,7 @@ Executing...]]></string>
     <string name="comput_executing_cmd"><![CDATA[> جێبەجێکردنی فەرمان: ٪1$s]]></string>
     <string name="comput_error_not_running"><![CDATA[هەڵە: خزمەتگوزاری تایبەتی شێڤێری ئیش ناکات. تکایە سەرەتا خزمەتگوزاریەکە دەست پێبکە.]]></string>
     <string name="comput_error_no_binder"><![CDATA[هەڵە: نەتوانرا بایندەری شیڤێری بهێنرێتەوە.]]></string>
-    <string name="comput_console_initialized"><![CDATA[Console initialized. Privileged Shevery service connected.
+    <string name="comput_console_initialized"><![CDATA[Console initialized. Privileged OmniShizuku service connected.
 Ready for commands.]]></string>
     <string name="comput_ai_explanation"><![CDATA[ڕوونکردنەوەی AI]]></string>
     <string name="comput_commandium"><![CDATA[کۆماندیۆم]]></string>
@@ -482,7 +482,7 @@ Ready for commands.]]></string>
     <string name="diagnostics_limited"><![CDATA[سنووردار]]></string>
     <string name="diagnostics_unknown"><![CDATA[نەناسراو]]></string>
     <string name="error_protect_title"><![CDATA[ErrorProtect]]></string>
-    <string name="error_protect_summary"><![CDATA[بە شێوەیەکی کاردانەوەیی چاودێری تەندروستی خزمەتگوزاری دەکات. ئەگەر کێشە یان تێکچوون بدۆزرێتەوە، خۆکارانە Shevery دەستپێدەکاتەوە.]]></string>
+    <string name="error_protect_summary"><![CDATA[بە شێوەیەکی کاردانەوەیی چاودێری تەندروستی خزمەتگوزاری دەکات. ئەگەر کێشە یان تێکچوون بدۆزرێتەوە، خۆکارانە OmniShizuku دەستپێدەکاتەوە.]]></string>
     <string name="settings_tcp_5555_title"><![CDATA[بەستنەوەی تی سی پی ٥٥٥٥]]></string>
     <string name="settings_tcp_5555_summary"><![CDATA[ڕاژەکاری ناوخۆیی ADB ببەستەوە بە دەرگای 5555 بۆ ئەوەی بەردەوام بێت لە کارکردن بەبێ نوێکردنەوەی دەروازەی ڕاستکردنەوەی بێتەل.]]></string>
     <string name="settings_tcp_5555_button"><![CDATA[بەستنەوە بە 5555]]></string>
@@ -502,27 +502,27 @@ Ready for commands.]]></string>
     <string name="accessibility_manager_services_group"><![CDATA[خزمەتگوزاریەکانی دەسپێگەیشتن (٪1$d)]]></string>
     <string name="accessibility_manager_services_empty"><![CDATA[هیچ خزمەتگوزاریەکی دەستگەیشتنی دامەزراو نەدۆزرایەوە.]]></string>
     <string name="accessibility_manager_service_no_description"><![CDATA[هیچ ڕوونکردنەوەیەک لەلایەن خزمەتگوزارییەکەوە پێشکەش نەکراوە.]]></string>
-    <string name="accessibility_manager_write_failed"><![CDATA[سەرکەوتوو نەبوو لە نوێکردنەوەی خزمەتگوزاریەکانی توانای دەسپێگەیشتن. بپشکنە کە Shevery ئیش دەکات و مۆڵەتی هەیە.]]></string>
+    <string name="accessibility_manager_write_failed"><![CDATA[سەرکەوتوو نەبوو لە نوێکردنەوەی خزمەتگوزاریەکانی توانای دەسپێگەیشتن. بپشکنە کە OmniShizuku ئیش دەکات و مۆڵەتی هەیە.]]></string>
     <string name="accessibility_manager_pin"><![CDATA[خزمەتگوزاری دەرزی بۆ زیندوو هێشتنەوە]]></string>
     <string name="accessibility_manager_unpin"><![CDATA[خزمەتگوزاری جێگیرنەکردن]]></string>
     <string name="accessibility_daemon_channel_name"><![CDATA[توانای گەیشتن بە هێشتنەوە-زیندوو]]></string>
     <string name="accessibility_daemon_notification_title"><![CDATA[توانای دەسپێگەیشتن بە هێشتنەوە-زیندوو چالاک]]></string>
     <string name="accessibility_daemon_notification_text"><![CDATA[خزمەتگوزاریەکانی توانای دەسپێگەیشتنی چەسپێنراو دەگەڕێنەوە ئەگەر ناچالاک بکرێن]]></string>
     <string name="settings_compat_stub"><![CDATA[کۆلکە کۆلکەی شیزوکو]]></string>
-    <string name="settings_compat_stub_summary"><![CDATA[گورزەیەکی کۆلکە دادەمەزرێنێت (moe.shizuku.privileged.api) بۆ ئەوەی ئەو کاربەرنامانەی کە بە سەختی پشکنین دەکەن بۆ بەڕێوەبەری کۆنی Shizuku بەردەوام دەبن لە کارکردن. داواکاریەکانی مۆڵەت و بەستەر دەنێردرێن بۆ Shevery.]]></string>
+    <string name="settings_compat_stub_summary"><![CDATA[گورزەیەکی کۆلکە دادەمەزرێنێت (moe.shizuku.privileged.api) بۆ ئەوەی ئەو کاربەرنامانەی کە بە سەختی پشکنین دەکەن بۆ بەڕێوەبەری کۆنی Shizuku بەردەوام دەبن لە کارکردن. داواکاریەکانی مۆڵەت و بەستەر دەنێردرێن بۆ OmniShizuku.]]></string>
     <string name="settings_compat_stub_installed"><![CDATA[کۆلکە کۆلکەی کۆن دامەزرا لە رێگەی ٪1$s]]></string>
     <string name="settings_compat_stub_uninstalled"><![CDATA[کۆلکە کۆلکە سڕایەوە]]></string>
     <string name="settings_compat_stub_failed"><![CDATA[شکستی هێنا لە ٪1$s کۆلکە کۆلکە لە رێگەی ٪2$s: ٪3$s]]></string>
     <string name="settings_compat_stub_none"><![CDATA[هیچ کەناڵێک بەردەست نیە (سەرەتا شیڤێری دەست پێبکە)]]></string>
     <string name="home_status_service_version_update"><![CDATA[Version %2$s, %1$s<br/>Start again to update to version %3$s]]></string>
     <string name="home_adb_title"><![CDATA[دەستپێکردن بە گرێدان بە کۆمپیوتەرێکەوە]]></string>
-    <string name="home_adb_description"><![CDATA[بۆ ئەو ئامێرانەی کە ڕەگیان نییە، پێویستە adb بەکاربهێنیت بۆ دەستپێکردنی Shevery (پێویستی بە گرێدانی کۆمپیوتەر هەیە). ئەم پرۆسەیە پێویستە هەموو جارێک دووبارە بکرێتەوە. تکایە <b><a href="٪1$s">یارمەتیەکە بخوێنەوە</a></b>.]]></string>
+    <string name="home_adb_description"><![CDATA[بۆ ئەو ئامێرانەی کە ڕەگیان نییە، پێویستە adb بەکاربهێنیت بۆ دەستپێکردنی OmniShizuku (پێویستی بە گرێدانی کۆمپیوتەر هەیە). ئەم پرۆسەیە پێویستە هەموو جارێک دووبارە بکرێتەوە. تکایە <b><a href="٪1$s">یارمەتیەکە بخوێنەوە</a></b>.]]></string>
     <string name="home_wireless_adb_title"><![CDATA[دەستپێکردن لەڕێی ڕاستکردنەوەی بێتەل]]></string>
     <string name="home_wireless_adb_description"><![CDATA[لە Android 11 یان سەروو، دەتوانیت ڕاستکردنەوەی بێتەل چالاک بکەیت و ڕاستەوخۆ لە ئامێرەکەتەوە دەست پێبکەیت، بەبێ گرێدان بە کۆمپیوتەر. <p>تکایە سەرەتا ڕێنمایی هەنگاو بە هەنگاو ببینە.]]></string>
     <string name="home_wireless_adb_description_pre_11"><![CDATA[پێش Android 11، گرێدان بە کۆمپیوتەر پێویستە بۆ چالاککردنی ڕاستکردنەوەی بێتەل.]]></string>
     <string name="dialog_adb_discovery_message"><![CDATA[Please enable "Wireless debugging" in "Developer options". "Wireless debugging" is automatically disabled when network changes.
 
-Note, do not disable "Developer options" or "USB debugging", or Shevery will be stopped.]]></string>
+Note, do not disable "Developer options" or "USB debugging", or OmniShizuku will be stopped.]]></string>
     <string name="dialog_adb_discovery_message_toggle_wireless_debugging"><![CDATA[تکایە هەوڵ بدە "ڕاستکردنەوەی بێتەل" ناچالاک بکەیت ئەگەر بەردەوام بوو لە گەڕان.]]></string>
     <string name="dialog_adb_pairing_message"><![CDATA[Please start paring by the following steps: "Developer Options" - "Wireless debugging" - "Pairing device using pairing code".
 
@@ -530,16 +530,16 @@ After the pairing process starts, you will able to input the pairing code.]]></s
     <string name="adb_pairing_tutorial_content_steps"><![CDATA["هەڵبژاردنەکانی پەرەپێدەر" - "ڕاستکردنەوەی بێتەل" تێبنووسە. نەرم لێبدە لە "جووتکردنی ئامێر لەگەڵ کۆدی جووتکردن"، کۆدێکی شەش ڕەقەمی دەبینیت.]]></string>
         <string name="adb_pairing_tutorial_content_left_is_clickable"><![CDATA[تکایە سەرنج بدەن، بەشی چەپی بژاردەی "ڕاستکردنەوەی بێتەل" دەتوانرێت کرتە بکرێت، نەرم لێدان لاپەڕەیەکی نوێ دەکاتەوە. تەنها تورینگ لەسەر سویچی لای ڕاست هەڵەیە.]]></string>
     <string name="home_root_title"><![CDATA[دەستپێک (بۆ ئامێرە ڕەگکراوەکان)]]></string>
-    <string name="home_root_description"><![CDATA[In addition, Shevery can be started automatically on boot. If not, please check if your system or third-party tools have restricted Shevery.<br/>You can refer to %s.]]></string>
-    <string name="home_root_description_sui"><![CDATA[ئەگەر Magisk بەکاردەهێنیت، دەتوانیت ٪1$s تاقی بکەیتەوە. بۆ بەکارهێنەرانی ڕەگ، لە کۆتاییدا جێگەی Shevery دەگرێتەوە. تێبینی، کاربەرنامەکانی ئێستا پێویستە کەمێک بگۆڕن بۆ بەکارهێنانی ٪2$s.]]></string>
+    <string name="home_root_description"><![CDATA[In addition, OmniShizuku can be started automatically on boot. If not, please check if your system or third-party tools have restricted OmniShizuku.<br/>You can refer to %s.]]></string>
+    <string name="home_root_description_sui"><![CDATA[ئەگەر Magisk بەکاردەهێنیت، دەتوانیت ٪1$s تاقی بکەیتەوە. بۆ بەکارهێنەرانی ڕەگ، لە کۆتاییدا جێگەی OmniShizuku دەگرێتەوە. تێبینی، کاربەرنامەکانی ئێستا پێویستە کەمێک بگۆڕن بۆ بەکارهێنانی ٪2$s.]]></string>
     <string name="home_app_management_view_authorized_apps"><![CDATA[نەرم لێدان بۆ بەڕێوەبردنی کاربەرنامە ڕێپێدراوەکان]]></string>
-    <string name="home_adb_is_limited_description"><![CDATA[Your device manufacturer has restricted adb permissions and apps using Shevery will not work properly.
+    <string name="home_adb_is_limited_description"><![CDATA[Your device manufacturer has restricted adb permissions and apps using OmniShizuku will not work properly.
 
 Usually, this limitation can be lifted by adjusting some options in "Developer options". Please read the help for details on how to do this.
 
-You may need to restart Shevery for the operation to take effect.]]></string>
+You may need to restart OmniShizuku for the operation to take effect.]]></string>
     <string name="app_management_dialog_adb_is_limited_message"><![CDATA[ئەگەری زۆرە کە بەرهەمهێنەری ئامێرەکەت رێپێدانی adb سنووردار بکات.<p> لەوانەیە چارەسەرێک هەبێت بۆ سیستەمەکەت لە <b><a href="٪1$s">ئەم بەڵگەنامەیە</a></b>.]]></string>
-    <string name="rish_description"><![CDATA[بە ٪1$s، لە هەر کاربەرنامەیەکی تێرمیناڵدا، دەتوانیت پەیوەندی بکەیت و کارلێک لەگەڵ ئەو shell بکەیت کە لەلایەن Shevery بەڕێوە دەچێت. 
+    <string name="rish_description"><![CDATA[بە ٪1$s، لە هەر کاربەرنامەیەکی تێرمیناڵدا، دەتوانیت پەیوەندی بکەیت و کارلێک لەگەڵ ئەو shell بکەیت کە لەلایەن OmniShizuku بەڕێوە دەچێت. 
 <p>سەبارەت بە بەکارهێنانی وردەکاری ٪1$s، نەرم لێبدە بۆ بینینی بەڵگەنامەکە.]]></string>
     <string name="about_view_source_code"><![CDATA[سەیری کۆدی سەرچاوە بکە لە ٪s]]></string>
     <string name="permission_group_label" translatable="false">OmniShizuku</string>
@@ -547,7 +547,7 @@ You may need to restart Shevery for the operation to take effect.]]></string>
     <string name="permission_warning_template"><![CDATA[ڕێگەدان <b>بە ٪1$s</b> بۆ ٪2$s؟]]></string>
     <string name="starting_root_shell"><![CDATA[دەستپێکردنی توێکڵی ڕەگ...]]></string>
     <string name="toast_copied_to_clipboard_with_text"><![CDATA[<b>٪s</b> کۆپی کراوە بۆ ڕوونووسگە.]]></string>
-    <string name="dialog_legacy_not_support_message"><![CDATA[Legacy Shevery لە ئازاری 2019 ەوە کەمکراوەتەوە. هەروەها، Legacy Shevery لەسەر سیستەمە نوێکانی ئەندرۆید کار ناکات. <p>تکایە داوا لە پەرەپێدەری <b>٪1$s</b> بکە بۆ نوێکردنەوە.]]></string>
+    <string name="dialog_legacy_not_support_message"><![CDATA[Legacy OmniShizuku لە ئازاری 2019 ەوە کەمکراوەتەوە. هەروەها، Legacy OmniShizuku لەسەر سیستەمە نوێکانی ئەندرۆید کار ناکات. <p>تکایە داوا لە پەرەپێدەری <b>٪1$s</b> بکە بۆ نوێکردنەوە.]]></string>
     <string name="dialog_requesting_legacy_message"><![CDATA[<b>٪1$s</b> پشتیوانی مۆدێرنی OmniShizuku هەیە، بەڵام داوای Legacy OmniShizuku دەکات. ئەمە لەوانەیە لەبەر ئەوەی OmniShizuku کار ناکات، تکایە لە ئەپلیکەیشنی OmniShizuku بپشکنە. <p>Legacy OmniShizuku لە ئازاری 2019 ەوە کەمکراوەتەوە.]]></string>
     <string name="home_dhizuku_title"><![CDATA[دەستپێک (لە ڕێگەی Dhizuku)]]></string>
     <string name="home_dhizuku_description"><![CDATA[بۆ ئەو ئامێرانەی کە لەلایەن Dhizuku بەڕێوە دەبرێن، دەتوانیت ڕاستەوخۆ بە بەکارهێنانی مافەکانی خاوەن ئامێر دەست پێبکەیت.]]></string>
@@ -555,7 +555,7 @@ You may need to restart Shevery for the operation to take effect.]]></string>
     <string name="comput_no_macros"><![CDATA[هێشتا هیچ ماکرۆیەکی پاشەکەوت نەکراوە. کرتە بکە لەسەر \'تۆمارکردنی ماکرۆ\' بۆ دەستپێکردنی تۆمارکردنی فەرمانەکانی کۆنسۆل.]]></string>
 
     <string name="tcp_prompt_dialog_title"><![CDATA[Moda TCP-a Berdewam çalak bike?]]></string>
-    <string name="tcp_prompt_dialog_message"><![CDATA[Shevery dimeşe, lê Moda TCP-ya Berdewam niha neçalak e.\n\nÇalakkirina Moda TCP-ê dihêle ku Shevery di paşîn de bimîne û bixweber ve-girêde-tewra bêyî Wi-Fi- heya ku cîhaza we ji nû ve dest pê bike.]]></string>
+    <string name="tcp_prompt_dialog_message"><![CDATA[OmniShizuku dimeşe, lê Moda TCP-ya Berdewam niha neçalak e.\n\nÇalakkirina Moda TCP-ê dihêle ku OmniShizuku di paşîn de bimîne û bixweber ve-girêde-tewra bêyî Wi-Fi- heya ku cîhaza we ji nû ve dest pê bike.]]></string>
     <string name="tcp_prompt_dialog_enable"><![CDATA[Bikêrkirin]]></string>
     <string name="tcp_prompt_dialog_later"><![CDATA[Guhê xwe nedenê]]></string>
     <string name="tcp_prompt_dialog_do_not_remind"><![CDATA[Careke din neyê bîra min]]></string>
@@ -564,7 +564,7 @@ You may need to restart Shevery for the operation to take effect.]]></string>
     <string name="automation_settings_title"><![CDATA[Automation]]></string>
     <string name="automation_section_summary"><![CDATA[Tasker, MacroDroid, and broadcast intents]]></string>
     <string name="automation_tasker_macrodroid_title"><![CDATA[Tasker & MacroDroid]]></string>
-    <string name="automation_dialog_description"><![CDATA[Control Shevery with Tasker or MacroDroid via the built-in plugin or by sending explicit broadcast intents. Tap an item to copy.]]></string>
+    <string name="automation_dialog_description"><![CDATA[Control OmniShizuku with Tasker or MacroDroid via the built-in plugin or by sending explicit broadcast intents. Tap an item to copy.]]></string>
     <string name="automation_dialog_actions_header"><![CDATA[Broadcast Actions]]></string>
     <string name="automation_dialog_target_header"><![CDATA[Target Package]]></string>
     <string name="automation_copied_to_clipboard"><![CDATA[Copied to clipboard]]></string>

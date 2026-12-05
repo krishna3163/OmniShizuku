@@ -42,7 +42,9 @@ class BootCompleteReceiver : BroadcastReceiver() {
             try {
                 moe.shizuku.manager.service.WatchdogManager.init(context.applicationContext)
                 moe.shizuku.manager.service.WatchdogManager.reconcileService(context.applicationContext)
-            } catch (_: Throwable) {}
+            } catch (t: Throwable) {
+                Log.w(AppConstants.TAG, "Watchdog initialization failed on boot", t)
+            }
             runCatching { moe.shizuku.manager.legacy.LegacyRishCompatibilityManager.init(context.applicationContext) }
             runCatching { moe.shizuku.manager.legacy.LegacyRishCompatibilityManager.refresh(context.applicationContext) }
             return
@@ -137,13 +139,13 @@ class BootCompleteReceiver : BroadcastReceiver() {
         var unlockReceiver: BroadcastReceiver? = null
         val timeoutRunnable = Runnable {
             unlockReceiver?.let { r ->
-                try { appContext.unregisterReceiver(r) } catch (_: Exception) {}
+                runCatching { appContext.unregisterReceiver(r) }
             }
             moe.shizuku.manager.service.StartupNotificationManager.showFailed(
                 appContext,
                 appContext.getString(moe.shizuku.manager.R.string.notification_startup_failed)
             )
-            Log.w(AppConstants.TAG, "Keyguard timeout on pre-S â€” aborting ADB boot start")
+            Log.w(AppConstants.TAG, "Keyguard timeout on pre-S — aborting ADB boot start")
         }
 
         timeoutHandler.postDelayed(timeoutRunnable, KEYGUARD_WAIT_TIMEOUT_MS)
@@ -152,7 +154,7 @@ class BootCompleteReceiver : BroadcastReceiver() {
             override fun onReceive(ctx: Context, intent: Intent) {
                 if (intent.action == Intent.ACTION_USER_PRESENT) {
                     timeoutHandler.removeCallbacks(timeoutRunnable)
-                    try { ctx.unregisterReceiver(this) } catch (_: Exception) {}
+                    runCatching { ctx.unregisterReceiver(this) }
                     ShizukuReceiverStarter.start(ctx)
                 }
             }
@@ -183,7 +185,7 @@ class BootCompleteReceiver : BroadcastReceiver() {
         // the isKeyguardLocked check and the registerReceiver call,
         // the USER_PRESENT broadcast may have already fired and been missed.
         if (!km.isKeyguardLocked) {
-            try { appContext.unregisterReceiver(unlockReceiver) } catch (_: Exception) {}
+            runCatching { appContext.unregisterReceiver(unlockReceiver) }
             timeoutHandler.removeCallbacks(timeoutRunnable)
             ShizukuReceiverStarter.start(context)
             return

@@ -295,7 +295,9 @@ object AgyCliEngine {
                 try {
                     val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager
                     cm?.setPrimaryClip(android.content.ClipData.newPlainText("OmniShizuku Bug Report", reportBody))
-                } catch (_: Exception) {}
+                } catch (e: Exception) {
+                    android.util.Log.w("AgyCliEngine", "Failed to copy bug report to clipboard", e)
+                }
 
                 // Dispatch to GitHub Issues
                 val title = "Bug: ${issueDesc.take(60)}"
@@ -306,7 +308,9 @@ object AgyCliEngine {
                         addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                     }
                     context.startActivity(intent)
-                } catch (_: Exception) {}
+                } catch (e: Exception) {
+                    android.util.Log.w("AgyCliEngine", "Failed to open bug report URL", e)
+                }
 
                 val output = buildString {
                     appendLine("📋 [Bug Report Prepared & Dispatched]")
@@ -503,12 +507,16 @@ object AgyCliEngine {
             val stdoutThread = Thread {
                 try {
                     stdoutText = ParcelFileDescriptor.AutoCloseInputStream(stdoutPfd).reader(Charsets.UTF_8).use { it.readText() }
-                } catch (_: Exception) {}
+                } catch (e: Exception) {
+                    android.util.Log.d("AgyCliEngine", "Failed reading command stdout", e)
+                }
             }
             val stderrThread = Thread {
                 try {
                     stderrText = ParcelFileDescriptor.AutoCloseInputStream(stderrPfd).reader(Charsets.UTF_8).use { it.readText() }
-                } catch (_: Exception) {}
+                } catch (e: Exception) {
+                    android.util.Log.d("AgyCliEngine", "Failed reading command stderr", e)
+                }
             }
             stdoutThread.start()
             stderrThread.start()

@@ -112,7 +112,7 @@
     <string name="shevery_update_auto_check"><![CDATA[Controlla aggiornamenti in background]]></string>
     <string name="shevery_update_auto_check_summary"><![CDATA[Cerca nuove versioni anche quando l\'app è chiusa]]></string>
     <string name="update_settings_frequency_label"><![CDATA[Frequenza controllo]]></string>
-    <string name="home_update_available_title"><![CDATA[Aggiornamento Shevery disponibile: %s]]></string>
+    <string name="home_update_available_title"><![CDATA[Aggiornamento OmniShizuku disponibile: %s]]></string>
     <string name="home_update_available_body"><![CDATA[Una versione più recente è pronta. Tocca per scaricare.]]></string>
     <string name="accessibility_navigate_up"><![CDATA[Torna indietro]]></string>
     <string name="accessibility_close"><![CDATA[Chiudi]]></string>
@@ -138,12 +138,12 @@
     <string name="app_management_deselect_all"><![CDATA[Deseleziona tutto]]></string>
     <string name="app_management_loading"><![CDATA[Caricamento delle app in corso…]]></string>
     <string name="settings_start_on_boot_adb"><![CDATA[Avvio all\'accensione tramite debug wireless]]></string>
-    <string name="settings_start_on_boot_adb_summary"><![CDATA[All\'avvio, abilita temporaneamente il debug wireless e avvia Shevery tramite ADB (porta TCP 5555). Non è richiesto il root; il Wi-Fi è necessario solo per un istante.]]></string>
-    <string name="settings_start_on_boot_adb_summary_no_tcp"><![CDATA[All\'avvio, abilita temporaneamente il debug wireless e avvia Shevery tramite ADB. Non è richiesto il root; il Wi-Fi serve solo per un attimo.]]></string>
+    <string name="settings_start_on_boot_adb_summary"><![CDATA[All\'avvio, abilita temporaneamente il debug wireless e avvia OmniShizuku tramite ADB (porta TCP 5555). Non è richiesto il root; il Wi-Fi è necessario solo per un istante.]]></string>
+    <string name="settings_start_on_boot_adb_summary_no_tcp"><![CDATA[All\'avvio, abilita temporaneamente il debug wireless e avvia OmniShizuku tramite ADB. Non è richiesto il root; il Wi-Fi serve solo per un attimo.]]></string>
     <string name="settings_start_on_boot_adb_granted"><![CDATA[Autorizzazione WRITE_SECURE_SETTINGS concessa.]]></string>
     <string name="settings_start_on_boot_adb_warning_no_tcp"><![CDATA[Il binding TCP (porta 5555) è disattivato: il debug wireless rimarrà abilitato.]]></string>
     <string name="settings_start_on_boot_adb_missing_permission_title"><![CDATA[Autorizzazione mancante]]></string>
-    <string name="settings_start_on_boot_adb_not_running"><![CDATA[Shevery non è in esecuzione. Avvia prima il servizio, poi torna qui e abilita questa impostazione.]]></string>
+    <string name="settings_start_on_boot_adb_not_running"><![CDATA[OmniShizuku non è in esecuzione. Avvia prima il servizio, poi torna qui e abilita questa impostazione.]]></string>
     <string name="settings_start_on_boot_adb_grant_failed"><![CDATA[La concessione automatica dell\'autorizzazione non è andata a buon fine. Esegui questo comando da un computer per concederla manualmente:]]></string>
     <string name="settings_start_on_boot_adb_missing_permission_copy"><![CDATA[Comando "Copia"]]></string>
     <string name="settings_start_on_boot_adb_missing_permission_instruction"><![CDATA[Istruzioni per l\'uso:
@@ -151,7 +151,7 @@
 2. Nel terminale, eseguire il comando riportato nel campo sopra.]]></string>
     <string name="modules_title"><![CDATA[Moduli ADB]]></string>
     <string name="modules_settings_title"><![CDATA[Moduli]]></string>
-    <string name="modules_settings_summary"><![CDATA[Installare i moduli ZIP ed eseguire le relative azioni tramite il server ADB/root Shevery attivo]]></string>
+    <string name="modules_settings_summary"><![CDATA[Installare i moduli ZIP ed eseguire le relative azioni tramite il server ADB/root OmniShizuku attivo]]></string>
     <string name="modules_header_summary"><![CDATA[%1$d installati, %2$d abilitati]]></string>
     <string name="modules_version_label"><![CDATA[Versione: %s]]></string>
     <string name="modules_author_label"><![CDATA[Autore: %s]]></string>
@@ -169,7 +169,7 @@
     <string name="modules_permission_service"><![CDATA[Esegui servizio]]></string>
     <string name="modules_permission_service_summary"><![CDATA[Consenti l\'esecuzione di service.sh anche quando sono attive le azioni in background.]]></string>
     <string name="modules_permission_web_bridge"><![CDATA[Bridge della shell WebUI]]></string>
-    <string name="modules_permission_web_bridge_summary"><![CDATA[Mostra la finestra "Shevery" solo per l\'interfaccia utente web locale e solo quando la connessione Internet di WebView è disattivata.]]></string>
+    <string name="modules_permission_web_bridge_summary"><![CDATA[Mostra la finestra "OmniShizuku" solo per l\'interfaccia utente web locale e solo quando la connessione Internet di WebView è disattivata.]]></string>
     <string name="modules_permission_web_network"><![CDATA[WebView Internet]]></string>
     <string name="modules_permission_web_network_summary"><![CDATA[Consenti la navigazione/i risorse HTTPS. Questa opzione disabilita l\'esposizione del bridge della shell per quella WebView.]]></string>
     <string name="modules_permission_web_download"><![CDATA[Download dell\'interfaccia utente Web()]]></string>
@@ -197,7 +197,7 @@
     <string name="modules_webui"><![CDATA[Moduli WebUI]]></string>
     <string name="modules_delete"><![CDATA[Elimina]]></string>
     <string name="modules_delete_title"><![CDATA[Eliminare il modulo?]]></string>
-    <string name="modules_delete_message"><![CDATA[%s verrà rimosso dall\'archivio del modulo Shevery.]]></string>
+    <string name="modules_delete_message"><![CDATA[%s verrà rimosso dall\'archivio del modulo OmniShizuku.]]></string>
     <string name="modules_action_result"><![CDATA[Azione completata: uscita %d]]></string>
     <string name="modules_action_failed"><![CDATA[Operazione non riuscita]]></string>
     <string name="modules_service_result"><![CDATA[Servizio terminato: uscita %d]]></string>
@@ -235,77 +235,77 @@
     <string name="modules_download_enqueued"><![CDATA[Il download è stato avviato in background]]></string>
     <string name="modules_search_placeholder"><![CDATA[Cerca i moduli del catalogo…]]></string>
     <string name="about_source_code_button"><![CDATA[Codice sorgente]]></string>
-    <string name="service_already_stopped"><![CDATA[Il servizio Shevery è già stato sospeso.]]></string>
-    <string name="service_stop_success"><![CDATA[Il servizio Shevery è stato sospeso.]]></string>
+    <string name="service_already_stopped"><![CDATA[Il servizio OmniShizuku è già stato sospeso.]]></string>
+    <string name="service_stop_success"><![CDATA[Il servizio OmniShizuku è stato sospeso.]]></string>
     <string name="service_stop_still_running"><![CDATA[il servizio è ancora in funzione]]></string>
-    <string name="service_stop_failed"><![CDATA[Impossibile arrestare Shevery: %1$s]]></string>
+    <string name="service_stop_failed"><![CDATA[Impossibile arrestare OmniShizuku: %1$s]]></string>
     <string name="permission_group_label" translatable="false">OmniShizuku</string>
     <string name="permission_group_description"><![CDATA[@string/permission_label]]></string>
     <string name="starting_root_shell"><![CDATA[Avvio della shell di root…]]></string>
     <string name="lab_features_title"><![CDATA[Caratteristiche del laboratorio]]></string>
     <string name="lab_features_summary"><![CDATA[Caratteristiche sperimentali]]></string>
-    <string name="shizuku_connectors_title"><![CDATA[Connettori Shevery]]></string>
-    <string name="shizuku_connectors_summary"><![CDATA[Consenti l\'attivazione dei plugin su Shevery]]></string>
+    <string name="shizuku_connectors_title"><![CDATA[Connettori OmniShizuku]]></string>
+    <string name="shizuku_connectors_summary"><![CDATA[Consenti l\'attivazione dei plugin su OmniShizuku]]></string>
     <string name="unsafe_warning_title"><![CDATA[Avviso]]></string>
     <string name="unsafe_warning_message"><![CDATA[L\'attivazione di questa funzione NON È SICURA. Sei sicuro di voler procedere?]]></string>
     <string name="dhizuku_mode_title"><![CDATA[Modalità Dhizuku]]></string>
-    <string name="dhizuku_mode_summary"><![CDATA[Consenti a Shevery di funzionare tramite il collegamento con Dhizuku]]></string>
+    <string name="dhizuku_mode_summary"><![CDATA[Consenti a OmniShizuku di funzionare tramite il collegamento con Dhizuku]]></string>
     <string name="home_dhizuku_title"><![CDATA[Inizio (tramite Dhizuku)]]></string>
-    <string name="home_dhizuku_description"><![CDATA[Per i dispositivi gestiti da Dhizuku, è possibile avviare Shevery direttamente utilizzando i privilegi di proprietario del dispositivo.]]></string>
+    <string name="home_dhizuku_description"><![CDATA[Per i dispositivi gestiti da Dhizuku, è possibile avviare OmniShizuku direttamente utilizzando i privilegi di proprietario del dispositivo.]]></string>
     <string name="dhizuku_warning_title"><![CDATA[Avviso: Modalità Dhizuku]]></string>
-    <string name="dhizuku_warning_message"><![CDATA[Dhizuku è progettato per i privilegi di proprietario/amministratore del dispositivo. Alcuni comandi specifici della shell e di ADB potrebbero non funzionare correttamente o potrebbero non essere affatto supportati quando si esegue Shevery tramite Dhizuku. Sei sicuro di voler procedere?]]></string>
+    <string name="dhizuku_warning_message"><![CDATA[Dhizuku è progettato per i privilegi di proprietario/amministratore del dispositivo. Alcuni comandi specifici della shell e di ADB potrebbero non funzionare correttamente o potrebbero non essere affatto supportati quando si esegue OmniShizuku tramite Dhizuku. Sei sicuro di voler procedere?]]></string>
     <string name="settings_tcp_mode"><![CDATA[Modalità TCP]]></string>
-    <string name="settings_tcp_mode_summary"><![CDATA[Riavviare ADB sulla porta TCP 5555 in modo che Shevery possa riconnettersi senza dover fare affidamento sulla porta di debug wireless, che è soggetta a variazioni.]]></string>
+    <string name="settings_tcp_mode_summary"><![CDATA[Riavviare ADB sulla porta TCP 5555 in modo che OmniShizuku possa riconnettersi senza dover fare affidamento sulla porta di debug wireless, che è soggetta a variazioni.]]></string>
     <string name="settings_restart_dialog_title"><![CDATA[È necessario riavviare il sistema]]></string>
-    <string name="settings_restart_dialog_message"><![CDATA[Shevery deve essere riavviato per applicare questa modifica alla modalità TCP.]]></string>
-    <string name="settings_restart_dialog_message_wifi_required"><![CDATA[Per il primo riavvio è necessaria una connessione Wi-Fi, poiché Shevery deve connettersi alla porta di debug wireless corrente prima di impostare la porta ADB su 5555.]]></string>
+    <string name="settings_restart_dialog_message"><![CDATA[OmniShizuku deve essere riavviato per applicare questa modifica alla modalità TCP.]]></string>
+    <string name="settings_restart_dialog_message_wifi_required"><![CDATA[Per il primo riavvio è necessaria una connessione Wi-Fi, poiché OmniShizuku deve connettersi alla porta di debug wireless corrente prima di impostare la porta ADB su 5555.]]></string>
     <string name="settings_auto_disable_usb_debugging"><![CDATA[Disattiva automaticamente il debug USB]]></string>
-    <string name="settings_auto_disable_usb_debugging_summary"><![CDATA[Disattiva il debug USB dopo il riavvio se Shevery non è configurato per avviarsi all’avvio del sistema]]></string>
+    <string name="settings_auto_disable_usb_debugging_summary"><![CDATA[Disattiva il debug USB dopo il riavvio se OmniShizuku non è configurato per avviarsi all’avvio del sistema]]></string>
     <string name="settings_service_group"><![CDATA[Manutenzione dei servizi]]></string>
     <string name="settings_application"><![CDATA[Applicazione]]></string>
     <string name="settings_appearance"><![CDATA[Aspetto]]></string>
     <string name="lab_service_behavior_title"><![CDATA[Comportamento del servizio]]></string>
     <string name="lab_keep_alive_title"><![CDATA[Mantieni attivo il servizio]]></string>
-    <string name="lab_keep_alive_summary"><![CDATA[Verificare periodicamente che il servizio Shevery sia in esecuzione e, se necessario, riavviarlo]]></string>
+    <string name="lab_keep_alive_summary"><![CDATA[Verificare periodicamente che il servizio OmniShizuku sia in esecuzione e, se necessario, riavviarlo]]></string>
     <string name="lab_auto_restart_title"><![CDATA[Riavvio automatico in caso di crash]]></string>
-    <string name="lab_auto_restart_summary"><![CDATA[Tentare automaticamente di riavviare il servizio Shevery in caso di arresto imprevisto]]></string>
+    <string name="lab_auto_restart_summary"><![CDATA[Tentare automaticamente di riavviare il servizio OmniShizuku in caso di arresto imprevisto]]></string>
     <string name="lab_notify_death_title"><![CDATA[Avviso in caso di interruzione del servizio]]></string>
-    <string name="lab_notify_death_summary"><![CDATA[Visualizza una notifica quando il servizio Shevery si interrompe in modo imprevisto]]></string>
+    <string name="lab_notify_death_summary"><![CDATA[Visualizza una notifica quando il servizio OmniShizuku si interrompe in modo imprevisto]]></string>
     <string name="lab_debugging_title"><![CDATA[Debug]]></string>
     <string name="lab_verbose_logging_title"><![CDATA[Registrazione dettagliata]]></string>
     <string name="lab_verbose_logging_summary"><![CDATA[Scrivi log di debug dettagliati su Logcat. Disattivalo in ambiente di produzione per risparmiare batteria]]></string>
     <string name="notification_channel_watchdog"><![CDATA[Guardiano del servizio]]></string>
-    <string name="notification_watchdog_title"><![CDATA[Servizio Shevery sospeso]]></string>
-    <string name="notification_watchdog_text"><![CDATA[Il servizio Shevery si è interrotto in modo imprevisto.]]></string>
-    <string name="watchdog_service_title"><![CDATA[Il sistema di monitoraggio Shevery è attivo]]></string>
-    <string name="watchdog_service_text"><![CDATA[Monitoraggio del servizio Shevery per il ripristino tramite keep-alive]]></string>
+    <string name="notification_watchdog_title"><![CDATA[Servizio OmniShizuku sospeso]]></string>
+    <string name="notification_watchdog_text"><![CDATA[Il servizio OmniShizuku si è interrotto in modo imprevisto.]]></string>
+    <string name="watchdog_service_title"><![CDATA[Il sistema di monitoraggio OmniShizuku è attivo]]></string>
+    <string name="watchdog_service_text"><![CDATA[Monitoraggio del servizio OmniShizuku per il ripristino tramite keep-alive]]></string>
     <string name="watchdog_action_turn_off"><![CDATA[Spegni]]></string>
     <string name="watchdog_action_channel_settings"><![CDATA[Disattiva gli avvisi]]></string>
-    <string name="notification_control_channel_name"><![CDATA[Shevery Controllo]]></string>
-    <string name="notification_startup_channel_name"><![CDATA[Startup Shevery]]></string>
-    <string name="notification_startup_title"><![CDATA[Shevery in campo]]></string>
+    <string name="notification_control_channel_name"><![CDATA[OmniShizuku Controllo]]></string>
+    <string name="notification_startup_channel_name"><![CDATA[Startup OmniShizuku]]></string>
+    <string name="notification_startup_title"><![CDATA[OmniShizuku in campo]]></string>
     <string name="notification_startup_enabling_wifi"><![CDATA[Attivazione del debug Wi-Fi…]]></string>
     <string name="notification_startup_connecting"><![CDATA[Connessione ad ADB in corso…]]></string>
-    <string name="notification_startup_started"><![CDATA[Shevery si mise all’opera.]]></string>
-    <string name="notification_startup_failed"><![CDATA[Impossibile avviare Shevery.]]></string>
+    <string name="notification_startup_started"><![CDATA[OmniShizuku si mise all’opera.]]></string>
+    <string name="notification_startup_failed"><![CDATA[Impossibile avviare OmniShizuku.]]></string>
     <string name="notification_startup_no_port"><![CDATA[Porta di debug wireless non rilevata entro 15 secondi.]]></string>
-    <string name="notification_startup_no_permission"><![CDATA[Impossibile avviare al avvio del sistema: non è stata concessa un’autorizzazione necessaria. Apri Shevery e concedi prima l’autorizzazione.]]></string>
+    <string name="notification_startup_no_permission"><![CDATA[Impossibile avviare al avvio del sistema: non è stata concessa un’autorizzazione necessaria. Apri OmniShizuku e concedi prima l’autorizzazione.]]></string>
     <string name="notification_startup_waiting_unlock"><![CDATA[In attesa che inizi lo sblocco del dispositivo…]]></string>
     <string name="notification_startup_cancel"><![CDATA[Annulla]]></string>
     <string name="notification_startup_attempt_now"><![CDATA[Prova ora]]></string>
-    <string name="wadb_notification_title"><![CDATA[Si parte con Shevery…]]></string>
+    <string name="wadb_notification_title"><![CDATA[Si parte con OmniShizuku…]]></string>
     <string name="wadb_notification_wifi_required"><![CDATA[In attesa della connessione Wi-Fi prima di procedere]]></string>
     <string name="wadb_notification_retry"><![CDATA[In attesa di un nuovo tentativo]]></string>
     <string name="wadb_error_title"><![CDATA[Errore all\'avvio del sistema]]></string>
-    <string name="wadb_error_notify_dev"><![CDATA[Tocca per riavviare Shevery.]]></string>
+    <string name="wadb_error_notify_dev"><![CDATA[Tocca per riavviare OmniShizuku.]]></string>
     <string name="wadb_permission_error_notification_title"><![CDATA[Errore di autorizzazione]]></string>
-    <string name="wadb_permission_error_notification_content"><![CDATA[Shevery non si avviava all\'avvio del sistema. Apri Shevery per verificare il problema.]]></string>
+    <string name="wadb_permission_error_notification_content"><![CDATA[OmniShizuku non si avviava all\'avvio del sistema. Apri OmniShizuku per verificare il problema.]]></string>
     <string name="wadb_notification_channel"><![CDATA[Servizio di avvio automatico ADB]]></string>
     <string name="wadb_notification_attempt_now"><![CDATA[Prova ora]]></string>
-    <string name="notification_control_title_running"><![CDATA[Shevery è in corsa]]></string>
-    <string name="notification_control_title_stopped"><![CDATA[Shevery viene fermata]]></string>
-    <string name="notification_control_text_running"><![CDATA[Tocca per aprire Shevery oppure espandi questa notifica per chiuderla.]]></string>
-    <string name="notification_control_text_stopped"><![CDATA[Tocca per aprire Shevery oppure espandi questa notifica per avviarla.]]></string>
+    <string name="notification_control_title_running"><![CDATA[OmniShizuku è in corsa]]></string>
+    <string name="notification_control_title_stopped"><![CDATA[OmniShizuku viene fermata]]></string>
+    <string name="notification_control_text_running"><![CDATA[Tocca per aprire OmniShizuku oppure espandi questa notifica per chiuderla.]]></string>
+    <string name="notification_control_text_stopped"><![CDATA[Tocca per aprire OmniShizuku oppure espandi questa notifica per avviarla.]]></string>
     <string name="notification_control_action_start"><![CDATA[Inizio]]></string>
     <string name="notification_control_action_stop"><![CDATA[Fermare]]></string>
     <string name="settings_update_group_title"><![CDATA[Aggiornamento]]></string>
@@ -333,11 +333,11 @@
     <string name="update_settings_github_pat_clear"><![CDATA[Cancella]]></string>
     <string name="update_settings_github_pat_delete"><![CDATA[Elimina token]]></string>
     <string name="update_settings_github_pat_delete_summary"><![CDATA[Rimuovi il token GitHub memorizzato]]></string>
-    <string name="shevery_update_check_title"><![CDATA[Verifica la presenza di aggiornamenti per Shevery]]></string>
-    <string name="shevery_update_check_summary"><![CDATA[Verifica se sono disponibili versioni più recenti di Shevery Manager]]></string>
-    <string name="shevery_update_checking"><![CDATA[Verifica della disponibilità di aggiornamenti per Shevery…]]></string>
-    <string name="shevery_update_up_to_date"><![CDATA[Shevery è aggiornato (%s)]]></string>
-    <string name="shevery_update_available_title"><![CDATA[È disponibile un nuovo aggiornamento di Shevery!]]></string>
+    <string name="shevery_update_check_title"><![CDATA[Verifica la presenza di aggiornamenti per OmniShizuku]]></string>
+    <string name="shevery_update_check_summary"><![CDATA[Verifica se sono disponibili versioni più recenti di OmniShizuku Manager]]></string>
+    <string name="shevery_update_checking"><![CDATA[Verifica della disponibilità di aggiornamenti per OmniShizuku…]]></string>
+    <string name="shevery_update_up_to_date"><![CDATA[OmniShizuku è aggiornato (%s)]]></string>
+    <string name="shevery_update_available_title"><![CDATA[È disponibile un nuovo aggiornamento di OmniShizuku!]]></string>
     <string name="shevery_update_available_msg"><![CDATA[È disponibile la versione %1$s (attuale: %2$s)]]></string>
     <string name="shevery_update_download_apk"><![CDATA[Scarica l\'APK]]></string>
     <string name="shevery_update_view_release"><![CDATA[Visualizza su GitHub]]></string>
@@ -345,7 +345,7 @@
     <string name="shevery_update_channel_summary"><![CDATA[Scegli il canale di distribuzione degli aggiornamenti]]></string>
     <string name="app_update_channel_stable"><![CDATA[Stabile]]></string>
     <string name="app_update_channel_beta"><![CDATA[Versioni preliminari e beta]]></string>
-    <string name="shevery_update_group_title"><![CDATA[Aggiornamenti dell\'app Shevery]]></string>
+    <string name="shevery_update_group_title"><![CDATA[Aggiornamenti dell\'app OmniShizuku]]></string>
     <string name="shevery_update_modules_group_title"><![CDATA[Aggiornamenti dei moduli e catalogo]]></string>
     <string name="shevery_update_check_failed"><![CDATA[Verifica aggiornamenti non riuscita: %s]]></string>
     <string name="modules_catalog"><![CDATA[Catalogo]]></string>
@@ -392,7 +392,7 @@
     <string name="comput_recommand_title"><![CDATA[ReCommand per il settore informatico]]></string>
     <string name="comput_recommand_summary"><![CDATA[Visualizza una finestra di dialogo di conferma prima di eseguire i comandi nella console di Comput]]></string>
     <string name="comput_recommand_confirmation"><![CDATA[Sei sicuro di voler eseguire questo comando ADB in Comput?]]></string>
-    <string name="comput_ai_api_key_empty"><![CDATA[La chiave API di Google AI Studio è vuota! Configurala nelle impostazioni di Shevery (impostazioni della console di calcolo).]]></string>
+    <string name="comput_ai_api_key_empty"><![CDATA[La chiave API di Google AI Studio è vuota! Configurala nelle impostazioni di OmniShizuku (impostazioni della console di calcolo).]]></string>
     <string name="comput_ai_api_key_title"><![CDATA[Chiave API di Google AI Studio]]></string>
     <string name="comput_ai_api_key_not_configured"><![CDATA[Non configurato (Gemini AI non funzionerà)]]></string>
     <string name="comput_gemini_model_title"><![CDATA[Modello di intelligenza artificiale Gemelli]]></string>
@@ -425,9 +425,9 @@ Esecuzione in corso...]]></string>
     <string name="comput_exit_code"><![CDATA[[E] Il comando è terminato con il codice %1$d.]]></string>
     <string name="comput_running_macro"><![CDATA[Esecuzione macro: %1$s]]></string>
     <string name="comput_executing_cmd"><![CDATA[> Esecuzione del comando: %1$s]]></string>
-    <string name="comput_error_not_running"><![CDATA[Errore: il servizio Privileged Shevery non è in esecuzione. Avviare prima il servizio.]]></string>
-    <string name="comput_error_no_binder"><![CDATA[Errore: impossibile recuperare il raccoglitore Shevery.]]></string>
-    <string name="comput_console_initialized"><![CDATA[Console inizializzata. Servizio Shevery con privilegi connesso.
+    <string name="comput_error_not_running"><![CDATA[Errore: il servizio Privileged OmniShizuku non è in esecuzione. Avviare prima il servizio.]]></string>
+    <string name="comput_error_no_binder"><![CDATA[Errore: impossibile recuperare il raccoglitore OmniShizuku.]]></string>
+    <string name="comput_console_initialized"><![CDATA[Console inizializzata. Servizio OmniShizuku con privilegi connesso.
 Pronto per i comandi.]]></string>
     <string name="comput_ai_explanation"><![CDATA[Spiegazione dell\'IA]]></string>
     <string name="comput_commandium"><![CDATA[Comandio]]></string>
@@ -441,7 +441,7 @@ Pronto per i comandi.]]></string>
     <string name="comput_use_command"><![CDATA[Utilizza il comando]]></string>
     <string name="comput_copied_to_clipboard"><![CDATA[Copiato negli appunti]]></string>
     <string name="comput_copy_command"><![CDATA[Comando "Copia"]]></string>
-    <string name="comput_hero_title"><![CDATA[Console Shevery]]></string>
+    <string name="comput_hero_title"><![CDATA[Console OmniShizuku]]></string>
     <string name="comput_hero_subtitle"><![CDATA[Un potente terminale shell sul tuo dispositivo, basato su Shizuku.]]></string>
     <string name="comput_status_ready"><![CDATA[Pronto]]></string>
     <string name="comput_status_running"><![CDATA[Corsa]]></string>
@@ -499,13 +499,13 @@ Pronto per i comandi.]]></string>
     <string name="diagnostics_limited"><![CDATA[limitato]]></string>
     <string name="diagnostics_unknown"><![CDATA[sconosciuto]]></string>
     <string name="error_protect_title"><![CDATA[ErrorProtect]]></string>
-    <string name="error_protect_summary"><![CDATA[Monitora lo stato del servizio in modo reattivo. Riavvia automaticamente Shevery se vengono rilevati problemi o arresti anomali.]]></string>
+    <string name="error_protect_summary"><![CDATA[Monitora lo stato del servizio in modo reattivo. Riavvia automaticamente OmniShizuku se vengono rilevati problemi o arresti anomali.]]></string>
     <string name="settings_tcp_5555_title"><![CDATA[Binding TCP 5555]]></string>
     <string name="settings_tcp_5555_summary"><![CDATA[Associa il server ADB locale alla porta 5555 per garantirne il funzionamento senza dover aggiornare la porta di debug wireless.]]></string>
     <string name="settings_tcp_5555_button"><![CDATA[Collegare a 5555]]></string>
     <string name="settings_tcp_5555_bind_success"><![CDATA[L\'ADB è stato collegato correttamente alla porta TCP 5555]]></string>
     <string name="settings_tcp_5555_bind_failed"><![CDATA[Impossibile associare ADB alla porta 5555: %1$s]]></string>
-    <string name="settings_tcp_5555_bind_failed_generic"><![CDATA[È necessario Root, Dhizuku o Shevery attivo.]]></string>
+    <string name="settings_tcp_5555_bind_failed_generic"><![CDATA[È necessario Root, Dhizuku o OmniShizuku attivo.]]></string>
     <string name="accessibility_manager_title"><![CDATA[Responsabile dell\'accessibilità]]></string>
     <string name="accessibility_manager_lab_group"><![CDATA[Accessibilità]]></string>
     <string name="accessibility_manager_lab_title"><![CDATA[Responsabile dell\'accessibilità]]></string>
@@ -515,25 +515,25 @@ Pronto per i comandi.]]></string>
     <string name="accessibility_manager_keep_alive_summary"><![CDATA[Riattivare i servizi di accessibilità aggiunti ai preferiti quando vengono disattivati dal sistema o dall\'utente]]></string>
     <string name="accessibility_manager_auto_boot_title"><![CDATA[Avvio all\'accensione]]></string>
     <string name="accessibility_manager_auto_boot_summary"><![CDATA[Avvia automaticamente il demone keep-alive dopo il riavvio del dispositivo]]></string>
-    <string name="accessibility_manager_shizuku_required"><![CDATA[Shevery non è in esecuzione. Avvialo per abilitare o disabilitare i servizi di accessibilità.]]></string>
+    <string name="accessibility_manager_shizuku_required"><![CDATA[OmniShizuku non è in esecuzione. Avvialo per abilitare o disabilitare i servizi di accessibilità.]]></string>
     <string name="accessibility_manager_services_group"><![CDATA[Servizi di accessibilità (%1$d)]]></string>
     <string name="accessibility_manager_services_empty"><![CDATA[Non sono stati rilevati servizi di accessibilità installati.]]></string>
     <string name="accessibility_manager_service_no_description"><![CDATA[Il servizio non fornisce alcuna descrizione.]]></string>
-    <string name="accessibility_manager_write_failed"><![CDATA[Impossibile aggiornare i servizi di accessibilità. Verifica che Shevery sia in esecuzione e disponga dei permessi necessari.]]></string>
+    <string name="accessibility_manager_write_failed"><![CDATA[Impossibile aggiornare i servizi di accessibilità. Verifica che OmniShizuku sia in esecuzione e disponga dei permessi necessari.]]></string>
     <string name="accessibility_manager_pin"><![CDATA[Servizio di pin per mantenere attiva la connessione]]></string>
     <string name="accessibility_manager_unpin"><![CDATA[Rimuovi il servizio dai preferiti]]></string>
     <string name="accessibility_daemon_channel_name"><![CDATA[Mantenimento della connessione per l\'accessibilità]]></string>
     <string name="accessibility_daemon_notification_title"><![CDATA[Funzione di mantenimento della connessione attiva]]></string>
     <string name="accessibility_daemon_notification_text"><![CDATA[I servizi di accessibilità fissati verranno ripristinati se disabilitati]]></string>
     <string name="settings_compat_stub"><![CDATA[Scheda preliminare di Legacy Shizuku]]></string>
-    <string name="settings_compat_stub_summary"><![CDATA[Installa un pacchetto stub (moe.shizuku.privileged.api) in modo che le app che effettuano un controllo rigoroso del manager Shizuku legacy continuino a funzionare. Le richieste di autorizzazione e di Binder vengono inoltrate a Shevery.]]></string>
+    <string name="settings_compat_stub_summary"><![CDATA[Installa un pacchetto stub (moe.shizuku.privileged.api) in modo che le app che effettuano un controllo rigoroso del manager Shizuku legacy continuino a funzionare. Le richieste di autorizzazione e di Binder vengono inoltrate a OmniShizuku.]]></string>
     <string name="settings_compat_stub_installed"><![CDATA[Stub Legacy installato tramite %1$s]]></string>
     <string name="settings_compat_stub_uninstalled"><![CDATA[Rimosso lo stub legacy]]></string>
     <string name="settings_compat_stub_failed"><![CDATA[Impossibile %1$s lo stub legacy tramite %2$s: %3$s]]></string>
-    <string name="settings_compat_stub_none"><![CDATA[Nessun canale disponibile (inizia prima da Shevery)]]></string>
+    <string name="settings_compat_stub_none"><![CDATA[Nessun canale disponibile (inizia prima da OmniShizuku)]]></string>
     <string name="dialog_adb_discovery_message"><![CDATA[Si prega di abilitare la funzione “Debug wireless” nelle “Opzioni sviluppatore”. La funzione “Debug wireless” viene disabilitata automaticamente in caso di modifiche alla rete.
 
-Attenzione: non disabilitare le “Opzioni sviluppatore” né il “Debug USB”, altrimenti Shevery verrà interrotto.]]></string>
+Attenzione: non disabilitare le “Opzioni sviluppatore” né il “Debug USB”, altrimenti OmniShizuku verrà interrotto.]]></string>
     <string name="dialog_wireless_adb_not_enabled"><![CDATA[Il debug wireless non è abilitato.
 Nota: prima di Android 11, per abilitare il debug wireless è indispensabile la connessione a un computer.]]></string>
     <string name="dialog_adb_pairing_message"><![CDATA[Per avviare l\'accoppiamento, segui questi passaggi: "Opzioni sviluppatore" - "Debug wireless" - "Accoppia dispositivo tramite codice di accoppiamento".
@@ -541,14 +541,14 @@ Nota: prima di Android 11, per abilitare il debug wireless è indispensabile la 
 Una volta avviato il processo di accoppiamento, potrai inserire il codice di accoppiamento.]]></string>
     <string name="adb_error_key_store"><![CDATA[Impossibile generare la chiave per il debug wireless.
 Ciò potrebbe essere dovuto al malfunzionamento del meccanismo KeyStore di questo dispositivo.]]></string>
-    <string name="home_adb_is_limited_description"><![CDATA[Il produttore del tuo dispositivo ha limitato le autorizzazioni ADB e le app che utilizzano Shevery non funzioneranno correttamente.
+    <string name="home_adb_is_limited_description"><![CDATA[Il produttore del tuo dispositivo ha limitato le autorizzazioni ADB e le app che utilizzano OmniShizuku non funzioneranno correttamente.
 
 Di solito, è possibile rimuovere questa limitazione modificando alcune impostazioni nelle "Opzioni sviluppatore". Consulta la guida per maggiori dettagli su come procedere.
 
-Potrebbe essere necessario riavviare Shevery affinché la modifica abbia effetto.]]></string>
+Potrebbe essere necessario riavviare OmniShizuku affinché la modifica abbia effetto.]]></string>
     <string name="terminal_tutorial_1_description"><![CDATA[Se nella cartella selezionata sono presenti file con lo stesso nome, questi verranno eliminati.
 
-La funzione di esportazione utilizza SAF (Storage Access Framework). È stato segnalato che MIUI compromette il corretto funzionamento di SAF. Se utilizzi MIUI, potrebbe essere necessario estrarre il file dall\'apk di Shevery o scaricarlo da GitHub.]]></string>
+La funzione di esportazione utilizza SAF (Storage Access Framework). È stato segnalato che MIUI compromette il corretto funzionamento di SAF. Se utilizzi MIUI, potrebbe essere necessario estrarre il file dall\'apk di OmniShizuku o scaricarlo da GitHub.]]></string>
     <string name="toast_copied_to_clipboard"><![CDATA[%s
 è stato copiato negli appunti.]]></string>
     <string name="adb_pairing_tutorial_content_miui">Gli utenti MIUI potrebbero dover cambiare lo stile di notifica su "Android" da "Notifica" - "Ombreggiatura notifiche" nelle impostazioni di sistema.</string>
@@ -560,7 +560,7 @@ La funzione di esportazione utilizza SAF (Storage Access Framework). È stato se
         
         
 <string name="tcp_prompt_dialog_title"><![CDATA[Abilitare la modalità TCP persistente?]]></string>
-    <string name="tcp_prompt_dialog_message"><![CDATA[Shevery è in esecuzione, ma la modalità TCP persistente è attualmente disabilitata.\\n\\nL\'abilitazione della modalità TCP consentirà a Shevery di continuare a funzionare e di riconnettersi automaticamentein background, anche senza Wi-Fi, fino al riavvio del dispositivo.]]></string>
+    <string name="tcp_prompt_dialog_message"><![CDATA[OmniShizuku è in esecuzione, ma la modalità TCP persistente è attualmente disabilitata.\\n\\nL\'abilitazione della modalità TCP consentirà a OmniShizuku di continuare a funzionare e di riconnettersi automaticamentein background, anche senza Wi-Fi, fino al riavvio del dispositivo.]]></string>
     <string name="tcp_prompt_dialog_enable"><![CDATA[Abilitare]]></string>
     <string name="tcp_prompt_dialog_later"><![CDATA[Non adesso]]></string>
     <string name="tcp_prompt_dialog_do_not_remind"><![CDATA[Non ricordarmelo più]]></string>
@@ -569,7 +569,7 @@ La funzione di esportazione utilizza SAF (Storage Access Framework). È stato se
     <string name="automation_settings_title"><![CDATA[Automazione]]></string>
     <string name="automation_section_summary"><![CDATA[Tasker, MacroDroid e intent broadcast]]></string>
     <string name="automation_tasker_macrodroid_title"><![CDATA[Tasker e MacroDroid]]></string>
-    <string name="automation_dialog_description"><![CDATA[Controlla Shevery con Tasker o MacroDroid tramite il plug-in integrato o inviando intent broadcast. Tocca per copiare.]]></string>
+    <string name="automation_dialog_description"><![CDATA[Controlla OmniShizuku con Tasker o MacroDroid tramite il plug-in integrato o inviando intent broadcast. Tocca per copiare.]]></string>
     <string name="automation_dialog_actions_header"><![CDATA[Azioni broadcast]]></string>
     <string name="automation_dialog_target_header"><![CDATA[Pacchetto di destinazione]]></string>
     <string name="automation_copied_to_clipboard"><![CDATA[Copiato negli appunti]]></string>

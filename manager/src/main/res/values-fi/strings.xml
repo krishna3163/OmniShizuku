@@ -3,7 +3,7 @@
     <string name="shevery_update_auto_check"><![CDATA[Tarkista päivitykset taustalla]]></string>
     <string name="shevery_update_auto_check_summary"><![CDATA[Etsi uusia versioita, vaikka sovellus olisi suljettu]]></string>
     <string name="update_settings_frequency_label"><![CDATA[Tarkista taajuus]]></string>
-    <string name="home_update_available_title"><![CDATA[Shevery-päivitys saatavilla: %s]]></string>
+    <string name="home_update_available_title"><![CDATA[OmniShizuku-päivitys saatavilla: %s]]></string>
     <string name="home_update_available_body"><![CDATA[Uudempi versio on valmis. Lataa napauttamalla.]]></string>
     <string name="translation_contributors">sermart1234, ruvlad</string>
     <string name="accessibility_navigate_up"><![CDATA[Siirry ylöspäin]]></string>
@@ -34,7 +34,7 @@
     <string name="dialog_adb_discovery"><![CDATA[Langattoman virheenkorjauspalvelun etsiminen]]></string>
     <string name="dialog_adb_discovery_message"><![CDATA[Ota ”Langaton virheenkorjaus” käyttöön ”Kehittäjäasetuksissa”. ”Langaton virheenkorjaus” poistetaan käytöstä automaattisesti, kun verkko muuttuu.
 
-Huomaa, että älä poista käytöstä ”Kehittäjäasetuksia” tai ”USB-virheenkorjausta”, sillä muuten Shevery lakkaa toimimasta.]]></string>
+Huomaa, että älä poista käytöstä ”Kehittäjäasetuksia” tai ”USB-virheenkorjausta”, sillä muuten OmniShizuku lakkaa toimimasta.]]></string>
     <string name="dialog_adb_discovery_message_toggle_wireless_debugging"><![CDATA[Jos laite jatkaa etsimistä, yritä poistaa ”Langaton virheenkorjaus” käytöstä ja ottaa se sitten uudelleen käyttöön.]]></string>
     <string name="dialog_adb_port"><![CDATA[Satama]]></string>
     <string name="dialog_adb_invalid_port"><![CDATA[Portti on kokonaisluku, jonka arvo on välillä 1–65535.]]></string>
@@ -56,18 +56,18 @@ Tämä voi johtua siitä, että laitteen KeyStore-mekanismi on vioittunut.]]></s
     <string name="adb_pair_required"><![CDATA[Suorita ensin pariliitoksen muodostaminen.]]></string>
     <string name="development_settings"><![CDATA[Kehittäjäasetukset]]></string>
     <string name="notification_settings"><![CDATA[Ilmoitusasetukset]]></string>
-    <string name="adb_pairing_tutorial_title"><![CDATA[Yhdistä Shevery laitteeseesi]]></string>
+    <string name="adb_pairing_tutorial_title"><![CDATA[Yhdistä OmniShizuku laitteeseesi]]></string>
     <string name="adb_pairing_tutorial_content_notification"><![CDATA[Sheveryn ilmoitus auttaa sinua saamaan pariliitoksen valmiiksi.]]></string>
     <string name="adb_pairing_tutorial_content_steps"><![CDATA[Siirry kohtaan ”Kehittäjän asetukset” – ”Langaton virheenkorjaus”. Napauta ”Yhdistä laite pariliitokoodilla”, jolloin näkyviin tulee kuusimerkkinen koodi.]]></string>
     <string name="adb_pairing_tutorial_content_enter_pairing_code"><![CDATA[Syötä ilmoituksessa näkyvä koodi pariliitoksen viimeistelemiseksi.]]></string>
     <string name="adb_pairing_tutorial_content_notification_blocked"><![CDATA[Pariliitoksen muodostaminen edellyttää, että toimit Sheveryn ilmoituksen mukaisesti. Salli Sheveryn lähettää ilmoituksia.]]></string>
         <string name="adb_pairing_tutorial_content_miui_2"><![CDATA[Muussa tapauksessa et välttämättä voi syöttää pariliitoksen koodia ilmoituksesta.]]></string>
     <string name="adb_pairing_tutorial_content_left_is_clickable"><![CDATA[Huomaa, että ”Langaton virheenkorjaus” -vaihtoehdon vasen osa on klikattava; sitä napauttamalla avautuu uusi sivu. Pelkästään oikealla olevan kytkimen kääntäminen on virheellinen tapa toimia.]]></string>
-    <string name="adb_pairing_tutorial_content_finish"><![CDATA[Palaa Sheveryyn ja käynnistä Shevery.]]></string>
+    <string name="adb_pairing_tutorial_content_finish"><![CDATA[Palaa Sheveryyn ja käynnistä OmniShizuku.]]></string>
     <string name="adb_pairing_tutorial_content_network"><![CDATA[Sheveryn on päästävä paikallisverkkoon. Tätä hallitaan verkko-oikeuksien avulla.]]></string>
     <string name="adb_pairing_tutorial_content_network_limation_not_foreground"><![CDATA[Jotkin järjestelmät (kuten MIUI) estävät sovelluksia käyttämästä verkkoa, kun ne eivät ole näkyvissä, vaikka sovellus käyttäisikin oletuksena etualapalvelua. Poista Sheveryn akkun säästötoiminnot käytöstä tällaisissa järjestelmissä.]]></string>
     <string name="home_root_title"><![CDATA[Aloita (juurioikeudet saaneille laitteille)]]></string>
-    <string name="home_root_description"><![CDATA[Lisäksi Shevery voidaan käynnistää automaattisesti järjestelmän käynnistyksen yhteydessä. Jos näin ei tapahdu, tarkista, onko järjestelmäsi tai kolmannen osapuolen työkalut rajoittaneet Sheveryn toimintaa.<br/>Lisätietoja löytyy osoitteesta %s.]]></string>
+    <string name="home_root_description"><![CDATA[Lisäksi OmniShizuku voidaan käynnistää automaattisesti järjestelmän käynnistyksen yhteydessä. Jos näin ei tapahdu, tarkista, onko järjestelmäsi tai kolmannen osapuolen työkalut rajoittaneet Sheveryn toimintaa.<br/>Lisätietoja löytyy osoitteesta %s.]]></string>
     <string name="home_root_description_sui"><![CDATA[Jos käytät Magiskia, voit kokeilla %1$s:ää. Root-käyttäjille se tulee lopulta korvaamaan Sheveryn. Huomaa, että olemassa olevia sovelluksia on muutettava hieman, jotta niitä voidaan käyttää %2$s:n kanssa.]]></string>
     <string name="home_root_button_start"><![CDATA[Aloita]]></string>
     <string name="home_root_button_restart"><![CDATA[Käynnistä uudelleen]]></string>
@@ -95,7 +95,7 @@ Saatat joutua käynnistämään Sheveryn uudelleen, jotta muutokset astuvat voim
     <string name="app_management_deselect_all"><![CDATA[Poista kaikki valinnat]]></string>
     <string name="app_management_dialog_adb_is_limited_title"><![CDATA[adb:n käyttöoikeudet ovat rajoitettuja]]></string>
     <string name="app_management_dialog_adb_is_limited_message"><![CDATA[On hyvin mahdollista, että laitteesi valmistaja rajoittaa adb:n käyttöoikeuksia. <p>Järjestelmällesi saattaa löytyä ratkaisu <b><a href="%1$s">tästä asiakirjasta</a></b>.]]></string>
-    <string name="app_management_item_summary_requires_root"><![CDATA[* edellyttää, että Shevery suoritetaan pääkäyttäjän oikeuksilla]]></string>
+    <string name="app_management_item_summary_requires_root"><![CDATA[* edellyttää, että OmniShizuku suoritetaan pääkäyttäjän oikeuksilla]]></string>
     <string name="app_management_loading"><![CDATA[Sovelluksia ladataan…]]></string>
     <string name="home_terminal_title"><![CDATA[Käytä Sheveryä terminaalisovelluksissa]]></string>
     <string name="home_terminal_description"><![CDATA[Suorita komentoja Sheveryn kautta haluamissasi terminaalisovelluksissa]]></string>
@@ -118,14 +118,14 @@ Vientitoiminto käyttää SAF:ää (Storage Access Framework). On raportoitu, et
     <string name="settings_translation"><![CDATA[Osallistu käännöstyöhön]]></string>
     <string name="settings_translation_summary"><![CDATA[Auta meitä kääntämään %s omalle kielellesi]]></string>
     <string name="settings_start_on_boot"><![CDATA[Käynnistä järjestelmä käynnistyksen yhteydessä Root-oikeuksilla]]></string>
-    <string name="settings_start_on_boot_summary"><![CDATA[Käynnistä Shevery automaattisesti järjestelmän käynnistyksen yhteydessä pääkäyttäjän oikeuksilla.]]></string>
+    <string name="settings_start_on_boot_summary"><![CDATA[Käynnistä OmniShizuku automaattisesti järjestelmän käynnistyksen yhteydessä pääkäyttäjän oikeuksilla.]]></string>
     <string name="settings_start_on_boot_adb"><![CDATA[Käynnistä käynnistyksen yhteydessä langattoman virheenkorjauksen kautta]]></string>
-    <string name="settings_start_on_boot_adb_summary"><![CDATA[Käynnistyksen yhteydessä ota langaton virheenkorjaus hetkeksi käyttöön ja käynnistä Shevery ADB:n kautta (TCP-portti 5555). Root-oikeuksia ei tarvita, ja Wi-Fi-yhteys tarvitaan vain hetkeksi.]]></string>
-    <string name="settings_start_on_boot_adb_summary_no_tcp"><![CDATA[Käynnistyksen yhteydessä ota langaton virheenkorjaus hetkeksi käyttöön ja käynnistä Shevery ADB:n kautta. Root-oikeuksia ei tarvita, ja Wi-Fi-yhteyttä tarvitaan vain hetkeksi.]]></string>
+    <string name="settings_start_on_boot_adb_summary"><![CDATA[Käynnistyksen yhteydessä ota langaton virheenkorjaus hetkeksi käyttöön ja käynnistä OmniShizuku ADB:n kautta (TCP-portti 5555). Root-oikeuksia ei tarvita, ja Wi-Fi-yhteys tarvitaan vain hetkeksi.]]></string>
+    <string name="settings_start_on_boot_adb_summary_no_tcp"><![CDATA[Käynnistyksen yhteydessä ota langaton virheenkorjaus hetkeksi käyttöön ja käynnistä OmniShizuku ADB:n kautta. Root-oikeuksia ei tarvita, ja Wi-Fi-yhteyttä tarvitaan vain hetkeksi.]]></string>
     <string name="settings_start_on_boot_adb_granted"><![CDATA[WRITE_SECURE_SETTINGS-oikeus myönnetty.]]></string>
     <string name="settings_start_on_boot_adb_warning_no_tcp"><![CDATA[TCP-liitäntä (portti 5555) on pois käytöstä: langaton virheenkorjaus pysyy käytössä.]]></string>
     <string name="settings_start_on_boot_adb_missing_permission_title"><![CDATA[Puuttuva käyttöoikeus]]></string>
-    <string name="settings_start_on_boot_adb_not_running"><![CDATA[Shevery ei ole käynnissä. Käynnistä palvelu ensin ja palaa sitten takaisin ottamaan tämä asetus käyttöön.]]></string>
+    <string name="settings_start_on_boot_adb_not_running"><![CDATA[OmniShizuku ei ole käynnissä. Käynnistä palvelu ensin ja palaa sitten takaisin ottamaan tämä asetus käyttöön.]]></string>
     <string name="settings_start_on_boot_adb_grant_failed"><![CDATA[Automaattinen käyttöoikeuden myöntäminen epäonnistui. Suorita tämä komento tietokoneelta, jotta voit myöntää käyttöoikeuden manuaalisesti:]]></string>
     <string name="settings_start_on_boot_adb_missing_permission_copy"><![CDATA[Kopioi-komento]]></string>
     <string name="settings_start_on_boot_adb_missing_permission_instruction"><![CDATA[Käyttöohjeet:
@@ -134,7 +134,7 @@ Vientitoiminto käyttää SAF:ää (Storage Access Framework). On raportoitu, et
     <string name="settings_use_system_color"><![CDATA[Käytä järjestelmän teeman väriä]]></string>
     <string name="modules_title"><![CDATA[ADB-moduulit]]></string>
     <string name="modules_settings_title"><![CDATA[Moduulit]]></string>
-    <string name="modules_settings_summary"><![CDATA[Asenna ZIP-moduulit ja suorita niiden toiminnot aktiivisen Shevery ADB/root-palvelimen kautta]]></string>
+    <string name="modules_settings_summary"><![CDATA[Asenna ZIP-moduulit ja suorita niiden toiminnot aktiivisen OmniShizuku ADB/root-palvelimen kautta]]></string>
     <string name="modules_header_summary"><![CDATA[%1$d asennettu, %2$d käytössä]]></string>
     <string name="modules_version_label"><![CDATA[Versio: %s]]></string>
     <string name="modules_author_label"><![CDATA[Kirjoittaja: %s]]></string>
@@ -152,7 +152,7 @@ Vientitoiminto käyttää SAF:ää (Storage Access Framework). On raportoitu, et
     <string name="modules_permission_service"><![CDATA[Suorita palvelu]]></string>
     <string name="modules_permission_service_summary"><![CDATA[Salli service.sh-komennon käyttö, kun taustatoiminnot ovat myös käytössä.]]></string>
     <string name="modules_permission_web_bridge"><![CDATA[WebUI-komentotulkki]]></string>
-    <string name="modules_permission_web_bridge_summary"><![CDATA[Näytä Shevery-ikkuna vain paikallisessa WebUI-käyttöliittymässä ja vain silloin, kun WebView-internetyhteys on katkaistu.]]></string>
+    <string name="modules_permission_web_bridge_summary"><![CDATA[Näytä OmniShizuku-ikkuna vain paikallisessa WebUI-käyttöliittymässä ja vain silloin, kun WebView-internetyhteys on katkaistu.]]></string>
     <string name="modules_permission_web_network"><![CDATA[WebView-selain]]></string>
     <string name="modules_permission_web_network_summary"><![CDATA[Salli HTTPS-selaus/resurssit. Tämä poistaa shell-sillan näkyvyyden kyseisessä WebView-näkymässä.]]></string>
     <string name="modules_permission_web_download"><![CDATA[WebUI:n download()-funktio]]></string>
@@ -180,7 +180,7 @@ Vientitoiminto käyttää SAF:ää (Storage Access Framework). On raportoitu, et
     <string name="modules_webui"><![CDATA[WebUI-moduulit]]></string>
     <string name="modules_delete"><![CDATA[Poista]]></string>
     <string name="modules_delete_title"><![CDATA[Poistetaanko moduuli?]]></string>
-    <string name="modules_delete_message"><![CDATA[%s poistetaan Shevery-moduulin tallennustilasta.]]></string>
+    <string name="modules_delete_message"><![CDATA[%s poistetaan OmniShizuku-moduulin tallennustilasta.]]></string>
     <string name="modules_action_result"><![CDATA[Toiminto suoritettu: poistu %d]]></string>
     <string name="modules_action_failed"><![CDATA[Toiminto epäonnistui]]></string>
     <string name="modules_service_result"><![CDATA[Palvelu päättynyt: poistuminen %d]]></string>
@@ -220,15 +220,15 @@ Vientitoiminto käyttää SAF:ää (Storage Access Framework). On raportoitu, et
     <string name="action_about"><![CDATA[Tietoja]]></string>
     <string name="about_source_code_button"><![CDATA[Lähdekoodi]]></string>
     <string name="about_view_source_code"><![CDATA[Tarkastele lähdekoodia osoitteessa %s]]></string>
-    <string name="action_stop"><![CDATA[Pysäytä Shevery]]></string>
-    <string name="dialog_stop_message"><![CDATA[Shevery-palvelu lopetetaan.]]></string>
-    <string name="service_already_stopped"><![CDATA[Shevery-palvelu on jo lopetettu.]]></string>
-    <string name="service_stop_success"><![CDATA[Shevery-palvelu on lopetettu.]]></string>
+    <string name="action_stop"><![CDATA[Pysäytä OmniShizuku]]></string>
+    <string name="dialog_stop_message"><![CDATA[OmniShizuku-palvelu lopetetaan.]]></string>
+    <string name="service_already_stopped"><![CDATA[OmniShizuku-palvelu on jo lopetettu.]]></string>
+    <string name="service_stop_success"><![CDATA[OmniShizuku-palvelu on lopetettu.]]></string>
     <string name="service_stop_still_running"><![CDATA[palvelu on edelleen käynnissä]]></string>
     <string name="service_stop_failed"><![CDATA[Sheveryn pysäyttäminen epäonnistui: %1$s]]></string>
     <string name="notification_channel_service_status"><![CDATA[Palvelun käynnistystila]]></string>
-    <string name="notification_service_starting"><![CDATA[Shevery-palvelu on käynnistymässä…]]></string>
-    <string name="notification_service_start_failed"><![CDATA[Shevery-palvelun käynnistys epäonnistui.]]></string>
+    <string name="notification_service_starting"><![CDATA[OmniShizuku-palvelu on käynnistymässä…]]></string>
+    <string name="notification_service_start_failed"><![CDATA[OmniShizuku-palvelun käynnistys epäonnistui.]]></string>
     <string name="notification_service_start_no_root"><![CDATA[Root-oikeuksien pyytäminen epäonnistui.]]></string>
     <string name="notification_working"><![CDATA[Käynnissä…]]></string>
     <string name="notification_channel_adb_pairing"><![CDATA[Langaton virheenkorjaus ja laitteiden pariliitos]]></string>
@@ -238,7 +238,7 @@ Vientitoiminto käyttää SAF:ää (Storage Access Framework). On raportoitu, et
     <string name="notification_adb_pairing_stop_searching"><![CDATA[Lopeta haku]]></string>
     <string name="notification_adb_pairing_working_title"><![CDATA[Yhdistäminen käynnissä]]></string>
     <string name="notification_adb_pairing_succeed_title"><![CDATA[Yhdistäminen onnistui]]></string>
-    <string name="notification_adb_pairing_succeed_text"><![CDATA[Voit aloittaa Shevery-palvelun käytön heti.]]></string>
+    <string name="notification_adb_pairing_succeed_text"><![CDATA[Voit aloittaa OmniShizuku-palvelun käytön heti.]]></string>
     <string name="notification_adb_pairing_failed_title"><![CDATA[Yhdistäminen epäonnistui]]></string>
     <string name="notification_adb_pairing_retry"><![CDATA[Yritä uudelleen]]></string>
     <string name="permission_group_label" translatable="false">OmniShizuku</string>
@@ -256,14 +256,14 @@ Vientitoiminto käyttää SAF:ää (Storage Access Framework). On raportoitu, et
 on kopioitu leikepöydälle.]]></string>
     <string name="toast_copied_to_clipboard_with_text"><![CDATA[<b>%s</b> on kopioitu leikepöydälle.]]></string>
     <string name="dialog_legacy_not_support_title"><![CDATA[%1$s ei tue nykyaikaista Sheveryä]]></string>
-    <string name="dialog_legacy_not_support_message"><![CDATA[Vanha Shevery-versio on poistettu käytöstä maaliskuusta 2019 lähtien. Vanha Shevery-versio ei myöskään toimi uudemmissa Android-käyttöjärjestelmissä.<p>Pyydä <b>%1$s</b>-sovelluksen kehittäjää päivittämään sovellus.]]></string>
-    <string name="dialog_requesting_legacy_title"><![CDATA[%1$s pyytää vanhaa Shevery-versiota]]></string>
+    <string name="dialog_legacy_not_support_message"><![CDATA[Vanha OmniShizuku-versio on poistettu käytöstä maaliskuusta 2019 lähtien. Vanha OmniShizuku-versio ei myöskään toimi uudemmissa Android-käyttöjärjestelmissä.<p>Pyydä <b>%1$s</b>-sovelluksen kehittäjää päivittämään sovellus.]]></string>
+    <string name="dialog_requesting_legacy_title"><![CDATA[%1$s pyytää vanhaa OmniShizuku-versiota]]></string>
     <string name="dialog_requesting_legacy_message"><![CDATA[<b>%1$s</b> tukee uutta OmniShizuku-versiota, mutta se pyytää vanhaa OmniShizuku-versiota. Tämä voi johtua siitä, että OmniShizuku ei ole käynnissä. Tarkista asia OmniShizuku-sovelluksesta.<p>Vanha OmniShizuku-versio on poistettu käytöstä maaliskuusta 2019 lähtien.]]></string>
-    <string name="dialog_requesting_legacy_button_open_shizuku"><![CDATA[Avaa Shevery]]></string>
+    <string name="dialog_requesting_legacy_button_open_shizuku"><![CDATA[Avaa OmniShizuku]]></string>
     <string name="lab_features_title"><![CDATA[Laboratorion ominaisuudet]]></string>
     <string name="lab_features_summary"><![CDATA[Kokeelliset ominaisuudet]]></string>
-    <string name="shizuku_connectors_title"><![CDATA[Shevery-liittimet]]></string>
-    <string name="shizuku_connectors_summary"><![CDATA[Salli laajennusten aktivoida Shevery]]></string>
+    <string name="shizuku_connectors_title"><![CDATA[OmniShizuku-liittimet]]></string>
+    <string name="shizuku_connectors_summary"><![CDATA[Salli laajennusten aktivoida OmniShizuku]]></string>
     <string name="unsafe_warning_title"><![CDATA[Varoitus]]></string>
     <string name="unsafe_warning_message"><![CDATA[Tämän ominaisuuden käyttöönotto on VAARALLISTA. Oletko varma?]]></string>
     <string name="dhizuku_mode_title"><![CDATA[Dhizuku-tila]]></string>
@@ -273,7 +273,7 @@ on kopioitu leikepöydälle.]]></string>
     <string name="dhizuku_warning_title"><![CDATA[Varoitus: Dhizuku-tila]]></string>
     <string name="dhizuku_warning_message"><![CDATA[Dhizuku on suunniteltu laitteen omistajan tai järjestelmänvalvojan oikeuksille. Jotkin shell- ja ADB-komennot eivät välttämättä toimi oikein tai niitä ei ehkä tueta lainkaan, kun Sheveryä käytetään Dhizukun kautta. Haluatko varmasti jatkaa?]]></string>
     <string name="settings_tcp_mode"><![CDATA[TCP-tila]]></string>
-    <string name="settings_tcp_mode_summary"><![CDATA[Käynnistä ADB uudelleen TCP-porttiin 5555, jotta Shevery voi muodostaa yhteyden uudelleen ilman, että sen tarvitsee tukeutua muuttuvaan langattoman virheenkorjauksen porttiin.]]></string>
+    <string name="settings_tcp_mode_summary"><![CDATA[Käynnistä ADB uudelleen TCP-porttiin 5555, jotta OmniShizuku voi muodostaa yhteyden uudelleen ilman, että sen tarvitsee tukeutua muuttuvaan langattoman virheenkorjauksen porttiin.]]></string>
     <string name="settings_restart_dialog_title"><![CDATA[Uudelleenkäynnistys vaaditaan]]></string>
     <string name="settings_restart_dialog_message"><![CDATA[Sheveryn on käynnistyttävä uudelleen, jotta tämä TCP-tilan muutos astuu voimaan.]]></string>
     <string name="settings_restart_dialog_message_wifi_required"><![CDATA[Ensimmäisessä uudelleenkäynnistyksessä tarvitaan Wi-Fi-yhteys, koska Sheveryn on muodostettava yhteys nykyiseen langattomaan virheenkorjausporttiin ennen ADB:n vaihtamista porttiin 5555.]]></string>
@@ -284,30 +284,30 @@ on kopioitu leikepöydälle.]]></string>
     <string name="settings_appearance"><![CDATA[Ulkonäkö]]></string>
     <string name="lab_service_behavior_title"><![CDATA[Palvelun toiminta]]></string>
     <string name="lab_keep_alive_title"><![CDATA[Pidä palvelu käynnissä]]></string>
-    <string name="lab_keep_alive_summary"><![CDATA[Tarkista säännöllisesti, että Shevery-palvelu on käynnissä, ja käynnistä se tarvittaessa uudelleen]]></string>
+    <string name="lab_keep_alive_summary"><![CDATA[Tarkista säännöllisesti, että OmniShizuku-palvelu on käynnissä, ja käynnistä se tarvittaessa uudelleen]]></string>
     <string name="lab_auto_restart_title"><![CDATA[Automaattinen uudelleenkäynnistys kaatumisen jälkeen]]></string>
-    <string name="lab_auto_restart_summary"><![CDATA[Yritä käynnistää Shevery-palvelu uudelleen automaattisesti, jos se kaatuu odottamattomasti]]></string>
+    <string name="lab_auto_restart_summary"><![CDATA[Yritä käynnistää OmniShizuku-palvelu uudelleen automaattisesti, jos se kaatuu odottamattomasti]]></string>
     <string name="lab_notify_death_title"><![CDATA[Ilmoita palvelun keskeytyksestä]]></string>
-    <string name="lab_notify_death_summary"><![CDATA[Näytä ilmoitus, kun Shevery-palvelu keskeytyy odottamattomasti]]></string>
+    <string name="lab_notify_death_summary"><![CDATA[Näytä ilmoitus, kun OmniShizuku-palvelu keskeytyy odottamattomasti]]></string>
     <string name="lab_debugging_title"><![CDATA[Virheiden etsiminen]]></string>
     <string name="lab_verbose_logging_title"><![CDATA[Yksityiskohtainen lokitus]]></string>
     <string name="lab_verbose_logging_summary"><![CDATA[Kirjoita yksityiskohtaiset vianmäärityslokit Logcatiin. Poista käyttö tuotantoympäristössä akun säästämiseksi]]></string>
     <string name="notification_channel_watchdog"><![CDATA[Palvelun valvontajärjestelmä]]></string>
-    <string name="notification_watchdog_title"><![CDATA[Shevery-palvelu lopetettu]]></string>
-    <string name="notification_watchdog_text"><![CDATA[Shevery-palvelu on keskeytynyt odottamattomasti.]]></string>
-    <string name="watchdog_service_title"><![CDATA[Shevery-valvontaohjelma on käynnissä]]></string>
-    <string name="watchdog_service_text"><![CDATA[Shevery-palvelun seuranta keep-alive-toiminnon palautumisen varmistamiseksi]]></string>
+    <string name="notification_watchdog_title"><![CDATA[OmniShizuku-palvelu lopetettu]]></string>
+    <string name="notification_watchdog_text"><![CDATA[OmniShizuku-palvelu on keskeytynyt odottamattomasti.]]></string>
+    <string name="watchdog_service_title"><![CDATA[OmniShizuku-valvontaohjelma on käynnissä]]></string>
+    <string name="watchdog_service_text"><![CDATA[OmniShizuku-palvelun seuranta keep-alive-toiminnon palautumisen varmistamiseksi]]></string>
     <string name="watchdog_action_turn_off"><![CDATA[Poista käytöstä]]></string>
     <string name="watchdog_action_channel_settings"><![CDATA[Poista hälytykset käytöstä]]></string>
-    <string name="notification_control_channel_name"><![CDATA[Shevery-ohjaus]]></string>
-    <string name="notification_startup_channel_name"><![CDATA[Shevery-startup]]></string>
+    <string name="notification_control_channel_name"><![CDATA[OmniShizuku-ohjaus]]></string>
+    <string name="notification_startup_channel_name"><![CDATA[OmniShizuku-startup]]></string>
     <string name="notification_startup_title"><![CDATA[Sheveryn aloitus]]></string>
     <string name="notification_startup_enabling_wifi"><![CDATA[Wi-Fi-virheenkorjauksen ottaminen käyttöön…]]></string>
     <string name="notification_startup_connecting"><![CDATA[Yhdistetään ADB:hen…]]></string>
-    <string name="notification_startup_started"><![CDATA[Shevery aloitti.]]></string>
+    <string name="notification_startup_started"><![CDATA[OmniShizuku aloitti.]]></string>
     <string name="notification_startup_failed"><![CDATA[Sheveryn käynnistys epäonnistui.]]></string>
     <string name="notification_startup_no_port"><![CDATA[Langatonta virheenkorjausporttia ei löytynyt 15 sekunnin kuluessa.]]></string>
-    <string name="notification_startup_no_permission"><![CDATA[Ei voi käynnistyä järjestelmän käynnistyksen yhteydessä: vaadittua käyttöoikeutta ei ole myönnetty. Avaa Shevery ja myönnä käyttöoikeus ensin.]]></string>
+    <string name="notification_startup_no_permission"><![CDATA[Ei voi käynnistyä järjestelmän käynnistyksen yhteydessä: vaadittua käyttöoikeutta ei ole myönnetty. Avaa OmniShizuku ja myönnä käyttöoikeus ensin.]]></string>
     <string name="notification_startup_waiting_unlock"><![CDATA[Odotetaan laitteen lukituksen avaamisen alkamista…]]></string>
     <string name="notification_startup_cancel"><![CDATA[Peruuta]]></string>
     <string name="notification_startup_attempt_now"><![CDATA[Kokeile nyt]]></string>
@@ -317,12 +317,12 @@ on kopioitu leikepöydälle.]]></string>
     <string name="wadb_error_title"><![CDATA[Virhe käynnistyksen yhteydessä]]></string>
     <string name="wadb_error_notify_dev"><![CDATA[Napauta käynnistääksesi Sheveryn uudelleen.]]></string>
     <string name="wadb_permission_error_notification_title"><![CDATA[Lupavirhe]]></string>
-    <string name="wadb_permission_error_notification_content"><![CDATA[Shevery ei käynnistynyt käynnistyksen yhteydessä. Avaa Shevery ja tarkista vian syy.]]></string>
+    <string name="wadb_permission_error_notification_content"><![CDATA[OmniShizuku ei käynnistynyt käynnistyksen yhteydessä. Avaa OmniShizuku ja tarkista vian syy.]]></string>
     <string name="wadb_notification_channel"><![CDATA[ADB:n automaattisen käynnistyksen palvelu]]></string>
     <string name="wadb_notification_attempt_now"><![CDATA[Kokeile nyt]]></string>
-    <string name="notification_control_title_running"><![CDATA[Shevery on ehdolla]]></string>
-    <string name="notification_control_title_stopped"><![CDATA[Shevery pysäytetään]]></string>
-    <string name="notification_control_text_running"><![CDATA[Napauta avataksesi Shevery-sovelluksen tai laajenna tätä ilmoitusta lopettaaksesi sen.]]></string>
+    <string name="notification_control_title_running"><![CDATA[OmniShizuku on ehdolla]]></string>
+    <string name="notification_control_title_stopped"><![CDATA[OmniShizuku pysäytetään]]></string>
+    <string name="notification_control_text_running"><![CDATA[Napauta avataksesi OmniShizuku-sovelluksen tai laajenna tätä ilmoitusta lopettaaksesi sen.]]></string>
     <string name="notification_control_text_stopped"><![CDATA[Napauta avataksesi Sheveryn tai laajenna tämä ilmoitus käynnistääksesi sovelluksen.]]></string>
     <string name="notification_control_action_start"><![CDATA[Aloita]]></string>
     <string name="notification_control_action_stop"><![CDATA[Pysähdy]]></string>
@@ -351,11 +351,11 @@ on kopioitu leikepöydälle.]]></string>
     <string name="update_settings_github_pat_clear"><![CDATA[Tyhjennä]]></string>
     <string name="update_settings_github_pat_delete"><![CDATA[Poista tunniste]]></string>
     <string name="update_settings_github_pat_delete_summary"><![CDATA[Poista tallennettu GitHub-tunnus]]></string>
-    <string name="shevery_update_check_title"><![CDATA[Tarkista, onko Shevery-sovellukselle saatavilla päivityksiä]]></string>
-    <string name="shevery_update_check_summary"><![CDATA[Tarkista, onko Shevery Managerista saatavilla uudempia versioita]]></string>
-    <string name="shevery_update_checking"><![CDATA[Tarkistetaan, onko Shevery-päivityksiä…]]></string>
-    <string name="shevery_update_up_to_date"><![CDATA[Shevery on ajan tasalla (%s)]]></string>
-    <string name="shevery_update_available_title"><![CDATA[Uusi Shevery-päivitys on saatavilla!]]></string>
+    <string name="shevery_update_check_title"><![CDATA[Tarkista, onko OmniShizuku-sovellukselle saatavilla päivityksiä]]></string>
+    <string name="shevery_update_check_summary"><![CDATA[Tarkista, onko OmniShizuku Managerista saatavilla uudempia versioita]]></string>
+    <string name="shevery_update_checking"><![CDATA[Tarkistetaan, onko OmniShizuku-päivityksiä…]]></string>
+    <string name="shevery_update_up_to_date"><![CDATA[OmniShizuku on ajan tasalla (%s)]]></string>
+    <string name="shevery_update_available_title"><![CDATA[Uusi OmniShizuku-päivitys on saatavilla!]]></string>
     <string name="shevery_update_available_msg"><![CDATA[Versio %1$s on saatavilla (nykyinen: %2$s)]]></string>
     <string name="shevery_update_download_apk"><![CDATA[Lataa APK]]></string>
     <string name="shevery_update_view_release"><![CDATA[Katso GitHubissa]]></string>
@@ -363,7 +363,7 @@ on kopioitu leikepöydälle.]]></string>
     <string name="shevery_update_channel_summary"><![CDATA[Valitse päivitysten jakelukanava]]></string>
     <string name="app_update_channel_stable"><![CDATA[Vakaa]]></string>
     <string name="app_update_channel_beta"><![CDATA[Ennakkoversio ja beta-versio]]></string>
-    <string name="shevery_update_group_title"><![CDATA[Shevery-sovelluksen päivitykset]]></string>
+    <string name="shevery_update_group_title"><![CDATA[OmniShizuku-sovelluksen päivitykset]]></string>
     <string name="shevery_update_modules_group_title"><![CDATA[Moduulipäivitykset ja luettelo]]></string>
     <string name="shevery_update_check_failed"><![CDATA[Päivityksen tarkistus epäonnistui: %s]]></string>
     <string name="modules_catalog"><![CDATA[Tuoteluettelo]]></string>
@@ -410,7 +410,7 @@ on kopioitu leikepöydälle.]]></string>
     <string name="comput_recommand_title">ReCommand Computille</string>
     <string name="comput_recommand_summary"><![CDATA[Näytä vahvistusikkuna ennen komentojen suorittamista Comput-konsolissa]]></string>
     <string name="comput_recommand_confirmation"><![CDATA[Oletko varma, että haluat suorittaa tämän ADB-komennon Computissa?]]></string>
-    <string name="comput_ai_api_key_empty"><![CDATA[Google AI Studio -sovellusliittymän avain on tyhjä! Määritä se Shevery-asetuksissa (Comput Console -asetukset).]]></string>
+    <string name="comput_ai_api_key_empty"><![CDATA[Google AI Studio -sovellusliittymän avain on tyhjä! Määritä se OmniShizuku-asetuksissa (Comput Console -asetukset).]]></string>
     <string name="comput_ai_api_key_title"><![CDATA[Google AI Studio -sovellusliittymän avain]]></string>
     <string name="comput_ai_api_key_not_configured"><![CDATA[Ei määritetty (Gemini AI ei toimi)]]></string>
     <string name="comput_gemini_model_title"><![CDATA[Gemini-tekoälymalli]]></string>
@@ -443,9 +443,9 @@ Suoritetaan...]]></string>
     <string name="comput_exit_code"><![CDATA[[E] Komento päättyi koodilla %1$d.]]></string>
     <string name="comput_running_macro"><![CDATA[Suoritetaan makro: %1$s]]></string>
     <string name="comput_executing_cmd"><![CDATA[> Komennon suorittaminen: %1$s]]></string>
-    <string name="comput_error_not_running"><![CDATA[Virhe: Privileged Shevery -palvelu ei ole käynnissä. Käynnistä palvelu ensin.]]></string>
-    <string name="comput_error_no_binder"><![CDATA[Virhe: Shevery-kansiota ei voitu hakea.]]></string>
-    <string name="comput_console_initialized"><![CDATA[Konsoli on alustettu. Shevery-palvelu, jolla on laajennetut oikeudet, on kytketty.
+    <string name="comput_error_not_running"><![CDATA[Virhe: Privileged OmniShizuku -palvelu ei ole käynnissä. Käynnistä palvelu ensin.]]></string>
+    <string name="comput_error_no_binder"><![CDATA[Virhe: OmniShizuku-kansiota ei voitu hakea.]]></string>
+    <string name="comput_console_initialized"><![CDATA[Konsoli on alustettu. OmniShizuku-palvelu, jolla on laajennetut oikeudet, on kytketty.
 Valmis ottamaan komentoja vastaan.]]></string>
     <string name="comput_ai_explanation"><![CDATA[Tekoälyn selitys]]></string>
     <string name="comput_commandium"><![CDATA[Commandium]]></string>
@@ -459,7 +459,7 @@ Valmis ottamaan komentoja vastaan.]]></string>
     <string name="comput_use_command"><![CDATA[Käytä komentoa]]></string>
     <string name="comput_copied_to_clipboard"><![CDATA[Kopioitu leikepöydälle]]></string>
     <string name="comput_copy_command"><![CDATA[Kopioi-komento]]></string>
-    <string name="comput_hero_title"><![CDATA[Shevery-konsoli]]></string>
+    <string name="comput_hero_title"><![CDATA[OmniShizuku-konsoli]]></string>
     <string name="comput_hero_subtitle"><![CDATA[Laitteellasi toimiva tehokas shell-terminaali, jonka tarjoaa Shizuku.]]></string>
     <string name="comput_status_ready"><![CDATA[Valmis]]></string>
     <string name="comput_status_running"><![CDATA[Juoksu]]></string>
@@ -523,7 +523,7 @@ Valmis ottamaan komentoja vastaan.]]></string>
     <string name="settings_tcp_5555_button"><![CDATA[Yhdistä numeroon 5555]]></string>
     <string name="settings_tcp_5555_bind_success"><![CDATA[ADB on liitetty onnistuneesti TCP-porttiin 5555]]></string>
     <string name="settings_tcp_5555_bind_failed"><![CDATA[ADB:n liittäminen porttiin 5555 epäonnistui: %1$s]]></string>
-    <string name="settings_tcp_5555_bind_failed_generic"><![CDATA[Tarvitaan Root, Dhizuku tai aktiivinen Shevery.]]></string>
+    <string name="settings_tcp_5555_bind_failed_generic"><![CDATA[Tarvitaan Root, Dhizuku tai aktiivinen OmniShizuku.]]></string>
     <string name="accessibility_manager_title"><![CDATA[Esteettömyysvastaava]]></string>
     <string name="accessibility_manager_lab_group"><![CDATA[Esteettömyys]]></string>
     <string name="accessibility_manager_lab_title"><![CDATA[Esteettömyysvastaava]]></string>
@@ -533,11 +533,11 @@ Valmis ottamaan komentoja vastaan.]]></string>
     <string name="accessibility_manager_keep_alive_summary"><![CDATA[Ota kiinnitetyt esteettömyyspalvelut uudelleen käyttöön, kun järjestelmä tai käyttäjä poistaa ne käytöstä]]></string>
     <string name="accessibility_manager_auto_boot_title"><![CDATA[Käynnistä käynnistyksen yhteydessä]]></string>
     <string name="accessibility_manager_auto_boot_summary"><![CDATA[Käynnistä keep-alive-palvelu automaattisesti laitteen uudelleenkäynnistyksen jälkeen]]></string>
-    <string name="accessibility_manager_shizuku_required"><![CDATA[Shevery ei ole käynnissä. Käynnistä se, jotta voit ottaa esteettömyyspalvelut käyttöön tai poistaa ne käytöstä.]]></string>
+    <string name="accessibility_manager_shizuku_required"><![CDATA[OmniShizuku ei ole käynnissä. Käynnistä se, jotta voit ottaa esteettömyyspalvelut käyttöön tai poistaa ne käytöstä.]]></string>
     <string name="accessibility_manager_services_group"><![CDATA[Esteettömyyspalvelut (%1$d)]]></string>
     <string name="accessibility_manager_services_empty"><![CDATA[Asennettuja esteettömyyspalveluita ei löytynyt.]]></string>
     <string name="accessibility_manager_service_no_description"><![CDATA[Palvelu ei ole antanut kuvausta.]]></string>
-    <string name="accessibility_manager_write_failed"><![CDATA[Esteettömyyspalveluiden päivitys epäonnistui. Tarkista, että Shevery on käynnissä ja että sillä on tarvittavat käyttöoikeudet.]]></string>
+    <string name="accessibility_manager_write_failed"><![CDATA[Esteettömyyspalveluiden päivitys epäonnistui. Tarkista, että OmniShizuku on käynnissä ja että sillä on tarvittavat käyttöoikeudet.]]></string>
     <string name="accessibility_manager_pin"><![CDATA[Pin-palvelu, jolla pidetään yhteys yllä]]></string>
     <string name="accessibility_manager_unpin"><![CDATA[Poista palvelu kiinnityksestä]]></string>
     <string name="accessibility_daemon_channel_name"><![CDATA[Yhteyden ylläpito]]></string>
@@ -548,7 +548,7 @@ Valmis ottamaan komentoja vastaan.]]></string>
     <string name="settings_compat_stub_installed"><![CDATA[Vanha stub asennettu %1$s:n kautta]]></string>
     <string name="settings_compat_stub_uninstalled"><![CDATA[Vanha viitepoisto]]></string>
     <string name="settings_compat_stub_failed"><![CDATA[Vanhan stubin %1$s-toiminto epäonnistui %2$s:n kautta: %3$s]]></string>
-    <string name="settings_compat_stub_none"><![CDATA[Kanavaa ei ole käytettävissä (aloita ensin Shevery)]]></string>
+    <string name="settings_compat_stub_none"><![CDATA[Kanavaa ei ole käytettävissä (aloita ensin OmniShizuku)]]></string>
     <string name="rish_description"><![CDATA[%1$s:n avulla voit missä tahansa päätesovelluksessa muodostaa yhteyden Sheveryn suorittamiin komentotulkkeihin ja käyttää niitä.
 <p>Katso %1$s:n yksityiskohtaiset käyttöohjeet napauttamalla tätä.]]></string>
     <string name="adb_pairing_tutorial_content_miui">MIUI-käyttäjien on ehkä vaihdettava ilmoitustyyliksi "Android" järjestelmäasetuksista "Ilmoitus" - "Ilmoitussävy".</string>

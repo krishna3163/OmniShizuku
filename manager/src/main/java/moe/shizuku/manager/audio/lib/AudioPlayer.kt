@@ -91,7 +91,9 @@ class AudioPlayer(
         try {
             equalizer.enabled = savedBands.any { it!=50f }
             updateBandLevel(band, value)
-        } catch (_: Exception) { }
+        } catch (e: Exception) {
+            android.util.Log.d("AudioPlayer", "Failed updating equalizer band $band", e)
+        }
     }
 
     companion object{

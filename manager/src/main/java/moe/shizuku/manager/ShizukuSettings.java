@@ -583,7 +583,9 @@ public class ShizukuSettings {
                 moe.shizuku.manager.service.WatchdogService.stop(context);
                 moe.shizuku.manager.receiver.WatchdogAlarmReceiver.cancel(context);
             }
-        } catch (Throwable ignored) {}
+        } catch (Throwable t) {
+            android.util.Log.w("ShizukuSettings", "Failed updating Watchdog service state", t);
+        }
     }
 
     public static boolean isCrashReportsEnabled() {

@@ -47,7 +47,7 @@
     <string name="shevery_update_auto_check"><![CDATA[Preverite posodobitve v ozadju]]></string>
     <string name="shevery_update_auto_check_summary"><![CDATA[Iščite nove različice, tudi ko je aplikacija zaprta]]></string>
     <string name="update_settings_frequency_label"><![CDATA[Preverite pogostost]]></string>
-    <string name="home_update_available_title"><![CDATA[Na voljo je posodobitev Shevery: %s]]></string>
+    <string name="home_update_available_title"><![CDATA[Na voljo je posodobitev OmniShizuku: %s]]></string>
     <string name="home_update_available_body"><![CDATA[Novejša različica je pripravljena. Tapnite za prenos.]]></string>
     <string name="translation_contributors">sermart1234, ruvlad</string>
     <string name="accessibility_navigate_up"><![CDATA[Pojdi navzgor]]></string>
@@ -63,7 +63,7 @@
     <string name="home_local_network_permission_denied"><![CDATA[Za brezžično odpravljanje napak je potreben dostop do lokalnega omrežja.]]></string>
     <string name="dialog_adb_discovery_message"><![CDATA[V »Možnostih za razvijalce« omogočite »Brezžično odpravljanje napak«. »Brezžično odpravljanje napak« se samodejno onemogoči ob spremembi omrežja.
 
-Upoštevajte, da ne smete onemogočiti »Možnosti za razvijalce« ali »Odpravljanje napak prek USB«, sicer se bo aplikacija Shevery ustavila.]]></string>
+Upoštevajte, da ne smete onemogočiti »Možnosti za razvijalce« ali »Odpravljanje napak prek USB«, sicer se bo aplikacija OmniShizuku ustavila.]]></string>
     <string name="dialog_adb_discovery_message_toggle_wireless_debugging"><![CDATA[Če se iskanje še naprej nadaljuje, poskusite onemogočiti in ponovno omogočiti »brezžično odpravljanje napak«.]]></string>
     <string name="dialog_wireless_adb_not_enabled"><![CDATA[Brezžično odpravljanje napak ni omogočeno.
 Upoštevajte, da je pred Androidom 11 za omogočanje brezžičnega odpravljanja napak nujna povezava z računalnikom.]]></string>
@@ -77,26 +77,26 @@ To je morda posledica okvare mehanizma KeyStore na tej napravi.]]></string>
     <string name="adb_pair_required"><![CDATA[Najprej opravite postopek povezovanja.]]></string>
     <string name="development_settings"><![CDATA[Možnosti za razvijalce]]></string>
     <string name="notification_settings"><![CDATA[Možnosti obveščanja]]></string>
-    <string name="adb_pairing_tutorial_title"><![CDATA[Povežite Shevery z vašo napravo]]></string>
-    <string name="adb_pairing_tutorial_content_notification"><![CDATA[Obvestilo od Shevery vam bo pomagalo dokončati povezovanje.]]></string>
+    <string name="adb_pairing_tutorial_title"><![CDATA[Povežite OmniShizuku z vašo napravo]]></string>
+    <string name="adb_pairing_tutorial_content_notification"><![CDATA[Obvestilo od OmniShizuku vam bo pomagalo dokončati povezovanje.]]></string>
     <string name="adb_pairing_tutorial_content_steps"><![CDATA[Odprite »Možnosti za razvijalce« – »Brezžično odpravljanje napak«. Tapnite »Poveži napravo s kodo za povezovanje«; prikazala se bo šestmestna koda.]]></string>
     <string name="adb_pairing_tutorial_content_enter_pairing_code"><![CDATA[Vnesite kodo iz obvestila, da zaključite povezovanje.]]></string>
-    <string name="adb_pairing_tutorial_content_notification_blocked"><![CDATA[Za postopek povezovanja morate odgovoriti na obvestilo aplikacije Shevery. Prosimo, dovolite aplikaciji Shevery, da objavlja obvestila.]]></string>
+    <string name="adb_pairing_tutorial_content_notification_blocked"><![CDATA[Za postopek povezovanja morate odgovoriti na obvestilo aplikacije OmniShizuku. Prosimo, dovolite aplikaciji OmniShizuku, da objavlja obvestila.]]></string>
         <string name="adb_pairing_tutorial_content_miui_2"><![CDATA[V nasprotnem primeru morda ne boste mogli vnesti kode za povezavo iz obvestila.]]></string>
     <string name="adb_pairing_tutorial_content_left_is_clickable"><![CDATA[Upoštevajte, da je levi del možnosti »Brezžično odpravljanje napak« klikljiv; če ga pritisnete, se odpre nova stran. Nepravilno je, če vklopite samo stikalo na desni strani.]]></string>
-    <string name="adb_pairing_tutorial_content_finish"><![CDATA[Nazaj na Shevery in zaženi Shevery.]]></string>
-    <string name="adb_pairing_tutorial_content_network"><![CDATA[Shevery potrebuje dostop do lokalnega omrežja. To je odvisno od omrežnih dovoljenj.]]></string>
-    <string name="adb_pairing_tutorial_content_network_limation_not_foreground"><![CDATA[Nekateri sistemi (kot je na primer MIUI) aplikacijam ne dovolijo dostopa do omrežja, ko niso vidne, tudi če aplikacija standardno uporablja storitev v ospredju. Na takšnih sistemih prosimo, da onemogočite funkcije optimizacije porabe baterije za aplikacijo Shevery.]]></string>
+    <string name="adb_pairing_tutorial_content_finish"><![CDATA[Nazaj na OmniShizuku in zaženi OmniShizuku.]]></string>
+    <string name="adb_pairing_tutorial_content_network"><![CDATA[OmniShizuku potrebuje dostop do lokalnega omrežja. To je odvisno od omrežnih dovoljenj.]]></string>
+    <string name="adb_pairing_tutorial_content_network_limation_not_foreground"><![CDATA[Nekateri sistemi (kot je na primer MIUI) aplikacijam ne dovolijo dostopa do omrežja, ko niso vidne, tudi če aplikacija standardno uporablja storitev v ospredju. Na takšnih sistemih prosimo, da onemogočite funkcije optimizacije porabe baterije za aplikacijo OmniShizuku.]]></string>
     <string name="home_root_title"><![CDATA[Začetek (za naprave z root dostopom)]]></string>
-    <string name="home_root_description"><![CDATA[Poleg tega se lahko Shevery samodejno zažene ob zagonu sistema. Če se to ne zgodi, preverite, ali je Shevery morda omejen s strani vašega sistema ali orodij tretjih ponudnikov.<br/>Za več informacij si oglejte %s.]]></string>
-    <string name="home_root_description_sui"><![CDATA[Če uporabljate Magisk, lahko poskusite z %1$s. Za uporabnike z root dostopom bo sčasoma nadomestil Shevery. Upoštevajte, da bo treba obstoječe aplikacije nekoliko prilagoditi, da bodo lahko uporabljale %2$s.]]></string>
+    <string name="home_root_description"><![CDATA[Poleg tega se lahko OmniShizuku samodejno zažene ob zagonu sistema. Če se to ne zgodi, preverite, ali je OmniShizuku morda omejen s strani vašega sistema ali orodij tretjih ponudnikov.<br/>Za več informacij si oglejte %s.]]></string>
+    <string name="home_root_description_sui"><![CDATA[Če uporabljate Magisk, lahko poskusite z %1$s. Za uporabnike z root dostopom bo sčasoma nadomestil OmniShizuku. Upoštevajte, da bo treba obstoječe aplikacije nekoliko prilagoditi, da bodo lahko uporabljale %2$s.]]></string>
     <string name="home_root_button_start"><![CDATA[Začetek]]></string>
     <string name="home_root_button_restart"><![CDATA[Ponovni zagon]]></string>
     <string name="home_app_management_title"><![CDATA[Upravljanje aplikacij]]></string>
     <string name="home_app_management_view_authorized_apps"><![CDATA[Tapnite za upravljanje odobrenih aplikacij]]></string>
-    <string name="home_app_management_empty"><![CDATA[Tukaj se bodo prikazale aplikacije, ki so zahtevale ali navedle Shevery.]]></string>
-    <string name="home_learn_more_title"><![CDATA[Spoznajte Shevery]]></string>
-    <string name="home_learn_more_description"><![CDATA[Izvedite, kako razvijati z Shevery]]></string>
+    <string name="home_app_management_empty"><![CDATA[Tukaj se bodo prikazale aplikacije, ki so zahtevale ali navedle OmniShizuku.]]></string>
+    <string name="home_learn_more_title"><![CDATA[Spoznajte OmniShizuku]]></string>
+    <string name="home_learn_more_description"><![CDATA[Izvedite, kako razvijati z OmniShizuku]]></string>
     <string name="home_quick_terminal"><![CDATA[Terminal]]></string>
     <string name="home_quick_wireless"><![CDATA[Brezžični ADB]]></string>
     <string name="home_quick_tcp">TCP 5555</string>
@@ -107,16 +107,16 @@ To je morda posledica okvare mehanizma KeyStore na tej napravi.]]></string>
     <string name="home_diagnostics_copied"><![CDATA[Diagnostika je bila kopirana.]]></string>
     <string name="home_modules_description"><![CDATA[Namestitev in upravljanje modulov, ki jih podpira ADB]]></string>
     <string name="home_adb_is_limited_title"><![CDATA[Morate narediti še en korak]]></string>
-    <string name="home_adb_is_limited_description"><![CDATA[Proizvajalec vaše naprave je omejil dovoljenja za adb, zato aplikacije, ki uporabljajo Shevery, ne bodo delovale pravilno.
+    <string name="home_adb_is_limited_description"><![CDATA[Proizvajalec vaše naprave je omejil dovoljenja za adb, zato aplikacije, ki uporabljajo OmniShizuku, ne bodo delovale pravilno.
 
 Običajno je to omejitev mogoče odpraviti s spreminjanjem nekaterih nastavitev v »Možnostih za razvijalce«. Podrobnosti o tem, kako to storiti, najdete v pomoči.
 
-Morda boste morali ponovno zagnati Shevery, da se spremembe začnejo uporabljati.]]></string>
+Morda boste morali ponovno zagnati OmniShizuku, da se spremembe začnejo uporabljati.]]></string>
     <string name="app_management_select_all"><![CDATA[Izberi vse]]></string>
     <string name="app_management_deselect_all"><![CDATA[Odkljukaj vse]]></string>
     <string name="app_management_dialog_adb_is_limited_title"><![CDATA[Dovoljenje za adb je omejeno]]></string>
     <string name="app_management_dialog_adb_is_limited_message"><![CDATA[Zelo verjetno je, da proizvajalec vaše naprave omejuje dovoljenje za adb.<p>Rešitev za vaš sistem je morda na voljo v <b><a href="%1$s">tem dokumentu</a></b>.]]></string>
-    <string name="app_management_item_summary_requires_root"><![CDATA[* zahteva, da se Shevery izvaja z root pravicami]]></string>
+    <string name="app_management_item_summary_requires_root"><![CDATA[* zahteva, da se OmniShizuku izvaja z root pravicami]]></string>
     <string name="app_management_loading"><![CDATA[Nalaganje aplikacij…]]></string>
     <string name="home_terminal_title"><![CDATA[Uporaba Sheveryja v terminalskih aplikacijah]]></string>
     <string name="home_terminal_description"><![CDATA[Uporabljajte ukaze prek Sheveryja v terminalskih aplikacijah po vaši izbiri]]></string>
@@ -126,10 +126,10 @@ Morda boste morali ponovno zagnati Shevery, da se spremembe začnejo uporabljati
 Funkcija izvoza uporablja SAF (Storage Access Framework). Po poročilih naj bi MIUI motil delovanje SAF. Če uporabljate MIUI, boste morda morali datoteko izvleči iz Sheveryjevega APK-ja ali jo prenesti z GitHuba.]]></string>
     <string name="terminal_export_files"><![CDATA[Izvoz datotek]]></string>
     <string name="terminal_tutorial_2"><![CDATA[Nato odprite in uredite datoteko %1$s v katerem koli urejevalniku besedil.]]></string>
-    <string name="terminal_tutorial_2_description"><![CDATA[Če na primer želite uporabiti Shevery v %1$s, morate %2$s nadomestiti s %3$s (%4$s je ime paketa za %1$s).]]></string>
+    <string name="terminal_tutorial_2_description"><![CDATA[Če na primer želite uporabiti OmniShizuku v %1$s, morate %2$s nadomestiti s %3$s (%4$s je ime paketa za %1$s).]]></string>
     <string name="terminal_tutorial_3"><![CDATA[Na koncu prenesite datoteke na mesto, do katerega ima vaša terminalska aplikacija dostop; tako boste lahko z uporabo %1$s izvajali ukaze prek Sheveryja.]]></string>
     <string name="terminal_tutorial_3_description"><![CDATA[Nekaj nasvetov: dodelite pravico do izvajanja datoteki %1$s in jo dodajte v %2$s, tako boste lahko datoteko %1$s uporabljali neposredno.]]></string>
-    <string name="rish_description"><![CDATA[Z %1$s se lahko v kateri koli terminalski aplikaciji povežete z lupino, ki jo upravlja Shevery, in z njo komunicirajte.
+    <string name="rish_description"><![CDATA[Z %1$s se lahko v kateri koli terminalski aplikaciji povežete z lupino, ki jo upravlja OmniShizuku, in z njo komunicirajte.
 <p>Za podrobnejše informacije o uporabi %1$s tapnite, da si ogledate dokument.]]></string>
     <string name="settings_title"><![CDATA[Nastavitve]]></string>
     <string name="settings_language"><![CDATA[Jezik]]></string>
@@ -140,12 +140,12 @@ Funkcija izvoza uporablja SAF (Storage Access Framework). Po poročilih naj bi M
     <string name="settings_translation_contributors"><![CDATA[Avtorji prevodov]]></string>
     <string name="settings_translation"><![CDATA[Sodelujte pri prevajanju]]></string>
     <string name="settings_start_on_boot_adb"><![CDATA[Zagon ob zagonu sistema prek brezžičnega odpravljanja napak]]></string>
-    <string name="settings_start_on_boot_adb_summary"><![CDATA[Ob zagonu za kratek čas vklopite brezžično odpravljanje napak in zaženite Shevery prek ADB (TCP vrata 5555). Root dostop ni potreben, Wi-Fi je potreben le za trenutek.]]></string>
-    <string name="settings_start_on_boot_adb_summary_no_tcp"><![CDATA[Ob zagonu za kratek čas omogočite brezžično odpravljanje napak in zaženite Shevery prek ADB. Root dostop ni potreben, Wi-Fi je potreben le za trenutek.]]></string>
+    <string name="settings_start_on_boot_adb_summary"><![CDATA[Ob zagonu za kratek čas vklopite brezžično odpravljanje napak in zaženite OmniShizuku prek ADB (TCP vrata 5555). Root dostop ni potreben, Wi-Fi je potreben le za trenutek.]]></string>
+    <string name="settings_start_on_boot_adb_summary_no_tcp"><![CDATA[Ob zagonu za kratek čas omogočite brezžično odpravljanje napak in zaženite OmniShizuku prek ADB. Root dostop ni potreben, Wi-Fi je potreben le za trenutek.]]></string>
     <string name="settings_start_on_boot_adb_granted"><![CDATA[Dovoljenje WRITE_SECURE_SETTINGS je dodeljeno.]]></string>
     <string name="settings_start_on_boot_adb_warning_no_tcp"><![CDATA[Povezava TCP (vrata 5555) je izklopljena: brezžično odpravljanje napak bo ostalo omogočeno.]]></string>
     <string name="settings_start_on_boot_adb_missing_permission_title"><![CDATA[Manjka dovoljenje]]></string>
-    <string name="settings_start_on_boot_adb_not_running"><![CDATA[Shevery ne deluje. Najprej zaženite storitev, nato pa se vrnite in vklopite to nastavitev.]]></string>
+    <string name="settings_start_on_boot_adb_not_running"><![CDATA[OmniShizuku ne deluje. Najprej zaženite storitev, nato pa se vrnite in vklopite to nastavitev.]]></string>
     <string name="settings_start_on_boot_adb_grant_failed"><![CDATA[Avtomatično dodeljevanje dovoljenj ni uspelo. Za ročno dodelitev dovoljenj izvedite ta ukaz na računalniku:]]></string>
     <string name="settings_start_on_boot_adb_missing_permission_copy"><![CDATA[Ukaz »Kopiraj«]]></string>
     <string name="settings_start_on_boot_adb_missing_permission_instruction"><![CDATA[Navodila za uporabo:
@@ -153,7 +153,7 @@ Funkcija izvoza uporablja SAF (Storage Access Framework). Po poročilih naj bi M
 2. V terminalu izvedite ukaz iz zgornjega polja.]]></string>
     <string name="modules_title"><![CDATA[ADB moduli]]></string>
     <string name="modules_settings_title"><![CDATA[Moduli]]></string>
-    <string name="modules_settings_summary"><![CDATA[Namestite module ZIP in izvajajte njihove akcije prek aktivnega strežnika Shevery ADB/root]]></string>
+    <string name="modules_settings_summary"><![CDATA[Namestite module ZIP in izvajajte njihove akcije prek aktivnega strežnika OmniShizuku ADB/root]]></string>
     <string name="modules_header_summary"><![CDATA[%1$d je nameščenih, %2$d je omogočenih]]></string>
     <string name="modules_version_label"><![CDATA[Različica: %s]]></string>
     <string name="modules_author_label"><![CDATA[Avtor: %s]]></string>
@@ -171,7 +171,7 @@ Funkcija izvoza uporablja SAF (Storage Access Framework). Po poročilih naj bi M
     <string name="modules_permission_service"><![CDATA[Zaženi storitev]]></string>
     <string name="modules_permission_service_summary"><![CDATA[Omogoči izvajanje skripta service.sh, tudi če so omogočene dejavnosti v ozadju.]]></string>
     <string name="modules_permission_web_bridge"><![CDATA[Most med WebUI in lupino]]></string>
-    <string name="modules_permission_web_bridge_summary"><![CDATA[Prikaži okno »Shevery« samo za lokalni WebUI in samo takrat, ko je internet v WebView izklopljen.]]></string>
+    <string name="modules_permission_web_bridge_summary"><![CDATA[Prikaži okno »OmniShizuku« samo za lokalni WebUI in samo takrat, ko je internet v WebView izklopljen.]]></string>
     <string name="modules_permission_web_network">WebView internet</string>
     <string name="modules_permission_web_network_summary"><![CDATA[Omogoči navigacijo/vsebine prek HTTPS. S tem se onemogoči izpostavljenost mostu lupine za ta WebView.]]></string>
     <string name="modules_permission_web_download"><![CDATA[Prenos spletnega uporabniškega vmesnika()]]></string>
@@ -199,7 +199,7 @@ Funkcija izvoza uporablja SAF (Storage Access Framework). Po poročilih naj bi M
     <string name="modules_webui"><![CDATA[Moduli WebUI]]></string>
     <string name="modules_delete"><![CDATA[Izbriši]]></string>
     <string name="modules_delete_title"><![CDATA[Izbrisati modul?]]></string>
-    <string name="modules_delete_message"><![CDATA[%s bo odstranjen iz pomnilnika modula Shevery.]]></string>
+    <string name="modules_delete_message"><![CDATA[%s bo odstranjen iz pomnilnika modula OmniShizuku.]]></string>
     <string name="modules_action_result"><![CDATA[Dejanje končano: izhod %d]]></string>
     <string name="modules_action_failed"><![CDATA[Dejanje ni uspelo]]></string>
     <string name="modules_service_result"><![CDATA[Storitev je končana: izhod %d]]></string>
@@ -237,17 +237,17 @@ Funkcija izvoza uporablja SAF (Storage Access Framework). Po poročilih naj bi M
     <string name="modules_download_enqueued"><![CDATA[Prenos se je začel v ozadju]]></string>
     <string name="modules_search_placeholder"><![CDATA[Iskanje modulov v katalogu…]]></string>
     <string name="about_source_code_button"><![CDATA[Izvorna koda]]></string>
-    <string name="service_already_stopped"><![CDATA[Storitev Shevery je že prekinjena.]]></string>
-    <string name="service_stop_success"><![CDATA[Storitev Shevery je bila prekinjena.]]></string>
+    <string name="service_already_stopped"><![CDATA[Storitev OmniShizuku je že prekinjena.]]></string>
+    <string name="service_stop_success"><![CDATA[Storitev OmniShizuku je bila prekinjena.]]></string>
     <string name="service_stop_still_running"><![CDATA[storitev še vedno deluje]]></string>
     <string name="service_stop_failed"><![CDATA[Sheveryja ni uspelo ustaviti: %1$s]]></string>
-    <string name="notification_adb_pairing_succeed_text"><![CDATA[Storitev Shevery lahko začnete uporabljati že zdaj.]]></string>
+    <string name="notification_adb_pairing_succeed_text"><![CDATA[Storitev OmniShizuku lahko začnete uporabljati že zdaj.]]></string>
     <string name="notification_adb_pairing_failed_title"><![CDATA[Povezovanje ni uspelo]]></string>
     <string name="notification_adb_pairing_retry"><![CDATA[Ponovi poskus]]></string>
     <string name="permission_group_label" translatable="false">OmniShizuku</string>
     <string name="permission_group_description"><![CDATA[@string/permission_label]]></string>
     <string name="permission_label"><![CDATA[dostop do Sheveryja]]></string>
-    <string name="permission_description"><![CDATA[Aplikaciji dovoli uporabo Shevery.]]></string>
+    <string name="permission_description"><![CDATA[Aplikaciji dovoli uporabo OmniShizuku.]]></string>
     <string name="permission_warning_template"><![CDATA[Ali naj <b>%1$s</b> dovoli %2$s?]]></string>
     <string name="grant_dialog_button_allow_always"><![CDATA[Naj bo na voljo ves čas]]></string>
     <string name="grant_dialog_button_deny"><![CDATA[»Zavrni«]]></string>
@@ -259,74 +259,74 @@ Funkcija izvoza uporablja SAF (Storage Access Framework). Po poročilih naj bi M
 je bil kopiran v odložišče.]]></string>
     <string name="toast_copied_to_clipboard_with_text"><![CDATA[<b>%s</b> je bil kopiran v odložišče.]]></string>
     <string name="dialog_legacy_not_support_title"><![CDATA[%1$s ne podpira sodobnega Sheveryja]]></string>
-    <string name="dialog_legacy_not_support_message"><![CDATA[Stara različica Shevery je od marca 2019 zastarela. Poleg tega stara različica Shevery ne deluje na novejših sistemih Android.<p>Prosimo, da razvijalca <b>%1$s</b> zaprosite za posodobitev.]]></string>
-    <string name="dialog_requesting_legacy_title"><![CDATA[%1$s zahteva starejšo različico Shevery]]></string>
+    <string name="dialog_legacy_not_support_message"><![CDATA[Stara različica OmniShizuku je od marca 2019 zastarela. Poleg tega stara različica OmniShizuku ne deluje na novejših sistemih Android.<p>Prosimo, da razvijalca <b>%1$s</b> zaprosite za posodobitev.]]></string>
+    <string name="dialog_requesting_legacy_title"><![CDATA[%1$s zahteva starejšo različico OmniShizuku]]></string>
     <string name="dialog_requesting_legacy_message"><![CDATA[<b>%1$s</b> podpira sodobno različico OmniShizuku, vendar zahteva starejšo različico OmniShizuku. To je morda zato, ker OmniShizuku ne deluje; prosimo, preverite v aplikaciji OmniShizuku.<p>Starejša različica OmniShizuku je od marca 2019 opuščena.]]></string>
-    <string name="dialog_requesting_legacy_button_open_shizuku"><![CDATA[Odpri Shevery]]></string>
+    <string name="dialog_requesting_legacy_button_open_shizuku"><![CDATA[Odpri OmniShizuku]]></string>
     <string name="lab_features_title"><![CDATA[Značilnosti laboratorija]]></string>
     <string name="lab_features_summary"><![CDATA[Eksperimentalne funkcije]]></string>
-    <string name="shizuku_connectors_title"><![CDATA[Shevery priključki]]></string>
-    <string name="shizuku_connectors_summary"><![CDATA[Omogoči vtičnikom, da aktivirajo Shevery]]></string>
+    <string name="shizuku_connectors_title"><![CDATA[OmniShizuku priključki]]></string>
+    <string name="shizuku_connectors_summary"><![CDATA[Omogoči vtičnikom, da aktivirajo OmniShizuku]]></string>
     <string name="unsafe_warning_title"><![CDATA[Opozorilo]]></string>
     <string name="unsafe_warning_message"><![CDATA[Vklop te funkcije je NEVAREN. Ste prepričani?]]></string>
     <string name="dhizuku_mode_title"><![CDATA[Način Dhizuku]]></string>
     <string name="dhizuku_mode_summary"><![CDATA[Omogoči Sheveryju delovanje prek povezave z Dhizukujem]]></string>
     <string name="home_dhizuku_title"><![CDATA[Začetek (prek Dhizuku)]]></string>
-    <string name="home_dhizuku_description"><![CDATA[Za naprave, ki jih upravlja Dhizuku, lahko aplikacijo Shevery zagnate neposredno s pomočjo privilegijev lastnika naprave.]]></string>
+    <string name="home_dhizuku_description"><![CDATA[Za naprave, ki jih upravlja Dhizuku, lahko aplikacijo OmniShizuku zagnate neposredno s pomočjo privilegijev lastnika naprave.]]></string>
     <string name="dhizuku_warning_title"><![CDATA[Opozorilo: Način Dhizuku]]></string>
-    <string name="dhizuku_warning_message"><![CDATA[Dhizuku je zasnovan za privilegije lastnika naprave/skrbnika. Nekateri ukazi za lupino in ukazi, specifični za ADB, morda ne bodo delovali pravilno ali pa sploh ne bodo podprti, če Shevery izvajate prek Dhizukuja. Ali ste prepričani, da želite nadaljevati?]]></string>
+    <string name="dhizuku_warning_message"><![CDATA[Dhizuku je zasnovan za privilegije lastnika naprave/skrbnika. Nekateri ukazi za lupino in ukazi, specifični za ADB, morda ne bodo delovali pravilno ali pa sploh ne bodo podprti, če OmniShizuku izvajate prek Dhizukuja. Ali ste prepričani, da želite nadaljevati?]]></string>
     <string name="settings_tcp_mode"><![CDATA[Način TCP]]></string>
-    <string name="settings_tcp_mode_summary"><![CDATA[Ponovno zaženite ADB na TCP-vratih 5555, da se lahko Shevery ponovno poveže, ne da bi bil odvisen od spreminjajočih se vrat za brezžično odpravljanje napak.]]></string>
+    <string name="settings_tcp_mode_summary"><![CDATA[Ponovno zaženite ADB na TCP-vratih 5555, da se lahko OmniShizuku ponovno poveže, ne da bi bil odvisen od spreminjajočih se vrat za brezžično odpravljanje napak.]]></string>
     <string name="settings_restart_dialog_title"><![CDATA[Potreben je ponovni zagon]]></string>
-    <string name="settings_restart_dialog_message"><![CDATA[Shevery se mora ponovno zagnati, da se ta sprememba načina TCP upošteva.]]></string>
-    <string name="settings_restart_dialog_message_wifi_required"><![CDATA[Za prvi ponovni zagon je potrebna povezava Wi-Fi, saj se mora Shevery povezati s trenutnim brezžičnim vmesnikom za odpravljanje napak, preden ADB preklopi na 5555.]]></string>
+    <string name="settings_restart_dialog_message"><![CDATA[OmniShizuku se mora ponovno zagnati, da se ta sprememba načina TCP upošteva.]]></string>
+    <string name="settings_restart_dialog_message_wifi_required"><![CDATA[Za prvi ponovni zagon je potrebna povezava Wi-Fi, saj se mora OmniShizuku povezati s trenutnim brezžičnim vmesnikom za odpravljanje napak, preden ADB preklopi na 5555.]]></string>
     <string name="settings_auto_disable_usb_debugging"><![CDATA[Samodejna onemogočitev razhroščevanja prek USB-ja]]></string>
-    <string name="settings_auto_disable_usb_debugging_summary"><![CDATA[Izklopite USB-odpravljanje napak po ponovnem zagonu, če program Shevery ni nastavljen tako, da se zažene ob zagonu sistema]]></string>
+    <string name="settings_auto_disable_usb_debugging_summary"><![CDATA[Izklopite USB-odpravljanje napak po ponovnem zagonu, če program OmniShizuku ni nastavljen tako, da se zažene ob zagonu sistema]]></string>
     <string name="settings_service_group"><![CDATA[Vzdrževanje storitev]]></string>
     <string name="settings_application"><![CDATA[Uporaba]]></string>
     <string name="settings_appearance"><![CDATA[Videz]]></string>
     <string name="lab_service_behavior_title"><![CDATA[Delovanje storitve]]></string>
     <string name="lab_keep_alive_title"><![CDATA[Ohranite storitev aktivno]]></string>
-    <string name="lab_keep_alive_summary"><![CDATA[Redno preverjajte, ali storitev Shevery deluje, in jo po potrebi ponovno zaženite]]></string>
+    <string name="lab_keep_alive_summary"><![CDATA[Redno preverjajte, ali storitev OmniShizuku deluje, in jo po potrebi ponovno zaženite]]></string>
     <string name="lab_auto_restart_title"><![CDATA[Samodejni ponovni zagon ob sesutju sistema]]></string>
-    <string name="lab_auto_restart_summary"><![CDATA[Če se storitev Shevery nepričakovano sesuje, se bo sistem samodejno poskusil ponovno zagnati]]></string>
+    <string name="lab_auto_restart_summary"><![CDATA[Če se storitev OmniShizuku nepričakovano sesuje, se bo sistem samodejno poskusil ponovno zagnati]]></string>
     <string name="lab_notify_death_title"><![CDATA[Obvestilo o prekinitvi storitve]]></string>
-    <string name="lab_notify_death_summary"><![CDATA[Prikaži obvestilo, ko se storitev Shevery nepričakovano ustavi]]></string>
+    <string name="lab_notify_death_summary"><![CDATA[Prikaži obvestilo, ko se storitev OmniShizuku nepričakovano ustavi]]></string>
     <string name="lab_debugging_title"><![CDATA[Odpravljanje napak]]></string>
     <string name="lab_verbose_logging_title"><![CDATA[Podrobno beleženje]]></string>
     <string name="lab_verbose_logging_summary"><![CDATA[V Logcat zapiši podrobne dnevnike za odpravljanje napak. V produkcijskem okolju to onemogoči, da prihraniš baterijo.]]></string>
     <string name="notification_channel_watchdog"><![CDATA[Nadzorni sistem storitev]]></string>
-    <string name="notification_watchdog_title"><![CDATA[Storitev Shevery je bila prekinjena]]></string>
-    <string name="notification_watchdog_text"><![CDATA[Storitev Shevery se je nepričakovano ustavila.]]></string>
-    <string name="watchdog_service_title"><![CDATA[Nadzorni sistem Shevery je aktiven]]></string>
-    <string name="watchdog_service_text"><![CDATA[Spremljanje storitve Shevery za obnovo povezave »keep-alive«]]></string>
+    <string name="notification_watchdog_title"><![CDATA[Storitev OmniShizuku je bila prekinjena]]></string>
+    <string name="notification_watchdog_text"><![CDATA[Storitev OmniShizuku se je nepričakovano ustavila.]]></string>
+    <string name="watchdog_service_title"><![CDATA[Nadzorni sistem OmniShizuku je aktiven]]></string>
+    <string name="watchdog_service_text"><![CDATA[Spremljanje storitve OmniShizuku za obnovo povezave »keep-alive«]]></string>
     <string name="watchdog_action_turn_off"><![CDATA[Izklopi]]></string>
     <string name="watchdog_action_channel_settings"><![CDATA[Izklopi opozorila]]></string>
     <string name="notification_control_channel_name">OmniShizuku Control</string>
-    <string name="notification_startup_channel_name"><![CDATA[Startup Shevery]]></string>
-    <string name="notification_startup_title"><![CDATA[Začetek Shevery]]></string>
+    <string name="notification_startup_channel_name"><![CDATA[Startup OmniShizuku]]></string>
+    <string name="notification_startup_title"><![CDATA[Začetek OmniShizuku]]></string>
     <string name="notification_startup_enabling_wifi"><![CDATA[Vklop razhroščevanja prek Wi-Fi-ja…]]></string>
     <string name="notification_startup_connecting"><![CDATA[Povezovanje z ADB…]]></string>
-    <string name="notification_startup_started"><![CDATA[Shevery je začela.]]></string>
-    <string name="notification_startup_failed"><![CDATA[Zagon programa Shevery ni uspel.]]></string>
+    <string name="notification_startup_started"><![CDATA[OmniShizuku je začela.]]></string>
+    <string name="notification_startup_failed"><![CDATA[Zagon programa OmniShizuku ni uspel.]]></string>
     <string name="notification_startup_no_port"><![CDATA[Brezžičnega vmesnika za odpravljanje napak ni bilo mogoče najti v 15 sekundah.]]></string>
-    <string name="notification_startup_no_permission"><![CDATA[Program se ob zagonu ne more zažeti: potrebno dovoljenje ni dodeljeno. Odprite Shevery in najprej dodelite dovoljenje.]]></string>
+    <string name="notification_startup_no_permission"><![CDATA[Program se ob zagonu ne more zažeti: potrebno dovoljenje ni dodeljeno. Odprite OmniShizuku in najprej dodelite dovoljenje.]]></string>
     <string name="notification_startup_waiting_unlock"><![CDATA[Čakam, da se začne odklepanje naprave…]]></string>
     <string name="notification_startup_cancel"><![CDATA[Prekliči]]></string>
     <string name="notification_startup_attempt_now"><![CDATA[Poskusi zdaj]]></string>
-    <string name="wadb_notification_title"><![CDATA[Začetek Shevery…]]></string>
+    <string name="wadb_notification_title"><![CDATA[Začetek OmniShizuku…]]></string>
     <string name="wadb_notification_wifi_required"><![CDATA[Pred nadaljevanjem se čaka na vzpostavitev povezave Wi-Fi]]></string>
     <string name="wadb_notification_retry"><![CDATA[Čakam na ponovni poskus]]></string>
     <string name="wadb_error_title"><![CDATA[Napaka pri zagonu ob zagonu sistema]]></string>
-    <string name="wadb_error_notify_dev"><![CDATA[Tapnite, da ponovno zaženete Shevery.]]></string>
+    <string name="wadb_error_notify_dev"><![CDATA[Tapnite, da ponovno zaženete OmniShizuku.]]></string>
     <string name="wadb_permission_error_notification_title"><![CDATA[Napaka pri pridobivanju dovoljenja]]></string>
-    <string name="wadb_permission_error_notification_content"><![CDATA[Shevery se ob zagonu ni mogel zagnati. Odprite Shevery, da preverite, kaj je narobe.]]></string>
+    <string name="wadb_permission_error_notification_content"><![CDATA[OmniShizuku se ob zagonu ni mogel zagnati. Odprite OmniShizuku, da preverite, kaj je narobe.]]></string>
     <string name="wadb_notification_channel"><![CDATA[Storitev samodejnega zagona ADB]]></string>
     <string name="wadb_notification_attempt_now"><![CDATA[Poskusi zdaj]]></string>
-    <string name="notification_control_title_running"><![CDATA[Shevery kandidira]]></string>
-    <string name="notification_control_title_stopped"><![CDATA[Shevery je bil ustavljen]]></string>
-    <string name="notification_control_text_running"><![CDATA[Tapnite, da odprete aplikacijo Shevery, ali razširite to obvestilo, da ga ustavite.]]></string>
-    <string name="notification_control_text_stopped"><![CDATA[Tapnite, da odprete aplikacijo Shevery, ali razširite to obvestilo, da jo zaženete.]]></string>
+    <string name="notification_control_title_running"><![CDATA[OmniShizuku kandidira]]></string>
+    <string name="notification_control_title_stopped"><![CDATA[OmniShizuku je bil ustavljen]]></string>
+    <string name="notification_control_text_running"><![CDATA[Tapnite, da odprete aplikacijo OmniShizuku, ali razširite to obvestilo, da ga ustavite.]]></string>
+    <string name="notification_control_text_stopped"><![CDATA[Tapnite, da odprete aplikacijo OmniShizuku, ali razširite to obvestilo, da jo zaženete.]]></string>
     <string name="notification_control_action_start"><![CDATA[Začetek]]></string>
     <string name="notification_control_action_stop"><![CDATA[Stop]]></string>
     <string name="settings_update_group_title"><![CDATA[Posodobitev]]></string>
@@ -354,11 +354,11 @@ je bil kopiran v odložišče.]]></string>
     <string name="update_settings_github_pat_clear"><![CDATA[Izbriši]]></string>
     <string name="update_settings_github_pat_delete"><![CDATA[Izbriši žeton]]></string>
     <string name="update_settings_github_pat_delete_summary"><![CDATA[Izbriši shranjeni GitHubov token]]></string>
-    <string name="shevery_update_check_title"><![CDATA[Preverite, ali so na voljo posodobitve za Shevery]]></string>
-    <string name="shevery_update_check_summary"><![CDATA[Preverite, ali so na voljo novejše različice programa Shevery Manager]]></string>
-    <string name="shevery_update_checking"><![CDATA[Preverjanje, ali so na voljo posodobitve za Shevery…]]></string>
-    <string name="shevery_update_up_to_date"><![CDATA[Shevery je posodobljen (%s)]]></string>
-    <string name="shevery_update_available_title"><![CDATA[Na voljo je nova posodobitev za Shevery!]]></string>
+    <string name="shevery_update_check_title"><![CDATA[Preverite, ali so na voljo posodobitve za OmniShizuku]]></string>
+    <string name="shevery_update_check_summary"><![CDATA[Preverite, ali so na voljo novejše različice programa OmniShizuku Manager]]></string>
+    <string name="shevery_update_checking"><![CDATA[Preverjanje, ali so na voljo posodobitve za OmniShizuku…]]></string>
+    <string name="shevery_update_up_to_date"><![CDATA[OmniShizuku je posodobljen (%s)]]></string>
+    <string name="shevery_update_available_title"><![CDATA[Na voljo je nova posodobitev za OmniShizuku!]]></string>
     <string name="shevery_update_available_msg"><![CDATA[Na voljo je različica %1$s (trenutna: %2$s)]]></string>
     <string name="shevery_update_download_apk"><![CDATA[Prenesi APK]]></string>
     <string name="shevery_update_view_release"><![CDATA[Oglejte si na GitHubu]]></string>
@@ -366,7 +366,7 @@ je bil kopiran v odložišče.]]></string>
     <string name="shevery_update_channel_summary"><![CDATA[Izberite kanal za posodobitve]]></string>
     <string name="app_update_channel_stable"><![CDATA[Stabilno]]></string>
     <string name="app_update_channel_beta"><![CDATA[Predizdaja in beta različica]]></string>
-    <string name="shevery_update_group_title"><![CDATA[Posodobitve aplikacije Shevery]]></string>
+    <string name="shevery_update_group_title"><![CDATA[Posodobitve aplikacije OmniShizuku]]></string>
     <string name="shevery_update_modules_group_title"><![CDATA[Posodobitve modulov in katalog]]></string>
     <string name="shevery_update_check_failed"><![CDATA[Preverjanje posodobitev ni uspelo: %s]]></string>
     <string name="modules_catalog"><![CDATA[Katalog]]></string>
@@ -413,7 +413,7 @@ je bil kopiran v odložišče.]]></string>
     <string name="comput_recommand_title"><![CDATA[ReCommand za računalnike]]></string>
     <string name="comput_recommand_summary"><![CDATA[Pred izvedbo ukazov v konzoli Comput prikaži potrditveno okno]]></string>
     <string name="comput_recommand_confirmation"><![CDATA[Ali ste prepričani, da želite izvesti ta ADB-ukaz v programu Comput?]]></string>
-    <string name="comput_ai_api_key_empty"><![CDATA[Ključ API za Google AI Studio je prazen! Prosimo, ga nastavite v nastavitvah Shevery (nastavitve konzole Comput).]]></string>
+    <string name="comput_ai_api_key_empty"><![CDATA[Ključ API za Google AI Studio je prazen! Prosimo, ga nastavite v nastavitvah OmniShizuku (nastavitve konzole Comput).]]></string>
     <string name="comput_ai_api_key_title"><![CDATA[Ključ API za Google AI Studio]]></string>
     <string name="comput_ai_api_key_not_configured"><![CDATA[Ni nastavljeno (Gemini AI ne bo deloval)]]></string>
     <string name="comput_gemini_model_title"><![CDATA[Model Gemini AI]]></string>
@@ -446,9 +446,9 @@ Izvajanje...]]></string>
     <string name="comput_exit_code"><![CDATA[[E] Ukaz se je zaključil s kodo %1$d.]]></string>
     <string name="comput_running_macro"><![CDATA[Izvajanje makra: %1$s]]></string>
     <string name="comput_executing_cmd"><![CDATA[> Izvajanje ukaza: %1$s]]></string>
-    <string name="comput_error_not_running"><![CDATA[Napaka: Storitev Privileged Shevery ne deluje. Najprej zagnajte storitev.]]></string>
+    <string name="comput_error_not_running"><![CDATA[Napaka: Storitev Privileged OmniShizuku ne deluje. Najprej zagnajte storitev.]]></string>
     <string name="comput_error_no_binder"><![CDATA[Napaka: Sheveryjevega zvezka ni mogoče pridobiti.]]></string>
-    <string name="comput_console_initialized"><![CDATA[Konzola je inicializirana. Privilegirana storitev Shevery je povezana.
+    <string name="comput_console_initialized"><![CDATA[Konzola je inicializirana. Privilegirana storitev OmniShizuku je povezana.
 Pripravljena za ukaze.]]></string>
     <string name="comput_ai_explanation"><![CDATA[Pojasnilo umetne inteligence]]></string>
     <string name="comput_commandium"><![CDATA[Commandium]]></string>
@@ -462,7 +462,7 @@ Pripravljena za ukaze.]]></string>
     <string name="comput_use_command"><![CDATA[Uporabi ukaz]]></string>
     <string name="comput_copied_to_clipboard"><![CDATA[Kopirano v odložišče]]></string>
     <string name="comput_copy_command"><![CDATA[Ukaz »Kopiraj«]]></string>
-    <string name="comput_hero_title"><![CDATA[Shevery konzola]]></string>
+    <string name="comput_hero_title"><![CDATA[OmniShizuku konzola]]></string>
     <string name="comput_hero_subtitle"><![CDATA[Zmogljiv terminal za ukazno vrstico na vaši napravi, ki ga poganja Shizuku.]]></string>
     <string name="comput_status_ready"><![CDATA[Pripravljeno]]></string>
     <string name="comput_status_running"><![CDATA[Tek]]></string>
@@ -520,13 +520,13 @@ Pripravljena za ukaze.]]></string>
     <string name="diagnostics_limited"><![CDATA[omejeno]]></string>
     <string name="diagnostics_unknown"><![CDATA[neznano]]></string>
     <string name="error_protect_title"><![CDATA[ErrorProtect]]></string>
-    <string name="error_protect_summary"><![CDATA[Reaktivno spremlja stanje storitve. Samodejno znova zažene Shevery, če so zaznane težave ali sesutja.]]></string>
+    <string name="error_protect_summary"><![CDATA[Reaktivno spremlja stanje storitve. Samodejno znova zažene OmniShizuku, če so zaznane težave ali sesutja.]]></string>
     <string name="settings_tcp_5555_title"><![CDATA[TCP-vezava 5555]]></string>
     <string name="settings_tcp_5555_summary"><![CDATA[Povežite lokalni ADB-strežnik s vratom 5555, da bo deloval tudi brez posodobitev vrat za brezžično odpravljanje napak.]]></string>
     <string name="settings_tcp_5555_button"><![CDATA[Poveži s 5555]]></string>
     <string name="settings_tcp_5555_bind_success"><![CDATA[ADB je bil uspešno povezan s TCP-vratom 5555]]></string>
     <string name="settings_tcp_5555_bind_failed"><![CDATA[Povezava ADB s portom 5555 ni uspela: %1$s]]></string>
-    <string name="settings_tcp_5555_bind_failed_generic"><![CDATA[Potreben je Root, Dhizuku ali aktivni Shevery.]]></string>
+    <string name="settings_tcp_5555_bind_failed_generic"><![CDATA[Potreben je Root, Dhizuku ali aktivni OmniShizuku.]]></string>
     <string name="accessibility_manager_title"><![CDATA[Upravitelj dostopnosti]]></string>
     <string name="accessibility_manager_lab_group"><![CDATA[Dostopnost]]></string>
     <string name="accessibility_manager_lab_title"><![CDATA[Upravitelj dostopnosti]]></string>
@@ -536,11 +536,11 @@ Pripravljena za ukaze.]]></string>
     <string name="accessibility_manager_keep_alive_summary"><![CDATA[Ponovno omogoči pritrjene storitve za dostopnost, kadar jih sistem ali uporabnik onemogoči]]></string>
     <string name="accessibility_manager_auto_boot_title"><![CDATA[Zaženi ob zagonu sistema]]></string>
     <string name="accessibility_manager_auto_boot_summary"><![CDATA[Samodejni zagon demonja za ohranjanje povezave po ponovnem zagonu naprave]]></string>
-    <string name="accessibility_manager_shizuku_required"><![CDATA[Shevery se ne izvaja. Zaženite ga, da vklopite ali izklopite storitve za dostopnost.]]></string>
+    <string name="accessibility_manager_shizuku_required"><![CDATA[OmniShizuku se ne izvaja. Zaženite ga, da vklopite ali izklopite storitve za dostopnost.]]></string>
     <string name="accessibility_manager_services_group"><![CDATA[Storitve za dostopnost (%1$d)]]></string>
     <string name="accessibility_manager_services_empty"><![CDATA[Ni bilo najdenih nameščenih storitev za dostopnost.]]></string>
     <string name="accessibility_manager_service_no_description"><![CDATA[Storitev ni zagotovila opisa.]]></string>
-    <string name="accessibility_manager_write_failed"><![CDATA[Posodobitev storitev za dostopnost ni uspela. Preverite, ali program Shevery teče in ali ima ustrezna dovoljenja.]]></string>
+    <string name="accessibility_manager_write_failed"><![CDATA[Posodobitev storitev za dostopnost ni uspela. Preverite, ali program OmniShizuku teče in ali ima ustrezna dovoljenja.]]></string>
     <string name="accessibility_manager_pin"><![CDATA[Storitev »Pin« za ohranjanje aktivnosti]]></string>
     <string name="accessibility_manager_unpin"><![CDATA[Odpravi pripetost storitve]]></string>
     <string name="accessibility_daemon_channel_name"><![CDATA[Ohranjanje povezave za dostopnost]]></string>
@@ -551,12 +551,12 @@ Pripravljena za ukaze.]]></string>
     <string name="settings_compat_stub_installed"><![CDATA[Stub stare različice je bil nameščen prek %1$s]]></string>
     <string name="settings_compat_stub_uninstalled"><![CDATA[Odstranjen zastareli stub]]></string>
     <string name="settings_compat_stub_failed"><![CDATA[Pri poskusu %1$s starega stub-a prek %2$s je prišlo do napake: %3$s]]></string>
-    <string name="settings_compat_stub_none"><![CDATA[Ni na voljo noben kanal (najprej zaženi Shevery)]]></string>
+    <string name="settings_compat_stub_none"><![CDATA[Ni na voljo noben kanal (najprej zaženi OmniShizuku)]]></string>
     <string name="adb_pairing_tutorial_content_miui">Uporabniki MIUI bodo morda morali preklopiti slog obvestil na »Android« iz »Obvestilo« – »Zasenčenje obvestil« v sistemskih nastavitvah.</string>
     <string name="comput_no_macros">Ni še shranjenih makrov. Kliknite \'Snemaj makro\', da začnete snemati ukaze konzole.</string>
 
     <string name="tcp_prompt_dialog_title"><![CDATA[Omogočiti trajni način TCP?]]></string>
-    <string name="tcp_prompt_dialog_message"><![CDATA[Shevery se izvaja, vendar je trajni način TCP trenutno onemogočen.\n\nČe omogočite način TCP, lahko Shevery še naprej deluje in se samodejno znova poveže v ozadju – tudi brez povezave Wi-Fi – dokler se vaša naprava znova ne zažene.]]></string>
+    <string name="tcp_prompt_dialog_message"><![CDATA[OmniShizuku se izvaja, vendar je trajni način TCP trenutno onemogočen.\n\nČe omogočite način TCP, lahko OmniShizuku še naprej deluje in se samodejno znova poveže v ozadju – tudi brez povezave Wi-Fi – dokler se vaša naprava znova ne zažene.]]></string>
     <string name="tcp_prompt_dialog_enable"><![CDATA[Omogoči]]></string>
     <string name="tcp_prompt_dialog_later"><![CDATA[Ne zdaj]]></string>
     <string name="tcp_prompt_dialog_do_not_remind"><![CDATA[Ne spominjaj me več]]></string>
@@ -565,7 +565,7 @@ Pripravljena za ukaze.]]></string>
     <string name="automation_settings_title"><![CDATA[Automation]]></string>
     <string name="automation_section_summary"><![CDATA[Tasker, MacroDroid, and broadcast intents]]></string>
     <string name="automation_tasker_macrodroid_title"><![CDATA[Tasker & MacroDroid]]></string>
-    <string name="automation_dialog_description"><![CDATA[Control Shevery with Tasker or MacroDroid via the built-in plugin or by sending explicit broadcast intents. Tap an item to copy.]]></string>
+    <string name="automation_dialog_description"><![CDATA[Control OmniShizuku with Tasker or MacroDroid via the built-in plugin or by sending explicit broadcast intents. Tap an item to copy.]]></string>
     <string name="automation_dialog_actions_header"><![CDATA[Broadcast Actions]]></string>
     <string name="automation_dialog_target_header"><![CDATA[Target Package]]></string>
     <string name="automation_copied_to_clipboard"><![CDATA[Copied to clipboard]]></string>

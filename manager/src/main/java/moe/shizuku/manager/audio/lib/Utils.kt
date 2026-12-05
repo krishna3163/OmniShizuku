@@ -82,10 +82,12 @@ class Utils {
         }
 
         fun Context.getNotiPerms(){
-            try{
+            runCatching {
                 ShizukuRunner.command("pm grant $packageName android.permission.POST_NOTIFICATIONS",
                     object : ShizukuRunner.CommandResultListener { })
-            }catch (_:Exception){}
+            }.onFailure { e ->
+                android.util.Log.w("AudioUtils", "Failed granting POST_NOTIFICATIONS", e)
+            }
         }
 
         fun loadApps(specifyUser:Int=-1,callback: (List<String>) -> Unit,errorCallback:(String)->Unit={}) {

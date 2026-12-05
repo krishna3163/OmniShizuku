@@ -61,9 +61,9 @@ class SoundMasterActivity : AppCompatActivity() {
             }
         } catch (e: Exception) {
             log(e.stackTraceToString(), true)
-            try{
+            runCatching {
                 File(applicationContext.filesDir, FILENAME_SOUNDMASTER_PACKAGE_SLIDERS).delete()
-            }catch (_: Exception){}
+            }
             mutableListOf()
         }
         set(value) {
@@ -99,9 +99,9 @@ class SoundMasterActivity : AppCompatActivity() {
             }
         } catch (e: Exception) {
             log(e.stackTraceToString(), true)
-            try{
+            runCatching {
                 File(applicationContext.filesDir, FILENAME_SOUNDMASTER_BALANCE_SLIDERS).delete()
-            }catch (_: Exception){}
+            }
             mutableMapOf()
         }
         set(value) {
@@ -141,9 +141,9 @@ class SoundMasterActivity : AppCompatActivity() {
             }
         } catch (e: Exception) {
             log(e.stackTraceToString(), true)
-            try {
+            runCatching {
                 File(applicationContext.filesDir, FILENAME_SOUNDMASTER_BAND_SLIDERS).delete()
-            }catch (_: Exception){}
+            }
             mutableMapOf()
         }
         set(value) {

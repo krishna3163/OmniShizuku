@@ -628,7 +628,7 @@ fun ModulesScreen(
                         val moduleInfo = "Module: ${live.moduleName} (${live.moduleId})"
                         val scriptInfo = live.subtitle.ifBlank { live.kind.name }
                         aiExplanation = AiExplainUtil.explainFailure(
-                            contextStr = "Shevery Android app, module ${live.kind.name.lowercase()}",
+                            contextStr = "OmniShizuku Android app, module ${live.kind.name.lowercase()}",
                             inputDetail = "$moduleInfo, target = $scriptInfo",
                             outputLog = live.text,
                             apiKey = apiKey

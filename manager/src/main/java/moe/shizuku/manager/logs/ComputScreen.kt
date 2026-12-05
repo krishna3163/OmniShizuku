@@ -352,8 +352,8 @@ fun ComputScreen(
                 when (finalCmd) {
                     "adb_internal_help" -> {
                         return@withContext Pair("""
-                            Android Debug Bridge (Shevery Console Bridge)
-                            You are connected to the device privileged shell via Shevery.
+                            Android Debug Bridge (OmniShizuku Console Bridge)
+                            You are connected to the device privileged shell via OmniShizuku.
                             
                             For on-device shell commands, type them directly without 'adb' or 'adb shell'.
                             Examples:
@@ -367,7 +367,7 @@ fun ComputScreen(
                     "adb_internal_devices" -> {
                         return@withContext Pair("""
                             List of devices attached
-                            local_shevery_device    device
+                            local_omnishizuku_device    device
                             
                             [I] You are currently inside the shell of this device.
                         """.trimIndent(), false)
@@ -404,12 +404,16 @@ fun ComputScreen(
                 val stdoutThread = Thread {
                     try {
                         stdoutText = readStreamTail(stdoutPfd, cancelRequested, destroy)
-                    } catch (ignore: Exception) { }
+                    } catch (e: Exception) {
+                        android.util.Log.d("ComputScreen", "Failed reading stdout tail", e)
+                    }
                 }
                 val stderrThread = Thread {
                     try {
                         stderrText = readStreamTail(stderrPfd, cancelRequested, destroy)
-                    } catch (ignore: Exception) { }
+                    } catch (e: Exception) {
+                        android.util.Log.d("ComputScreen", "Failed reading stderr tail", e)
+                    }
                 }
                 stdoutThread.start()
                 stderrThread.start()
@@ -428,8 +432,8 @@ fun ComputScreen(
                     remote.exitValue()
                 } else {
                     remote.destroy()
-                    try { stdoutPfd.close() } catch (ignore: Exception) {}
-                    try { stderrPfd.close() } catch (ignore: Exception) {}
+                    runCatching { stdoutPfd.close() }
+                    runCatching { stderrPfd.close() }
                     124
                 }
                 stdoutThread.join(3000)
@@ -509,7 +513,7 @@ fun ComputScreen(
                         isExplaining = true
                         showGeminiSection = true
                         aiExplanation = AiExplainUtil.explainFailure(
-                            contextStr = "Shevery Comput Console Shell Command Execution",
+                            contextStr = "OmniShizuku Comput Console Shell Command Execution",
                             inputDetail = cmd,
                             outputLog = result,
                             apiKey = apiKey
@@ -549,7 +553,7 @@ fun ComputScreen(
                             isExplaining = true
                             showGeminiSection = true
                             aiExplanation = AiExplainUtil.explainFailure(
-                                contextStr = "Shevery Macro Command Execution ($macroName - $cmd)",
+                                contextStr = "OmniShizuku Macro Command Execution ($macroName - $cmd)",
                                 inputDetail = cmd,
                                 outputLog = result,
                                 apiKey = apiKey
@@ -578,7 +582,7 @@ fun ComputScreen(
             showGeminiSection = true
             val apiKey = ModuleSettings.getComputApiKey()
             aiExplanation = AiExplainUtil.explainFailure(
-                contextStr = "Shevery Comput Console Shell Command Execution",
+                contextStr = "OmniShizuku Comput Console Shell Command Execution",
                 inputDetail = "Command: $command",
                 outputLog = outputLog,
                 apiKey = apiKey

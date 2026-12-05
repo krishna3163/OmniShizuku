@@ -101,7 +101,9 @@ object VolumeSkipperEngine {
                 @Suppress("DEPRECATION")
                 v?.vibrate(50)
             }
-        } catch (_: Exception) {}
+        } catch (e: Exception) {
+            android.util.Log.d("MediaKeyScreen", "Haptic feedback unavailable", e)
+        }
     }
 
     suspend fun skipNext(context: Context) {

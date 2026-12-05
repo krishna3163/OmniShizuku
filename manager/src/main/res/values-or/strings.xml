@@ -43,7 +43,7 @@ This may be because KeyStore mechanism of this device is broken.]]></string>
     <string name="adb_pair_required"><![CDATA[ଦୟାକରି ପ୍ରଥମେ ପେୟାରିଂ ଷ୍ଟେପ୍ ମାଧ୍ୟମରେ ଯାଆନ୍ତୁ।]]></string>
     <string name="development_settings"><![CDATA[ଡେଭଲପର୍ ବିକଳ୍ପ]]></string>
     <string name="notification_settings"><![CDATA[ବିଜ୍ଞପ୍ତି ବିକଳ୍ପ]]></string>
-    <string name="adb_pairing_tutorial_title"><![CDATA[ଆପଣଙ୍କ ଡିଭାଇସ୍ ସହ Shevery ପେୟାର୍ କରନ୍ତୁ]]></string>
+    <string name="adb_pairing_tutorial_title"><![CDATA[ଆପଣଙ୍କ ଡିଭାଇସ୍ ସହ OmniShizuku ପେୟାର୍ କରନ୍ତୁ]]></string>
     <string name="adb_pairing_tutorial_content_notification"><![CDATA[Sheverରୁ ଏକ ବିଜ୍ଞପ୍ତି ଆପଣଙ୍କୁ ପେୟାରିଂ ସମ୍ପୂର୍ଣ୍ଣ କରିବାକୁ ସହାୟତା କରିବ।]]></string>
     <string name="adb_pairing_tutorial_content_enter_pairing_code"><![CDATA[ପେୟାରିଂ ସମ୍ପୂର୍ଣ୍ଣ କରିବାକୁ ବିଜ୍ଞପ୍ତିରେ କୋଡ୍ ପ୍ରବେଶ କରନ୍ତୁ।]]></string>
     <string name="adb_pairing_tutorial_content_notification_blocked"><![CDATA[ପେୟାରିଂ ପ୍ରକ୍ରିୟା ଆପଣଙ୍କୁ ଶେଭେରୀର ଏକ ବିଜ୍ଞପ୍ତି ସହିତ ଯୋଗାଯୋଗ କରିବା ଆବଶ୍ୟକ କରେ । ଦୟାକରି ଶେଭେରୀକୁ ବିଜ୍ଞପ୍ତି ପୋଷ୍ଟ କରିବାକୁ ଅନୁମତି ଦିଅନ୍ତୁ ।]]></string>
@@ -72,16 +72,16 @@ This may be because KeyStore mechanism of this device is broken.]]></string>
     <string name="app_management_dialog_adb_is_limited_title"><![CDATA[adbର ଅନୁମତି ସୀମିତ ଅଟେ]]></string>
     <string name="app_management_item_summary_requires_root"><![CDATA[* ଚେର ସହିତ ସିଭ୍ ରନ୍ ଆବଶ୍ୟକ କରେ]]></string>
     <string name="app_management_loading"><![CDATA[ଆପସ୍ ଲୋଡ୍ ହେଉଛି...]]></string>
-    <string name="home_terminal_title"><![CDATA[ଟର୍ମିନାଲ୍ ଆପସରେ Shevery ବ୍ୟବହାର କରନ୍ତୁ]]></string>
-    <string name="home_terminal_description"><![CDATA[ଆପଣ ପସନ୍ଦ କରୁଥିବା ଟର୍ମିନାଲ୍ ଆପସରେ Shevery ମାଧ୍ୟମରେ କମାଣ୍ଡଗୁଡିକ ଚାଳନ କରନ୍ତୁ]]></string>
+    <string name="home_terminal_title"><![CDATA[ଟର୍ମିନାଲ୍ ଆପସରେ OmniShizuku ବ୍ୟବହାର କରନ୍ତୁ]]></string>
+    <string name="home_terminal_description"><![CDATA[ଆପଣ ପସନ୍ଦ କରୁଥିବା ଟର୍ମିନାଲ୍ ଆପସରେ OmniShizuku ମାଧ୍ୟମରେ କମାଣ୍ଡଗୁଡିକ ଚାଳନ କରନ୍ତୁ]]></string>
     <string name="terminal_tutorial_1"><![CDATA[ପ୍ରଥମେ, ଆପଣ ଚାହୁଁଥିବା ଯେକୌଣସି ସ୍ଥାନକୁ ଫାଇଲଗୁଡିକ ରପ୍ତାନି କରନ୍ତୁ। ଆପଣ ଦୁଇଟି ଫାଇଲ୍, %1$s ଏବଂ %2$s ପାଇବେ।]]></string>
     <string name="terminal_tutorial_1_description"><![CDATA[If there are files with the same name in the selected folder, they will be deleted.
 
-The export function uses SAF (Storage Access Framework). It\'s reported that MIUI breaks the functions of SAF. If you are using MIUI, you may have to extract the file from Shevery\'s apk or download from GitHub.]]></string>
+The export function uses SAF (Storage Access Framework). It\'s reported that MIUI breaks the functions of SAF. If you are using MIUI, you may have to extract the file from OmniShizuku\'s apk or download from GitHub.]]></string>
     <string name="terminal_export_files"><![CDATA[ଫାଇଲଗୁଡିକ ରପ୍ତାନୀ କରନ୍ତୁ]]></string>
     <string name="terminal_tutorial_2"><![CDATA[ତାପରେ, %1$s ଖୋଲିବାକୁ ଏବଂ ସମ୍ପାଦନ କରିବାକୁ ଯେକୌଣସି ଟେକ୍ସଟ୍ ସମ୍ପାଦକ ବ୍ୟବହାର କରନ୍ତୁ।]]></string>
-    <string name="terminal_tutorial_2_description"><![CDATA[ଉଦାହରଣ ସ୍ଵରୁପ, ଯଦି ଆପଣ %1$sରେ Shevery ବ୍ୟବହାର କରିବାକୁ ଚାହାଁନ୍ତି, ଆପଣ %2$sକୁ %3$s ସହ ବିସ୍ଥାପନ କରିବା ଉଚିତ (%4$s ହେଉଛି %1$sର ପ୍ୟାକେଜ୍ ନାମ)।]]></string>
-    <string name="terminal_tutorial_3"><![CDATA[ଶେଷରେ, ଫାଇଲଗୁଡିକ ଏପରି ଏକ ସ୍ଥାନକୁ ଘୁଞ୍ଚାନ୍ତୁ ଯେଉଁଠାରେ ଆପଣଙ୍କ ଟର୍ମିନାଲ୍ ଆପ୍ଲିକେସନ୍ ଆକସେସ୍ କରିପାରିବ, ଆପଣ Shevery ମାଧ୍ୟମରେ କମାଣ୍ଡ ଚାଳନ କରିବାକୁ %1$s ବ୍ୟବହାର କରିବାକୁ ସମର୍ଥ ହେବେ।]]></string>
+    <string name="terminal_tutorial_2_description"><![CDATA[ଉଦାହରଣ ସ୍ଵରୁପ, ଯଦି ଆପଣ %1$sରେ OmniShizuku ବ୍ୟବହାର କରିବାକୁ ଚାହାଁନ୍ତି, ଆପଣ %2$sକୁ %3$s ସହ ବିସ୍ଥାପନ କରିବା ଉଚିତ (%4$s ହେଉଛି %1$sର ପ୍ୟାକେଜ୍ ନାମ)।]]></string>
+    <string name="terminal_tutorial_3"><![CDATA[ଶେଷରେ, ଫାଇଲଗୁଡିକ ଏପରି ଏକ ସ୍ଥାନକୁ ଘୁଞ୍ଚାନ୍ତୁ ଯେଉଁଠାରେ ଆପଣଙ୍କ ଟର୍ମିନାଲ୍ ଆପ୍ଲିକେସନ୍ ଆକସେସ୍ କରିପାରିବ, ଆପଣ OmniShizuku ମାଧ୍ୟମରେ କମାଣ୍ଡ ଚାଳନ କରିବାକୁ %1$s ବ୍ୟବହାର କରିବାକୁ ସମର୍ଥ ହେବେ।]]></string>
     <string name="terminal_tutorial_3_description"><![CDATA[କିଛି ଟିପ୍ପଣୀ: %1$sକୁ ସମ୍ପାଦନ ଅନୁମତି ପ୍ରଦାନ କରନ୍ତୁ ଏବଂ ଏହାକୁ %2$sକୁ ଯୋଡନ୍ତୁ, ଆପଣ ସିଧାସଳଖ %1$s ବ୍ୟବହାର କରିବାକୁ ସମର୍ଥ ହେବେ।]]></string>
     <string name="settings_title"><![CDATA[ସେଟିଂସ୍]]></string>
     <string name="settings_language"><![CDATA[ଭାଷା]]></string>
@@ -96,11 +96,11 @@ The export function uses SAF (Storage Access Framework). It\'s reported that MIU
     <string name="settings_start_on_boot_summary"><![CDATA[ରୁଟ୍ ପ୍ରିଭିଲେଜ୍ ବ୍ୟବହାର କରି ବୁଟ୍ ରେ ସ୍ୱତଃସ୍ପୃତ ଭାବେ ଆରମ୍ଭ କରନ୍ତୁ।]]></string>
     <string name="settings_start_on_boot_adb"><![CDATA[ୱେୟାରଲେସ୍ ଡିବଗିଂ ମାଧ୍ୟମରେ ବୁଟରେ ଆରମ୍ଭ କରନ୍ତୁ]]></string>
     <string name="settings_start_on_boot_adb_summary"><![CDATA[ବୁଟ୍ ରେ, ସଂକ୍ଷିପ୍ତ ଭାବରେ ୱେୟାରଲେସ୍ ଡିବଗିଂ ସକ୍ଷମ କରନ୍ତୁ ଏବଂ ADB (TCP ପୋର୍ଟ 5555) ଉପରେ Sheach ଆରମ୍ଭ କରନ୍ତୁ। କୌଣସି ରୁଟ୍ ଆବଶ୍ୟକ ନାହିଁ, Wi-Fi କେବଳ ଏକ ମୁହୂର୍ତ୍ତ ପାଇଁ ଆବଶ୍ୟକ।]]></string>
-    <string name="settings_start_on_boot_adb_summary_no_tcp"><![CDATA[ବୁଟ୍ ରେ, ସଂକ୍ଷିପ୍ତ ଭାବରେ ୱେୟାରଲେସ୍ ଡିବଗିଂ ସକ୍ଷମ କରନ୍ତୁ ଏବଂ ADB ଉପରେ Shevery ଆରମ୍ଭ କରନ୍ତୁ। କୌଣସି ରୁଟ୍ ଆବଶ୍ୟକ ନାହିଁ, Wi-Fi କେବଳ ଏକ ମୁହୂର୍ତ୍ତ ପାଇଁ ଆବଶ୍ୟକ।]]></string>
+    <string name="settings_start_on_boot_adb_summary_no_tcp"><![CDATA[ବୁଟ୍ ରେ, ସଂକ୍ଷିପ୍ତ ଭାବରେ ୱେୟାରଲେସ୍ ଡିବଗିଂ ସକ୍ଷମ କରନ୍ତୁ ଏବଂ ADB ଉପରେ OmniShizuku ଆରମ୍ଭ କରନ୍ତୁ। କୌଣସି ରୁଟ୍ ଆବଶ୍ୟକ ନାହିଁ, Wi-Fi କେବଳ ଏକ ମୁହୂର୍ତ୍ତ ପାଇଁ ଆବଶ୍ୟକ।]]></string>
     <string name="settings_start_on_boot_adb_granted"><![CDATA[WRITE_SECURE_SETTINGS ମଞ୍ଜୁର ହୋଇଛି ।]]></string>
     <string name="settings_start_on_boot_adb_warning_no_tcp"><![CDATA[TCP ବାଇଣ୍ଡିଂ (ପୋର୍ଟ୍ 5555) ଅଫ୍ ଅଛି: ୱେୟାରଲେସ୍ ଡିବଗିଂ ସକ୍ଷମ ରହିବ।]]></string>
     <string name="settings_start_on_boot_adb_missing_permission_title"><![CDATA[ଅନୁପସ୍ଥିତି ଅନୁମତି[ସମ୍ପାଦନା]]]></string>
-    <string name="settings_start_on_boot_adb_not_running"><![CDATA[Shevery ଚାଲୁ ନାହିଁ। ପ୍ରଥମେ ସେବା ଆରମ୍ଭ କରନ୍ତୁ, ତା\'ପରେ ଫେରି ଆସନ୍ତୁ ଏବଂ ଏହି ସେଟିଂ ସକ୍ଷମ କରନ୍ତୁ।]]></string>
+    <string name="settings_start_on_boot_adb_not_running"><![CDATA[OmniShizuku ଚାଲୁ ନାହିଁ। ପ୍ରଥମେ ସେବା ଆରମ୍ଭ କରନ୍ତୁ, ତା\'ପରେ ଫେରି ଆସନ୍ତୁ ଏବଂ ଏହି ସେଟିଂ ସକ୍ଷମ କରନ୍ତୁ।]]></string>
     <string name="settings_start_on_boot_adb_grant_failed"><![CDATA[ସ୍ୱୟଂଚାଳିତ ଅନୁମତି ଅନୁଦାନ ବିଫଳ ହୋଇଛି । ଏହାକୁ ମାନୁଆଲ ଭାବରେ ପ୍ରଦାନ କରିବାକୁ ଏକ କମ୍ପ୍ୟୁଟରରୁ ଏହି କମାଣ୍ଡ ଚଲାନ୍ତୁ:]]></string>
     <string name="settings_start_on_boot_adb_missing_permission_copy"><![CDATA[କମାଣ୍ଡ କପି କରନ୍ତୁ]]></string>
     <string name="settings_start_on_boot_adb_missing_permission_instruction"><![CDATA[How to use:
@@ -109,7 +109,7 @@ The export function uses SAF (Storage Access Framework). It\'s reported that MIU
     <string name="settings_use_system_color"><![CDATA[ସିଷ୍ଟମ୍ ଥିମ୍ ରଙ୍ଗ ବ୍ୟବହାର କରନ୍ତୁ]]></string>
     <string name="modules_title"><![CDATA[ADB ମଡ୍ୟୁଲ୍]]></string>
     <string name="modules_settings_title"><![CDATA[ମଡ୍ୟୁଲ୍ ଗୁଡିକ]]></string>
-    <string name="modules_settings_summary"><![CDATA[ZIP ମଡ୍ୟୁଲ୍ ସଂସ୍ଥାପନ କରନ୍ତୁ ଏବଂ ସକ୍ରିୟ Shevery ADB/root ସର୍ଭର୍ ମାଧ୍ୟମରେ ସେମାନଙ୍କ କ୍ରିୟାଗୁଡିକ ଚଲାନ୍ତୁ]]></string>
+    <string name="modules_settings_summary"><![CDATA[ZIP ମଡ୍ୟୁଲ୍ ସଂସ୍ଥାପନ କରନ୍ତୁ ଏବଂ ସକ୍ରିୟ OmniShizuku ADB/root ସର୍ଭର୍ ମାଧ୍ୟମରେ ସେମାନଙ୍କ କ୍ରିୟାଗୁଡିକ ଚଲାନ୍ତୁ]]></string>
     <string name="modules_header_summary"><![CDATA[%1$d ସଂସ୍ଥାପିତ ହୋଇଛି, %2$d ସକ୍ଷମ ହୋଇଛି]]></string>
     <string name="modules_version_label"><![CDATA[ସଂସ୍କରଣ: %s]]></string>
     <string name="modules_author_label"><![CDATA[ଲେଖକ: %s]]></string>
@@ -155,7 +155,7 @@ The export function uses SAF (Storage Access Framework). It\'s reported that MIU
     <string name="modules_webui"><![CDATA[ମଡ୍ୟୁଲ୍ WebUI]]></string>
     <string name="modules_delete"><![CDATA[ବିଲୋପ କରନ୍ତୁ]]></string>
     <string name="modules_delete_title"><![CDATA[ମଡ୍ୟୁଲ୍ ବିଲୋପ କରିବେ?]]></string>
-    <string name="modules_delete_message"><![CDATA[Shevery ମଡ୍ୟୁଲ୍ ଷ୍ଟୋରେଜରୁ %s ଅପସାରଣ ହେବ।]]></string>
+    <string name="modules_delete_message"><![CDATA[OmniShizuku ମଡ୍ୟୁଲ୍ ଷ୍ଟୋରେଜରୁ %s ଅପସାରଣ ହେବ।]]></string>
     <string name="modules_action_result"><![CDATA[କ୍ରିୟା ସମାପ୍ତ ହୋଇଛି: %d ପ୍ରସ୍ଥାନ କରନ୍ତୁ]]></string>
     <string name="modules_action_failed"><![CDATA[କ୍ରିୟା ବିଫଳ ହୋଇଛି]]></string>
     <string name="modules_service_result"><![CDATA[ସେବା ସମାପ୍ତ ହୋଇଛି: %d ପ୍ରସ୍ଥାନ କରନ୍ତୁ]]></string>
@@ -202,7 +202,7 @@ The export function uses SAF (Storage Access Framework). It\'s reported that MIU
     <string name="service_stop_failed"><![CDATA[ଶେଭେରୀ ସ୍ଥଗିତ କରିବାକୁ ବିଫଳ ହୋଇଛି: %1$s]]></string>
     <string name="notification_channel_service_status"><![CDATA[ସେବା ଆରମ୍ଭ ସ୍ଥିତି]]></string>
     <string name="notification_service_starting"><![CDATA[ପ୍ରତ୍ୟେକ ସେବା ଆରମ୍ଭ ହେଉଛି...]]></string>
-    <string name="notification_service_start_failed"><![CDATA[ଆରମ୍ଭ Shevery ସେବା ବିଫଳ ହୋଇଛି।]]></string>
+    <string name="notification_service_start_failed"><![CDATA[ଆରମ୍ଭ OmniShizuku ସେବା ବିଫଳ ହୋଇଛି।]]></string>
     <string name="notification_service_start_no_root"><![CDATA[ରୁଟ୍ ଅନୁମତି ଅନୁରୋଧ କରିବାକୁ ବିଫଳ ହୋଇଛି।]]></string>
     <string name="notification_working"><![CDATA[କାମ କରୁଛି ...]]></string>
     <string name="notification_channel_adb_pairing"><![CDATA[ୱେୟାରଲେସ୍ ଡିବଗିଂ ପେୟାରିଂ]]></string>
@@ -212,7 +212,7 @@ The export function uses SAF (Storage Access Framework). It\'s reported that MIU
     <string name="notification_adb_pairing_stop_searching"><![CDATA[ସନ୍ଧାନ ବନ୍ଦ କରନ୍ତୁ]]></string>
     <string name="notification_adb_pairing_working_title"><![CDATA[ପେୟାରିଂ ପ୍ରଗତିରେ ଅଛି]]></string>
     <string name="notification_adb_pairing_succeed_title"><![CDATA[ପେୟାରିଂ ସଫଳ ହୋଇଛି]]></string>
-    <string name="notification_adb_pairing_succeed_text"><![CDATA[ଆପଣ ବର୍ତ୍ତମାନ Shevery ସେବା ଆରମ୍ଭ କରିପାରିବେ।]]></string>
+    <string name="notification_adb_pairing_succeed_text"><![CDATA[ଆପଣ ବର୍ତ୍ତମାନ OmniShizuku ସେବା ଆରମ୍ଭ କରିପାରିବେ।]]></string>
     <string name="notification_adb_pairing_failed_title"><![CDATA[ପେୟାରିଂ ବିଫଳ ହୋଇଛି]]></string>
     <string name="notification_adb_pairing_retry"><![CDATA[ପୁନଃଚେଷ୍ଟା କରନ୍ତୁ]]></string>
     <string name="permission_label"><![CDATA[ଆକ୍ସେସ୍ ଶେଭର୍]]></string>
@@ -234,16 +234,16 @@ has been copied to clipboard.]]></string>
     <string name="unsafe_warning_title"><![CDATA[ଚେତାବନୀ]]></string>
     <string name="unsafe_warning_message"><![CDATA[ଏହି ବିଶେଷତା ସକ୍ଷମ କରିବା ଅସୁରକ୍ଷିତ ଅଟେ। କଣ ଆପଣ ସୁନିଶ୍ଚିତ ଅଛନ୍ତି?]]></string>
     <string name="dhizuku_mode_title"><![CDATA[ଧିଜୁକୁ ମୋଡ୍]]></string>
-    <string name="dhizuku_mode_summary"><![CDATA[Shevery କୁ Dhizuku କୁ ବାଇଣ୍ଡିଂ ମାଧ୍ୟମରେ ଅପରେଟ୍ କରିବାକୁ ଅନୁମତି ଦିଅନ୍ତୁ]]></string>
+    <string name="dhizuku_mode_summary"><![CDATA[OmniShizuku କୁ Dhizuku କୁ ବାଇଣ୍ଡିଂ ମାଧ୍ୟମରେ ଅପରେଟ୍ କରିବାକୁ ଅନୁମତି ଦିଅନ୍ତୁ]]></string>
     <string name="dhizuku_warning_title"><![CDATA[ଚେତାବନୀ: ଧିଜୁକୁ ମୋଡ୍]]></string>
     <string name="dhizuku_warning_message"><![CDATA[Dhizuku ଡିଭାଇସ୍ ମାଲିକ / ବ୍ୟବସ୍ଥାପକ ସୁବିଧା ପାଇଁ ଡିଜାଇନ୍ କରାଯାଇଛି । କିଛି ସେଲ୍ ଏବଂ ADB-ନିର୍ଦ୍ଧିଷ୍ଟ କମାଣ୍ଡ ସଠିକ୍ ଭାବରେ କାର୍ଯ୍ୟ କରିନପାରେ କିମ୍ବା ଧିଜୁକୁ ମାଧ୍ୟମରେ Shevere ଚଳାଇବା ସମୟରେ ସମ୍ପୂର୍ଣ୍ଣ ଭାବରେ ଅସମର୍ଥିତ ହୋଇପାରେ । ଆପଣ ଆଗକୁ ବଢିବାକୁ ଚାହୁଁଥିବା ନିଶ୍ଚିତ କି?]]></string>
     <string name="settings_tcp_mode"><![CDATA[TCP ମୋଡ୍]]></string>
     <string name="settings_tcp_mode_summary"><![CDATA[TCP ପୋର୍ଟ 5555 ରେ ADB ଷ୍ଟାର୍ଟଅପ୍ ପୁନଃଆରମ୍ଭ କରନ୍ତୁ ଯାହା ଦ୍ୱାରା ପରିବର୍ତ୍ତନ ହେଉଥିବା ୱେୟାରଲେସ୍ ଡିବଗିଂ ପୋର୍ଟ ଉପରେ ନିର୍ଭର ନକରି ଶେଭର୍ ପୁନଃସଂଯୋଗ କରିପାରିବେ ।]]></string>
     <string name="settings_restart_dialog_title"><![CDATA[ପୁନରାରମ୍ଭ ଆବଶ୍ୟକ]]></string>
-    <string name="settings_restart_dialog_message"><![CDATA[ଏହି TCP ମୋଡ୍ ପରିବର୍ତ୍ତନ ପ୍ରୟୋଗ କରିବାକୁ Shevery ପୁନଃଆରମ୍ଭ କରିବା ଆବଶ୍ୟକ।]]></string>
-    <string name="settings_restart_dialog_message_wifi_required"><![CDATA[ପ୍ରଥମ ପୁନରାରମ୍ଭ ପାଇଁ Wi-Fi ଆବଶ୍ୟକୀୟ କାରଣ ADB 5555 କୁ ସ୍ଵିଚ୍ କରିବା ପୂର୍ବରୁ Shevery ନିଶ୍ଚିତ ଭାବରେ ସମ୍ପ୍ରତି ୱେୟାରଲେସ୍ ଡିବଗିଂ ପୋର୍ଟକୁ ସଂଯୋଗ କରିବା ଆବଶ୍ୟକ।]]></string>
+    <string name="settings_restart_dialog_message"><![CDATA[ଏହି TCP ମୋଡ୍ ପରିବର୍ତ୍ତନ ପ୍ରୟୋଗ କରିବାକୁ OmniShizuku ପୁନଃଆରମ୍ଭ କରିବା ଆବଶ୍ୟକ।]]></string>
+    <string name="settings_restart_dialog_message_wifi_required"><![CDATA[ପ୍ରଥମ ପୁନରାରମ୍ଭ ପାଇଁ Wi-Fi ଆବଶ୍ୟକୀୟ କାରଣ ADB 5555 କୁ ସ୍ଵିଚ୍ କରିବା ପୂର୍ବରୁ OmniShizuku ନିଶ୍ଚିତ ଭାବରେ ସମ୍ପ୍ରତି ୱେୟାରଲେସ୍ ଡିବଗିଂ ପୋର୍ଟକୁ ସଂଯୋଗ କରିବା ଆବଶ୍ୟକ।]]></string>
     <string name="settings_auto_disable_usb_debugging"><![CDATA[USB ଡିବଗିଂ ସ୍ଵତଃ-ଅକ୍ଷମ କରନ୍ତୁ]]></string>
-    <string name="settings_auto_disable_usb_debugging_summary"><![CDATA[ରିବୁଟ୍ ପରେ USB ଡିବଗିଂ ଟର୍ନ୍ ଅଫ୍ କରନ୍ତୁ ଯେତେବେଳେ Shevery ବୁଟ୍ ଆରମ୍ଭ କରିବାକୁ କନଫିଗର୍ ହୋଇନାହିଁ]]></string>
+    <string name="settings_auto_disable_usb_debugging_summary"><![CDATA[ରିବୁଟ୍ ପରେ USB ଡିବଗିଂ ଟର୍ନ୍ ଅଫ୍ କରନ୍ତୁ ଯେତେବେଳେ OmniShizuku ବୁଟ୍ ଆରମ୍ଭ କରିବାକୁ କନଫିଗର୍ ହୋଇନାହିଁ]]></string>
     <string name="settings_service_group"><![CDATA[ସେବା ରକ୍ଷଣାବେକ୍ଷଣ]]></string>
     <string name="settings_application"><![CDATA[ଆପ୍ଲିକେସନ]]></string>
     <string name="settings_appearance"><![CDATA[ରୂପ]]></string>
@@ -251,7 +251,7 @@ has been copied to clipboard.]]></string>
     <string name="lab_keep_alive_title"><![CDATA[ସେବାକୁ ଜୀବନ୍ତ ରଖନ୍ତୁ]]></string>
     <string name="lab_keep_alive_summary"><![CDATA[ପର୍ଯ୍ୟାୟକ୍ରମେ ଯାଞ୍ଚ କରନ୍ତୁ ଯେ ସିଏଭର୍ ସର୍ଭିସ୍ ଚାଲୁଛି ଏବଂ ଆବଶ୍ୟକ ହେଲେ ଏହାକୁ ପୁନଃଆରମ୍ଭ କରନ୍ତୁ]]></string>
     <string name="lab_auto_restart_title"><![CDATA[କ୍ରାସ୍ ରେ ସ୍ଵତଃ-ପୁନରାରମ୍ଭ]]></string>
-    <string name="lab_auto_restart_summary"><![CDATA[ଯଦି ଏହା ଅପ୍ରତ୍ୟାଶିତ ଭାବେ କ୍ରାସ୍ ହୁଏ ତେବେ Shevery ସେବା ସ୍ୱତଃସ୍ପୃତ ଭାବେ ପୁନଃଆରମ୍ଭ କରିବାକୁ ଉଦ୍ୟମ କରେ]]></string>
+    <string name="lab_auto_restart_summary"><![CDATA[ଯଦି ଏହା ଅପ୍ରତ୍ୟାଶିତ ଭାବେ କ୍ରାସ୍ ହୁଏ ତେବେ OmniShizuku ସେବା ସ୍ୱତଃସ୍ପୃତ ଭାବେ ପୁନଃଆରମ୍ଭ କରିବାକୁ ଉଦ୍ୟମ କରେ]]></string>
     <string name="lab_notify_death_title"><![CDATA[ସେବା ସ୍ଥଗିତ ସୂଚୀତ କରନ୍ତୁ]]></string>
     <string name="lab_notify_death_summary"><![CDATA[ସିଭର୍ ସେବା ଅପ୍ରତ୍ୟାଶିତ ଭାବରେ ସ୍ଥଗିତ ହେବା ବେଳେ ଏକ ବିଜ୍ଞପ୍ତି ଦେଖାନ୍ତୁ]]></string>
     <string name="lab_debugging_title"><![CDATA[ଡିବଗିଂ]]></string>
@@ -288,7 +288,7 @@ has been copied to clipboard.]]></string>
     <string name="notification_control_title_running"><![CDATA[ଶେଭ୍ ଚାଲୁଛି]]></string>
     <string name="notification_control_title_stopped"><![CDATA[ଅଟକି ଯାଇଛି]]></string>
     <string name="notification_control_text_running"><![CDATA[ଶେଭେରୀ ଖୋଲିବାକୁ ଟ୍ୟାପ୍ କରନ୍ତୁ, କିମ୍ୱା ଏହା ସ୍ଥଗିତ କରିବାକୁ ଏହି ବିଜ୍ଞପ୍ତି ସମ୍ପ୍ରସାରଣ କରନ୍ତୁ।]]></string>
-    <string name="notification_control_text_stopped"><![CDATA[Shevery ଖୋଲିବାକୁ ଟ୍ୟାପ୍ କରନ୍ତୁ, କିମ୍ୱା ଏହା ଆରମ୍ଭ କରିବାକୁ ଏହି ବିଜ୍ଞପ୍ତି ସମ୍ପ୍ରସାରଣ କରନ୍ତୁ।]]></string>
+    <string name="notification_control_text_stopped"><![CDATA[OmniShizuku ଖୋଲିବାକୁ ଟ୍ୟାପ୍ କରନ୍ତୁ, କିମ୍ୱା ଏହା ଆରମ୍ଭ କରିବାକୁ ଏହି ବିଜ୍ଞପ୍ତି ସମ୍ପ୍ରସାରଣ କରନ୍ତୁ।]]></string>
     <string name="notification_control_action_start"><![CDATA[ଆରମ୍ଭ]]></string>
     <string name="notification_control_action_stop"><![CDATA[ବନ୍ଦ କରନ୍ତୁ]]></string>
     <string name="settings_update_group_title"><![CDATA[ଅଦ୍ୟତନ]]></string>
@@ -319,7 +319,7 @@ has been copied to clipboard.]]></string>
     <string name="shevery_update_check_title"><![CDATA[ଅଳ୍ପ ଅପଡେଟସ୍ ପାଇଁ ଯାଞ୍ଚ କରନ୍ତୁ]]></string>
     <string name="shevery_update_check_summary"><![CDATA[ସେଭରି ମ୍ୟାନେଜରର ନୂଆ ସଂସ୍କରଣ ପାଇଁ ଯାଞ୍ଚ କରନ୍ତୁ]]></string>
     <string name="shevery_update_checking"><![CDATA[ଅତ୍ୟଧିକ ଅପଡେଟସ୍ ପାଇଁ ଯାଞ୍ଚ ହେଉଛି...]]></string>
-    <string name="shevery_update_up_to_date"><![CDATA[Shevery ଅପ୍ ଟୁ ଡେଟ୍ (%s)]]></string>
+    <string name="shevery_update_up_to_date"><![CDATA[OmniShizuku ଅପ୍ ଟୁ ଡେଟ୍ (%s)]]></string>
     <string name="shevery_update_available_title"><![CDATA[ନୂତନ ଅଦ୍ୟତନ ଉପଲବ୍ଧ!]]></string>
     <string name="shevery_update_available_msg"><![CDATA[ସଂସ୍କରଣ %1$s ଉପଲବ୍ଧ ଅଛି (ବର୍ତ୍ତମାନ: %2$s)]]></string>
     <string name="shevery_update_download_apk"><![CDATA[APK ଡାଉନଲୋଡ୍ କରନ୍ତୁ]]></string>
@@ -375,7 +375,7 @@ has been copied to clipboard.]]></string>
     <string name="comput_recommand_title"><![CDATA[ଗଣନା ପାଇଁ ପୁନଃନିର୍ଦ୍ଦେଶ]]></string>
     <string name="comput_recommand_summary"><![CDATA[କମ୍ପୁଟ୍ କନସୋଲରେ କମାଣ୍ଡ ଚାଳନ କରିବା ପୂର୍ବରୁ ଏକ ନିଶ୍ଚିତକରଣ ସଂଳାପ ଦେଖାନ୍ତୁ]]></string>
     <string name="comput_recommand_confirmation"><![CDATA[ଆପଣ କମ୍ପ୍ୟୁଟରେ ଏହି ADB କମାଣ୍ଡ କାର୍ଯ୍ୟକାରୀ କରିବାକୁ ଚାହୁଁଥିବା ନିଶ୍ଚିତ କି?]]></string>
-    <string name="comput_ai_api_key_empty"><![CDATA[Google AI ଷ୍ଟୁଡିଓ API କୀ ଖାଲି ଅଛି! ଦୟାକରି ଏହାକୁ Shevery ସେଟିଂରେ କନଫିଗର୍ କରନ୍ତୁ (କମ୍ପୁଟ୍ କନସୋଲ୍ ସେଟିଂସ୍) ।]]></string>
+    <string name="comput_ai_api_key_empty"><![CDATA[Google AI ଷ୍ଟୁଡିଓ API କୀ ଖାଲି ଅଛି! ଦୟାକରି ଏହାକୁ OmniShizuku ସେଟିଂରେ କନଫିଗର୍ କରନ୍ତୁ (କମ୍ପୁଟ୍ କନସୋଲ୍ ସେଟିଂସ୍) ।]]></string>
     <string name="comput_ai_api_key_title"><![CDATA[Google AI ଷ୍ଟୁଡିଓ API କୀ]]></string>
     <string name="comput_ai_api_key_not_configured"><![CDATA[କନଫିଗର୍ ହୋଇନାହିଁ (Gemini AI କାର୍ଯ୍ୟ କରିବ ନାହିଁ)]]></string>
     <string name="comput_gemini_model_title"><![CDATA[ମିଥୁନ AI ମଡେଲ୍]]></string>
@@ -409,8 +409,8 @@ Executing...]]></string>
     <string name="comput_running_macro"><![CDATA[ମାକ୍ରୋ ଚାଲୁଛି: %1$s]]></string>
     <string name="comput_executing_cmd"><![CDATA[> କମାଣ୍ଡ ନିଷ୍ପାଦନ କରୁଛି: %1$s]]></string>
     <string name="comput_error_not_running"><![CDATA[ତ୍ରୁଟି: ବିଶେଷାଧିକାର ପ୍ରାପ୍ତ ସେବା ଚାଲୁ ନାହିଁ। ଦୟାକରି ପ୍ରଥମେ ସେବା ଆରମ୍ଭ କରନ୍ତୁ।]]></string>
-    <string name="comput_error_no_binder"><![CDATA[ତ୍ରୁଟି: ତୃଟି: Shevery ବାଇଣ୍ଡର୍ ପୁନରୁଦ୍ଧାର କରିବାକୁ ଅସମର୍ଥ।]]></string>
-    <string name="comput_console_initialized"><![CDATA[Console initialized. Privileged Shevery service connected.
+    <string name="comput_error_no_binder"><![CDATA[ତ୍ରୁଟି: ତୃଟି: OmniShizuku ବାଇଣ୍ଡର୍ ପୁନରୁଦ୍ଧାର କରିବାକୁ ଅସମର୍ଥ।]]></string>
+    <string name="comput_console_initialized"><![CDATA[Console initialized. Privileged OmniShizuku service connected.
 Ready for commands.]]></string>
     <string name="comput_ai_explanation"><![CDATA[ଏଆଇ ବ୍ୟାଖ୍ୟା]]></string>
     <string name="comput_commandium"><![CDATA[କମାଣ୍ଡିୟମ୍]]></string>
@@ -482,7 +482,7 @@ Ready for commands.]]></string>
     <string name="diagnostics_limited"><![CDATA[ସୀମିତ]]></string>
     <string name="diagnostics_unknown"><![CDATA[ଅଜ୍ଞାତ]]></string>
     <string name="error_protect_title"><![CDATA[ତ୍ରୁଟି ସୁରକ୍ଷା]]></string>
-    <string name="error_protect_summary"><![CDATA[ସେବାର ସ୍ୱାସ୍ଥ୍ୟକୁ ପ୍ରତିକ୍ରିୟାଶୀଳ ଭାବେ ନିରୀକ୍ଷଣ କରେ। କୌଣସି ସମସ୍ୟା କିମ୍ବା କ୍ରାସ୍ ଚିହ୍ନଟ ହେଲେ Shevery କୁ ସ୍ୱତଃ ପୁନଃଆରମ୍ଭ କରେ।]]></string>
+    <string name="error_protect_summary"><![CDATA[ସେବାର ସ୍ୱାସ୍ଥ୍ୟକୁ ପ୍ରତିକ୍ରିୟାଶୀଳ ଭାବେ ନିରୀକ୍ଷଣ କରେ। କୌଣସି ସମସ୍ୟା କିମ୍ବା କ୍ରାସ୍ ଚିହ୍ନଟ ହେଲେ OmniShizuku କୁ ସ୍ୱତଃ ପୁନଃଆରମ୍ଭ କରେ।]]></string>
     <string name="settings_tcp_5555_title"><![CDATA[ଟିସିପି ବାଇଣ୍ଡିଂ 5555]]></string>
     <string name="settings_tcp_5555_summary"><![CDATA[ୱେୟାରଲେସ୍ ଡିବଗିଂ ପୋର୍ଟ ଅପଡେଟସ୍ ବ୍ୟତୀତ ଏହା କାର୍ଯ୍ୟ କରିବାକୁ ସ୍ଥାନୀୟ ADB ସର୍ଭରକୁ ପୋର୍ଟ 5555 ସହିତ ବାନ୍ଧନ୍ତୁ।]]></string>
     <string name="settings_tcp_5555_button"><![CDATA[5555 କୁ ବାନ୍ଧନ୍ତୁ]]></string>
@@ -502,7 +502,7 @@ Ready for commands.]]></string>
     <string name="accessibility_manager_services_group"><![CDATA[ଆକ୍ସେସିବିଲିଟି ସେବାଗୁଡିକ (%1$d)]]></string>
     <string name="accessibility_manager_services_empty"><![CDATA[କୌଣସି ସଂସ୍ଥାପିତ ଆକ୍ସେସିବିଲିଟି ସେବା ମିଳିଲା ନାହିଁ।]]></string>
     <string name="accessibility_manager_service_no_description"><![CDATA[ସେବା ଦ୍ୱାରା କୌଣସି ବିବରଣୀ ପ୍ରଦାନ ହୋଇନାହିଁ।]]></string>
-    <string name="accessibility_manager_write_failed"><![CDATA[ଆକ୍ସେସିବିଲିଟି ସେବାଗୁଡିକ ଅପଡେଟ୍ କରିବାକୁ ବିଫଳ ହୋଇଛି। ଯାଞ୍ଚ କରନ୍ତୁ ଯେ Shevery ଚାଲୁଛି ଏବଂ ଅନୁମତି ଅଛି।]]></string>
+    <string name="accessibility_manager_write_failed"><![CDATA[ଆକ୍ସେସିବିଲିଟି ସେବାଗୁଡିକ ଅପଡେଟ୍ କରିବାକୁ ବିଫଳ ହୋଇଛି। ଯାଞ୍ଚ କରନ୍ତୁ ଯେ OmniShizuku ଚାଲୁଛି ଏବଂ ଅନୁମତି ଅଛି।]]></string>
     <string name="accessibility_manager_pin"><![CDATA[ଜୀବନ୍ତ ରଖିବାକୁ ପିନ୍ ସେବା]]></string>
     <string name="accessibility_manager_unpin"><![CDATA[ସେବା ଅନପିନ୍ କରନ୍ତୁ]]></string>
     <string name="accessibility_daemon_channel_name"><![CDATA[ଆକ୍ସେସିବିଲିଟି ଜୀବନ୍ତ ରଖେ]]></string>
@@ -516,13 +516,13 @@ Ready for commands.]]></string>
     <string name="settings_compat_stub_none"><![CDATA[କୌଣସି ଚ୍ୟାନେଲ୍ ଉପଲବ୍ଧ ନାହିଁ (ପ୍ରଥମେ ସିଭର୍ ଆରମ୍ଭ କରନ୍ତୁ)]]></string>
     <string name="home_status_service_version_update"><![CDATA[Version %2$s, %1$s<br/>Start again to update to version %3$s]]></string>
     <string name="home_adb_title"><![CDATA[ଏକ କମ୍ପ୍ୟୁଟରକୁ ସଂଯୋଗ କରି ଆରମ୍ଭ କରନ୍ତୁ]]></string>
-    <string name="home_adb_description"><![CDATA[ରୁଟ୍ ନଥିବା ଡିଭାଇସଗୁଡିକ ପାଇଁ, ଆପଣଙ୍କୁ Shevery ଆରମ୍ଭ କରିବାକୁ adb ବ୍ୟବହାର କରିବାକୁ ପଡିବ (କମ୍ପ୍ୟୁଟର ସଂଯୋଗ ଆବଶ୍ୟକ କରେ)। ପ୍ରତ୍ୟେକ ଥର ଡିଭାଇସ୍ ପୁନଃଆରମ୍ଭ ହେବା ସମୟରେ ଏହି ପ୍ରକ୍ରିୟା ପୁନରାବୃତ୍ତି ହେବା ଆବଶ୍ୟକ। ଦୟାକରି <<b>a href="%1$s">ସହାୟତା ପଢନ୍ତୁ</a></b>।]]></string>
+    <string name="home_adb_description"><![CDATA[ରୁଟ୍ ନଥିବା ଡିଭାଇସଗୁଡିକ ପାଇଁ, ଆପଣଙ୍କୁ OmniShizuku ଆରମ୍ଭ କରିବାକୁ adb ବ୍ୟବହାର କରିବାକୁ ପଡିବ (କମ୍ପ୍ୟୁଟର ସଂଯୋଗ ଆବଶ୍ୟକ କରେ)। ପ୍ରତ୍ୟେକ ଥର ଡିଭାଇସ୍ ପୁନଃଆରମ୍ଭ ହେବା ସମୟରେ ଏହି ପ୍ରକ୍ରିୟା ପୁନରାବୃତ୍ତି ହେବା ଆବଶ୍ୟକ। ଦୟାକରି <<b>a href="%1$s">ସହାୟତା ପଢନ୍ତୁ</a></b>।]]></string>
     <string name="home_wireless_adb_title"><![CDATA[ୱେୟାରଲେସ୍ ଡିବଗିଂ ମାଧ୍ୟମରେ ଆରମ୍ଭ କରନ୍ତୁ]]></string>
-    <string name="home_wireless_adb_description"><![CDATA[ଆଣ୍ଡ୍ରୋଏଡ୍ 11 କିମ୍ବା ତଦୁର୍ଦ୍ଧ୍ୱରେ, ଆପଣ ୱେୟାରଲେସ୍ ଡିବଗିଂ ସକ୍ଷମ କରିପାରିବେ ଏବଂ କମ୍ପ୍ୟୁଟର ସହିତ ସଂଯୋଗ ନକରି ସିଧାସଳଖ ଆପଣଙ୍କ ଡିଭାଇସରୁ Shevery ଆରମ୍ଭ କରିପାରିବେ । <p>ଦୟାକରି ପ୍ରଥମେ ପର୍ଯ୍ୟାୟ ଅନୁଯାୟୀ ଗାଇଡ୍ ଦେଖନ୍ତୁ ।]]></string>
+    <string name="home_wireless_adb_description"><![CDATA[ଆଣ୍ଡ୍ରୋଏଡ୍ 11 କିମ୍ବା ତଦୁର୍ଦ୍ଧ୍ୱରେ, ଆପଣ ୱେୟାରଲେସ୍ ଡିବଗିଂ ସକ୍ଷମ କରିପାରିବେ ଏବଂ କମ୍ପ୍ୟୁଟର ସହିତ ସଂଯୋଗ ନକରି ସିଧାସଳଖ ଆପଣଙ୍କ ଡିଭାଇସରୁ OmniShizuku ଆରମ୍ଭ କରିପାରିବେ । <p>ଦୟାକରି ପ୍ରଥମେ ପର୍ଯ୍ୟାୟ ଅନୁଯାୟୀ ଗାଇଡ୍ ଦେଖନ୍ତୁ ।]]></string>
     <string name="home_wireless_adb_description_pre_11"><![CDATA[ଆଣ୍ଡ୍ରୋଏଡ୍ 11 ପୂର୍ବରୁ, ୱେୟାରଲେସ୍ ଡିବଗିଂ ସକ୍ଷମ କରିବାକୁ ଏକ କମ୍ପ୍ୟୁଟରକୁ ସଂଯୋଗ କରିବା ଆବଶ୍ୟକୀୟ।]]></string>
     <string name="dialog_adb_discovery_message"><![CDATA[Please enable "Wireless debugging" in "Developer options". "Wireless debugging" is automatically disabled when network changes.
 
-Note, do not disable "Developer options" or "USB debugging", or Shevery will be stopped.]]></string>
+Note, do not disable "Developer options" or "USB debugging", or OmniShizuku will be stopped.]]></string>
     <string name="dialog_adb_discovery_message_toggle_wireless_debugging"><![CDATA[ଯଦି ଏହା ସନ୍ଧାନ ଜାରି ରଖେ ତେବେ ଦୟାକରି "ୱେୟାରଲେସ୍ ଡିବଗିଂ" ଅକ୍ଷମ ଏବଂ ସକ୍ଷମ କରିବାକୁ ଚେଷ୍ଟା କରନ୍ତୁ।]]></string>
     <string name="dialog_adb_pairing_message"><![CDATA[Please start paring by the following steps: "Developer Options" - "Wireless debugging" - "Pairing device using pairing code".
 
@@ -530,14 +530,14 @@ After the pairing process starts, you will able to input the pairing code.]]></s
     <string name="adb_pairing_tutorial_content_steps"><![CDATA["ଡେଭଲପର୍ ବିକଳ୍ପ" - "ୱେୟାରଲେସ୍ ଡିବଗିଂ" ପ୍ରବେଶ କରନ୍ତୁ । "ପେୟାରିଂ କୋଡ୍ ସହିତ ଡିଭାଇସ୍ ଯୋଡିବା" ଟ୍ୟାପ୍ କରନ୍ତୁ, ଆପଣ ଏକ ଛଅ ଅଙ୍କ ବିଶିଷ୍ଟ କୋଡ୍ ଦେଖିବେ ।]]></string>
         <string name="adb_pairing_tutorial_content_left_is_clickable"><![CDATA[ଦୟାକରି ଧ୍ୟାନ ଦିଅନ୍ତୁ, "ୱେୟାରଲେସ୍ ଡିବଗିଂ" ବିକଳ୍ପର ବାମ ଅଂଶ କ୍ଲିକ୍ ଯୋଗ୍ୟ, ଏହାକୁ ଟ୍ୟାପ୍ କରିବା ଦ୍ୱାରା ଏକ ନୂତନ ପୃଷ୍ଠା ଖୋଲିବ । କେବଳ ଡାହାଣ ପାର୍ଶ୍ୱରେ ଥିବା ସୁଇଚ୍ ରେ ଟ୍ୟୁରିଂ କରିବା ଭୁଲ୍ ।]]></string>
     <string name="home_root_title"><![CDATA[ଆରମ୍ଭ (ରୁଟ୍ ହୋଇଥିବା ଡିଭାଇସଗୁଡିକ ପାଇଁ)]]></string>
-    <string name="home_root_description"><![CDATA[In addition, Shevery can be started automatically on boot. If not, please check if your system or third-party tools have restricted Shevery.<br/>You can refer to %s.]]></string>
+    <string name="home_root_description"><![CDATA[In addition, OmniShizuku can be started automatically on boot. If not, please check if your system or third-party tools have restricted OmniShizuku.<br/>You can refer to %s.]]></string>
     <string name="home_root_description_sui"><![CDATA[ଯଦି ଆପଣ Magisk ବ୍ୟବହାର କରୁଛନ୍ତି, ଆପଣ %1$s ଚେଷ୍ଟା କରିପାରିବେ। ରୁଟ୍ ଉପଭୋକ୍ତାଙ୍କ ପାଇଁ, ଏହା ଶେଷରେ Sheveryକୁ ବିସ୍ଥାପନ କରିବ। ଟିପ୍ପଣୀ, %2$s ବ୍ୟବହାର କରିବାକୁ ବିଦ୍ୟମାନ ଆପ୍ଲିକେସନଗୁଡିକ ଟିକେ ପରିବର୍ତ୍ତନ କରିବା ଆବଶ୍ୟକ।]]></string>
     <string name="home_app_management_view_authorized_apps"><![CDATA[ସ୍ଵୀକୃତ ଆପସ୍ ପରିଚାଳନା କରିବାକୁ ଟ୍ୟାପ୍ କରନ୍ତୁ]]></string>
-    <string name="home_adb_is_limited_description"><![CDATA[Your device manufacturer has restricted adb permissions and apps using Shevery will not work properly.
+    <string name="home_adb_is_limited_description"><![CDATA[Your device manufacturer has restricted adb permissions and apps using OmniShizuku will not work properly.
 
 Usually, this limitation can be lifted by adjusting some options in "Developer options". Please read the help for details on how to do this.
 
-You may need to restart Shevery for the operation to take effect.]]></string>
+You may need to restart OmniShizuku for the operation to take effect.]]></string>
     <string name="app_management_dialog_adb_is_limited_message"><![CDATA[ଏହା ଅତ୍ୟନ୍ତ ସମ୍ଭବ ଯେ ଆପଣଙ୍କର ଡିଭାଇସ୍ ନିର୍ମାତା adb ର ଅନୁମତିକୁ ସୀମିତ କରନ୍ତି। <<p>a href="%1$s">ଏହି ଡକ୍ୟୁମେଣ୍ଟରେ ଆପଣଙ୍କ <b>ସିଷ୍ଟମ୍ ପାଇଁ ଏକ ସମାଧାନ ହୋଇପାରେ</a></b>।]]></string>
     <string name="rish_description"><![CDATA[%1$s ସହ, ଯେକୌଣସି ଟର୍ମିନାଲ୍ ଆପ୍ଲିକେସନରେ, ଆପଣ ଶେଭେରୀ ଦ୍ୱାରା ଚାଲୁଥିବା ସେଲକୁ ସଂଯୋଗ ଏବଂ ଇଣ୍ଟରାକ୍ଟ କରିପାରିବେ। 
 <p>ବିସ୍ତୃତ ବ୍ୟବହାର %1$s ବିଷୟରେ, ଡକ୍ୟୁମେଣ୍ଟ ଦର୍ଶନ କରିବାକୁ ଟ୍ୟାପ୍ କରନ୍ତୁ।]]></string>
@@ -550,7 +550,7 @@ You may need to restart Shevery for the operation to take effect.]]></string>
     <string name="dialog_legacy_not_support_message"><![CDATA[ମାର୍ଚ୍ଚ 2019 ରୁ ଲିଗାସି ଶାଭେରୀ ପ୍ରତ୍ୟାଖ୍ୟାନ କରାଯାଇଛି । ଆହୁରି ମଧ୍ୟ, ଲିଗାସି ସେଭରୀ ନୂତନ ଆଣ୍ଡ୍ରୋଏଡ୍ ସିଷ୍ଟମରେ କାମ କରେ ନାହିଁ । <p>ଦୟାକରି <b>%1$sର</b> ଡେଭଲପର୍ ଅପଡେଟ୍ କରିବାକୁ ପଚାରନ୍ତୁ ।]]></string>
     <string name="dialog_requesting_legacy_message"><![CDATA[<b>%1$sରେ</b> ଆଧୁନିକ OmniShizuku ସମର୍ଥନ ଅଛି, କିନ୍ତୁ ଏହା ଉତ୍ତରାଧିକାରୀ OmniShizuku ଅନୁରୋଧ କରୁଛି। ଏହା ହୋଇପାରେ କାରଣ OmniShizuku ଚାଲୁ ନାହିଁ, ଦୟାକରି OmniShizuku ଆପରେ ଯାଞ୍ଚ କରନ୍ତୁ। <p>ମାର୍ଚ୍ଚ 2019 ଠାରୁ ଲିଗାସି OmniShizuku ପ୍ରତ୍ୟାଖ୍ୟାନ କରାଯାଇଛି।]]></string>
     <string name="home_dhizuku_title"><![CDATA[ଆରମ୍ଭ (Dhizuku ମାଧ୍ୟମରେ)]]></string>
-    <string name="home_dhizuku_description"><![CDATA[Dhizuku ଦ୍ୱାରା ପରିଚାଳିତ ଡିଭାଇସଗୁଡିକ ପାଇଁ, ଆପଣ ଡିଭାଇସ୍ ମାଲିକ ବିଶେଷାଧିକାରର ବ୍ୟବହାର କରି ସିଧାସଳଖ Shevery ଆରମ୍ଭ କରିପାରିବେ।]]></string>
+    <string name="home_dhizuku_description"><![CDATA[Dhizuku ଦ୍ୱାରା ପରିଚାଳିତ ଡିଭାଇସଗୁଡିକ ପାଇଁ, ଆପଣ ଡିଭାଇସ୍ ମାଲିକ ବିଶେଷାଧିକାରର ବ୍ୟବହାର କରି ସିଧାସଳଖ OmniShizuku ଆରମ୍ଭ କରିପାରିବେ।]]></string>
     <string name="adb_pairing_tutorial_content_miui"><![CDATA[MIUI ବ୍ୟବହାରକାରୀଙ୍କୁ ସିଷ୍ଟମ୍ ସେଟିଂରେ "ବିଜ୍ଞପ୍ତି" - "ବିଜ୍ଞପ୍ତି ଛାୟା" ରୁ "ଆଣ୍ଡ୍ରୋଏଡ୍" କୁ ବିଜ୍ଞପ୍ତି ଶୈଳୀ ସୁଇଚ୍ କରିବାକୁ ପଡିପାରେ ।]]></string>
     <string name="comput_no_macros"><![CDATA[ଏପର୍ଯ୍ୟନ୍ତ କୌଣସି ସଞ୍ଚୟ ହୋଇଥିବା ମାକ୍ରୋ ନାହିଁ । କନସୋଲ୍ କମାଣ୍ଡ ରେକର୍ଡିଂ ଆରମ୍ଭ କରିବାକୁ \'ରେକର୍ଡ ମାକ୍ରୋ\' କ୍ଲିକ୍ କରନ୍ତୁ ।]]></string>
 
@@ -564,7 +564,7 @@ You may need to restart Shevery for the operation to take effect.]]></string>
     <string name="automation_settings_title"><![CDATA[Automation]]></string>
     <string name="automation_section_summary"><![CDATA[Tasker, MacroDroid, and broadcast intents]]></string>
     <string name="automation_tasker_macrodroid_title"><![CDATA[Tasker & MacroDroid]]></string>
-    <string name="automation_dialog_description"><![CDATA[Control Shevery with Tasker or MacroDroid via the built-in plugin or by sending explicit broadcast intents. Tap an item to copy.]]></string>
+    <string name="automation_dialog_description"><![CDATA[Control OmniShizuku with Tasker or MacroDroid via the built-in plugin or by sending explicit broadcast intents. Tap an item to copy.]]></string>
     <string name="automation_dialog_actions_header"><![CDATA[Broadcast Actions]]></string>
     <string name="automation_dialog_target_header"><![CDATA[Target Package]]></string>
     <string name="automation_copied_to_clipboard"><![CDATA[Copied to clipboard]]></string>

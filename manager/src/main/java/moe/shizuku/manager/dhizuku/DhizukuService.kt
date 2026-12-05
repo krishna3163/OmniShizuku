@@ -15,44 +15,29 @@ class DhizukuService(private val context: Context) : IDhizukuService.Stub() {
     }
 
     override fun runCommand(command: String?) {
-        command?.let {
-            var process: Process? = null
-            try {
-                Log.d(TAG, "Executing command: $it")
-                process = Runtime.getRuntime().exec(arrayOf("sh", "-c", it))
-                try {
-                    process.outputStream.close()
-                } catch (_: Exception) {}
-                val stdoutThread = Thread {
-                    try {
-                        process?.inputStream?.use { stream ->
-                            val buffer = ByteArray(1024)
-                            while (stream.read(buffer) != -1) { }
-                        }
-                    } catch (_: Exception) {}
-                }
-                val stderrThread = Thread {
-                    try {
-                        process?.errorStream?.use { stream ->
-                            val buffer = ByteArray(1024)
-                            while (stream.read(buffer) != -1) { }
-                        }
-                    } catch (_: Exception) {}
-                }
-                stdoutThread.start()
-                stderrThread.start()
-                try {
-                    process?.waitFor()
-                    stdoutThread.join(5000)
-                    stderrThread.join(5000)
-                } catch (_: Exception) {}
-            } catch (e: Exception) {
-                Log.e(TAG, "Failed to execute command", e)
-            } finally {
-                try {
-                    process?.destroy()
-                } catch (_: Exception) {}
-            }
+        val cmd = command ?: return
+        try {
+            Log.d(TAG, "Executing command: $cmd")
+            execShellAndDrain(cmd, joinTimeoutMs = 5000L)
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to execute command", e)
+        }
+    }
+
+    private fun execShellAndDrain(cmd: String, joinTimeoutMs: Long): Int {
+        val process = Runtime.getRuntime().exec(arrayOf("sh", "-c", cmd))
+        try {
+            runCatching { process.outputStream.close() }
+            val stdoutThread = Thread { runCatching { process.inputStream.use { it.readBytes() } } }
+            val stderrThread = Thread { runCatching { process.errorStream.use { it.readBytes() } } }
+            stdoutThread.start()
+            stderrThread.start()
+            val exitCode = process.waitFor()
+            stdoutThread.join(joinTimeoutMs)
+            stderrThread.join(joinTimeoutMs)
+            return exitCode
+        } finally {
+            runCatching { process.destroy() }
         }
     }
 
@@ -111,7 +96,9 @@ class DhizukuService(private val context: Context) : IDhizukuService.Stub() {
                 try {
                     val wifiPort = Settings.Global.getInt(context.contentResolver, "adb_wifi_port", -1)
                     if (wifiPort > 0) port = wifiPort
-                } catch (_: Exception) {}
+                } catch (e: Exception) {
+                    Log.d(TAG, "adb_wifi_port lookup failed", e)
+                }
             }
             port
         } catch (e: Exception) {
@@ -136,19 +123,7 @@ class DhizukuService(private val context: Context) : IDhizukuService.Stub() {
 
     private fun runAdbTcpBindCommand(port: Int): Int {
         val cmd = "setprop service.adb.tcp.port $port; setprop ctl.restart adbd || (stop adbd; start adbd)"
-        val process = Runtime.getRuntime().exec(arrayOf("sh", "-c", cmd))
-        val stdoutThread = Thread {
-            try { process.inputStream.use { it.readBytes() } } catch (_: Exception) {}
-        }
-        val stderrThread = Thread {
-            try { process.errorStream.use { it.readBytes() } } catch (_: Exception) {}
-        }
-        stdoutThread.start()
-        stderrThread.start()
-        val exitCode = process.waitFor()
-        stdoutThread.join(2000)
-        stderrThread.join(2000)
-        return exitCode
+        return execShellAndDrain(cmd, joinTimeoutMs = 2000L)
     }
 
     private fun waitForAdbTcpPort(port: Int): Boolean {

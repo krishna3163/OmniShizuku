@@ -133,7 +133,9 @@ class DhizukuProvider : ContentProvider() {
                     try {
                         data.enforceInterface("com.rosan.dhizuku.IDhizuku")
                         isV2 = false
-                    } catch (_: SecurityException) {}
+                    } catch (e: SecurityException) {
+                        android.util.Log.d("DhizukuProvider", "Legacy Dhizuku descriptor mismatch", e)
+                    }
                 }
                 when (code) {
                     FIRST_CALL_TRANSACTION + 0 -> { // getVersionCode / getVersion
