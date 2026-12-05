@@ -382,7 +382,7 @@ Contributions are welcome! Whether it's bug reports, feature requests, documenta
 - Update documentation if needed
 - For major features, open an issue first to discuss
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) for more details.
+See [CONTRIBUTING.md](CONTRIBUTING.md) for contribution rules, [MCP Agent Fixer Guide](docs/mcp-agent-fixer.md) for automated AI issue/build-fix workflows via `.mcp.json`, and [Labs Guide](docs/labs-guide.md) for adding new Labs services.
 
 ---
 

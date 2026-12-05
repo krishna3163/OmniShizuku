@@ -20,6 +20,8 @@ signing.properties
 **/build/
 *.jks
 node_modules/
+__pycache__/
+*.py[cod]
 .next/
 next-env.d.ts
 tsconfig.tsbuildinfo

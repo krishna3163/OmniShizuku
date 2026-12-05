@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "omnishizuku-fixer": {
+      "command": "python",
+      "args": ["tools/mcp/omnishizuku-fixer/server.py"],
+      "env": {}
+    }
+  }
+}
