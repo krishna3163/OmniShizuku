@@ -7,7 +7,7 @@
 **Jaqsartylğan modulderi, zamanaui interfeisi jäne keñeitilgen jüieni basqaru mümkindikteri bar quatty, mümkindikteri mol Shizuku şanyşqysy.**
 
 [![GitHub](https://img.shields.io/badge/GitHub-krishna3163%2FOmniShizuku-blue?logo=github&style=for-the-badge)](https://github.com/krishna3163/OmniShizuku)
-[![Litsenziya: Apache-2.0](https://img.shields.io/badge/Litsenziya-Apache%202.0-blue.svg?style=for-the-badge)](../LICENSE)
+[![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg?style=for-the-badge)](../LICENSE)
 [![Android](https://img.shields.io/badge/Android-5.0%2B-green?logo=android&style=for-the-badge)](https://developer.android.com)
 [![API](https://img.shields.io/badge/API%20Level-21%2B-brightgreen?style=for-the-badge)](https://developer.android.com/guide/topics/manifest/uses-sdk-element)
 [![Shizuku](https://img.shields.io/badge/Powered%20by-Shizuku%20API-orange?style=for-the-badge)](https://github.com/RikkaApps/Shizuku)
@@ -26,7 +26,7 @@
 - [Negizgi mümkindikter](#-kilt-mümkindikter)
   - [Zerthana - Keñeitilgen jüielik qūraldar (40 Qūral)](#labs---advanced-jüie qūraldary)
   - [Modulder jüiesi](#modules-jüie)
-  - [Qoñyraulardy jazu (ShizuCallRecorder Integration)](#call-recording-shizucallrecorder-integration)
+  - [Qoñyraulardy jazu (Call Recorder Integration)](#call-recording-Call Recorder-integration)
   - [AI jäne äzirleuşi mümkindikteri](#ai--äzirleuşi mümkindikteri)
   - [UI/UX jaqsartulary](#uiux-jetildiruler)
 - [Mümkindikterdi salystyru](#-funktsiyany-basqa-şizuku-şanyşqylarymen-salystyru)
@@ -66,7 +66,7 @@
 | **Jüielik basqaru elementteri jäne elektr qūraldary** | **Native ShizuWall brandmauer** |
 |:---:|:---:|
 | <img src="../screenshots/labs_tools.png" width="260" alt="Labs System Tools" /> | <img src="../screenshots/shizuwall.png" width="260" alt="ShizuWall Firewall" /> |
-| Doze, aralas audio, jeke DNS, ekran qauipsizdigi jäne DFRoot funktsiyalaryn oryndañyz | Treker skaneri jäne qoldanba erejeleri bar nöldik VPN jergilikti brandmauer |
+| Doze, aralas audio, jeke DNS, ekran qauipsizdigi jäne Root & Privilege Check funktsiyalaryn oryndañyz | Treker skaneri jäne qoldanba erejeleri bar nöldik VPN jergilikti brandmauer |
 
 ---
 
@@ -117,7 +117,7 @@ Labs katalogynda qoldanbalardy basqaru, jüielik basqaru elementteri jäne utili
 | **Ämbebap suret-surettegi suret** | Virtualdy displei proektsiyasyn paidalanyp, kez kelgen qoldau körsetilmeitin qoldanbany «Surettegi suret» (PiP) rejimine küştep engiziñiz. |
 | **Ekran qauipsizdigi jäne DRM** | Qauipsiz/banktik qoldanbalarda skrinşottar men ekrandy jazuğa rūqsat beru üşin `FLAG_SECURE` şekteulerin ainalyp ötiñiz. |
 | **Avto DND (Zen rejimi)** | Mazalamau rejiminiñ avtomattandyrylğan erejeleri aldyñğy qatardağy qoldanba fokusyna, retteletin kestelerge jäne triggerlerge negizdelgen. |
-| **DFRoot (DirtyFrag Exploit)** | Qoldau körsetiletin yadro nūsqalary üşin CVE-2026-43284 qoldanatyn kiristirilgen artyqşylyqty arttyru kömekşisi. |
+| **Root & Privilege Check** | Qoldau körsetiletin yadro nūsqalary üşin Root & Privilege Check qoldanatyn kiristirilgen artyqşylyqty arttyru kömekşisi. |
 | **Jyldam parametrler taqtaişalary** | 18 retteletin jyldam parametrler taqtasyna arnalğan interaktivti basqaruşy jäne ornatu jinağy. |
 | **ShizuWall brandmauer** | Biriktirilgen treker jäne telemetriya skaneri jäne ūyaşyq monitory bar keñeitilgen brandmauer interfeisi. |
 | **Kofeinat** | Oqu nemese navigatsiya üşin taqta jäne tūraqty habarlandyru arqyly qūrylğy ekranyn sergek ūstañyz. |
@@ -138,7 +138,7 @@ Labs katalogynda qoldanbalardy basqaru, jüielik basqaru elementteri jäne utili
 | **Jasyryn rejim** | Maqsatty qoldanbalardyñ Shizuku, tübir nemese jöndeu küiin anyqtauyna jol bermeu üşin anyqtauğa qarsy şaralar. |
 | **Rūqsattar menedjeri** | Barlyq ornatylğan paketter boiynşa joğary rūqsattardy şolu jäne qaitaryp alu/beru. |
 | **Şidzuku dükeni** | Shizuku üşin jasalğan aşyq bastapqy qoldanbalardy tabuğa jäne jüktep aluğa arnalğan kiristirilgen katalog. |
-| **Qoñyraudy jazu (ShizuCallRecorder)** | Artyqşylyqty qabyqşa audio tüsiru arqyly quattalğan jergilikti eki jaqty qoñyrau jazbasy. |
+| **Qoñyraudy jazu (Call Recorder)** | Artyqşylyqty qabyqşa audio tüsiru arqyly quattalğan jergilikti eki jaqty qoñyrau jazbasy. |
 | **WallYou tūsqağazdary** | Qoldanbadağy tūsqağaz brauzeri, alu jäne tūsqağaz auystyrğyşy. |
 
 ### Modulder jüiesi
@@ -155,7 +155,7 @@ OmniShizuku Magisk/KernelSU modulderinen şabyttandyrylğan, biraq Şizuku negiz
 - **Qauipsiz ornatu** - ornatu aldynda modul qūrylymyn, tirekterdi jäne stsenariilerdi tekseru.
 - **Cross-Platform UI** - telefondar, planşetter, teledidarlar jäne Wear OS üşin oñtailandyrylğan modul ekrandary.
 
-### Qoñyraulardy jazu (ShizuCallRecorder integratsiyasy)
+### Qoñyraulardy jazu (Call Recorder integratsiyasy)
 
 Şidzuku artyqşylyqty qatynasy arqyly qoñyraudy jazuğa kiristirilgen qoldau:
 
@@ -210,7 +210,7 @@ OmniShizuku Magisk/KernelSU modulderinen şabyttandyrylğan, biraq Şizuku negiz
 | **Treker jäne telemetriya skaneri** | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
 | **Kofeindi ekran sergek bolu** | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
 | **Jeke DNS avtomatty türde qaitaru jäne tsiklder** | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
-| **DFRoot (yadrony paidalanu kömekşisi)** | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
+| **Root & Privilege Check** | Built-in environment inspector for Shizuku UID and `su` binaries. |
 | **WallYou dinamikalyq tūsqağazdary** | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
 | **Ämbebap suret-surettegi suret** | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
 | **Displei tvikeri** | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
@@ -223,7 +223,7 @@ OmniShizuku Magisk/KernelSU modulderinen şabyttandyrylğan, biraq Şizuku negiz
 | **Oquşy ağyny** | ✅ | ❌ | ❌ | ✅ | ❌ | ❌ | ❌ |
 | **Stealth mümkindikteri** | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
 | **Symsyz ADB avtomatty PIN kody** | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
-| **Litsenziya** | Apache-2.0 | Apache-2.0 | Apache-2.0 | Apache-2.0 | Apache-2.0 | Apache-2.0 | MPL-2.0 |
+| **Litsenziya** | GPL-3.0 | Apache-2.0 | Apache-2.0 | Apache-2.0 | Apache-2.0 | Apache-2.0 | MPL-2.0 |
 
 *Salystyru jazu kezinde jalpyğa qoljetimdi mümkindikterge negizdelgen. Mümkindikter uaqyt öte özgerui mümkin.*
 
@@ -355,7 +355,7 @@ Tüzetu APK myna jerde ornalasady: `manager/build/outputs/apk/debug/manager-debu
 | `READ_EXTERNAL_STORAGE` / `SYRTQY_SAQTAUDY BASQARU` | Failğa qol jetkizu | File Explorer, APK ornatu |
 | `POST_NOTIFICATIONS` | Habarlandyrulardy körsetu | Qyzmetter, Kofeinat, Jazu |
 | `FOREGROUND_SERVICE` | Fondyq qyzmetterdi iske qosyñyz | Qoñyraulardy jazu, ShizuWall, Kofeinat |
-| `READ_PHONE_STATE`, `RECORD_AUDIO` | Qoñyraudy anyqtau jäne jazu | ShizuCallRecorder |
+| `READ_PHONE_STATE`, `RECORD_AUDIO` | Qoñyraudy anyqtau jäne jazu | Call Recorder |
 | `BIND_ACCESSIBILITY_SERVICE` | Symsyz ADB PIN kodyn avtomatty türde toltyru | Symsyz ADB avtomatty PIN kody (qosu) |
 | `PACKAGE_USAGE_STATS` | Qoldanu derekterine qol jetkizu | Keibir oñtailandyru mümkindikteri |
 | `REQUEST_INSTALL_PACKAGES` | APK faildaryn ornatyñyz | Package Installer Pro |
@@ -405,7 +405,7 @@ See [CONTRIBUTING.md](../CONTRIBUTING.md) for more details.
 
 ### Modul äzirleuşileri jäne integratsiyalary
 
-- **[kitsumed/ShizuCallRecorder](https://github.com/kitsumed/ShizuCallRecorder)** - Qoñyraulardy jazu funktsiyalaryn biriktiru
+- **[legendsayantan/ShizuTools](https://github.com/legendsayantan/ShizuTools)** & **[you-apps/WallYou](https://github.com/you-apps/WallYou)** & **[unvoiddd/Dolphy-App](https://github.com/unvoiddd/Dolphy-App)** (GPL-3.0)
 - **[RBN-Apps/Quick-Tile-Settings](https://github.com/RBN-Apps/Quick-Tile-Settings)** - Seriktes qoldanbalardy biriktiru
 - **[AhmetCanArslan/ShizuWall](https://github.com/AhmetCanArslan/ShizuWall)** - seriktes qoldanba integratsiyasy
 - **[Shevery Modules qauymdastyğy](https://github.com/topics/shevery-modules)** - Qauymdastyq moduliniñ ekojüiesi
@@ -428,22 +428,23 @@ OmniShizuku bir ädemi jobalanğan qoldanbada Shizuku quatyn praktikalyq qūrald
 
 ## 📄 Litsenziya
 
-This project is licensed under the **Apache Litsenziya 2.0**. See the [LICENSE](../LICENSE) file for full details.
+This project is licensed under the **GNU General Public License v3.0 (GPL-3.0)**. See the [LICENSE](../LICENSE) and [NOTICE](../NOTICE) files for full details.
 
 ```
-Copyright 2024-2026 krishna3163
+Copyright (C) 2024-2026 krishna3163 and contributors
 
-Licensed under the Apache License, Version 2.0 (the "License");
-you may not use this file except in compliance with the License.
-You may obtain a copy of the License at
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU General Public License as published by
+the Free Software Foundation, either version 3 of the License, or
+(at your option) any later version.
 
-    http://www.apache.org/licenses/LICENSE-2.0
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+GNU General Public License for more details.
 
-Unless required by applicable law or agreed to in writing, software
-distributed under the License is distributed on an "AS IS" BASIS,
-WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-See the License for the specific language governing permissions and
-limitations under the License.
+You should have received a copy of the GNU General Public License
+along with this program.  If not, see <https://www.gnu.org/licenses/>.
 ```
 
 ---

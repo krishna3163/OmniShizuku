@@ -236,10 +236,10 @@ enum class Detail(
     /** Local shell session without Shizuku. */
     LOCAL_SHELL,
 
-    /** Call recording via Shizuku shell service. */
+    /** Local call recording using MediaRecorder. */
     CALL_RECORDING,
 
-    /** DFRoot built-in exploit integration (DirtyFrag CVE-2026-43284). */
+    /** Root and privilege environment check. */
     DFROOT,
 
     /** WallYou wallpaper browser and setter. */

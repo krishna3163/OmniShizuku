@@ -7,7 +7,7 @@
 **Um fork poderoso e rico em recursos do Shizuku com módulos aprimorados, interface de usuário moderna e recursos estendidos de controle do sistema.**
 
 [![GitHub](https://img.shields.io/badge/GitHub-krishna3163%2FOmniShizuku-blue?logo=github&style=for-the-badge)](https://github.com/krishna3163/OmniShizuku)
-[![Licença: Apache-2.0](https://img.shields.io/badge/Licença-Apache%202.0-blue.svg?style=for-the-badge)](../LICENSE)
+[![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg?style=for-the-badge)](../LICENSE)
 [![Android](https://img.shields.io/badge/Android-5.0%2B-green?logo=android&style=for-the-badge)](https://developer.android.com)
 [![API](https://img.shields.io/badge/API%20Level-21%2B-brightgreen?style=for-the-badge)](https://developer.android.com/guide/topics/manifest/uses-sdk-element)
 [![Shizuku](https://img.shields.io/badge/Powered%20by-Shizuku%20API-orange?style=for-the-badge)](https://github.com/RikkaApps/Shizuku)
@@ -26,7 +26,7 @@
 - [Recursos principais](#-recursos-chave)
   - [Labs - Ferramentas de sistema avançadas (40 ferramentas)](#labs---ferramentas de sistema avançadas)
   - [Sistema de Módulos](#sistema de módulos)
-  - [Gravação de chamadas (integração Gravador ShizuCall)](#call-recording-shizucallrecorder-integration)
+  - [Gravação de chamadas (integração Call Recorder)](#call-recording-Call Recorder-integration)
   - [Recursos de IA e desenvolvedor](#ai--developer-features)
   - [Melhorias UI/UX](#uiux-melhorias)
 - [Comparação de recursos](#-comparação-de-recursos-com-outros-garfos-shizuku)
@@ -66,7 +66,7 @@ Construído com **Material Design 3 Expressive**, o OmniShizuku permite que os u
 | **Controles do sistema e ferramentas elétricas** | **Firewall ShizuWall nativo** |
 |:---:|:---:|
 | <img src="../screenshots/labs_tools.png" width="260" alt="Labs System Tools" /> | <img src="../screenshots/shizuwall.png" width="260" alt="ShizuWall Firewall" /> |
-| Aplicar Doze, áudio misto, DNS privado, segurança de tela e DFRoot | Firewall nativo Zero-VPN com scanner rastreador e regras de aplicativos |
+| Aplicar Doze, áudio misto, DNS privado, segurança de tela e Root & Privilege Check | Firewall nativo Zero-VPN com scanner rastreador e regras de aplicativos |
 
 ---
 
@@ -117,7 +117,7 @@ O catálogo do Labs abriga 40 ferramentas de nível de sistema categorizadas de 
 | **Imagem em imagem universal** | Force qualquer aplicativo não compatível no modo Picture-in-Picture (PiP) usando projeção de exibição virtual. |
 | **Segurança de tela e DRM** | Ignore as restrições `FLAG_SECURE` para permitir capturas de tela e gravação de tela em aplicativos seguros/bancários. |
 | **DND automático (modo Zen)** | Regras automatizadas de Não perturbe com base no foco do aplicativo em primeiro plano, programações personalizadas e gatilhos. |
-| **DFRoot (exploração DirtyFrag)** | Auxiliar integrado de escalonamento de privilégios usando CVE-2026-43284 para versões de kernel suportadas. |
+| **Root & Privilege Check** | Built-in environment inspector for Shizuku UID and `su` binaries. |
 | ** Blocos de configurações rápidas ** | Gerenciador interativo e conjunto de configuração para 18 blocos personalizados de configurações rápidas. |
 | **Firewall ShizuWall** | Interface de firewall avançada com rastreador integrado, scanner de telemetria e monitor de soquete. |
 | **Cafeína** | Mantenha a tela do dispositivo ativa com um bloco e notificação persistente para leitura ou navegação. |
@@ -138,7 +138,7 @@ O catálogo do Labs abriga 40 ferramentas de nível de sistema categorizadas de 
 | **Modo Furtivo** | Medidas antidetecção para evitar que aplicativos alvo detectem Shizuku, root ou estado de depuração. |
 | **Gerenciador de permissões** | Visão geral e revogação/concessão de permissões elevadas em todos os pacotes instalados. |
 | **Loja Shizuku** | Catálogo integrado para descobrir e baixar aplicativos de código aberto desenvolvidos para Shizuku. |
-| **Gravação de chamadas (Gravador ShizuCall)** | Gravação de chamadas bidirecionais nativas com captura de áudio de shell privilegiada. |
+| **Gravação de chamadas (Call Recorder)** | Gravação de chamadas bidirecionais nativas com captura de áudio de shell privilegiada. |
 | ** Papéis de parede WallYou ** | Navegador de papel de parede no aplicativo, buscador e alternador de papel de parede. |
 
 ### Sistema de Módulos
@@ -155,7 +155,7 @@ OmniShizuku apresenta um sistema de módulos poderoso e extensível inspirado no
 - **Instalação Segura** - Validação da estrutura do módulo, adereços e scripts antes da instalação.
 - **IU multiplataforma** – Telas de módulos otimizadas para telefones, tablets, TVs e Wear OS.
 
-### Gravação de chamadas (integração Gravador ShizuCall)
+### Gravação de chamadas (integração Call Recorder)
 
 Suporte integrado para gravação de chamadas através do acesso privilegiado de Shizuku:
 
@@ -210,7 +210,7 @@ Suporte integrado para gravação de chamadas através do acesso privilegiado de
 | **Rastreador e scanner de telemetria** | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
 | **Tela de cafeína para ficar acordado** | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
 | **Reversão automática e ciclos de DNS privado** | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
-| **DFRoot (Ajudante de Exploração do Kernel)** | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
+| **Root & Privilege Check** | Built-in environment inspector for Shizuku UID and `su` binaries. |
 | ** Papéis de parede dinâmicos WallYou ** | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
 | **Imagem em imagem universal** | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
 | **Ajuste de exibição** | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
@@ -223,7 +223,7 @@ Suporte integrado para gravação de chamadas através do acesso privilegiado de
 | **Fluxo de integração** | ✅ | ❌ | ❌ | ✅ | ❌ | ❌ | ❌ |
 | **Recursos furtivos** | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
 | ** PIN automático ADB sem fio ** | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
-| **Licença** | Apache-2.0 | Apache-2.0 | Apache-2.0 | Apache-2.0 | Apache-2.0 | Apache-2.0 | MPL-2.0 |
+| **Licença** | GPL-3.0 | Apache-2.0 | Apache-2.0 | Apache-2.0 | Apache-2.0 | Apache-2.0 | MPL-2.0 |
 
 *A comparação é baseada em recursos disponíveis publicamente no momento da redação deste artigo. Os recursos podem mudar com o tempo.*
 
@@ -355,7 +355,7 @@ O APK de depuração estará localizado em: `manager/build/outputs/apk/debug/man
 | `READ_EXTERNAL_STORAGE` / `MANAGE_EXTERNAL_STORAGE` | Acesso a arquivos | Explorador de arquivos, instalação de APK |
 | `POST_NOTIFICAÇÕES` | Mostrar notificações | Serviços, Cafeína, Gravação |
 | `FOREGROUND_SERVICE` | Execute serviços em segundo plano | Gravação de chamadas, ShizuWall, Cafeinato |
-| `READ_PHONE_STATE`, `RECORD_AUDIO` | Detecção e gravação de chamadas | Gravador ShizuCall |
+| `READ_PHONE_STATE`, `RECORD_AUDIO` | Detecção e gravação de chamadas | Call Recorder |
 | `BIND_ACCESSIBILITY_SERVICE` | Preenchimento automático do PIN ADB sem fio | PIN automático ADB sem fio (opcional) |
 | `PACKAGE_USAGE_STATS` | Acesso aos dados de uso | Alguns recursos de otimização |
 | `REQUEST_INSTALL_PACKAGES` | Instalar APKs | Instalador de pacotes Pro |
@@ -405,7 +405,7 @@ See [CONTRIBUTING.md](../CONTRIBUTING.md) for more details.
 
 ### Desenvolvedores e integrações de módulos
 
-- **[kitsumed/Gravador ShizuCall](https://github.com/kitsumed/Gravador ShizuCall)** - Integração da funcionalidade de gravação de chamadas
+- **[legendsayantan/ShizuTools](https://github.com/legendsayantan/ShizuTools)** & **[you-apps/WallYou](https://github.com/you-apps/WallYou)** & **[unvoiddd/Dolphy-App](https://github.com/unvoiddd/Dolphy-App)** (GPL-3.0)
 - **[RBN-Apps/Quick-Tile-Settings](https://github.com/RBN-Apps/Quick-Tile-Settings)** - Integração de aplicativo complementar
 - **[AhmetCanArslan/ShizuWall](https://github.com/AhmetCanArslan/ShizuWall)** - Integração de aplicativo complementar
 - **[Comunidade Shevery Modules](https://github.com/topics/shevery-modules)** - Ecossistema de módulo comunitário
@@ -428,22 +428,23 @@ OmniShizuku se destaca por combinar o poder do Shizuku com um conjunto abrangent
 
 ## 📄 Licença
 
-This project is licensed under the **Apache Licença 2.0**. See the [LICENSE](../LICENSE) file for full details.
+This project is licensed under the **GNU General Public License v3.0 (GPL-3.0)**. See the [LICENSE](../LICENSE) and [NOTICE](../NOTICE) files for full details.
 
 ```
-Copyright 2024-2026 krishna3163
+Copyright (C) 2024-2026 krishna3163 and contributors
 
-Licensed under the Apache License, Version 2.0 (the "License");
-you may not use this file except in compliance with the License.
-You may obtain a copy of the License at
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU General Public License as published by
+the Free Software Foundation, either version 3 of the License, or
+(at your option) any later version.
 
-    http://www.apache.org/licenses/LICENSE-2.0
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+GNU General Public License for more details.
 
-Unless required by applicable law or agreed to in writing, software
-distributed under the License is distributed on an "AS IS" BASIS,
-WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-See the License for the specific language governing permissions and
-limitations under the License.
+You should have received a copy of the GNU General Public License
+along with this program.  If not, see <https://www.gnu.org/licenses/>.
 ```
 
 ---

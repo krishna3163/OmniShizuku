@@ -44,6 +44,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -57,15 +58,6 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import moe.shizuku.manager.utils.ShizukuStateMachine
 import java.io.File
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
-
-private enum class RecordingFormat(val label: String, val ext: String, val outputFormat: Int, val encoder: Int) {
-    M4A("M4A (AAC)", "m4a", MediaRecorder.OutputFormat.MPEG_4, MediaRecorder.AudioEncoder.AAC),
-    THREE_GP("3GP (AMR)", "3gp", MediaRecorder.OutputFormat.THREE_GPP, MediaRecorder.AudioEncoder.AMR_NB),
-    MP4("MP4 (AAC)", "mp4", MediaRecorder.OutputFormat.MPEG_4, MediaRecorder.AudioEncoder.AAC)
-}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -74,27 +66,46 @@ fun CallRecorderScreen(
     onBack: () -> Unit
 ) {
     val context = LocalContext.current
-    val prefs = remember { context.getSharedPreferences("omni_call_recorder", Context.MODE_PRIVATE) }
+    val prefs = remember { CallRecorderPrefs.prefs(context) }
 
-    var recordIncoming by remember { mutableStateOf(prefs.getBoolean("record_incoming", true)) }
-    var recordOutgoing by remember { mutableStateOf(prefs.getBoolean("record_outgoing", true)) }
-    var recordContacts by remember { mutableStateOf(prefs.getBoolean("record_contacts", true)) }
-    var recordUnknown by remember { mutableStateOf(prefs.getBoolean("record_unknown", true)) }
-    var floatingButton by remember { mutableStateOf(prefs.getBoolean("floating_button", true)) }
-    var silentMode by remember { mutableStateOf(prefs.getBoolean("silent_mode", true)) }
+    var recordIncoming by remember { mutableStateOf(prefs.getBoolean(CallRecorderPrefs.KEY_RECORD_INCOMING, true)) }
+    var recordOutgoing by remember { mutableStateOf(prefs.getBoolean(CallRecorderPrefs.KEY_RECORD_OUTGOING, true)) }
+    var recordContacts by remember { mutableStateOf(prefs.getBoolean(CallRecorderPrefs.KEY_RECORD_CONTACTS, true)) }
+    var recordUnknown by remember { mutableStateOf(prefs.getBoolean(CallRecorderPrefs.KEY_RECORD_UNKNOWN, true)) }
+    var floatingButton by remember { mutableStateOf(prefs.getBoolean(CallRecorderPrefs.KEY_FLOATING_BUTTON, true)) }
+    var silentMode by remember { mutableStateOf(prefs.getBoolean(CallRecorderPrefs.KEY_SILENT_MODE, true)) }
+    var autoRecord by remember {
+        mutableStateOf(prefs.getBoolean(CallRecorderPrefs.KEY_AUTO_RECORD, false))
+    }
     var format by remember {
-        mutableStateOf(
-            RecordingFormat.entries.firstOrNull { it.name == prefs.getString("format", "M4A") }
-                ?: RecordingFormat.M4A
-        )
+        mutableStateOf(CallRecorderPrefs.format(context))
     }
 
     var showInfoDialog by remember { mutableStateOf(false) }
     var showSettingsDialog by remember { mutableStateOf(false) }
 
-    val recordingsDir = remember {
-        File(context.getExternalFilesDir(null), "OmniRecordings").apply { mkdirs() }
+    // A phone-state broadcast can arrive in a process this screen has not run in, so the stored
+    // settings are what the holder is filled from rather than the other way round.
+    LaunchedEffect(Unit) { CallRecorderPrefs.syncStateHolder(context) }
+
+    /** Permissions auto-recording needs that are not granted yet. */
+    fun missingAutoRecordPermissions(): Array<String> {
+        val needed = buildList {
+            add(Manifest.permission.RECORD_AUDIO)
+            add(Manifest.permission.READ_PHONE_STATE)
+            if (recordContacts) add(Manifest.permission.READ_CONTACTS)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                add(Manifest.permission.POST_NOTIFICATIONS)
+            }
+        }
+        return needed
+            .filter {
+                ContextCompat.checkSelfPermission(context, it) != PackageManager.PERMISSION_GRANTED
+            }
+            .toTypedArray()
     }
+
+    val recordingsDir = remember { CallRecorderPrefs.recordingsDir(context) }
     var files by remember { mutableStateOf(recordingsDir.listFiles()?.sortedByDescending { it.lastModified() } ?: emptyList()) }
     var isRecording by remember { mutableStateOf(false) }
     var recorder by remember { mutableStateOf<MediaRecorder?>(null) }
@@ -103,6 +114,10 @@ fun CallRecorderScreen(
 
     fun refreshFiles() {
         files = recordingsDir.listFiles()?.sortedByDescending { it.lastModified() } ?: emptyList()
+    }
+
+    LaunchedEffect(RecordingStateHolder.sessionState.value) {
+        refreshFiles()
     }
 
     fun stopRecording() {
@@ -116,34 +131,14 @@ fun CallRecorderScreen(
     }
 
     fun startRecording() {
-        val stamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
-        val outFile = File(recordingsDir, "call_$stamp.${format.ext}")
-        fun tryStart(source: Int): Boolean {
-            val mr = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                MediaRecorder(context)
-            } else {
-                @Suppress("DEPRECATION")
-                MediaRecorder()
-            }
-            return runCatching {
-                mr.setAudioSource(source)
-                mr.setOutputFormat(format.outputFormat)
-                mr.setAudioEncoder(format.encoder)
-                mr.setOutputFile(outFile.absolutePath)
-                mr.prepare()
-                mr.start()
-                recorder = mr
-                isRecording = true
-                true
-            }.getOrElse {
-                runCatching { mr.release() }
-                false
-            }
-        }
-        if (!tryStart(MediaRecorder.AudioSource.VOICE_COMMUNICATION)) {
-            if (!tryStart(MediaRecorder.AudioSource.MIC)) {
-                Toast.makeText(context, "Could not start recording", Toast.LENGTH_SHORT).show()
-            }
+        val outFile = CallRecorderPrefs.createOutputFile(context, format)
+        val started = CallRecorderPrefs.startMediaRecorder(context, outFile, format)
+        if (started != null) {
+            recorder = started
+            isRecording = true
+        } else {
+            runCatching { outFile.delete() }
+            Toast.makeText(context, "Could not start recording", Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -152,6 +147,18 @@ fun CallRecorderScreen(
     ) { granted ->
         if (granted) startRecording()
         else Toast.makeText(context, "Microphone permission required", Toast.LENGTH_SHORT).show()
+    }
+
+    val autoRecordPermLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { granted ->
+        if (granted.isNotEmpty() && granted.values.any { !it }) {
+            Toast.makeText(
+                context,
+                "Auto-recording needs phone and microphone access",
+                Toast.LENGTH_LONG
+            ).show()
+        }
     }
 
     DisposableEffect(Unit) {
@@ -167,7 +174,7 @@ fun CallRecorderScreen(
             title = { Text("Disclaimer & Info") },
             text = {
                 Text(
-                    "Shizuku Call Recorder records audio locally on your device without external announcements. " +
+                    "OmniShizuku Call Recorder records audio locally on your device without external announcements. " +
                         "Please ensure you comply with local call-recording laws in your region. " +
                         "Save location: ${recordingsDir.absolutePath}"
                 )
@@ -184,21 +191,40 @@ fun CallRecorderScreen(
             title = { Text("Call Recorder Settings") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SettingToggleRow("Auto-record calls", autoRecord) { enabled ->
+                        autoRecord = enabled
+                        prefs.edit().putBoolean(CallRecorderPrefs.KEY_AUTO_RECORD, enabled).apply()
+                        CallRecorderPrefs.syncStateHolder(context)
+                        if (enabled) {
+                            val missing = missingAutoRecordPermissions()
+                            if (missing.isNotEmpty()) autoRecordPermLauncher.launch(missing)
+                        }
+                    }
+                    Text(
+                        "Records calls on their own while Shizuku is running. " +
+                            "The toggles below decide which calls.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                     SettingToggleRow("Incoming Calls", recordIncoming) {
                         recordIncoming = it
-                        prefs.edit().putBoolean("record_incoming", it).apply()
+                        prefs.edit().putBoolean(CallRecorderPrefs.KEY_RECORD_INCOMING, it).apply()
+                        CallRecorderPrefs.syncStateHolder(context)
                     }
                     SettingToggleRow("Outgoing Calls", recordOutgoing) {
                         recordOutgoing = it
-                        prefs.edit().putBoolean("record_outgoing", it).apply()
+                        prefs.edit().putBoolean(CallRecorderPrefs.KEY_RECORD_OUTGOING, it).apply()
+                        CallRecorderPrefs.syncStateHolder(context)
                     }
                     SettingToggleRow("Contacts", recordContacts) {
                         recordContacts = it
-                        prefs.edit().putBoolean("record_contacts", it).apply()
+                        prefs.edit().putBoolean(CallRecorderPrefs.KEY_RECORD_CONTACTS, it).apply()
+                        CallRecorderPrefs.syncStateHolder(context)
                     }
                     SettingToggleRow("Unknown Numbers", recordUnknown) {
                         recordUnknown = it
-                        prefs.edit().putBoolean("record_unknown", it).apply()
+                        prefs.edit().putBoolean(CallRecorderPrefs.KEY_RECORD_UNKNOWN, it).apply()
+                        CallRecorderPrefs.syncStateHolder(context)
                     }
                     SettingToggleRow("Floating Call Button", floatingButton) {
                         floatingButton = it
@@ -210,12 +236,12 @@ fun CallRecorderScreen(
                     }
                     Text("Recording Format", style = MaterialTheme.typography.labelLarge)
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        RecordingFormat.entries.forEach { fmt ->
+                        CallRecorderFormat.entries.forEach { fmt ->
                             FilterChip(
                                 selected = format == fmt,
                                 onClick = {
                                     format = fmt
-                                    prefs.edit().putString("format", fmt.name).apply()
+                                    prefs.edit().putString(CallRecorderPrefs.KEY_FORMAT, fmt.name).apply()
                                 },
                                 label = { Text(fmt.ext.uppercase()) }
                             )
@@ -232,7 +258,7 @@ fun CallRecorderScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Shizuku Call Recorder") },
+                title = { Text("Call Recorder") },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back")
@@ -271,7 +297,9 @@ fun CallRecorderScreen(
                             fontWeight = FontWeight.SemiBold
                         )
                         Text(
-                            text = "Shizuku: ${if (ShizukuStateMachine.isRunning()) "Active" else "Inactive"} · ${files.size} recordings",
+                            text = "Shizuku: ${if (ShizukuStateMachine.isRunning()) "Active" else "Inactive"} · " +
+                                "${files.size} recordings" +
+                                if (autoRecord) " · Auto-record on" else "",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )

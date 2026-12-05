@@ -1,74 +1,42 @@
 package moe.shizuku.manager.callrecorder
 
+import android.media.MediaRecorder
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
 import org.junit.Test
 
 class CallRecorderModelTest {
 
     @Test
-    fun mapsRecordingCodecFromOrdinalWithSafeFallback() {
-        assertEquals(RecordingCodec.OPUS, RecordingCodec.fromOrdinal(0))
-        assertEquals(RecordingCodec.AAC, RecordingCodec.fromOrdinal(1))
-        assertEquals(RecordingCodec.AMR_WB, RecordingCodec.fromOrdinal(2))
+    fun mapsRecordingFormatWithSafeFallback() {
+        assertEquals(CallRecorderFormat.M4A, CallRecorderFormat.fromKey("M4A"))
+        assertEquals(CallRecorderFormat.THREE_GP, CallRecorderFormat.fromKey("three_gp"))
+        assertEquals(CallRecorderFormat.MP4, CallRecorderFormat.fromKey("mp4"))
 
-        // Out of bounds ordinal falls back to OPUS
-        assertEquals(RecordingCodec.OPUS, RecordingCodec.fromOrdinal(-1))
-        assertEquals(RecordingCodec.OPUS, RecordingCodec.fromOrdinal(999))
+        // Unknown or null format falls back to M4A
+        assertEquals(CallRecorderFormat.M4A, CallRecorderFormat.fromKey(null))
+        assertEquals(CallRecorderFormat.M4A, CallRecorderFormat.fromKey("unknown"))
     }
 
     @Test
-    fun verifiesRecordingCodecMimeTypesAndBitrates() {
-        assertEquals("audio/opus", RecordingCodec.OPUS.mimeType)
-        assertEquals(32_000, RecordingCodec.OPUS.defaultBitrate)
+    fun verifiesRecordingFormatEncodersAndContainers() {
+        assertEquals("m4a", CallRecorderFormat.M4A.ext)
+        assertEquals(MediaRecorder.OutputFormat.MPEG_4, CallRecorderFormat.M4A.outputFormat)
+        assertEquals(MediaRecorder.AudioEncoder.AAC, CallRecorderFormat.M4A.encoder)
 
-        assertEquals("audio/mp4a-latm", RecordingCodec.AAC.mimeType)
-        assertEquals(64_000, RecordingCodec.AAC.defaultBitrate)
+        assertEquals("3gp", CallRecorderFormat.THREE_GP.ext)
+        assertEquals(MediaRecorder.OutputFormat.THREE_GPP, CallRecorderFormat.THREE_GP.outputFormat)
+        assertEquals(MediaRecorder.AudioEncoder.AMR_NB, CallRecorderFormat.THREE_GP.encoder)
 
-        assertEquals("audio/amr-wb", RecordingCodec.AMR_WB.mimeType)
-        assertEquals(16_000, RecordingCodec.AMR_WB.defaultBitrate)
+        assertEquals("mp4", CallRecorderFormat.MP4.ext)
+        assertEquals(MediaRecorder.OutputFormat.MPEG_4, CallRecorderFormat.MP4.outputFormat)
+        assertEquals(MediaRecorder.AudioEncoder.AAC, CallRecorderFormat.MP4.encoder)
     }
 
     @Test
-    fun mapsRecordingFailureFromCodeWithSafeFallback() {
-        assertEquals(RecordingFailure.CAPTURE_START_FAILED, RecordingFailure.fromCode(1))
-        assertEquals(RecordingFailure.CAPTURE_READ_FAILED, RecordingFailure.fromCode(2))
-        assertEquals(RecordingFailure.ENCODE_FAILED, RecordingFailure.fromCode(3))
-        assertEquals(RecordingFailure.PERMISSION_DENIED, RecordingFailure.fromCode(4))
-        assertEquals(RecordingFailure.INVALID_STATE, RecordingFailure.fromCode(5))
-
-        // Unknown code falls back to INVALID_STATE
-        assertEquals(RecordingFailure.INVALID_STATE, RecordingFailure.fromCode(0))
-        assertEquals(RecordingFailure.INVALID_STATE, RecordingFailure.fromCode(42))
-    }
-
-    @Test
-    fun verifiesCapturePlanDefaults() {
-        val plan = CapturePlan()
-        assertEquals(AudioSource.VOICE_COMMUNICATION, plan.source)
-        assertEquals(AudioConfig.SAMPLE_RATE, plan.sampleRate)
-        assertEquals(AudioConfig.CAPTURE_CHANNEL_COUNT, plan.channelCount)
-    }
-
-    @Test
-    fun verifiesRecordingPlanDefaults() {
-        val plan = RecordingPlan()
-        assertEquals(AudioSource.VOICE_COMMUNICATION, plan.primary.source)
-        assertNull(plan.secondary)
-        assertFalse(plan.isAudioChannelSplitEnabled)
-        assertEquals(RecordingCodec.OPUS, plan.codec)
-        assertEquals(32_000, plan.bitrate)
-    }
-
-    @Test
-    fun verifiesCallDataDefaults() {
-        val call = CallData()
-        assertNull(call.number)
-        assertEquals(CallDirection.UNKNOWN, call.direction)
-        assertFalse(call.isRecorded)
-        assertNull(call.recordingPath)
-        assertEquals(0L, call.durationMs)
+    fun verifiesCallDirectionEnumValues() {
+        assertEquals(
+            listOf(CallDirection.INCOMING, CallDirection.OUTGOING, CallDirection.UNKNOWN),
+            CallDirection.entries
+        )
     }
 }
-

@@ -26,7 +26,7 @@
 - [Key Features](#-key-features)
   - [Labs - Advanced System Tools (40 Tools)](#labs---advanced-system-tools)
   - [Modules System](#modules-system)
-  - [Call Recording (ShizuCallRecorder Integration)](#call-recording-shizucallrecorder-integration)
+  - [Call Recording](#call-recording)
   - [AI & Developer Features](#ai--developer-features)
   - [UI/UX Enhancements](#uiux-enhancements)
 - [Feature Comparison](#-feature-comparison-with-other-shizuku-forks)
@@ -66,7 +66,7 @@ Built with **Material Design 3 Expressive**, OmniShizuku empowers users to take 
 | **System Controls & Power Tools** | **Native ShizuWall Firewall** |
 |:---:|:---:|
 | <img src="screenshots/labs_tools.png" width="260" alt="Labs System Tools" /> | <img src="screenshots/shizuwall.png" width="260" alt="ShizuWall Firewall" /> |
-| Enforce Doze, Mixed Audio, Private DNS, Screen Security & DFRoot | Zero-VPN native firewall with tracker scanner & appop rules |
+| Enforce Doze, Mixed Audio, Private DNS & Screen Security | Zero-VPN native firewall with tracker scanner & appop rules |
 
 ---
 
@@ -117,7 +117,7 @@ The Labs catalog houses 40 system-level tools categorized cleanly across App Man
 | **Universal Picture-in-Picture** | Force any unsupported app into Picture-in-Picture (PiP) mode using virtual display projection. |
 | **Screen Security & DRM** | Bypass `FLAG_SECURE` restrictions to allow screenshots and screen recording in secure/banking apps. |
 | **Auto DND (Zen Mode)** | Automated Do Not Disturb rules based on foreground app focus, custom schedules, and triggers. |
-| **DFRoot (DirtyFrag Exploit)** | Built-in privilege escalation helper using CVE-2026-43284 for supported kernel versions. |
+| **Root & Privilege Check** | Built-in environment inspector for Shizuku UID and available `su` binaries. |
 | **Quick Settings Tiles** | Interactive manager and setup suite for 18 custom Quick Settings tiles. |
 | **ShizuWall Firewall** | Advanced firewall interface featuring an integrated tracker & telemetry scanner and socket monitor. |
 | **Caffeinate** | Keep device screen awake with a tile and persistent notification for reading or navigation. |
@@ -138,7 +138,7 @@ The Labs catalog houses 40 system-level tools categorized cleanly across App Man
 | **Stealth Mode** | Anti-detection measures to prevent target apps from detecting Shizuku, root, or debugging state. |
 | **Permissions Manager** | Overview and revocation/granting of elevated permissions across all installed packages. |
 | **Shizuku Store** | Built-in catalog to discover and download open-source apps built for Shizuku. |
-| **Call Recording (ShizuCallRecorder)** | Native two-way call recording powered by privileged shell audio capture. |
+| **Call Recording** | Built-in local audio recording and optional call-state auto-recording using Android MediaRecorder. |
 | **WallYou Wallpapers** | In-app wallpaper browser, fetcher, and wallpaper switcher. |
 
 ### Modules System
@@ -155,18 +155,15 @@ OmniShizuku features a powerful, extensible module system inspired by Magisk/Ker
 - **Safe Installation** - Validation of module structure, props, and scripts before installation.
 - **Cross-Platform UI** - Optimized module screens for phones, tablets, TVs, and Wear OS.
 
-### Call Recording (ShizuCallRecorder Integration)
+### Call Recording
 
-Built-in support for call recording through Shizuku's privileged access:
+Built-in support for local audio recording and optional call-state auto-recording using standard Android `MediaRecorder`:
 
-- **Shell-Based Recording Engine** - Uses privileged shell services for reliable audio capture.
-- **Foreground Service** - Persistent recording service with proper notifications.
-- **InCallService Integration** - Automatic call detection and recording management.
-- **Recording Management** - View, play, rename, and delete recordings with an intuitive UI.
-- **Configurable Options** - Customize recording format, codec, source, and storage location.
-- **AIDL Interfaces** - Secure IPC between app components for recording control.
-- **Permission Handling** - Proper runtime permission management for call recording requirements.
-- **Background Operation** - Reliable recording even with app in background.
+- **MediaRecorder Pipeline** - Supports M4A (AAC), 3GP (AMR), and MP4 (AAC) local recording.
+- **Foreground Service** - Persistent recording foreground service (`microphone` type) with live notifications.
+- **Call State Auto-Recording** - Optional automatic start/stop via `PhoneStateReceiver` with incoming/outgoing/contact filters.
+- **Recording Management** - View, play, and delete recordings with an intuitive UI.
+- **Permission Handling** - Runtime permission checks for microphone, phone state, contacts, and notifications.
 
 ### AI & Developer Features
 
@@ -210,7 +207,7 @@ Built-in support for call recording through Shizuku's privileged access:
 | **Tracker & Telemetry Scanner** | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
 | **Caffeinate Screen Stay-Awake** | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
 | **Private DNS Auto-Revert & Cycles** | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
-| **DFRoot (Kernel Exploit Helper)** | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
+| **Root & Privilege Check** | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
 | **WallYou Dynamic Wallpapers** | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
 | **Universal Picture-in-Picture** | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
 | **Display Tweaker** | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
@@ -223,7 +220,7 @@ Built-in support for call recording through Shizuku's privileged access:
 | **Onboarding Flow** | ✅ | ❌ | ❌ | ✅ | ❌ | ❌ | ❌ |
 | **Stealth Features** | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
 | **Wireless ADB Auto-PIN** | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
-| **License** | Apache-2.0 | Apache-2.0 | Apache-2.0 | Apache-2.0 | Apache-2.0 | Apache-2.0 | MPL-2.0 |
+| **License** | GPL-3.0 | Apache-2.0 | Apache-2.0 | Apache-2.0 | Apache-2.0 | Apache-2.0 | MPL-2.0 |
 
 *Comparison is based on publicly available features at the time of writing. Features may change over time.*
 
@@ -355,7 +352,7 @@ The debug APK will be located at: `manager/build/outputs/apk/debug/manager-debug
 | `READ_EXTERNAL_STORAGE` / `MANAGE_EXTERNAL_STORAGE` | File access | File Explorer, APK installation |
 | `POST_NOTIFICATIONS` | Show notifications | Services, Caffeinate, Recording |
 | `FOREGROUND_SERVICE` | Run background services | Call recording, ShizuWall, Caffeinate |
-| `READ_PHONE_STATE`, `RECORD_AUDIO` | Call detection and recording | ShizuCallRecorder |
+| `READ_PHONE_STATE`, `RECORD_AUDIO` | Call detection and recording | Call Recorder |
 | `BIND_ACCESSIBILITY_SERVICE` | Auto-fill Wireless ADB PIN | Wireless ADB Auto-PIN (opt-in) |
 | `PACKAGE_USAGE_STATS` | Usage data access | Some optimization features |
 | `REQUEST_INSTALL_PACKAGES` | Install APKs | Package Installer Pro |
@@ -405,7 +402,10 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for more details.
 
 ### Module Developers & Integrations
 
-- **[kitsumed/ShizuCallRecorder](https://github.com/kitsumed/ShizuCallRecorder)** - Call recording functionality integration
+- **[legendsayantan/ShizuTools](https://github.com/legendsayantan/ShizuTools)** - MixedAudio, SoundMaster, LookBack, ThemePatcher, UniversalPiP, and IntentShell components (GPL-3.0)
+- **[you-apps/WallYou](https://github.com/you-apps/WallYou)** - `wallpaper-apis` module and wallpaper integration (GPL-3.0)
+- **[unvoiddd/Dolphy-App](https://github.com/unvoiddd/Dolphy-App)** - Dolphy module integration (GPL-3.0)
+- **[sameerasw/essentials](https://github.com/sameerasw/essentials)** - Device utilities, watermark engine, and Caffeinate components (MIT)
 - **[RBN-Apps/Quick-Tile-Settings](https://github.com/RBN-Apps/Quick-Tile-Settings)** - Companion app integration
 - **[AhmetCanArslan/ShizuWall](https://github.com/AhmetCanArslan/ShizuWall)** - Companion app integration
 - **[Shevery Modules Community](https://github.com/topics/shevery-modules)** - Community module ecosystem
@@ -428,22 +428,23 @@ OmniShizuku stands apart by combining the power of Shizuku with a comprehensive 
 
 ## 📄 License
 
-This project is licensed under the **GNU General Public License v3.0 (GPL-3.0)**. See the [LICENSE](LICENSE) file for full details.
+This project is licensed under the **GNU General Public License v3.0 (GPL-3.0)**. See the [LICENSE](LICENSE) file for the full license text and [NOTICE](NOTICE) for third-party copyright and license attributions.
 
 ```
-Copyright 2024-2026 krishna3163
+Copyright (C) 2024-2026 krishna3163 and contributors
 
-Licensed under the Apache License, Version 2.0 (the "License");
-you may not use this file except in compliance with the License.
-You may obtain a copy of the License at
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU General Public License as published by
+the Free Software Foundation, either version 3 of the License, or
+(at your option) any later version.
 
-    http://www.apache.org/licenses/LICENSE-2.0
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+GNU General Public License for more details.
 
-Unless required by applicable law or agreed to in writing, software
-distributed under the License is distributed on an "AS IS" BASIS,
-WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-See the License for the specific language governing permissions and
-limitations under the License.
+You should have received a copy of the GNU General Public License
+along with this program.  If not, see <https://www.gnu.org/licenses/>.
 ```
 
 ---

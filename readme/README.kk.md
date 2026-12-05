@@ -7,7 +7,7 @@
 **Жақсартылған модульдері, заманауи интерфейсі және кеңейтілген жүйені басқару мүмкіндіктері бар қуатты, мүмкіндіктері мол Shizuku шанышқысы.**
 
 [![GitHub](https://img.shields.io/badge/GitHub-krishna3163%2FOmniShizuku-blue?logo=github&style=for-the-badge)](https://github.com/krishna3163/OmniShizuku)
-[![Лицензия: Apache-2.0](https://img.shields.io/badge/Лицензия-Apache%202.0-blue.svg?style=for-the-badge)](../LICENSE)
+[![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg?style=for-the-badge)](../LICENSE)
 [![Android](https://img.shields.io/badge/Android-5.0%2B-green?logo=android&style=for-the-badge)](https://developer.android.com)
 [![API](https://img.shields.io/badge/API%20Level-21%2B-brightgreen?style=for-the-badge)](https://developer.android.com/guide/topics/manifest/uses-sdk-element)
 [![Shizuku](https://img.shields.io/badge/Powered%20by-Shizuku%20API-orange?style=for-the-badge)](https://github.com/RikkaApps/Shizuku)
@@ -26,7 +26,7 @@
 - [Негізгі мүмкіндіктер](#-кілт-мүмкіндіктер)
   - [Зертхана - Кеңейтілген жүйелік құралдар (40 Құрал)](#labs---advanced-жүйе құралдары)
   - [Модульдер жүйесі](#modules-жүйе)
-  - [Қоңырауларды жазу (ShizuCallRecorder Integration)](#call-recording-shizucallrecorder-integration)
+  - [Қоңырауларды жазу (Call Recorder Integration)](#call-recording-Call Recorder-integration)
   - [AI және әзірлеуші мүмкіндіктері](#ai--әзірлеуші мүмкіндіктері)
   - [UI/UX жақсартулары](#uiux-жетілдірулер)
 - [Мүмкіндіктерді салыстыру](#-функцияны-басқа-шизуку-шанышқыларымен-салыстыру)
@@ -66,7 +66,7 @@
 | **Жүйелік басқару элементтері және электр құралдары** | **Native ShizuWall брандмауэр** |
 |:---:|:---:|
 | <img src="../screenshots/labs_tools.png" width="260" alt="Labs System Tools" /> | <img src="../screenshots/shizuwall.png" width="260" alt="ShizuWall Firewall" /> |
-| Doze, аралас аудио, жеке DNS, экран қауіпсіздігі және DFRoot функцияларын орындаңыз | Трекер сканері және қолданба ережелері бар нөлдік VPN жергілікті брандмауэр |
+| Doze, аралас аудио, жеке DNS, экран қауіпсіздігі және Root & Privilege Check функцияларын орындаңыз | Трекер сканері және қолданба ережелері бар нөлдік VPN жергілікті брандмауэр |
 
 ---
 
@@ -117,7 +117,7 @@ Labs каталогында қолданбаларды басқару, жүйе�
 | **Әмбебап сурет-суреттегі сурет** | Виртуалды дисплей проекциясын пайдаланып, кез келген қолдау көрсетілмейтін қолданбаны «Суреттегі сурет» (PiP) режиміне күштеп енгізіңіз. |
 | **Экран қауіпсіздігі және DRM** | Қауіпсіз/банктік қолданбаларда скриншоттар мен экранды жазуға рұқсат беру үшін `FLAG_SECURE` шектеулерін айналып өтіңіз. |
 | **Авто DND (Zen режимі)** | Мазаламау режимінің автоматтандырылған ережелері алдыңғы қатардағы қолданба фокусына, реттелетін кестелерге және триггерлерге негізделген. |
-| **DFRoot (DirtyFrag Exploit)** | Қолдау көрсетілетін ядро нұсқалары үшін CVE-2026-43284 қолданатын кірістірілген артықшылықты арттыру көмекшісі. |
+| **Root & Privilege Check** | Қолдау көрсетілетін ядро нұсқалары үшін Root & Privilege Check қолданатын кірістірілген артықшылықты арттыру көмекшісі. |
 | **Жылдам параметрлер тақтайшалары** | 18 реттелетін жылдам параметрлер тақтасына арналған интерактивті басқарушы және орнату жинағы. |
 | **ShizuWall брандмауэр** | Біріктірілген трекер және телеметрия сканері және ұяшық мониторы бар кеңейтілген брандмауэр интерфейсі. |
 | **Кофеинат** | Оқу немесе навигация үшін тақта және тұрақты хабарландыру арқылы құрылғы экранын сергек ұстаңыз. |
@@ -138,7 +138,7 @@ Labs каталогында қолданбаларды басқару, жүйе�
 | **Жасырын режим** | Мақсатты қолданбалардың Shizuku, түбір немесе жөндеу күйін анықтауына жол бермеу үшін анықтауға қарсы шаралар. |
 | **Рұқсаттар менеджері** | Барлық орнатылған пакеттер бойынша жоғары рұқсаттарды шолу және қайтарып алу/беру. |
 | **Шидзуку дүкені** | Shizuku үшін жасалған ашық бастапқы қолданбаларды табуға және жүктеп алуға арналған кірістірілген каталог. |
-| **Қоңырауды жазу (ShizuCallRecorder)** | Артықшылықты қабықша аудио түсіру арқылы қуатталған жергілікті екі жақты қоңырау жазбасы. |
+| **Қоңырауды жазу (Call Recorder)** | Артықшылықты қабықша аудио түсіру арқылы қуатталған жергілікті екі жақты қоңырау жазбасы. |
 | **WallYou тұсқағаздары** | Қолданбадағы тұсқағаз браузері, алу және тұсқағаз ауыстырғышы. |
 
 ### Модульдер жүйесі
@@ -155,7 +155,7 @@ OmniShizuku Magisk/KernelSU модульдерінен шабыттандыры�
 - **Қауіпсіз орнату** - орнату алдында модуль құрылымын, тіректерді және сценарийлерді тексеру.
 - **Cross-Platform UI** - телефондар, планшеттер, теледидарлар және Wear OS үшін оңтайландырылған модуль экрандары.
 
-### Қоңырауларды жазу (ShizuCallRecorder интеграциясы)
+### Қоңырауларды жазу (Call Recorder интеграциясы)
 
 Шидзуку артықшылықты қатынасы арқылы қоңырауды жазуға кірістірілген қолдау:
 
@@ -210,7 +210,7 @@ OmniShizuku Magisk/KernelSU модульдерінен шабыттандыры�
 | **Трекер және телеметрия сканері** | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
 | **Кофеинді экран сергек болу** | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
 | **Жеке DNS автоматты түрде қайтару және циклдер** | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
-| **DFRoot (ядроны пайдалану көмекшісі)** | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
+| **Root & Privilege Check** | Built-in environment inspector for Shizuku UID and `su` binaries. |
 | **WallYou динамикалық тұсқағаздары** | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
 | **Әмбебап сурет-суреттегі сурет** | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
 | **Дисплей твикері** | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
@@ -223,7 +223,7 @@ OmniShizuku Magisk/KernelSU модульдерінен шабыттандыры�
 | **Оқушы ағыны** | ✅ | ❌ | ❌ | ✅ | ❌ | ❌ | ❌ |
 | **Stealth мүмкіндіктері** | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
 | **Сымсыз ADB автоматты PIN коды** | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
-| **Лицензия** | Apache-2.0 | Apache-2.0 | Apache-2.0 | Apache-2.0 | Apache-2.0 | Apache-2.0 | MPL-2.0 |
+| **Лицензия** | GPL-3.0 | Apache-2.0 | Apache-2.0 | Apache-2.0 | Apache-2.0 | Apache-2.0 | MPL-2.0 |
 
 *Салыстыру жазу кезінде жалпыға қолжетімді мүмкіндіктерге негізделген. Мүмкіндіктер уақыт өте өзгеруі мүмкін.*
 
@@ -355,7 +355,7 @@ cd OmniShizuku
 | `READ_EXTERNAL_STORAGE` / `СЫРТҚЫ_САҚТАУДЫ БАСҚАРУ` | Файлға қол жеткізу | File Explorer, APK орнату |
 | `POST_NOTIFICATIONS` | Хабарландыруларды көрсету | Қызметтер, Кофеинат, Жазу |
 | `FOREGROUND_SERVICE` | Фондық қызметтерді іске қосыңыз | Қоңырауларды жазу, ShizuWall, Кофеинат |
-| `READ_PHONE_STATE`, `RECORD_AUDIO` | Қоңырауды анықтау және жазу | ShizuCallRecorder |
+| `READ_PHONE_STATE`, `RECORD_AUDIO` | Қоңырауды анықтау және жазу | Call Recorder |
 | `BIND_ACCESSIBILITY_SERVICE` | Сымсыз ADB PIN кодын автоматты түрде толтыру | Сымсыз ADB автоматты PIN коды (қосу) |
 | `PACKAGE_USAGE_STATS` | Қолдану деректеріне қол жеткізу | Кейбір оңтайландыру мүмкіндіктері |
 | `REQUEST_INSTALL_PACKAGES` | APK файлдарын орнатыңыз | Package Installer Pro |
@@ -405,7 +405,7 @@ See [CONTRIBUTING.md](../CONTRIBUTING.md) for more details.
 
 ### Модуль әзірлеушілері және интеграциялары
 
-- **[kitsumed/ShizuCallRecorder](https://github.com/kitsumed/ShizuCallRecorder)** - Қоңырауларды жазу функцияларын біріктіру
+- **[legendsayantan/ShizuTools](https://github.com/legendsayantan/ShizuTools)** & **[you-apps/WallYou](https://github.com/you-apps/WallYou)** & **[unvoiddd/Dolphy-App](https://github.com/unvoiddd/Dolphy-App)** (GPL-3.0)
 - **[RBN-Apps/Quick-Tile-Settings](https://github.com/RBN-Apps/Quick-Tile-Settings)** - Серіктес қолданбаларды біріктіру
 - **[AhmetCanArslan/ShizuWall](https://github.com/AhmetCanArslan/ShizuWall)** - серіктес қолданба интеграциясы
 - **[Shevery Modules қауымдастығы](https://github.com/topics/shevery-modules)** - Қауымдастық модулінің экожүйесі
@@ -428,22 +428,23 @@ OmniShizuku бір әдемі жобаланған қолданбада Shizuku 
 
 ## 📄 Лицензия
 
-This project is licensed under the **Apache Лицензия 2.0**. See the [LICENSE](../LICENSE) file for full details.
+This project is licensed under the **GNU General Public License v3.0 (GPL-3.0)**. See the [LICENSE](../LICENSE) and [NOTICE](../NOTICE) files for full details.
 
 ```
-Copyright 2024-2026 krishna3163
+Copyright (C) 2024-2026 krishna3163 and contributors
 
-Licensed under the Apache License, Version 2.0 (the "License");
-you may not use this file except in compliance with the License.
-You may obtain a copy of the License at
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU General Public License as published by
+the Free Software Foundation, either version 3 of the License, or
+(at your option) any later version.
 
-    http://www.apache.org/licenses/LICENSE-2.0
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+GNU General Public License for more details.
 
-Unless required by applicable law or agreed to in writing, software
-distributed under the License is distributed on an "AS IS" BASIS,
-WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-See the License for the specific language governing permissions and
-limitations under the License.
+You should have received a copy of the GNU General Public License
+along with this program.  If not, see <https://www.gnu.org/licenses/>.
 ```
 
 ---

@@ -7,7 +7,6 @@
     <queries>
         <package android:name="moe.shizuku.privileged.api" />
         <package android:name="com.google.android.gm" />
-        <package android:name="com.kitsumed.shizucallrecorder" />
         <package android:name="com.rbn.qtsettings" />
         <package android:name="com.arslan.shizuwall" />
         <intent>
@@ -74,7 +73,7 @@
         android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"
         tools:ignore="ProtectedPermissions" />
 
-    <!-- Call recording permissions (ShizuCallRecorder integration) -->
+    <!-- Call recording permissions -->
     <uses-permission android:name="android.permission.READ_PHONE_STATE" />
     <uses-permission android:name="android.permission.READ_CALL_LOG" tools:ignore="SmsAndCallLogPolicy" />
     <uses-permission android:name="android.permission.MANAGE_ONGOING_CALLS" />
@@ -834,20 +833,7 @@
             android:exported="false"
             android:foregroundServiceType="specialUse" />
 
-        <!-- ShizuCallRecorder: InCallService for call detection -->
-        <service
-            android:name=".callrecorder.CallRecorderInCallService"
-            android:permission="android.permission.BIND_INCALL_SERVICE"
-            android:exported="true"
-            tools:targetApi="31">
-            <meta-data android:name="android.telecom.IN_CALL_SERVICE_UI" android:value="false" />
-            <meta-data android:name="android.telecom.INCLUDE_SELF_MANAGED_CALLS" android:value="true" />
-            <intent-filter>
-                <action android:name="android.telecom.InCallService" />
-            </intent-filter>
-        </service>
-
-        <!-- ShizuCallRecorder: Phone state receiver for call detection -->
+        <!-- Phone state receiver for call detection -->
         <receiver
             android:name=".callrecorder.PhoneStateReceiver"
             android:permission="android.permission.READ_PHONE_STATE"
@@ -858,21 +844,11 @@
             </intent-filter>
         </receiver>
 
-        <!-- ShizuCallRecorder: Recording foreground service -->
+        <!-- Recording foreground service -->
         <service
             android:name=".callrecorder.RecordingForegroundService"
             android:exported="false"
-            android:foregroundServiceType="dataSync|specialUse">
-            <property
-                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
-                android:value="Call recording: captures and writes audio stream during phone calls via Shizuku." />
-        </service>
-
-        <!-- ShizuCallRecorder: Shell service running in privileged shell process (UID 2000/0) -->
-        <service
-            android:name=".callrecorder.ShellService"
-            android:enabled="true"
-            android:exported="false" />
+            android:foregroundServiceType="microphone" />
 
 
         <!-- Settings Quick Settings Tiles -->

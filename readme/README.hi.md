@@ -7,7 +7,7 @@
 **उन्नत मॉड्यूल, आधुनिक यूआई और विस्तारित सिस्टम नियंत्रण क्षमताओं के साथ शिज़ुकु का एक शक्तिशाली, सुविधा संपन्न कांटा (Fork)।**
 
 [![GitHub](https://img.shields.io/badge/GitHub-krishna3163%2FOmniShizuku-blue?logo=github&style=for-the-badge)](https://github.com/krishna3163/OmniShizuku)
-[![License: Apache-2.0](https://img.shields.io/badge/License-Apache%202.0-blue.svg?style=for-the-badge)](../LICENSE)
+[![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg?style=for-the-badge)](../LICENSE)
 [![Android](https://img.shields.io/badge/Android-5.0%2B-green?logo=android&style=for-the-badge)](https://developer.android.com)
 [![API](https://img.shields.io/badge/API%20Level-21%2B-brightgreen?style=for-the-badge)](https://developer.android.com/guide/topics/manifest/uses-sdk-element)
 [![Shizuku](https://img.shields.io/badge/Powered%20by-Shizuku%20API-orange?style=for-the-badge)](https://github.com/RikkaApps/Shizuku)
@@ -26,7 +26,7 @@
 - [मुख्य विशेषताएं](#-मुख्य-विशेषताएं)
   - [लैब्स - एडवांस्ड सिस्टम टूल्स (40 टूल्स)](#लैब्स---एडवांस्ड-सिस्टम-टूल्स)
   - [मॉड्यूल सिस्टम](#मॉड्यूल-सिस्टम)
-  - [कॉल रिकॉर्डिंग (ShizuCallRecorder इंटीग्रेशन)](#कॉल-रिकॉर्डिंग-shizucallrecorder-इंटीग्रेशन)
+  - [कॉल रिकॉर्डिंग (Call Recorder इंटीग्रेशन)](#कॉल-रिकॉर्डिंग-Call Recorder-इंटीग्रेशन)
   - [AI और डेवलपर फीचर्स](#ai-और-डेवलपर-फीचर्स)
   - [UI/UX संवर्द्धन](#uiux-संवर्द्धन)
 - [अन्य Shizuku फोर्क्स के साथ फ़ीचर तुलना](#-अन्य-shizuku-फोर्क्स-के-साथ-फ़ीचर-तुलना)
@@ -65,7 +65,7 @@
 | **सिस्टम नियंत्रण और पावर टूल्स** | **मूल ShizuWall फ़ायरवॉल** |
 |:---:|:---:|
 | <img src="../screenshots/labs_tools.png" width="260" alt="Labs System Tools" /> | <img src="../screenshots/shizuwall.png" width="260" alt="ShizuWall Firewall" /> |
-| Enforce Doze, Mixed Audio, Private DNS, Screen Security & DFRoot | ट्रैकर स्कैनर और ऐप-ऑप नियमों के साथ शून्य-VPN मूल फ़ायरवॉल |
+| Enforce Doze, Mixed Audio, Private DNS, Screen Security & Root & Privilege Check | ट्रैकर स्कैनर और ऐप-ऑप नियमों के साथ शून्य-VPN मूल फ़ायरवॉल |
 
 ---
 
@@ -115,7 +115,7 @@
 | **Universal Picture-in-Picture** | वर्चुअल डिस्प्ले प्रोजेक्शन का उपयोग करके किसी भी असमर्थित ऐप को पिक्चर-इन-पिक्चर (PiP) में चलाएं। |
 | **Screen Security & DRM** | बैंकिंग और सुरक्षित ऐप्स में स्क्रीनशॉट और स्क्रीन रिकॉर्डिंग की अनुमति देने के लिए `FLAG_SECURE` को बायपास करें। |
 | **Auto DND (Zen Mode)** | फ़ोरग्राउंड ऐप फ़ोकस, शेड्यूल और ट्रिगर्स के आधार पर स्वचालित डू नॉट डिस्टर्ब नियम। |
-| **DFRoot (DirtyFrag Exploit)** | समर्थित कर्नेल संस्करणों के लिए CVE-2026-43284 का उपयोग करके विशेषाधिकार वृद्धि सहायक। |
+| **Root & Privilege Check** | समर्थित कर्नेल संस्करणों के लिए Root & Privilege Check का उपयोग करके विशेषाधिकार वृद्धि सहायक। |
 | **Quick Settings Tiles** | 18 कस्टम क्विक सेटिंग्स टाइल्स के लिए इंटरैक्टिव मैनेजर और सेटअप सुइट। |
 | **ShizuWall Firewall** | एकीकृत ट्रैकर और टेलीमेट्री स्कैनर के साथ उन्नत फ़ायरवॉल इंटरफ़ेस। |
 | **Caffeinate** | पढ़ने या नेविगेशन के लिए डिवाइस स्क्रीन को हमेशा चालू रखें। |
@@ -136,7 +136,7 @@
 | **Stealth Mode** | ऐप्स को शिज़ुकु, रूट या डिबगिंग स्थिति का पता लगाने से रोकने के लिए एंटी-डिटेक्शन उपाय। |
 | **Permissions Manager** | सभी इंस्टॉल किए गए पैकेजों में विशेषाधिकार प्राप्त अनुमतियों का प्रबंधन। |
 | **Shizuku Store** | शिज़ुकु के लिए बनाए गए ओपन-सोर्स ऐप्स खोजने और डाउनलोड करने के लिए इन-बिल्ट स्टोर। |
-| **Call Recording (ShizuCallRecorder)** | विशेषाधिकार प्राप्त शेल ऑडियो कैप्चर द्वारा संचालित मूल दो-तरफ़ा कॉल रिकॉर्डिंग। |
+| **Call Recording (Call Recorder)** | विशेषाधिकार प्राप्त शेल ऑडियो कैप्चर द्वारा संचालित मूल दो-तरफ़ा कॉल रिकॉर्डिंग। |
 | **WallYou Wallpapers** | इन-ऐप वॉलपेपर ब्राउज़र, डाउनलोडर और वॉलपेपर स्विचर। |
 
 ---
@@ -151,7 +151,7 @@ OmniShizuku में एक शक्तिशाली मॉड्यूल �
 
 ---
 
-### कॉल रिकॉर्डिंग (ShizuCallRecorder इंटीग्रेशन)
+### कॉल रिकॉर्डिंग (Call Recorder इंटीग्रेशन)
 
 Shizuku के विशेषाधिकार प्राप्त एक्सेस के माध्यम से कॉल रिकॉर्डिंग:
 - **शेल-आधारित रिकॉर्डिंग इंजन** - विश्वसनीय ऑडियो कैप्चर के लिए विशेषाधिकार प्राप्त शेल सेवाओं का उपयोग।
@@ -179,7 +179,7 @@ Shizuku के विशेषाधिकार प्राप्त एक्
 | **ट्रैकर एवं टेलीमेट्री स्कैनर** | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
 | **कैफ़िनेट स्क्रीन स्टे-अवेक** | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
 | **प्राइवेट DNS ऑटो-रिवर्ट एवं साइकल** | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
-| **DFRoot (कर्नेल एक्सप्लॉइट हेल्पर)** | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
+| **Root & Privilege Check** | Built-in environment inspector for Shizuku UID and `su` binaries. |
 | **WallYou वॉलपेपर्स** | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
 | **यूनिवर्सल पिक्चर-इन-पिक्चर (PiP)** | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
 | **डिस्प्ले ट्वीकर** | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
@@ -190,7 +190,7 @@ Shizuku के विशेषाधिकार प्राप्त एक्
 | **मटेरियल 3 एक्सप्रेसिव** | ✅ | ❌ | Material 3 | Material 3 | Material 3 | ❌ | ❌ |
 | **TV / Wear OS समर्थन** | ✅ | आंशिक | आंशिक | आंशिक | ❌ | ❌ | ❌ |
 | **वायरलेस ADB ऑटो-पिन** | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
-| **लाइसेंस** | Apache-2.0 | Apache-2.0 | Apache-2.0 | Apache-2.0 | Apache-2.0 | Apache-2.0 | MPL-2.0 |
+| **लाइसेंस** | GPL-3.0 | Apache-2.0 | Apache-2.0 | Apache-2.0 | Apache-2.0 | Apache-2.0 | MPL-2.0 |
 
 ---
 
@@ -232,7 +232,7 @@ OmniShizuku सुरक्षा को प्राथमिकता दे�
 | `READ_EXTERNAL_STORAGE` / `MANAGE_EXTERNAL_STORAGE` | फ़ाइल एक्सेस | फ़ाइल एक्सप्लोरर, APK इंस्टॉलेशन |
 | `POST_NOTIFICATIONS` | सूचनाएं दिखाएं | सेवाएँ, Caffeinate, रिकॉर्डिंग |
 | `FOREGROUND_SERVICE` | बैकग्राउंड सेवाएँ चलाएं | कॉल रिकॉर्डिंग, ShizuWall, Caffeinate |
-| `READ_PHONE_STATE`, `RECORD_AUDIO` | कॉल का पता लगाना और रिकॉर्डिंग | ShizuCallRecorder |
+| `READ_PHONE_STATE`, `RECORD_AUDIO` | कॉल का पता लगाना और रिकॉर्डिंग | Call Recorder |
 | `BIND_ACCESSIBILITY_SERVICE` | वायरलेस ADB पिन ऑटो-फिल | वायरलेस ADB ऑटो-पिन (वैकल्पिक) |
 | `PACKAGE_USAGE_STATS` | उपयोग डेटा एक्सेस | अनुकूलन सुविधाएँ |
 | `REQUEST_INSTALL_PACKAGES` | एपीके इंस्टॉल करें | पैकेज इंस्टॉलर प्रो |
@@ -257,7 +257,7 @@ OmniShizuku सुरक्षा को प्राथमिकता दे�
 - **[RikkaApps/Shizuku](https://github.com/RikkaApps/Shizuku)** - मूल परियोजना जिसने यह सब संभव बनाया।
 - **[Dhizuku](https://github.com/iamr0s/Dhizuku)** - Dhizuku API एकीकरण समर्थन के लिए।
 - **[Universal Android Debloater (UAD)](https://github.com/0x192/universal-android-debloater)** - सुरक्षा रैंकिंग और डिब्लोटिंग पद्धति।
-- **[kitsumed/ShizuCallRecorder](https://github.com/kitsumed/ShizuCallRecorder)** - कॉल रिकॉर्डिंग कार्यक्षमता एकीकरण।
+- **[legendsayantan/ShizuTools](https://github.com/legendsayantan/ShizuTools)** & **[you-apps/WallYou](https://github.com/you-apps/WallYou)** & **[unvoiddd/Dolphy-App](https://github.com/unvoiddd/Dolphy-App)** (GPL-3.0)
 - **[AhmetCanArslan/ShizuWall](https://github.com/AhmetCanArslan/ShizuWall)** - ShizuWall साथी ऐप एकीकरण।
 - **[RBN-Apps/Quick-Tile-Settings](https://github.com/RBN-Apps/Quick-Tile-Settings)** - क्विक सेटिंग्स टाइल प्रेरणा।
 
@@ -265,7 +265,7 @@ OmniShizuku सुरक्षा को प्राथमिकता दे�
 
 ## 📄 लाइसेंस
 
-यह परियोजना **Apache License 2.0** के तहत लाइसेंस प्राप्त है। पूर्ण विवरण के लिए [LICENSE](../LICENSE) फ़ाइल देखें।
+यह परियोजना **GNU General Public License v3.0 (GPL-3.0)** के तहत लाइसेंस प्राप्त है। पूर्ण विवरण के लिए [LICENSE](../LICENSE) और [NOTICE](../NOTICE) फ़ाइल देखें।
 
 ---
 
