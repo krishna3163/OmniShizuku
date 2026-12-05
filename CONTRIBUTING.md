@@ -20,11 +20,15 @@ Thank you for contributing to the OmniShizuku repository. Please follow these gu
 - Use state hoisting and avoid deep nesting in Compose. Use `ShizukuExpressiveTheme`.
 - Run internal linters before submitting.
 
-## Automated Fixes via MCP (for AI Agents)
+## Contributing with AI Agents (MCP)
 
-This repository includes an out-of-the-box Model Context Protocol server ([`.mcp.json`](.mcp.json) -> [`tools/mcp/omnishizuku-fixer/server.py`](tools/mcp/omnishizuku-fixer/server.py)) so any AI coding agent can inspect open GitHub issues or failing CI runs, apply scoped fixes, run Gradle verification, and open a PR without ever pushing directly to `main`.
+This repository includes an out-of-the-box Model Context Protocol server ([`.mcp.json`](.mcp.json) -> [`tools/mcp/omnishizuku-fixer/server.py`](tools/mcp/omnishizuku-fixer/server.py)) so any AI coding agent has everything needed to contribute:
 
-See [docs/mcp-agent-fixer.md](docs/mcp-agent-fixer.md) for setup, available tools, and example prompts, and [docs/labs-guide.md](docs/labs-guide.md) when adding Labs features.
+- **Inspect & Fix Bugs/CI**: `list_issues`, `get_issue`, `list_failed_runs`, `get_run_log`, `search_code`, `read_file`, surgical `edit_file`, `run_checks`, and `create_fix_pr`.
+- **Create & Test Custom Labs from Use Cases**: `get_project_guide`, `list_labs`, `analyze_lab_use_case` (evaluates Shizuku ADB vs Root-only vs Device Owner vs Android API compatibility), `probe_adb` (tests commands directly on an attached Android device), and `scaffold_lab` (wires `Detail.kt`, `FeatureRegistry.kt`, `LabsScreen.kt`, `DetailHost.kt`, `labs_strings.xml`, a Compose Screen, and a unit test).
+- **Safe PR Workflow**: `create_fix_pr` refuses direct pushes to `main` and opens a PR on a new branch (auto-linking `Fixes #<issue_number>`).
+
+See [docs/mcp-agent-fixer.md](docs/mcp-agent-fixer.md) for setup, full tool specs, and example prompts, and [docs/labs-guide.md](docs/labs-guide.md) when adding Labs features manually or via AI.
 
 ## Attention!
 
