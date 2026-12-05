@@ -7,7 +7,7 @@
 **Мощная, многофункциональная версия Shizuku с улучшенными модулями, современным пользовательским интерфейсом и расширенными возможностями управления системой.**
 
 [![GitHub](https://img.shields.io/badge/GitHub-krishna3163%2FOmniShizuku-blue?logo=github&style=for-the-badge)](https://github.com/krishna3163/OmniShizuku)
-[![Лицензия: Апач-2.0](https://img.shields.io/badge/Лицензия-Apache%202.0-blue.svg?style=for-the-badge)](../LICENSE)
+[![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg?style=for-the-badge)](../LICENSE)
 [![Android](https://img.shields.io/badge/Android-5.0%2B-green?logo=android&style=for-the-badge)](https://developer.android.com)
 [![API](https://img.shields.io/badge/API%20Level-21%2B-brightgreen?style=for-the-badge)](https://developer.android.com/guide/topics/manifest/uses-sdk-element)
 [![Shizuku](https://img.shields.io/badge/Powered%20by-Shizuku%20API-orange?style=for-the-badge)](https://github.com/RikkaApps/Shizuku)
@@ -26,7 +26,7 @@
 - [Основные функции](#-ключевые функции)
   - [Лаборатория — Расширенные системные инструменты (40 инструментов)](#labs---advanced-system-tools)
   - [Система модулей](#modules-system)
-  - [Запись вызовов (интеграция СидзуЗапись Вызовов)](#call-recording-shizucallrecorder-integration)
+  - [Запись вызовов (интеграция Call Recorder)](#call-recording-Call Recorder-integration)
   - [Функции искусственного интеллекта и разработчиков](#ai--developer-features)
   - [Улучшения пользовательского интерфейса/UX](#uiux-enhancements)
 - [Сравнение функций] (#-сравнение-функций с другими вилками-сидзуку)
@@ -66,7 +66,7 @@ Built with **Material Design 3 Expressive**, OmniShizuku empowers users to take 
 | **Системные элементы управления и электроинструменты** | **Встроенный брандмауэр ShizuWall** |
 |:---:|:---:|
 | <img src="../screenshots/labs_tools.png" width="260" alt="Labs System Tools" /> | <img src="../screenshots/shizuwall.png" width="260" alt="ShizuWall Firewall" /> |
-| Enforce Doze, смешанное аудио, частный DNS, безопасность экрана и DFRoot | Собственный межсетевой экран с нулевым VPN, сканером трекеров и правилами приложений |
+| Enforce Doze, смешанное аудио, частный DNS, безопасность экрана и Root & Privilege Check | Собственный межсетевой экран с нулевым VPN, сканером трекеров и правилами приложений |
 
 ---
 
@@ -117,7 +117,7 @@ Built with **Material Design 3 Expressive**, OmniShizuku empowers users to take 
 | **Универсальная картинка в картинке** | Переведите любое неподдерживаемое приложение в режим «картинка в картинке» (PiP) с помощью проекции виртуального дисплея. |
 | **Безопасность экрана и DRM** | Обходите ограничения FLAG_SECURE, чтобы разрешить снимки экрана и запись экрана в безопасных/банковских приложениях. |
 | **Автоматический режим «Не беспокоить» (режим «Дзен»)** | Автоматизированные правила «Не беспокоить», основанные на фокусе приложения на переднем плане, настраиваемых расписаниях и триггерах. |
-| **DFRoot (эксплойт DirtyFrag)** | Встроенный помощник по повышению привилегий с использованием CVE-2026-43284 для поддерживаемых версий ядра. |
+| **Root & Privilege Check** | Built-in environment inspector for Shizuku UID and `su` binaries. |
 | **Плитки быстрых настроек** | Интерактивный менеджер и набор настроек для 18 пользовательских плиток быстрых настроек. |
 | **Брандмауэр ShizuWall** | Усовершенствованный интерфейс брандмауэра со встроенным трекером и сканером телеметрии, а также монитором разъемов. |
 | **Кофеинат** | Держите экран устройства активным с помощью плитки и постоянного уведомления о чтении или навигации. |
@@ -138,7 +138,7 @@ Built with **Material Design 3 Expressive**, OmniShizuku empowers users to take 
 | **Скрытый режим** | Меры по предотвращению обнаружения, позволяющие целевым приложениям не обнаруживать состояние Шизуку, root или отладки. |
 | **Менеджер разрешений** | Обзор и отзыв/предоставление повышенных разрешений для всех установленных пакетов. |
 | **Магазин Сидзуку** | Встроенный каталог для поиска и загрузки приложений с открытым исходным кодом, созданных для Shizuku. |
-| **Запись разговоров (СидзуЗапись Вызовов)** | Встроенная двусторонняя запись разговоров с использованием привилегированного захвата звука оболочки. |
+| **Запись разговоров (Call Recorder)** | Встроенная двусторонняя запись разговоров с использованием привилегированного захвата звука оболочки. |
 | **Обои WallYou** | Браузер обоев в приложении, сборщик и переключатель обоев. |
 
 ### Система модулей
@@ -155,7 +155,7 @@ OmniShizuku имеет мощную расширяемую систему мод
 - **Безопасная установка** — проверка структуры модуля, реквизитов и скриптов перед установкой.
 - **Кроссплатформенный пользовательский интерфейс** – оптимизированные экраны модулей для телефонов, планшетов, телевизоров и ОС Wear.
 
-### Запись разговоров (интеграция с СидзуЗапись Вызовов)
+### Запись разговоров (интеграция с Call Recorder)
 
 Встроенная поддержка записи разговоров через привилегированный доступ Шизуку:
 
@@ -210,7 +210,7 @@ OmniShizuku имеет мощную расширяемую систему мод
 | **Трекер и сканер телеметрии** | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
 | **Экран кофеина «Не спать»** | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
 | **Автовозврат и циклы частного DNS** | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
-| **DFRoot (Помощник по эксплойтам ядра)** | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
+| **Root & Privilege Check** | Built-in environment inspector for Shizuku UID and `su` binaries. |
 | **Динамические обои WallYou** | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
 | **Универсальная картинка в картинке** | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
 | **Твикер дисплея** | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
@@ -355,7 +355,7 @@ APK-файл отладки будет расположен по адресу: `
 | `READ_EXTERNAL_STORAGE` / `MANAGE_EXTERNAL_STORAGE` | Доступ к файлам | Проводник, установка APK |
 | `POST_NOTIFICATIONS` | Показать уведомления | Услуги, Кофеинат, Запись |
 | `FOREGROUND_SERVICE` | Запуск фоновых служб | Запись разговоров, ShizuWall, Кофеинат |
-| `READ_PHONE_STATE`, `RECORD_AUDIO` | Обнаружение и запись звонков | СидзуЗапись Вызовов |
+| `READ_PHONE_STATE`, `RECORD_AUDIO` | Обнаружение и запись звонков | Call Recorder |
 | `BIND_ACCESSIBILITY_SERVICE` | Автоматическое заполнение PIN-кода беспроводной сети ADB | Беспроводной автоматический PIN-код ADB (по желанию) |
 | `PACKAGE_USAGE_STATS` | Доступ к данным об использовании | Некоторые особенности оптимизации |
 | `REQUEST_INSTALL_PACKAGES` | Установить APK-файлы | Установщик пакетов Pro |
@@ -405,7 +405,7 @@ See [CONTRIBUTING.md](../CONTRIBUTING.md) for more details.
 
 ### Разработчики модулей и интеграция
 
-- **[kitsumed/СидзуЗапись Вызовов](https://github.com/kitsumed/СидзуЗапись Вызовов)** — интеграция функции записи звонков.
+- **[legendsayantan/ShizuTools](https://github.com/legendsayantan/ShizuTools)** & **[you-apps/WallYou](https://github.com/you-apps/WallYou)** & **[unvoiddd/Dolphy-App](https://github.com/unvoiddd/Dolphy-App)** (GPL-3.0)
 - **[RBN-Apps/Quick-Tile-Settings](https://github.com/RBN-Apps/Quick-Tile-Settings)** — интеграция сопутствующего приложения.
 - **[AhmetCanArslan/ShizuWall](https://github.com/AhmetCanArslan/ShizuWall)** — интеграция с сопутствующим приложением.
 - **[Сообщество модулей Shevery](https://github.com/topics/chevery-modules)** – экосистема модулей сообщества.
@@ -428,22 +428,23 @@ OmniShizuku выделяется тем, что объединяет мощь Sh
 
 ## 📄 Лицензия
 
-This project is licensed under the **Apache Лицензия 2.0**. See the [LICENSE](../LICENSE) file for full details.
+This project is licensed under the **GNU General Public License v3.0 (GPL-3.0)**. See the [LICENSE](../LICENSE) and [NOTICE](../NOTICE) files for full details.
 
 ```
-Copyright 2024-2026 krishna3163
+Copyright (C) 2024-2026 krishna3163 and contributors
 
-Licensed under the Apache License, Version 2.0 (the "License");
-you may not use this file except in compliance with the License.
-You may obtain a copy of the License at
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU General Public License as published by
+the Free Software Foundation, either version 3 of the License, or
+(at your option) any later version.
 
-    http://www.apache.org/licenses/LICENSE-2.0
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+GNU General Public License for more details.
 
-Unless required by applicable law or agreed to in writing, software
-distributed under the License is distributed on an "AS IS" BASIS,
-WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-See the License for the specific language governing permissions and
-limitations under the License.
+You should have received a copy of the GNU General Public License
+along with this program.  If not, see <https://www.gnu.org/licenses/>.
 ```
 
 ---

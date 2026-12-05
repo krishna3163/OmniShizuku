@@ -7,7 +7,7 @@
 **功能强大、功能丰富的 Shizuku 分支，具有增强的模块、现代 UI 和扩展的系统控制功能。**
 
 [![GitHub](https://img.shields.io/badge/GitHub-krishna3163%2FOmniShizuku-blue?logo=github&style=for-the-badge)](https://github.com/krishna3163/OmniShizuku)
-[![许可证: 阿帕奇-2.0](https://img.shields.io/badge/许可证-Apache%202.0-blue.svg?style=for-the-badge)](../LICENSE)
+[![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg?style=for-the-badge)](../LICENSE)
 [![Android](https://img.shields.io/badge/Android-5.0%2B-green?logo=android&style=for-the-badge)](https://developer.android.com)
 [![API](https://img.shields.io/badge/API%20Level-21%2B-brightgreen?style=for-the-badge)](https://developer.android.com/guide/topics/manifest/uses-sdk-element)
 [![Shizuku](https://img.shields.io/badge/Powered%20by-Shizuku%20API-orange?style=for-the-badge)](https://github.com/RikkaApps/Shizuku)
@@ -26,7 +26,7 @@
 - [主要特点](#-关键-特点)
   - [实验室 - 高级系统工具（40 个工具）](#labs---advanced-system-tools)
   - [模块系统](#modules-system)
-  - [通话录音（Shizu通话记录器 集成）](#call-recording-shizucallrecorder-integration)
+  - [通话录音（Call Recorder 集成）](#call-recording-Call Recorder-integration)
   - [人工智能和开发者功能](#ai--developer-features)
   - [UI/UX 增强](#uiux-enhancements)
 - [功能比较](#-feature-comparison-with-other-shizuku-forks)
@@ -66,7 +66,7 @@ OmniShizuku 采用 **Material Design 3 Expressive** 构建，使用户能够完�
 | **系统控制和电动工具** | **本机 ShizuWall 防火墙** |
 |:---:|:---:|
 | <img src="../screenshots/labs_tools.png" width="260" alt="Labs System Tools" /> | <img src="../screenshots/shizuwall.png" width="260" alt="ShizuWall Firewall" /> |
-| 强制打瞌睡、混合音频、私有 DNS、屏幕安全和 DFRoot | 带有跟踪器扫描仪和 appop 规则的零 VPN 本机防火墙 |
+| 强制打瞌睡、混合音频、私有 DNS、屏幕安全和 Root & Privilege Check | 带有跟踪器扫描仪和 appop 规则的零 VPN 本机防火墙 |
 
 ---
 
@@ -117,7 +117,7 @@ OmniShizuku 采用 **Material Design 3 Expressive** 构建，使用户能够完�
 | **通用画中画** | 使用虚拟显示投影强制任何不受支持的应用程序进入画中画 (PiP) 模式。 |
 | **屏幕安全和 DRM** | 绕过“FLAG_SECURE”限制，允许在安全/银行应用程序中进行屏幕截图和屏幕录制。 |
 | **自动免打扰（Zen 模式）** | 基于前台应用程序焦点、自定义计划和触发器的自动请勿打扰规则。 |
-| **DFRoot（DirtyFrag 漏洞利用）** | 针对受支持的内核版本使用 CVE-2026-43284 的内置权限提升帮助程序。 |
+| **Root & Privilege Check** | Built-in environment inspector for Shizuku UID and `su` binaries. |
 | **快速设置图块** | 用于 18 个自定义快速设置图块的交互式管理器和设置套件。 |
 | **ShizuWall 防火墙** | 先进的防火墙接口具有集成的跟踪器和遥测扫描仪以及套接字监视器。 |
 | **咖啡因** | 通过磁贴和持久通知保持设备屏幕处于唤醒状态以进行阅读或导航。 |
@@ -138,7 +138,7 @@ OmniShizuku 采用 **Material Design 3 Expressive** 构建，使用户能够完�
 | **隐身模式** | 反检测措施，防止目标应用程序检测 Shizuku、root 或调试状态。 |
 | **权限管理器** | 概述和撤销/授予所有已安装软件包的提升权限。 |
 | **雫店** | 用于发现和下载为 Shizuku 构建的开源应用程序的内置目录。 |
-| **通话录音（Shizu通话记录器）** | 由特权 shell 音频捕获支持的本机双向通话录音。 |
+| **通话录音（Call Recorder）** | 由特权 shell 音频捕获支持的本机双向通话录音。 |
 | **WallYou壁纸** | 应用内壁纸浏览器、获取器和壁纸切换器。 |
 
 ### 模块系统
@@ -155,7 +155,7 @@ OmniShizuku 具有强大的、可扩展的模块系统，其灵感来自 Magisk/
 - **安全安装** - 安装前验证模块结构、道具和脚本。
 - **跨平台 UI** - 针对手机、平板电脑、电视和 Wear OS 优化的模块屏幕。
 
-### 通话录音（Shizu通话记录器 集成）
+### 通话录音（Call Recorder 集成）
 
 通过 Shizuku 的特权访问内置通话录音支持：
 
@@ -210,7 +210,7 @@ OmniShizuku 具有强大的、可扩展的模块系统，其灵感来自 Magisk/
 | **跟踪器和遥测扫描仪** | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
 | **咖啡因屏幕保持清醒** | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
 | **私有 DNS 自动恢复和周期** | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
-| **DFRoot（内核漏洞利用助手）** | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
+| **Root & Privilege Check** | Built-in environment inspector for Shizuku UID and `su` binaries. |
 | **WallYou动态壁纸** | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
 | **通用画中画** | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
 | **显示调整器** | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
@@ -355,7 +355,7 @@ cd OmniShizuku
 | `READ_EXTERNAL_STORAGE` / `MANAGE_EXTERNAL_STORAGE` | 文件访问 | 文件资源管理器、APK 安装 |
 | `POST_通知` | 显示通知 | 服务、咖啡因、录音 |
 | `前台服务` | 运行后台服务 | 通话录音、ShizuWall、咖啡因 |
-| `READ_PHONE_STATE`、`RECORD_AUDIO` | 呼叫检测和录音 | Shizu通话记录器 |
+| `READ_PHONE_STATE`、`RECORD_AUDIO` | 呼叫检测和录音 | Call Recorder |
 | `BIND_ACCESSIBILITY_SERVICE` | 自动填写无线 ADB PIN | 无线 ADB 自动 PIN（选择加入） |
 | `PACKAGE_USAGE_STATS` | 使用数据访问 | 一些优化功能 |
 | `请求安装包` | 安装APK | 软件包安装程序专业版 |
@@ -405,7 +405,7 @@ See [CONTRIBUTING.md](../CONTRIBUTING.md) for more details.
 
 ### 模块开发人员和集成
 
-- **[kitsumed/Shizu通话记录器](https://github.com/kitsumed/Shizu通话记录器)** - 通话录音功能集成
+- **[legendsayantan/ShizuTools](https://github.com/legendsayantan/ShizuTools)** & **[you-apps/WallYou](https://github.com/you-apps/WallYou)** & **[unvoiddd/Dolphy-App](https://github.com/unvoiddd/Dolphy-App)** (GPL-3.0)
 - **[RBN-Apps/Quick-Tile-Settings](https://github.com/RBN-Apps/Quick-Tile-Settings)** - 配套应用程序集成
 - **[AhmetCanArslan/ShizuWall](https://github.com/AhmetCanArslan/ShizuWall)** - 配套应用程序集成
 - **[Shevery Modules Community](https://github.com/topics/shevery-modules)** - 社区模块生态系统
@@ -428,22 +428,23 @@ OmniShizuku 的独特之处在于将 Shizuku 的强大功能与一套全面的�
 
 ## 📄 许可证
 
-This project is licensed under the **Apache 许可证 2.0**. See the [LICENSE](../LICENSE) file for full details.
+This project is licensed under the **GNU General Public License v3.0 (GPL-3.0)**. See the [LICENSE](../LICENSE) and [NOTICE](../NOTICE) files for full details.
 
 ```
-Copyright 2024-2026 krishna3163
+Copyright (C) 2024-2026 krishna3163 and contributors
 
-Licensed under the Apache License, Version 2.0 (the "License");
-you may not use this file except in compliance with the License.
-You may obtain a copy of the License at
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU General Public License as published by
+the Free Software Foundation, either version 3 of the License, or
+(at your option) any later version.
 
-    http://www.apache.org/licenses/LICENSE-2.0
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+GNU General Public License for more details.
 
-Unless required by applicable law or agreed to in writing, software
-distributed under the License is distributed on an "AS IS" BASIS,
-WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-See the License for the specific language governing permissions and
-limitations under the License.
+You should have received a copy of the GNU General Public License
+along with this program.  If not, see <https://www.gnu.org/licenses/>.
 ```
 
 ---

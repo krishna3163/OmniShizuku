@@ -7,7 +7,7 @@
 **فرع قوي وغني بالميزات من Shizuku مع وحدات محسنة وواجهة مستخدم حديثة وقدرات تحكم موسعة في النظام.**
 
 [![GitHub](https://img.shields.io/badge/GitHub-krishna3163%2FOmniShizuku-blue?logo=github&style=for-the-badge)](https://github.com/krishna3163/OmniShizuku)
-[![الترخيص: أباتشي-2.0](https://img.shields.io/badge/الترخيص-Apache%202.0-blue.svg?style=for-the-badge)](../LICENSE)
+[![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg?style=for-the-badge)](../LICENSE)
 [![Android](https://img.shields.io/badge/Android-5.0%2B-green?logo=android&style=for-the-badge)](https://developer.android.com)
 [![API](https://img.shields.io/badge/API%20Level-21%2B-brightgreen?style=for-the-badge)](https://developer.android.com/guide/topics/manifest/uses-sdk-element)
 [![Shizuku](https://img.shields.io/badge/Powered%20by-Shizuku%20API-orange?style=for-the-badge)](https://github.com/RikkaApps/Shizuku)
@@ -26,7 +26,7 @@
 - [الميزات الرئيسية](#-الميزات الرئيسية)
   - [المعامل الاختبارية - أدوات النظام المتقدمة (40 أداة)](#labs---advanced-system-tools)
   - [نظام الوحدات](#modules-system)
-  - [تسجيل المكالمات (تكامل com.ShizuCallRecorder)](#call-recording-shizucallrecorder-integration)
+  - [تسجيل المكالمات (تكامل Call Recorder)](#call-recording-Call Recorder-integration)
   - [ميزات الذكاء الاصطناعي والمطورين](#ai--developer-features)
   - [تحسينات واجهة المستخدم/تجربة المستخدم](#تحسينات uiux)
 - [مقارنة الميزات](#-مقارنة الميزات مع شوكات شيزوكو الأخرى)
@@ -66,7 +66,7 @@
 | ** أدوات التحكم في النظام وأدوات الطاقة ** | ** جدار حماية ShizuWall الأصلي ** |
 |:---:|:---:|
 | <img src="../screenshots/labs_tools.png" width="260" alt="Labs System Tools" /> | <img src="../screenshots/shizuwall.png" width="260" alt="ShizuWall Firewall" /> |
-| فرض الإغفاءة والصوت المختلط ونظام أسماء النطاقات الخاص وأمن الشاشة وDFRoot | جدار الحماية الأصلي Zero-VPN مع ماسح ضوئي للتعقب وقواعد appop |
+| فرض الإغفاءة والصوت المختلط ونظام أسماء النطاقات الخاص وأمن الشاشة وRoot & Privilege Check | جدار الحماية الأصلي Zero-VPN مع ماسح ضوئي للتعقب وقواعد appop |
 
 ---
 
@@ -117,7 +117,7 @@
 | **صورة داخل صورة عالمية** | فرض أي تطبيق غير مدعوم على وضع صورة داخل صورة (PiP) باستخدام عرض العرض الافتراضي. |
 | **أمان الشاشة وإدارة الحقوق الرقمية** | تجاوز قيود `FLAG_SECURE` للسماح بلقطات الشاشة وتسجيل الشاشة في التطبيقات الآمنة/المصرفية. |
 | ** DND التلقائي (وضع Zen) ** | قواعد عدم الإزعاج التلقائية بناءً على تركيز التطبيق الأمامي والجداول المخصصة والمشغلات. |
-| **DFRoot (استغلال DirtyFrag)** | مساعد تصعيد الامتيازات المدمج باستخدام CVE-2026-43284 لإصدارات kernel المدعومة. |
+| **Root & Privilege Check** | Built-in environment inspector for Shizuku UID and `su` binaries. |
 | ** بلاط الإعدادات السريعة ** | مدير تفاعلي ومجموعة إعداد لـ 18 لوحة إعدادات سريعة مخصصة. |
 | ** جدار الحماية شيزو وول ** | واجهة جدار الحماية المتقدمة التي تتميز بجهاز تعقب متكامل وماسح ضوئي للقياس عن بعد وشاشة مأخذ توصيل. |
 | **الكافيين** | حافظ على شاشة الجهاز نشطة من خلال لوحة وإشعار مستمر للقراءة أو التنقل. |
@@ -138,7 +138,7 @@
 | **وضع التخفي** | تدابير مكافحة الاكتشاف لمنع التطبيقات المستهدفة من اكتشاف حالة Shizuku أو الجذر أو تصحيح الأخطاء. |
 | ** مدير الأذونات ** | نظرة عامة وإلغاء/منح أذونات مرتفعة عبر جميع الحزم المثبتة. |
 | **متجر شيزوكو** | كتالوج مدمج لاكتشاف وتنزيل التطبيقات مفتوحة المصدر المصممة لشيزوكو. |
-| ** تسجيل المكالمات (com.ShizuCallRecorder) ** | تسجيل أصلي للمكالمات في اتجاهين مدعوم بالتقاط الصوت المميز. |
+| ** تسجيل المكالمات (Call Recorder) ** | تسجيل أصلي للمكالمات في اتجاهين مدعوم بالتقاط الصوت المميز. |
 | ** خلفيات WallYou ** | متصفح الخلفيات داخل التطبيق، وأداة الجلب، ومبدل الخلفيات. |
 
 ### نظام الوحدات
@@ -155,7 +155,7 @@
 - ** التثبيت الآمن ** - التحقق من صحة بنية الوحدة والدعائم والبرامج النصية قبل التثبيت.
 - **واجهة مستخدم متعددة المنصات** - شاشات وحدات محسنة للهواتف والأجهزة اللوحية وأجهزة التلفزيون ونظام التشغيل Wear OS.
 
-### تسجيل المكالمات (تكامل com.ShizuCallRecorder)
+### تسجيل المكالمات (تكامل Call Recorder)
 
 دعم مدمج لتسجيل المكالمات من خلال الوصول المميز لـ Shizuku:
 
@@ -210,7 +210,7 @@
 | **جهاز التعقب والماسح الضوئي للقياس عن بعد** | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
 | **شاشة الكافيين تبقى مستيقظًا** | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
 | **الرجوع التلقائي ودورات DNS الخاصة** | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
-| **DFRoot (مساعد استغلال Kernel)** | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
+| **Root & Privilege Check** | Built-in environment inspector for Shizuku UID and `su` binaries. |
 | ** خلفيات WallYou الديناميكية ** | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
 | **صورة داخل صورة عالمية** | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
 | ** عرض المدمن ** | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
@@ -355,7 +355,7 @@ cd OmniShizuku
 | `READ_EXTERNAL_STORAGE` / `MANAGE_EXTERNAL_STORAGE` | الوصول إلى الملف | مستكشف الملفات، تثبيت APK |
 | `POST_NOTIFICATIONS` | إظهار الإخطارات | الخدمات، الكافيين، التسجيل |
 | "الخدمة_الأمامية". | تشغيل خدمات الخلفية | تسجيل المكالمات، ShizuWall، Caffeinate |
-| `READ_PHONE_STATE`، `RECORD_AUDIO` | كشف المكالمات وتسجيلها | com.ShizuCallRecorder |
+| `READ_PHONE_STATE`، `RECORD_AUDIO` | كشف المكالمات وتسجيلها | Call Recorder |
 | `BIND_ACCESSIBILITY_SERVICE` | الملء التلقائي لرمز PIN اللاسلكي لـ ADB | رمز PIN التلقائي لـ ADB اللاسلكي (الاشتراك) |
 | `PACKAGE_USAGE_STATS` | الوصول إلى بيانات الاستخدام | بعض ميزات التحسين |
 | `طلب_تثبيت_الحزم` | تثبيت ملفات APK | حزمة المثبت برو |
@@ -405,7 +405,7 @@ See [CONTRIBUTING.md](../CONTRIBUTING.md) for more details.
 
 ### مطورو الوحدات وعمليات التكامل
 
-- **[kitsumed/com.ShizuCallRecorder](https://github.com/kitsumed/com.ShizuCallRecorder)** - تكامل وظيفة تسجيل المكالمات
+- **[legendsayantan/ShizuTools](https://github.com/legendsayantan/ShizuTools)** & **[you-apps/WallYou](https://github.com/you-apps/WallYou)** & **[unvoiddd/Dolphy-App](https://github.com/unvoiddd/Dolphy-App)** (GPL-3.0)
 - **[RBN-Apps/Quick-Tile-Settings](https://github.com/RBN-Apps/Quick-Tile-Settings)** - تكامل التطبيق المصاحب
 - **[AhmetCanArslan/ShizuWall](https://github.com/AhmetCanArslan/ShizuWall)** - تكامل التطبيق المصاحب
 - **[مجتمع وحدات Shevery](https://github.com/topics/shevery-modules)** - النظام البيئي لوحدة المجتمع
@@ -428,22 +428,23 @@ See [CONTRIBUTING.md](../CONTRIBUTING.md) for more details.
 
 ## 📄 الترخيص
 
-This project is licensed under the **Apache الترخيص 2.0**. See the [LICENSE](../LICENSE) file for full details.
+This project is licensed under the **GNU General Public License v3.0 (GPL-3.0)**. See the [LICENSE](../LICENSE) and [NOTICE](../NOTICE) files for full details.
 
 ```
-Copyright 2024-2026 krishna3163
+Copyright (C) 2024-2026 krishna3163 and contributors
 
-Licensed under the Apache License, Version 2.0 (the "License");
-you may not use this file except in compliance with the License.
-You may obtain a copy of the License at
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU General Public License as published by
+the Free Software Foundation, either version 3 of the License, or
+(at your option) any later version.
 
-    http://www.apache.org/licenses/LICENSE-2.0
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+GNU General Public License for more details.
 
-Unless required by applicable law or agreed to in writing, software
-distributed under the License is distributed on an "AS IS" BASIS,
-WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-See the License for the specific language governing permissions and
-limitations under the License.
+You should have received a copy of the GNU General Public License
+along with this program.  If not, see <https://www.gnu.org/licenses/>.
 ```
 
 ---

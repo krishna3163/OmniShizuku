@@ -1,4 +1,4 @@
-﻿package moe.shizuku.manager.ui.screen
+package moe.shizuku.manager.ui.screen
 
 import android.content.ActivityNotFoundException
 import android.content.Context
@@ -354,14 +354,14 @@ fun LabsScreen(
                 Icons.Outlined.Call,
                 Detail.CALL_RECORDING,
                 LabCategory.UTILITIES,
-                "call recording shizucallrecorder phone calls voice recorder audio two-way"
+                "call recording phone calls voice recorder audio"
             ),
             LabEntry(
                 R.string.lab_dfroot,
                 Icons.Outlined.Security,
                 Detail.DFROOT,
                 LabCategory.SYSTEM_CONTROLS,
-                "dfroot dirtyfrag root cve-2026-43284 kernelsu su manager exploit soft-root"
+                "root privilege check su shizuku uid environment"
             ),
             LabEntry(
                 R.string.lab_quick_tiles,

@@ -33,7 +33,7 @@ import rikka.shizuku.Shizuku
 import java.io.File
 
 /**
- * Clean Apache-2.0 Root & Privilege Environment Inspector.
+ * Root & Privilege Environment Inspector.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

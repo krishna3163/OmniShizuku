@@ -7,7 +7,7 @@
 **強化されたモジュール、最新の UI、拡張されたシステム制御機能を備えた、強力で機能豊富な Shizuku のフォーク。**
 
 [![GitHub](https://img.shields.io/badge/GitHub-krishna3163%2FOmniShizuku-blue?logo=github&style=for-the-badge)](https://github.com/krishna3163/OmniShizuku)
-[![ライセンス: アパッチ-2.0](https://img.shields.io/badge/ライセンス-Apache%202.0-blue.svg?style=for-the-badge)](../LICENSE)
+[![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg?style=for-the-badge)](../LICENSE)
 [![Android](https://img.shields.io/badge/Android-5.0%2B-green?logo=android&style=for-the-badge)](https://developer.android.com)
 [![API](https://img.shields.io/badge/API%20Level-21%2B-brightgreen?style=for-the-badge)](https://developer.android.com/guide/topics/manifest/uses-sdk-element)
 [![Shizuku](https://img.shields.io/badge/Powered%20by-Shizuku%20API-orange?style=for-the-badge)](https://github.com/RikkaApps/Shizuku)
@@ -26,7 +26,7 @@
 - [主な機能](#-主な機能)
   - [ラボ - 高度なシステム ツール (40 ツール)](#labs---高度なシステム ツール)
   - [モジュール システム](#modules-system)
-  - [通話録音 (シズコールレコーダー 統合)](#call-recording-shizucallrecorder-integration)
+  - [通話録音 (Call Recorder 統合)](#call-recording-Call Recorder-integration)
   - [AI と開発者の機能](#ai--developer-features)
   - [UI/UX の強化](#uiux-enhancements)
 - [機能比較](#-feature-comparison-with-other-shizuku-forks)
@@ -66,7 +66,7 @@
 | **システム制御と電動工具** | **ネイティブ ShizuWall ファイアウォール** |
 |:---:|:---:|
 | <img src="../screenshots/labs_tools.png" width="260" alt="Labs System Tools" /> | <img src="../screenshots/shizuwall.png" width="260" alt="ShizuWall Firewall" /> |
-| Doze、混合オーディオ、プライベート DNS、画面セキュリティ、DFRoot を強制する | トラッカー スキャナーとアプリ ルールを備えたゼロ VPN ネイティブ ファイアウォール |
+| Doze、混合オーディオ、プライベート DNS、画面セキュリティ、Root & Privilege Check を強制する | トラッカー スキャナーとアプリ ルールを備えたゼロ VPN ネイティブ ファイアウォール |
 
 ---
 
@@ -117,7 +117,7 @@ Labs カタログには、アプリ管理、システム コントロール、�
 | **ユニバーサル ピクチャ イン ピクチャ** | 仮想ディスプレイ投影を使用して、サポートされていないアプリを強制的にピクチャ イン ピクチャ (PiP) モードにします。 |
 | **画面のセキュリティと DRM** | 「FLAG_SECURE」制限をバイパスして、セキュリティ/バンキング アプリでのスクリーンショットと画面録画を許可します。 |
 | **自動 DND (Zen モード)** | フォアグラウンド アプリのフォーカス、カスタム スケジュール、トリガーに基づく自動化されたサイレント ルール。 |
-| **DFRoot (DirtyFrag エクスプロイト)** | サポートされているカーネル バージョンの CVE-2026-43284 を使用する組み込みの権限昇格ヘルパー。 |
+| **Root & Privilege Check** | Built-in environment inspector for Shizuku UID and `su` binaries. |
 | **クイック設定タイル** | 18 個のカスタム クイック設定タイルのインタラクティブ マネージャーとセットアップ スイート。 |
 | **ShizuWall ファイアウォール** | 統合されたトラッカーとテレメトリー スキャナーおよびソケット モニターを備えた高度なファイアウォール インターフェイス。 |
 | **カフェイン含有** | タイルと読み取りまたはナビゲーションのための永続的な通知により、デバイスの画面を起動したままにします。 |
@@ -138,7 +138,7 @@ Labs カタログには、アプリ管理、システム コントロール、�
 | **ステルスモード** | ターゲット アプリがShizuku、root、またはデバッグ状態を検出できないようにする検出対策。 |
 | **権限マネージャー** | インストールされているすべてのパッケージにわたる昇格されたアクセス許可の概要と取り消し/付与。 |
 | **しずくストア** | Shizuku 用に構築されたオープンソース アプリを見つけてダウンロードするための組み込みカタログ。 |
-| **通話録音（シズコールレコーダー）** | 特権シェルオーディオキャプチャによるネイティブ双方向通話録音。 |
+| **通話録音（Call Recorder）** | 特権シェルオーディオキャプチャによるネイティブ双方向通話録音。 |
 | **WallYou 壁紙** | アプリ内壁紙ブラウザ、フェッチャー、壁紙スイッチャー。 |
 
 ### モジュールシステム
@@ -155,7 +155,7 @@ OmniShizuku は、Magisk/KernelSU モジュールからインスピレーショ�
 - **安全なインストール** - インストール前のモジュール構造、プロパティ、およびスクリプトの検証。
 - **クロスプラットフォーム UI** - 携帯電話、タブレット、テレビ、Wear OS 用に最適化されたモジュール画面。
 
-### 通話録音 (シズコールレコーダー 統合)
+### 通話録音 (Call Recorder 統合)
 
 Shizuku の特権アクセスによる通話録音の組み込みサポート:
 
@@ -210,7 +210,7 @@ Shizuku の特権アクセスによる通話録音の組み込みサポート:
 | **トラッカーおよびテレメトリ スキャナ** | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
 | **カフェインを含む画面のステイアウェイク** | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
 | **プライベート DNS の自動復帰とサイクル** | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
-| **DFRoot (カーネルエクスプロイトヘルパー)** | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
+| **Root & Privilege Check** | Built-in environment inspector for Shizuku UID and `su` binaries. |
 | **WallYou ダイナミック壁紙** | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
 | **ユニバーサル ピクチャ イン ピクチャ** | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
 | **表示調整機能** | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
@@ -355,7 +355,7 @@ cd OmniShizuku
 | `READ_EXTERNAL_STORAGE` / `MANAGE_EXTERNAL_STORAGE` | ファイルアクセス | ファイルエクスプローラー、APKのインストール |
 | `POST_NOTIFICATIONS` | 通知を表示する | サービス、カフェイン、録音 |
 | `FOREGROUND_SERVICE` | バックグラウンドサービスを実行する | 通話録音、ShizuWall、カフェイン |
-| `READ_PHONE_STATE`、`RECORD_AUDIO` | 通話の検出と録音 | シズコールレコーダー |
+| `READ_PHONE_STATE`、`RECORD_AUDIO` | 通話の検出と録音 | Call Recorder |
 | `BIND_ACCESSIBILITY_SERVICE` | ワイヤレス ADB PIN の自動入力 | ワイヤレス ADB 自動 PIN (オプトイン) |
 | `PACKAGE_USAGE_STATS` | 使用状況データへのアクセス | いくつかの最適化機能 |
 | `REQUEST_INSTALL_PACKAGES` | APKをインストールする | パッケージインストーラープロ |
@@ -405,7 +405,7 @@ See [CONTRIBUTING.md](../CONTRIBUTING.md) for more details.
 
 ### モジュール開発者と統合
 
-- **[kitsumed/シズコールレコーダー](https://github.com/kitsumed/シズコールレコーダー)** - 通話録音機能の統合
+- **[legendsayantan/ShizuTools](https://github.com/legendsayantan/ShizuTools)** & **[you-apps/WallYou](https://github.com/you-apps/WallYou)** & **[unvoiddd/Dolphy-App](https://github.com/unvoiddd/Dolphy-App)** (GPL-3.0)
 - **[RBN-Apps/Quick-Tile-Settings](https://github.com/RBN-Apps/Quick-Tile-Settings)** - コンパニオン アプリの統合
 - **[AhmetCanArslan/ShizuWall](https://github.com/AhmetCanArslan/ShizuWall)** - コンパニオン アプリの統合
 - **[Shevery Modules Community](https://github.com/topics/shevery-modules)** - コミュニティ モジュール エコシステム
@@ -428,22 +428,23 @@ OmniShizuku は、Shizuku のパワーと実用的なツールの包括的なス
 
 ## 📄 ライセンス
 
-This project is licensed under the **Apache ライセンス 2.0**. See the [LICENSE](../LICENSE) file for full details.
+This project is licensed under the **GNU General Public License v3.0 (GPL-3.0)**. See the [LICENSE](../LICENSE) and [NOTICE](../NOTICE) files for full details.
 
 ```
-Copyright 2024-2026 krishna3163
+Copyright (C) 2024-2026 krishna3163 and contributors
 
-Licensed under the Apache License, Version 2.0 (the "License");
-you may not use this file except in compliance with the License.
-You may obtain a copy of the License at
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU General Public License as published by
+the Free Software Foundation, either version 3 of the License, or
+(at your option) any later version.
 
-    http://www.apache.org/licenses/LICENSE-2.0
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+GNU General Public License for more details.
 
-Unless required by applicable law or agreed to in writing, software
-distributed under the License is distributed on an "AS IS" BASIS,
-WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-See the License for the specific language governing permissions and
-limitations under the License.
+You should have received a copy of the GNU General Public License
+along with this program.  If not, see <https://www.gnu.org/licenses/>.
 ```
 
 ---

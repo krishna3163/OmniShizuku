@@ -7,7 +7,7 @@
 **Un fork de Shizuku puissant et riche en fonctionnalités avec des modules améliorés, une interface utilisateur moderne et des capacités de contrôle système étendues.**
 
 [![GitHub](https://img.shields.io/badge/GitHub-krishna3163%2FOmniShizuku-blue?logo=github&style=for-the-badge)](https://github.com/krishna3163/OmniShizuku)
-[![Licence: Apache-2.0](https://img.shields.io/badge/Licence-Apache%202.0-blue.svg?style=for-the-badge)](../LICENSE)
+[![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg?style=for-the-badge)](../LICENSE)
 [![Android](https://img.shields.io/badge/Android-5.0%2B-green?logo=android&style=for-the-badge)](https://developer.android.com)
 [![API](https://img.shields.io/badge/API%20Level-21%2B-brightgreen?style=for-the-badge)](https://developer.android.com/guide/topics/manifest/uses-sdk-element)
 [![Shizuku](https://img.shields.io/badge/Powered%20by-Shizuku%20API-orange?style=for-the-badge)](https://github.com/RikkaApps/Shizuku)
@@ -26,7 +26,7 @@
 - [Fonctionnalités clés](#-key-features)
   - [Labs - Outils système avancés (40 outils)](#labs---outils-système-avancés)
   - [Système de modules](#modules-system)
-  - [Enregistrement d'appel (intégration ShizuCallEnregistreur)](#call-recording-shizucallrecorder-integration)
+  - [Enregistrement d'appel (intégration Call Recorder)](#call-recording-Call Recorder-integration)
   - [Fonctionnalités IA et développeur](#ai--developer-features)
   - [Améliorations UI/UX](#uiux-enhancements)
 - [Comparaison des fonctionnalités](#-comparaison-des-caractéristiques-avec-d'autres-fourches-shizuku)
@@ -66,7 +66,7 @@ Construit avec **Material Design 3 Expressive**, OmniShizuku permet aux utilisat
 | **Commandes système et outils électriques** | **Pare-feu natif ShizuWall** |
 |:---:|:---:|
 | <img src="../screenshots/labs_tools.png" width="260" alt="Labs System Tools" /> | <img src="../screenshots/shizuwall.png" width="260" alt="ShizuWall Firewall" /> |
-| Appliquer Doze, l'audio mixte, le DNS privé, la sécurité de l'écran et DFRoot | Pare-feu natif zéro VPN avec scanner de suivi et règles d'application |
+| Appliquer Doze, l'audio mixte, le DNS privé, la sécurité de l'écran et Root & Privilege Check | Pare-feu natif zéro VPN avec scanner de suivi et règles d'application |
 
 ---
 
@@ -117,7 +117,7 @@ Le catalogue Labs héberge 40 outils au niveau du système classés clairement e
 | **Image dans l'image universelle** | Forcez toute application non prise en charge en mode Picture-in-Picture (PiP) à l’aide de la projection d’affichage virtuel. |
 | **Sécurité de l'écran et DRM** | Contournez les restrictions « FLAG_SECURE » pour autoriser les captures d'écran et l'enregistrement d'écran dans les applications sécurisées/bancaires. |
 | ** NPD automatique (mode Zen) ** | Règles automatisées Ne pas déranger basées sur le focus de l'application de premier plan, des planifications personnalisées et des déclencheurs. |
-| **DFRoot (exploit DirtyFrag)** | Assistant d'élévation de privilèges intégré utilisant CVE-2026-43284 pour les versions de noyau prises en charge. |
+| **Root & Privilege Check** | Built-in environment inspector for Shizuku UID and `su` binaries. |
 | **Vignettes de paramètres rapides** | Gestionnaire interactif et suite de configuration pour 18 vignettes de paramètres rapides personnalisées. |
 | **Pare-feu ShizuWall** | Interface de pare-feu avancée comprenant un scanner de suivi et de télémétrie intégré et un moniteur de socket. |
 | **Caféine** | Gardez l'écran de l'appareil éveillé avec une vignette et une notification persistante pour la lecture ou la navigation. |
@@ -138,7 +138,7 @@ Le catalogue Labs héberge 40 outils au niveau du système classés clairement e
 | **Mode furtif** | Mesures anti-détection pour empêcher les applications cibles de détecter l'état de Shizuku, de racine ou de débogage. |
 | **Gestionnaire des autorisations** | Présentation et révocation/octroi d'autorisations élevées sur tous les packages installés. |
 | **Magasin Shizuku** | Catalogue intégré pour découvrir et télécharger des applications open source conçues pour Shizuku. |
-| **Enregistrement d'appels (ShizuCallEnregistreur)** | Enregistrement d'appels bidirectionnels natif alimenté par une capture audio shell privilégiée. |
+| **Enregistrement d'appels (Call Recorder)** | Enregistrement d'appels bidirectionnels natif alimenté par une capture audio shell privilégiée. |
 | **Fonds d'écran WallYou** | Navigateur de fonds d'écran, outil de récupération et sélecteur de fonds d'écran intégrés à l'application. |
 
 ### Système de modules
@@ -155,7 +155,7 @@ OmniShizuku propose un système de modules puissant et extensible inspiré des m
 - **Mise en place sécurisée** - Validation de la structure du module, des accessoires et des scripts avant l'installation.
 - **Interface utilisateur multiplateforme** - Écrans de module optimisés pour les téléphones, tablettes, téléviseurs et Wear OS.
 
-### Enregistrement d'appel (intégration ShizuCallEnregistreur)
+### Enregistrement d'appel (intégration Call Recorder)
 
 Prise en charge intégrée de l'enregistrement des appels via l'accès privilégié de Shizuku :
 
@@ -210,7 +210,7 @@ Prise en charge intégrée de l'enregistrement des appels via l'accès privilég
 | **Tracker et scanner de télémétrie** | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
 | **Écran de caféine Restez éveillé** | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
 | **Retour automatique et cycles DNS privés** | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
-| **DFRoot (assistant d'exploitation du noyau)** | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
+| **Root & Privilege Check** | Built-in environment inspector for Shizuku UID and `su` binaries. |
 | ** Fonds d'écran dynamiques WallYou ** | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
 | **Image dans l'image universelle** | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
 | **Ajusteur d'affichage** | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
@@ -223,7 +223,7 @@ Prise en charge intégrée de l'enregistrement des appels via l'accès privilég
 | **Flux d'intégration** | ✅ | ❌ | ❌ | ✅ | ❌ | ❌ | ❌ |
 | **Fonctionnalités furtives** | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
 | **PIN automatique ADB sans fil** | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
-| **Licence** | Apache-2.0 | Apache-2.0 | Apache-2.0 | Apache-2.0 | Apache-2.0 | Apache-2.0 | MPL-2.0 |
+| **Licence** | GPL-3.0 | Apache-2.0 | Apache-2.0 | Apache-2.0 | Apache-2.0 | Apache-2.0 | MPL-2.0 |
 
 *La comparaison est basée sur les fonctionnalités accessibles au public au moment de la rédaction. Les fonctionnalités peuvent changer avec le temps.*
 
@@ -355,7 +355,7 @@ L'APK de débogage se trouvera à l'emplacement : `manager/build/outputs/apk/de
 | `READ_EXTERNAL_STORAGE` / `MANAGE_EXTERNAL_STORAGE` | Accès aux fichiers | Explorateur de fichiers, installation de l'APK |
 | `POST_NOTIFICATIONS` | Afficher les notifications | Services, Caféine, Enregistrement |
 | `FOREGROUND_SERVICE` | Exécuter les services en arrière-plan | Enregistrement d'appels, ShizuWall, Caffeinate |
-| `READ_PHONE_STATE`, `RECORD_AUDIO` | Détection et enregistrement des appels | ShizuCallEnregistreur |
+| `READ_PHONE_STATE`, `RECORD_AUDIO` | Détection et enregistrement des appels | Call Recorder |
 | `BIND_ACCESSIBILITY_SERVICE` | Remplissage automatique du code PIN ADB sans fil | PIN automatique ADB sans fil (opt-in) |
 | `PACKAGE_USAGE_STATS` | Accès aux données d'utilisation | Quelques fonctionnalités d'optimisation |
 | `REQUEST_INSTALL_PACKAGES` | Installer des APK | Installateur de packages Pro |
@@ -405,7 +405,7 @@ See [CONTRIBUTING.md](../CONTRIBUTING.md) for more details.
 
 ### Développeurs de modules et intégrations
 
-- **[kitsumed/ShizuCallEnregistreur](https://github.com/kitsumed/ShizuCallEnregistreur)** - Intégration de la fonctionnalité d'enregistrement des appels
+- **[legendsayantan/ShizuTools](https://github.com/legendsayantan/ShizuTools)** & **[you-apps/WallYou](https://github.com/you-apps/WallYou)** & **[unvoiddd/Dolphy-App](https://github.com/unvoiddd/Dolphy-App)** (GPL-3.0)
 - **[RBN-Apps/Quick-Tile-Settings](https://github.com/RBN-Apps/Quick-Tile-Settings)** - Intégration de l'application compagnon
 - **[AhmetCanArslan/ShizuWall](https://github.com/AhmetCanArslan/ShizuWall)** - Intégration de l'application Companion
 - **[Communauté des modules Shevery](https://github.com/topics/shevery-modules)** - Écosystème de modules communautaires
@@ -428,22 +428,23 @@ OmniShizuku se distingue en combinant la puissance de Shizuku avec une suite com
 
 ## 📄 Licence
 
-This project is licensed under the **Apache Licence 2.0**. See the [LICENSE](../LICENSE) file for full details.
+This project is licensed under the **GNU General Public License v3.0 (GPL-3.0)**. See the [LICENSE](../LICENSE) and [NOTICE](../NOTICE) files for full details.
 
 ```
-Copyright 2024-2026 krishna3163
+Copyright (C) 2024-2026 krishna3163 and contributors
 
-Licensed under the Apache License, Version 2.0 (the "License");
-you may not use this file except in compliance with the License.
-You may obtain a copy of the License at
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU General Public License as published by
+the Free Software Foundation, either version 3 of the License, or
+(at your option) any later version.
 
-    http://www.apache.org/licenses/LICENSE-2.0
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+GNU General Public License for more details.
 
-Unless required by applicable law or agreed to in writing, software
-distributed under the License is distributed on an "AS IS" BASIS,
-WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-See the License for the specific language governing permissions and
-limitations under the License.
+You should have received a copy of the GNU General Public License
+along with this program.  If not, see <https://www.gnu.org/licenses/>.
 ```
 
 ---
