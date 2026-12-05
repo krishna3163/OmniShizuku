@@ -91,7 +91,7 @@ dependencies {
 
     implementation 'io.ktor:ktor-server-core:3.0.1'
     implementation 'io.ktor:ktor-server-netty:3.0.1'
-    implementation 'io.ktor:ktor-server-websockets:3.0.1'
+    implementation 'io.ktor:ktor-server-websockets:3.6.2'
     implementation 'io.ktor:ktor-server-content-negotiation:3.0.1'
     implementation 'io.ktor:ktor-server-cors:3.0.1'
     implementation 'io.ktor:ktor-serialization-kotlinx-json:3.0.1'
