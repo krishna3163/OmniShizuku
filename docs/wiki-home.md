@@ -32,7 +32,7 @@ flowchart LR
   - **Code Scanning Alerts**: 0 Open
   - **Dependabot Alerts**: 0 Open
   - **Secret Scanning Alerts**: 0 Open
-  - **Unit Tests**: 63/63 passing (100% pass rate across `:manager`, `:database`, `:common`)
+  - **Unit Tests**: 436/436 passing across 46 suites (`:common`, `:database`, `:server`, `:manager`)
 
 ---
 
@@ -40,14 +40,16 @@ flowchart LR
 
 | Topic | Description | Link |
 | :--- | :--- | :--- |
-| **Architecture** | Architectural blueprints & component interactions | [Integration Architecture](file:///C:/Users/Krishna%20Kumar/Downloads/Project/repo/docs/integration-architecture.md) |
-| **AGY & Comput Agent** | Built-in autonomous terminal engine & bug diagnosis | [Comput Agent Guide](file:///C:/Users/Krishna%20Kumar/Downloads/Project/repo/docs/comput-agent.md) |
-| **ADB Modules** | Shizuku ADB module virtualization and APIs | [ADB Modules Guide](file:///C:/Users/Krishna%20Kumar/Downloads/Project/repo/docs/adb-modules-guide.md) |
-| **Stealth & Stubs** | Detection evasion and root/hook stubs | [Stealth & Stubs](file:///C:/Users/Krishna%20Kumar/Downloads/Project/repo/docs/stealth-and-stubs.md) |
-| **NightDog Service** | Background monitoring and keep-alive subsystem | [NightDog Overview](file:///C:/Users/Krishna%20Kumar/Downloads/Project/repo/docs/nightdog.md) |
-| **Tasker Plugin** | Automation integration and intent specifications | [Tasker Plugin Guide](file:///C:/Users/Krishna%20Kumar/Downloads/Project/repo/docs/tasker-plugin.md) |
-| **Compatibility Matrix** | Device manufacturer (OneUI, HyperOS, ColorOS, Pixel) matrix | [Compatibility Matrix](file:///C:/Users/Krishna%20Kumar/Downloads/Project/repo/docs/compatibility-matrix.md) |
-| **QA & Verification** | Regression suites and Maestro flow coverage | [Autonomous Test Report](file:///C:/Users/Krishna%20Kumar/Downloads/Project/repo/docs/qa/autonomous-test-report.md) |
+| **MCP Agent Fixer** | Local MCP server so any AI agent can diagnose issues/CI errors and open fix PRs | [MCP Agent Fixer](mcp-agent-fixer.md) |
+| **Labs Guide** | Add custom "My services" shortcuts or built-in Labs features | [Labs Guide](labs-guide.md) |
+| **ADB Modules** | Shizuku ADB module virtualization and APIs | [ADB Modules Guide](adb-modules-guide.md) |
+| **Android 17 Compatibility** | Android 16/17 SDK and API compatibility notes | [Android 17 Compatibility](android-17-compatibility.md) |
+| **Stealth & Stubs** | Detection evasion and stub components | [Stealth & Stubs](stealth-and-stubs.md) |
+| **NightDog Service** | Background monitoring and keep-alive subsystem | [NightDog Overview](nightdog.md) |
+| **Tasker Plugin** | Automation integration and intent specifications | [Tasker Plugin Guide](tasker-plugin.md) |
+| **Compatibility Matrix** | Device manufacturer (OneUI, HyperOS, ColorOS, Pixel) matrix | [Compatibility Matrix](compatibility-matrix.md) |
+| **Security Review** | Threat model, security review, and hardening notes | [Security Review](security-review.md) |
+| **Contributing** | Bug reports, PR rules, and local test commands | [Contributing Guide](../CONTRIBUTING.md) |
 
 ---
 
@@ -69,6 +71,9 @@ cd OmniShizuku
 
 ### 3. Running Test Suites
 ```bash
-# Run all unit tests
-./gradlew testDebugUnitTest --no-daemon
+# Run all module unit tests
+./gradlew :common:testDebugUnitTest :database:testDebugUnitTest :server:testDebugUnitTest :manager:testDebugUnitTest --no-daemon
+
+# Run MCP server unit tests
+python -m unittest discover -s tools/mcp/omnishizuku-fixer -v
 ```
