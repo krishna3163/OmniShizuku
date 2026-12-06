@@ -172,14 +172,15 @@ jobs:
       - name: Flag CI regression or close resolved alert
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
           BUILD_RESULT: ${{ needs.build-apks.result }}
           MATRIX_RESULT: ${{ needs.device-matrix.result }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           SHA: ${{ github.sha }}
         run: |
           set -euo pipefail
-          gh label create "ci-regression" --color "D93F0B" --description "Automated multi-device APK/instrumentation failure" 2>/dev/null || true
-          OPEN_ISSUE="$(gh issue list --label "ci-regression" --state open --json number --jq '.[0].number // empty')"
+          gh label create "ci-regression" -R "$REPO" --color "D93F0B" --description "Automated multi-device APK/instrumentation failure" 2>/dev/null || true
+          OPEN_ISSUE="$(gh issue list -R "$REPO" --label "ci-regression" --state open --json number --jq '.[0].number // empty')"
 
           if [ "$BUILD_RESULT" != "success" ] || [ "$MATRIX_RESULT" != "success" ]; then
             BODY=$(cat <<EOF
@@ -194,16 +195,16 @@ jobs:
           EOF
           )
             if [ -n "$OPEN_ISSUE" ]; then
-              gh issue comment "$OPEN_ISSUE" --body "$BODY"
+              gh issue comment "$OPEN_ISSUE" -R "$REPO" --body "$BODY"
             else
-              gh issue create \
+              gh issue create -R "$REPO" \
                 --title "[CI Flag] Multi-Device APK verification failed (${SHA:0:8})" \
                 --label "ci-regression" \
                 --body "$BODY"
             fi
           else
             if [ -n "$OPEN_ISSUE" ]; then
-              gh issue close "$OPEN_ISSUE" \
+              gh issue close "$OPEN_ISSUE" -R "$REPO" \
                 --comment "Resolved: multi-device verification (build + API 29 / 33 / 35 instrumentation & R8 release smoke) passed on \`${SHA}\` (${RUN_URL})."
             fi
           fi

@@ -28,3 +28,6 @@
     - android_manifest_allow_backup
     - android_manifest_debugging_enabled
     - android_manifest_missing_explicit_allow_backup
+    - android_manifest_usescleartext
+    - android_kotlin_aes_ecb
+    - android_kotlin_insecure_random
