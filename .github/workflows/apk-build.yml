@@ -290,9 +290,12 @@ jobs:
           if [ -n "$AAB_FILE" ]; then
             LATEST_NOTES="${LATEST_NOTES} · AAB: [${LATEST_AAB_NAME}](https://github.com/${GITHUB_REPOSITORY}/releases/download/latest/${LATEST_AAB_NAME})"
           fi
-          git tag -f latest "$GITHUB_SHA"
-          git push origin refs/tags/latest --force
           if gh release view latest >/dev/null 2>&1; then
+            # Updating a tag onto a commit that modifies .github/workflows/* is rejected by GitHub App tokens
+            # without `workflows` permission; move tag best-effort so signed APK/AAB uploads never fail.
+            if ! git tag -f latest "$GITHUB_SHA" || ! git push origin refs/tags/latest --force; then
+              echo "::warning::Could not move 'latest' tag onto ${GITHUB_SHA} (commit may touch .github/workflows/); uploading assets to existing 'latest' release."
+            fi
             for asset in $(gh release view latest --json assets -q '.assets[].name'); do
               if [ ! -f "latest-assets/$asset" ]; then
                 gh release delete-asset latest "$asset" --yes
