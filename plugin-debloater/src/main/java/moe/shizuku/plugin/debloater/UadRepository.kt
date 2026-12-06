@@ -44,8 +44,11 @@ object UadRepository {
             }
         }
 
+        return parseDatabase(inputStream.bufferedReader().use { it.readText() })
+    }
+
+    internal fun parseDatabase(jsonText: String): Map<String, UadEntry> {
         return try {
-            val jsonText = inputStream.bufferedReader().use { it.readText() }
             val root = JSONObject(jsonText)
             val result = HashMap<String, UadEntry>(root.length())
             val keys = root.keys()

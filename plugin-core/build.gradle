@@ -9,6 +9,11 @@ android {
         compose = true
         buildConfig = false
     }
+    testOptions {
+        unitTests {
+            returnDefaultValues = true
+        }
+    }
 }
 
 dependencies {
@@ -25,4 +30,6 @@ dependencies {
     api 'androidx.compose.foundation:foundation'
     api 'androidx.compose.material:material-icons-extended'
     api 'androidx.compose.material3:material3:1.5.0-alpha25'
+
+    testImplementation 'junit:junit:4.13.2'
 }

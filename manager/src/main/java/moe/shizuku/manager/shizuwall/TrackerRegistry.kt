@@ -70,7 +70,7 @@ object TrackerRegistry {
         null
     }
 
-    private fun parse(json: String): List<Tracker> {
+    internal fun parse(json: String): List<Tracker> {
         val root = JSONObject(json)
         val result = mutableListOf<Tracker>()
 

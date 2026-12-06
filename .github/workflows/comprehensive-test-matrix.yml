@@ -1,0 +1,153 @@
+name: Comprehensive File & Feature Tests
+
+on:
+  push:
+    branches: [ "main", "dev", "nightly", "release/*" ]
+  pull_request:
+    branches: [ "main", "dev", "nightly" ]
+  workflow_dispatch:
+    inputs:
+      target_module:
+        description: "Optional specific Gradle module (default runs full matrix)"
+        required: false
+        default: "all"
+
+permissions: read-all
+
+concurrency:
+  group: comprehensive-tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  repo-files-and-python-checks:
+    name: Repo Files, XML, JSON, License & MCP Checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          submodules: recursive
+
+      - name: Set up Python
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4057630b2e822 # v5.6.0
+        with:
+          python-version: "3.12"
+
+      - name: Run all Python verification suites
+        run: |
+          set -euo pipefail
+          python3 scripts/test_repo_files_and_features.py -v
+          python3 scripts/test_build_plugin_modules.py -v
+          python3 scripts/test_verify_apk_static.py -v
+          python3 tools/mcp/omnishizuku-fixer/test_server.py -v
+
+  unit-test-matrix:
+    name: Unit Tests (${{ matrix.module }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        module:
+          - common
+          - database
+          - server
+          - nightdog
+          - tasker
+          - plugin-core
+          - plugin-debloater
+          - plugin-enforcedoze
+          - plugin-shizutools
+          - manager
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          submodules: recursive
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          java-version: "21"
+          distribution: "temurin"
+          cache: gradle
+
+      - name: Install Android SDK components
+        run: |
+          set -euo pipefail
+          SDKMANAGER="$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
+          set +o pipefail
+          yes 2>/dev/null | "$SDKMANAGER" --licenses >/dev/null 2>&1
+          set -o pipefail
+          "$SDKMANAGER" "platforms;android-37.1" "build-tools;37.0.0" "ndk;29.0.14206865" "cmake;3.22.1"
+
+      - name: Run :${{ matrix.module }}:testDebugUnitTest
+        if: inputs.target_module == '' || inputs.target_module == 'all' || inputs.target_module == matrix.module
+        run: |
+          set -euo pipefail
+          chmod +x gradlew
+          ./gradlew ":${{ matrix.module }}:testDebugUnitTest" --stacktrace --no-daemon
+
+      - name: Summarize test results & upload JUnit XML
+        if: always()
+        uses: actions/upload-artifact@4cec3d8aa04e39d1a68397de0c4cd6fb9dce8ec1 # v4.6.1
+        with:
+          name: junit-reports-${{ matrix.module }}
+          path: ${{ matrix.module }}/build/test-results/testDebugUnitTest/
+          if-no-files-found: ignore
+
+  compile-all-apps-and-androidtests:
+    name: Build All APKs & Instrumentation Suites
+    needs: repo-files-and-python-checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          submodules: recursive
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          java-version: "21"
+          distribution: "temurin"
+          cache: gradle
+
+      - name: Install Android SDK components
+        run: |
+          set -euo pipefail
+          SDKMANAGER="$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
+          set +o pipefail
+          yes 2>/dev/null | "$SDKMANAGER" --licenses >/dev/null 2>&1
+          set -o pipefail
+          "$SDKMANAGER" "platforms;android-37.1" "build-tools;37.0.0" "ndk;29.0.14206865" "cmake;3.22.1"
+
+      - name: Build Debug & AndroidTest APKs across Manager & Plugins
+        run: |
+          set -euo pipefail
+          chmod +x gradlew
+          ./gradlew \
+            :manager:assembleDebug :manager:compileDebugAndroidTestKotlin \
+            :plugin-debloater:assembleDebug :plugin-debloater:compileDebugAndroidTestKotlin \
+            :plugin-enforcedoze:assembleDebug \
+            :plugin-shizutools:assembleDebug :plugin-shizutools:compileDebugAndroidTestKotlin \
+            :dolphy:compileDebugKotlin \
+            --stacktrace --no-daemon
+
+      - name: Report APK sizes to Job Summary
+        if: always()
+        run: |
+          {
+            echo "## Modular APK Size Report"
+            for apk in manager/build/outputs/apk/debug/*.apk plugin-*/build/outputs/apk/debug/*.apk plugins/zips/*.zip; do
+              [ -f "$apk" ] && echo "- \`$apk\`: $(du -h "$apk" | cut -f1)"
+            done
+          } >> "$GITHUB_STEP_SUMMARY"

@@ -112,7 +112,7 @@ object TrackerScanner {
         ScanResult.Success(definitions.filter { it.id in found }.sortedBy { it.name.lowercase() })
     }
 
-    private fun matchDex(
+    internal fun matchDex(
         dex: ByteArray,
         signatureIndex: Map<String, MutableList<Int>>,
         found: MutableSet<Int>

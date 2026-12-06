@@ -77,15 +77,15 @@ object StealthApkGenerator {
     private val ALNUM = (('a'..'z') + ('0'..'9')).toList()
 
     /**
-     * Random package ID with the exact same 20-byte length as [DEFAULT_PACKAGE]
-     * (`com.<8chars>.<7chars>`).
+     * Random package ID with the exact same byte length as [DEFAULT_PACKAGE]
+     * (`com.<7chars>.<11chars>`, 23 chars).
      */
     fun randomPackage(): String {
         fun seg(len: Int): String = buildString(len) {
             append(LETTERS[random.nextInt(LETTERS.size)])
             repeat(len - 1) { append(ALNUM[random.nextInt(ALNUM.size)]) }
         }
-        return "com.${seg(8)}.${seg(7)}"
+        return "com.${seg(7)}.${seg(11)}"
     }
 
     fun saveToDownloads(
