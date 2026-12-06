@@ -6,7 +6,9 @@ import android.net.Uri
 import android.os.Build
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.InputStream
 import java.nio.charset.StandardCharsets
 import java.security.MessageDigest
 import java.util.Locale
@@ -60,6 +62,12 @@ object PluginAntivirusScanner {
     private const val MAX_ARCHIVE_ENTRIES = 4096
     private const val MAX_TEXT_SCAN_BYTES = 1024 * 1024L
     private const val MAX_DEX_SCAN_BYTES = 12 * 1024 * 1024L
+    private const val MAX_TOTAL_SCAN_BYTES = 64 * 1024 * 1024L
+
+    private class BoundedReadResult(
+        val bytes: ByteArray,
+        val truncated: Boolean,
+    )
 
     private data class ScriptRule(
         val severity: ThreatSeverity,
@@ -242,6 +250,7 @@ object PluginAntivirusScanner {
         val apkDeclaredPermissions = LinkedHashSet<String>()
         var hasDex = false
         var hasModuleProp = false
+        var totalBytesRead = 0L
 
         runCatching {
             ZipFile(file).use { zip ->
@@ -288,36 +297,92 @@ object PluginAntivirusScanner {
                         continue
                     }
 
-                    // Unexpected native ELF executables inside module ZIP or APK assets/raw
+                    // Unexpected native ELF executables inside module ZIP or APK assets/raw.
+                    // Never trust entry.size alone (-1L streaming entries or spoofed zip-bomb sizes):
+                    // always stream through readBoundedEntryBytes with a cumulative cap.
                     val expectElf = isApk && lower.startsWith("lib/") && lower.endsWith(".so")
+                    val remainingBudget = (MAX_TOTAL_SCAN_BYTES - totalBytesRead).coerceAtLeast(0L)
+                    if (remainingBudget == 0L) {
+                        findings += AntivirusFinding(
+                            ThreatSeverity.HIGH,
+                            "Archive Anomaly",
+                            file.name,
+                            "Cumulative decompressed payload exceeds $MAX_TOTAL_SCAN_BYTES bytes (possible zip bomb).",
+                        )
+                        break
+                    }
+
                     when {
                         isApk && lower == "androidmanifest.xml" -> {
-                            val bytes = zip.getInputStream(entry).use { it.readBytes() }
-                            if (bytes.size <= MAX_TEXT_SCAN_BYTES) {
-                                scanBinaryManifest(bytes, apkDeclaredPermissions, findings)
+                            val cap = minOf(MAX_TEXT_SCAN_BYTES, remainingBudget)
+                            val read = zip.getInputStream(entry).use { readBoundedEntryBytes(it, cap) }
+                            totalBytesRead += read.bytes.size
+                            if (read.truncated) {
+                                findings += AntivirusFinding(
+                                    ThreatSeverity.HIGH,
+                                    "Oversized Manifest",
+                                    rawName,
+                                    "AndroidManifest.xml exceeded $MAX_TEXT_SCAN_BYTES bytes.",
+                                )
+                            } else {
+                                scanBinaryManifest(read.bytes, apkDeclaredPermissions, findings)
                             }
                         }
 
                         isApk && lower.startsWith("classes") && lower.endsWith(".dex") -> {
-                            if (entry.size in 0..MAX_DEX_SCAN_BYTES) {
-                                val bytes = zip.getInputStream(entry).use { it.readBytes() }
-                                val ascii = extractPrintableStrings(bytes)
+                            val cap = minOf(MAX_DEX_SCAN_BYTES, remainingBudget)
+                            val read = zip.getInputStream(entry).use { readBoundedEntryBytes(it, cap) }
+                            totalBytesRead += read.bytes.size
+                            if (read.truncated) {
+                                findings += AntivirusFinding(
+                                    ThreatSeverity.MEDIUM,
+                                    "Oversized DEX Entry",
+                                    rawName,
+                                    "DEX entry exceeded $MAX_DEX_SCAN_BYTES-byte scan window.",
+                                )
+                            }
+                            if (read.bytes.isNotEmpty()) {
+                                val ascii = extractPrintableStrings(read.bytes)
                                 scanApkDexText(rawName, ascii, findings)
                             }
                         }
 
-                        !expectElf && entry.size in 4..MAX_TEXT_SCAN_BYTES -> {
-                            val bytes = zip.getInputStream(entry).use { it.readBytes() }
-                            if (hasElfMagic(bytes)) {
+                        !expectElf && isTextEntry(lower) -> {
+                            val cap = minOf(MAX_TEXT_SCAN_BYTES, remainingBudget)
+                            val read = zip.getInputStream(entry).use { readBoundedEntryBytes(it, cap) }
+                            totalBytesRead += read.bytes.size
+                            if (read.truncated) {
+                                findings += AntivirusFinding(
+                                    ThreatSeverity.HIGH,
+                                    "Oversized Entry",
+                                    rawName,
+                                    "Text/script entry exceeded safe scan threshold ($MAX_TEXT_SCAN_BYTES bytes).",
+                                )
+                            }
+                            if (hasElfMagic(read.bytes)) {
                                 findings += AntivirusFinding(
                                     ThreatSeverity.HIGH,
                                     "Hidden Native Executable",
                                     rawName,
                                     "Contains native ELF binary outside standard APK `lib/` directory.",
                                 )
-                            } else if (isTextEntry(lower)) {
-                                val text = bytes.toString(StandardCharsets.UTF_8)
+                            } else {
+                                val text = read.bytes.toString(StandardCharsets.UTF_8)
                                 scanText(rawName, text, findings)
+                            }
+                        }
+
+                        !expectElf -> {
+                            val headerCap = minOf(1024L, remainingBudget)
+                            val read = zip.getInputStream(entry).use { readBoundedEntryBytes(it, headerCap) }
+                            totalBytesRead += read.bytes.size
+                            if (hasElfMagic(read.bytes)) {
+                                findings += AntivirusFinding(
+                                    ThreatSeverity.HIGH,
+                                    "Hidden Native Executable",
+                                    rawName,
+                                    "Contains native ELF binary outside standard APK `lib/` directory.",
+                                )
                             }
                         }
                     }
@@ -491,6 +556,31 @@ object PluginAntivirusScanner {
             return true
         }
         return textExtensions.any { lowerName.endsWith(it) }
+    }
+
+    private fun readBoundedEntryBytes(input: InputStream, maxBytes: Long): BoundedReadResult {
+        val out = ByteArrayOutputStream(minOf(maxBytes, 65536L).toInt().coerceAtLeast(1024))
+        val buf = ByteArray(8192)
+        var total = 0L
+        var truncated = false
+        while (true) {
+            val remaining = (maxBytes + 1L) - total
+            if (remaining <= 0L) {
+                truncated = true
+                break
+            }
+            val toRead = minOf(buf.size.toLong(), remaining).toInt()
+            val n = input.read(buf, 0, toRead)
+            if (n <= 0) break
+            val keep = minOf(n.toLong(), (maxBytes - total).coerceAtLeast(0L)).toInt()
+            if (keep > 0) out.write(buf, 0, keep)
+            total += n
+            if (total > maxBytes) {
+                truncated = true
+                break
+            }
+        }
+        return BoundedReadResult(out.toByteArray(), truncated)
     }
 
     private fun hasElfMagic(bytes: ByteArray): Boolean =

@@ -7,18 +7,8 @@ idea.module {
 }
 
 subprojects {
-    buildscript.configurations.classpath.resolutionStrategy.force(
-        'org.bouncycastle:bcprov-jdk18on:1.86',
-        'org.bouncycastle:bcpkix-jdk18on:1.86',
-        'org.bouncycastle:bcutil-jdk18on:1.86',
-        'org.jdom:jdom2:2.0.6.1',
-        'org.bitbucket.b_c:jose4j:0.9.7',
-        'org.apache.commons:commons-lang3:3.21.0',
-        'org.apache.httpcomponents:httpclient:4.5.14',
-        'com.google.guava:guava:33.7.2-jre'
-    )
-    configurations.configureEach {
-        resolutionStrategy.force(
+    def applySecurityResolutions = { Strategy ->
+        Strategy.force(
             'org.bouncycastle:bcprov-jdk18on:1.86',
             'org.bouncycastle:bcpkix-jdk18on:1.86',
             'org.bouncycastle:bcutil-jdk18on:1.86',
@@ -26,8 +16,24 @@ subprojects {
             'org.bitbucket.b_c:jose4j:0.9.7',
             'org.apache.commons:commons-lang3:3.21.0',
             'org.apache.httpcomponents:httpclient:4.5.14',
-            'com.google.guava:guava:33.7.2-jre'
+            'com.google.guava:guava:33.7.2-jre',
+            'org.json:json:20260814'
         )
+        Strategy.eachDependency { details ->
+            if (details.requested.group == 'io.netty' &&
+                (details.requested.version == null || details.requested.version.startsWith('4.1.'))) {
+                details.useVersion('4.1.141.Final')
+                details.because('Align Netty 4.1.x artifacts to patched release for CVE remediation')
+            }
+        }
+    }
+    buildscript.configurations.classpath.resolutionStrategy { strategy ->
+        applySecurityResolutions(strategy)
+    }
+    configurations.configureEach {
+        resolutionStrategy { strategy ->
+            applySecurityResolutions(strategy)
+        }
     }
     plugins.withId("com.android.base") {
         android {

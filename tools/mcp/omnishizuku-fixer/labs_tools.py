@@ -7,6 +7,7 @@ import re
 import shutil
 import subprocess
 import zipfile
+from html import escape as html_escape
 from pathlib import Path
 from xml.sax.saxutils import escape as xml_escape
 
@@ -735,8 +736,8 @@ class {test_name} {{
 def tool_scaffold_plugin(repo_root: Path, args: dict) -> dict:
     """Generate a standalone OmniShizuku plugin (ADB Module ZIP or OmniPlugin APK contract)."""
     plugin_id = str(args.get("plugin_id") or "").strip().lower()
-    if not PLUGIN_ID_RE.match(plugin_id):
-        raise ValueError("plugin_id must match ^[a-z][a-z0-9._-]{1,63}$")
+    if not PLUGIN_ID_RE.match(plugin_id) or ".." in plugin_id:
+        raise ValueError("plugin_id must match ^[a-z][a-z0-9._-]{1,63}$ without '..'")
 
     plugin_type = str(args.get("plugin_type") or "adb_module").strip().lower()
     if plugin_type not in ("adb_module", "apk_contract"):
@@ -758,7 +759,18 @@ def tool_scaffold_plugin(repo_root: Path, args: dict) -> dict:
     zip_out = repo_root / "plugins" / "generated" / f"{plugin_id}.zip"
 
     if plugin_type == "adb_module":
-        safe_cmd_js = shell_command.replace("\\", "\\\\").replace('"', '\\"').replace("'", "\\'")
+        safe_cmd_js = (
+            shell_command
+            .replace("\\", "\\\\")
+            .replace('"', '\\"')
+            .replace("'", "\\'")
+            .replace("\r", "")
+            .replace("\n", "\\n")
+            .replace("<", "\\u003c")
+            .replace(">", "\\u003e")
+        )
+        html_name = html_escape(name)
+        html_desc = html_escape(description)
         files = {
             "module.prop": (
                 f"id={plugin_id}\n"
@@ -779,7 +791,7 @@ def tool_scaffold_plugin(repo_root: Path, args: dict) -> dict:
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>{name}</title>
+  <title>{html_name}</title>
   <style>
     body {{ font-family: system-ui, sans-serif; margin: 16px; background: #111318; color: #e2e2e9; }}
     button {{ padding: 10px 16px; border-radius: 10px; border: 0; background: #adc6ff; color: #002e69; font-weight: 600; }}
@@ -787,8 +799,8 @@ def tool_scaffold_plugin(repo_root: Path, args: dict) -> dict:
   </style>
 </head>
 <body>
-  <h2>{name}</h2>
-  <p>{description}</p>
+  <h2>{html_name}</h2>
+  <p>{html_desc}</p>
   <button onclick="runPlugin()">Run Command</button>
   <pre id="out">Ready.</pre>
   <script>
@@ -899,35 +911,61 @@ class PluginEntryActivity : Activity() {{
 
 
 def tool_audit_plugin_zip(repo_root: Path, args: dict) -> dict:
-    """Statically scan a plugin ZIP archive for Zip-Slip paths and risky shell/network patterns."""
+    """Statically scan a plugin ZIP archive for Zip-Slip paths, zip bombs, ELF binaries, and risky scripts."""
     raw_path = str(args.get("zip_path") or "").strip()
     if not raw_path:
         raise ValueError("zip_path is required")
     candidate = Path(raw_path)
-    target = candidate.resolve() if candidate.is_absolute() else (repo_root / candidate).resolve()
+    repo_resolved = repo_root.resolve()
+    if candidate.is_absolute():
+        target = candidate.resolve()
+    else:
+        target = (repo_resolved / candidate).resolve()
+        target.relative_to(repo_resolved)
     if not target.is_file():
         raise FileNotFoundError(f"ZIP file not found: {raw_path}")
 
     zip_slip_entries = []
     findings = []
     files_scanned = 0
+    total_entries = 0
+    total_bytes = 0
+    max_entry_bytes = 1024 * 1024
+    max_entries = 4096
+    max_total_bytes = 32 * 1024 * 1024
     text_exts = {".sh", ".prop", ".html", ".htm", ".js", ".ts", ".json", ".xml", ".kt", ".java", ".py", ".txt", ".md"}
 
     with zipfile.ZipFile(target, "r") as zf:
         for info in zf.infolist():
+            total_entries += 1
+            if total_entries > max_entries:
+                findings.append({"file": target.name, "severity": "HIGH", "reason": "Archive entry count exceeds 4096 (possible zip bomb)"})
+                break
             name = info.filename
-            if name.startswith("/") or name.startswith("\\") or ".." in Path(name).parts:
+            if name.startswith("/") or name.startswith("\\") or ".." in Path(name).parts or "\x00" in name:
                 zip_slip_entries.append(name)
             if info.is_dir():
                 continue
+
+            with zf.open(info, "r") as member:
+                raw_bytes = member.read(max_entry_bytes + 1)
+            total_bytes += len(raw_bytes)
+            if total_bytes > max_total_bytes:
+                findings.append({"file": name, "severity": "HIGH", "reason": "Cumulative archive size exceeds 32 MB safety limit"})
+                break
+            if len(raw_bytes) > max_entry_bytes:
+                findings.append({"file": name, "severity": "HIGH", "reason": "Decompressed entry exceeds 1 MB text/script scan limit"})
+                continue
+
+            if raw_bytes.startswith(b"\x7fELF"):
+                findings.append({"file": name, "severity": "HIGH", "reason": "Unexpected native ELF binary inside plugin ZIP"})
+                continue
+
             ext = Path(name).suffix.lower()
-            if ext not in text_exts and Path(name).name not in ("module.prop", "action.sh", "service.sh"):
+            if ext not in text_exts and Path(name).name not in ("module.prop", "action.sh", "service.sh", "post-fs-data.sh", "install.sh"):
                 continue
             files_scanned += 1
-            if info.file_size > 1024 * 1024:
-                findings.append({"file": name, "severity": "MEDIUM", "reason": "Large script/text file (>1 MB)"})
-                continue
-            data = zf.read(info).decode("utf-8", errors="replace")
+            data = raw_bytes.decode("utf-8", errors="replace")
             for severity, pattern, reason in PLUGIN_AUDIT_RULES:
                 if pattern.search(data):
                     findings.append({"file": name, "severity": severity, "reason": reason})

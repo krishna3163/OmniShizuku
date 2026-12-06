@@ -42,9 +42,20 @@ class ModuleWebViewActivity : AppActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        val moduleId = intent.getStringExtra(EXTRA_MODULE_ID)
-            ?: intent.data?.lastPathSegment.orEmpty()
-        val module = AdbModuleManager.readModule(AdbModuleManager.modulesRoot(this).resolve(moduleId))
+        val moduleId = (intent.getStringExtra(EXTRA_MODULE_ID)
+            ?: intent.data?.lastPathSegment.orEmpty()).trim()
+        val modulesRoot = AdbModuleManager.modulesRoot(this)
+        val safeModuleId = moduleId.takeIf {
+            it.isNotEmpty() && !it.contains("..") && !it.contains('/') && !it.contains('\\') && '\u0000' !in it
+        }
+        val moduleDir = safeModuleId?.let { id ->
+            runCatching {
+                val rootPath = modulesRoot.canonicalPath
+                val candidate = File(modulesRoot, id)
+                if (candidate.canonicalPath.startsWith(rootPath + File.separator)) candidate else null
+            }.getOrNull()
+        }
+        val module = moduleDir?.let { AdbModuleManager.readModule(it) }
         val index = module?.webRoot?.resolve("index.html")
         if (module == null || index?.isFile != true) {
             Toast.makeText(this, R.string.modules_webui_not_found, Toast.LENGTH_SHORT).show()

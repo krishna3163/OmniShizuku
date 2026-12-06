@@ -317,6 +317,18 @@ class PluginScaffoldAndAuditTests(unittest.TestCase):
             self.assertIn("com.example.sampleplugin", manifest)
             self.assertTrue(created["scaffolded"])
 
+    def test_audit_plugin_zip_detects_elf_and_blocks_relative_traversal(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            elf_zip = root / "elf.zip"
+            with zipfile.ZipFile(elf_zip, "w") as zf:
+                zf.writestr("webroot/dropper", b"\x7fELF\x02\x01\x01\x00")
+            audit = labs_tools.tool_audit_plugin_zip(root, {"zip_path": "elf.zip"})
+            self.assertEqual(audit["risk_level"], "HIGH")
+            self.assertTrue(any("ELF" in f["reason"] for f in audit["findings"]))
+            with self.assertRaises(ValueError):
+                labs_tools.tool_audit_plugin_zip(root, {"zip_path": "../outside.zip"})
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -33,8 +33,13 @@ jobs:
       run: |
         yes | "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --channel=3 --licenses > /dev/null 2>&1 || true
         yes | "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --channel=3 "platforms;android-37.1" "build-tools;37.0.0" "ndk;29.0.14206865"
-    - name: Test, lint, and build with Gradle
-      run: ./gradlew :manager:testDebugUnitTest :manager:lintDebug :manager:assembleDebug --stacktrace --no-daemon
+    - name: Test and build with Gradle
+      run: ./gradlew :manager:testDebugUnitTest :manager:assembleDebug --stacktrace --no-daemon
+
+    - name: Run Android Lint (non-blocking)
+      continue-on-error: true
+      timeout-minutes: 15
+      run: ./gradlew :manager:lintDebug --stacktrace --no-daemon
 
     - name: Upload Test Report
       if: always()

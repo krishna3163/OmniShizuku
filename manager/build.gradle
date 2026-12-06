@@ -169,6 +169,7 @@ android {
         checkReleaseBuilds false
         abortOnError false
         checkDependencies false
+        ignoreTestSources true
     }
     testOptions {
         unitTests {

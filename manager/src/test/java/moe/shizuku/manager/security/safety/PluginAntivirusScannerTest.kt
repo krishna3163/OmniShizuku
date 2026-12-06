@@ -102,6 +102,43 @@ class PluginAntivirusScannerTest {
         assertEquals(AntivirusVerdict.MALICIOUS, verdict)
     }
 
+    @Test
+    fun oversizedTextEntryFlagsHighEvenWithoutTrustedHeaderSize() {
+        val giantScript = ByteArray(1_100_000) { 'A'.code.toByte() }
+        val zipFile = createZip(
+            "zip_bomb_entry.zip",
+            mapOf(
+                "module.prop" to "id=bomb\nname=Bomb\n".toByteArray(),
+                "action.sh" to giantScript,
+            ),
+        )
+
+        val report = PluginAntivirusScanner.scanArchiveFileOffline(null, zipFile)
+        assertEquals(AntivirusVerdict.SUSPICIOUS, report.verdict)
+        assertTrue(report.findings.any { it.category == "Oversized Entry" })
+    }
+
+    @Test
+    fun oversizedHiddenElfBinaryIsStillDetected() {
+        val giantElf = ByteArray(1_200_000) { 0 }.apply {
+            this[0] = 0x7F
+            this[1] = 'E'.code.toByte()
+            this[2] = 'L'.code.toByte()
+            this[3] = 'F'.code.toByte()
+        }
+        val zipFile = createZip(
+            "large_elf.zip",
+            mapOf(
+                "module.prop" to "id=large_elf\nname=Large ELF\n".toByteArray(),
+                "webroot/dropper" to giantElf,
+            ),
+        )
+
+        val report = PluginAntivirusScanner.scanArchiveFileOffline(null, zipFile)
+        assertEquals(AntivirusVerdict.SUSPICIOUS, report.verdict)
+        assertTrue(report.findings.any { it.category == "Hidden Native Executable" })
+    }
+
     private fun createZip(name: String, entries: Map<String, ByteArray>): File {
         val file = tempFolder.newFile(name)
         ZipOutputStream(file.outputStream()).use { zos ->
