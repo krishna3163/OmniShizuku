@@ -21,8 +21,12 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.shrinkHorizontally
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -146,6 +150,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -154,6 +159,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.boundsInParent
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -167,6 +179,7 @@ import androidx.core.text.HtmlCompat
 import moe.shizuku.manager.R
 import moe.shizuku.manager.ShizukuSettings
 import moe.shizuku.manager.app.ThemeHelper
+import moe.shizuku.manager.ui.theme.OmniTokens
 
 val LocalFloatingNavBarVisible = compositionLocalOf<MutableState<Boolean>> {
     mutableStateOf(true)
@@ -182,9 +195,12 @@ fun ExpressiveFloatingNavigationBar(
     items: List<NavItem>,
     selectedIndex: Int,
     onItemSelected: (Int) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onLongPress: (() -> Unit)? = null,
+    onSearchClick: (() -> Unit)? = null
 ) {
     val navBarState = LocalFloatingNavBarVisible.current
+    val haptic = LocalHapticFeedback.current
     val isKeyboardVisible = WindowInsets.ime.asPaddingValues().calculateBottomPadding() > 0.dp
     AnimatedVisibility(
         visible = !isKeyboardVisible && navBarState.value,
@@ -192,12 +208,13 @@ fun ExpressiveFloatingNavigationBar(
         enter = fadeIn(),
         exit = fadeOut()
     ) {
-        Box(
+        Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom))
-                .padding(bottom = 16.dp),
-            contentAlignment = Alignment.BottomCenter
+                .padding(bottom = 16.dp, start = 12.dp, end = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
+            verticalAlignment = Alignment.CenterVertically
         ) {
         val buttonBounds = remember { mutableStateMapOf<Int, Rect>() }
         val targetRect = buttonBounds[selectedIndex]
@@ -208,16 +225,16 @@ fun ExpressiveFloatingNavigationBar(
         val pillAnimatedX by animateFloatAsState(
             targetValue = pillRelativeX,
             animationSpec = spring(
-                dampingRatio = Spring.DampingRatioLowBouncy,
-                stiffness = Spring.StiffnessLow
+                dampingRatio = Spring.DampingRatioNoBouncy,
+                stiffness = Spring.StiffnessMedium
             ),
             label = "pillX"
         )
         val pillAnimatedWidth by animateFloatAsState(
             targetValue = targetRect?.width ?: 0f,
             animationSpec = spring(
-                dampingRatio = Spring.DampingRatioLowBouncy,
-                stiffness = Spring.StiffnessLow
+                dampingRatio = Spring.DampingRatioNoBouncy,
+                stiffness = Spring.StiffnessMedium
             ),
             label = "pillWidth"
         )
@@ -226,6 +243,20 @@ fun ExpressiveFloatingNavigationBar(
 
         HorizontalFloatingToolbar(
             expanded = true,
+            modifier = Modifier.weight(1f).then(
+                if (onLongPress != null) {
+                    Modifier.pointerInput(onLongPress) {
+                        detectTapGestures(
+                            onLongPress = {
+                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                onLongPress()
+                            }
+                        )
+                    }
+                } else {
+                    Modifier
+                }
+            ),
             colors = FloatingToolbarDefaults.vibrantFloatingToolbarColors(
                 toolbarContainerColor = MaterialTheme.colorScheme.primaryContainer,
                 toolbarContentColor = MaterialTheme.colorScheme.onPrimaryContainer
@@ -300,8 +331,24 @@ fun ExpressiveFloatingNavigationBar(
                 }
             }
         }
+        if (onSearchClick != null) {
+            FilledTonalIconButton(
+                onClick = onSearchClick,
+                modifier = Modifier.size(56.dp),
+                shape = CircleShape,
+                colors = IconButtonDefaults.filledTonalIconButtonColors(
+                    containerColor = MaterialTheme.colorScheme.primaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                )
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Search,
+                    contentDescription = "Search"
+                )
+            }
+        }
+        }
     }
-}
 }
 
 @Composable
@@ -377,24 +424,44 @@ fun RefreshedNavigationBar(
     AnimatedVisibility(
         visible = !isKeyboardVisible && navBarState.value,
         modifier = modifier,
-        enter = fadeIn(),
-        exit = fadeOut()
+        enter = fadeIn(
+            animationSpec = tween(
+                durationMillis = OmniTokens.motionStandardMs,
+                easing = FastOutSlowInEasing
+            )
+        ),
+        exit = fadeOut(
+            animationSpec = tween(
+                durationMillis = OmniTokens.motionStandardMs,
+                easing = FastOutSlowInEasing
+            )
+        )
     ) {
         NavigationBar(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .border(OmniTokens.hairlineWidth, OmniTokens.hairlineColor()),
             containerColor = MaterialTheme.colorScheme.surfaceContainer,
-            tonalElevation = 3.dp,
             windowInsets = WindowInsets.navigationBars
         ) {
             items.forEachIndexed { index, item ->
                 val selected = index == selectedIndex
+                val iconScale by animateFloatAsState(
+                    targetValue = if (selected) 1.15f else 1f,
+                    animationSpec = tween(
+                        durationMillis = OmniTokens.motionFastMs,
+                        easing = FastOutSlowInEasing
+                    ),
+                    label = "navIconScale"
+                )
                 NavigationBarItem(
                     selected = selected,
                     onClick = { if (!selected) onItemSelected(index) },
                     icon = {
                         Icon(
                             imageVector = item.icon,
-                            contentDescription = item.title
+                            contentDescription = item.title,
+                            modifier = Modifier.scale(iconScale)
                         )
                     },
                     label = {
@@ -758,7 +825,7 @@ fun ExpressiveCard(
             .alpha(if (enabled) 1f else 0.56f),
         shape = MaterialTheme.shapes.extraLarge,
         color = container,
-        tonalElevation = 2.dp
+        border = BorderStroke(OmniTokens.hairlineWidth, OmniTokens.hairlineColor())
     ) {
         Row(
             modifier = Modifier.padding(18.dp),

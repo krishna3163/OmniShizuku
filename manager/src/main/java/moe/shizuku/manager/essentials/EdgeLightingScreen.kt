@@ -1,13 +1,19 @@
 package moe.shizuku.manager.essentials
 
+import android.Manifest
 import android.content.Context
 import android.content.SharedPreferences
+import android.content.pm.PackageManager
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -31,15 +37,20 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+import moe.shizuku.manager.essentials.service.EssentialsAccessibilityService
+import moe.shizuku.manager.essentials.service.EssentialsHealthBanner
+
+private data class LightingApp(val packageName: String, val label: String)
 
 /**
- * Notification Edge Lighting Controller & Preview
- * Authoritative port from Essentials (com.sameerasw.essentials.ui.features.lighting.NotificationLightingSettingsUI)
- *
- * Renders high-frame-rate display perimeter glowing neon lighting upon incoming notifications
- * with multiple lighting animations: Pulse, Neon Glow, Sweep, and Ripple.
+ * Notification Edge Lighting settings facade backed by
+ * [EdgeLightingOverlayController] + [EssentialsNotificationListener].
  */
 object EdgeLightingEngine {
     private const val PREFS_NAME = "essentials_edge_lighting"
@@ -47,9 +58,15 @@ object EdgeLightingEngine {
     private const val KEY_STYLE = "lighting_style"
     private const val KEY_THICKNESS = "lighting_thickness"
     private const val KEY_COLOR = "lighting_color"
+    private const val KEY_ONLY_SCREEN_OFF = "lighting_only_screen_off"
+    private const val KEY_SKIP_SILENT = "lighting_skip_silent"
+    private const val KEY_SKIP_ONGOING = "lighting_skip_ongoing"
+    private const val KEY_APP_FILTER_ENABLED = "lighting_app_filter_enabled"
+    private const val KEY_SELECTED_APPS = "lighting_selected_apps"
+    private const val KEY_FLASHLIGHT_PULSE_ENABLED = "flashlight_pulse_enabled"
 
     private fun getPrefs(context: Context): SharedPreferences =
-        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
     fun isEnabled(context: Context): Boolean =
         getPrefs(context).getBoolean(KEY_ENABLED, false)
@@ -63,20 +80,65 @@ object EdgeLightingEngine {
     fun getColor(context: Context): Long =
         getPrefs(context).getLong(KEY_COLOR, 0xFF00E5FF)
 
+    fun isOnlyScreenOff(context: Context): Boolean =
+        getPrefs(context).getBoolean(KEY_ONLY_SCREEN_OFF, false)
+
+    fun isSkipSilent(context: Context): Boolean =
+        getPrefs(context).getBoolean(KEY_SKIP_SILENT, true)
+
+    fun isSkipOngoing(context: Context): Boolean =
+        getPrefs(context).getBoolean(KEY_SKIP_ONGOING, true)
+
+    fun isAppFilterEnabled(context: Context): Boolean =
+        getPrefs(context).getBoolean(KEY_APP_FILTER_ENABLED, false)
+
+    fun getSelectedApps(context: Context): Set<String> =
+        getPrefs(context).getStringSet(KEY_SELECTED_APPS, emptySet())?.toSet().orEmpty()
+
+    fun isAppAllowed(context: Context, packageName: String): Boolean =
+        !isAppFilterEnabled(context) || packageName in getSelectedApps(context)
+
+    fun isFlashlightPulseEnabled(context: Context): Boolean =
+        getPrefs(context).getBoolean(KEY_FLASHLIGHT_PULSE_ENABLED, false)
+
     fun setEnabled(context: Context, enabled: Boolean) {
-        getPrefs(context).edit().putBoolean(KEY_ENABLED, enabled).apply()
+        getPrefs(context).edit().putBoolean(KEY_ENABLED, enabled).commit()
     }
 
     fun setStyle(context: Context, style: String) {
-        getPrefs(context).edit().putString(KEY_STYLE, style).apply()
+        getPrefs(context).edit().putString(KEY_STYLE, style).commit()
     }
 
     fun setThickness(context: Context, thickness: Float) {
-        getPrefs(context).edit().putFloat(KEY_THICKNESS, thickness).apply()
+        getPrefs(context).edit().putFloat(KEY_THICKNESS, thickness).commit()
     }
 
     fun setColor(context: Context, color: Long) {
-        getPrefs(context).edit().putLong(KEY_COLOR, color).apply()
+        getPrefs(context).edit().putLong(KEY_COLOR, color).commit()
+    }
+
+    fun setOnlyScreenOff(context: Context, enabled: Boolean) {
+        getPrefs(context).edit().putBoolean(KEY_ONLY_SCREEN_OFF, enabled).commit()
+    }
+
+    fun setSkipSilent(context: Context, enabled: Boolean) {
+        getPrefs(context).edit().putBoolean(KEY_SKIP_SILENT, enabled).commit()
+    }
+
+    fun setSkipOngoing(context: Context, enabled: Boolean) {
+        getPrefs(context).edit().putBoolean(KEY_SKIP_ONGOING, enabled).commit()
+    }
+
+    fun setAppFilterEnabled(context: Context, enabled: Boolean) {
+        getPrefs(context).edit().putBoolean(KEY_APP_FILTER_ENABLED, enabled).commit()
+    }
+
+    fun setSelectedApps(context: Context, packages: Set<String>) {
+        getPrefs(context).edit().putStringSet(KEY_SELECTED_APPS, packages.toSet()).commit()
+    }
+
+    fun setFlashlightPulseEnabled(context: Context, enabled: Boolean) {
+        getPrefs(context).edit().putBoolean(KEY_FLASHLIGHT_PULSE_ENABLED, enabled).commit()
     }
 }
 
@@ -92,9 +154,32 @@ fun EdgeLightingScreen(
     var selectedStyle by remember { mutableStateOf(EdgeLightingEngine.getStyle(context)) }
     var thickness by remember { mutableFloatStateOf(EdgeLightingEngine.getThickness(context)) }
     var selectedColor by remember { mutableLongStateOf(EdgeLightingEngine.getColor(context)) }
+    var onlyScreenOff by remember { mutableStateOf(EdgeLightingEngine.isOnlyScreenOff(context)) }
+    var skipSilent by remember { mutableStateOf(EdgeLightingEngine.isSkipSilent(context)) }
+    var skipOngoing by remember { mutableStateOf(EdgeLightingEngine.isSkipOngoing(context)) }
     var isPreviewing by remember { mutableStateOf(false) }
+    var appFilterEnabled by remember { mutableStateOf(EdgeLightingEngine.isAppFilterEnabled(context)) }
+    var selectedApps by remember { mutableStateOf(EdgeLightingEngine.getSelectedApps(context)) }
+    var installedApps by remember { mutableStateOf<List<LightingApp>>(emptyList()) }
+    var showAppPicker by remember { mutableStateOf(false) }
+    var flashlightPulseEnabled by remember { mutableStateOf(EdgeLightingEngine.isFlashlightPulseEnabled(context)) }
+    var hasCameraPermission by remember {
+        mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED)
+    }
+    val flashlightAvailable = remember {
+        context.packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_FLASH)
+    }
+    val cameraPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        hasCameraPermission = granted
+        if (granted && flashlightAvailable) {
+            flashlightPulseEnabled = true
+            EdgeLightingEngine.setFlashlightPulseEnabled(context, true)
+        }
+    }
 
-    val styles = listOf("Pulse", "Neon Glow", "Sweep", "Ripple")
+    val styles = listOf("Pulse", "Neon Glow", "Sweep", "Indicator", "Ripple")
     val presetColors = listOf(
         0xFF00E5FF, // Cyan
         0xFFFF3D00, // Sunset Orange
@@ -103,6 +188,23 @@ fun EdgeLightingScreen(
         0xFFFFD600, // Cyber Yellow
         0xFF2979FF  // Deep Sky Blue
     )
+
+    LaunchedEffect(Unit) {
+        installedApps = withContext(Dispatchers.IO) {
+            context.packageManager.getInstalledApplications(0)
+                .asSequence()
+                .filter { it.packageName != context.packageName }
+                .map { info ->
+                    LightingApp(
+                        packageName = info.packageName,
+                        label = runCatching { context.packageManager.getApplicationLabel(info).toString() }
+                            .getOrDefault(info.packageName)
+                    )
+                }
+                .sortedBy { it.label.lowercase() }
+                .toList()
+        }
+    }
 
     // Animation for preview
     val infiniteTransition = rememberInfiniteTransition(label = "edge_glow")
@@ -142,6 +244,11 @@ fun EdgeLightingScreen(
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
+                EssentialsHealthBanner(
+                    requireAccessibility = true,
+                    requireNotificationListener = true,
+                )
+
                 // Master Switch Card
                 Card(
                     shape = RoundedCornerShape(20.dp),
@@ -286,12 +393,170 @@ fun EdgeLightingScreen(
                     }
                 }
 
+                // Smart Notification Filters (#1899 / #28 / #55)
+                Card(
+                    shape = RoundedCornerShape(20.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(20.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Text("Triggers & Filters", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text("Only when screen is off", fontWeight = FontWeight.SemiBold)
+                                Text("Uses wake-on-notification grace window so border glow still fires cleanly", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            Switch(
+                                checked = onlyScreenOff,
+                                onCheckedChange = {
+                                    onlyScreenOff = it
+                                    EdgeLightingEngine.setOnlyScreenOff(context, it)
+                                },
+                                enabled = isEnabled
+                            )
+                        }
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text("Skip silent notifications", fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                            Switch(
+                                checked = skipSilent,
+                                onCheckedChange = {
+                                    skipSilent = it
+                                    EdgeLightingEngine.setSkipSilent(context, it)
+                                },
+                                enabled = isEnabled
+                            )
+                        }
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text("Skip persistent & media alerts", fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                            Switch(
+                                checked = skipOngoing,
+                                onCheckedChange = {
+                                    skipOngoing = it
+                                    EdgeLightingEngine.setSkipOngoing(context, it)
+                                },
+                                enabled = isEnabled
+                            )
+                        }
+                    }
+                }
+
+                Card(
+                    shape = RoundedCornerShape(20.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(20.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Text("App filters", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text("Only selected apps", fontWeight = FontWeight.SemiBold)
+                                Text(
+                                    if (appFilterEnabled) "${selectedApps.size} apps selected" else "Allow notifications from any app",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            Switch(
+                                checked = appFilterEnabled,
+                                onCheckedChange = {
+                                    appFilterEnabled = it
+                                    EdgeLightingEngine.setAppFilterEnabled(context, it)
+                                },
+                                enabled = isEnabled || flashlightPulseEnabled
+                            )
+                        }
+                        OutlinedButton(
+                            onClick = { showAppPicker = true },
+                            enabled = isEnabled || flashlightPulseEnabled,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Icon(Icons.Outlined.Apps, contentDescription = null)
+                            Spacer(Modifier.width(8.dp))
+                            Text("Choose apps (${selectedApps.size} selected)")
+                        }
+                    }
+                }
+
+                Card(
+                    shape = RoundedCornerShape(20.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(20.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text("Flashlight pulse", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                                Text(
+                                    "Briefly pulse the camera flash for notifications from the same app selection.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            Switch(
+                                checked = flashlightPulseEnabled,
+                                onCheckedChange = { enabled ->
+                                    if (!enabled) {
+                                        flashlightPulseEnabled = false
+                                        EdgeLightingEngine.setFlashlightPulseEnabled(context, false)
+                                    } else if (hasCameraPermission) {
+                                        flashlightPulseEnabled = true
+                                        EdgeLightingEngine.setFlashlightPulseEnabled(context, true)
+                                    } else if (flashlightAvailable) {
+                                        cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
+                                    }
+                                },
+                                enabled = flashlightAvailable
+                            )
+                        }
+                        if (!flashlightAvailable) {
+                            Text(
+                                "This device does not report a camera flash.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.error
+                            )
+                        } else if (!hasCameraPermission) {
+                            Text(
+                                "Camera permission is used only to control the flash. Existing flashlight use is left untouched.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            TextButton(onClick = { cameraPermissionLauncher.launch(Manifest.permission.CAMERA) }) {
+                                Text("Grant camera permission")
+                            }
+                        }
+                    }
+                }
+
                 // Test Live Preview Button
                 Button(
                     onClick = {
+                        EssentialsAccessibilityService.triggerEdgePreview()
                         coroutineScope.launch {
                             isPreviewing = true
-                            delay(4000)
+                            delay(3500)
                             isPreviewing = false
                         }
                     },
@@ -324,5 +589,60 @@ fun EdgeLightingScreen(
                 )
             }
         }
+    }
+
+    if (showAppPicker) {
+        AlertDialog(
+            onDismissRequest = { showAppPicker = false },
+            title = { Text("Choose notification apps") },
+            text = {
+                LazyColumn(
+                    modifier = Modifier.fillMaxWidth().heightIn(max = 440.dp)
+                ) {
+                    items(installedApps, key = { it.packageName }) { app ->
+                        val selected = app.packageName in selectedApps
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    selectedApps = if (selected) selectedApps - app.packageName
+                                    else selectedApps + app.packageName
+                                    EdgeLightingEngine.setSelectedApps(context, selectedApps)
+                                }
+                                .padding(vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Checkbox(
+                                checked = selected,
+                                onCheckedChange = {
+                                    selectedApps = if (it) selectedApps + app.packageName
+                                    else selectedApps - app.packageName
+                                    EdgeLightingEngine.setSelectedApps(context, selectedApps)
+                                }
+                            )
+                            Column {
+                                Text(app.label, style = MaterialTheme.typography.bodyMedium)
+                                Text(
+                                    app.packageName,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showAppPicker = false }) { Text("Done") }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = {
+                        selectedApps = emptySet()
+                        EdgeLightingEngine.setSelectedApps(context, emptySet())
+                    }
+                ) { Text("Clear") }
+            }
+        )
     }
 }

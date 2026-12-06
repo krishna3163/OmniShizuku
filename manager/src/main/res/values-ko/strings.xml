@@ -57,7 +57,7 @@
     <string name="home_root_button_restart"><![CDATA[재시작]]></string>
     <string name="home_app_management_title"><![CDATA[어플리케이션 관리]]></string>
     <string name="home_app_management_view_authorized_apps"><![CDATA[탭하여 인증된 앱 관리]]></string>
-    <string name="home_app_management_empty"><![CDATA[Shevery 사용을 요청하거나 선언한 앱이 여기에 표시됩니다.]]></string>
+    <string name="home_app_management_empty"><![CDATA[OmniShizuku 사용을 요청하거나 선언한 앱이 여기에 표시됩니다.]]></string>
     <string name="home_learn_more_title"><![CDATA[Shizuku 알아보기]]></string>
     <string name="home_learn_more_description"><![CDATA[Shizuku로 개발하는 방법 알아보기]]></string>
     <string name="home_quick_terminal"><![CDATA[터미널]]></string>
@@ -97,7 +97,7 @@
     <string name="settings_use_system_color"><![CDATA[시스템 테마 색상 사용]]></string>
     <string name="modules_title"><![CDATA[ADB 모듈]]></string>
     <string name="modules_settings_title"><![CDATA[모듈]]></string>
-    <string name="modules_settings_summary"><![CDATA[ZIP 모듈 설치 및 활성 Shevery ADB/root 서버를 통해 작업 실행]]></string>
+    <string name="modules_settings_summary"><![CDATA[ZIP 모듈 설치 및 활성 OmniShizuku ADB/root 서버를 통해 작업 실행]]></string>
     <string name="modules_header_summary"><![CDATA[%1$d개 설치됨, %2$d개 활성]]></string>
     <string name="modules_version_label"><![CDATA[버전: %s]]></string>
     <string name="modules_author_label"><![CDATA[제작자: %s]]></string>
@@ -115,7 +115,7 @@
     <string name="modules_permission_service"><![CDATA[서비스 실행]]></string>
     <string name="modules_permission_service_summary"><![CDATA[백그라운드 액션도 활성화된 경우 service.sh를 허용합니다.]]></string>
     <string name="modules_permission_web_bridge"><![CDATA[WebUI 셸 브리지]]></string>
-    <string name="modules_permission_web_bridge_summary"><![CDATA[로컬 WebUI에만, WebView 인터넷이 꺼진 경우에만 window.Shevery를 노출합니다.]]></string>
+    <string name="modules_permission_web_bridge_summary"><![CDATA[로컬 WebUI에만, WebView 인터넷이 꺼진 경우에만 window.OmniShizuku를 노출합니다.]]></string>
     <string name="modules_permission_web_network"><![CDATA[WebView 인터넷]]></string>
     <string name="modules_permission_web_network_summary"><![CDATA[HTTPS 탐색/자산을 허용합니다. 이 경우 해당 WebView에 대한 셸 브리지 노출이 비활성화됩니다.]]></string>
     <string name="modules_permission_web_download"><![CDATA[WebUI 다운로드()]]></string>
@@ -143,7 +143,7 @@
     <string name="modules_webui"><![CDATA[모듈 WebUI]]></string>
     <string name="modules_delete"><![CDATA[삭제]]></string>
     <string name="modules_delete_title"><![CDATA[모듈을 삭제할까요?]]></string>
-    <string name="modules_delete_message"><![CDATA[%s이(가) Shevery 모듈 저장소에서 제거됩니다.]]></string>
+    <string name="modules_delete_message"><![CDATA[%s이(가) OmniShizuku 모듈 저장소에서 제거됩니다.]]></string>
     <string name="modules_action_result"><![CDATA[액션 완료: 종료 코드 %d]]></string>
     <string name="modules_action_failed"><![CDATA[액션 실패]]></string>
     <string name="modules_service_result"><![CDATA[서비스 완료: 종료 코드 %d]]></string>
@@ -183,12 +183,12 @@
     <string name="action_about"><![CDATA[정보]]></string>
     <string name="about_source_code_button"><![CDATA[소스 코드]]></string>
     <string name="about_view_source_code"><![CDATA[%s에서 소스 코드 보기]]></string>
-    <string name="action_stop"><![CDATA[Shevery 중지]]></string>
-    <string name="dialog_stop_message"><![CDATA[Shevery 서비스가 중지됩니다.]]></string>
-    <string name="service_already_stopped"><![CDATA[Shevery 서비스가 이미 중지되어 있습니다.]]></string>
-    <string name="service_stop_success"><![CDATA[Shevery 서비스가 중지되었습니다.]]></string>
+    <string name="action_stop"><![CDATA[OmniShizuku 중지]]></string>
+    <string name="dialog_stop_message"><![CDATA[OmniShizuku 서비스가 중지됩니다.]]></string>
+    <string name="service_already_stopped"><![CDATA[OmniShizuku 서비스가 이미 중지되어 있습니다.]]></string>
+    <string name="service_stop_success"><![CDATA[OmniShizuku 서비스가 중지되었습니다.]]></string>
     <string name="service_stop_still_running"><![CDATA[서비스가 아직 실행 중입니다]]></string>
-    <string name="service_stop_failed"><![CDATA[Shevery 중지 실패: %1$s]]></string>
+    <string name="service_stop_failed"><![CDATA[OmniShizuku 중지 실패: %1$s]]></string>
     <string name="notification_channel_service_status"><![CDATA[서비스 시작 상태]]></string>
     <string name="notification_service_starting"><![CDATA[Shizuku 서비스가 시작 중입니다…]]></string>
     <string name="notification_service_start_failed"><![CDATA[Shizuku 서비스를 시작할 수 없습니다.]]></string>
@@ -220,7 +220,7 @@
     <string name="dialog_requesting_legacy_button_open_shizuku"><![CDATA[Shizuku 열기]]></string>
     <string name="lab_features_title"><![CDATA[실험적 기능]]></string>
     <string name="lab_features_summary"><![CDATA[실험적 기능]]></string>
-    <string name="shizuku_connectors_title"><![CDATA[Shevery 커넥터]]></string>
+    <string name="shizuku_connectors_title"><![CDATA[OmniShizuku 커넥터]]></string>
     <string name="shizuku_connectors_summary"><![CDATA[플러그인이 Shevery를 활성화하도록 허용]]></string>
     <string name="unsafe_warning_title"><![CDATA[경고]]></string>
     <string name="unsafe_warning_message"><![CDATA[이 기능을 활성화하는 것은 안전하지 않습니다. 계속하시겠습니까?]]></string>
@@ -241,24 +241,24 @@
     <string name="settings_appearance"><![CDATA[모양]]></string>
     <string name="lab_service_behavior_title"><![CDATA[서비스 동작]]></string>
     <string name="lab_keep_alive_title"><![CDATA[서비스 유지]]></string>
-    <string name="lab_keep_alive_summary"><![CDATA[Shevery 서비스 실행 여부를 주기적으로 확인하고 필요시 재시작]]></string>
+    <string name="lab_keep_alive_summary"><![CDATA[OmniShizuku 서비스 실행 여부를 주기적으로 확인하고 필요시 재시작]]></string>
     <string name="lab_auto_restart_title"><![CDATA[충돌 시 자동 재시작]]></string>
-    <string name="lab_auto_restart_summary"><![CDATA[Shevery 서비스가 예기치 않게 충돌하면 자동으로 재시작 시도]]></string>
+    <string name="lab_auto_restart_summary"><![CDATA[OmniShizuku 서비스가 예기치 않게 충돌하면 자동으로 재시작 시도]]></string>
     <string name="lab_notify_death_title"><![CDATA[서비스 중지 알림]]></string>
-    <string name="lab_notify_death_summary"><![CDATA[Shevery 서비스가 예기치 않게 중지되면 알림 표시]]></string>
+    <string name="lab_notify_death_summary"><![CDATA[OmniShizuku 서비스가 예기치 않게 중지되면 알림 표시]]></string>
     <string name="lab_debugging_title"><![CDATA[디버깅]]></string>
     <string name="lab_verbose_logging_title"><![CDATA[상세 로깅]]></string>
     <string name="lab_verbose_logging_summary"><![CDATA[Logcat에 상세 디버그 로그를 기록합니다. 배터리 절약을 위해 프로덕션에서는 비활성화하세요]]></string>
     <string name="notification_channel_watchdog"><![CDATA[서비스 감시자]]></string>
-    <string name="notification_watchdog_title"><![CDATA[Shevery 서비스 중지됨]]></string>
-    <string name="notification_watchdog_text"><![CDATA[Shevery 서비스가 예기치 않게 중지되었습니다.]]></string>
-    <string name="watchdog_service_title"><![CDATA[Shevery 감시자 활성]]></string>
-    <string name="watchdog_service_text"><![CDATA[복구를 위해 Shevery 서비스 모니터링 중]]></string>
+    <string name="notification_watchdog_title"><![CDATA[OmniShizuku 서비스 중지됨]]></string>
+    <string name="notification_watchdog_text"><![CDATA[OmniShizuku 서비스가 예기치 않게 중지되었습니다.]]></string>
+    <string name="watchdog_service_title"><![CDATA[OmniShizuku 감시자 활성]]></string>
+    <string name="watchdog_service_text"><![CDATA[복구를 위해 OmniShizuku 서비스 모니터링 중]]></string>
     <string name="watchdog_action_turn_off"><![CDATA[끄기]]></string>
     <string name="watchdog_action_channel_settings"><![CDATA[알림 끄기]]></string>
-    <string name="notification_control_channel_name"><![CDATA[Shevery 제어]]></string>
-    <string name="notification_control_title_running"><![CDATA[Shevery 실행 중]]></string>
-    <string name="notification_control_title_stopped"><![CDATA[Shevery 중지됨]]></string>
+    <string name="notification_control_channel_name"><![CDATA[OmniShizuku 제어]]></string>
+    <string name="notification_control_title_running"><![CDATA[OmniShizuku 실행 중]]></string>
+    <string name="notification_control_title_stopped"><![CDATA[OmniShizuku 중지됨]]></string>
     <string name="notification_control_text_running"><![CDATA[Shevery를 열려면 탭하거나, 중지하려면 알림을 펼치세요.]]></string>
     <string name="notification_control_text_stopped"><![CDATA[Shevery를 열려면 탭하거나, 시작하려면 알림을 펼치세요.]]></string>
     <string name="notification_control_action_start"><![CDATA[시작]]></string>
@@ -330,7 +330,7 @@
     <string name="comput_recommand_title"><![CDATA[Comput용 ReCommand]]></string>
     <string name="comput_recommand_summary"><![CDATA[Comput 콘솔에서 명령 실행 전 확인 대화상자 표시]]></string>
     <string name="comput_recommand_confirmation"><![CDATA[Comput에서 이 ADB 명령을 실행하시겠습니까?]]></string>
-    <string name="comput_ai_api_key_empty"><![CDATA[Google AI Studio API 키가 비어 있습니다! Shevery 설정에서 구성하세요.]]></string>
+    <string name="comput_ai_api_key_empty"><![CDATA[Google AI Studio API 키가 비어 있습니다! OmniShizuku 설정에서 구성하세요.]]></string>
     <string name="comput_ai_api_key_title"><![CDATA[Google AI Studio API 키]]></string>
     <string name="comput_ai_api_key_not_configured"><![CDATA[구성되지 않음 (Gemini AI 작동 안 함)]]></string>
     <string name="comput_gemini_model_title"><![CDATA[Gemini AI 모델]]></string>
@@ -360,8 +360,8 @@
     <string name="comput_exit_code"><![CDATA[[E] 명령이 코드 %1$d로 종료되었습니다.]]></string>
     <string name="comput_running_macro"><![CDATA[매크로 실행 중: %1$s]]></string>
     <string name="comput_executing_cmd"><![CDATA[> 명령 실행 중: %1$s]]></string>
-    <string name="comput_error_not_running"><![CDATA[오류: Shevery 권한 서비스가 실행 중이지 않습니다. 먼저 서비스를 시작하세요.]]></string>
-    <string name="comput_error_no_binder"><![CDATA[오류: Shevery binder를 검색할 수 없습니다.]]></string>
+    <string name="comput_error_not_running"><![CDATA[오류: OmniShizuku 권한 서비스가 실행 중이지 않습니다. 먼저 서비스를 시작하세요.]]></string>
+    <string name="comput_error_no_binder"><![CDATA[오류: OmniShizuku binder를 검색할 수 없습니다.]]></string>
     <string name="comput_ai_explanation"><![CDATA[AI 설명]]></string>
     <string name="comput_commandium"><![CDATA[코만디엄]]></string>
     <string name="comput_commandium_assistant"><![CDATA[Commandium AI 어시스턴트]]></string>
@@ -374,7 +374,7 @@
     <string name="comput_use_command"><![CDATA[명령 사용]]></string>
     <string name="comput_copied_to_clipboard"><![CDATA[클립보드에 복사됨]]></string>
     <string name="comput_copy_command"><![CDATA[명령 복사]]></string>
-    <string name="comput_hero_title"><![CDATA[Shevery 콘솔]]></string>
+    <string name="comput_hero_title"><![CDATA[OmniShizuku 콘솔]]></string>
     <string name="comput_hero_subtitle"><![CDATA[기기에서 강력한 셸 터미널, Shizuku로 구동됩니다.]]></string>
     <string name="comput_status_ready"><![CDATA[준비]]></string>
     <string name="comput_status_running"><![CDATA[실행 중]]></string>
@@ -428,7 +428,7 @@
     <string name="settings_tcp_5555_bind_failed_generic"><![CDATA[Root, Dhizuku 또는 활성 Shevery가 필요합니다.]]></string>
     <string name="shevery_update_auto_check"><![CDATA[백그라운드에서 업데이트 확인]]></string>
     <string name="shevery_update_auto_check_summary"><![CDATA[앱이 닫혀 있을 때도 새 버전 확인]]></string>
-    <string name="home_update_available_title"><![CDATA[Shevery 업데이트 사용 가능: %s]]></string>
+    <string name="home_update_available_title"><![CDATA[OmniShizuku 업데이트 사용 가능: %s]]></string>
     <string name="home_update_available_body"><![CDATA[새 버전이 준비되었습니다. 다운로드하려면 탭하세요.]]></string>
     <string name="wadb_notification_channel"><![CDATA[ADB-Autostartdienst]]></string>
     <string name="comput_stop_desc"><![CDATA[Stop-Befehl]]></string>
@@ -458,7 +458,7 @@
     <string name="notification_startup_waiting_unlock"><![CDATA[기기 잠금 해제가 시작되기를 기다리는 중…]]></string>
     <string name="notification_startup_cancel"><![CDATA[취소]]></string>
     <string name="notification_startup_attempt_now"><![CDATA[지금 시도해 보세요]]></string>
-    <string name="wadb_notification_title"><![CDATA[Shevery 시작…]]></string>
+    <string name="wadb_notification_title"><![CDATA[OmniShizuku 시작…]]></string>
     <string name="wadb_notification_wifi_required"><![CDATA[진행하기 전에 Wi-Fi 연결을 기다리고 있습니다]]></string>
     <string name="wadb_notification_retry"><![CDATA[재시도 대기 중]]></string>
     <string name="wadb_error_title"><![CDATA[부팅 시 시작 과정에서 오류 발생]]></string>
@@ -467,9 +467,9 @@
     <string name="wadb_permission_error_notification_content"><![CDATA[Shevery가 부팅 시 시작되지 않았습니다. Shevery를 열어 문제를 확인해 주세요.]]></string>
     <string name="wadb_notification_attempt_now"><![CDATA[지금 시도해 보세요]]></string>
     <string name="settings_update_group_title"><![CDATA[업데이트]]></string>
-    <string name="shevery_update_check_title"><![CDATA[Shevery 업데이트 확인하기]]></string>
-    <string name="shevery_update_check_summary"><![CDATA[Shevery Manager의 최신 버전이 있는지 확인하세요]]></string>
-    <string name="shevery_update_checking"><![CDATA[Shevery 업데이트 확인 중…]]></string>
+    <string name="shevery_update_check_title"><![CDATA[OmniShizuku 업데이트 확인하기]]></string>
+    <string name="shevery_update_check_summary"><![CDATA[OmniShizuku Manager의 최신 버전이 있는지 확인하세요]]></string>
+    <string name="shevery_update_checking"><![CDATA[OmniShizuku 업데이트 확인 중…]]></string>
     <string name="shevery_update_up_to_date"><![CDATA[Shevery는 최신 상태입니다 (%s)]]></string>
     <string name="shevery_update_available_title"><![CDATA[Shevery의 새로운 업데이트가 출시되었습니다!]]></string>
     <string name="shevery_update_available_msg"><![CDATA[%1$s 버전이 출시되었습니다 (현재 버전: %2$s).]]></string>
@@ -479,7 +479,7 @@
     <string name="shevery_update_channel_summary"><![CDATA[업데이트 배포 채널 선택]]></string>
     <string name="app_update_channel_stable"><![CDATA[안정적]]></string>
     <string name="app_update_channel_beta"><![CDATA[출시 전 및 베타]]></string>
-    <string name="shevery_update_group_title"><![CDATA[Shevery 앱 업데이트]]></string>
+    <string name="shevery_update_group_title"><![CDATA[OmniShizuku 앱 업데이트]]></string>
     <string name="shevery_update_modules_group_title"><![CDATA[모듈 업데이트 및 카탈로그]]></string>
     <string name="shevery_update_check_failed"><![CDATA[업데이트 확인에 실패했습니다: %s]]></string>
     <string name="settings_sections_title"><![CDATA[백업 및 기타]]></string>
@@ -540,7 +540,7 @@
 내보내기 기능은 SAF(Storage Access Framework)를 사용합니다. MIUI에서는 SAF의 기능이 제대로 작동하지 않는 것으로 알려져 있습니다. MIUI를 사용 중이라면 Shevery의 APK 파일에서 해당 파일을 추출하거나 GitHub에서 다운로드해야 할 수도 있습니다.]]></string>
     <string name="rish_description"><![CDATA[%1$s를 사용하면 어떤 터미널 앱에서든 Shevery가 실행하는 셸에 연결하여 상호 작용할 수 있습니다.
 <p>%1$s의 자세한 사용법에 대해서는 탭하여 문서를 확인하세요.]]></string>
-    <string name="permission_group_label"><![CDATA[셰버리]]></string>
+    <string name="permission_group_label" translatable="false">OmniShizuku</string>
     <string name="permission_group_description"><![CDATA[@string/permission_label]]></string>
     <string name="starting_root_shell"><![CDATA[루트 셸을 시작합니다…]]></string>
     <string name="toast_copied_to_clipboard"><![CDATA[%s
@@ -549,7 +549,7 @@
     <string name="comput_adb_translate"><![CDATA[ADB 명령어 변환 모드 활성화됨
 원본: %1$s
 실행 중...]]></string>
-    <string name="comput_console_initialized"><![CDATA[콘솔이 초기화되었습니다. 권한이 부여된 Shevery 서비스가 연결되었습니다.
+    <string name="comput_console_initialized"><![CDATA[콘솔이 초기화되었습니다. 권한이 부여된 OmniShizuku 서비스가 연결되었습니다.
 명령어를 입력할 준비가 되었습니다.]]></string>
     <string name="adb_pairing_tutorial_content_miui">MIUI 사용자는 시스템 설정의 "알림" - "알림 음영"에서 알림 스타일을 "Android"로 전환해야 할 수도 있습니다.</string>
     <string name="comput_no_macros">아직 저장된 매크로가 없습니다. 콘솔 명령 기록을 시작하려면 \'Record Macro\'를 클릭하세요.</string>

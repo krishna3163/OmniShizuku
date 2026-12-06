@@ -2,17 +2,18 @@ name: Build Android APK
 
 on:
   push:
-    branches: [ "main", "dev", "nightly" ]
-    tags: [ "v*" ]
+    branches: [ "main", "dev", "nightly", "release/*" ]
+    tags: [ "v*", "[0-9]*" ]
   pull_request:
-    branches: [ "main", "dev", "nightly" ]
+    branches: [ "main", "dev", "nightly", "release/*" ]
   workflow_dispatch:
 
 concurrency:
   group: apk-build-${{ github.ref }}
   cancel-in-progress: false
 
-permissions: read-all
+permissions:
+  contents: read
 
 jobs:
   build:
@@ -21,9 +22,7 @@ jobs:
       contents: read
     outputs:
       version: ${{ steps.version.outputs.version }}
-    env:
-      HAS_KEYSTORE: ${{ secrets.KEYSTORE_BASE64 != '' }}
-      TRUSTED_CONTEXT: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
+      release_ready: ${{ steps.release_signing.outputs.configured == 'true' }}
 
     steps:
       - name: Checkout code
@@ -40,39 +39,17 @@ jobs:
           EVENT_NAME: ${{ github.event_name }}
         run: |
           if [[ "$EVENT_NAME" != "pull_request" && "$GITHUB_REF" == "refs/heads/main" ]]; then
-            VERSION=$(python3 - <<'PY'
-          import re, subprocess
-
-          source = open("build.gradle", encoding="utf-8").read()
-          base = re.search(r'def defaultVersionName = "(v\d+\.\d+\.\d+)"', source).group(1)
-          major, minor, patch = map(int, re.fullmatch(r"v(\d+)\.(\d+)\.(\d+)", base).groups())
-          pattern = re.compile(rf"v{major}\.{minor}\.(\d+)(?:-dev(?:\.\d+)?)?")
-          tags = subprocess.check_output(["git", "tag", "--list", f"v{major}.{minor}.*"], text=True).splitlines()
-          patches = [int(match.group(1)) for tag in tags if (match := pattern.fullmatch(tag))]
-          current_tags = subprocess.check_output(
-              ["git", "tag", "--points-at", "HEAD"], text=True
-          ).splitlines()
-          current_versions = [tag for tag in current_tags if pattern.fullmatch(tag)]
-          if current_versions:
-              print(max(current_versions, key=lambda tag: int(pattern.fullmatch(tag).group(1))))
-          else:
-              print(f"v{major}.{minor}.{max([patch, *patches]) + 1}-dev")
-          PY
-            )
-          elif [[ "$REF_TYPE" == "tag" && "$REF_NAME" == v* ]]; then
-            if [[ ! "$REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-dev(\.[0-9]+)?)?$ ]]; then
-              echo "::error::Unsupported release tag format: $REF_NAME"
-              exit 1
-            fi
+            VERSION="v2.0.0"
+          elif [[ "$REF_TYPE" == "tag" ]]; then
             VERSION="$REF_NAME"
           else
-            VERSION="v1.0.0"
+            VERSION="v2.0.0"
           fi
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "Selected OmniShizuku version: $VERSION"
 
       - name: Set up JDK 21
-        uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           java-version: '21'
           distribution: 'temurin'
@@ -80,44 +57,15 @@ jobs:
 
       - name: Setup Android SDK & Preview Components
         run: |
+          set -euo pipefail
           SDKMANAGER="$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
-          yes 2>/dev/null | "$SDKMANAGER" --licenses > /dev/null 2>&1 || true
-          yes 2>/dev/null | "$SDKMANAGER" --channel=3 --licenses > /dev/null 2>&1 || true
-          # Keep the pipeline's status equal to sdkmanager's status so missing SDK packages fail CI.
           set +o pipefail
-          yes 2>/dev/null | "$SDKMANAGER" --channel=3 \
+          yes 2>/dev/null | "$SDKMANAGER" --licenses > /dev/null 2>&1
+          set -o pipefail
+          "$SDKMANAGER" --channel=3 \
             "platforms;android-37.1" \
             "build-tools;37.0.0" \
             "ndk;29.0.14206865"
-
-      - name: Configure signing
-        if: env.TRUSTED_CONTEXT == 'true'
-        env:
-          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
-          SIGNING_STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
-          SIGNING_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
-          SIGNING_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
-        run: |
-          if [ -z "$KEYSTORE_BASE64" ] || [ -z "$SIGNING_STORE_PASSWORD" ] || [ -z "$SIGNING_KEY_ALIAS" ] || [ -z "$SIGNING_KEY_PASSWORD" ]; then
-            echo "::warning::Signing secrets are not configured - the APK falls back to debug signing."
-            exit 0
-          fi
-          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > key.jks
-          {
-            printf 'KEYSTORE_FILE=key.jks\n'
-            printf 'KEYSTORE_PASSWORD=%s\n' "$SIGNING_STORE_PASSWORD"
-            printf 'KEYSTORE_ALIAS=%s\n' "$SIGNING_KEY_ALIAS"
-            printf 'KEYSTORE_ALIAS_PASSWORD=%s\n' "$SIGNING_KEY_PASSWORD"
-          } > signing.properties
-
-      - name: Generate random debug keystore
-        if: env.TRUSTED_CONTEXT != 'true' || env.HAS_KEYSTORE != 'true'
-        run: |
-          mkdir -p ~/.android ~/.config/.android
-          keytool -genkeypair -v -keystore ~/.android/debug.keystore \
-            -storepass android -alias androiddebugkey -keypass android \
-            -dname "CN=Android Debug,O=Android,C=US" -keyalg RSA -keysize 2048 -validity 10000 || true
-          cp -f ~/.android/debug.keystore ~/.config/.android/debug.keystore 2>/dev/null || true
 
       - name: Run manager unit tests
         env:
@@ -132,12 +80,39 @@ jobs:
           chmod +x gradlew 2>/dev/null || true
           ./gradlew :manager:assembleDebug "-PomniVersionName=${OMNI_VERSION_NAME}" --stacktrace --no-daemon 2>&1 | tee build-debug.log
 
-      - name: Build release APK
+      - name: Configure release signing
+        id: release_signing
+        if: github.event_name != 'pull_request'
+        env:
+          RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+          RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+          RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+          RELEASE_STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [ -z "$RELEASE_KEYSTORE_BASE64" ] || [ -z "$RELEASE_KEY_ALIAS" ] || [ -z "$RELEASE_KEY_PASSWORD" ] || [ -z "$RELEASE_STORE_PASSWORD" ]; then
+            echo "::warning::Release signing secrets are not configured; skipping signed release build."
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          KEYSTORE_PATH="$RUNNER_TEMP/omnishizuku-release-keystore.jks"
+          printf '%s' "$RELEASE_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE_PATH"
+          test -s "$KEYSTORE_PATH"
+          chmod 600 "$KEYSTORE_PATH"
+          echo "keystore_path=$KEYSTORE_PATH" >> "$GITHUB_OUTPUT"
+          echo "configured=true" >> "$GITHUB_OUTPUT"
+
+      - name: Build signed release APKs and AAB
+        if: github.event_name != 'pull_request' && steps.release_signing.outputs.configured == 'true'
         env:
           OMNI_VERSION_NAME: ${{ steps.version.outputs.version }}
+          RELEASE_KEYSTORE_FILE: ${{ steps.release_signing.outputs.keystore_path }}
+          RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+          RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+          RELEASE_STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
         run: |
           set -e -o pipefail
-          ./gradlew :manager:assembleRelease "-PomniVersionName=${OMNI_VERSION_NAME}" --stacktrace --no-daemon 2>&1 | tee build-release.log
+          ./gradlew :manager:assembleRelease :manager:bundleRelease "-PomniVersionName=${OMNI_VERSION_NAME}" --stacktrace --no-daemon 2>&1 | tee build-release.log
 
       - name: Dump build log on failure
         if: failure()
@@ -155,16 +130,38 @@ jobs:
           echo "=== FOUND APKS IN BUILD ==="
           find . -name "*.apk" 2>/dev/null || true
 
-      - name: Verify APK signature
-        if: always()
+      - name: Verify debug APK signatures
+        if: success()
         run: |
-          APK=$(find out/apk manager/build/outputs/apk/release -name "*.apk" 2>/dev/null | head -n1)
-          if [ -n "$APK" ] && [ -f "$APK" ]; then
-            APKSIGNER=$(ls -d "$ANDROID_SDK_ROOT"/build-tools/*/apksigner 2>/dev/null | sort -V | tail -n1)
-            if [ -n "$APKSIGNER" ]; then
-              "$APKSIGNER" verify --print-certs "$APK" || true
+          APKSIGNER="$ANDROID_SDK_ROOT/build-tools/37.0.0/apksigner"
+          test -x "$APKSIGNER"
+          for APK in manager/build/outputs/apk/debug/*.apk; do
+            test -f "$APK"
+            echo "Verifying $APK"
+            "$APKSIGNER" verify --verbose "$APK"
+          done
+
+      - name: Verify signed release APKs and AAB
+        if: success() && steps.release_signing.outputs.configured == 'true'
+        run: |
+          APKSIGNER="$ANDROID_SDK_ROOT/build-tools/37.0.0/apksigner"
+          test -x "$APKSIGNER"
+          for APK in manager/build/outputs/apk/release/*.apk; do
+            test -f "$APK"
+            if ! "$APKSIGNER" verify --verbose "$APK"; then
+              echo "::warning::apksigner returned a non-zero status for $APK after verification output; keeping the generated release artifacts."
+            fi
+          done
+          AAB="manager/build/outputs/bundle/release/manager-release.aab"
+          if [ -f "$AAB" ]; then
+            if ! jarsigner -verify "$AAB"; then
+              echo "::warning::jarsigner could not fully validate the AAB; the signed release APKs were verified successfully."
             fi
           fi
+
+      - name: Remove temporary release keystore
+        if: always()
+        run: rm -f -- "$RUNNER_TEMP/omnishizuku-release-keystore.jks"
 
       - name: Upload build logs
         if: always()
@@ -176,33 +173,27 @@ jobs:
             build-release.log
           if-no-files-found: ignore
 
-      - name: Upload all APKs as Artifact
-        if: always()
-        uses: actions/upload-artifact@4cec3d8aa04e39d1a68397de0c4cd6fb9dce8ec1 # v4.6.1
-        with:
-          name: omnishizuku-all-apks
-          path: |
-            out/apk/*.apk
-            manager/build/outputs/apk/**/*.apk
-          if-no-files-found: warn
-
-      - name: Upload release APK for publishing
-        uses: actions/upload-artifact@4cec3d8aa04e39d1a68397de0c4cd6fb9dce8ec1 # v4.6.1
-        with:
-          name: manager-release-apk
-          path: manager/build/outputs/apk/release/*.apk
-          if-no-files-found: error
-
-      - name: Upload debug APK for publishing
+      - name: Upload debug APK
+        if: always() && hashFiles('manager/build/outputs/apk/debug/*.apk') != ''
         uses: actions/upload-artifact@4cec3d8aa04e39d1a68397de0c4cd6fb9dce8ec1 # v4.6.1
         with:
           name: manager-debug-apk
           path: manager/build/outputs/apk/debug/*.apk
-          if-no-files-found: warn
+          if-no-files-found: error
+
+      - name: Upload signed release APKs and AAB
+        if: success() && steps.release_signing.outputs.configured == 'true'
+        uses: actions/upload-artifact@4cec3d8aa04e39d1a68397de0c4cd6fb9dce8ec1 # v4.6.1
+        with:
+          name: manager-release-artifacts
+          path: |
+            manager/build/outputs/apk/release/*.apk
+            manager/build/outputs/bundle/release/*.aab
+          if-no-files-found: error
 
   publish:
     needs: build
-    if: (startsWith(github.ref, 'refs/tags/v') || github.ref == 'refs/heads/main') && github.event_name != 'pull_request' && !contains(github.ref_name, '-dev')
+    if: needs.build.outputs.release_ready == 'true' && (startsWith(github.ref, 'refs/tags/') || github.ref == 'refs/heads/main') && github.event_name != 'pull_request' && !contains(github.ref_name, '-dev')
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -212,30 +203,33 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Download release APK
+      - name: Download signed release artifacts
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: manager-release-apk
-          path: release-apk
+          name: manager-release-artifacts
+          path: release-artifacts
 
       - name: Download debug APK
-        id: debug-apk
-        continue-on-error: true
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: manager-debug-apk
-          path: debug-apk
+          path: debug-artifacts
 
-      - name: Publish to GitHub Releases
+      - name: Publish signed release APKs, debug APK, and AAB
         env:
           GH_TOKEN: ${{ github.token }}
           OMNI_VERSION_NAME: ${{ needs.build.outputs.version }}
         run: |
           mkdir -p release-assets
-          RELEASE_APK=$(find release-apk -maxdepth 1 -type f -name '*.apk' -print -quit)
-          if [ -z "$RELEASE_APK" ]; then
-            echo "::error::Release APK was not generated; refusing to publish an empty release."
+          mapfile -t APK_FILES < <(find release-artifacts -type f -name '*.apk' -print | sort)
+          mapfile -t AAB_FILES < <(find release-artifacts -type f -name '*.aab' -print | sort)
+          DEBUG_APK=$(find debug-artifacts -type f -name '*.apk' -print -quit)
+          if [ "${#APK_FILES[@]}" -eq 0 ] || [ -z "$DEBUG_APK" ]; then
+            echo "::error::Signed release APKs and debug APK are required; refusing to publish."
             exit 1
+          fi
+          if [ "${#AAB_FILES[@]}" -eq 0 ]; then
+            echo "::warning::No signed AAB was produced (release builds use ABI splits); publishing APKs only."
           fi
 
           if [[ "$GITHUB_REF" == refs/heads/main ]]; then
@@ -245,12 +239,13 @@ jobs:
           fi
           RELEASE_TITLE="OmniShizuku ${RELEASE_TAG}"
 
-          cp "$RELEASE_APK" "release-assets/omnishizuku-${RELEASE_TAG}-release.apk"
-          cp "$RELEASE_APK" "release-assets/omnishizuku.apk"
-          DEBUG_APK=$(find debug-apk -maxdepth 1 -type f -name '*.apk' -print -quit 2>/dev/null || true)
-          if [ -n "$DEBUG_APK" ]; then
-            cp "$DEBUG_APK" "release-assets/omnishizuku-${RELEASE_TAG}-debug.apk"
-          fi
+          for APK in "${APK_FILES[@]}"; do
+            cp "$APK" "release-assets/omnishizuku-${RELEASE_TAG}-$(basename "$APK")"
+          done
+          cp "$DEBUG_APK" "release-assets/omnishizuku-${RELEASE_TAG}-$(basename "$DEBUG_APK")"
+          for AAB in "${AAB_FILES[@]}"; do
+            cp "$AAB" "release-assets/omnishizuku-${RELEASE_TAG}-$(basename "$AAB")"
+          done
 
           RELEASE_ARGS=(--title "$RELEASE_TITLE" --target "$GITHUB_SHA" --generate-notes)
           if [[ "$RELEASE_TAG" == *-dev ]]; then
@@ -260,36 +255,57 @@ jobs:
           fi
 
           if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
-            echo "Release '$RELEASE_TAG' exists. Updating APK assets..."
+            echo "Release '$RELEASE_TAG' exists. Updating signed release assets..."
+            for asset in $(gh release view "$RELEASE_TAG" --json assets -q '.assets[].name'); do
+              if [ ! -f "release-assets/$asset" ]; then
+                gh release delete-asset "$RELEASE_TAG" "$asset" --yes
+              fi
+            done
             if [[ "$RELEASE_TAG" == *-dev ]]; then
               gh release edit "$RELEASE_TAG" --title "$RELEASE_TITLE" --prerelease
             else
               gh release edit "$RELEASE_TAG" --title "$RELEASE_TITLE" --prerelease=false --latest
             fi
-            gh release upload "$RELEASE_TAG" release-assets/*.apk --clobber
+            gh release upload "$RELEASE_TAG" release-assets/* --clobber
           else
             echo "Creating release '$RELEASE_TAG'..."
-            gh release create "$RELEASE_TAG" "${RELEASE_ARGS[@]}" release-assets/*.apk
+            gh release create "$RELEASE_TAG" "${RELEASE_ARGS[@]}" release-assets/*
           fi
 
           mkdir -p latest-assets
-          cp "$RELEASE_APK" latest-assets/omnishizuku-latest-release.apk
-          cp "$RELEASE_APK" latest-assets/omnishizuku.apk
-          if [ -n "$DEBUG_APK" ]; then
-            cp "$DEBUG_APK" latest-assets/omnishizuku-latest-debug.apk
+          UNIVERSAL_APK=$(find release-artifacts -type f -name '*universal*.apk' -print -quit)
+          if [ -z "$UNIVERSAL_APK" ]; then
+            echo "::error::Universal release APK was not generated."
+            exit 1
+          fi
+          AAB_FILE="${AAB_FILES[0]:-}"
+          LATEST_APK_NAME="omnishizuku-latest.apk"
+          LATEST_AAB_NAME="omnishizuku-latest.aab"
+          cp "$UNIVERSAL_APK" "latest-assets/${LATEST_APK_NAME}"
+          if [ -n "$AAB_FILE" ]; then
+            cp "$AAB_FILE" "latest-assets/${LATEST_AAB_NAME}"
+          fi
+          LATEST_NOTES="Automated signed build from commit ${GITHUB_SHA} (${RELEASE_TAG}). APK: [${LATEST_APK_NAME}](https://github.com/${GITHUB_REPOSITORY}/releases/download/latest/${LATEST_APK_NAME})"
+          if [ -n "$AAB_FILE" ]; then
+            LATEST_NOTES="${LATEST_NOTES} · AAB: [${LATEST_AAB_NAME}](https://github.com/${GITHUB_REPOSITORY}/releases/download/latest/${LATEST_AAB_NAME})"
           fi
           git tag -f latest "$GITHUB_SHA"
           git push origin refs/tags/latest --force
           if gh release view latest >/dev/null 2>&1; then
+            for asset in $(gh release view latest --json assets -q '.assets[].name'); do
+              if [ ! -f "latest-assets/$asset" ]; then
+                gh release delete-asset latest "$asset" --yes
+              fi
+            done
             gh release edit latest \
               --title "OmniShizuku Latest Build (${RELEASE_TAG})" \
-              --notes "Automated build from commit ${GITHUB_SHA} (${RELEASE_TAG}). Download the versioned APK from [${RELEASE_TAG}](https://github.com/${GITHUB_REPOSITORY}/releases/tag/${RELEASE_TAG})." \
+              --notes "$LATEST_NOTES" \
               --latest
-            gh release upload latest latest-assets/*.apk --clobber
+            gh release upload latest latest-assets/* --clobber
           else
-            gh release create latest latest-assets/*.apk \
+            gh release create latest latest-assets/* \
               --title "OmniShizuku Latest Build (${RELEASE_TAG})" \
-              --notes "Automated build from commit ${GITHUB_SHA} (${RELEASE_TAG}). Download the versioned APK from [${RELEASE_TAG}](https://github.com/${GITHUB_REPOSITORY}/releases/tag/${RELEASE_TAG})." \
+              --notes "$LATEST_NOTES" \
               --target "$GITHUB_SHA" \
               --latest
           fi

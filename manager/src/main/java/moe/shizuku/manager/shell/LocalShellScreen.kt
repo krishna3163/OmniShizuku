@@ -12,6 +12,9 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.*
@@ -30,7 +33,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import moe.shizuku.manager.ui.component.SegmentedListItem
+import moe.shizuku.manager.ui.theme.OmniTokens
 import moe.shizuku.manager.utils.ShizukuStateMachine
+import moe.shizuku.manager.security.SensitiveClipboard
 
 private const val PREFS = "local_shell"
 
@@ -79,9 +84,25 @@ fun LocalShellScreen(
     var outputLines by remember { mutableStateOf<List<ShellLine>>(emptyList()) }
     var exitCode by remember { mutableStateOf<Int?>(null) }
     var executionDurationMs by remember { mutableStateOf<Long?>(null) }
+    var commandHistory by remember { mutableStateOf<List<String>>(emptyList()) }
+    var outputFilter by remember { mutableStateOf("") }
 
     val session = remember { ShellSession() }
     val shizukuRunning = remember { ShizukuStateMachine.isRunning() }
+
+    // IntentShell configuration state
+    val executionPrefs = remember { context.getSharedPreferences("execution", Context.MODE_PRIVATE) }
+    var intentShellEnabled by remember {
+        mutableStateOf(executionPrefs.getBoolean("enabled", false))
+    }
+    var intentShellKey by remember {
+        var key = executionPrefs.getString("key", null)
+        if (key == null) {
+            key = java.util.UUID.randomUUID().toString().replace("-", "")
+            executionPrefs.edit().putString("key", key).apply()
+        }
+        mutableStateOf(key)
+    }
 
     fun executeCommand(cmd: String) {
         val trimmed = cmd.trim()
@@ -91,6 +112,7 @@ fun LocalShellScreen(
         exitCode = null
         executionDurationMs = null
         outputLines = listOf(ShellLine("$ $trimmed", ShellLine.Kind.COMMAND))
+        commandHistory = (listOf(trimmed) + commandHistory.filterNot { it == trimmed }).take(10)
 
         scope.launch {
             val startTime = System.currentTimeMillis()
@@ -122,7 +144,7 @@ fun LocalShellScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Local Shell") },
+                title = { Column { Text("LocalShell"); Text("Local ADB/IntentShell bridge where supported.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1) } },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back")
@@ -213,6 +235,25 @@ fun LocalShellScreen(
                 }
             }
 
+            item {
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = MaterialTheme.shapes.medium,
+                    color = if (shizukuRunning) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh
+                ) {
+                    Text(
+                        text = if (shizukuRunning) {
+                            "Shizuku is running. ADB and Root backends are available when granted."
+                        } else {
+                            "Shizuku is not running. Local Process still works in the app sandbox; elevated commands are unavailable."
+                        },
+                        modifier = Modifier.padding(12.dp),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (shizukuRunning) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+
             // Command Input Field
             item {
                 OutlinedTextField(
@@ -222,6 +263,8 @@ fun LocalShellScreen(
                     placeholder = { Text("e.g. pm list packages, getprop, dumpsys") },
                     singleLine = false,
                     maxLines = 3,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
+                    keyboardActions = KeyboardActions(onSend = { executeCommand(commandText) }),
                     trailingIcon = {
                         if (commandText.isNotEmpty()) {
                             IconButton(onClick = { commandText = "" }) {
@@ -231,6 +274,22 @@ fun LocalShellScreen(
                     },
                     modifier = Modifier.fillMaxWidth()
                 )
+                if (commandHistory.isNotEmpty()) {
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        commandHistory.forEach { histCmd ->
+                            AssistChip(
+                                onClick = { commandText = histCmd },
+                                label = { Text(histCmd, maxLines = 1, fontFamily = FontFamily.Monospace) }
+                            )
+                        }
+                    }
+                }
             }
 
             // Execution Controls & Save Default
@@ -316,7 +375,7 @@ fun LocalShellScreen(
                                 )
                             }
                             exitCode?.let { code ->
-                                val chipColor = if (code == 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
+                                val chipColor = if (code == 0) OmniTokens.brandPrimary() else MaterialTheme.colorScheme.error
                                 Text(
                                     text = "exit: $code",
                                     style = MaterialTheme.typography.labelSmall,
@@ -346,7 +405,7 @@ fun LocalShellScreen(
                         ) {
                             items(outputLines) { line ->
                                 val color = when (line.kind) {
-                                    ShellLine.Kind.COMMAND -> MaterialTheme.colorScheme.primary
+                                    ShellLine.Kind.COMMAND -> OmniTokens.brandPrimary()
                                     ShellLine.Kind.ERROR -> MaterialTheme.colorScheme.error
                                     ShellLine.Kind.INFO -> MaterialTheme.colorScheme.tertiary
                                     ShellLine.Kind.EXIT -> MaterialTheme.colorScheme.outline
@@ -388,7 +447,7 @@ fun LocalShellScreen(
                         Icon(
                             Icons.Outlined.PlayCircleOutline,
                             contentDescription = "Execute ${preset.title}",
-                            tint = MaterialTheme.colorScheme.primary
+                            tint = OmniTokens.brandPrimary()
                         )
                     },
                     onClick = {
@@ -396,6 +455,69 @@ fun LocalShellScreen(
                         executeCommand(preset.command)
                     }
                 )
+            }
+
+            // IntentShell Section
+            item {
+                Spacer(modifier = Modifier.height(12.dp))
+                Text(
+                    text = "IntentShell Settings",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    text = "Execute raw adb commands on-demand through intents. Locks for 5 minutes after usage of a wrong access key.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+
+            item {
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(16.dp)
+                ) {
+                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text("Accept adb intents", style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
+                                Text("Allow commands via IntentReceiver broadcast", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            Switch(
+                                checked = intentShellEnabled,
+                                onCheckedChange = { checked ->
+                                    intentShellEnabled = checked
+                                    executionPrefs.edit().putBoolean("enabled", checked).apply()
+                                }
+                            )
+                        }
+
+                        HorizontalDivider()
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text("Access Key", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(intentShellKey, style = MaterialTheme.typography.bodyMedium, fontFamily = FontFamily.Monospace)
+                            }
+                            IconButton(onClick = {
+                                val copied = SensitiveClipboard.put(context, "access_key", intentShellKey)
+                                Toast.makeText(
+                                    context,
+                                    if (copied) "Key copied to clipboard" else "Could not copy key",
+                                    Toast.LENGTH_SHORT
+                                ).show()
+                            }) {
+                                Icon(Icons.Outlined.ContentCopy, contentDescription = "Copy access key")
+                            }
+                        }
+                    }
+                }
             }
 
             item {

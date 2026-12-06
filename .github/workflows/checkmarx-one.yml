@@ -44,7 +44,7 @@ jobs:
       # This step creates the Checkmarx One scan
       - name: Checkmarx One scan
         if: env.CHECKMARX_CONFIGURED == 'true'
-        uses: checkmarx/ast-github-action@8e887bb93dacc44e0f5b64ee2b06d5815f89d4fc
+        uses: checkmarx/ast-github-action@58c998c5d78b3ecfa51e7cbde852d5565d5dea0b
         with:
           base_uri: https://ast.checkmarx.net  # This should be replaced by your base uri for Checkmarx One
           cx_client_id: ${{ secrets.CX_CLIENT_ID }} # This should be created within your Checkmarx One account : https://checkmarx.com/resource/documents/en/34965-118315-authentication-for-checkmarx-one-cli.html#UUID-a4e31a96-1f36-6293-e95a-97b4b9189060_UUID-4123a2ff-32d0-2287-8dd2-3c36947f675e
@@ -56,7 +56,7 @@ jobs:
         run: echo "::notice::Skipping Checkmarx scan because CX_CLIENT_ID, CX_CLIENT_SECRET, or CX_TENANT is not configured."
       - name: Upload SARIF file
         if: env.CHECKMARX_CONFIGURED == 'true' && hashFiles('cx_result.sarif') != ''
-        uses: github/codeql-action/upload-sarif@9b3254085494b55a0f7c4c2b3d2d52cc712ce370 # v4.39.1
+        uses: github/codeql-action/upload-sarif@33d7b85da1a04171e211befe2c739303b9a4c066 # v4.39.3
         with:
           # Path to SARIF file relative to the root of the repository
           sarif_file: cx_result.sarif

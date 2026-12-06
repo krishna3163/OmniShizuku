@@ -39,11 +39,15 @@ class UsbDebuggingHideActivity : AppActivity() {
             var refresh by remember { mutableStateOf(0) }
             var apps by remember { mutableStateOf(emptyList<HideTargetApp>()) }
             var targets by remember { mutableStateOf(UsbDebuggingHideManager.targetPackages()) }
+            var lockscreenRestriction by remember {
+                mutableStateOf(UsbDebuggingHideManager.isLockscreenRestrictionEnabled())
+            }
             var usageAccess by remember { mutableStateOf(UsbDebuggingHideManager.hasUsageAccess(context)) }
             var canChangeSetting by remember { mutableStateOf(AdbArm.canArm(context)) }
             LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
                 usageAccess = UsbDebuggingHideManager.hasUsageAccess(context)
                 canChangeSetting = AdbArm.canArm(context)
+                lockscreenRestriction = UsbDebuggingHideManager.isLockscreenRestrictionEnabled()
                 UsbDebuggingHideService.refresh(context)
                 refresh++
             }
@@ -89,6 +93,22 @@ class UsbDebuggingHideActivity : AppActivity() {
                                     modifier = androidx.compose.ui.Modifier.padding(16.dp)
                                 )
                             }
+                            GroupDivider()
+                            Text(
+                                stringResource(R.string.usb_debugging_hide_lockscreen_warning),
+                                modifier = androidx.compose.ui.Modifier.padding(16.dp)
+                            )
+                            SwitchSettingsRow(
+                                icon = R.drawable.ic_security_24dp,
+                                title = stringResource(R.string.usb_debugging_hide_lockscreen_title),
+                                summary = stringResource(R.string.usb_debugging_hide_lockscreen_summary),
+                                checked = lockscreenRestriction,
+                                enabled = lockscreenRestriction || canChangeSetting,
+                                onCheckedChange = { enabled ->
+                                    UsbDebuggingHideManager.setLockscreenRestrictionEnabled(context, enabled)
+                                    lockscreenRestriction = enabled
+                                }
+                            )
                         }
                     }
                     item {

@@ -9,6 +9,7 @@ import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -36,6 +37,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.Send
 import androidx.compose.material.icons.outlined.ContentCopy
+import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.DeleteSweep
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.BugReport
@@ -58,10 +60,12 @@ import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -69,6 +73,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
@@ -77,6 +82,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import moe.shizuku.manager.ui.theme.LocalAmoledTheme
 import kotlinx.coroutines.launch
 import moe.shizuku.manager.Helps
 import moe.shizuku.manager.R
@@ -84,6 +90,7 @@ import moe.shizuku.manager.agy.AgyCliEngine
 import moe.shizuku.manager.ui.component.ScrollToTopButton
 import moe.shizuku.manager.ui.component.SegmentedColumn
 import moe.shizuku.manager.ui.component.SegmentedListItem
+import moe.shizuku.manager.ui.theme.OmniTokens
 import moe.shizuku.manager.utils.CustomTabsHelper
 import rikka.compatibility.DeviceCompatibility
 import rikka.shizuku.Shizuku
@@ -103,7 +110,7 @@ fun TerminalScreen(onBack: () -> Unit) {
 
     Column(modifier = Modifier.fillMaxSize()) {
         TopAppBar(
-            title = { Text(stringResource(R.string.tools_terminal)) },
+            title = { Column { Text(stringResource(R.string.tools_terminal)); Text("Launch and integrate supported terminal apps.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1) } },
             windowInsets = WindowInsets(0.dp, 0.dp, 0.dp, 0.dp),
             navigationIcon = {
                 IconButton(onClick = onBack) {
@@ -245,6 +252,13 @@ private fun EmbeddedAgyTerminal(modifier: Modifier = Modifier) {
     var isRunning by remember { mutableStateOf(false) }
     var lastFailed by remember { mutableStateOf(false) }
     var lastExecutedCmd by remember { mutableStateOf("") }
+    var executionMs by remember { mutableStateOf<Long?>(null) }
+
+    // Terminal appearance is persisted: font size and the AMOLED-friendly black console.
+    var fontSize by remember { mutableStateOf(TerminalPrefs.getFontSize(context)) }
+    var blackTheme by rememberSaveable { mutableStateOf(TerminalPrefs.isBlackTheme(context)) }
+    val commandHistory = remember { mutableStateListOf<String>() }
+    var historyIndex by remember { mutableIntStateOf(-1) }
 
     val isBinderAlive = remember { Shizuku.pingBinder() }
     val uid = runCatching { if (isBinderAlive) Shizuku.getUid() else -1 }.getOrDefault(-1)
@@ -266,16 +280,54 @@ private fun EmbeddedAgyTerminal(modifier: Modifier = Modifier) {
         val trimmed = targetCmd.trim()
         if (trimmed.isBlank() || isRunning) return
 
+        if (commandHistory.lastOrNull() != trimmed) commandHistory.add(trimmed)
+        historyIndex = -1
         isRunning = true
         lastFailed = false
         lastExecutedCmd = trimmed
+        executionMs = null
         outputText = "Executing: $trimmed ...\n"
 
         scope.launch {
+            val start = System.currentTimeMillis()
             val (result, failed) = AgyCliEngine.runAgyOrShell(context, trimmed)
-            outputText = result
+            executionMs = System.currentTimeMillis() - start
+            outputText = if (result.length > 32_000) {
+                "... (truncated ${result.length - 32_000} chars)\n" + result.takeLast(32_000)
+            } else {
+                result
+            }
             lastFailed = failed
             isRunning = false
+        }
+    }
+
+    fun applyQuickKey(key: String) {
+        when (key) {
+            "Esc" -> commandInput = ""
+            "Tab" -> commandInput += "  "
+            "^C" -> {
+                outputText += "\n^C"
+                commandInput = ""
+            }
+            "^D" -> {
+                outputText += "\n^D"
+                commandInput = ""
+            }
+            "↑" -> {
+                if (commandHistory.isNotEmpty()) {
+                    historyIndex = if (historyIndex < 0) commandHistory.lastIndex
+                    else (historyIndex - 1).coerceAtLeast(0)
+                    commandInput = commandHistory[historyIndex]
+                }
+            }
+            "↓" -> {
+                if (historyIndex >= 0) {
+                    historyIndex = if (historyIndex + 1 > commandHistory.lastIndex) -1 else historyIndex + 1
+                    commandInput = if (historyIndex >= 0) commandHistory[historyIndex] else ""
+                }
+            }
+            else -> commandInput += key
         }
     }
 
@@ -286,8 +338,20 @@ private fun EmbeddedAgyTerminal(modifier: Modifier = Modifier) {
     ) {
         // Status Card
         Card(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(14.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .then(
+                    if (LocalAmoledTheme.current) {
+                        Modifier.border(
+                            width = OmniTokens.hairlineWidth,
+                            color = MaterialTheme.colorScheme.outlineVariant,
+                            shape = OmniTokens.shapeMedium
+                        )
+                    } else {
+                        Modifier
+                    }
+                ),
+            shape = OmniTokens.shapeMedium,
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)
         ) {
             Row(
@@ -317,7 +381,7 @@ private fun EmbeddedAgyTerminal(modifier: Modifier = Modifier) {
                     color = MaterialTheme.colorScheme.primaryContainer
                 ) {
                     Text(
-                        text = "AGY Pre-installed",
+                        text = executionMs?.let { "${it}ms" } ?: "AGY Pre-installed",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onPrimaryContainer,
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
@@ -353,6 +417,32 @@ private fun EmbeddedAgyTerminal(modifier: Modifier = Modifier) {
                     colors = FilterChipDefaults.filterChipColors(
                         containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                         selectedContainerColor = MaterialTheme.colorScheme.primaryContainer
+                    )
+                )
+            }
+        }
+
+        // Quick-key bar: terminal keys a phone keyboard does not have.
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            listOf("Esc", "Tab", "^C", "^D", "↑", "↓", "←", "→", "|", "/").forEach { key ->
+                FilterChip(
+                    selected = false,
+                    onClick = { applyQuickKey(key) },
+                    label = {
+                        Text(
+                            text = key,
+                            style = TextStyle(fontFamily = FontFamily.Monospace, fontSize = 11.sp)
+                        )
+                    },
+                    shape = RoundedCornerShape(10.dp),
+                    colors = FilterChipDefaults.filterChipColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
                     )
                 )
             }
@@ -395,38 +485,43 @@ private fun EmbeddedAgyTerminal(modifier: Modifier = Modifier) {
         }
 
         // Failure Action Row
-        if (lastFailed) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Button(
-                    onClick = {
-                        commandInput = "agy fix"
-                        runCmd("agy fix")
-                    },
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.errorContainer,
-                        contentColor = MaterialTheme.colorScheme.onErrorContainer
-                    ),
-                    shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier.weight(1f)
+        val isMissingApiKeyNotice = outputText.contains("API Key required", ignoreCase = true) ||
+            outputText.contains("No AI API Key", ignoreCase = true)
+        if (lastFailed && !isMissingApiKeyNotice) {
+            val isBinderAliveNow = Shizuku.pingBinder()
+            if (isBinderAliveNow) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Icon(Icons.Rounded.AutoAwesome, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text("AGY Auto-Fix", fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                }
+                    Button(
+                        onClick = {
+                            commandInput = "agy fix"
+                            runCmd("agy fix")
+                        },
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.errorContainer,
+                            contentColor = MaterialTheme.colorScheme.onErrorContainer
+                        ),
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Icon(Icons.Rounded.AutoAwesome, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("AGY Auto-Fix", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    }
 
-                OutlinedButton(
-                    onClick = {
-                        val reportCmd = "agy bug-report Command '$lastExecutedCmd' failed"
-                        commandInput = reportCmd
-                        runCmd(reportCmd)
-                    },
-                    shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Text("Report Bug", fontSize = 12.sp)
+                    OutlinedButton(
+                        onClick = {
+                            val reportCmd = "agy bug-report Command '$lastExecutedCmd' failed"
+                            commandInput = reportCmd
+                            runCmd(reportCmd)
+                        },
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text("Report Bug", fontSize = 12.sp)
+                    }
                 }
             }
         }
@@ -437,7 +532,9 @@ private fun EmbeddedAgyTerminal(modifier: Modifier = Modifier) {
                 .fillMaxWidth()
                 .weight(1f),
             shape = RoundedCornerShape(14.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest)
+            colors = CardDefaults.cardColors(
+                containerColor = if (blackTheme) Color.Black else MaterialTheme.colorScheme.surfaceContainerLowest
+            )
         ) {
             Column(modifier = Modifier.fillMaxSize()) {
                 // Top header bar of terminal
@@ -457,7 +554,40 @@ private fun EmbeddedAgyTerminal(modifier: Modifier = Modifier) {
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
 
-                    Row {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        TextButton(
+                            onClick = {
+                                fontSize = (fontSize - 1f).coerceAtLeast(9f)
+                                TerminalPrefs.setFontSize(context, fontSize)
+                            },
+                            contentPadding = PaddingValues(horizontal = 4.dp)
+                        ) {
+                            Text("A-", fontSize = 11.sp)
+                        }
+                        TextButton(
+                            onClick = {
+                                fontSize = (fontSize + 1f).coerceAtMost(20f)
+                                TerminalPrefs.setFontSize(context, fontSize)
+                            },
+                            contentPadding = PaddingValues(horizontal = 4.dp)
+                        ) {
+                            Text("A+", fontSize = 11.sp)
+                        }
+                        IconButton(
+                            onClick = {
+                                blackTheme = !blackTheme
+                                TerminalPrefs.setBlackTheme(context, blackTheme)
+                            },
+                            modifier = Modifier.size(28.dp)
+                        ) {
+                            Icon(
+                                Icons.Outlined.DarkMode,
+                                contentDescription = "Toggle black console",
+                                modifier = Modifier.size(16.dp),
+                                tint = if (blackTheme) MaterialTheme.colorScheme.primary
+                                else MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
                         IconButton(
                             onClick = {
                                 val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
@@ -491,9 +621,13 @@ private fun EmbeddedAgyTerminal(modifier: Modifier = Modifier) {
                             text = outputText,
                             style = TextStyle(
                                 fontFamily = FontFamily.Monospace,
-                                fontSize = 12.sp,
-                                lineHeight = 17.sp,
-                                color = if (lastFailed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
+                                fontSize = fontSize.sp,
+                                lineHeight = (fontSize * 1.45f).sp,
+                                color = when {
+                                    lastFailed -> MaterialTheme.colorScheme.error
+                                    blackTheme -> Color(0xFFE6E6E6)
+                                    else -> MaterialTheme.colorScheme.onSurface
+                                }
                             ),
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -503,6 +637,26 @@ private fun EmbeddedAgyTerminal(modifier: Modifier = Modifier) {
                 }
             }
         }
+    }
+}
+
+private object TerminalPrefs {
+    private const val PREFS = "omnishizuku_terminal"
+    private const val KEY_FONT_SIZE = "font_size"
+    private const val KEY_BLACK_THEME = "black_console"
+
+    private fun prefs(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+
+    fun getFontSize(context: Context): Float = prefs(context).getFloat(KEY_FONT_SIZE, 12f)
+
+    fun setFontSize(context: Context, size: Float) {
+        prefs(context).edit().putFloat(KEY_FONT_SIZE, size.coerceIn(9f, 20f)).apply()
+    }
+
+    fun isBlackTheme(context: Context): Boolean = prefs(context).getBoolean(KEY_BLACK_THEME, false)
+
+    fun setBlackTheme(context: Context, black: Boolean) {
+        prefs(context).edit().putBoolean(KEY_BLACK_THEME, black).apply()
     }
 }
 

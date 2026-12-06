@@ -66,27 +66,36 @@ class ShizukuApplication : Application() {
         appContext = applicationContext
         init(this)
 
-        // Crash reporting: Firebase Crashlytics is wired up in the build. Initialize safely so
-        // crashes are recorded instead of silently closing the app ("auto close") with no trace if unconfigured.
+        // Capture the handler installed before ours so original crash delivery stays intact.
+        val previousHandler = Thread.getDefaultUncaughtExceptionHandler()
+
+        Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
+            Log.e("ShizukuCrash", "Uncaught exception", throwable)
+            runCatching {
+                getSharedPreferences("crash_reporter", Context.MODE_PRIVATE).edit()
+                    .putString("pending_crash", "${throwable.javaClass.simpleName}: ${throwable.message}")
+                    .apply()
+            }
+            runCatching {
+                moe.shizuku.manager.utils.CrashReporter.capture(this, thread, throwable)
+            }
+            if (ShizukuSettings.isCrashReportsEnabled()) {
+                runCatching { FirebaseCrashlytics.getInstance().recordException(throwable) }
+            }
+            runCatching { previousHandler?.uncaughtException(thread, throwable) }
+        }
+
+        // Crashlytics collection strictly follows explicit user consent ("Send reports" / "Don't send").
         try {
-            FirebaseCrashlytics.getInstance().setCrashlyticsCollectionEnabled(true)
+            FirebaseCrashlytics.getInstance()
+                .setCrashlyticsCollectionEnabled(ShizukuSettings.isCrashReportsEnabled())
         } catch (e: Throwable) {
             Log.w("ShizukuCrash", "Crashlytics init failed", e)
         }
 
-        // Last-resort safety net: catch any uncaught throwable that escapes the UI thread so the
-        // process is reported or logged rather than dying silently.
-        Thread.setDefaultUncaughtExceptionHandler { _, throwable ->
-            Log.e("ShizukuCrash", "Uncaught exception", throwable)
-            try {
-                FirebaseCrashlytics.getInstance().recordException(throwable)
-            } catch (e: Throwable) {
-                // Ignore if Crashlytics is unavailable
-            }
-        }
-
         moe.shizuku.manager.service.WatchdogManager.init(this)
         moe.shizuku.manager.service.WatchdogManager.reconcileService(this)
+        moe.shizuku.manager.notifications.NotificationLifecycleOwner.init(this)
         moe.shizuku.manager.service.SheveryNotificationManager.setup(this)
         moe.shizuku.manager.service.StartupNotificationManager.setup(this)
         moe.shizuku.manager.worker.AdbNetworkObserver.register(this)
@@ -103,6 +112,9 @@ class ShizukuApplication : Application() {
         moe.shizuku.manager.receiver.UserUnlockedStarter.registerIfLocked(this)
         moe.shizuku.manager.receiver.WatchdogAlarmReceiver.schedule(this)
 
+        runCatching { moe.shizuku.manager.legacy.LegacyRishCompatibilityManager.init(this) }
+            .onFailure { Log.w("ShizukuApplication", "Legacy Rish compatibility init failed", it) }
+
         if (moe.shizuku.manager.manage.Hiding.isActive() || moe.shizuku.manager.manage.ForceDark.hasWorkToDo()) {
             kotlin.concurrent.thread(name = "hiding-watch-restart") {
                 moe.shizuku.manager.service.HidingWatchService.refresh(this)
@@ -116,7 +128,14 @@ class ShizukuApplication : Application() {
             addAction(android.content.Intent.ACTION_SCREEN_OFF)
             addAction(android.content.Intent.ACTION_SCREEN_ON)
         }
-        registerReceiver(moe.shizuku.manager.doze.DozeReceiver(), dozeFilter)
+        androidx.core.content.ContextCompat.registerReceiver(
+            this,
+            moe.shizuku.manager.doze.DozeReceiver(),
+            dozeFilter,
+            androidx.core.content.ContextCompat.RECEIVER_EXPORTED
+        )
     }
 
 }
+
+

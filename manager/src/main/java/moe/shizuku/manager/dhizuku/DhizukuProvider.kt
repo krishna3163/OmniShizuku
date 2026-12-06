@@ -9,6 +9,7 @@ import android.os.Bundle
 import android.os.Parcel
 import android.os.ServiceManager
 import com.rosan.dhizuku.aidl.IDhizuku
+import com.rosan.dhizuku.aidl.IDhizukuLockTaskModeListener
 import com.rosan.dhizuku.aidl.IDhizukuRemoteProcess
 import com.rosan.dhizuku.aidl.IDhizukuUserServiceConnection
 import com.rosan.dhizuku.shared.DhizukuVariables
@@ -66,6 +67,20 @@ class DhizukuProvider : ContentProvider() {
             }
         }
 
+        override fun addLockTaskModeListener(listener: IDhizukuLockTaskModeListener?) {
+            if (!isCallerAuthorized()) {
+                throw SecurityException("Unauthorized UID ${Binder.getCallingUid()}")
+            }
+            throw UnsupportedOperationException("Lock-task mode listeners are not supported")
+        }
+
+        override fun removeLockTaskModeListener(listener: IDhizukuLockTaskModeListener?) {
+            if (!isCallerAuthorized()) {
+                throw SecurityException("Unauthorized UID ${Binder.getCallingUid()}")
+            }
+            throw UnsupportedOperationException("Lock-task mode listeners are not supported")
+        }
+
         override fun onTransact(code: Int, data: Parcel, reply: Parcel?, flags: Int): Boolean {
             if (code == DhizukuVariables.TRANSACT_CODE_REMOTE_BINDER) {
                 val callingUid = Binder.getCallingUid()
@@ -118,7 +133,9 @@ class DhizukuProvider : ContentProvider() {
                     try {
                         data.enforceInterface("com.rosan.dhizuku.IDhizuku")
                         isV2 = false
-                    } catch (_: SecurityException) {}
+                    } catch (e: SecurityException) {
+                        android.util.Log.d("DhizukuProvider", "Legacy Dhizuku descriptor mismatch", e)
+                    }
                 }
                 when (code) {
                     FIRST_CALL_TRANSACTION + 0 -> { // getVersionCode / getVersion

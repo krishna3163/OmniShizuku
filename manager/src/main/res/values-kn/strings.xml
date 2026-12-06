@@ -50,7 +50,7 @@ This may be because KeyStore mechanism of this device is broken.]]></string>
     <string name="adb_pairing_tutorial_content_miui_2"><![CDATA[ಇಲ್ಲದಿದ್ದರೆ, ಅಧಿಸೂಚನೆಯಿಂದ ಪ್ಯಾರಿಂಗ್ ಕೋಡ್ ಅನ್ನು ನಮೂದಿಸಲು ನಿಮಗೆ ಸಾಧ್ಯವಾಗದಿರಬಹುದು.]]></string>
     <string name="adb_pairing_tutorial_content_finish"><![CDATA[ಶಾವೆರಿಗೆ ಹಿಂತಿರುಗಿ ಮತ್ತು ಶೆವೆರಿಯನ್ನು ಪ್ರಾರಂಭಿಸಿ.]]></string>
     <string name="adb_pairing_tutorial_content_network"><![CDATA[ಸ್ಥಳೀಯ ನೆಟ್ ವರ್ಕ್ ಅನ್ನು ಪ್ರವೇಶಿಸುವ ಅಗತ್ಯವಿದೆ. ಇದು ನೆಟ್ ವರ್ಕ್ ಅನುಮತಿಯಿಂದ ನಿಯಂತ್ರಿಸಲ್ಪಡುತ್ತದೆ.]]></string>
-    <string name="adb_pairing_tutorial_content_network_limation_not_foreground"><![CDATA[ಕೆಲವು ಸಿಸ್ಟಮ್ ಗಳು (MIUI ನಂತಹವು) ಅಪ್ಲಿಕೇಶನ್ ಗಳು ಗೋಚರಿಸದಿದ್ದಾಗ ನೆಟ್ ವರ್ಕ್ ಅನ್ನು ಪ್ರವೇಶಿಸಲು ಅನುಮತಿಸುವುದಿಲ್ಲ, ಅಪ್ಲಿಕೇಶನ್ ಮುಂಭಾಗದ ಸೇವೆಯನ್ನು ಪ್ರಮಾಣಿತವಾಗಿ ಬಳಸಿದರೂ ಸಹ. ಅಂತಹ ಸಿಸ್ಟಮ್ ಗಳಲ್ಲಿ Shevery ಗಾಗಿ ಬ್ಯಾಟರಿ ಆಪ್ಟಿಮೈಸೇಶನ್ ವೈಶಿಷ್ಟ್ಯಗಳನ್ನು ದಯವಿಟ್ಟು ನಿಷ್ಕ್ರಿಯಗೊಳಿಸಿ.]]></string>
+    <string name="adb_pairing_tutorial_content_network_limation_not_foreground"><![CDATA[ಕೆಲವು ಸಿಸ್ಟಮ್ ಗಳು (MIUI ನಂತಹವು) ಅಪ್ಲಿಕೇಶನ್ ಗಳು ಗೋಚರಿಸದಿದ್ದಾಗ ನೆಟ್ ವರ್ಕ್ ಅನ್ನು ಪ್ರವೇಶಿಸಲು ಅನುಮತಿಸುವುದಿಲ್ಲ, ಅಪ್ಲಿಕೇಶನ್ ಮುಂಭಾಗದ ಸೇವೆಯನ್ನು ಪ್ರಮಾಣಿತವಾಗಿ ಬಳಸಿದರೂ ಸಹ. ಅಂತಹ ಸಿಸ್ಟಮ್ ಗಳಲ್ಲಿ OmniShizuku ಗಾಗಿ ಬ್ಯಾಟರಿ ಆಪ್ಟಿಮೈಸೇಶನ್ ವೈಶಿಷ್ಟ್ಯಗಳನ್ನು ದಯವಿಟ್ಟು ನಿಷ್ಕ್ರಿಯಗೊಳಿಸಿ.]]></string>
     <string name="home_root_button_start"><![CDATA[ಪ್ರಾರಂಭ]]></string>
     <string name="home_root_button_restart"><![CDATA[ಮರುಪ್ರಾರಂಭಿಸಿ]]></string>
     <string name="home_app_management_title"><![CDATA[ಅಪ್ಲಿಕೇಶನ್ ನಿರ್ವಹಣೆ]]></string>
@@ -77,7 +77,7 @@ This may be because KeyStore mechanism of this device is broken.]]></string>
     <string name="terminal_tutorial_1"><![CDATA[ಮೊದಲಿಗೆ, ನೀವು ಬಯಸಿದ ಸ್ಥಳಕ್ಕೆ ಫೈಲ್ ಗಳನ್ನು ರಫ್ತು ಮಾಡಿ. ನೀವು ಎರಡು ಫೈಲ್ ಗಳನ್ನು ಕಾಣಬಹುದು, %1$s ಮತ್ತು %2$s.]]></string>
     <string name="terminal_tutorial_1_description"><![CDATA[If there are files with the same name in the selected folder, they will be deleted.
 
-The export function uses SAF (Storage Access Framework). It\'s reported that MIUI breaks the functions of SAF. If you are using MIUI, you may have to extract the file from Shevery\'s apk or download from GitHub.]]></string>
+The export function uses SAF (Storage Access Framework). It\'s reported that MIUI breaks the functions of SAF. If you are using MIUI, you may have to extract the file from OmniShizuku\'s apk or download from GitHub.]]></string>
     <string name="terminal_export_files"><![CDATA[ಫೈಲ್ ಗಳನ್ನು ರಫ್ತು ಮಾಡಿ]]></string>
     <string name="terminal_tutorial_2"><![CDATA[ನಂತರ, %1$s ತೆರೆಯಲು ಮತ್ತು ಸಂಪಾದಿಸಲು ಯಾವುದೇ ಪಠ್ಯ ಸಂಪಾದಕವನ್ನು ಬಳಸಿ.]]></string>
     <string name="terminal_tutorial_2_description"><![CDATA[ಉದಾಹರಣೆಗೆ, ನೀವು %1$s ನಲ್ಲಿ Sheach ಅನ್ನು ಬಳಸಲು ಬಯಸಿದರೆ, ನೀವು %2$s ಅನ್ನು %3$s ನೊಂದಿಗೆ ಬದಲಾಯಿಸಬೇಕು (%4$s ಎಂಬುದು %1$s ನ ಪ್ಯಾಕೇಜ್ ಹೆಸರು).]]></string>
@@ -230,7 +230,7 @@ has been copied to clipboard.]]></string>
     <string name="lab_features_title"><![CDATA[ಲ್ಯಾಬ್ ವೈಶಿಷ್ಟ್ಯಗಳು]]></string>
     <string name="lab_features_summary"><![CDATA[ಪ್ರಾಯೋಗಿಕ ಲಕ್ಷಣಗಳು]]></string>
     <string name="shizuku_connectors_title"><![CDATA[Sheach ಕನೆಕ್ಟರ್ ಗಳು]]></string>
-    <string name="shizuku_connectors_summary"><![CDATA[Shevery ಅನ್ನು ಸಕ್ರಿಯಗೊಳಿಸಲು ಪ್ಲಗ್ ಇನ್ ಗಳನ್ನು ಅನುಮತಿಸು]]></string>
+    <string name="shizuku_connectors_summary"><![CDATA[OmniShizuku ಅನ್ನು ಸಕ್ರಿಯಗೊಳಿಸಲು ಪ್ಲಗ್ ಇನ್ ಗಳನ್ನು ಅನುಮತಿಸು]]></string>
     <string name="unsafe_warning_title"><![CDATA[ಎಚ್ಚರಿಕೆ]]></string>
     <string name="unsafe_warning_message"><![CDATA[ಈ ವೈಶಿಷ್ಟ್ಯವನ್ನು ಸಕ್ರಿಯಗೊಳಿಸುವುದು ಅಸುರಕ್ಷಿತವಾಗಿದೆ. ನಿಮಗೆ ಖಚಿತವಾಗಿದೆಯೇ?]]></string>
     <string name="dhizuku_mode_title"><![CDATA[Dhizuku ಮೋಡ್]]></string>
@@ -287,8 +287,8 @@ has been copied to clipboard.]]></string>
     <string name="wadb_notification_attempt_now"><![CDATA[ಈಗ ಪ್ರಯತ್ನಿಸಿ]]></string>
     <string name="notification_control_title_running"><![CDATA[ಶಾವ್ ಓಡುತ್ತಿದೆ]]></string>
     <string name="notification_control_title_stopped"><![CDATA[ಶಿವ್ ಅನ್ನು ನಿಲ್ಲಿಸಲಾಗುತ್ತದೆ]]></string>
-    <string name="notification_control_text_running"><![CDATA[Shevery ತೆರೆಯಲು ಟ್ಯಾಪ್ ಮಾಡಿ, ಅಥವಾ ಅದನ್ನು ನಿಲ್ಲಿಸಲು ಈ ಅಧಿಸೂಚನೆಯನ್ನು ವಿಸ್ತರಿಸಿ.]]></string>
-    <string name="notification_control_text_stopped"><![CDATA[Shevery ತೆರೆಯಲು ಟ್ಯಾಪ್ ಮಾಡಿ, ಅಥವಾ ಅದನ್ನು ಪ್ರಾರಂಭಿಸಲು ಈ ಅಧಿಸೂಚನೆಯನ್ನು ವಿಸ್ತರಿಸಿ.]]></string>
+    <string name="notification_control_text_running"><![CDATA[OmniShizuku ತೆರೆಯಲು ಟ್ಯಾಪ್ ಮಾಡಿ, ಅಥವಾ ಅದನ್ನು ನಿಲ್ಲಿಸಲು ಈ ಅಧಿಸೂಚನೆಯನ್ನು ವಿಸ್ತರಿಸಿ.]]></string>
+    <string name="notification_control_text_stopped"><![CDATA[OmniShizuku ತೆರೆಯಲು ಟ್ಯಾಪ್ ಮಾಡಿ, ಅಥವಾ ಅದನ್ನು ಪ್ರಾರಂಭಿಸಲು ಈ ಅಧಿಸೂಚನೆಯನ್ನು ವಿಸ್ತರಿಸಿ.]]></string>
     <string name="notification_control_action_start"><![CDATA[ಪ್ರಾರಂಭ]]></string>
     <string name="notification_control_action_stop"><![CDATA[ನಿಲ್ಲಿಸಿ]]></string>
     <string name="settings_update_group_title"><![CDATA[ನವೀಕರಿಸಿ]]></string>
@@ -319,7 +319,7 @@ has been copied to clipboard.]]></string>
     <string name="shevery_update_check_title"><![CDATA[ಅಷ್ಟು ಕಡಿಮೆ ನವೀಕರಣಗಳಿಗಾಗಿ ಪರಿಶೀಲಿಸಿ]]></string>
     <string name="shevery_update_check_summary"><![CDATA[Sheach ಮ್ಯಾನೇಜರ್ ನ ಹೊಸ ಆವೃತ್ತಿಗಳನ್ನು ಪರಿಶೀಲಿಸಿ]]></string>
     <string name="shevery_update_checking"><![CDATA[ಶೀವರ್ ಅಪ್ ಡೇಟ್ ಗಳಿಗಾಗಿ ಪರಿಶೀಲಿಸಲಾಗುತ್ತಿದೆ...]]></string>
-    <string name="shevery_update_up_to_date"><![CDATA[Shevery ನವೀಕೃತವಾಗಿದೆ (%s)]]></string>
+    <string name="shevery_update_up_to_date"><![CDATA[OmniShizuku ನವೀಕೃತವಾಗಿದೆ (%s)]]></string>
     <string name="shevery_update_available_title"><![CDATA[ಹೊಸ ಅಪ್ ಡೇಟ್ ಲಭ್ಯವಿದೆ!]]></string>
     <string name="shevery_update_available_msg"><![CDATA[ಆವೃತ್ತಿ %1$s ಲಭ್ಯವಿದೆ (ಪ್ರಸ್ತುತ: %2$s)]]></string>
     <string name="shevery_update_download_apk"><![CDATA[APK ಡೌನ್ ಲೋಡ್ ಮಾಡಿ]]></string>
@@ -410,7 +410,7 @@ Executing...]]></string>
     <string name="comput_executing_cmd"><![CDATA[> ಕಾರ್ಯಗತಗೊಳಿಸುವ ಆದೇಶ: %1$s]]></string>
     <string name="comput_error_not_running"><![CDATA[ದೋಷ: ಸವಲತ್ತು ಪಡೆದ ಸೇವಾ ಚಾಲನೆಯಲ್ಲಿಲ್ಲ. ದಯವಿಟ್ಟು ಮೊದಲು ಸೇವೆಯನ್ನು ಪ್ರಾರಂಭಿಸಿ.]]></string>
     <string name="comput_error_no_binder"><![CDATA[ದೋಷ: Sheach ಬೈಂಡರ್ ಅನ್ನು ಹಿಂಪಡೆಯಲು ಸಾಧ್ಯವಾಗಿಲ್ಲ.]]></string>
-    <string name="comput_console_initialized"><![CDATA[Console initialized. Privileged Shevery service connected.
+    <string name="comput_console_initialized"><![CDATA[Console initialized. Privileged OmniShizuku service connected.
 Ready for commands.]]></string>
     <string name="comput_ai_explanation"><![CDATA[ಎಐ ವಿವರಣೆ]]></string>
     <string name="comput_commandium"><![CDATA[ಕಮಾಂಡಿಯಂ]]></string>
@@ -482,7 +482,7 @@ Ready for commands.]]></string>
     <string name="diagnostics_limited"><![CDATA[ಸೀಮಿತ]]></string>
     <string name="diagnostics_unknown"><![CDATA[ಅಜ್ಞಾತ]]></string>
     <string name="error_protect_title"><![CDATA[ದೋಷ ರಕ್ಷಣೆ]]></string>
-    <string name="error_protect_summary"><![CDATA[ಸೇವೆಯ ಆರೋಗ್ಯವನ್ನು ಪ್ರತಿಕ್ರಿಯಾತ್ಮಕವಾಗಿ ಮೇಲ್ವಿಚಾರಣೆ ಮಾಡುತ್ತದೆ. ಸಮಸ್ಯೆಗಳು ಅಥವಾ ಕ್ರ್ಯಾಶ್ ಕಂಡುಬಂದಲ್ಲಿ Shevery ಅನ್ನು ಸ್ವಯಂಚಾಲಿತವಾಗಿ ಮರುಪ್ರಾರಂಭಿಸುತ್ತದೆ.]]></string>
+    <string name="error_protect_summary"><![CDATA[ಸೇವೆಯ ಆರೋಗ್ಯವನ್ನು ಪ್ರತಿಕ್ರಿಯಾತ್ಮಕವಾಗಿ ಮೇಲ್ವಿಚಾರಣೆ ಮಾಡುತ್ತದೆ. ಸಮಸ್ಯೆಗಳು ಅಥವಾ ಕ್ರ್ಯಾಶ್ ಕಂಡುಬಂದಲ್ಲಿ OmniShizuku ಅನ್ನು ಸ್ವಯಂಚಾಲಿತವಾಗಿ ಮರುಪ್ರಾರಂಭಿಸುತ್ತದೆ.]]></string>
     <string name="settings_tcp_5555_title"><![CDATA[ಟಿಸಿಪಿ ಬೈಂಡಿಂಗ್ 5555]]></string>
     <string name="settings_tcp_5555_summary"><![CDATA[ವೈರ್ ಲೆಸ್ ಡೀಬಗ್ಗಿಂಗ್ ಪೋರ್ಟ್ ನವೀಕರಣಗಳಿಲ್ಲದೆ ಕೆಲಸ ಮಾಡುವಂತೆ ಮಾಡಲು ಸ್ಥಳೀಯ ADB ಸರ್ವರ್ ಅನ್ನು ಪೋರ್ಟ್ 5555 ಗೆ ಬಂಧಿಸಿ.]]></string>
     <string name="settings_tcp_5555_button"><![CDATA[5555 ಗೆ ಬೈಂಡ್ ಮಾಡಿ]]></string>
@@ -522,7 +522,7 @@ Ready for commands.]]></string>
     <string name="home_wireless_adb_description_pre_11"><![CDATA[ಆಂಡ್ರಾಯ್ಡ್ 11 ಗೆ ಮೊದಲು, ವೈರ್ ಲೆಸ್ ಡೀಬಗ್ಗಿಂಗ್ ಅನ್ನು ಸಕ್ರಿಯಗೊಳಿಸಲು ಕಂಪ್ಯೂಟರ್ ಗೆ ಸಂಪರ್ಕಿಸುವುದು ಅಗತ್ಯವಾಗಿರುತ್ತದೆ.]]></string>
     <string name="dialog_adb_discovery_message"><![CDATA[Please enable "Wireless debugging" in "Developer options". "Wireless debugging" is automatically disabled when network changes.
 
-Note, do not disable "Developer options" or "USB debugging", or Shevery will be stopped.]]></string>
+Note, do not disable "Developer options" or "USB debugging", or OmniShizuku will be stopped.]]></string>
     <string name="dialog_adb_discovery_message_toggle_wireless_debugging"><![CDATA["ವೈರ್ ಲೆಸ್ ಡೀಬಗ್ಗಿಂಗ್" ಹುಡುಕುತ್ತಲೇ ಇದ್ದರೆ ದಯವಿಟ್ಟು ನಿಷ್ಕ್ರಿಯಗೊಳಿಸಲು ಮತ್ತು ಸಕ್ರಿಯಗೊಳಿಸಲು ಪ್ರಯತ್ನಿಸಿ.]]></string>
     <string name="dialog_adb_pairing_message"><![CDATA[Please start paring by the following steps: "Developer Options" - "Wireless debugging" - "Pairing device using pairing code".
 
@@ -530,19 +530,19 @@ After the pairing process starts, you will able to input the pairing code.]]></s
     <string name="adb_pairing_tutorial_content_steps"><![CDATA["ಡೆವಲಪರ್ ಆಯ್ಕೆಗಳು" - "ವೈರ್ ಲೆಸ್ ಡೀಬಗ್ಗಿಂಗ್" ಅನ್ನು ನಮೂದಿಸಿ. "ಜೋಡಿ ಕೋಡ್ ನೊಂದಿಗೆ ಸಾಧನವನ್ನು ಜೋಡಿಸಿ" ಅನ್ನು ಟ್ಯಾಪ್ ಮಾಡಿ, ನೀವು ಆರು-ಅಂಕಿಯ ಕೋಡ್ ಅನ್ನು ನೋಡುತ್ತೀರಿ.]]></string>
         <string name="adb_pairing_tutorial_content_left_is_clickable"><![CDATA[ದಯವಿಟ್ಟು ಗಮನಿಸಿ, "ವೈರ್ ಲೆಸ್ ಡೀಬಗ್ಗಿಂಗ್" ಆಯ್ಕೆಯ ಎಡಭಾಗವನ್ನು ಕ್ಲಿಕ್ ಮಾಡಬಹುದು, ಅದನ್ನು ಟ್ಯಾಪ್ ಮಾಡುವುದರಿಂದ ಹೊಸ ಪುಟ ತೆರೆಯುತ್ತದೆ. ಬಲಭಾಗದಲ್ಲಿರುವ ಸ್ವಿಚ್ ನಲ್ಲಿ ಮಾತ್ರ ಟ್ಯೂರಿಂಗ್ ಮಾಡುವುದು ತಪ್ಪಾಗಿದೆ.]]></string>
     <string name="home_root_title"><![CDATA[ಪ್ರಾರಂಭ (ರೂಟ್ ಮಾಡಿದ ಸಾಧನಗಳಿಗಾಗಿ)]]></string>
-    <string name="home_root_description"><![CDATA[In addition, Shevery can be started automatically on boot. If not, please check if your system or third-party tools have restricted Shevery.<br/>You can refer to %s.]]></string>
+    <string name="home_root_description"><![CDATA[In addition, OmniShizuku can be started automatically on boot. If not, please check if your system or third-party tools have restricted OmniShizuku.<br/>You can refer to %s.]]></string>
     <string name="home_root_description_sui"><![CDATA[ನೀವು ಮ್ಯಾಜಿಸ್ಕ್ ಅನ್ನು ಬಳಸುತ್ತಿದ್ದರೆ, ನೀವು %1$s ಅನ್ನು ಪ್ರಯತ್ನಿಸಬಹುದು. ರೂಟ್ ಬಳಕೆದಾರರಿಗೆ, ಇದು ಅಂತಿಮವಾಗಿ ಶೆವರಿಯನ್ನು ಬದಲಾಯಿಸುತ್ತದೆ. ಗಮನಿಸಿ, %2$s ಅನ್ನು ಬಳಸಲು ಅಸ್ತಿತ್ವದಲ್ಲಿರುವ ಅಪ್ಲಿಕೇಶನ್ ಗಳನ್ನು ಸ್ವಲ್ಪ ಬದಲಾಯಿಸಬೇಕಾಗಿದೆ.]]></string>
     <string name="home_app_management_view_authorized_apps"><![CDATA[ಅಧಿಕೃತ ಆ್ಯಪ್ ಗಳನ್ನು ನಿರ್ವಹಿಸಲು ಟ್ಯಾಪ್ ಮಾಡಿ]]></string>
-    <string name="home_adb_is_limited_description"><![CDATA[Your device manufacturer has restricted adb permissions and apps using Shevery will not work properly.
+    <string name="home_adb_is_limited_description"><![CDATA[Your device manufacturer has restricted adb permissions and apps using OmniShizuku will not work properly.
 
 Usually, this limitation can be lifted by adjusting some options in "Developer options". Please read the help for details on how to do this.
 
-You may need to restart Shevery for the operation to take effect.]]></string>
+You may need to restart OmniShizuku for the operation to take effect.]]></string>
     <string name="app_management_dialog_adb_is_limited_message"><![CDATA[ನಿಮ್ಮ ಸಾಧನ ತಯಾರಕರು adb ನ ಅನುಮತಿಯನ್ನು ಮಿತಿಗೊಳಿಸುವ ಸಾಧ್ಯತೆಯಿದೆ.<p> <a href = "%1$s"> ಈ ಡಾಕ್ಯುಮೆಂಟ್ ನಲ್ಲಿ ನಿಮ್ಮ <b>ಸಿಸ್ಟಮ್ ಗೆ ಪರಿಹಾರ ಇರಬಹುದು</a></b>.]]></string>
     <string name="rish_description"><![CDATA[%1$s ನೊಂದಿಗೆ, ಯಾವುದೇ ಟರ್ಮಿನಲ್ ಆ್ಯಪ್ ನಲ್ಲಿ, ನೀವು ಶೆವೆರಿ ನಡೆಸುವ ಶೆಲ್ ಗೆ ಸಂಪರ್ಕಿಸಬಹುದು ಮತ್ತು ಸಂವಹನ ನಡೆಸಬಹುದು. 
 <p>%1$s ವಿವರವಾದ ಬಳಕೆಯ ಬಗ್ಗೆ, ದಾಖಲೆಯನ್ನು ವೀಕ್ಷಿಸಲು ಟ್ಯಾಪ್ ಮಾಡಿ.]]></string>
     <string name="about_view_source_code"><![CDATA[%s ನಲ್ಲಿ ಮೂಲ ಕೋಡ್ ವೀಕ್ಷಿಸಿ]]></string>
-    <string name="permission_group_label"><![CDATA[ಶೆವ್]]></string>
+    <string name="permission_group_label" translatable="false">OmniShizuku</string>
     <string name="permission_group_description"><![CDATA[@string/permission_label]]></string>
     <string name="permission_warning_template"><![CDATA[<b>%1$s ಅನ್ನು</b> %2$s ಗೆ ಅನುಮತಿಸಬೇಕೆ?]]></string>
     <string name="starting_root_shell"><![CDATA[ರೂಟ್ ಶೆಲ್ ಅನ್ನು ಪ್ರಾರಂಭಿಸಲಾಗುತ್ತಿದೆ...]]></string>
@@ -555,7 +555,7 @@ You may need to restart Shevery for the operation to take effect.]]></string>
     <string name="comput_no_macros"><![CDATA[ಇನ್ನೂ ಉಳಿಸಿದ ಮ್ಯಾಕ್ರೊಗಳು ಇಲ್ಲ. ರೆಕಾರ್ಡಿಂಗ್ ಕನ್ಸೋಲ್ ಆದೇಶಗಳನ್ನು ಪ್ರಾರಂಭಿಸಲು \'ರೆಕಾರ್ಡ್ ಮ್ಯಾಕ್ರೊ\' ಕ್ಲಿಕ್ ಮಾಡಿ.]]></string>
 
     <string name="tcp_prompt_dialog_title"><![CDATA[ನಿರಂತರ TCP ಮೋಡ್ ಅನ್ನು ಸಕ್ರಿಯಗೊಳಿಸುವುದೇ?]]></string>
-    <string name="tcp_prompt_dialog_message"><![CDATA[Shevery ಚಾಲನೆಯಲ್ಲಿದೆ, ಆದರೆ ನಿರಂತರ TCP ಮೋಡ್ ಅನ್ನು ಪ್ರಸ್ತುತ ನಿಷ್ಕ್ರಿಯಗೊಳಿಸಲಾಗಿದೆ.\n\nTCP ಮೋಡ್ ಅನ್ನು ಸಕ್ರಿಯಗೊಳಿಸುವುದರಿಂದ ನಿಮ್ಮ ಸಾಧನವನ್ನು ಮರುಪ್ರಾರಂಭಿಸುವವರೆಗೆ ವೈ-ಫೈ ಇಲ್ಲದಿದ್ದರೂ ಸಹ - ಚಾಲನೆಯಲ್ಲಿರಲು ಮತ್ತು ಹಿನ್ನೆಲೆಯಲ್ಲಿ ಸ್ವಯಂ-ಮರುಸಂಪರ್ಕಿಸಲು Shevery ಗೆ ಅನುಮತಿಸುತ್ತದೆ.]]></string>
+    <string name="tcp_prompt_dialog_message"><![CDATA[OmniShizuku ಚಾಲನೆಯಲ್ಲಿದೆ, ಆದರೆ ನಿರಂತರ TCP ಮೋಡ್ ಅನ್ನು ಪ್ರಸ್ತುತ ನಿಷ್ಕ್ರಿಯಗೊಳಿಸಲಾಗಿದೆ.\n\nTCP ಮೋಡ್ ಅನ್ನು ಸಕ್ರಿಯಗೊಳಿಸುವುದರಿಂದ ನಿಮ್ಮ ಸಾಧನವನ್ನು ಮರುಪ್ರಾರಂಭಿಸುವವರೆಗೆ ವೈ-ಫೈ ಇಲ್ಲದಿದ್ದರೂ ಸಹ - ಚಾಲನೆಯಲ್ಲಿರಲು ಮತ್ತು ಹಿನ್ನೆಲೆಯಲ್ಲಿ ಸ್ವಯಂ-ಮರುಸಂಪರ್ಕಿಸಲು OmniShizuku ಗೆ ಅನುಮತಿಸುತ್ತದೆ.]]></string>
     <string name="tcp_prompt_dialog_enable"><![CDATA[ಸಕ್ರಿಯಗೊಳಿಸಿ]]></string>
     <string name="tcp_prompt_dialog_later"><![CDATA[ಈಗ ಅಲ್ಲ]]></string>
     <string name="tcp_prompt_dialog_do_not_remind"><![CDATA[ನನಗೆ ಮತ್ತೆ ನೆನಪಿಸಬೇಡ]]></string>
@@ -564,7 +564,7 @@ You may need to restart Shevery for the operation to take effect.]]></string>
     <string name="automation_settings_title"><![CDATA[Automation]]></string>
     <string name="automation_section_summary"><![CDATA[Tasker, MacroDroid, and broadcast intents]]></string>
     <string name="automation_tasker_macrodroid_title"><![CDATA[Tasker & MacroDroid]]></string>
-    <string name="automation_dialog_description"><![CDATA[Control Shevery with Tasker or MacroDroid via the built-in plugin or by sending explicit broadcast intents. Tap an item to copy.]]></string>
+    <string name="automation_dialog_description"><![CDATA[Control OmniShizuku with Tasker or MacroDroid via the built-in plugin or by sending explicit broadcast intents. Tap an item to copy.]]></string>
     <string name="automation_dialog_actions_header"><![CDATA[Broadcast Actions]]></string>
     <string name="automation_dialog_target_header"><![CDATA[Target Package]]></string>
     <string name="automation_copied_to_clipboard"><![CDATA[Copied to clipboard]]></string>

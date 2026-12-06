@@ -290,7 +290,7 @@ object AdbModuleManager {
             subtitle = deleteFile?.name ?: uri.lastPathSegment ?: "module.zip",
             initialBanner = buildString {
                 appendLine("*********************************************************")
-                appendLine("* Shevery Module Installer")
+                appendLine("* OmniShizuku Module Installer")
                 appendLine("* Source: ${deleteFile?.name ?: uri.lastPathSegment ?: displayName}")
                 appendLine("*********************************************************")
             },
@@ -361,7 +361,7 @@ object AdbModuleManager {
             subtitle = "$owner/$repo • $modeLabel",
             initialBanner = buildString {
                 appendLine("*********************************************************")
-                appendLine("* Shevery Module Installer")
+                appendLine("* OmniShizuku Module Installer")
                 appendLine("* Module: $moduleName ($moduleId)")
                 appendLine("* Source: github.com/$owner/$repo")
                 appendLine("*********************************************************")
@@ -423,7 +423,7 @@ object AdbModuleManager {
             subtitle = "Update -> v$newVersion",
             initialBanner = buildString {
                 appendLine("*********************************************************")
-                appendLine("* Shevery Module Updater")
+                appendLine("* OmniShizuku Module Updater")
                 appendLine("* Module: ${module.name} (${module.id})")
                 appendLine("* Target version: v$newVersion")
                 appendLine("*********************************************************")
@@ -530,7 +530,7 @@ object AdbModuleManager {
                 val failureLog = buildString {
                     if (currentText.isBlank()) {
                         appendLine("*********************************************************")
-                        appendLine("* Shevery Module Runner")
+                        appendLine("* OmniShizuku Module Runner")
                         appendLine("* Module: ${module.name} (${module.id})")
                         appendLine("* Script: $scriptName")
                         appendLine("*********************************************************")
@@ -603,7 +603,7 @@ object AdbModuleManager {
         if (live) {
             val header = buildString {
                 appendLine("*********************************************************")
-                appendLine("* Shevery Module Runner")
+                appendLine("* OmniShizuku Module Runner")
                 appendLine("* Module: ${module.name} (${module.id}) v${module.version ?: "1.0"}")
                 appendLine("* Script: ${script.name} | Arch: $arch")
                 appendLine("*********************************************************")
@@ -621,7 +621,7 @@ object AdbModuleManager {
             )
         }
 
-        val binder = Shizuku.getBinder() ?: error("Shevery service is not running.")
+        val binder = Shizuku.getBinder() ?: error("OmniShizuku service is not running.")
         val service = IShizukuService.Stub.asInterface(binder)
         val env = arrayOf(
             "MODDIR=${module.directory.absolutePath}",
@@ -683,7 +683,9 @@ object AdbModuleManager {
             } else {
                 try {
                     stdout = readStreamTail(ParcelFileDescriptor.AutoCloseInputStream(stdoutPfd))
-                } catch (ignore: Exception) { }
+                } catch (e: Exception) {
+                    android.util.Log.d("AdbModuleManager", "Failed reading module stdout", e)
+                }
             }
         }
         val stderrThread = Thread {
@@ -720,7 +722,9 @@ object AdbModuleManager {
             } else {
                 try {
                     stderr = readStreamTail(ParcelFileDescriptor.AutoCloseInputStream(stderrPfd))
-                } catch (ignore: Exception) { }
+                } catch (e: Exception) {
+                    android.util.Log.d("AdbModuleManager", "Failed reading module stderr", e)
+                }
             }
         }
         stdoutThread.start()
@@ -730,8 +734,8 @@ object AdbModuleManager {
             remote.exitValue()
         } else {
             remote.destroy()
-            try { stdoutPfd.close() } catch (ignore: Exception) {}
-            try { stderrPfd.close() } catch (ignore: Exception) {}
+            runCatching { stdoutPfd.close() }
+            runCatching { stderrPfd.close() }
             124
         }
         stdoutThread.join(1000)

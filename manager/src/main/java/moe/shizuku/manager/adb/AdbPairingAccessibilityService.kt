@@ -10,8 +10,10 @@ import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.Toast
 import kotlin.coroutines.resume
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.GlobalScope
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
@@ -218,7 +220,7 @@ class AdbPairingAccessibilityService : AccessibilityService() {
         }
         pairing = true
 
-        GlobalScope.launch(Dispatchers.IO) {
+        serviceScope.launch {
             // The dialog's own address when it has one, and the port the device advertises when
             // it does not: the pairing service is on `_adb-tls-pairing._tcp` either way, which
             // is how the notification flow finds it. On Android 17 this is the only way to
@@ -293,16 +295,26 @@ class AdbPairingAccessibilityService : AccessibilityService() {
     }
 
     private fun toast(message: String) {
-        GlobalScope.launch(Dispatchers.Main) {
+        serviceScope.launch(Dispatchers.Main) {
             Toast.makeText(this@AdbPairingAccessibilityService, message, Toast.LENGTH_LONG).show()
         }
     }
+
+    private var serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     override fun onInterrupt() {}
 
     override fun onUnbind(intent: Intent?): Boolean {
         handler.removeCallbacksAndMessages(null)
+        serviceScope.cancel()
+        serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
         return super.onUnbind(intent)
+    }
+
+    override fun onDestroy() {
+        handler.removeCallbacksAndMessages(null)
+        serviceScope.cancel()
+        super.onDestroy()
     }
 
     companion object {

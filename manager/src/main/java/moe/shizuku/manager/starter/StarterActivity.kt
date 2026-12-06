@@ -83,7 +83,7 @@ class StarterActivity : AppActivity() {
 
         viewModel.output.observe(this) {
             val output = it.data.orEmpty().trim()
-            val dhizukuFinished = startedWithDhizuku && output.endsWith("✓ Shevery binder verified.")
+            val dhizukuFinished = startedWithDhizuku && output.endsWith("✓ OmniShizuku binder verified.")
             val finished = output.endsWith("info: shizuku_starter exit with 0")
             if (!waitingForService && dhizukuFinished) {
                 waitingForService = true
@@ -113,7 +113,7 @@ class StarterActivity : AppActivity() {
                         Log.e("Shizuku", "Timed out waiting for service binder. State=${ShizukuStateMachine.get()}, ping=${Shizuku.pingBinder()}")
                         ShizukuStateMachine.onStartFailed()
                         viewModel.appendOutput("")
-                        viewModel.appendOutput("✗ Timed out waiting for Shevery service to initialize.")
+                        viewModel.appendOutput("✗ Timed out waiting for OmniShizuku service to initialize.")
                         viewModel.appendOutput("  The starter process completed, but the server binder was not received.")
                         viewModel.appendOutput("  Please try starting again, or check background battery restrictions.")
                     }
@@ -249,7 +249,8 @@ private class ViewModel(context: Context, root: Boolean, dhizuku: Boolean, host:
             when {
                 dhizuku -> startDhizuku(context)
                 root -> startRoot()
-                else -> startAdb(host!!, port)
+                host != null -> startAdb(host, port)
+                else -> postResult(IllegalStateException("ADB host cannot be null"))
             }
         } catch (e: Throwable) {
             postResult(e)
@@ -418,29 +419,31 @@ private class ViewModel(context: Context, root: Boolean, dhizuku: Boolean, host:
 
                     val dhizukuService = moe.shizuku.manager.dhizuku.IDhizukuService.Stub.asInterface(serviceResult)
 
-                    appendLine("Executing Shevery starter directly via Dhizuku Device Owner...")
+                    appendLine("Executing OmniShizuku starter directly via Dhizuku Device Owner...")
                     ShizukuStateMachine.onStartRequested()
                     dhizukuService.runCommand(moe.shizuku.manager.starter.Starter.internalCommand)
                     ShizukuSettings.setLastLaunchMode(ShizukuSettings.LaunchMethod.DHIZUKU)
 
                     appendLine("✓ Starter command sent to Dhizuku shell.")
-                    appendLine("Waiting for Shevery service to initialize...")
+                    appendLine("Waiting for OmniShizuku service to initialize...")
                     if (ShizukuStateMachine.awaitRunning(10_000L)) {
-                        appendLine("✓ Shevery binder verified.")
+                        appendLine("✓ OmniShizuku binder verified.")
                         postResult()
                     } else {
                         ShizukuStateMachine.onStartFailed()
-                        appendLine("✗ Starter command completed,but Shevery service did not become available.")
-                        appendLine("  Per README: start Shevery first by PC/OTG or Wireless Debugging, then use Dhizuku — \"Do not start Shevery via Dhizuku first.\"")
+                        appendLine("✗ Starter command completed, but OmniShizuku service did not become available.")
+                        appendLine("  Start OmniShizuku first by PC/OTG or Wireless Debugging, then use Dhizuku — avoid starting via Dhizuku first.")
                         appendLine("  Direct Dhizuku startup can fail when the Device Owner context cannot provide the same shell/root environment as ADB or root.")
                         appendLine("  Try starting with Wireless ADB or root, then copy diagnostics if this repeats.")
-                        postResult(DhizukuException("Dhizuku starter did not publish a Shevery binder"))
+                        postResult(DhizukuException("Dhizuku starter did not publish an OmniShizuku binder"))
                     }
                 } finally {
                     connection?.let { conn ->
-                        try {
+                        runCatching {
                             com.rosan.dhizuku.api.Dhizuku.unbindUserService(conn)
-                        } catch (e: Exception) { }
+                        }.onFailure { e ->
+                            android.util.Log.w("StarterActivity", "Failed to unbind Dhizuku user service", e)
+                        }
                     }
                 }
             } catch (e: Exception) {

@@ -98,7 +98,7 @@ object AgyCliEngine {
                     setGeminiKey(args.trim())
                     Pair("[✓] Gemini API Key saved successfully!\nProvider: Google Gemini ($GEMINI_DEFAULT_MODEL)\nEndpoint: $GEMINI_BASE_URL\n\nAGY is now authorized and ready to execute commands.", false)
                 } else {
-                    val activeKey = AiProviderRepository.getActiveKey()
+                    val activeKey = resolveApiKey()
                     if (activeKey.isNotBlank()) {
                         val masked = if (activeKey.length > 8) "${activeKey.take(6)}...${activeKey.takeLast(4)}" else "********"
                         Pair("[✓] Authenticated. Active Key: $masked\nProvider: ${AiProviderRepository.getActive()?.name ?: "Google Gemini"}\nModel: ${AiProviderRepository.getActive()?.model?.ifBlank { GEMINI_DEFAULT_MODEL } ?: GEMINI_DEFAULT_MODEL}\n\nTo change key, run: agy auth <NEW_KEY>", false)
@@ -134,19 +134,59 @@ object AgyCliEngine {
 
             // "agy fix" or "agy fix-error"
             subcmd in listOf("fix", "fix-error", "diagnose") -> {
+                val emptyOutputMsg = runCatching {
+                    context.getString(moe.shizuku.manager.R.string.comput_command_no_output)
+                }.getOrDefault("Command completed with no output.")
+
+                if (!Shizuku.pingBinder()) {
+                    val notice = buildString {
+                        appendLine("⚠️ [Privileged OmniShizuku Service Inactive]")
+                        appendLine("──────────────────────────────────────────")
+                        appendLine("Shizuku is not running, so 'agy fix' cannot read logcat or apply repairs.")
+                        appendLine("Start OmniShizuku first (Wireless Debugging, USB ADB, or Root), then re-run: agy fix")
+                        if (!hasConfiguredKey()) {
+                            appendLine("\nNote: an AI key is also required — run: agy auth <YOUR_GEMINI_KEY>")
+                        }
+                    }
+                    return@withContext Pair(notice, false)
+                }
+
                 if (!hasConfiguredKey()) {
                     return@withContext Pair("[!] API Key required for AI diagnostics.\nRun: agy auth <YOUR_GEMINI_KEY>\nGet free key: https://aistudio.google.com/app/apikey", true)
                 }
-                val (logcatOutput, _) = executeShell("logcat -d -t 60 *:E")
-                val logSnippet = if (logcatOutput.isBlank()) "No recent error logs found in logcat." else logcatOutput.takeLast(2500)
+                val (rawLogs, _) = runCatching { executeShell("logcat -d -t 60 *:E") }
+                    .getOrElse { Pair("[E] logcat failed: ${it.message}", true) }
+                val cleanLogs = rawLogs.trim()
+                if (isNoLogcatOutput(cleanLogs, emptyOutputMsg)) {
+                    val healthy = buildString {
+                        appendLine("✅ [AGY Error Diagnostic Scan]")
+                        appendLine("──────────────────────────────────────────")
+                        appendLine("No recent error-level logcat entries found — the device looks healthy.")
+                        appendLine("Nothing to diagnose or fix.")
+                    }
+                    return@withContext Pair(healthy, false)
+                }
 
+                val logSnippet = cleanLogs.takeLast(2500)
                 val prompt = "Recent Android system and application error logcat on ${Build.MANUFACTURER} ${Build.MODEL} (Android ${Build.VERSION.RELEASE}):\n\n```\n$logSnippet\n```\n\nAnalyze this failure. Identify why it happened, explain clearly, and if there is an actionable ADB shell command to fix it (like pm grant, settings put, am force-stop, pm clear, etc.), write the command in a ```bash ... ``` block."
-                val aiResponse = queryGemini(prompt)
+                val aiResponse = runCatching { queryGemini(prompt) }.getOrElse { Result.failure(it) }
+                val aiText = aiResponse.getOrElse { "Diagnostic failed: ${it.message ?: it.javaClass.simpleName}" }
+                val commands = extractCommands(aiText)
 
                 val res = buildString {
                     appendLine("🔍 [AGY Error Diagnostic Scan]")
                     appendLine("──────────────────────────────────────────")
-                    appendLine(aiResponse.getOrElse { "Diagnostic failed: ${it.message}" })
+                    appendLine(aiText)
+                    if (commands.isNotEmpty()) {
+                        appendLine("\n▶ Applying safe fixes...")
+                        for (cmd in commands) {
+                            appendLine("$ $cmd")
+                            val (out, failed) = runCatching { executeShell(cmd) }
+                                .getOrElse { Pair("[E] ${it.message}", true) }
+                            if (out.isNotBlank()) appendLine(out.trim())
+                            if (failed) appendLine("[Status: Failed]")
+                        }
+                    }
                 }
                 Pair(res, aiResponse.isFailure)
             }
@@ -173,8 +213,66 @@ object AgyCliEngine {
 
             // "agy bug-report <description>" or "agy issue"
             subcmd in listOf("bug-report", "report-bug", "issue", "report") -> {
-                val issueDesc = if (args.isNotBlank()) args else "User reported issue from OmniShizuku AGY Shell"
-                val (errLogs, _) = executeShell("logcat -d -t 50 *:E")
+                val isShizukuActive = Shizuku.pingBinder()
+
+                // If Shizuku is not running and user provided no description, guide them to start Shizuku
+                if (!isShizukuActive && args.isBlank()) {
+                    val inactiveNotice = buildString {
+                        appendLine("⚠️ [Privileged OmniShizuku Service Inactive]")
+                        appendLine("──────────────────────────────────────────")
+                        appendLine("Shizuku service is not running on this device.")
+                        appendLine("Privileged shell commands and automated diagnostics require the Shizuku server.")
+                        appendLine()
+                        appendLine("To start OmniShizuku:")
+                        appendLine("  1. Wireless Debugging (Android 11+)")
+                        appendLine("  2. Connect to PC via USB ADB (Android 6.0+)")
+                        appendLine("  3. Root access (if device is rooted)")
+                        appendLine()
+                        appendLine("If you are reporting an issue with starting/pairing Shizuku itself, describe the problem:")
+                        appendLine("  agy bug-report <describe problem>")
+                    }
+                    return@withContext Pair(inactiveNotice, false)
+                }
+
+                // If user typed 'agy bug-report' without arguments, prompt for a description
+                if (args.isBlank()) {
+                    val promptHelp = buildString {
+                        appendLine("📋 [AGY Bug Reporter]")
+                        appendLine("──────────────────────────────────────────")
+                        appendLine("To submit a bug report with system diagnostics, please provide a description:")
+                        appendLine("  agy bug-report <description of the problem>")
+                        appendLine()
+                        appendLine("Example:")
+                        appendLine("  agy bug-report Command failed with permission denied")
+                        appendLine("  agy bug-report Wireless pairing disconnects on Samsung")
+                        appendLine()
+                        appendLine("Tip: Run 'agy fix' for automated AI error diagnosis and repair.")
+                    }
+                    return@withContext Pair(promptHelp, false)
+                }
+
+                val issueDesc = args.trim()
+                val (rawErrLogs, _) = if (isShizukuActive) {
+                    executeShell("logcat -d -t 50 *:E")
+                } else {
+                    Pair("Notice: Shizuku service was not active at the time of report.", false)
+                }
+
+                val emptyOutputMsg = runCatching { context.getString(moe.shizuku.manager.R.string.comput_command_no_output) }.getOrDefault("Command completed with no output.")
+                val notRunningMsg = runCatching { context.getString(moe.shizuku.manager.R.string.comput_error_not_running) }.getOrDefault("Error: Privileged OmniShizuku Service is not running. Please start the service first.")
+
+                val cleanLogs = rawErrLogs.trim()
+                val sanitizedLogs = if (
+                    cleanLogs.isBlank() ||
+                    cleanLogs == emptyOutputMsg ||
+                    cleanLogs.contains(notRunningMsg) ||
+                    cleanLogs.startsWith("[E] Shizuku service is not running") ||
+                    cleanLogs.startsWith("[E] Execution failed")
+                ) {
+                    if (isShizukuActive) "No recent fatal crash errors recorded." else "Notice: Shizuku service was not active at the time of report."
+                } else {
+                    cleanLogs.takeLast(2000)
+                }
 
                 val reportBody = buildString {
                     appendLine("### Description")
@@ -184,12 +282,12 @@ object AgyCliEngine {
                     appendLine("- **Device**: ${Build.MANUFACTURER} ${Build.MODEL} (${Build.DEVICE})")
                     appendLine("- **Android**: ${Build.VERSION.RELEASE} (SDK ${Build.VERSION.SDK_INT})")
                     appendLine("- **OmniShizuku Version**: ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})")
-                    appendLine("- **Shizuku Running**: ${Shizuku.pingBinder()}")
+                    appendLine("- **Shizuku Running**: $isShizukuActive")
                     appendLine("- **Architecture**: ${Build.SUPPORTED_ABIS.joinToString(", ")}")
                     appendLine()
                     appendLine("### Recent Error Logs")
                     appendLine("```")
-                    appendLine(errLogs.takeLast(2000).trim().ifBlank { "No recent fatal crash errors recorded." })
+                    appendLine(sanitizedLogs)
                     appendLine("```")
                 }
 
@@ -197,7 +295,9 @@ object AgyCliEngine {
                 try {
                     val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager
                     cm?.setPrimaryClip(android.content.ClipData.newPlainText("OmniShizuku Bug Report", reportBody))
-                } catch (_: Exception) {}
+                } catch (e: Exception) {
+                    android.util.Log.w("AgyCliEngine", "Failed to copy bug report to clipboard", e)
+                }
 
                 // Dispatch to GitHub Issues
                 val title = "Bug: ${issueDesc.take(60)}"
@@ -208,7 +308,9 @@ object AgyCliEngine {
                         addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                     }
                     context.startActivity(intent)
-                } catch (_: Exception) {}
+                } catch (e: Exception) {
+                    android.util.Log.w("AgyCliEngine", "Failed to open bug report URL", e)
+                }
 
                 val output = buildString {
                     appendLine("📋 [Bug Report Prepared & Dispatched]")
@@ -284,24 +386,54 @@ object AgyCliEngine {
         }
     }
 
-    private fun extractCommands(text: String): List<String> {
-        val regex = "```(?:bash|sh)?\\s*([\\s\\S]*?)```".toRegex()
+    private val DESTRUCTIVE_COMMANDS = listOf(
+        "rm -rf /", "rm -rf /*", "mkfs", "dd if=/dev/zero", ":(){", "reboot bootloader"
+    )
+
+    internal fun extractCommands(text: String): List<String> {
+        val regex = "```(?:bash|sh|shell)?\\s*([\\s\\S]*?)```".toRegex()
         val matches = regex.findAll(text)
         val list = mutableListOf<String>()
         for (m in matches) {
             val lines = m.groupValues[1].lines()
             for (line in lines) {
-                val trimmed = line.trim()
-                if (trimmed.isNotBlank() && !trimmed.startsWith("#")) {
+                val trimmed = line.trim().removePrefix("$ ").removePrefix("# ").trim()
+                if (trimmed.isNotBlank() &&
+                    !trimmed.startsWith("#") &&
+                    !trimmed.startsWith("//") &&
+                    DESTRUCTIVE_COMMANDS.none { trimmed.contains(it, ignoreCase = true) }
+                ) {
                     list.add(trimmed)
                 }
             }
         }
-        return list
+        return list.distinct()
+    }
+
+    internal fun isNoLogcatOutput(raw: String, emptyOutputMsg: String): Boolean {
+        val t = raw.trim()
+        return t.isEmpty() ||
+            t.equals(emptyOutputMsg.trim(), ignoreCase = true) ||
+            t.equals("Command completed with no output.", ignoreCase = true) ||
+            t.startsWith("[E] Shizuku service is not running") ||
+            t.startsWith("[E] Execution failed") ||
+            t.startsWith("Error: Privileged OmniShizuku Service", ignoreCase = true)
+    }
+
+    internal fun selectApiKey(repoKey: String?, fallbackKey: String?): String {
+        val primary = repoKey.orEmpty().trim()
+        if (primary.isNotBlank()) return primary
+        return fallbackKey.orEmpty().trim()
+    }
+
+    private fun resolveApiKey(): String {
+        val repoKey = runCatching { AiProviderRepository.getActiveKey() }.getOrNull()
+        val fallbackKey = runCatching { ModuleSettings.getComputApiKey() }.getOrNull()
+        return selectApiKey(repoKey, fallbackKey)
     }
 
     private fun hasConfiguredKey(): Boolean {
-        return AiProviderRepository.getActiveKey().isNotBlank()
+        return resolveApiKey().isNotBlank()
     }
 
     fun setGeminiKey(apiKey: String) {
@@ -351,13 +483,22 @@ object AgyCliEngine {
      * Executes an arbitrary command through OmniShizuku's privileged shell service (UID 2000/0).
      */
     fun executePrivilegedShell(cmd: String): Pair<String, Boolean> {
+        val trimmed = cmd.trim()
+        val effectiveCmd = if (trimmed.startsWith("adb shell ", ignoreCase = true)) {
+            trimmed.substring("adb shell ".length).trim()
+        } else {
+            trimmed
+        }
+        if (effectiveCmd.contains("libshizuku.so") && effectiveCmd.contains("--apk=") && Shizuku.pingBinder()) {
+            return Pair("[OK] OmniShizuku service is already running. The 'adb shell' starter command is only needed from a PC when Shizuku is stopped.", false)
+        }
         if (!Shizuku.pingBinder()) {
             return Pair("[E] Shizuku service is not running. Please start OmniShizuku service first.", true)
         }
         val binder = Shizuku.getBinder() ?: return Pair("[E] Shizuku binder unavailable.", true)
         val service = IShizukuService.Stub.asInterface(binder)
         return try {
-            val remote = service.newProcess(arrayOf("sh", "-c", cmd), null, null)
+            val remote = service.newProcess(arrayOf("sh", "-c", effectiveCmd), null, null)
             val stdoutPfd = remote.inputStream
             val stderrPfd = remote.errorStream
 
@@ -366,20 +507,24 @@ object AgyCliEngine {
             val stdoutThread = Thread {
                 try {
                     stdoutText = ParcelFileDescriptor.AutoCloseInputStream(stdoutPfd).reader(Charsets.UTF_8).use { it.readText() }
-                } catch (_: Exception) {}
+                } catch (e: Exception) {
+                    android.util.Log.d("AgyCliEngine", "Failed reading command stdout", e)
+                }
             }
             val stderrThread = Thread {
                 try {
                     stderrText = ParcelFileDescriptor.AutoCloseInputStream(stderrPfd).reader(Charsets.UTF_8).use { it.readText() }
-                } catch (_: Exception) {}
+                } catch (e: Exception) {
+                    android.util.Log.d("AgyCliEngine", "Failed reading command stderr", e)
+                }
             }
             stdoutThread.start()
             stderrThread.start()
 
             val finished = remote.waitForTimeout(15L, java.util.concurrent.TimeUnit.SECONDS.name)
             val exitCode = if (finished) remote.exitValue() else { remote.destroy(); 124 }
-            stdoutThread.join(1000)
-            stderrThread.join(1000)
+            stdoutThread.join(3000)
+            stderrThread.join(3000)
 
             val output = buildString {
                 if (stdoutText.isNotBlank()) append(stdoutText.trim())
@@ -392,7 +537,7 @@ object AgyCliEngine {
                     append("[Process exited with code $exitCode]")
                 }
             }
-            val failed = (!finished || exitCode != 0 || stderrText.isNotBlank())
+            val failed = (!finished || exitCode != 0)
             Pair(output, failed)
         } catch (e: Exception) {
             Pair("[E] Execution failed: ${e.message}", true)

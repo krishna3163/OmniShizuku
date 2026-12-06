@@ -1,5 +1,6 @@
 package moe.shizuku.manager.ui.screen
 
+import android.os.Build
 import android.widget.Toast
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
@@ -44,27 +45,51 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import moe.shizuku.manager.AppConstants
 import moe.shizuku.manager.R
+import moe.shizuku.manager.deviceowner.DeviceOwnerManager
 import moe.shizuku.manager.ui.component.ScrollToTopButton
 import moe.shizuku.manager.ui.component.SegmentedColumn
 import moe.shizuku.manager.ui.component.SegmentedListItem
+import moe.shizuku.manager.ui.theme.OmniTokens
 import moe.shizuku.manager.utils.Diag
 import moe.shizuku.manager.utils.ShizukuStateMachine
 import moe.shizuku.manager.utils.runShellCommand
 
 /**
+ * The two groups the menu is split into.
+ *
+ * The everyday actions are the ones a phone has a power button for; the advanced ones either
+ * leave the phone somewhere it will not come back from on its own, or need root. Keeping them
+ * apart means the menu a person uses every day is the same length it always was.
+ */
+private enum class PowerSection(@StringRes val titleRes: Int) {
+    MAIN(R.string.power_section_main),
+    ADVANCED(R.string.power_section_advanced)
+}
+
+/**
  * One action the shell can take on the device's power state.
  *
- * Every command here is one the shell is allowed to issue, which is why this can exist without
- * root: `svc power` goes through PowerManager with the shell's REBOOT permission, and `input`
- * injects the sleep key the same way a keyboard would.
+ * Every command here is one the shell is allowed to issue, which is why most of this exists
+ * without root: `svc power` goes through PowerManager with the shell's REBOOT permission, and
+ * `input` injects the sleep key the same way a keyboard would. The exceptions say so: the soft
+ * reboot and the System UI restart are init's and the system's own, and locking is a device
+ * admin's.
  */
 private enum class PowerAction(
     @StringRes val titleRes: Int,
     @StringRes val summaryRes: Int,
-    val command: String,
+    /** The shell command, or null when this app carries the action out itself. */
+    val command: String?,
     @StringRes val confirmRes: Int? = null,
-    /** Only root can send this one; the row is not shown where it cannot work. */
-    val rootOnly: Boolean = false
+    val section: PowerSection = PowerSection.MAIN,
+    /** Only root can send this one. */
+    val rootOnly: Boolean = false,
+    /** The first Android version that knows the reboot target, or 0 for every version. */
+    val sinceSdk: Int = 0,
+    /** The manufacturers that implement the mode; empty means every phone. */
+    val manufacturers: List<String> = emptyList(),
+    /** Runs through the device admin API rather than a shell command. */
+    val deviceAdmin: Boolean = false
 ) {
     REBOOT(
         R.string.power_reboot,
@@ -87,6 +112,40 @@ private enum class PowerAction(
         R.string.power_bootloader_confirm
     ),
 
+    /**
+     * Kills the process behind the status bar, navigation bar and notification shade; the
+     * platform starts it again on its own, so this is the least destructive way out of an
+     * interface that has stopped drawing. Root only: one app cannot kill another app's process,
+     * and SystemUI is not this app.
+     */
+    RESTART_SYSTEM_UI(
+        R.string.power_restart_system_ui,
+        R.string.power_restart_system_ui_summary,
+        "pkill -f com.android.systemui",
+        rootOnly = true
+    ),
+
+    /**
+     * Locked through the device admin's own API, so it locks without pretending to press the
+     * power button - which also turns the screen back on when it is already off.
+     */
+    LOCK(
+        R.string.power_lock,
+        R.string.power_lock_summary,
+        null,
+        deviceAdmin = true
+    ),
+
+    /**
+     * The display going off is the sleep: the platform suspends on its own once nothing is
+     * asking it to stay awake, and the power button undoes it.
+     */
+    SCREEN_OFF(
+        R.string.power_screen_off,
+        R.string.power_screen_off_summary,
+        "input keyevent 223"
+    ),
+
     POWER_OFF(
         R.string.power_off,
         R.string.power_off_summary,
@@ -104,29 +163,65 @@ private enum class PowerAction(
         R.string.power_soft_reboot_summary,
         "setprop ctl.restart zygote",
         R.string.power_soft_reboot_confirm,
+        section = PowerSection.ADVANCED,
         rootOnly = true
+    ),
+
+    /** Userspace fastboot, where dynamic partitions are flashed; Android 10 and newer. */
+    FASTBOOTD(
+        R.string.power_fastbootd,
+        R.string.power_fastbootd_summary,
+        "svc power reboot fastboot",
+        R.string.power_fastbootd_confirm,
+        section = PowerSection.ADVANCED,
+        sinceSdk = 29
+    ),
+
+    SAFE_MODE(
+        R.string.power_safe_mode,
+        R.string.power_safe_mode_summary,
+        "svc power reboot safemode",
+        R.string.power_safe_mode_confirm,
+        section = PowerSection.ADVANCED
     ),
 
     /**
-     * Kills the process behind the status bar, navigation bar and notification shade; the
-     * platform starts it again on its own, so this is the least destructive way out of an
-     * interface that has stopped drawing. Root only, for the same reason the soft reboot is:
-     * one app cannot kill another app's process, and SystemUI is not this app.
+     * Not a platform mode: it exists where the manufacturer says so. Offering it on a phone that
+     * does not know the target would be a reboot into nothing, so the row is absent there rather
+     * than disabled - there is no setting that would make it work.
      */
-    RESTART_SYSTEM_UI(
-        R.string.power_restart_system_ui,
-        R.string.power_restart_system_ui_summary,
-        "pkill -f com.android.systemui",
-        rootOnly = true
-    ),
-
-    /** No confirmation: sleeping the display is undone by the power button. */
-    SCREEN_OFF(
-        R.string.power_screen_off,
-        R.string.power_screen_off_summary,
-        "input keyevent 223"
+    DOWNLOAD(
+        R.string.power_download,
+        R.string.power_download_summary,
+        "svc power reboot download",
+        R.string.power_download_confirm,
+        section = PowerSection.ADVANCED,
+        manufacturers = listOf("samsung", "lge")
     )
 }
+
+/** Why [action] cannot run right now, or null when it can. */
+private fun unavailableReason(
+    action: PowerAction,
+    running: Boolean,
+    rooted: Boolean,
+    admin: Boolean
+): Int? = when {
+    action.sinceSdk > 0 && Build.VERSION.SDK_INT < action.sinceSdk -> R.string.power_needs_android
+    action.deviceAdmin && !admin -> R.string.power_needs_admin
+    action.rootOnly && !rooted -> R.string.power_needs_root
+    action.command != null && !action.rootOnly && !running -> R.string.power_needs_shizuku
+    else -> null
+}
+
+/**
+ * Whether this phone has the mode at all.
+ *
+ * Download mode is the manufacturer's, not Android's: the row is left out where nothing would
+ * answer the reboot target, because no setting on such a phone would make it work.
+ */
+private fun PowerAction.supported(): Boolean =
+    manufacturers.isEmpty() || manufacturers.any { it.equals(Build.MANUFACTURER, ignoreCase = true) }
 
 /**
  * The power menu, for the things the device's own panel does not offer.
@@ -146,6 +241,8 @@ fun PowerScreen(bottomPadding: Dp, onBack: () -> Unit) {
     val scope = rememberCoroutineScope()
     var running by remember { mutableStateOf(ShizukuStateMachine.isRunning()) }
     var rooted by remember { mutableStateOf(false) }
+    // Locking goes through the device admin, so whether it is active decides that one row.
+    var admin by remember { mutableStateOf(DeviceOwnerManager.isAdminActive(context)) }
     var confirming by remember { mutableStateOf<PowerAction?>(null) }
 
     // Asked of the binder rather than of the last known state: the screen can be opened after
@@ -169,6 +266,9 @@ fun PowerScreen(bottomPadding: Dp, onBack: () -> Unit) {
                     Shell.isAppGrantedRoot() == true || File("/system/bin/su").exists()
                 }.getOrDefault(false)
             }
+            // Read again on the way back: the admin can be turned off in Settings while this
+            // screen is in the background, and a lock row that no longer works must say so.
+            admin = DeviceOwnerManager.isAdminActive(context)
         }
     }
 
@@ -176,17 +276,38 @@ fun PowerScreen(bottomPadding: Dp, onBack: () -> Unit) {
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { refresh() }
 
     fun send(action: PowerAction) {
-        if (action.rootOnly) {
-            if (!rooted) {
-                Toast.makeText(context, R.string.power_needs_root, Toast.LENGTH_SHORT).show()
-                return
-            }
-        } else if (!ShizukuStateMachine.isRunning()) {
-            Toast.makeText(context, R.string.power_needs_shizuku, Toast.LENGTH_SHORT).show()
+        val reason = unavailableReason(action, ShizukuStateMachine.isRunning(), rooted, admin)
+        if (reason != null) {
+            Toast.makeText(context, reason, Toast.LENGTH_SHORT).show()
             return
         }
 
+        val command = action.command ?: return
+
         Diag.info(AppConstants.TAG, "power: ${action.name}")
+
+        // The lock is not a shell command: it is the device admin locking the phone the way a
+        // policy does, which is the only way to do it without pressing the power button.
+        if (action.deviceAdmin) {
+            scope.launch {
+                val locked = withContext(Dispatchers.IO) {
+                    runCatching {
+                        DeviceOwnerManager.getDpm(context).lockNow(0)
+                    }.onFailure {
+                        Diag.warn(AppConstants.TAG, "${action.name} failed", it)
+                    }.isSuccess
+                }
+                if (!locked) {
+                    Toast.makeText(
+                        context,
+                        context.getString(R.string.power_failed, context.getString(action.titleRes)),
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
+            }
+            return
+        }
+
         scope.launch {
             val sent = withContext(Dispatchers.IO) {
                 // No result to read: the reboot ends the shell that sent it, and the sleep key
@@ -196,12 +317,12 @@ fun PowerScreen(bottomPadding: Dp, onBack: () -> Unit) {
                     // the shell identity Shizuku runs as is refused it. The one answer worth
                     // reading is whether root itself was refused, which is what a denial looks
                     // like here.
-                    runCatching { Shell.cmd(action.command).exec() }
+                    runCatching { Shell.cmd(command).exec() }
                         .onFailure { Diag.warn(AppConstants.TAG, "${action.name} failed", it) }
                         .getOrNull()
                         ?.isSuccess == true
                 } else {
-                    runShellCommand(action.command)
+                    runShellCommand(command)
                     true
                 }
             }
@@ -243,7 +364,17 @@ fun PowerScreen(bottomPadding: Dp, onBack: () -> Unit) {
 
     Column(modifier = Modifier.fillMaxSize()) {
         TopAppBar(
-            title = { Text(stringResource(R.string.tab_power)) },
+            title = {
+                Column {
+                    Text(stringResource(R.string.tab_power))
+                    Text(
+                        text = stringResource(R.string.labs_power_desc),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1
+                    )
+                }
+            },
             windowInsets = WindowInsets(0.dp, 0.dp, 0.dp, 0.dp),
             navigationIcon = {
                 IconButton(onClick = onBack) {
@@ -288,28 +419,49 @@ fun PowerScreen(bottomPadding: Dp, onBack: () -> Unit) {
                     )
                 }
 
-                item {
-                    SegmentedColumn(modifier = Modifier.fillMaxWidth()) {
-                        PowerAction.entries.forEach { action ->
-                            // A row that cannot work is not offered: the soft reboot is the one
-                            // that needs root instead of Shizuku, and on a phone without root
-                            // there is nothing to say about it.
-                            if (action.rootOnly && !rooted) return@forEach
-                            item {
-                                SegmentedListItem(
-                                    headlineContent = { Text(stringResource(action.titleRes)) },
-                                    supportingContent = {
-                                        Text(stringResource(action.summaryRes))
-                                    },
-                                    // A row that cannot act is shown as one: what the rest of
-                                    // this screen needs is Shizuku being up, and a tap that does
-                                    // nothing is worse than a row that says why.
-                                    enabled = if (action.rootOnly) rooted else running,
-                                    onClick = {
-                                        if (action.confirmRes != null) confirming = action
-                                        else send(action)
-                                    }
-                                )
+                PowerSection.entries.forEach { section ->
+                    val actions = PowerAction.entries.filter {
+                        it.section == section && it.supported()
+                    }
+                    if (actions.isEmpty()) return@forEach
+
+                    item {
+                        Text(
+                            text = stringResource(section.titleRes),
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(start = 4.dp, top = 8.dp)
+                        )
+                    }
+
+                    item {
+                        SegmentedColumn(modifier = Modifier.fillMaxWidth()) {
+                            actions.forEach { action ->
+                                val reason = unavailableReason(action, running, rooted, admin)
+                                item {
+                                    SegmentedListItem(
+                                        headlineContent = { Text(stringResource(action.titleRes)) },
+                                        // A row that cannot act is shown as one, with the
+                                        // reason under it: a tap that does nothing is worse than
+                                        // a row that says why it cannot.
+                                        supportingContent = {
+                                            Column {
+                                                Text(stringResource(action.summaryRes))
+                                                reason?.let {
+                                                    Text(
+                                                        text = stringResource(it),
+                                                        color = MaterialTheme.colorScheme.error
+                                                    )
+                                                }
+                                            }
+                                        },
+                                        enabled = reason == null,
+                                        onClick = {
+                                            if (action.confirmRes != null) confirming = action
+                                            else send(action)
+                                        }
+                                    )
+                                }
                             }
                         }
                     }

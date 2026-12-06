@@ -39,6 +39,10 @@ fun SecuritySettingsContent() {
     var authServer by remember { mutableStateOf(SecuritySettings.authOnServer) }
     var authDeviceOwner by remember { mutableStateOf(SecuritySettings.authOnDeviceOwner) }
     var authStubs by remember { mutableStateOf(SecuritySettings.authOnStubs) }
+    var authShell by remember { mutableStateOf(SecuritySettings.authOnShell) }
+    var authModules by remember { mutableStateOf(SecuritySettings.authOnModules) }
+    var clipboardAutoClearSec by remember { mutableIntStateOf(SecuritySettings.clipboardAutoClearSeconds) }
+    var restrictUsbLockscreen by remember { mutableStateOf(SecuritySettings.restrictUsbAdbOnLockscreen) }
 
     Column(modifier = Modifier.fillMaxWidth()) {
         SettingsGroup(title = stringResource(R.string.settings_security_title)) {
@@ -176,7 +180,59 @@ fun SecuritySettingsContent() {
                         SecuritySettings.authOnStubs = it
                     }
                 )
+                GroupDivider()
+                SwitchSettingsRow(
+                    icon = null,
+                    title = "Shell & Terminal Execution",
+                    summary = null,
+                    checked = authShell,
+                    onCheckedChange = {
+                        authShell = it
+                        SecuritySettings.authOnShell = it
+                    }
+                )
+                GroupDivider()
+                SwitchSettingsRow(
+                    icon = null,
+                    title = "ADB Modules Management",
+                    summary = null,
+                    checked = authModules,
+                    onCheckedChange = {
+                        authModules = it
+                        SecuritySettings.authOnModules = it
+                    }
+                )
             }
+        }
+
+        Spacer(modifier = Modifier.height(16.dp))
+        SettingsGroup(title = "Hardening & Privacy") {
+            SettingsRow(
+                icon = R.drawable.ic_schedule_24dp,
+                title = "Clipboard Auto-Clear",
+                summary = if (clipboardAutoClearSec == 0) "Disabled" else "Clear sensitive copies after ${clipboardAutoClearSec}s",
+                onClick = {
+                    val next = when (clipboardAutoClearSec) {
+                        0 -> 15
+                        15 -> 30
+                        30 -> 60
+                        else -> 0
+                    }
+                    clipboardAutoClearSec = next
+                    SecuritySettings.clipboardAutoClearSeconds = next
+                }
+            )
+            GroupDivider()
+            SwitchSettingsRow(
+                icon = R.drawable.ic_adb_24dp,
+                title = "Restrict USB/ADB on Lockscreen",
+                summary = "Require unlock before allowing USB/ADB automation actions",
+                checked = restrictUsbLockscreen,
+                onCheckedChange = {
+                    restrictUsbLockscreen = it
+                    SecuritySettings.restrictUsbAdbOnLockscreen = it
+                }
+            )
         }
     }
 }

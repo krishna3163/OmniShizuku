@@ -3,6 +3,7 @@
 package moe.shizuku.manager.ui.screen
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -68,6 +69,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import android.content.ClipboardManager
 import android.content.Context
+import android.content.ContextWrapper
 import android.content.pm.PackageInfo
 import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -108,6 +110,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.fragment.app.FragmentActivity
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.launch
@@ -122,6 +125,8 @@ import moe.shizuku.manager.shell.ShellHostCommands
 import moe.shizuku.manager.ui.component.rowKey
 import moe.shizuku.manager.ui.component.stripHtmlTags
 import moe.shizuku.manager.shell.ShellBookmarks
+import moe.shizuku.manager.security.AuthManager
+import moe.shizuku.manager.security.SecuritySettings
 import moe.shizuku.manager.shell.ShellContinuity
 import moe.shizuku.manager.shell.ShellCommands
 import moe.shizuku.manager.shell.ShellOutput
@@ -129,6 +134,7 @@ import moe.shizuku.manager.shell.ShellSuggestion
 import moe.shizuku.manager.shell.ShellSuggestions
 import moe.shizuku.manager.ui.component.AppIcon
 import moe.shizuku.manager.ui.component.appLabel
+import moe.shizuku.manager.ui.theme.OmniTokens
 import moe.shizuku.manager.manage.InstalledPackages
 import moe.shizuku.manager.shell.ShellLine
 import moe.shizuku.manager.shell.ShellSession
@@ -212,6 +218,7 @@ fun ShellScreen(bottomPadding: Dp = 0.dp, onBack: (() -> Unit)? = null) {
     }
     var backend by rememberSaveable { mutableStateOf(ShellBackend.SHIZUKU) }
     var running by remember { mutableStateOf(false) }
+    var authBypassCommand by remember { mutableStateOf<String?>(null) }
     var cwd by remember { mutableStateOf(session.cwd) }
     // A chip that fills the input leaves the cursor in it, so the command can be finished
     // without reaching for the field again.
@@ -360,6 +367,26 @@ fun ShellScreen(bottomPadding: Dp = 0.dp, onBack: (() -> Unit)? = null) {
         }
 
         if (command.isEmpty() || running) return
+
+        if (command != "clear" &&
+            SecuritySettings.isActionProtected(SecuritySettings.ProtectedAction.SHELL_EXECUTION) &&
+            authBypassCommand != command
+        ) {
+            val activity = context.findFragmentActivity()
+            if (activity == null) {
+                scope.launch { feedback.showSnackbar("Authentication is unavailable; command was not run") }
+                return
+            }
+            AuthManager.executeWithAuth(
+                activity = activity,
+                action = SecuritySettings.ProtectedAction.SHELL_EXECUTION
+            ) {
+                authBypassCommand = command
+                submit(command)
+            }
+            return
+        }
+        if (authBypassCommand == command) authBypassCommand = null
 
         field = TextFieldValue("")
         // `clear` is this screen's own command, and it runs before the echo so the echo goes
@@ -909,7 +936,7 @@ fun ShellScreen(bottomPadding: Dp = 0.dp, onBack: (() -> Unit)? = null) {
                     keyboardActions = KeyboardActions(onSend = { submit(field.text) }),
                     colors = OutlinedTextFieldDefaults.colors(
                         unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
-                        focusedBorderColor = MaterialTheme.colorScheme.primary
+                        focusedBorderColor = OmniTokens.brandPrimary()
                     )
                 )
                 IconButton(onClick = { recall(-1) }, enabled = history.isNotEmpty()) {
@@ -1161,6 +1188,12 @@ fun ShellScreen(bottomPadding: Dp = 0.dp, onBack: (() -> Unit)? = null) {
             fillFromChip(quick, packageName)
         }
     }
+}
+
+private tailrec fun Context.findFragmentActivity(): FragmentActivity? = when (this) {
+    is FragmentActivity -> this
+    is ContextWrapper -> baseContext.findFragmentActivity()
+    else -> null
 }
 
 /**

@@ -18,9 +18,9 @@ jobs:
       with:
         submodules: 'recursive'
     - name: Validate Gradle Wrapper JARs
-      uses: gradle/actions/wrapper-validation@3f5f9adaf7d9fecd50b5935e54106014257a94e6 # v6.4.0
+      uses: gradle/actions/wrapper-validation@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
     - name: set up JDK 21
-      uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
+      uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
       with:
         java-version: '21'
         distribution: 'temurin'
@@ -32,15 +32,27 @@ jobs:
       run: |
         yes | "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --channel=3 --licenses > /dev/null 2>&1 || true
         yes | "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --channel=3 "platforms;android-37.1" "build-tools;37.0.0" "ndk;29.0.14206865"
-    - name: Test and build with Gradle
-      run: ./gradlew :manager:testDebugUnitTest :manager:assembleDebug --stacktrace --no-daemon
+    - name: Test, lint, and build with Gradle
+      run: ./gradlew :manager:testDebugUnitTest :manager:lintDebug :manager:assembleDebug --stacktrace --no-daemon
 
     - name: Upload Test Report
       if: always()
       uses: actions/upload-artifact@4cec3d8aa04e39d1a68397de0c4cd6fb9dce8ec1 # v4.6.1
       with:
         name: test-reports
-        path: manager/build/reports/tests/testDebugUnitTest/
+        path: |
+          manager/build/reports/tests/testDebugUnitTest/
+          manager/build/test-results/testDebugUnitTest/
+        if-no-files-found: ignore
+
+    - name: Upload Lint Report
+      if: always()
+      uses: actions/upload-artifact@4cec3d8aa04e39d1a68397de0c4cd6fb9dce8ec1 # v4.6.1
+      with:
+        name: lint-reports
+        path: |
+          manager/build/reports/lint-results-debug.*
+          manager/build/reports/lint-results-debug/
         if-no-files-found: ignore
 
     - name: Upload Debug APK

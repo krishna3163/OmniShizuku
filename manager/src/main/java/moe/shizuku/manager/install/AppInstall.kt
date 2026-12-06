@@ -92,8 +92,9 @@ object AppInstall {
     }
 
     /**
-     * Installs [target], which is an apk, an apks/apkm/xapk holding one, or an apk already
-     * unpacked next to them.
+     * Installs [target], which is an apk, an apks/apkm/xapk holding one, or a zip holding any
+     * number of them - one package installed after another, so a single bad file in a batch does
+     * not take the rest with it.
      *
      * Runs on IO: every line of this goes through a binder call to the shell, and a package is
      * tens of megabytes of it.
@@ -103,22 +104,37 @@ object AppInstall {
         options: Options,
         onOutput: (String) -> Unit = {}
     ): Outcome = withContext(Dispatchers.IO) {
+        // One working directory per install, under the shell's own, because the package has to
+        // be installed from there and from nowhere else. See [single]. A bundle unpacks into it
+        // as well, and it goes once everything that came out of it has been installed.
+        val work = "$ShellWorkspace/install-${System.currentTimeMillis()}"
+        val unpacked = isSplitContainer(target) || isBundle(target)
+
         try {
-            // One working directory per install, under the shell's own, because the package has to
-            // be installed from there and from nowhere else. See [single].
-            val work = "$ShellWorkspace/install-${System.currentTimeMillis()}"
-            val apks = if (isContainer(target)) {
-                unpackInto(target, work, onOutput)
-            } else {
-                listOf(target)
+            // What is to be installed, as packages rather than files: an apk is one, a split
+            // container is one made of several apks, and a zip is however many apps were put in
+            // it - each of which is installed in turn, so one broken file does not cost the rest.
+            val packages = when {
+                isSplitContainer(target) -> {
+                    val apks = unpackInto(target, work, onOutput)
+                    if (apks.isEmpty()) return@withContext Outcome.Failed("no apk in ${name(target)}")
+                    listOf(Bundle(name(target), apks))
+                }
+
+                isBundle(target) -> {
+                    val apks = unpackInto(target, work, onOutput)
+                    if (apks.isEmpty()) return@withContext Outcome.Failed("no apk in ${name(target)}")
+                    group(apks).also { onOutput("installing ${it.size} packages\n") }
+                }
+
+                else -> listOf(Bundle(name(target), listOf(target)))
             }
-            if (apks.isEmpty()) return@withContext Outcome.Failed("no apk in ${name(target)}")
 
             // Before anything is handed to the installer: a package whose own archive cannot be
             // read is refused by the platform too, and the reason it gives - "failed to extract
             // native libraries" - describes the symptom rather than the cause. Saying which
             // belongs to this app, because it is the one holding the file.
-            apks.forEach { apk ->
+            packages.flatMap { it.apks }.forEach { apk ->
                 damage(apk)?.let { reason ->
                     val message = "${name(apk)} cannot be read: $reason"
                     Diag.warn(TAG, message)
@@ -134,31 +150,65 @@ object AppInstall {
             // reason this screen exists, and "which options were on" is the next question.
             Diag.info(TAG, "installing ${name(target)}: ${flags(options).joinToString(" ")}")
 
-            val script = if (apks.size == 1) {
-                single(apks.first(), options, work)
-            } else {
-                session(apks, options, work, onOutput)
+            val log = StringBuilder()
+            val refusals = ArrayList<String>()
+
+            packages.forEachIndexed { index, bundle ->
+                if (packages.size > 1) {
+                    onOutput("(${index + 1}/${packages.size}) ${bundle.label}\n")
+                }
+
+                val script = if (bundle.apks.size == 1) {
+                    single(bundle.apks.first(), options, work)
+                } else {
+                    session(bundle.apks, options, work, onOutput)
+                }
+
+                val output = PrivilegedFiles.exec(script)
+                log.append(output)
+                onOutput(output)
+
+                // `pm` answers a refused install with a line starting "Failure" and still exits
+                // zero in some releases, so the output is read as well as the exit code.
+                val refusal = output.lineSequence()
+                    .firstOrNull { it.trimStart().startsWith("Failure") }
+                    ?.trim()
+                    ?.removePrefix("Failure")
+                    ?.trim()
+                    ?.trim('[', ']')
+
+                if (refusal != null) {
+                    Diag.warn(TAG, "${bundle.label} was refused: $refusal")
+                    refusals += refusal
+                } else {
+                    Diag.info(TAG, "installed ${bundle.label}: ${headline(output)}")
+                }
             }
 
-            val output = PrivilegedFiles.exec(script)
-            onOutput(output)
-            // `pm` answers a refused install with a line starting "Failure" and still exits zero in
-            // some releases, so the output is read as well as the exit code.
-            val refusal = output.lineSequence().firstOrNull { it.trimStart().startsWith("Failure") }
-            if (refusal != null) {
-                Diag.warn(TAG, "${name(target)} was refused: ${refusal.trim()}")
-                Outcome.Failed(
-                    refusal.trim().removePrefix("Failure").trim().trim('[', ']'),
-                    output,
-                    flags(options)
+            val applied = flags(options)
+            when {
+                // One package: the refusal itself is the answer, as it always was.
+                packages.size == 1 && refusals.isNotEmpty() ->
+                    Outcome.Failed(refusals.first(), log.toString(), applied)
+
+                refusals.isEmpty() -> Outcome.Done(log.toString(), applied)
+
+                else -> Outcome.Failed(
+                    "${refusals.size} of ${packages.size} packages failed",
+                    log.toString(),
+                    applied
                 )
-            } else {
-                Diag.info(TAG, "installed ${name(target)}: ${headline(output)}")
-                Outcome.Done(output, flags(options))
             }
         } catch (t: Throwable) {
             Diag.warn(TAG, "installing ${name(target)} failed", t)
             Outcome.Failed(t.message ?: "the install failed")
+        } finally {
+            if (unpacked) {
+                // What was unpacked is this call's, and a directory of somebody's packages left
+                // under /data/local/tmp is never anybody's again. The staged file the screen
+                // picked is not in here and stays that screen's to remove.
+                runCatching { PrivilegedFiles.exec("rm -rf ${shellQuote(work)}") }
+            }
         }
     }
 
@@ -223,20 +273,22 @@ object AppInstall {
      */
     private fun single(apk: String, options: Options, work: String): String {
         // A package already in the shell's directory - an unpacked bundle, or a file the screen
-        // staged - is not copied onto itself; its own caller is the one that removes it.
+        // staged - is not copied onto itself, and the directory around it is not this command's
+        // to empty: it is the caller's, and emptying it here would delete the package it is about
+        // to install.
         val staged = apk.startsWith("$ShellWorkspace/")
         val source = if (staged) apk else "$work/${name(apk)}"
 
         return buildString {
-            appendLine("W=${shellQuote(work)}")
-            appendLine("rm -rf \"\$W\"")
-            appendLine("mkdir -p \"\$W\" || { echo 'Failure: no working directory under $ShellWorkspace'; exit 1; }")
             if (!staged) {
+                appendLine("W=${shellQuote(work)}")
+                appendLine("rm -rf \"\$W\"")
+                appendLine("mkdir -p \"\$W\" || { echo 'Failure: no working directory under $ShellWorkspace'; exit 1; }")
                 appendLine("cp ${shellQuote(apk)} \"\$W\"/ || { echo 'Failure: could not copy the package'; rm -rf \"\$W\"; exit 1; }")
             }
             appendLine("pm install ${shellQuoteArguments(flags(options))} ${shellQuote(source)}")
             appendLine("rc=\$?")
-            appendLine("rm -rf \"\$W\"")
+            if (!staged) appendLine("rm -rf \"\$W\"")
             appendLine("exit \$rc")
         }
     }
@@ -267,7 +319,8 @@ object AppInstall {
             }
             appendLine("pm install-commit \$S")
             appendLine("rc=\$?")
-            appendLine("rm -rf \"\$W\"")
+            // The directory the split apks were unpacked into is not removed here: a zip can hold
+            // several packages, and this session is only one of them.
             appendLine("exit \$rc")
         }.also { onOutput("installing ${apks.size} apks as one package\n") }
     }
@@ -334,12 +387,17 @@ object AppInstall {
     /**
      * The apks inside a packaged bundle, unpacked where the shell can read them.
      *
-     * An APKS, an APKM and an XAPK are all a zip of apks, and `pm` cannot be pointed at a zip. The
-     * unpacking is this app's own, through the same descriptors everything else uses, and the
-     * result is left in the one directory both this app and the shell can be sure of.
+     * An APKS, an APKM and an XAPK are all a zip of apks, and so is a zip of apps, and `pm` cannot
+     * be pointed at a zip. The unpacking is this app's own, through the same descriptors
+     * everything else uses, and the result is left in the one directory both this app and the
+     * shell can be sure of.
      */
-    private fun isContainer(target: String): Boolean =
+    private fun isSplitContainer(target: String): Boolean =
         listOf(".apks", ".apkm", ".xapk").any { target.endsWith(it, ignoreCase = true) }
+
+    /** A zip of apps: installed one package at a time, rather than as one split package. */
+    private fun isBundle(target: String): Boolean =
+        target.endsWith(".zip", ignoreCase = true)
 
     private suspend fun unpackInto(target: String, into: String, onOutput: (String) -> Unit): List<String> {
         onOutput("unpacking ${name(target)}...\n")
@@ -352,6 +410,53 @@ object AppInstall {
         collectApks(into, found)
         onOutput("found ${found.size} apks\n")
         return found
+    }
+
+    /**
+     * One installable package: the apks that go into a single session, under a name for the log.
+     *
+     * A lone apk is a package of one; the splits of a bundle are a package of several. It is what
+     * an install works on, rather than a file, because a zip is not one package and `pm` can only
+     * be pointed at one at a time.
+     */
+    private data class Bundle(val label: String, val apks: List<String>)
+
+    /**
+     * The packages in a zip, in the order they were found.
+     *
+     * A bundle unpacks to `base.apk` beside its `split_config.*` and `config.*` files, and those
+     * are one package; a zip of apps is one apk per app, or one directory per app, and those are
+     * several. The base apk is what tells the two apart: its directory holds one package, made of
+     * the base and the split-shaped files next to it. Every other apk is a package of its own,
+     * which is also the honest reading of a directory nobody arranged as a bundle.
+     */
+    private fun group(apks: List<String>): List<Bundle> {
+        val directories = LinkedHashMap<String, MutableList<String>>()
+        apks.forEach { apk ->
+            val directory = apk.substringBeforeLast('/', "")
+            directories.getOrPut(directory) { ArrayList() }.add(apk)
+        }
+
+        val packages = ArrayList<Bundle>()
+        directories.values.forEach { files ->
+            val base = files.firstOrNull { name(it).equals("base.apk", ignoreCase = true) }
+            if (base == null) {
+                files.forEach { packages += Bundle(name(it), listOf(it)) }
+                return@forEach
+            }
+
+            val splits = files.filter { it != base && isSplitName(name(it)) }
+            val standalone = files.filter { it != base && !isSplitName(name(it)) }
+            packages += Bundle(name(base), listOf(base) + splits)
+            standalone.forEach { packages += Bundle(name(it), listOf(it)) }
+        }
+        return packages
+    }
+
+    /** Whether a file name is how a bundle names a split rather than an app. */
+    private fun isSplitName(fileName: String): Boolean {
+        val lower = fileName.lowercase()
+        return lower.startsWith("split") || lower.startsWith("config") || lower.startsWith("base.")
     }
 
     /** Every apk under a path, however the bundle nested them. */

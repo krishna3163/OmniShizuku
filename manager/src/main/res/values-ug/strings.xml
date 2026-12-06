@@ -3,7 +3,7 @@
     <string name="shevery_update_auto_check"><![CDATA[ئارقا كۆرۈنۈشتە يېڭىلانمىلارنى تەكشۈرۈش]]></string>
     <string name="shevery_update_auto_check_summary"><![CDATA[ئەپ تاقىغان تەقدىردىمۇ يېڭى نەشرىنى ئىزدەڭ]]></string>
     <string name="update_settings_frequency_label"><![CDATA[چاستوتىسىنى تەكشۈرۈش]]></string>
-    <string name="home_update_available_title"><![CDATA[Shevery يېڭىلىنىشى بار: ٪s]]></string>
+    <string name="home_update_available_title"><![CDATA[OmniShizuku يېڭىلىنىشى بار: ٪s]]></string>
     <string name="home_update_available_body"><![CDATA[يېڭى نۇسخىسى تەييار بولدى. چېكىپ چۈشۈرۈش كېرەك.]]></string>
     <string name="translation_contributors">sermart1234, ruvlad</string>
     <string name="accessibility_navigate_up"><![CDATA[يول باشلاش]]></string>
@@ -77,7 +77,7 @@ This may be because KeyStore mechanism of this device is broken.]]></string>
     <string name="terminal_tutorial_1">بىرىنچى ، ھۆججەتلەرنى خالىغان ئورۇنغا چىقىرىڭ. % 1 $ s ۋە% 2 $ s دىن ئىبارەت ئىككى ھۆججەتنى تاپالايسىز.</string>
     <string name="terminal_tutorial_1_description"><![CDATA[If there are files with the same name in the selected folder, they will be deleted.
 
-The export function uses SAF (Storage Access Framework). It\'s reported that MIUI breaks the functions of SAF. If you are using MIUI, you may have to extract the file from Shevery\'s apk or download from GitHub.]]></string>
+The export function uses SAF (Storage Access Framework). It\'s reported that MIUI breaks the functions of SAF. If you are using MIUI, you may have to extract the file from OmniShizuku\'s apk or download from GitHub.]]></string>
     <string name="terminal_export_files">ھۆججەتلەرنى چىقىرىش</string>
     <string name="terminal_tutorial_2">ئاندىن ھەر قانداق تېكىست تەھرىرلىگۈچنى ئىشلىتىپ% 1 $ s نى ئېچىڭ ۋە تەھرىرلەڭ.</string>
     <string name="terminal_tutorial_2_description">مەسىلەن ، ئەگەر سىز OmniShizuku نى% 1 $ s دە ئىشلەتمەكچى بولسىڭىز ،% 2 $ s نى% 3 $ s غا ئالماشتۇرۇشىڭىز كېرەك (% 4 $ s بولسا% 1 $ s نىڭ ئورالما ئىسمى).</string>
@@ -100,7 +100,7 @@ The export function uses SAF (Storage Access Framework). It\'s reported that MIU
     <string name="settings_start_on_boot_adb_granted"><![CDATA[WRITE_SECURE_SETTINGS قوشۇلدى.]]></string>
     <string name="settings_start_on_boot_adb_warning_no_tcp"><![CDATA[TCP binding (5555 ئېغىز) ئېتىك: سىمسىز خاتالىق تۈزەش داۋاملىق ئىناۋەتلىك بولىدۇ.]]></string>
     <string name="settings_start_on_boot_adb_missing_permission_title"><![CDATA[ئىجازەت خاتا]]></string>
-    <string name="settings_start_on_boot_adb_not_running"><![CDATA[Shevery ئىجرا قىلمىدى. ئالدى بىلەن مۇلازىمەتنى قوزغىتىپ، ئاندىن قايتىپ كېلىپ بۇ تەڭشەكنى قوزغىتىڭ.]]></string>
+    <string name="settings_start_on_boot_adb_not_running"><![CDATA[OmniShizuku ئىجرا قىلمىدى. ئالدى بىلەن مۇلازىمەتنى قوزغىتىپ، ئاندىن قايتىپ كېلىپ بۇ تەڭشەكنى قوزغىتىڭ.]]></string>
     <string name="settings_start_on_boot_adb_grant_failed"><![CDATA[ئاپتوماتىك ئىجازەت بېرىش مەغلۇپ بولدى. كومپيۇتېردا بۇ بۇيرۇقنى ئىجرا قىلىپ قولدا تەستىقلاڭ:]]></string>
     <string name="settings_start_on_boot_adb_missing_permission_copy"><![CDATA[كۆچۈرۈش بۇيرۇقى]]></string>
     <string name="settings_start_on_boot_adb_missing_permission_instruction"><![CDATA[How to use:
@@ -109,7 +109,7 @@ The export function uses SAF (Storage Access Framework). It\'s reported that MIU
     <string name="settings_use_system_color"><![CDATA[سىستېما ئۇسلۇبىنىڭ رەڭگىنى ئىشلىتىش]]></string>
     <string name="modules_title"><![CDATA[ADB بۆلەكلىرى]]></string>
     <string name="modules_settings_title"><![CDATA[مودېللار]]></string>
-    <string name="modules_settings_summary"><![CDATA[ZIP مودېللىرىنى قاچىلاش ۋە ئۇلارنىڭ مەشغۇلاتلىرىنى ئاكتىپ Shevery ADB/root مۇلازىمېتىرى ئارقىلىق ئىجرا قىلىش]]></string>
+    <string name="modules_settings_summary"><![CDATA[ZIP مودېللىرىنى قاچىلاش ۋە ئۇلارنىڭ مەشغۇلاتلىرىنى ئاكتىپ OmniShizuku ADB/root مۇلازىمېتىرى ئارقىلىق ئىجرا قىلىش]]></string>
     <string name="modules_header_summary"><![CDATA[٪1$d قاچىلاندى، ٪2$d قوزغىتىلغان]]></string>
     <string name="modules_version_label"><![CDATA[نەشرى: ٪s]]></string>
     <string name="modules_author_label"><![CDATA[ئاپتور: ٪s]]></string>
@@ -127,7 +127,7 @@ The export function uses SAF (Storage Access Framework). It\'s reported that MIU
     <string name="modules_permission_service"><![CDATA[مۇلازىمەتنى ئىجرا قىلىش]]></string>
     <string name="modules_permission_service_summary"><![CDATA[تەگلىك مەشغۇلاتىمۇ قوزغىتىلغاندا بۇ service.sh ئىشلىتىشكە رۇخسەت قىلىڭ.]]></string>
     <string name="modules_permission_web_bridge"><![CDATA[WebUI shell كۆۋرۈكى]]></string>
-    <string name="modules_permission_web_bridge_summary"><![CDATA[كۆزنەكنى ئاشكارىلاش. Shevery پەقەت يەرلىك WebUI ئۈچۈنلا ئىشلىتىلىدۇ، پەقەت WebView تورى ئېتىۋېتىلگەندە.]]></string>
+    <string name="modules_permission_web_bridge_summary"><![CDATA[كۆزنەكنى ئاشكارىلاش. OmniShizuku پەقەت يەرلىك WebUI ئۈچۈنلا ئىشلىتىلىدۇ، پەقەت WebView تورى ئېتىۋېتىلگەندە.]]></string>
     <string name="modules_permission_web_network"><![CDATA[WebView ئىنتېرنېت]]></string>
     <string name="modules_permission_web_network_summary"><![CDATA[HTTPS يول باشلىغۇچى/مۈلۈككە يول قويۇش. بۇ WebView نىڭ shell كۆۋرۈكىنىڭ ئاشكارىلىنىشىنى چەكلەيدۇ.]]></string>
     <string name="modules_permission_web_download"><![CDATA[WebUI چۈشۈرۈش()]]></string>
@@ -155,7 +155,7 @@ The export function uses SAF (Storage Access Framework). It\'s reported that MIU
     <string name="modules_webui"><![CDATA[مودېل WebUI]]></string>
     <string name="modules_delete"><![CDATA[ئۆچۈرۈش]]></string>
     <string name="modules_delete_title"><![CDATA[بۆلەكنى ئۆچۈرۈۋەتمەكچىمۇ؟]]></string>
-    <string name="modules_delete_message"><![CDATA[٪s Shevery مودېل ساقلىغۇچتىن ئۆچۈرۈلىدۇ.]]></string>
+    <string name="modules_delete_message"><![CDATA[٪s OmniShizuku مودېل ساقلىغۇچتىن ئۆچۈرۈلىدۇ.]]></string>
     <string name="modules_action_result"><![CDATA[مەشغۇلات ئاخىرلاشتى: چېكىنىش ٪d]]></string>
     <string name="modules_action_failed"><![CDATA[مەشغۇلات مەغلۇپ بولدى]]></string>
     <string name="modules_service_result"><![CDATA[مۇلازىمەت ئاخىرلاشتى: چېكىنىش ٪d]]></string>
@@ -194,15 +194,15 @@ The export function uses SAF (Storage Access Framework). It\'s reported that MIU
     <string name="modules_search_placeholder"><![CDATA[مۇندەرىجە بۆلەكلىرىنى ئىزدەش...]]></string>
     <string name="action_about"><![CDATA[ھەققىدە]]></string>
     <string name="about_source_code_button"><![CDATA[مەنبە كودى]]></string>
-    <string name="action_stop"><![CDATA[توختا Shevery]]></string>
-    <string name="dialog_stop_message"><![CDATA[Shevery مۇلازىمىتى توختىتىلىدۇ.]]></string>
-    <string name="service_already_stopped"><![CDATA[Shevery مۇلازىمىتى ئاللىقاچان توختاپ قالدى.]]></string>
-    <string name="service_stop_success"><![CDATA[Shevery مۇلازىمىتى توختاپ قالدى.]]></string>
+    <string name="action_stop"><![CDATA[توختا OmniShizuku]]></string>
+    <string name="dialog_stop_message"><![CDATA[OmniShizuku مۇلازىمىتى توختىتىلىدۇ.]]></string>
+    <string name="service_already_stopped"><![CDATA[OmniShizuku مۇلازىمىتى ئاللىقاچان توختاپ قالدى.]]></string>
+    <string name="service_stop_success"><![CDATA[OmniShizuku مۇلازىمىتى توختاپ قالدى.]]></string>
     <string name="service_stop_still_running"><![CDATA[مۇلازىمەت داۋاملىشىۋاتىدۇ]]></string>
     <string name="service_stop_failed"><![CDATA[شېۋىرنى توسۇپ قالالمىدى: ٪1$s]]></string>
     <string name="notification_channel_service_status"><![CDATA[مۇلازىمەت باشلىنىش ھالىتى]]></string>
-    <string name="notification_service_starting"><![CDATA[Shevery مۇلازىمىتى باشلاندى ...]]></string>
-    <string name="notification_service_start_failed"><![CDATA[باشلاش Shevery مۇلازىمىتى مەغلۇپ بولدى.]]></string>
+    <string name="notification_service_starting"><![CDATA[OmniShizuku مۇلازىمىتى باشلاندى ...]]></string>
+    <string name="notification_service_start_failed"><![CDATA[باشلاش OmniShizuku مۇلازىمىتى مەغلۇپ بولدى.]]></string>
     <string name="notification_service_start_no_root"><![CDATA[root ئىجازەت تەلەپ قىلىش مەغلۇب بولدى.]]></string>
     <string name="notification_working"><![CDATA[ئىشلەۋاتىدۇ...]]></string>
     <string name="notification_channel_adb_pairing"><![CDATA[سىمسىز خاتالىق تۈزەش جۈپلەشتۈرۈش]]></string>
@@ -212,11 +212,11 @@ The export function uses SAF (Storage Access Framework). It\'s reported that MIU
     <string name="notification_adb_pairing_stop_searching"><![CDATA[ئىزدەشنى توختىتىش]]></string>
     <string name="notification_adb_pairing_working_title"><![CDATA[جۈپلىشىش داۋاملىشىۋاتىدۇ]]></string>
     <string name="notification_adb_pairing_succeed_title"><![CDATA[جۈپلىشىش مۇۋەپپەقىيەتلىك بولدى]]></string>
-    <string name="notification_adb_pairing_succeed_text"><![CDATA[سىز ھازىر Shevery مۇلازىمىتىنى باشلىسىڭىز بولىدۇ.]]></string>
+    <string name="notification_adb_pairing_succeed_text"><![CDATA[سىز ھازىر OmniShizuku مۇلازىمىتىنى باشلىسىڭىز بولىدۇ.]]></string>
     <string name="notification_adb_pairing_failed_title"><![CDATA[جۈپلىشىش مەغلۇپ بولدى]]></string>
     <string name="notification_adb_pairing_retry"><![CDATA[قايتا سىناش]]></string>
-    <string name="permission_label"><![CDATA[زىيارەت Shevery]]></string>
-    <string name="permission_description"><![CDATA[بۇ ئەپنى Shevery ئىشلىتىشكە رۇخسەت قىلىڭ.]]></string>
+    <string name="permission_label"><![CDATA[زىيارەت OmniShizuku]]></string>
+    <string name="permission_description"><![CDATA[بۇ ئەپنى OmniShizuku ئىشلىتىشكە رۇخسەت قىلىڭ.]]></string>
     <string name="grant_dialog_button_allow_always"><![CDATA[ھەر ۋاقىت ئىجازەت بېرىش]]></string>
     <string name="grant_dialog_button_deny"><![CDATA[«ئىنكار قىلىش»]]></string>
     <string name="starter"><![CDATA[باشلامچى]]></string>
@@ -224,71 +224,71 @@ The export function uses SAF (Storage Access Framework). It\'s reported that MIU
     <string name="dialog_cannot_open_browser_title"><![CDATA[تور كۆرگۈچنى باشلىغىلى بولمىدى]]></string>
     <string name="toast_copied_to_clipboard"><![CDATA[%s
 has been copied to clipboard.]]></string>
-    <string name="dialog_legacy_not_support_title"><![CDATA[٪1$s زامانىۋى Shevery نى قوللىمايدۇ]]></string>
-    <string name="dialog_requesting_legacy_title"><![CDATA[٪1$s مىراس Shevery نى تەلەپ قىلىۋاتىدۇ]]></string>
-    <string name="dialog_requesting_legacy_button_open_shizuku"><![CDATA[ئېچىۋېتىلگەن Shevery]]></string>
+    <string name="dialog_legacy_not_support_title"><![CDATA[٪1$s زامانىۋى OmniShizuku نى قوللىمايدۇ]]></string>
+    <string name="dialog_requesting_legacy_title"><![CDATA[٪1$s مىراس OmniShizuku نى تەلەپ قىلىۋاتىدۇ]]></string>
+    <string name="dialog_requesting_legacy_button_open_shizuku"><![CDATA[ئېچىۋېتىلگەن OmniShizuku]]></string>
     <string name="lab_features_title"><![CDATA[تەجرىبىخانا ئالاھىدىلىكى]]></string>
     <string name="lab_features_summary"><![CDATA[تەجرىبە ئالاھىدىلىكى]]></string>
     <string name="shizuku_connectors_title">OmniShizuku Connectors</string>
-    <string name="shizuku_connectors_summary"><![CDATA[قىستۇرمىلارنىڭ Shevery نى قوزغىتىشىغا رۇخسەت قىلىش]]></string>
+    <string name="shizuku_connectors_summary"><![CDATA[قىستۇرمىلارنىڭ OmniShizuku نى قوزغىتىشىغا رۇخسەت قىلىش]]></string>
     <string name="unsafe_warning_title"><![CDATA[ئاگاھلاندۇرۇش]]></string>
     <string name="unsafe_warning_message"><![CDATA[بۇ ئىقتىدارنى قوزغىتىش بىخەتەر ئەمەس. جەزىملەشتۇرالامسەن?]]></string>
     <string name="dhizuku_mode_title"><![CDATA[Dhizuku ھالىتى]]></string>
-    <string name="dhizuku_mode_summary"><![CDATA[Shevery نىڭ Dhizuku بىلەن باغلاش ئارقىلىق مەشغۇلات قىلىشىغا يول قويۇش]]></string>
+    <string name="dhizuku_mode_summary"><![CDATA[OmniShizuku نىڭ Dhizuku بىلەن باغلاش ئارقىلىق مەشغۇلات قىلىشىغا يول قويۇش]]></string>
     <string name="dhizuku_warning_title"><![CDATA[ئاگاھلاندۇرۇش: Dhizuku ھالىتى]]></string>
-    <string name="dhizuku_warning_message"><![CDATA[Dhizuku ئۈسكۈنە ئىگىسى/باشقۇرغۇچى ھوقۇقى ئۈچۈن لايىھەلەنگەن. بەزى shell ۋە ADB غا خاس بۇيرۇقلار نورمال ئىشلىمەسلىكى مۇمكىن ياكى Dhizuku ئارقىلىق Shevery نى ئىجرا قىلغاندا پۈتۈنلەي قوللىماسلىقى مۇمكىن. داۋاملاشتۇرۇشنى جەزىملەشتۈرەلەمسىز؟]]></string>
+    <string name="dhizuku_warning_message"><![CDATA[Dhizuku ئۈسكۈنە ئىگىسى/باشقۇرغۇچى ھوقۇقى ئۈچۈن لايىھەلەنگەن. بەزى shell ۋە ADB غا خاس بۇيرۇقلار نورمال ئىشلىمەسلىكى مۇمكىن ياكى Dhizuku ئارقىلىق OmniShizuku نى ئىجرا قىلغاندا پۈتۈنلەي قوللىماسلىقى مۇمكىن. داۋاملاشتۇرۇشنى جەزىملەشتۈرەلەمسىز؟]]></string>
     <string name="settings_tcp_mode"><![CDATA[TCP ھالىتى]]></string>
-    <string name="settings_tcp_mode_summary"><![CDATA[ADB قوزغىتىشنى TCP ئېغىزى 5555 غا قايتا قوزغىتىپ، Shevery ئۆزگىرىشچان سىمسىز خاتالىق تۈزەش ئېغىزىغا تايىنىۋالماي قايتا ئۇلىيالايدۇ.]]></string>
+    <string name="settings_tcp_mode_summary"><![CDATA[ADB قوزغىتىشنى TCP ئېغىزى 5555 غا قايتا قوزغىتىپ، OmniShizuku ئۆزگىرىشچان سىمسىز خاتالىق تۈزەش ئېغىزىغا تايىنىۋالماي قايتا ئۇلىيالايدۇ.]]></string>
     <string name="settings_restart_dialog_title"><![CDATA[قايتا قوزغىتىش زۆرۈر]]></string>
-    <string name="settings_restart_dialog_message"><![CDATA[Shevery قايتا قوزغىتىش ئارقىلىق TCP ئەندىزىسىنى ئۆزگەرتىشكە توغرا كېلىدۇ.]]></string>
-    <string name="settings_restart_dialog_message_wifi_required"><![CDATA[تۇنجى قېتىم قايتا قوزغىتىشتا Wi-Fi تەلەپ قىلىنىدۇ، چۈنكى Shevery ADB نى 5555 غا ئالماشتۇرۇشتىن بۇرۇن نۆۋەتتىكى سىمسىز خاتالىق تۈزەش ئېغىزىغا ئۇلىنىشى كېرەك.]]></string>
+    <string name="settings_restart_dialog_message"><![CDATA[OmniShizuku قايتا قوزغىتىش ئارقىلىق TCP ئەندىزىسىنى ئۆزگەرتىشكە توغرا كېلىدۇ.]]></string>
+    <string name="settings_restart_dialog_message_wifi_required"><![CDATA[تۇنجى قېتىم قايتا قوزغىتىشتا Wi-Fi تەلەپ قىلىنىدۇ، چۈنكى OmniShizuku ADB نى 5555 غا ئالماشتۇرۇشتىن بۇرۇن نۆۋەتتىكى سىمسىز خاتالىق تۈزەش ئېغىزىغا ئۇلىنىشى كېرەك.]]></string>
     <string name="settings_auto_disable_usb_debugging"><![CDATA[USB خاتالىقىنى ئاپتوماتىك ئىناۋەتسىز قىلىش]]></string>
-    <string name="settings_auto_disable_usb_debugging_summary"><![CDATA[Shevery قوزغاتقۇچنى قوزغاتقۇچقا سەپلىمىگەن چاغدا قايتا قوزغىتىلغاندىن كېيىن USB تۈزىتىشنى ئېتىۋېتىش]]></string>
+    <string name="settings_auto_disable_usb_debugging_summary"><![CDATA[OmniShizuku قوزغاتقۇچنى قوزغاتقۇچقا سەپلىمىگەن چاغدا قايتا قوزغىتىلغاندىن كېيىن USB تۈزىتىشنى ئېتىۋېتىش]]></string>
     <string name="settings_service_group"><![CDATA[مۇلازىمەت ئاسراش]]></string>
     <string name="settings_application"><![CDATA[قوللىنىشچان]]></string>
     <string name="settings_appearance"><![CDATA[تاشقى كۆرۈنۈش]]></string>
     <string name="lab_service_behavior_title"><![CDATA[مۇلازىمەت ھەرىكىتى]]></string>
     <string name="lab_keep_alive_title"><![CDATA[مۇلازىمەتنى جانلاندۇرۇش]]></string>
-    <string name="lab_keep_alive_summary"><![CDATA[قەرەللىك ھالدا Shevery مۇلازىمىتىنىڭ ئىجرا قىلىۋاتقانلىقىنى تەكشۈرۈپ، زۆرۈر تېپىلغاندا قايتا قوزغىتىڭ.]]></string>
+    <string name="lab_keep_alive_summary"><![CDATA[قەرەللىك ھالدا OmniShizuku مۇلازىمىتىنىڭ ئىجرا قىلىۋاتقانلىقىنى تەكشۈرۈپ، زۆرۈر تېپىلغاندا قايتا قوزغىتىڭ.]]></string>
     <string name="lab_auto_restart_title"><![CDATA[سوقۇلۇپ كەتكەندە ئاپتوماتىك قوزغىتىش]]></string>
-    <string name="lab_auto_restart_summary"><![CDATA[ئەگەر Shevery مۇلازىمىتى تۇيۇقسىز قېتىپ قالسا ئاپتوماتىك قوزغىتىشنى سىناپ بېقىڭ]]></string>
+    <string name="lab_auto_restart_summary"><![CDATA[ئەگەر OmniShizuku مۇلازىمىتى تۇيۇقسىز قېتىپ قالسا ئاپتوماتىك قوزغىتىشنى سىناپ بېقىڭ]]></string>
     <string name="lab_notify_death_title"><![CDATA[مۇلازىمەت توختىتىشتا ئۇقتۇرۇش]]></string>
-    <string name="lab_notify_death_summary"><![CDATA[Shevery مۇلازىمىتى تۇيۇقسىز توختاپ قالغاندا ئۇقتۇرۇش كۆرسىتىش]]></string>
+    <string name="lab_notify_death_summary"><![CDATA[OmniShizuku مۇلازىمىتى تۇيۇقسىز توختاپ قالغاندا ئۇقتۇرۇش كۆرسىتىش]]></string>
     <string name="lab_debugging_title"><![CDATA[خاتالىق تۈزەش]]></string>
     <string name="lab_verbose_logging_title">Verbose Logging</string>
     <string name="lab_verbose_logging_summary"><![CDATA[Logcat غا تەپسىلىي خاتالىق خاتىرىسىنى يېزىڭ. باتارېيە تېجەش ئۈچۈن ئىشلەپچىقىرىش جەريانىدا ئىناۋەتسىز قىلىش]]></string>
     <string name="notification_channel_watchdog"><![CDATA[مۇلازىمەت نازارەتچىلىكى]]></string>
     <string name="notification_watchdog_title"><![CDATA[شېۋېرى مۇلازىمىتى توختاپ قالدى]]></string>
-    <string name="notification_watchdog_text"><![CDATA[Shevery مۇلازىمىتى تۇيۇقسىز توختاپ قالدى.]]></string>
-    <string name="watchdog_service_title"><![CDATA[Shevery Watchdog ئاكتىپ]]></string>
-    <string name="watchdog_service_text"><![CDATA[Shevery مۇلازىمىتىنى نازارەت قىلىپ ئەسلىگە كەلتۈرۈش]]></string>
+    <string name="notification_watchdog_text"><![CDATA[OmniShizuku مۇلازىمىتى تۇيۇقسىز توختاپ قالدى.]]></string>
+    <string name="watchdog_service_title"><![CDATA[OmniShizuku Watchdog ئاكتىپ]]></string>
+    <string name="watchdog_service_text"><![CDATA[OmniShizuku مۇلازىمىتىنى نازارەت قىلىپ ئەسلىگە كەلتۈرۈش]]></string>
     <string name="watchdog_action_turn_off"><![CDATA[تاقاش]]></string>
     <string name="watchdog_action_channel_settings"><![CDATA[ئاگاھلاندۇرۇشنى تاقاش]]></string>
     <string name="notification_control_channel_name">OmniShizuku Control</string>
-    <string name="notification_startup_channel_name"><![CDATA[Shevery ئىگىلىك تىكلەش]]></string>
-    <string name="notification_startup_title"><![CDATA[Shevery نى باشلاش]]></string>
+    <string name="notification_startup_channel_name"><![CDATA[OmniShizuku ئىگىلىك تىكلەش]]></string>
+    <string name="notification_startup_title"><![CDATA[OmniShizuku نى باشلاش]]></string>
     <string name="notification_startup_enabling_wifi"><![CDATA[Wi-Fi خاتالىق تۈزىتىشنى قوزغىتىش...]]></string>
     <string name="notification_startup_connecting"><![CDATA[ADB غا ئۇلىنىۋاتىدۇ...]]></string>
     <string name="notification_startup_started"><![CDATA[شېۋېرى باشلاندى.]]></string>
     <string name="notification_startup_failed"><![CDATA[شېۋېرنى قوزغىيالمىدىم.]]></string>
     <string name="notification_startup_no_port"><![CDATA[سىمسىز خاتالىق تۈزەش ئېغىزى 15 سېكۇنت ئىچىدە تېپىلمىدى.]]></string>
-    <string name="notification_startup_no_permission"><![CDATA[قوزغاتقۇچنى قوزغىتىشقا بولمايدۇ: زۆرۈر ئىجازەت بېرىلمىدى. Shevery نى ئېچىپ ئالدى بىلەن ئىجازەت بېرىڭ.]]></string>
+    <string name="notification_startup_no_permission"><![CDATA[قوزغاتقۇچنى قوزغىتىشقا بولمايدۇ: زۆرۈر ئىجازەت بېرىلمىدى. OmniShizuku نى ئېچىپ ئالدى بىلەن ئىجازەت بېرىڭ.]]></string>
     <string name="notification_startup_waiting_unlock"><![CDATA[ئۈسكۈنە قۇلۇپىنى ئېچىشنى ساقلاۋاتىدۇ...]]></string>
     <string name="notification_startup_cancel"><![CDATA[ئەمەلدىن قالدۇرۇش]]></string>
     <string name="notification_startup_attempt_now"><![CDATA[ھازىر سىناپ بېقىڭ]]></string>
-    <string name="wadb_notification_title"><![CDATA[Shevery نى باشلايمەن...]]></string>
+    <string name="wadb_notification_title"><![CDATA[OmniShizuku نى باشلايمەن...]]></string>
     <string name="wadb_notification_wifi_required"><![CDATA[Wi-Fi ئۇلىنىشنى كۈتۈپ ئاندىن داۋاملاشتۇرۇش]]></string>
     <string name="wadb_notification_retry"><![CDATA[قايتا سىناشنى ساقلاۋاتىدۇ]]></string>
     <string name="wadb_error_title"><![CDATA[قوزغىتىشتا خاتالىق كۆرۈلدى]]></string>
-    <string name="wadb_error_notify_dev"><![CDATA[چېكىپ Shevery نى قايتا قوزغىتىش.]]></string>
+    <string name="wadb_error_notify_dev"><![CDATA[چېكىپ OmniShizuku نى قايتا قوزغىتىش.]]></string>
     <string name="wadb_permission_error_notification_title"><![CDATA[ئىجازەت خاتالىقى]]></string>
-    <string name="wadb_permission_error_notification_content"><![CDATA[Shevery قوزغاتقۇچقا چىقالمىدى. Shevery نى ئېچىپ مەسىلىنى تەكشۈرۈپ بېقىڭ.]]></string>
+    <string name="wadb_permission_error_notification_content"><![CDATA[OmniShizuku قوزغاتقۇچقا چىقالمىدى. OmniShizuku نى ئېچىپ مەسىلىنى تەكشۈرۈپ بېقىڭ.]]></string>
     <string name="wadb_notification_channel"><![CDATA[ADB ئاپتوماتىك قوزغىتىش مۇلازىمىتى]]></string>
     <string name="wadb_notification_attempt_now"><![CDATA[ھازىر سىناپ بېقىڭ]]></string>
     <string name="notification_control_title_running"><![CDATA[شېۋېرى سايلام رىقابىتىگە قاتنىشىۋاتىدۇ]]></string>
     <string name="notification_control_title_stopped"><![CDATA[شېۋېرى توختاپ قالدى]]></string>
-    <string name="notification_control_text_running"><![CDATA[Shevery نى چېكىپ ئاچقىلى بولىدۇ، ياكى بۇ ئۇقتۇرۇشنى كېڭەيتىپ توختىتىدۇ.]]></string>
-    <string name="notification_control_text_stopped"><![CDATA[Shevery نى چېكىپ ئېچىش ياكى بۇ ئۇقتۇرۇشنى كېڭەيتىپ قوزغىتىش.]]></string>
+    <string name="notification_control_text_running"><![CDATA[OmniShizuku نى چېكىپ ئاچقىلى بولىدۇ، ياكى بۇ ئۇقتۇرۇشنى كېڭەيتىپ توختىتىدۇ.]]></string>
+    <string name="notification_control_text_stopped"><![CDATA[OmniShizuku نى چېكىپ ئېچىش ياكى بۇ ئۇقتۇرۇشنى كېڭەيتىپ قوزغىتىش.]]></string>
     <string name="notification_control_action_start"><![CDATA[باشلاش]]></string>
     <string name="notification_control_action_stop"><![CDATA[توختات]]></string>
     <string name="settings_update_group_title"><![CDATA[يېڭىلاش]]></string>
@@ -316,11 +316,11 @@ has been copied to clipboard.]]></string>
     <string name="update_settings_github_pat_clear"><![CDATA[تازىلاش]]></string>
     <string name="update_settings_github_pat_delete"><![CDATA[بەلگە ئۆچۈرۈش]]></string>
     <string name="update_settings_github_pat_delete_summary"><![CDATA[ساقلانغان GitHub توكنىنى چىقىرىۋېتىش]]></string>
-    <string name="shevery_update_check_title"><![CDATA[Shevery نىڭ ئەڭ يېڭى ئۇچۇرلىرىنى تەكشۈرۈڭ]]></string>
-    <string name="shevery_update_check_summary"><![CDATA[Shevery Manager نىڭ يېڭى نەشرىنى تەكشۈرۈڭ]]></string>
-    <string name="shevery_update_checking"><![CDATA[Shevery نىڭ يېڭىلىنىشىنى تەكشۈرۈۋاتىدۇ...]]></string>
-    <string name="shevery_update_up_to_date"><![CDATA[Shevery يېڭىلاندى (٪s)]]></string>
-    <string name="shevery_update_available_title"><![CDATA[يېڭى Shevery يېڭىلاش بار!]]></string>
+    <string name="shevery_update_check_title"><![CDATA[OmniShizuku نىڭ ئەڭ يېڭى ئۇچۇرلىرىنى تەكشۈرۈڭ]]></string>
+    <string name="shevery_update_check_summary"><![CDATA[OmniShizuku Manager نىڭ يېڭى نەشرىنى تەكشۈرۈڭ]]></string>
+    <string name="shevery_update_checking"><![CDATA[OmniShizuku نىڭ يېڭىلىنىشىنى تەكشۈرۈۋاتىدۇ...]]></string>
+    <string name="shevery_update_up_to_date"><![CDATA[OmniShizuku يېڭىلاندى (٪s)]]></string>
+    <string name="shevery_update_available_title"><![CDATA[يېڭى OmniShizuku يېڭىلاش بار!]]></string>
     <string name="shevery_update_available_msg"><![CDATA[نەشرى ٪1$s (نۆۋەتتە: ٪2$s)]]></string>
     <string name="shevery_update_download_apk"><![CDATA[APK نى چۈشۈرۈش]]></string>
     <string name="shevery_update_view_release"><![CDATA[GitHub دا كۆرۈش]]></string>
@@ -328,7 +328,7 @@ has been copied to clipboard.]]></string>
     <string name="shevery_update_channel_summary"><![CDATA[يېڭىلاش تارقىتىش قانىلىنى تاللاش]]></string>
     <string name="app_update_channel_stable"><![CDATA[مۇقىم]]></string>
     <string name="app_update_channel_beta"><![CDATA[Pre-release &amp; Beta]]></string>
-    <string name="shevery_update_group_title"><![CDATA[Shevery ئەپ دېتالى يېڭىلاندى]]></string>
+    <string name="shevery_update_group_title"><![CDATA[OmniShizuku ئەپ دېتالى يېڭىلاندى]]></string>
     <string name="shevery_update_modules_group_title"><![CDATA[Module Updates &amp; Catalog]]></string>
     <string name="shevery_update_check_failed"><![CDATA[يېڭىلاش تەكشۈرۈش مەغلۇپ بولدى: ٪s]]></string>
     <string name="modules_catalog"><![CDATA[كاتالوگى]]></string>
@@ -375,7 +375,7 @@ has been copied to clipboard.]]></string>
     <string name="comput_recommand_title"><![CDATA[Comput ئۈچۈن ReCommand]]></string>
     <string name="comput_recommand_summary"><![CDATA[Comput سۇپىسىدا بۇيرۇقلارنى ئىجرا قىلىشتىن بۇرۇن جەزملەشتۈرۈش دىئالوگىنى كۆرسىتىش]]></string>
     <string name="comput_recommand_confirmation"><![CDATA[كومپيۇتېردا ADB بۇيرۇقىنى ئىجرا قىلىشنى جەزىملەشتۈرەلەمسىز؟]]></string>
-    <string name="comput_ai_api_key_empty"><![CDATA[Google AI Studio API ئاچقۇچى قۇرۇق! ئۇنى Shevery Settings (Comput Console Settings) دا تەڭشەڭ.]]></string>
+    <string name="comput_ai_api_key_empty"><![CDATA[Google AI Studio API ئاچقۇچى قۇرۇق! ئۇنى OmniShizuku Settings (Comput Console Settings) دا تەڭشەڭ.]]></string>
     <string name="comput_ai_api_key_title"><![CDATA[Google AI Studio API ئاچقۇچى]]></string>
     <string name="comput_ai_api_key_not_configured"><![CDATA[سەپلىمىلەنمىگەن (Gemini AI ئىشلىمەيدۇ)]]></string>
     <string name="comput_gemini_model_title"><![CDATA[جەمئىي يۇلتۇز تۈركۈمى AI مودېلى]]></string>
@@ -408,9 +408,9 @@ Executing...]]></string>
     <string name="comput_exit_code"><![CDATA[[E] بۇيرۇق ٪1$d كودى بىلەن چېكىندى.]]></string>
     <string name="comput_running_macro"><![CDATA[ئىجرا قىلىنىۋاتقان ماكرو: ٪1$s]]></string>
     <string name="comput_executing_cmd"><![CDATA[> ئىجرا قىلىنىۋاتقان بۇيرۇق: ٪1$s]]></string>
-    <string name="comput_error_not_running"><![CDATA[خاتالىق: ئىمتىيازلىق Shevery مۇلازىمىتى ئىجرا قىلىنمىدى. ئالدى بىلەن مۇلازىمەتنى باشلاڭ.]]></string>
-    <string name="comput_error_no_binder"><![CDATA[خاتالىق: Shevery قىسقۇچنى قايتۇرۇپ كېلەلمىدى.]]></string>
-    <string name="comput_console_initialized"><![CDATA[Console initialized. Privileged Shevery service connected.
+    <string name="comput_error_not_running"><![CDATA[خاتالىق: ئىمتىيازلىق OmniShizuku مۇلازىمىتى ئىجرا قىلىنمىدى. ئالدى بىلەن مۇلازىمەتنى باشلاڭ.]]></string>
+    <string name="comput_error_no_binder"><![CDATA[خاتالىق: OmniShizuku قىسقۇچنى قايتۇرۇپ كېلەلمىدى.]]></string>
+    <string name="comput_console_initialized"><![CDATA[Console initialized. Privileged OmniShizuku service connected.
 Ready for commands.]]></string>
     <string name="comput_ai_explanation"><![CDATA[سۈنئىي ئەقلىي ئىقتىدار چۈشەندۈرۈشى]]></string>
     <string name="comput_commandium"><![CDATA[Commandium]]></string>
@@ -482,13 +482,13 @@ Ready for commands.]]></string>
     <string name="diagnostics_limited"><![CDATA[چەكلىك]]></string>
     <string name="diagnostics_unknown"><![CDATA[نامەلۇم]]></string>
     <string name="error_protect_title"><![CDATA[ErrorProtect]]></string>
-    <string name="error_protect_summary"><![CDATA[مۇلازىمەت ھالىتىنى كۆزىتىدۇ. كاشىلا ياكى چۈشۈپ كېتىش بايقالسا Shevery نى ئاپتوماتىك قايتا قوزغىتىدۇ.]]></string>
+    <string name="error_protect_summary"><![CDATA[مۇلازىمەت ھالىتىنى كۆزىتىدۇ. كاشىلا ياكى چۈشۈپ كېتىش بايقالسا OmniShizuku نى ئاپتوماتىك قايتا قوزغىتىدۇ.]]></string>
     <string name="settings_tcp_5555_title"><![CDATA[TCP باغلاش 5555]]></string>
     <string name="settings_tcp_5555_summary"><![CDATA[يەرلىك ADB مۇلازىمېتىرىنى 5555 ئېغىزقا باغلاپ سىمسىز خاتالىق تۈزىتىش ئېغىزى يېڭىلانمىغان ئەھۋالدا خىزمەت قىلغىلى بولىدۇ.]]></string>
     <string name="settings_tcp_5555_button"><![CDATA[5555-يىلىغا باغلاش]]></string>
     <string name="settings_tcp_5555_bind_success"><![CDATA[ADB نى TCP ئېغىزى 5555 بىلەن مۇۋەپپەقىيەتلىك باغلىدى]]></string>
     <string name="settings_tcp_5555_bind_failed"><![CDATA[ADB نى 5555 ئېغىزغا باغلاش مەغلۇپ بولدى: ٪1$s]]></string>
-    <string name="settings_tcp_5555_bind_failed_generic"><![CDATA[يىلتىز، دىزۇكۇ ياكى ئاكتىپ Shevery بولۇشى كېرەك.]]></string>
+    <string name="settings_tcp_5555_bind_failed_generic"><![CDATA[يىلتىز، دىزۇكۇ ياكى ئاكتىپ OmniShizuku بولۇشى كېرەك.]]></string>
     <string name="accessibility_manager_title"><![CDATA[زىيارەتچانلىق باشقۇرغۇ]]></string>
     <string name="accessibility_manager_lab_group"><![CDATA[زىيارەت ئىقتىدارى]]></string>
     <string name="accessibility_manager_lab_title"><![CDATA[زىيارەتچانلىق باشقۇرغۇ]]></string>
@@ -498,31 +498,31 @@ Ready for commands.]]></string>
     <string name="accessibility_manager_keep_alive_summary"><![CDATA[سىستېما ياكى ئىشلەتكۈچى قىستۇرۇلغان زىيارەت مۇلازىمىتىنى قايتا قوزغىتىش پروگراممىسى]]></string>
     <string name="accessibility_manager_auto_boot_title"><![CDATA[قوزغاتقۇچتىن باشلاش]]></string>
     <string name="accessibility_manager_auto_boot_summary"><![CDATA[ئۈسكۈنە قايتا قوزغىتىلغاندىن كېيىن ئاپتوماتىك ساقلاش مۇئەييەن مۇئەييەنلەشتۈرۈش پروگراممىسىنى قوزغىتىش پروگراممىسى]]></string>
-    <string name="accessibility_manager_shizuku_required"><![CDATA[Shevery ئىجرا قىلىنمىدى. زىيارەت مۇلازىمىتىنى قوزغىتىش ياكى ئىناۋەتسىز قىلىش ئۈچۈن قوزغىتىش.]]></string>
+    <string name="accessibility_manager_shizuku_required"><![CDATA[OmniShizuku ئىجرا قىلىنمىدى. زىيارەت مۇلازىمىتىنى قوزغىتىش ياكى ئىناۋەتسىز قىلىش ئۈچۈن قوزغىتىش.]]></string>
     <string name="accessibility_manager_services_group"><![CDATA[زىيارەت مۇلازىمىتى (٪1$d)]]></string>
     <string name="accessibility_manager_services_empty"><![CDATA[قاچىلانغان زىيارەت مۇلازىمىتى تېپىلمىدى.]]></string>
     <string name="accessibility_manager_service_no_description"><![CDATA[مۇلازىمەت تەمىنلىگەن چۈشەندۈرۈش يوق.]]></string>
-    <string name="accessibility_manager_write_failed"><![CDATA[زىيارەت مۇلازىمىتىنى يېڭىلاش مەغلۇب بولدى. Shevery ئىجرا قىلىنىۋاتقانلىقىنى ۋە ئىجازەت بېرىلگەنلىكىنى تەكشۈرۈڭ.]]></string>
+    <string name="accessibility_manager_write_failed"><![CDATA[زىيارەت مۇلازىمىتىنى يېڭىلاش مەغلۇب بولدى. OmniShizuku ئىجرا قىلىنىۋاتقانلىقىنى ۋە ئىجازەت بېرىلگەنلىكىنى تەكشۈرۈڭ.]]></string>
     <string name="accessibility_manager_pin"><![CDATA[يىڭنە مۇلازىمىتى ھايات قېلىش]]></string>
     <string name="accessibility_manager_unpin"><![CDATA[Unpin مۇلازىمىتى]]></string>
     <string name="accessibility_daemon_channel_name"><![CDATA[زىيارەت ئىقتىدارىنى ساقلاپ قېلىش]]></string>
     <string name="accessibility_daemon_notification_title"><![CDATA[زىيارەت ئىقتىدارى ساقلاش ئاكتىپ]]></string>
     <string name="accessibility_daemon_notification_text"><![CDATA[قىستۇرۇلغان زىيارەت مۇلازىمىتى ئىناۋەتسىز ھالەتتە ئەسلىگە كەلتۈرۈلىدۇ]]></string>
     <string name="settings_compat_stub"><![CDATA[مىراس شىزۇكۇ كۆتەك]]></string>
-    <string name="settings_compat_stub_summary"><![CDATA[بىر كۆتەك بوغچا (moe.shizuku.privileged.api) قاچىلىنىدۇ، بۇنداق بولغاندا كونا Shizuku باشقۇرغۇچنى قاتتىق تەكشۈرىدىغان ئەپلەر داۋاملىق خىزمەت قىلىدۇ. ئىجازەت ۋە ھۆججەت قىسقۇچ ئىلتىماسى Shevery غا يوللىنىدۇ.]]></string>
+    <string name="settings_compat_stub_summary"><![CDATA[بىر كۆتەك بوغچا (moe.shizuku.privileged.api) قاچىلىنىدۇ، بۇنداق بولغاندا كونا Shizuku باشقۇرغۇچنى قاتتىق تەكشۈرىدىغان ئەپلەر داۋاملىق خىزمەت قىلىدۇ. ئىجازەت ۋە ھۆججەت قىسقۇچ ئىلتىماسى OmniShizuku غا يوللىنىدۇ.]]></string>
     <string name="settings_compat_stub_installed"><![CDATA[٪1$s ئارقىلىق قاچىلانغان مىراس كۆتەك]]></string>
     <string name="settings_compat_stub_uninstalled"><![CDATA[مىراس كۆتەك ئۆچۈرۈلدى]]></string>
     <string name="settings_compat_stub_failed"><![CDATA[٪1$s ئارقىلىق ٪2$s: ٪3$s ئارقىلىق مىراس كۆتەك كۆچۈرۈلدى: ٪3$s]]></string>
-    <string name="settings_compat_stub_none"><![CDATA[قانال يوق (Shevery ئاۋال باشلىنىدۇ)]]></string>
+    <string name="settings_compat_stub_none"><![CDATA[قانال يوق (OmniShizuku ئاۋال باشلىنىدۇ)]]></string>
     <string name="home_status_service_version_update"><![CDATA[Version %2$s, %1$s<br/>Start again to update to version %3$s]]></string>
     <string name="home_adb_title">كومپيۇتېرغا ئۇلىنىشتىن باشلاڭ</string>
-    <string name="home_adb_description"><![CDATA[يىلتىزى يوق ئۈسكۈنىلەرگە Shevery نى قوزغىتىش ئۈچۈن adb نى ئىشلىتىشىڭىز كېرەك (كومپيۇتېر ئۇلىنىشى تەلەپ قىلىنىدۇ). ئۈسكۈنىنى قايتا قوزغاتقاندا بۇ جەرياننى تەكرارلاش كېرەك. <b> <a href = "% 1 $ s"> ياردەمنى ئوقۇڭ </a> </b>.]]></string>
+    <string name="home_adb_description"><![CDATA[يىلتىزى يوق ئۈسكۈنىلەرگە OmniShizuku نى قوزغىتىش ئۈچۈن adb نى ئىشلىتىشىڭىز كېرەك (كومپيۇتېر ئۇلىنىشى تەلەپ قىلىنىدۇ). ئۈسكۈنىنى قايتا قوزغاتقاندا بۇ جەرياننى تەكرارلاش كېرەك. <b> <a href = "% 1 $ s"> ياردەمنى ئوقۇڭ </a> </b>.]]></string>
     <string name="home_wireless_adb_title">سىمسىز ھەل قىلىش ئارقىلىق باشلاڭ</string>
-    <string name="home_wireless_adb_description"><![CDATA[ئاندىرويىد 11 ياكى ئۇنىڭدىن يۇقىرى نەشرىدە ، سىمسىز چاتاقنى قوزغىتىپ ، كومپيۇتېرغا ئۇلانمايلا ئۈسكۈنىڭىزدىن بىۋاسىتە Shevery نى قوزغىتالايسىز. <p> ئالدى بىلەن باسقۇچلۇق يېتەكچىنى كۆرۈڭ.]]></string>
+    <string name="home_wireless_adb_description"><![CDATA[ئاندىرويىد 11 ياكى ئۇنىڭدىن يۇقىرى نەشرىدە ، سىمسىز چاتاقنى قوزغىتىپ ، كومپيۇتېرغا ئۇلانمايلا ئۈسكۈنىڭىزدىن بىۋاسىتە OmniShizuku نى قوزغىتالايسىز. <p> ئالدى بىلەن باسقۇچلۇق يېتەكچىنى كۆرۈڭ.]]></string>
     <string name="home_wireless_adb_description_pre_11">ئاندىرويىد 11 دىن بۇرۇن ، سىمسىز چاتاقنى قوزغىتىش ئۈچۈن كومپيۇتېرغا ئۇلىنىش تەلەپ قىلىنىدۇ.</string>
     <string name="dialog_adb_discovery_message"><![CDATA[Please enable "Wireless debugging" in "Developer options". "Wireless debugging" is automatically disabled when network changes.
 
-Note, do not disable "Developer options" or "USB debugging", or Shevery will be stopped.]]></string>
+Note, do not disable "Developer options" or "USB debugging", or OmniShizuku will be stopped.]]></string>
     <string name="dialog_adb_discovery_message_toggle_wireless_debugging">ئەگەر ئىزدەشنى داۋاملاشتۇرسا «سىمسىز چاتاق» نى ئىناۋەتسىز قىلىپ قوزغىتىڭ.</string>
     <string name="dialog_adb_pairing_message"><![CDATA[Please start paring by the following steps: "Developer Options" - "Wireless debugging" - "Pairing device using pairing code".
 
@@ -530,32 +530,32 @@ After the pairing process starts, you will able to input the pairing code.]]></s
     <string name="adb_pairing_tutorial_content_steps">«ئاچقۇچىلار تاللانمىلىرى» - «سىمسىز چاتاق» نى كىرگۈزۈڭ. «جۈپ كود بىلەن جۈپ ئۈسكۈنى» نى چېكىڭ ، ئالتە خانىلىق كودنى كۆرىسىز.</string>
         <string name="adb_pairing_tutorial_content_left_is_clickable">دىققەت قىلىڭ ، «سىمسىز چاتاق» تاللانمىسىنىڭ سول قىسمىنى چېكىشكە بولىدۇ ، چەكسىڭىز يېڭى بەت ئاچىدۇ. پەقەت ئوڭ تەرەپتىكى ۋىكليۇچاتېلنى توغرىلاش توغرا ئەمەس.</string>
     <string name="home_root_title">باشلاش (يىلتىز تارتقان ئۈسكۈنىلەر ئۈچۈن)</string>
-    <string name="home_root_description"><![CDATA[In addition, Shevery can be started automatically on boot. If not, please check if your system or third-party tools have restricted Shevery.<br/>You can refer to %s.]]></string>
+    <string name="home_root_description"><![CDATA[In addition, OmniShizuku can be started automatically on boot. If not, please check if your system or third-party tools have restricted OmniShizuku.<br/>You can refer to %s.]]></string>
     <string name="home_root_description_sui">ئەگەر Magisk نى ئىشلىتىۋاتقان بولسىڭىز ،% 1 $ s نى سىناپ باقسىڭىز بولىدۇ. يىلتىز ئىشلەتكۈچىلەر ئۈچۈن ئۇ ئاخىرىدا OmniShizuku نىڭ ئورنىنى ئالىدۇ. دىققەت ، مەۋجۇت پروگراممىلار% 2 $ s نى ئىشلىتىش ئۈچۈن ئازراق ئۆزگەرتىش كېرەك.</string>
     <string name="home_app_management_view_authorized_apps">ھوقۇق بېرىلگەن ئەپلەرنى باشقۇرۇش ئۈچۈن چېكىڭ</string>
-    <string name="home_adb_is_limited_description"><![CDATA[Your device manufacturer has restricted adb permissions and apps using Shevery will not work properly.
+    <string name="home_adb_is_limited_description"><![CDATA[Your device manufacturer has restricted adb permissions and apps using OmniShizuku will not work properly.
 
 Usually, this limitation can be lifted by adjusting some options in "Developer options". Please read the help for details on how to do this.
 
-You may need to restart Shevery for the operation to take effect.]]></string>
+You may need to restart OmniShizuku for the operation to take effect.]]></string>
     <string name="app_management_dialog_adb_is_limited_message"><![CDATA[ئۈسكۈنىڭىز ئىشلەپچىقارغۇچىنىڭ ئېلاننىڭ رۇخسىتىنى چەكلىشى مۇمكىن. <p> <b> <a href = "% 1 $ s"> بۇ ھۆججەت </a> </b> دا سىستېمىڭىزغا ھەل قىلىش چارىسى بولۇشى مۇمكىن.]]></string>
-    <string name="rish_description"><![CDATA[With %1$s, in any terminal app, you can connect to and interact with the shell runs by Shevery.
+    <string name="rish_description"><![CDATA[With %1$s, in any terminal app, you can connect to and interact with the shell runs by OmniShizuku.
 <p>About the detailed usage %1$s, tap to view the document.]]></string>
     <string name="about_view_source_code"><![CDATA[٪s دىكى مەنبە كودىنى كۆرۈش]]></string>
-    <string name="permission_group_label"><![CDATA[شېۋېرى]]></string>
+    <string name="permission_group_label" translatable="false">OmniShizuku</string>
     <string name="permission_group_description"><![CDATA[@string/permission_label]]></string>
     <string name="permission_warning_template"><![CDATA[<b>٪1$s</b> نى ٪2$s غا قويامسىز؟]]></string>
     <string name="starting_root_shell"><![CDATA[يىلتىز قېپى باشلىنىدۇ...]]></string>
     <string name="toast_copied_to_clipboard_with_text"><![CDATA[<b>٪s</b> چاپلاش تاختىسىغا كۆچۈرۈلدى.]]></string>
-    <string name="dialog_legacy_not_support_message"><![CDATA[Legacy Shevery 2019-يىلى مارتتىن باشلاپ ئەمەلدىن قالدۇرۇلدى. ئۇنىڭدىن باشقا، Legacy Shevery يېڭى ئاندىرويىد سىستېمىسىدا ئىشلىمەيدۇ. <p><b>٪1$s</b> ئاچقۇچىدىن يېڭىلىشىنى تەلەپ قىلىڭ.]]></string>
+    <string name="dialog_legacy_not_support_message"><![CDATA[Legacy OmniShizuku 2019-يىلى مارتتىن باشلاپ ئەمەلدىن قالدۇرۇلدى. ئۇنىڭدىن باشقا، Legacy OmniShizuku يېڭى ئاندىرويىد سىستېمىسىدا ئىشلىمەيدۇ. <p><b>٪1$s</b> ئاچقۇچىدىن يېڭىلىشىنى تەلەپ قىلىڭ.]]></string>
     <string name="dialog_requesting_legacy_message"><![CDATA[<b>٪1$s</b> ھازىرقى زامان OmniShizuku نى قوللايدۇ، لېكىن ئۇ OmniShizuku نى تەلەپ قىلىدۇ. بۇ OmniShizuku ئىجرا قىلىنمىغاچقا، OmniShizuku ئەپ دېتالىدىن تەكشۈرۈپ بېقىڭ. <p>Legacy OmniShizuku 2019-يىلى مارتتىن باشلاپ ئەمەلدىن قالدۇرۇلدى.]]></string>
     <string name="home_dhizuku_title"><![CDATA[باشلاش (Dhizuku)]]></string>
-    <string name="home_dhizuku_description"><![CDATA[Dhizuku باشقۇرىدىغان ئۈسكۈنىلەرگە قارىتا، ئۈسكۈنە ئىگىسى ھوقۇقىدىن پايدىلىنىپ Shevery نى بىۋاستە قوزغىتالايسىز.]]></string>
+    <string name="home_dhizuku_description"><![CDATA[Dhizuku باشقۇرىدىغان ئۈسكۈنىلەرگە قارىتا، ئۈسكۈنە ئىگىسى ھوقۇقىدىن پايدىلىنىپ OmniShizuku نى بىۋاستە قوزغىتالايسىز.]]></string>
     <string name="comput_no_macros"><![CDATA[تېخىچە ساقلىۋېلىنغان ماكرو يوق. \'Record Macro\' نى چېكىپ، كونۇپكا بۇيرۇقىنى ئۈنگە ئېلىشنى باشلاڭ.]]></string>
     <string name="adb_pairing_tutorial_content_miui">MIUI ئىشلەتكۈچىلەر سىستېما تەڭشىكىدە ئۇقتۇرۇش ئۇسلۇبىنى «ئۇقتۇرۇش» - «ئۇقتۇرۇش سايىسى» دىن «ئاندىرويىد» قا ئۆزگەرتىشى مۇمكىن.</string>
 
     <string name="tcp_prompt_dialog_title"><![CDATA[تۇراقلىق TCP ھالىتىنى قوزغىتامسىز؟]]></string>
-    <string name="tcp_prompt_dialog_message"><![CDATA[Shevery ئىجرا بولۇۋاتىدۇ ، ئەمما ئىزچىل TCP ھالىتى چەكلەنگەن.\n\nTCP ھالىتىنى قوزغىتىش Shevery نى ئۈسكۈنىڭىز قايتا قوزغىتىلغۇچە ، ھەتتا Wi-Fi بولمىسىمۇ ئارقا سۇپىدا ئاپتوماتىك ئۇلىنالايدۇ.]]></string>
+    <string name="tcp_prompt_dialog_message"><![CDATA[OmniShizuku ئىجرا بولۇۋاتىدۇ ، ئەمما ئىزچىل TCP ھالىتى چەكلەنگەن.\n\nTCP ھالىتىنى قوزغىتىش OmniShizuku نى ئۈسكۈنىڭىز قايتا قوزغىتىلغۇچە ، ھەتتا Wi-Fi بولمىسىمۇ ئارقا سۇپىدا ئاپتوماتىك ئۇلىنالايدۇ.]]></string>
     <string name="tcp_prompt_dialog_enable"><![CDATA[قوزغىتىش]]></string>
     <string name="tcp_prompt_dialog_later"><![CDATA[ھازىر ئەمەس]]></string>
     <string name="tcp_prompt_dialog_do_not_remind"><![CDATA[ماڭا قايتا ئەسكەرتمەڭ]]></string>
@@ -564,7 +564,7 @@ You may need to restart Shevery for the operation to take effect.]]></string>
     <string name="automation_settings_title"><![CDATA[Automation]]></string>
     <string name="automation_section_summary"><![CDATA[Tasker, MacroDroid, and broadcast intents]]></string>
     <string name="automation_tasker_macrodroid_title"><![CDATA[Tasker & MacroDroid]]></string>
-    <string name="automation_dialog_description"><![CDATA[Control Shevery with Tasker or MacroDroid via the built-in plugin or by sending explicit broadcast intents. Tap an item to copy.]]></string>
+    <string name="automation_dialog_description"><![CDATA[Control OmniShizuku with Tasker or MacroDroid via the built-in plugin or by sending explicit broadcast intents. Tap an item to copy.]]></string>
     <string name="automation_dialog_actions_header"><![CDATA[Broadcast Actions]]></string>
     <string name="automation_dialog_target_header"><![CDATA[Target Package]]></string>
     <string name="automation_copied_to_clipboard"><![CDATA[Copied to clipboard]]></string>

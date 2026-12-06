@@ -6,7 +6,7 @@
 
     <queries>
         <package android:name="moe.shizuku.privileged.api" />
-        <package android:name="com.kitsumed.shizucallrecorder" />
+        <package android:name="com.google.android.gm" />
         <package android:name="com.rbn.qtsettings" />
         <package android:name="com.arslan.shizuwall" />
         <intent>
@@ -26,10 +26,14 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <uses-permission
         android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE"
         tools:targetApi="34" />
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
     <uses-permission
         android:name="android.permission.DUMP"
@@ -43,8 +47,13 @@
     <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
     <uses-permission android:name="android.permission.USE_LOOPBACK_INTERFACE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.HIDE_OVERLAY_WINDOWS" />
     <uses-permission android:name="android.permission.SET_WALLPAPER" />
     <uses-permission android:name="android.permission.SET_WALLPAPER_HINTS" />
+    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
+    <uses-permission
+        android:name="android.permission.READ_EXTERNAL_STORAGE"
+        android:maxSdkVersion="32" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission
         android:name="android.permission.WRITE_SECURE_SETTINGS"
@@ -52,19 +61,19 @@
     <uses-permission
         android:name="android.permission.PACKAGE_USAGE_STATS"
         tools:ignore="ProtectedPermissions" />
-    <!-- mDNS discovery for wireless ADB (matches DJG reference) -->
+    <!-- mDNS discovery for wireless ADB -->
     <uses-permission
         android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE"
         tools:ignore="ProtectedPermissions" />
-    <!-- Network state checks (matches DJG reference) -->
+    <!-- Network state checks -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
-    <!-- Prevent the OS from killing Shevery's foreground services on boot (matches DJG reference) -->
+    <!-- Prevent the OS from killing foreground services on boot -->
     <uses-permission
         android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"
         tools:ignore="ProtectedPermissions" />
 
-    <!-- Call recording permissions (ShizuCallRecorder integration) -->
+    <!-- Call recording permissions -->
     <uses-permission android:name="android.permission.READ_PHONE_STATE" />
     <uses-permission android:name="android.permission.READ_CALL_LOG" tools:ignore="SmsAndCallLogPolicy" />
     <uses-permission android:name="android.permission.MANAGE_ONGOING_CALLS" />
@@ -72,6 +81,7 @@
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <uses-permission android:name="android.permission.READ_CONTACTS" />
     <uses-permission android:name="android.permission.VIBRATE" />
+    <uses-permission android:name="android.permission.CAMERA" />
     <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" tools:ignore="PackageVisibilityPolicy,QueryAllPackagesPermission" />
 
     <uses-feature
@@ -91,6 +101,16 @@
         android:name="com.krishna.omnishizuku.permission.MANAGER"
         android:protectionLevel="signature" />
     <uses-permission android:name="com.krishna.omnishizuku.permission.MANAGER" />
+
+    <permission
+        android:name="moe.shizuku.manager.permission.MANAGER"
+        android:protectionLevel="signature" />
+    <uses-permission android:name="moe.shizuku.manager.permission.MANAGER" />
+
+    <permission
+        android:name="moe.shizuku.manager.permission.API"
+        android:protectionLevel="signature" />
+    <uses-permission android:name="moe.shizuku.manager.permission.API" />
 
     <permission
         android:name="com.krishna.omnishizuku.permission.API_V23"
@@ -130,6 +150,9 @@
         <meta-data
             android:name="moe.shizuku.manager.STEALTH_LABEL"
             android:value="SheveryStealthLabelPlaceholder32" />
+        <meta-data
+            android:name="firebase_crashlytics_collection_enabled"
+            android:value="false" />
 
         <activity
             android:name=".MainActivity"
@@ -143,11 +166,7 @@
                 <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
             </intent-filter>
         </activity>
-        <activity
-            android:name=".FirstLaunchActivity"
-            android:exported="false"
-            android:enabled="false"
-            tools:node="remove" />
+
         <activity
             android:name=".management.ApplicationManagementActivity"
             android:label="@string/home_app_management_title" />
@@ -174,6 +193,7 @@
         <activity
             android:name=".accessibility.AccessibilityManagerActivity"
             android:exported="true"
+            android:taskAffinity=""
             android:label="@string/accessibility_manager_title">
             <intent-filter>
                 <action android:name="com.krishna.omnishizuku.action.ACCESSIBILITY_MANAGER" />
@@ -197,6 +217,7 @@
             android:name=".module.InstallZipModuleActivity"
             android:excludeFromRecents="true"
             android:exported="true"
+            android:taskAffinity=""
             android:label="@string/modules_install_zip_module"
             android:noHistory="true"
             android:theme="@style/GrantPermissions">
@@ -233,6 +254,7 @@
             android:directBootAware="true"
             android:excludeFromRecents="true"
             android:exported="true"
+            android:taskAffinity=""
             android:theme="@style/GrantPermissions">
             <intent-filter>
                 <action android:name="${applicationId}.intent.action.REQUEST_PERMISSION" />
@@ -253,6 +275,7 @@
             android:directBootAware="true"
             android:excludeFromRecents="true"
             android:exported="true"
+            android:taskAffinity=""
             android:theme="@style/GrantPermissions">
             <intent-filter>
                 <action android:name="rikka.shizuku.intent.action.REQUEST_BINDER" />
@@ -264,6 +287,7 @@
             android:name=".legacy.LegacyIsNotSupportedActivity"
             android:excludeFromRecents="true"
             android:exported="true"
+            android:taskAffinity=""
             android:permission="moe.shizuku.manager.permission.API"
             android:theme="@style/GrantPermissions">
             <intent-filter>
@@ -275,6 +299,16 @@
             </intent-filter>
         </activity>
 
+        <service
+            android:name=".legacy.LegacyRishCompatibilityService"
+            android:enabled="true"
+            android:exported="false"
+            android:foregroundServiceType="specialUse"
+            tools:targetApi="34">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Keeps legacy Rish shell binder availability active while the Shizuku server is running." />
+        </service>
         <service
             android:name=".adb.AdbPairingService"
             android:enabled="true"
@@ -328,6 +362,15 @@
         </receiver>
 
         <receiver
+            android:name=".receiver.AppUpdateRestartReceiver"
+            android:enabled="true"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+
+        <receiver
             android:name=".receiver.SheveryDeviceAdminReceiver"
             android:description="@string/device_admin_description"
             android:label="@string/app_name"
@@ -347,9 +390,24 @@
             </intent-filter>
         </receiver>
 
+        <receiver android:name=".dnd.AutoDndAlarmReceiver" android:exported="false" />
+
         <receiver android:name=".receiver.NotifAttemptReceiver" android:exported="false" />
         <receiver android:name=".receiver.NotifCancelReceiver" android:exported="false" />
         <receiver android:name=".receiver.NotifRestoreReceiver" android:exported="false" />
+        <receiver android:name=".notifications.HelperDismissReceiver" android:exported="false" />
+
+        <receiver
+            android:name=".receiver.IntentReceiver"
+            android:exported="false"
+            android:enabled="true"
+            android:label="@string/intent_shell">
+            <intent-filter>
+                <action android:name="com.krishna.omnishizuku.execute" />
+                <action android:name="com.legendsayantan.adbtools.execute" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </receiver>
 
         <receiver
             android:name=".accessibility.AccessibilityBootReceiver"
@@ -441,6 +499,67 @@
         </service>
 
         <service
+            android:name=".quicktiles.UsbDebuggingTileService"
+            android:icon="@drawable/ic_usb_off"
+            android:label="USB Debugging"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+
+        <service
+            android:name=".quicktiles.AdvancedPrivateDnsTileService"
+            android:icon="@drawable/ic_dns_auto"
+            android:label="Private DNS (QS)"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+
+        <activity
+            android:name=".quicktiles.QuickActionDialogActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@style/Theme.QuickTileSettings.QuickActionsPopup">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE_PREFERENCES" />
+            </intent-filter>
+        </activity>
+
+        <activity
+            android:name=".quicktiles.ShortcutActionActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@style/Theme.QuickTileSettings.Transparent">
+            <intent-filter>
+                <action android:name="com.rbn.qtsettings.action.DNS_OFF" />
+                <action android:name="com.rbn.qtsettings.action.DNS_AUTO" />
+                <action android:name="com.rbn.qtsettings.action.DNS_CUSTOM" />
+                <action android:name="com.rbn.qtsettings.action.DNS_ADGUARD" />
+                <action android:name="com.rbn.qtsettings.action.DNS_CLOUDFLARE" />
+                <action android:name="com.rbn.qtsettings.action.DNS_QUAD9" />
+                <action android:name="com.rbn.qtsettings.action.USB_ON" />
+                <action android:name="com.rbn.qtsettings.action.USB_OFF" />
+                <action android:name="moe.shizuku.manager.action.DNS_OFF" />
+                <action android:name="moe.shizuku.manager.action.DNS_AUTO" />
+                <action android:name="moe.shizuku.manager.action.DNS_CLOUDFLARE" />
+                <action android:name="moe.shizuku.manager.action.DNS_ADGUARD" />
+                <action android:name="moe.shizuku.manager.action.DNS_QUAD9" />
+                <action android:name="moe.shizuku.manager.action.USB_ON" />
+                <action android:name="moe.shizuku.manager.action.USB_OFF" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+
+        <service
             android:name=".essentials.CaffeinateWakeLockService"
             android:enabled="true"
             android:exported="false"
@@ -455,7 +574,12 @@
             android:name=".essentials.IslandService"
             android:enabled="true"
             android:exported="false"
-            android:foregroundServiceType="specialUse" />
+            android:foregroundServiceType="specialUse"
+            tools:targetApi="34">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Renders the floating punch-hole Dynamic Island overlay for active media, battery, timer, and notification capsules." />
+        </service>
 
         <service
             android:name=".essentials.PocketModeService"
@@ -472,6 +596,63 @@
                 <action android:name="android.service.quicksettings.action.QS_TILE" />
             </intent-filter>
         </service>
+
+        <service
+            android:name=".tile.EnforceDozeTileService"
+            android:icon="@drawable/ic_system_icon"
+            android:label="EnforceDoze"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+
+        <!-- EnforceDoze Service & Receivers -->
+        <service
+            android:name=".doze.EnforceDozeService"
+            android:enabled="true"
+            android:exported="false"
+            android:foregroundServiceType="specialUse"
+            tools:targetApi="34">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="EnforceDoze background optimization and deep sleep monitoring service." />
+        </service>
+
+        <receiver
+            android:name=".doze.EnableEnforceDozeReceiver"
+            android:enabled="true"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="com.krishna.omnishizuku.ENABLE_ENFORCE_DOZE" />
+                <action android:name="com.akylas.enforcedoze.ENABLE_FORCEDOZE" />
+            </intent-filter>
+        </receiver>
+
+        <receiver
+            android:name=".doze.DisableEnforceDozeReceiver"
+            android:enabled="true"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="com.krishna.omnishizuku.DISABLE_ENFORCE_DOZE" />
+                <action android:name="com.akylas.enforcedoze.DISABLE_FORCEDOZE" />
+            </intent-filter>
+        </receiver>
+
+        <receiver
+            android:name=".doze.EnforceDozeBootReceiver"
+            android:enabled="true"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
+
+        <receiver
+            android:name=".doze.CustomDozePeriodReceiver"
+            android:enabled="true"
+            android:exported="false" />
 
         <receiver
             android:name=".doze.DozeReceiver"
@@ -557,6 +738,42 @@
             android:excludeFromRecents="true"
             android:launchMode="singleTop"
             android:exported="false" />
+        <activity
+            android:name=".settings.CrashReportActivity"
+            android:theme="@style/Theme.App.DialogHost"
+            android:taskAffinity=""
+            android:excludeFromRecents="true"
+            android:launchMode="singleTop"
+            android:exported="false" />
+
+        <activity
+            android:name=".lookback.LookbackActivity"
+            android:exported="false" />
+
+        <activity
+            android:name=".audio.SoundMasterActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:label=""
+            android:theme="@style/DialogActivityTheme" />
+
+        <activity
+            android:name=".audio.PipStarterActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:label=""
+            android:theme="@style/DialogActivityTheme" />
+
+        <receiver
+            android:name=".audio.PipReceiver"
+            android:enabled="true"
+            android:exported="false" />
+
+        <service
+            android:name=".audio.SoundMasterService"
+            android:enabled="true"
+            android:exported="false"
+            android:foregroundServiceType="mediaProjection" />
 
         <!-- Lab Features -->
         <activity
@@ -564,9 +781,8 @@
             android:exported="false"
             android:label="Lab Features" />
 
-        <!-- Privileged File Provider (Shizuku-Next) -->
         <provider
-            android:name=".files.PrivilegedFileProvider"
+            android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"
             android:exported="false"
             android:grantUriPermissions="true">
@@ -574,6 +790,13 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/file_paths" />
         </provider>
+
+        <!-- Privileged File Provider (Shizuku-Next) -->
+        <provider
+            android:name=".files.PrivilegedFileProvider"
+            android:authorities="${applicationId}.files"
+            android:exported="false"
+            android:grantUriPermissions="true" />
 
         <provider
             android:name=".ShizukuManagerProvider"
@@ -587,7 +810,7 @@
         <provider
             android:name=".connector.ShizukuConnectorProvider"
             android:authorities="${applicationId}.connector;moe.shizuku.privileged.api.connector"
-            android:permission="moe.shizuku.manager.permission.MANAGER"
+            android:permission="${applicationId}.permission.MANAGER"
             android:exported="true" />
 
         <provider
@@ -606,22 +829,10 @@
             android:exported="false"
             android:foregroundServiceType="specialUse" />
 
-        <!-- ShizuCallRecorder: InCallService for call detection -->
-        <service
-            android:name=".callrecorder.CallRecorderInCallService"
-            android:permission="android.permission.BIND_INCALL_SERVICE"
-            android:exported="true"
-            tools:targetApi="31">
-            <meta-data android:name="android.telecom.IN_CALL_SERVICE_UI" android:value="false" />
-            <meta-data android:name="android.telecom.INCLUDE_SELF_MANAGED_CALLS" android:value="true" />
-            <intent-filter>
-                <action android:name="android.telecom.InCallService" />
-            </intent-filter>
-        </service>
-
-        <!-- ShizuCallRecorder: Phone state receiver for call detection -->
+        <!-- Phone state receiver for call detection -->
         <receiver
             android:name=".callrecorder.PhoneStateReceiver"
+            android:permission="android.permission.READ_PHONE_STATE"
             android:enabled="true"
             android:exported="true">
             <intent-filter>
@@ -629,22 +840,65 @@
             </intent-filter>
         </receiver>
 
-        <!-- ShizuCallRecorder: Recording foreground service -->
+        <!-- Recording foreground service -->
         <service
             android:name=".callrecorder.RecordingForegroundService"
             android:exported="false"
-            android:foregroundServiceType="dataSync|specialUse">
-            <property
-                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
-                android:value="Call recording: captures and writes audio stream during phone calls via Shizuku." />
+            android:foregroundServiceType="microphone" />
+
+
+        <!-- Settings Quick Settings Tiles -->
+        <service android:name=".tile.SettingsSearchTileService" android:icon="@drawable/ic_tile_settings_search" android:label="@string/tile_settings_search" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE" android:exported="true"><intent-filter><action android:name="android.service.quicksettings.action.QS_TILE"/></intent-filter></service>
+        <service android:name=".tile.SettingsLanguagesTileService" android:icon="@drawable/ic_tile_language" android:label="@string/tile_settings_languages" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE" android:exported="true"><intent-filter><action android:name="android.service.quicksettings.action.QS_TILE"/></intent-filter></service>
+        <service android:name=".tile.SettingsPersonalDictionaryTileService" android:icon="@drawable/ic_tile_dictionary" android:label="@string/tile_settings_personal_dictionary" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE" android:exported="true"><intent-filter><action android:name="android.service.quicksettings.action.QS_TILE"/></intent-filter></service>
+        <service android:name=".tile.SettingsPrivacyTileService" android:icon="@drawable/ic_tile_privacy" android:label="@string/tile_settings_privacy" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE" android:exported="true"><intent-filter><action android:name="android.service.quicksettings.action.QS_TILE"/></intent-filter></service>
+        <service android:name=".tile.SettingsDisplayTileService" android:icon="@drawable/ic_tile_display" android:label="@string/tile_settings_display" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE" android:exported="true"><intent-filter><action android:name="android.service.quicksettings.action.QS_TILE"/></intent-filter></service>
+        <service android:name=".tile.SettingsHomeAppTileService" android:icon="@drawable/ic_tile_home_app" android:label="@string/tile_settings_home_app" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE" android:exported="true"><intent-filter><action android:name="android.service.quicksettings.action.QS_TILE"/></intent-filter></service>
+        <service android:name=".tile.SettingsNotificationHistoryTileService" android:icon="@drawable/ic_tile_notification_history" android:label="@string/tile_settings_notification_history" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE" android:exported="true"><intent-filter><action android:name="android.service.quicksettings.action.QS_TILE"/></intent-filter></service>
+        <service android:name=".tile.SettingsVpnTileService" android:icon="@drawable/ic_tile_vpn" android:label="@string/tile_settings_vpn" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE" android:exported="true"><intent-filter><action android:name="android.service.quicksettings.action.QS_TILE"/></intent-filter></service>
+        <service android:name=".tile.SettingsDataUsageTileService" android:icon="@drawable/ic_tile_data_usage" android:label="@string/tile_settings_data_usage" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE" android:exported="true"><intent-filter><action android:name="android.service.quicksettings.action.QS_TILE"/></intent-filter></service>
+        <service android:name=".tile.SettingsCastTileService" android:icon="@drawable/ic_tile_cast" android:label="@string/tile_settings_cast" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE" android:exported="true"><intent-filter><action android:name="android.service.quicksettings.action.QS_TILE"/></intent-filter></service>
+        <service android:name=".tile.SettingsConnectedDevicesTileService" android:icon="@drawable/ic_tile_devices" android:label="@string/tile_settings_connected_devices" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE" android:exported="true"><intent-filter><action android:name="android.service.quicksettings.action.QS_TILE"/></intent-filter></service>
+        <service android:name=".tile.SettingsAboutPhoneTileService" android:icon="@drawable/ic_tile_about_phone" android:label="@string/tile_settings_about_phone" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE" android:exported="true"><intent-filter><action android:name="android.service.quicksettings.action.QS_TILE"/></intent-filter></service>
+
+        <service
+            android:name=".themepatcher.ThemePatcherService"
+            android:exported="false"
+            android:foregroundServiceType="shortService" />
+
+        <!-- Essentials Accessibility & Notification Listener Services (#1895/#1899 parity) -->
+        <service
+            android:name=".essentials.service.EssentialsAccessibilityService"
+            android:label="@string/essentials_accessibility_label"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/accessibility_essentials_config" />
         </service>
 
-        <!-- ShizuCallRecorder: Shell service running in privileged shell process (UID 2000/0) -->
         <service
-            android:name=".callrecorder.ShellService"
-            android:enabled="true"
-            android:exported="false" />
+            android:name=".essentials.service.EssentialsNotificationListener"
+            android:label="@string/essentials_notification_listener_label"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
 
+        <!-- Essentials Quick Settings Tiles -->
+        <service android:name=".tile.SmartPixelsTileService" android:icon="@drawable/ic_tile_display" android:label="@string/tile_smart_pixels" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE" android:exported="true"><intent-filter><action android:name="android.service.quicksettings.action.QS_TILE"/></intent-filter></service>
+        <service android:name=".tile.EdgeLightingTileService" android:icon="@drawable/ic_tile_notification_history" android:label="@string/tile_edge_lighting" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE" android:exported="true"><intent-filter><action android:name="android.service.quicksettings.action.QS_TILE"/></intent-filter></service>
+        <service android:name=".tile.SoundModeTileService" android:icon="@drawable/ic_system_icon" android:label="@string/tile_sound_mode" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE" android:exported="true"><intent-filter><action android:name="android.service.quicksettings.action.QS_TILE"/></intent-filter></service>
+        <service android:name=".tile.StayAwakeTileService" android:icon="@drawable/ic_system_icon" android:label="@string/tile_stay_awake" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE" android:exported="true"><intent-filter><action android:name="android.service.quicksettings.action.QS_TILE"/></intent-filter></service>
+        <service android:name=".tile.LockScreenTileService" android:icon="@drawable/ic_system_icon" android:label="@string/tile_lock_screen" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE" android:exported="true"><intent-filter><action android:name="android.service.quicksettings.action.QS_TILE"/></intent-filter></service>
+        <service android:name=".tile.RefreshRateTileService" android:icon="@drawable/ic_tile_display" android:label="@string/tile_refresh_rate" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE" android:exported="true"><intent-filter><action android:name="android.service.quicksettings.action.QS_TILE"/></intent-filter></service>
+        <service android:name=".tile.ShutUpTileService" android:icon="@drawable/ic_system_icon" android:label="@string/tile_shut_up" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE" android:exported="true"><intent-filter><action android:name="android.service.quicksettings.action.QS_TILE"/></intent-filter></service>
     </application>
 
 </manifest>
+

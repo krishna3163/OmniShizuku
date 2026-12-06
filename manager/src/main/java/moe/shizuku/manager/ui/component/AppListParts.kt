@@ -1,8 +1,14 @@
 package moe.shizuku.manager.ui.component
 
+import android.Manifest
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageInfo
 import android.content.pm.PackageManager
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Mic
+import androidx.compose.material.icons.outlined.PhotoCamera
+import androidx.compose.material.icons.outlined.Sensors
+import androidx.compose.material3.Icon
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -59,12 +65,55 @@ import moe.shizuku.manager.utils.UserHandleCompat
  * the same list about different questions, and they should not drift apart.
  */
 
+/**
+ * In-memory cache for app labels and icons to eliminate scrolling jank/lag.
+ *
+ * Icons are keyed by the package *and* the size they were decoded at. A package name on its own
+ * is not enough: the same app is drawn at 40dp in a list row, larger on a detail header and small
+ * in a dense grid, and one bitmap shared between them is either upscaled to fuzz or downscaled to
+ * wasted memory, depending on which caller touched it first. The size in the key means each
+ * surface gets a bitmap at the resolution it asked for.
+ *
+ * The cache is bounded by bytes rather than by entries, because an entry is not one size any
+ * more: at three-times density a 40dp icon is about 57 KB, so a fixed count of 150 could quietly
+ * hold several screens' worth of large icons.
+ */
+object AppIconCache {
+    /** The size an icon is decoded at when a caller does not say, matching the default row icon. */
+    const val DEFAULT_ICON_SIZE_PX = 96
+
+    private const val ICON_CACHE_BYTES = 16 * 1024 * 1024
+
+    private val iconCache = object : android.util.LruCache<String, ImageBitmap>(ICON_CACHE_BYTES) {
+        override fun sizeOf(key: String, value: ImageBitmap): Int =
+            value.width * value.height * 4
+    }
+    private val labelCache = android.util.LruCache<String, String>(300)
+
+    private fun iconKey(packageName: String, sizePx: Int): String = "$packageName@$sizePx"
+
+    fun getLabel(pm: PackageManager, pi: PackageInfo): String {
+        val cached = labelCache.get(pi.packageName)
+        if (cached != null) return cached
+        val label = runCatching { pi.applicationInfo?.loadLabel(pm)?.toString() }
+            .getOrNull()
+            ?.takeIf { it.isNotBlank() }
+            ?: pi.packageName
+        labelCache.put(pi.packageName, label)
+        return label
+    }
+
+    fun getIcon(packageName: String, sizePx: Int = DEFAULT_ICON_SIZE_PX): ImageBitmap? =
+        iconCache.get(iconKey(packageName, sizePx))
+
+    fun putIcon(packageName: String, sizePx: Int, bitmap: ImageBitmap) {
+        iconCache.put(iconKey(packageName, sizePx), bitmap)
+    }
+}
+
 /** The label, or the package name when there is no application record to read one from. */
 fun appLabel(pm: PackageManager, pi: PackageInfo): String =
-    runCatching { pi.applicationInfo?.loadLabel(pm)?.toString() }
-        .getOrNull()
-        ?.takeIf { it.isNotBlank() }
-        ?: pi.packageName
+    AppIconCache.getLabel(pm, pi)
 
 /**
  * One filter, sized to its share of the row rather than to its label, with its label and how
@@ -401,13 +450,45 @@ fun AppStatusChips(
     removed: Boolean = false,
     modifier: Modifier = Modifier
 ) {
+    val context = LocalContext.current
+    val pm = context.packageManager
     val chips = appStatusChips(pi, hidden, removed)
+    val privacyFlags = remember(pi.packageName) {
+        val cam = runCatching { pm.checkPermission(Manifest.permission.CAMERA, pi.packageName) == PackageManager.PERMISSION_GRANTED }.getOrDefault(false)
+        val mic = runCatching { pm.checkPermission(Manifest.permission.RECORD_AUDIO, pi.packageName) == PackageManager.PERMISSION_GRANTED }.getOrDefault(false)
+        val sensor = runCatching { pm.checkPermission(Manifest.permission.BODY_SENSORS, pi.packageName) == PackageManager.PERMISSION_GRANTED }.getOrDefault(false)
+        Triple(cam, mic, sensor)
+    }
 
     Row(
         modifier = modifier,
         horizontalArrangement = Arrangement.spacedBy(ChipGap),
         verticalAlignment = Alignment.CenterVertically
     ) {
+        if (privacyFlags.first) {
+            Icon(
+                imageVector = Icons.Outlined.PhotoCamera,
+                contentDescription = "Camera access granted",
+                modifier = Modifier.size(14.dp),
+                tint = MaterialTheme.colorScheme.tertiary
+            )
+        }
+        if (privacyFlags.second) {
+            Icon(
+                imageVector = Icons.Outlined.Mic,
+                contentDescription = "Microphone access granted",
+                modifier = Modifier.size(14.dp),
+                tint = MaterialTheme.colorScheme.tertiary
+            )
+        }
+        if (privacyFlags.third) {
+            Icon(
+                imageVector = Icons.Outlined.Sensors,
+                contentDescription = "Body sensors access granted",
+                modifier = Modifier.size(14.dp),
+                tint = MaterialTheme.colorScheme.tertiary
+            )
+        }
         chips.forEach { (label, emphasis) ->
             StatusChip(stringResource(label), emphasis = emphasis)
         }
@@ -461,13 +542,40 @@ fun CenteredMessage(content: @Composable ColumnScope.() -> Unit) {
     }
 }
 
+/** The size a list row draws an app icon at. */
+val DefaultAppIconSize = 40.dp
+
 @Composable
-fun AppIcon(pi: PackageInfo) {
+fun AppIcon(pi: PackageInfo, size: Dp = DefaultAppIconSize) {
     val context = LocalContext.current
-    val icon = remember(pi.packageName) {
-        runCatching { pi.applicationInfo!!.loadIcon(context.packageManager) }.getOrNull()
+    val pkg = pi.packageName
+    // Decoded at the pixels this icon will actually be drawn at, not at a fixed 96, so the
+    // bitmap is sharp on a three-times-density screen instead of being stretched to fit.
+    val sizePx = with(LocalDensity.current) { size.roundToPx() }
+    val cached = remember(pkg, sizePx) { AppIconCache.getIcon(pkg, sizePx) }
+    if (cached != null) {
+        Image(bitmap = cached, contentDescription = null, modifier = Modifier.size(size))
+        return
     }
-    AppIcon(icon)
+
+    val bitmap by produceState<ImageBitmap?>(null, pkg, sizePx) {
+        value = withContext(Dispatchers.IO) {
+            val loaded = runCatching {
+                val drawable = pi.applicationInfo?.loadIcon(context.packageManager)
+                drawable?.toBitmap(sizePx, sizePx)?.asImageBitmap()
+            }.getOrNull()
+            if (loaded != null) {
+                AppIconCache.putIcon(pkg, sizePx, loaded)
+            }
+            loaded
+        }
+    }
+    val current = bitmap
+    if (current != null) {
+        Image(bitmap = current, contentDescription = null, modifier = Modifier.size(size))
+    } else {
+        Spacer(modifier = Modifier.size(size))
+    }
 }
 
 /**
@@ -475,24 +583,31 @@ fun AppIcon(pi: PackageInfo) {
  * name, or one whose application record is gone because it is no longer installed.
  */
 @Composable
-fun AppIcon(packageName: String) {
+fun AppIcon(packageName: String, size: Dp = DefaultAppIconSize) {
     val context = LocalContext.current
-    val icon = remember(packageName) {
-        runCatching { context.packageManager.getApplicationIcon(packageName) }.getOrNull()
+    val sizePx = with(LocalDensity.current) { size.roundToPx() }
+    val cached = remember(packageName, sizePx) { AppIconCache.getIcon(packageName, sizePx) }
+    if (cached != null) {
+        Image(bitmap = cached, contentDescription = null, modifier = Modifier.size(size))
+        return
     }
-    AppIcon(icon)
-}
 
-@Composable
-private fun AppIcon(drawable: android.graphics.drawable.Drawable?) {
-    val bitmap by produceState<ImageBitmap?>(null, drawable) {
+    val bitmap by produceState<ImageBitmap?>(null, packageName, sizePx) {
         value = withContext(Dispatchers.IO) {
-            runCatching { drawable?.toBitmap(96, 96)?.asImageBitmap() }.getOrNull()
+            val loaded = runCatching {
+                val drawable = context.packageManager.getApplicationIcon(packageName)
+                drawable.toBitmap(sizePx, sizePx).asImageBitmap()
+            }.getOrNull()
+            if (loaded != null) {
+                AppIconCache.putIcon(packageName, sizePx, loaded)
+            }
+            loaded
         }
     }
-    if (bitmap != null) {
-        Image(bitmap = bitmap!!, contentDescription = null, modifier = Modifier.size(40.dp))
+    val current = bitmap
+    if (current != null) {
+        Image(bitmap = current, contentDescription = null, modifier = Modifier.size(size))
     } else {
-        Spacer(modifier = Modifier.size(40.dp))
+        Spacer(modifier = Modifier.size(size))
     }
 }

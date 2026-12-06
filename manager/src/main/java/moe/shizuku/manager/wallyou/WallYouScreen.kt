@@ -18,6 +18,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.outlined.*
+import moe.shizuku.manager.ui.theme.OmniTokens
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -43,14 +44,21 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import net.youapps.wallpaper_apis.Wallpaper
 import net.youapps.wallpaper_apis.bi.BingApi
+import net.youapps.wallpaper_apis.im.ImgthApi
+import net.youapps.wallpaper_apis.le.LemmyApi
 import net.youapps.wallpaper_apis.na.NasaPotdApi
 import net.youapps.wallpaper_apis.ow.OwallsApi
 import net.youapps.wallpaper_apis.pb.PixabayApi
+import net.youapps.wallpaper_apis.pi.PinterestApi
 import net.youapps.wallpaper_apis.ps.PicsumApi
 import net.youapps.wallpaper_apis.px.GooglePixelApi
 import net.youapps.wallpaper_apis.re.RedditApi
+import net.youapps.wallpaper_apis.sp.MicrosoftSpotlightApi
+import net.youapps.wallpaper_apis.us.UnsplashApi
+import net.youapps.wallpaper_apis.wc.WallpaperCaveApi
 import net.youapps.wallpaper_apis.wh.WallhavenApi
 import net.youapps.wallpaper_apis.wi.WikipediaPotdApi
+import net.youapps.wallpaper_apis.ze.ZedgeApi
 import moe.shizuku.manager.ui.Detail
 
 data class WallpaperEngineOption(
@@ -62,14 +70,22 @@ data class WallpaperEngineOption(
 
 private val ENGINES = listOf(
     WallpaperEngineOption("Wallhaven", "Ultra HD & Anime", Icons.Outlined.AutoAwesome, supportsSearch = true),
-    WallpaperEngineOption("Bing", "Daily Highlights", Icons.Outlined.Today, supportsSearch = false),
+    WallpaperEngineOption("Unsplash", "Curated Photography", Icons.Outlined.PhotoLibrary, supportsSearch = true),
+    WallpaperEngineOption("Unsplash Likes", "Curated Likes Collection", Icons.Outlined.Favorite, supportsSearch = false),
     WallpaperEngineOption("Pixabay", "4K Curated Photos", Icons.Outlined.Camera, supportsSearch = true),
-    WallpaperEngineOption("Picsum", "Minimalist Art", Icons.Outlined.Palette, supportsSearch = false),
+    WallpaperEngineOption("Pinterest", "Visual Discovery Pins", Icons.Outlined.PushPin, supportsSearch = true),
+    WallpaperEngineOption("WallpaperCave", "Featured & Latest Packs", Icons.Outlined.Collections, supportsSearch = false),
+    WallpaperEngineOption("Zedge", "Popular Phone Walls", Icons.Outlined.PhoneAndroid, supportsSearch = true),
+    WallpaperEngineOption("Windows Spotlight", "Microsoft Daily Scenic", Icons.Outlined.Window, supportsSearch = false),
+    WallpaperEngineOption("Bing", "Daily Highlights", Icons.Outlined.Today, supportsSearch = false),
     WallpaperEngineOption("Reddit", "Community Choice", Icons.Outlined.Forum, supportsSearch = false),
+    WallpaperEngineOption("Lemmy", "Fediverse Photography", Icons.Outlined.Forum, supportsSearch = false),
+    WallpaperEngineOption("Imgth", "HD Community Galleries", Icons.Outlined.Image, supportsSearch = false),
     WallpaperEngineOption("Google Pixel", "Stock Pixel Walls", Icons.Outlined.Smartphone, supportsSearch = false),
     WallpaperEngineOption("NASA", "Astronomy of the Day", Icons.Outlined.NightsStay, supportsSearch = false),
     WallpaperEngineOption("OWalls", "Minimalist Vector", Icons.Outlined.Brush, supportsSearch = false),
-    WallpaperEngineOption("Wikipedia", "Cultural Landmarks", Icons.Outlined.Public, supportsSearch = false)
+    WallpaperEngineOption("Wikipedia", "Cultural Landmarks", Icons.Outlined.Public, supportsSearch = false),
+    WallpaperEngineOption("Picsum", "Minimalist Art", Icons.Outlined.Palette, supportsSearch = false)
 )
 
 private val POPULAR_TAGS = listOf(
@@ -122,6 +138,16 @@ fun WallYouScreen(
                                 selectedTags = listOf(searchQuery.ifBlank { activeTag })
                             }
                         }
+                        "Unsplash" -> UnsplashApi().apply {
+                            if (searchQuery.isNotBlank()) {
+                                selectedTags = listOf(searchQuery)
+                            } else if (activeTag != "Trending") {
+                                selectedTags = listOf(activeTag)
+                            }
+                        }
+                        "Unsplash Likes" -> UnsplashApi().apply {
+                            collectionId = "LqO9knU9z2A"
+                        }
                         "Bing" -> BingApi()
                         "Pixabay" -> PixabayApi().apply {
                             if (searchQuery.isNotBlank()) {
@@ -130,8 +156,26 @@ fun WallYouScreen(
                                 selectedTags = listOf(activeTag)
                             }
                         }
+                        "Pinterest" -> PinterestApi().apply {
+                            if (searchQuery.isNotBlank()) {
+                                selectedTags = listOf(searchQuery)
+                            } else if (activeTag != "Trending") {
+                                selectedTags = listOf(activeTag)
+                            }
+                        }
+                        "WallpaperCave" -> WallpaperCaveApi()
+                        "Zedge" -> ZedgeApi().apply {
+                            if (searchQuery.isNotBlank()) {
+                                selectedTags = listOf(searchQuery)
+                            } else if (activeTag != "Trending") {
+                                selectedTags = listOf(activeTag)
+                            }
+                        }
+                        "Windows Spotlight" -> MicrosoftSpotlightApi()
                         "Picsum" -> PicsumApi()
                         "Reddit" -> RedditApi()
+                        "Lemmy" -> LemmyApi()
+                        "Imgth" -> ImgthApi()
                         "Google Pixel" -> GooglePixelApi()
                         "NASA" -> NasaPotdApi()
                         "OWalls" -> OwallsApi()
@@ -346,7 +390,7 @@ fun WallYouScreen(
                             contentAlignment = Alignment.Center
                         ) {
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
+                                CircularProgressIndicator(color = OmniTokens.brandPrimary())
                                 Spacer(modifier = Modifier.height(14.dp))
                                 Text(
                                     text = "Loading wallpapers from ${selectedEngine.name}...",
@@ -400,7 +444,11 @@ fun WallYouScreen(
                         WallpaperGridList(
                             wallpapers = wallpapers,
                             onWallpaperClick = { activeWallpaperDetail = it },
-                            canLoadMore = selectedEngine.name in listOf("Wallhaven", "Pixabay"),
+                            canLoadMore = selectedEngine.name in listOf(
+                                "Wallhaven", "Pixabay", "Unsplash", "Unsplash Likes",
+                                "WallpaperCave", "Zedge", "Bing", "Google Pixel",
+                                "Reddit", "Lemmy", "Imgth", "Picsum"
+                            ),
                             isLoadingMore = loading,
                             onLoadMore = {
                                 page += 1
@@ -497,13 +545,17 @@ private fun WallpaperGridList(
                     if (isLoadingMore) {
                         CircularProgressIndicator(modifier = Modifier.size(32.dp))
                     } else {
-                        OutlinedButton(
+                        FilledTonalButton(
                             onClick = onLoadMore,
-                            shape = RoundedCornerShape(14.dp)
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 12.dp)
+                                .height(52.dp),
+                            shape = RoundedCornerShape(16.dp)
                         ) {
-                            Icon(Icons.Default.ExpandMore, contentDescription = null)
+                            Icon(Icons.Default.Add, contentDescription = null)
                             Spacer(modifier = Modifier.width(8.dp))
-                            Text("Load More Wallpapers")
+                            Text("Add more wallpapers", fontWeight = FontWeight.SemiBold)
                         }
                     }
                 }
@@ -616,6 +668,7 @@ private fun WallpaperDetailDialog(
 
     var filteredBitmap by remember { mutableStateOf<Bitmap?>(null) }
     var showApplyChoiceDialog by remember { mutableStateOf(false) }
+    var showWallpaperDetails by remember(wallpaper.imgSrc) { mutableStateOf(false) }
 
     // Preload bitmap in background
     LaunchedEffect(wallpaper.imgSrc) {
@@ -666,9 +719,10 @@ private fun WallpaperDetailDialog(
                     .padding(vertical = 50.dp, horizontal = 16.dp),
                 contentAlignment = Alignment.Center
             ) {
-                if (filteredBitmap != null) {
+                val currentFiltered = filteredBitmap
+                if (currentFiltered != null) {
                     androidx.compose.foundation.Image(
-                        bitmap = filteredBitmap!!.asImageBitmap(),
+                        bitmap = currentFiltered.asImageBitmap(),
                         contentDescription = wallpaper.title,
                         modifier = Modifier
                             .fillMaxSize()
@@ -762,25 +816,66 @@ private fun WallpaperDetailDialog(
                         .fillMaxWidth(),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    if (!wallpaper.title.isNullOrBlank() || !wallpaper.author.isNullOrBlank()) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = wallpaper.title?.takeIf { it.isNotBlank() } ?: "Wallpaper",
+                                color = Color.White,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 17.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            wallpaper.author?.takeIf { it.isNotBlank() }?.let { author ->
                                 Text(
-                                    text = wallpaper.title ?: "Wallpaper",
-                                    color = Color.White,
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 15.sp,
+                                    text = "By $author",
+                                    color = Color.LightGray,
+                                    fontSize = 12.sp,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
+                            }
+                        }
+                        TextButton(onClick = { showWallpaperDetails = !showWallpaperDetails }) {
+                            Text(if (showWallpaperDetails) "Less" else "Details")
+                            Icon(
+                                imageVector = if (showWallpaperDetails) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    }
+
+                    AnimatedVisibility(visible = showWallpaperDetails) {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            wallpaper.description?.takeIf { it.isNotBlank() }?.let { description ->
                                 Text(
-                                    text = "By ${wallpaper.author ?: "Unknown"} • ${wallpaper.resolution ?: "HD"}",
-                                    color = Color.LightGray,
-                                    fontSize = 12.sp
+                                    text = description,
+                                    color = Color.White.copy(alpha = 0.82f),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    maxLines = 3,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                            val metadata = listOfNotNull(
+                                wallpaper.resolution?.takeIf { it.isNotBlank() }?.let { "Resolution · $it" },
+                                wallpaper.category?.takeIf { it.isNotBlank() }?.let { "Category · $it" },
+                                wallpaper.creationDate?.takeIf { it.isNotBlank() }?.let { "Added · $it" },
+                                wallpaper.fileSize?.takeIf { it > 0 }?.let {
+                                    "File size · ${if (it < 1024) "$it B" else "${it / 1024} KB"}"
+                                }
+                            )
+                            metadata.forEach { detail ->
+                                Text(
+                                    text = detail,
+                                    color = Color.White.copy(alpha = 0.68f),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                             }
                         }
@@ -795,9 +890,9 @@ private fun WallpaperDetailDialog(
                             onClick = { showApplyChoiceDialog = true },
                             modifier = Modifier
                                 .weight(1f)
-                                .height(50.dp),
-                            shape = RoundedCornerShape(14.dp),
-                            enabled = !isApplying
+                                .height(54.dp),
+                            shape = RoundedCornerShape(16.dp),
+                            enabled = !isApplying && !isDownloading
                         ) {
                             if (isApplying) {
                                 CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
@@ -827,9 +922,9 @@ private fun WallpaperDetailDialog(
                                     isDownloading = false
                                 }
                             },
-                            modifier = Modifier.height(50.dp),
-                            shape = RoundedCornerShape(14.dp),
-                            enabled = !isDownloading
+                            modifier = Modifier.height(54.dp),
+                            shape = RoundedCornerShape(16.dp),
+                            enabled = !isDownloading && !isApplying
                         ) {
                             if (isDownloading) {
                                 CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
@@ -912,7 +1007,7 @@ private fun WallpaperDetailDialog(
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
                             Text("Blur Effect", style = MaterialTheme.typography.bodyMedium)
-                            Text("${blurRadius.toInt()} px", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+                            Text("${blurRadius.toInt()} px", style = MaterialTheme.typography.bodySmall, color = OmniTokens.brandPrimary())
                         }
                         Slider(
                             value = blurRadius,
@@ -928,7 +1023,7 @@ private fun WallpaperDetailDialog(
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
                             Text("Brightness", style = MaterialTheme.typography.bodyMedium)
-                            Text(String.format(java.util.Locale.getDefault(), "%.1fx", brightness), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+                            Text(String.format(java.util.Locale.getDefault(), "%.1fx", brightness), style = MaterialTheme.typography.bodySmall, color = OmniTokens.brandPrimary())
                         }
                         Slider(
                             value = brightness,

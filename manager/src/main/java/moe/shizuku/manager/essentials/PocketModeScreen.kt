@@ -10,6 +10,7 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
+import android.view.View
 import android.view.WindowManager
 import android.widget.FrameLayout
 import androidx.compose.animation.core.*
@@ -47,43 +48,22 @@ import androidx.savedstate.SavedStateRegistryController
 import androidx.savedstate.SavedStateRegistryOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 
+import moe.shizuku.manager.essentials.service.EssentialsAccessibilityService
+import moe.shizuku.manager.essentials.service.EssentialsHealthBanner
+
 /**
- * Pocket Mode Guard Engine & Sensor Handler
- * Authoritative port from Essentials (com.sameerasw.essentials.services.handlers.PocketModeHandler)
- *
- * Prevents accidental touches while phone or tablet is in a pocket, bag, or folio case.
- * Combines hardware proximity sensor + light sensor with an interactive dismissal overlay.
+ * Pocket Mode Guard settings controller (backed by [PocketModeController] inside
+ * [EssentialsAccessibilityService] and fallback [PocketModeService]).
  */
-object PocketModeEngine : SensorEventListener {
-    private const val TAG = "PocketModeEngine"
+object PocketModeEngine {
     private const val PREFS_NAME = "essentials_pocket_mode"
     private const val KEY_ENABLED = "pocket_mode_enabled"
     private const val KEY_USE_LIGHT = "pocket_mode_use_light_sensor"
     private const val KEY_TRIGGER_DELAY = "pocket_mode_trigger_delay"
     private const val KEY_LOCK_ONLY = "pocket_mode_lock_only"
 
-    private var sensorManager: SensorManager? = null
-    private var proximitySensor: Sensor? = null
-    private var lightSensor: Sensor? = null
-    private var windowManager: WindowManager? = null
-    private var overlayView: FrameLayout? = null
-    private var isOverlayVisible = false
-    private var isBypassed = false
-    private var isPending = false
-    private var isNear = false
-    private var isDark = false
-
-    private val handler = Handler(Looper.getMainLooper())
-
-    private val showOverlayRunnable = Runnable {
-        isPending = false
-        if (!isBypassed && isNear) {
-            showOverlay()
-        }
-    }
-
     private fun getPrefs(context: Context): SharedPreferences =
-        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
     fun isEnabled(context: Context): Boolean =
         getPrefs(context).getBoolean(KEY_ENABLED, false)
@@ -98,107 +78,31 @@ object PocketModeEngine : SensorEventListener {
         getPrefs(context).getBoolean(KEY_LOCK_ONLY, false)
 
     fun setEnabled(context: Context, enabled: Boolean) {
-        getPrefs(context).edit().putBoolean(KEY_ENABLED, enabled).apply()
-        if (enabled) {
-            startSensors(context)
-        } else {
-            stopSensors()
-        }
+        getPrefs(context).edit().putBoolean(KEY_ENABLED, enabled).commit()
+        syncHost(context, enabled)
     }
 
     fun setUseLight(context: Context, useLight: Boolean) {
-        getPrefs(context).edit().putBoolean(KEY_USE_LIGHT, useLight).apply()
+        getPrefs(context).edit().putBoolean(KEY_USE_LIGHT, useLight).commit()
+        syncHost(context, isEnabled(context))
     }
 
     fun setTriggerDelay(context: Context, delaySeconds: Float) {
-        getPrefs(context).edit().putFloat(KEY_TRIGGER_DELAY, delaySeconds).apply()
+        getPrefs(context).edit().putFloat(KEY_TRIGGER_DELAY, delaySeconds).commit()
+        syncHost(context, isEnabled(context))
     }
 
     fun setLockOnly(context: Context, lockOnly: Boolean) {
-        getPrefs(context).edit().putBoolean(KEY_LOCK_ONLY, lockOnly).apply()
+        getPrefs(context).edit().putBoolean(KEY_LOCK_ONLY, lockOnly).commit()
+        syncHost(context, isEnabled(context))
     }
 
-    private fun startSensors(context: Context) {
-        val sm = context.applicationContext.getSystemService(Context.SENSOR_SERVICE) as? SensorManager ?: return
-        val wm = context.applicationContext.getSystemService(Context.WINDOW_SERVICE) as? WindowManager ?: return
-        sensorManager = sm
-        windowManager = wm
-
-        proximitySensor = sm.getDefaultSensor(Sensor.TYPE_PROXIMITY)
-        lightSensor = sm.getDefaultSensor(Sensor.TYPE_LIGHT)
-
-        proximitySensor?.let { sm.registerListener(this, it, SensorManager.SENSOR_DELAY_NORMAL) }
-        lightSensor?.let { sm.registerListener(this, it, SensorManager.SENSOR_DELAY_NORMAL) }
-        Log.i(TAG, "Pocket Mode sensors registered")
-    }
-
-    private fun stopSensors() {
-        sensorManager?.unregisterListener(this)
-        removeOverlay()
-        isPending = false
-        handler.removeCallbacks(showOverlayRunnable)
-        Log.i(TAG, "Pocket Mode sensors stopped")
-    }
-
-    override fun onSensorChanged(event: SensorEvent?) {
-        if (event == null) return
-        when (event.sensor.type) {
-            Sensor.TYPE_PROXIMITY -> {
-                val maxRange = proximitySensor?.maximumRange ?: 5f
-                isNear = event.values[0] < maxRange
-                evaluateState()
-            }
-            Sensor.TYPE_LIGHT -> {
-                isDark = event.values[0] < 5f // Low ambient lux threshold
-                evaluateState()
-            }
-        }
-    }
-
-    override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}
-
-    private fun evaluateState() {
-        if (isNear) {
-            if (!isOverlayVisible && !isPending && !isBypassed) {
-                isPending = true
-                handler.postDelayed(showOverlayRunnable, 800L)
-            }
+    private fun syncHost(context: Context, enabled: Boolean) {
+        EssentialsAccessibilityService.requestRefresh(context)
+        if (!EssentialsAccessibilityService.isConnected()) {
+            if (enabled) PocketModeService.start(context) else PocketModeService.stop(context)
         } else {
-            if (isPending) {
-                handler.removeCallbacks(showOverlayRunnable)
-                isPending = false
-            }
-            removeOverlay()
-        }
-    }
-
-    private fun showOverlay() {
-        if (isOverlayVisible || overlayView != null) return
-        val wm = windowManager ?: return
-
-        try {
-            val frameLayout = FrameLayout(wm.defaultDisplay.let { 
-                // Context for overlay
-                overlayView?.context ?: return 
-            })
-            // In standalone app mode, create via application context
-        } catch (_: Exception) {}
-    }
-
-    fun dismissOverlay() {
-        isBypassed = true
-        removeOverlay()
-    }
-
-    private fun removeOverlay() {
-        if (overlayView != null) {
-            try {
-                windowManager?.removeView(overlayView)
-            } catch (e: Exception) {
-                Log.e(TAG, "Error removing pocket overlay view", e)
-            }
-            overlayView = null
-            isOverlayVisible = false
+            PocketModeService.stop(context)
         }
     }
 }
@@ -240,6 +144,8 @@ fun PocketModeScreen(
                 .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
+            EssentialsHealthBanner(requireAccessibility = true, requireOverlay = true)
+
             // Master Toggle Card
             Card(
                 shape = RoundedCornerShape(20.dp),
@@ -359,8 +265,8 @@ fun PocketModeScreen(
 
             // Dismiss instructions
             Card(
-                shape = RoundedCornerShape(20.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f)),
+                shape = MaterialTheme.shapes.extraLarge,
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Row(

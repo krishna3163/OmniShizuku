@@ -33,15 +33,25 @@ class BootCompleteReceiver : BroadcastReceiver() {
             return
         }
 
+        // Re-arm the Auto DND schedule window after a reboot; alarms do not survive it.
+        runCatching { moe.shizuku.manager.dnd.AutoDndScheduler.reschedule(context.applicationContext) }
+
         if (UserHandleCompat.myUserId() > 0 || Shizuku.pingBinder()) {
             // Server already alive (or secondary user): still ensure ErrorProtect
             // watchdog keeps running so later deaths are caught.
             try {
                 moe.shizuku.manager.service.WatchdogManager.init(context.applicationContext)
                 moe.shizuku.manager.service.WatchdogManager.reconcileService(context.applicationContext)
-            } catch (_: Throwable) {}
+            } catch (t: Throwable) {
+                Log.w(AppConstants.TAG, "Watchdog initialization failed on boot", t)
+            }
+            runCatching { moe.shizuku.manager.legacy.LegacyRishCompatibilityManager.init(context.applicationContext) }
+            runCatching { moe.shizuku.manager.legacy.LegacyRishCompatibilityManager.refresh(context.applicationContext) }
             return
         }
+
+        runCatching { moe.shizuku.manager.legacy.LegacyRishCompatibilityManager.init(context.applicationContext) }
+        runCatching { moe.shizuku.manager.legacy.LegacyRishCompatibilityManager.refresh(context.applicationContext) }
 
         // Schedule app auto-update check (cheap, no-op if already scheduled)
         moe.shizuku.manager.module.update.SheveryAutoUpdateWorker.maybeSchedule(context)
@@ -56,7 +66,7 @@ class BootCompleteReceiver : BroadcastReceiver() {
         if (isAdbCandidate) {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                 // Either WRITE_SECURE_SETTINGS (pm grant / granted back by the server
-                // after the first start) or Device Owner is enough to arm adbd —
+                // after the first start) or Device Owner is enough to arm adbd â€”
                 // see AdbArm. Previously only the permission was accepted, so
                 // Device-Owner-only installs bailed out with "no permission" and
                 // never reached the start path.
@@ -92,9 +102,9 @@ class BootCompleteReceiver : BroadcastReceiver() {
                     return
                 }
             }
-            // Flip the adb switches now — via WRITE_SECURE_SETTINGS or, when that is
+            // Flip the adb switches now â€” via WRITE_SECURE_SETTINGS or, when that is
             // missing, via Device Owner setGlobalSetting (AdbArm picks whichever the
-            // install has) — so the discovery below finds a live wireless session.
+            // install has) â€” so the discovery below finds a live wireless session.
             AdbArm.arm(context)
 
             val tcpPort = EnvironmentUtils.getAdbTcpPort()
@@ -129,7 +139,7 @@ class BootCompleteReceiver : BroadcastReceiver() {
         var unlockReceiver: BroadcastReceiver? = null
         val timeoutRunnable = Runnable {
             unlockReceiver?.let { r ->
-                try { appContext.unregisterReceiver(r) } catch (_: Exception) {}
+                runCatching { appContext.unregisterReceiver(r) }
             }
             moe.shizuku.manager.service.StartupNotificationManager.showFailed(
                 appContext,
@@ -144,7 +154,7 @@ class BootCompleteReceiver : BroadcastReceiver() {
             override fun onReceive(ctx: Context, intent: Intent) {
                 if (intent.action == Intent.ACTION_USER_PRESENT) {
                     timeoutHandler.removeCallbacks(timeoutRunnable)
-                    try { ctx.unregisterReceiver(this) } catch (_: Exception) {}
+                    runCatching { ctx.unregisterReceiver(this) }
                     ShizukuReceiverStarter.start(ctx)
                 }
             }
@@ -175,7 +185,7 @@ class BootCompleteReceiver : BroadcastReceiver() {
         // the isKeyguardLocked check and the registerReceiver call,
         // the USER_PRESENT broadcast may have already fired and been missed.
         if (!km.isKeyguardLocked) {
-            try { appContext.unregisterReceiver(unlockReceiver) } catch (_: Exception) {}
+            runCatching { appContext.unregisterReceiver(unlockReceiver) }
             timeoutHandler.removeCallbacks(timeoutRunnable)
             ShizukuReceiverStarter.start(context)
             return
@@ -197,3 +207,4 @@ class BootCompleteReceiver : BroadcastReceiver() {
         }
     }
 }
+

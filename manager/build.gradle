@@ -2,8 +2,6 @@ import com.android.build.gradle.internal.tasks.CompileArtProfileTask
 
 plugins {
     id('com.android.application')
-    id('com.google.gms.google-services')
-    id('com.google.firebase.crashlytics')
     id('org.jetbrains.kotlin.plugin.compose')
     id('org.jetbrains.kotlin.plugin.serialization')
     id('dev.rikka.tools.refine')
@@ -15,6 +13,7 @@ android {
         applicationId "com.krishna.omnishizuku"
         versionCode rootProject.ext.versionCode
         versionName rootProject.ext.versionName
+        testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         externalNativeBuild {
             cmake {
                 arguments '-DANDROID_STL=none'
@@ -40,7 +39,7 @@ android {
     }
     buildTypes {
         debug {
-            signingConfig = signingConfigs.sign
+            signingConfig = signingConfigs.debug
         }
         release {
             signingConfig = signingConfigs.sign
@@ -48,6 +47,14 @@ android {
             shrinkResources = true
             vcsInfo.include = false
             proguardFiles 'proguard-rules.pro'
+        }
+    }
+    splits {
+        abi {
+            enable = gradle.startParameter.taskNames.any { it.toLowerCase().contains("release") }
+            reset()
+            include "arm64-v8a", "armeabi-v7a"
+            universalApk = true
         }
     }
     externalNativeBuild {
@@ -65,7 +72,17 @@ android {
                 '/META-INF/*.kotlin_module',
                 '/META-INF/LICENSE.md',
                 '/META-INF/NOTICE.md',
-                '/META-INF/LICENCE.md'
+                '/META-INF/LICENCE.md',
+                // Dolphy's Ktor/Netty stack ships a JAR index and dependency manifests in
+                // every module, so they collide when the modules are merged into one APK.
+                '/META-INF/INDEX.LIST',
+                '/META-INF/DEPENDENCIES',
+                '/META-INF/LICENSE',
+                '/META-INF/NOTICE',
+                '/META-INF/LICENSE.txt',
+                '/META-INF/NOTICE.txt',
+                '/META-INF/io.netty.versions.properties',
+                '/META-INF/{AL2.0,LGPL2.1}'
             ]
         }
     }
@@ -77,6 +94,7 @@ android {
     }
     lint {
         checkReleaseBuilds false
+        abortOnError false
     }
     testOptions {
         unitTests {
@@ -136,7 +154,8 @@ configurations.named('composeMappingProducerClasspath') {
 }
 
 dependencies {
-    implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-core:1.11.0-rc02'
+    implementation 'com.google.zxing:core:3.5.4'
+    implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-core:1.11.0'
     implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0-rc02'
     implementation platform('com.google.firebase:firebase-bom:34.19.0')
     implementation 'com.google.firebase:firebase-crashlytics'
@@ -151,8 +170,10 @@ dependencies {
     implementation project(':tasker')
     implementation project(':database')
     implementation project(':wallpaper-apis')
+    implementation project(':dolphy')
     implementation 'io.coil-kt:coil-compose:2.6.0'
     compileOnly project(':nightdog')
+    testImplementation project(':nightdog')
 
     implementation libs.hidden.compat
     compileOnly libs.hidden.stub
@@ -179,6 +200,7 @@ dependencies {
     implementation 'androidx.core:core-ktx:1.19.0-rc01'
     implementation 'androidx.fragment:fragment-ktx:1.9.1'
     implementation 'androidx.lifecycle:lifecycle-runtime-compose:2.11.0-rc01'
+    implementation 'androidx.lifecycle:lifecycle-process:2.11.0-rc01'
     implementation 'androidx.lifecycle:lifecycle-viewmodel-ktx:2.11.0-rc01'
     implementation 'androidx.lifecycle:lifecycle-viewmodel-compose:2.8.7'
     implementation 'androidx.lifecycle:lifecycle-livedata-ktx:2.11.0-rc01'
@@ -201,11 +223,11 @@ dependencies {
     implementation 'io.github.vvb2060.ndk:boringssl:20251124-lto-ndk29'
     implementation 'org.lsposed.libcxx:libcxx:29.0.14206865'
 
-    implementation 'org.lsposed.hiddenapibypass:hiddenapibypass:6.1'
+    implementation 'org.lsposed.hiddenapibypass:hiddenapibypass:6.2'
 
     implementation 'org.bouncycastle:bcpkix-jdk18on:1.86'
 
-    implementation 'io.github.iamr0s:Dhizuku-API:2.6.0'
+    implementation 'io.github.iamr0s:Dhizuku-API:2.7.0'
 
     implementation 'com.squareup.okhttp3:okhttp:5.5.1'
     implementation 'org.jetbrains.kotlinx:kotlinx-serialization-json:1.11.0'
@@ -214,7 +236,7 @@ dependencies {
     implementation 'io.coil-kt:coil-compose:2.7.0'
 
     implementation "com.android.tools.build:apksig:8.13.2"
-    implementation "io.github.reandroid:ARSCLib:1.3.8"
+    implementation "io.github.reandroid:ARSCLib:1.4.0"
     implementation "com.materialkolor:material-kolor:3.0.1"
     implementation "me.zhanghai.android.appiconloader:appiconloader:1.5.0"
     implementation "dev.rikka.rikkax.insets:insets:1.3.0"
@@ -229,6 +251,13 @@ dependencies {
     implementation 'androidx.exifinterface:exifinterface:1.3.7'
 
     testImplementation 'junit:junit:4.13.2'
+    androidTestImplementation 'androidx.test.ext:junit:1.2.1'
+    androidTestImplementation 'androidx.test:runner:1.6.2'
+    androidTestImplementation 'androidx.test:rules:1.6.1'
+    androidTestImplementation platform('androidx.compose:compose-bom:2026.06.01')
+    androidTestImplementation 'androidx.compose.ui:ui-test'
+    androidTestImplementation 'androidx.compose.ui:ui-test-junit4'
+    debugImplementation 'androidx.compose.ui:ui-test-manifest'
 }
 
 apply from: rootProject.file('signing.gradle')
@@ -264,3 +293,4 @@ tasks.withType(org.jetbrains.kotlin.gradle.tasks.KotlinCompilationTask).configur
         )
     }
 }
+

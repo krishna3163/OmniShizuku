@@ -1,4 +1,4 @@
-package moe.shizuku.manager.essentials
+﻿package moe.shizuku.manager.essentials
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
@@ -19,12 +19,23 @@ import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import moe.shizuku.manager.R
+import moe.shizuku.manager.manage.ActiveFeaturesRegistry
+import moe.shizuku.manager.manage.ForceDark
+import moe.shizuku.manager.dnd.AutoDndManager
+import moe.shizuku.manager.freeze.FreezerManager
+import moe.shizuku.manager.service.HidingWatchService
+import moe.shizuku.manager.ui.component.ExpressiveSwitch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -54,15 +65,25 @@ fun EssentialsScreen(
     val context = LocalContext.current
     var searchQuery by remember { mutableStateOf("") }
     val expandedStates = remember { mutableStateMapOf<String, Boolean>() }
+    var activeDetails by remember { mutableStateOf<Set<Detail>>(emptySet()) }
+    var quickToggleStates by remember { mutableStateOf<Map<Detail, Boolean>>(emptyMap()) }
+    val scope = rememberCoroutineScope()
+
+    LaunchedEffect(context) {
+        activeDetails = runCatching {
+            withContext(Dispatchers.IO) {
+                ActiveFeaturesRegistry.getActiveDetails(context)
+            }
+        }.getOrDefault(emptySet())
+        quickToggleStates = mapOf(
+            Detail.FORCE_DARK to ForceDark.isEnabled(),
+            Detail.AUTODND to AutoDndManager.isEnabled(context),
+            Detail.FREEZER to FreezerManager.isAutoFreezeEnabled(context)
+        )
+    }
 
     val hiddenDetails = remember {
-        setOf(
-            Detail.ISLAND,
-            Detail.SMART_PIXELS,
-            Detail.MEDIA_KEYS,
-            Detail.EDGE_LIGHTING,
-            Detail.WATERMARK
-        )
+        emptySet<Detail>()
     }
 
     val categories = remember {
@@ -156,8 +177,8 @@ fun EssentialsScreen(
                         detail = Detail.PRIVATE_DNS
                     ),
                     EssentialItem(
-                        title = "Carrier Tethering Bypass",
-                        summary = "Unlocks carrier-restricted hotspot without tether provisioning checks",
+                        title = "Carrier Tethering Controller",
+                        summary = "Carrier settings, tethering capability and network diagnostics",
                         icon = Icons.Outlined.WifiTethering,
                         detail = Detail.TETHER
                     ),
@@ -192,6 +213,12 @@ fun EssentialsScreen(
                 icon = Icons.Outlined.Highlight,
                 items = listOf(
                     EssentialItem(
+                        title = "Notification Lighting & Flashlight Pulse",
+                        summary = "Edge lighting and optional camera-flash notification alerts",
+                        icon = Icons.Outlined.NotificationsActive,
+                        detail = Detail.EDGE_LIGHTING
+                    ),
+                    EssentialItem(
                         title = "Auto DND (Zen Mode)",
                         summary = "Automated Do-Not-Disturb scheduling based on app focus and schedules",
                         icon = Icons.Outlined.DoNotDisturbOn,
@@ -220,12 +247,6 @@ fun EssentialsScreen(
                         summary = "Browse and set wallpapers from multiple sources with auto-changer",
                         icon = Icons.Outlined.Wallpaper,
                         detail = Detail.WALLYOU
-                    ),
-                    EssentialItem(
-                        title = "Photo Watermark & EXIF Studio",
-                        summary = "Luxury Leica frame & Hasselblad minimal branding with live EXIF strip",
-                        icon = Icons.Outlined.PhotoCamera,
-                        detail = Detail.WATERMARK
                     ),
                     EssentialItem(
                         title = "Universal Android Debloater (UAD)",
@@ -292,6 +313,18 @@ fun EssentialsScreen(
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back")
                     }
+                },
+                actions = {
+                    val allExpanded = categories.all { expandedStates[it.title] == true }
+                    IconButton(onClick = {
+                        val target = !allExpanded
+                        categories.forEach { expandedStates[it.title] = target }
+                    }) {
+                        Icon(
+                            if (allExpanded) Icons.Outlined.UnfoldLess else Icons.Outlined.UnfoldMore,
+                            contentDescription = if (allExpanded) "Collapse All" else "Expand All"
+                        )
+                    }
                 }
             )
         }
@@ -301,7 +334,7 @@ fun EssentialsScreen(
                 .fillMaxSize()
                 .padding(innerPadding)
                 .padding(horizontal = 16.dp),
-            contentPadding = PaddingValues(vertical = 12.dp),
+            contentPadding = PaddingValues(top = 12.dp, bottom = bottomPadding + 12.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             // Search field
@@ -309,7 +342,7 @@ fun EssentialsScreen(
                 OutlinedTextField(
                     value = searchQuery,
                     onValueChange = { searchQuery = it },
-                    placeholder = { Text("Search Essentials features…") },
+                    placeholder = { Text("Search Essentials featuresâ€¦") },
                     leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
                     trailingIcon = {
                         if (searchQuery.isNotEmpty()) {
@@ -334,8 +367,8 @@ fun EssentialsScreen(
 
                 Card(
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(20.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
+                    shape = MaterialTheme.shapes.extraLarge,
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
                 ) {
                     Column(modifier = Modifier.fillMaxWidth()) {
                         // Category Header
@@ -450,15 +483,49 @@ fun EssentialsScreen(
                                                         lineHeight = 15.sp,
                                                         maxLines = 2
                                                     )
+                                                    if (item.detail in activeDetails) {
+                                                        Text(
+                                                            text = stringResource(R.string.essentials_status_active),
+                                                            style = MaterialTheme.typography.labelSmall,
+                                                            color = MaterialTheme.colorScheme.primary,
+                                                            modifier = Modifier.padding(top = 3.dp)
+                                                        )
+                                                    }
                                                 }
                                             }
 
-                                            Icon(
-                                                Icons.AutoMirrored.Outlined.KeyboardArrowRight,
-                                                contentDescription = "Open",
-                                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                modifier = Modifier.size(20.dp)
-                                            )
+                                            if (item.detail in quickToggleStates) {
+                                                ExpressiveSwitch(
+                                                    checked = quickToggleStates[item.detail] == true,
+                                                    onCheckedChange = { enabled ->
+                                                        quickToggleStates = quickToggleStates + (item.detail to enabled)
+                                                        scope.launch {
+                                                            withContext(Dispatchers.IO) {
+                                                                when (item.detail) {
+                                                                    Detail.FORCE_DARK -> {
+                                                                        ForceDark.setEnabled(enabled)
+                                                                        if (!enabled) ForceDark.restoreAlways()
+                                                                        HidingWatchService.refresh(context)
+                                                                    }
+                                                                    Detail.AUTODND -> AutoDndManager.setEnabled(context, enabled)
+                                                                    Detail.FREEZER -> FreezerManager.setAutoFreezeEnabled(context, enabled)
+                                                                    else -> Unit
+                                                                }
+                                                            }
+                                                            activeDetails = runCatching {
+                                                                ActiveFeaturesRegistry.getActiveDetails(context)
+                                                            }.getOrDefault(activeDetails)
+                                                        }
+                                                    }
+                                                )
+                                            } else {
+                                                Icon(
+                                                    Icons.AutoMirrored.Outlined.KeyboardArrowRight,
+                                                    contentDescription = "Open",
+                                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                    modifier = Modifier.size(20.dp)
+                                                )
+                                            }
                                         }
                                     }
                                 }

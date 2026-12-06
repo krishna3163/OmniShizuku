@@ -1,12 +1,14 @@
 package moe.shizuku.manager.ui.screen
 
 import android.content.Context
+import android.content.ClipData
 import android.content.Intent
 import android.net.Uri
 import android.os.ParcelFileDescriptor
 import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -40,6 +42,7 @@ import androidx.compose.material.icons.outlined.DriveFileRenameOutline
 import androidx.compose.material.icons.outlined.FolderZip
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.SelectAll
 import androidx.compose.material.icons.outlined.Sort
 import androidx.compose.material3.AlertDialog
@@ -299,6 +302,33 @@ fun FilesScreen(bottomPadding: Dp, onBack: () -> Unit) {
                                 }
                             )
                         }
+                        val sharePath = selected.singleOrNull()
+                        if (sharePath != null && shown.any { !it.directory && join(path, it.name) == sharePath }) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.files_action_share)) },
+                                leadingIcon = { Icon(Icons.Outlined.Share, contentDescription = null) },
+                                onClick = {
+                                    actionsMenu = false
+                                    val encodedPath = sharePath.trimStart('/').split('/').joinToString("/") { Uri.encode(it) }
+                                    val uri = Uri.Builder()
+                                        .scheme("content")
+                                        .authority("${context.packageName}.files")
+                                        .encodedPath("/$encodedPath")
+                                        .build()
+                                    val send = Intent(Intent.ACTION_SEND).apply {
+                                        type = context.contentResolver.getType(uri) ?: "*/*"
+                                        putExtra(Intent.EXTRA_STREAM, uri)
+                                        clipData = ClipData.newUri(context.contentResolver, "Shared file", uri)
+                                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                    }
+                                    runCatching {
+                                        context.startActivity(Intent.createChooser(send, null))
+                                    }.onFailure {
+                                        Toast.makeText(context, "Could not share this file", Toast.LENGTH_SHORT).show()
+                                    }
+                                }
+                            )
+                        }
                         DropdownMenuItem(
                             text = { Text(stringResource(R.string.files_action_copy)) },
                             leadingIcon = { Icon(Icons.Outlined.ContentCopy, contentDescription = null) },
@@ -445,16 +475,35 @@ fun FilesScreen(bottomPadding: Dp, onBack: () -> Unit) {
 
         // Where we are, on a row that scrolls sideways rather than one that ellipsises: a deep
         // path is long by nature, and the end of it is the part being read.
-        Text(
-            text = path,
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 4.dp)
-        )
+        val pathRoot = Roots.firstOrNull { it.path != "/" && (path == it.path || path.startsWith("${it.path}/")) }
+            ?: Roots.first { it.path == "/" }
+        val basePath = pathRoot.path
+        val relativePath = if (basePath == "/") path.trim('/').takeIf(String::isNotEmpty).orEmpty()
+            else path.removePrefix(basePath).trim('/')
+        Row(
+            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = stringResource(pathRoot.label),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.clickable { path = basePath }
+            )
+            var ancestor = basePath.trimEnd('/').ifEmpty { "/" }
+            relativePath.split('/').filter(String::isNotEmpty).forEach { segment ->
+                Text("  ›  ", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                ancestor = if (ancestor == "/") "/$segment" else "$ancestor/$segment"
+                val destination = ancestor
+                Text(
+                    text = segment,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (destination == path) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.clickable { path = destination }
+                )
+            }
+        }
 
         Row(
             modifier = Modifier

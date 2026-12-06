@@ -11,6 +11,7 @@ package moe.shizuku.manager.module
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.content.ContextWrapper
 import android.graphics.BitmapFactory
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -26,6 +27,8 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.border
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -40,7 +43,10 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -105,6 +111,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.fragment.app.FragmentActivity
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import kotlinx.coroutines.launch
@@ -115,7 +122,11 @@ import moe.shizuku.manager.module.update.UpdateChecker
 import moe.shizuku.manager.ui.compose.ExpressiveSwitch
 import moe.shizuku.manager.ui.compose.ShizukuIcon
 import moe.shizuku.manager.ui.compose.ShizukuLazyScaffold
+import moe.shizuku.manager.ui.theme.LocalAmoledTheme
+import moe.shizuku.manager.ui.theme.OmniTokens
 import moe.shizuku.manager.utils.AiExplainUtil
+import moe.shizuku.manager.security.AuthManager
+import moe.shizuku.manager.security.SecuritySettings
 
 private val MODULE_MIME_TYPES = arrayOf(
     "application/zip",
@@ -134,6 +145,20 @@ fun ModulesScreen(
     val context = LocalContext.current
     val view = LocalView.current
     val scope = rememberCoroutineScope()
+
+    fun authorizeModuleAction(action: () -> Unit) {
+        val protectedAction = SecuritySettings.ProtectedAction.MODULE_MANAGEMENT
+        if (!SecuritySettings.isActionProtected(protectedAction)) {
+            action()
+            return
+        }
+        val activity = context.findFragmentActivity()
+        if (activity == null) {
+            Toast.makeText(context, "Authentication is unavailable; action was not run", Toast.LENGTH_LONG).show()
+            return
+        }
+        AuthManager.executeWithAuth(activity, protectedAction, action)
+    }
     var showCatalog by remember { mutableStateOf(false) }
     var modules by modulesState
     var checkingUpdates by remember { mutableStateOf(false) }
@@ -201,7 +226,7 @@ fun ModulesScreen(
         }
     }
 
-    fun updateModule(module: AdbModule) {
+    fun performModuleUpdate(module: AdbModule) {
         val info = module.updateInfo ?: return
         liveLogHidden = false
         aiExplanation = null
@@ -261,7 +286,11 @@ fun ModulesScreen(
         }
     }
 
-    fun runModuleAction(module: AdbModule) {
+    fun updateModule(module: AdbModule) {
+        authorizeModuleAction { performModuleUpdate(module) }
+    }
+
+    fun performModuleAction(module: AdbModule) {
         liveLogHidden = false
         aiExplanation = null
         aiLoading = false
@@ -274,7 +303,11 @@ fun ModulesScreen(
         }
     }
 
-    fun runModuleService(module: AdbModule) {
+    fun runModuleAction(module: AdbModule) {
+        authorizeModuleAction { performModuleAction(module) }
+    }
+
+    fun performModuleService(module: AdbModule) {
         liveLogHidden = false
         aiExplanation = null
         aiLoading = false
@@ -287,31 +320,37 @@ fun ModulesScreen(
         }
     }
 
+    fun runModuleService(module: AdbModule) {
+        authorizeModuleAction { performModuleService(module) }
+    }
+
     val zipLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument()
     ) { uri ->
         uri ?: return@rememberLauncherForActivityResult
-        liveLogHidden = false
-        aiExplanation = null
-        aiLoading = false
-        AdbModuleManager.launchInstallFromUri(
-            context = context,
-            uri = uri,
-            displayName = uri.lastPathSegment?.substringAfterLast('/') ?: "ZIP Module"
-        ) { result ->
-            result.onSuccess { module ->
-                Toast.makeText(
-                    context,
-                    context.getString(R.string.modules_install_success, module.name),
-                    Toast.LENGTH_SHORT
-                ).show()
-                reload()
-            }.onFailure {
-                Toast.makeText(
-                    context,
-                    context.getString(R.string.modules_install_failed, it.message ?: it.javaClass.simpleName),
-                    Toast.LENGTH_LONG
-                ).show()
+        authorizeModuleAction {
+            liveLogHidden = false
+            aiExplanation = null
+            aiLoading = false
+            AdbModuleManager.launchInstallFromUri(
+                context = context,
+                uri = uri,
+                displayName = uri.lastPathSegment?.substringAfterLast('/') ?: "ZIP Module"
+            ) { result ->
+                result.onSuccess { module ->
+                    Toast.makeText(
+                        context,
+                        context.getString(R.string.modules_install_success, module.name),
+                        Toast.LENGTH_SHORT
+                    ).show()
+                    reload()
+                }.onFailure {
+                    Toast.makeText(
+                        context,
+                        context.getString(R.string.modules_install_failed, it.message ?: it.javaClass.simpleName),
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
             }
         }
     }
@@ -324,6 +363,161 @@ fun ModulesScreen(
             }
         )
     } else {
+        var mainTab by remember { mutableStateOf(0) }
+        var subTab by remember { mutableStateOf(0) }
+        val mainTabs = listOf("Shizuku Apps", "AxManager Plugins", "ADB / Magisk")
+        val subTabs = when (mainTab) {
+            0 -> listOf("Authorized Apps", "Shizuku Store")
+            1 -> listOf("Installed", "AVX Plugin Store")
+            else -> listOf("Installed Modules", "Module Store")
+        }
+
+        Column(modifier = Modifier.fillMaxSize().statusBarsPadding()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(
+                    text = stringResource(R.string.modules_title),
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.SemiBold
+                )
+                FilledTonalButton(
+                    modifier = Modifier.height(36.dp),
+                    contentPadding = ButtonDefaults.ButtonWithIconContentPadding,
+                    onClick = { authorizeModuleAction { zipLauncher.launch(MODULE_MIME_TYPES) } }
+                ) {
+                    ShizukuIcon(
+                        R.drawable.ic_outline_arrow_upward_24,
+                        modifier = Modifier
+                            .padding(end = 6.dp)
+                            .size(16.dp)
+                    )
+                    Text(stringResource(R.string.modules_install_zip))
+                }
+            }
+
+            Surface(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp),
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.surfaceContainerHigh
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    mainTabs.forEachIndexed { index, title ->
+                        val selected = mainTab == index
+                        Surface(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clickable {
+                                    mainTab = index
+                                    subTab = 0
+                                },
+                            shape = CircleShape,
+                            color = if (selected) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent
+                        ) {
+                            Box(
+                                modifier = Modifier.padding(vertical = 8.dp, horizontal = 6.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = title,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                                    color = if (selected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            Surface(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp),
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.surfaceContainer
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    subTabs.forEachIndexed { index, title ->
+                        val selected = subTab == index
+                        Surface(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clickable { subTab = index },
+                            shape = CircleShape,
+                            color = if (selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent
+                        ) {
+                            Box(
+                                modifier = Modifier.padding(vertical = 7.dp, horizontal = 8.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = title,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                                    color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(4.dp))
+
+            when {
+                mainTab == 0 && subTab == 0 -> ShizukuAuthorizedAppsView(modifier = Modifier.weight(1f))
+                mainTab == 0 && subTab == 1 -> Box(modifier = Modifier.weight(1f)) {
+                    moe.shizuku.manager.ui.screen.CatalogScreen(
+                        kind = moe.shizuku.manager.ui.screen.CatalogKind.APPS,
+                        installedKeys = emptySet(),
+                        onInstalled = {},
+                        onBack = { subTab = 0 }
+                    )
+                }
+                mainTab == 1 && subTab == 0 -> Box(
+                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        "No AxManager plugins installed yet. Check AVX Plugin Store!",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                mainTab == 1 && subTab == 1 -> StoreCategoryView(
+                    slugs = listOf(MagiskModuleStore.CAT_AXMANAGER_PLUGIN),
+                    websiteUrl = "https://www.magiskmodule.com/category/axmanager-plugin",
+                    disclaimerText = "Disclaimer: Third-party plugins are hosted on magiskmodule.com. Review before installing.",
+                    modifier = Modifier.weight(1f)
+                )
+                mainTab == 2 && subTab == 1 -> StoreCategoryView(
+                    slugs = listOf(MagiskModuleStore.CAT_ROOT_MODULES, MagiskModuleStore.CAT_NON_ROOT_MODULES),
+                    websiteUrl = "https://www.magiskmodule.com/category/root-modules",
+                    modifier = Modifier.weight(1f)
+                )
+                else -> Box(modifier = Modifier.weight(1f)) {
         ShizukuLazyScaffold(
             title = stringResource(R.string.modules_title),
             onNavigateUp = null,
@@ -336,15 +530,13 @@ fun ModulesScreen(
             },
             actions = {
                 ModuleTabsSwitcher(
-                    onCatalog = { showCatalog = true }
+                    onCatalog = { authorizeModuleAction { showCatalog = true } }
                 )
                 Spacer(modifier = Modifier.size(8.dp))
                 FilledTonalButton(
                     modifier = Modifier.height(36.dp),
                     contentPadding = ButtonDefaults.ButtonWithIconContentPadding,
-                    onClick = {
-                        zipLauncher.launch(MODULE_MIME_TYPES)
-                    }
+                    onClick = { authorizeModuleAction { zipLauncher.launch(MODULE_MIME_TYPES) } }
                 ) {
                     ShizukuIcon(
                         R.drawable.ic_outline_arrow_upward_24,
@@ -359,7 +551,9 @@ fun ModulesScreen(
             item {
                 AnimatedContent(targetState = modules.isEmpty(), label = "module-empty-state") { empty ->
                     if (empty) {
-                        EmptyModulesCard(onInstall = { zipLauncher.launch(MODULE_MIME_TYPES) })
+                        EmptyModulesCard(onInstall = {
+                            authorizeModuleAction { zipLauncher.launch(MODULE_MIME_TYPES) }
+                        })
                     }
                 }
             }
@@ -371,42 +565,51 @@ fun ModulesScreen(
                     trusted = ModuleSettings.isModuleTrusted(module.id),
                     modifier = Modifier.animateItem(),
                     onToggle = {
-                        scope.launch {
-                            AdbModuleManager.setEnabled(module, !module.enabled)
-                            reload()
+                        authorizeModuleAction {
+                            scope.launch {
+                                AdbModuleManager.setEnabled(module, !module.enabled)
+                                reload()
+                            }
                         }
                     },
                     onRunAction = {
-                        if (ModuleSettings.recommandForAction()) {
-                            pendingCommand = ModuleCommandRequest(
-                                module = module,
-                                source = ModuleCommandSource.ACTION,
-                                command = module.actionCommandPreview()
-                            )
-                        } else {
-                            runModuleAction(module)
+                        authorizeModuleAction {
+                            if (ModuleSettings.recommandForAction()) {
+                                pendingCommand = ModuleCommandRequest(
+                                    module = module,
+                                    source = ModuleCommandSource.ACTION,
+                                    command = module.actionCommandPreview()
+                                )
+                            } else {
+                                performModuleAction(module)
+                            }
                         }
                     },
                     onRunService = {
-                        runModuleService(module)
+                        authorizeModuleAction { performModuleService(module) }
                     },
                     onOpenWebUi = {
-                        onOpenWebUi(module.id)
+                        authorizeModuleAction { onOpenWebUi(module.id) }
                     },
                     onCreateShortcut = {
                         onCreateShortcut?.invoke(module) ?: ModuleShortcutHelper.addModuleShortcut(context, module)
                     },
-                    onDelete = { deleteTarget = module },
+                    onDelete = { authorizeModuleAction { deleteTarget = module } },
                     onTrustChange = { trusted ->
-                        scope.launch {
-                            ModuleSettings.setModuleTrusted(module.id, trusted)
-                            AdbModuleManager.setEnabled(module, trusted)
-                            reload()
+                        authorizeModuleAction {
+                            scope.launch {
+                                ModuleSettings.setModuleTrusted(module.id, trusted)
+                                AdbModuleManager.setEnabled(module, trusted)
+                                reload()
+                            }
                         }
                     },
                     onUpdateModule = { updateModule(module) }
                 )
             }
+        }
+            }
+        }
         }
     }
 
@@ -425,7 +628,7 @@ fun ModulesScreen(
                         val moduleInfo = "Module: ${live.moduleName} (${live.moduleId})"
                         val scriptInfo = live.subtitle.ifBlank { live.kind.name }
                         aiExplanation = AiExplainUtil.explainFailure(
-                            contextStr = "Shevery Android app, module ${live.kind.name.lowercase()}",
+                            contextStr = "OmniShizuku Android app, module ${live.kind.name.lowercase()}",
                             inputDetail = "$moduleInfo, target = $scriptInfo",
                             outputLog = live.text,
                             apiKey = apiKey
@@ -484,10 +687,12 @@ fun ModulesScreen(
             confirmButton = {
                 TextButton(
                     onClick = {
-                        scope.launch {
-                            AdbModuleManager.delete(module)
-                            deleteTarget = null
-                            reload()
+                        authorizeModuleAction {
+                            scope.launch {
+                                AdbModuleManager.delete(module)
+                                deleteTarget = null
+                                reload()
+                            }
                         }
                     }
                 ) {
@@ -518,6 +723,12 @@ fun ModulesScreen(
     }
 }
 
+private tailrec fun Context.findFragmentActivity(): FragmentActivity? = when (this) {
+    is FragmentActivity -> this
+    is ContextWrapper -> baseContext.findFragmentActivity()
+    else -> null
+}
+
 private fun AdbModule.actionCommandPreview(): String {
     val script = actionScript ?: return "sh action.sh"
     val content = runCatching { script.readText().trim() }.getOrDefault("")
@@ -537,10 +748,21 @@ private const val MAX_RECOMMAND_COMMAND_CHARS = 64 * 1024
 @Composable
 private fun EmptyModulesCard(onInstall: () -> Unit) {
     Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.extraLarge,
-        color = MaterialTheme.colorScheme.surfaceContainer,
-        tonalElevation = 1.dp
+        modifier = Modifier
+            .fillMaxWidth()
+            .then(
+                if (LocalAmoledTheme.current) {
+                    Modifier.border(
+                        width = OmniTokens.hairlineWidth,
+                        color = MaterialTheme.colorScheme.outlineVariant,
+                        shape = OmniTokens.shapeLarge
+                    )
+                } else {
+                    Modifier
+                }
+            ),
+        shape = OmniTokens.shapeLarge,
+        color = MaterialTheme.colorScheme.surfaceContainer
     ) {
         Column(
             modifier = Modifier.padding(18.dp),
@@ -548,12 +770,12 @@ private fun EmptyModulesCard(onInstall: () -> Unit) {
         ) {
             Text(
                 text = stringResource(R.string.modules_empty_title),
-                style = MaterialTheme.typography.titleMedium,
+                style = OmniTokens.displayMedium(),
                 fontWeight = FontWeight.SemiBold
             )
             Text(
                 text = stringResource(R.string.modules_empty_summary),
-                style = MaterialTheme.typography.bodyMedium,
+                style = OmniTokens.bodyMedium(),
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             FilledTonalButton(onClick = onInstall) {
@@ -601,7 +823,7 @@ private fun ModuleCard(
     Surface(
         modifier = modifier
             .fillMaxWidth()
-            .clip(MaterialTheme.shapes.extraLarge)
+            .clip(OmniTokens.shapeLarge)
             .combinedClickable(
                 onClick = { expanded = !expanded },
                 onLongClick = {
@@ -609,10 +831,20 @@ private fun ModuleCard(
                     showTrustAction = !showTrustAction
                 }
             )
-            .animateContentSize(animationSpec = tween(280)),
-        shape = MaterialTheme.shapes.extraLarge,
-        color = containerColor,
-        tonalElevation = 1.dp
+            .animateContentSize(animationSpec = tween(280))
+            .then(
+                if (LocalAmoledTheme.current) {
+                    Modifier.border(
+                        width = OmniTokens.hairlineWidth,
+                        color = MaterialTheme.colorScheme.outlineVariant,
+                        shape = OmniTokens.shapeLarge
+                    )
+                } else {
+                    Modifier
+                }
+            ),
+        shape = OmniTokens.shapeLarge,
+        color = containerColor
     ) {
         Column {
             ModuleBanner(module)
@@ -986,7 +1218,7 @@ fun ModuleLiveConsoleDialog(
                 .padding(horizontal = 12.dp, vertical = 12.dp),
             shape = MaterialTheme.shapes.extraLarge,
             color = MaterialTheme.colorScheme.surfaceContainerHigh,
-            tonalElevation = 6.dp
+            border = BorderStroke(OmniTokens.hairlineWidth, OmniTokens.hairlineColor())
         ) {
             Column(
                 modifier = Modifier.fillMaxSize()

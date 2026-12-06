@@ -58,6 +58,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import moe.shizuku.manager.ui.component.PillButton
+import moe.shizuku.manager.ui.theme.OmniTokens
 import moe.shizuku.manager.ui.component.ScrollToTopButton
 import moe.shizuku.manager.ui.component.PillButtonQuiet
 import moe.shizuku.manager.R
@@ -94,13 +95,12 @@ fun PermissionsScreen(onBack: () -> Unit) {
     var localNetwork by remember {
         mutableStateOf(localNetworkPermission()?.let { context.hasPermission(it) } ?: true)
     }
-    var usageAccess by remember { mutableStateOf(HidingGrants.usageAccess()) }
-    var dump by remember { mutableStateOf(HidingGrants.dump()) }
+    var usageAccess by remember { mutableStateOf(false) }
+    var dump by remember { mutableStateOf(false) }
     // The one row on this page that is this app's own change to the device rather than a
     // permission the platform holds: the process monitor is on until somebody turns it off.
-    var processesSurvive by remember {
-        mutableStateOf(PhantomProcessKiller.isMonitorDisabled(context))
-    }
+    var processesSurvive by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
 
     fun refresh() {
         notifications = context.hasPermission(POST_NOTIFICATIONS)
@@ -108,18 +108,24 @@ fun PermissionsScreen(onBack: () -> Unit) {
         batteryIgnored = SettingsHelper.isIgnoringBatteryOptimizations(context)
         accessibility = context.isAccessibilityEnabled()
         localNetwork = localNetworkPermission()?.let { context.hasPermission(it) } ?: true
-        usageAccess = HidingGrants.usageAccess()
-        dump = HidingGrants.dump()
-        processesSurvive = PhantomProcessKiller.isMonitorDisabled(context)
+        scope.launch {
+            val (u, d, p) = withContext(Dispatchers.IO) {
+                Triple(
+                    HidingGrants.usageAccess(),
+                    HidingGrants.dump(),
+                    PhantomProcessKiller.isMonitorDisabled(context)
+                )
+            }
+            usageAccess = u
+            dump = d
+            processesSurvive = p
+        }
     }
 
     // Which permission the request on screen is for, so the answer can be attributed to it,
     // and which ones this session has learned the system will no longer ask about.
     var askedPermission by remember { mutableStateOf<String?>(null) }
     var stuckPermissions by remember { mutableStateOf(emptySet<String>()) }
-    // The two grants below are shell commands rather than dialogs, so they are run from a
-    // coroutine rather than through the permission launcher.
-    val scope = rememberCoroutineScope()
 
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -160,7 +166,7 @@ fun PermissionsScreen(onBack: () -> Unit) {
 
     Column(modifier = Modifier.fillMaxSize()) {
         TopAppBar(
-            title = { Text(stringResource(R.string.settings_permissions)) },
+            title = { Column { Text(stringResource(R.string.settings_permissions)); Text("Review runtime and app permissions where supported.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1) } },
             windowInsets = WindowInsets(0.dp, 0.dp, 0.dp, 0.dp),
             navigationIcon = {
                 IconButton(onClick = onBack) {
@@ -402,13 +408,13 @@ private fun PermissionRow(
                 modifier = Modifier
                     .size(40.dp)
                     .clip(MaterialTheme.shapes.medium)
-                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)),
+                    .background(OmniTokens.brandPrimary().copy(alpha = 0.12f)),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     icon,
                     contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
+                    tint = OmniTokens.brandPrimary(),
                     modifier = Modifier.size(22.dp)
                 )
             }
@@ -441,7 +447,7 @@ private fun PermissionRow(
                     Icon(
                         Icons.Rounded.CheckCircle,
                         contentDescription = stringResource(R.string.permissions_allowed),
-                        tint = MaterialTheme.colorScheme.primary,
+                        tint = OmniTokens.brandPrimary(),
                         modifier = Modifier.size(20.dp)
                     )
                     if (revertLabel != null && onRevert != null) {

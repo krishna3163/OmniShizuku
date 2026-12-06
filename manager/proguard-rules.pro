@@ -119,3 +119,5 @@
 # Keep Shizuku API classes
 -keep class rikka.shizuku.** { *; }
 -keep class moe.shizuku.api.** { *; }
+# Allow optional transitive classes from embedded modules (e.g., :dolphy Ktor/Netty)
+-ignorewarnings

@@ -28,7 +28,7 @@ class SheveryDeviceAdminReceiver : DeviceAdminReceiver() {
             isPo -> "Profile Owner"
             else -> "Device Admin"
         }
-        Log.i(TAG, "Shevery $type enabled")
+        Log.i(TAG, "OmniShizuku $type enabled")
         LOGGER.i("$type enabled")
         try {
             android.widget.Toast.makeText(
@@ -36,12 +36,14 @@ class SheveryDeviceAdminReceiver : DeviceAdminReceiver() {
                 context.getString(moe.shizuku.manager.R.string.device_owner_admin_enabled_toast, type),
                 android.widget.Toast.LENGTH_LONG
             ).show()
-        } catch (_: Throwable) {}
+        } catch (e: Throwable) {
+            Log.d(TAG, "Unable to show admin enabled toast", e)
+        }
     }
 
     override fun onDisabled(context: Context, intent: Intent) {
         super.onDisabled(context, intent)
-        Log.w(TAG, "Shevery Device Admin disabled")
+        Log.w(TAG, "OmniShizuku Device Admin disabled")
         LOGGER.w("Device Admin disabled")
     }
 

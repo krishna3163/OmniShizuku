@@ -1,11 +1,11 @@
 package moe.shizuku.manager.ui.screen
 
-import android.content.ClipData
-import android.content.ClipDescription
-import android.content.ClipboardManager
 import android.content.Context
+import android.content.ContextWrapper
 import android.net.Uri
-import android.os.PersistableBundle
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
+import android.net.wifi.WifiManager
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -14,6 +14,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -27,11 +29,14 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.MoreVert
+import androidx.compose.material.icons.outlined.QrCode2
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material.icons.outlined.Wifi
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -42,12 +47,14 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -55,23 +62,32 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.fragment.app.FragmentActivity
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import android.graphics.Bitmap
+import com.google.zxing.BarcodeFormat
+import com.google.zxing.qrcode.QRCodeWriter
 import moe.shizuku.manager.ui.component.televisionTextInput
+import moe.shizuku.manager.ui.theme.OmniTokens
 import moe.shizuku.manager.R
 import moe.shizuku.manager.manage.WifiBackup
 import moe.shizuku.manager.manage.WifiControl
 import moe.shizuku.manager.utils.Diag
 import moe.shizuku.manager.manage.WifiPasswords
+import moe.shizuku.manager.security.SensitiveClipboard
+import moe.shizuku.manager.security.AuthManager
 import moe.shizuku.manager.ui.component.CenteredMessage
 import moe.shizuku.manager.ui.component.PillButton
 import moe.shizuku.manager.ui.component.PillButtonQuiet
@@ -94,6 +110,21 @@ private data class WifiRow(
     /** Null when the shell's list does not have this name, so nothing can be done to it. */
     val id: Int?
 )
+
+private data class WifiLinkDetails(
+    val frequencyMhz: Int?,
+    val signalDbm: Int?,
+    val linkSpeedMbps: Int?,
+    val localIp: String?,
+    val gateway: String?,
+    val dnsServers: List<String>
+)
+
+private enum class WifiCredentialAction {
+    REVEAL,
+    QR,
+    COPY
+}
 
 /**
  * The passwords of the networks this phone has saved, and what can be done to them.
@@ -119,6 +150,7 @@ fun WifiPasswordsScreen(bottomPadding: Dp, onBack: () -> Unit) {
     val scope = rememberCoroutineScope()
     var outcome by remember { mutableStateOf<WifiPasswords.Outcome?>(null) }
     var connected by remember { mutableStateOf<String?>(null) }
+    var linkDetails by remember { mutableStateOf<WifiLinkDetails?>(null) }
     // Null while the radio's state is unknown, which is not the same as off: the hint below is
     // only shown when the phone said so.
     var radioOn by remember { mutableStateOf<Boolean?>(null) }
@@ -140,17 +172,23 @@ fun WifiPasswordsScreen(bottomPadding: Dp, onBack: () -> Unit) {
     var exportFormat by remember { mutableStateOf(WifiBackup.Format.COMPRESSED) }
     var exportPassword by remember { mutableStateOf("") }
     var choosingExport by remember { mutableStateOf(false) }
+    var confirmUnencryptedExport by remember { mutableStateOf(false) }
     // A file that turned out to be encrypted: kept so the same bytes do not have to be read twice.
     var pendingImport by remember { mutableStateOf<ByteArray?>(null) }
     var importPassword by remember { mutableStateOf("") }
+    var qrNetwork by remember { mutableStateOf<WifiRow?>(null) }
+    var pendingQrNetwork by remember { mutableStateOf<WifiRow?>(null) }
+    var pendingRevealNetwork by remember { mutableStateOf<WifiRow?>(null) }
 
     // All three are asked for together: which row is drawn first depends on the radio, and a list
     // that arrives before the name it should be sorted by reorders itself under the reader's eyes.
     LaunchedEffect(version) {
         outcome = null
+        revealed = emptySet()
         val read = withContext(Dispatchers.IO) {
             Triple(WifiPasswords.read(), WifiControl.state(), WifiControl.saved())
         }
+        linkDetails = withContext(Dispatchers.IO) { readWifiLinkDetails(context) }
         val networks = (read.first as? WifiPasswords.Outcome.Networks)?.items.orEmpty()
         outcome = read.first
         readable = networks
@@ -172,6 +210,52 @@ fun WifiPasswordsScreen(bottomPadding: Dp, onBack: () -> Unit) {
         }
     }
 
+    fun authenticateForSensitiveAction(network: WifiRow, action: WifiCredentialAction) {
+        if (!AuthManager.canAuthenticate(context)) {
+            toast(context, context.getString(R.string.wifi_credentials_auth_required))
+            return
+        }
+        val activity = context.findFragmentActivity()
+        if (activity == null) {
+            toast(context, context.getString(R.string.wifi_credentials_auth_unavailable))
+            return
+        }
+        AuthManager.authenticate(
+            activity = activity,
+            title = context.getString(R.string.wifi_credentials_auth_title),
+            subtitle = context.getString(
+                when (action) {
+                    WifiCredentialAction.REVEAL -> R.string.wifi_credentials_reveal_subtitle
+                    WifiCredentialAction.QR -> R.string.wifi_credentials_qr_subtitle
+                    WifiCredentialAction.COPY -> R.string.wifi_credentials_copy_subtitle
+                },
+                network.ssid
+            )
+        ) { authenticated ->
+            if (authenticated) {
+                when (action) {
+                    WifiCredentialAction.REVEAL -> {
+                        revealed = revealed + network.ssid
+                        pendingRevealNetwork = null
+                    }
+                    WifiCredentialAction.QR -> {
+                        qrNetwork = network
+                        pendingQrNetwork = null
+                    }
+                    WifiCredentialAction.COPY -> {
+                        if (copyPassword(context, context.getString(R.string.tab_wifi_passwords), network.password)) {
+                            toast(context, context.getString(R.string.toast_copied_to_clipboard))
+                        } else {
+                            toast(context, context.getString(R.string.wifi_passwords_action_failed))
+                        }
+                    }
+                }
+            } else {
+                toast(context, context.getString(R.string.wifi_credentials_auth_failed))
+            }
+        }
+    }
+
     fun importNetworks(networks: List<WifiBackup.Network>) {
         perform {
             val added = WifiControl.importAll(networks)
@@ -184,15 +268,31 @@ fun WifiPasswordsScreen(bottomPadding: Dp, onBack: () -> Unit) {
     val createFile = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument(EXPORT_MIME)
     ) { uri ->
-        if (uri == null) return@rememberLauncherForActivityResult
+        if (uri == null) {
+            exportPassword = ""
+            exportRows = emptyList()
+            return@rememberLauncherForActivityResult
+        }
+        val rows = exportRows
+        val format = exportFormat
+        val password = exportPassword
+        exportPassword = ""
+        exportRows = emptyList()
         perform {
-            val bytes = WifiBackup.encode(exportRows, exportFormat, exportPassword)
+            val bytes = WifiBackup.encode(rows, format, password)
                 ?: return@perform context.getString(R.string.wifi_backup_needs_android8)
             if (!writeFile(context, uri, bytes)) {
                 return@perform context.getString(R.string.wifi_backup_unwritable)
             }
-            context.getString(R.string.wifi_backup_exported, exportRows.size)
+            context.getString(R.string.wifi_backup_exported, rows.size)
         }
+    }
+
+    fun launchExportDocument() {
+        val stamp = SimpleDateFormat("yyyyMMdd-HHmm", Locale.US).format(Date())
+        createFile.launch(
+            WifiBackup.fileName(exportFormat, exportPassword.isNotEmpty(), stamp)
+        )
     }
 
     val openFile = rememberLauncherForActivityResult(
@@ -354,6 +454,14 @@ fun WifiPasswordsScreen(bottomPadding: Dp, onBack: () -> Unit) {
 
                 SearchField(query = query, onQuery = { query = it })
 
+                connected?.let { ssid ->
+                    CurrentConnectionCard(
+                        ssid = ssid,
+                        details = linkDetails,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
+                    )
+                }
+
                 // Said before anything is tried rather than only when Connect is tapped: with the
                 // radio off, the menu's own answer is the only place the reason would appear.
                 if (radioOn == false) {
@@ -361,6 +469,19 @@ fun WifiPasswordsScreen(bottomPadding: Dp, onBack: () -> Unit) {
                         text = stringResource(R.string.wifi_passwords_wifi_off_hint),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+                    )
+                }
+
+                val weakNetworkCount = current.items.count {
+                    it.security.equals("Open", ignoreCase = true) ||
+                        it.security.equals("WEP", ignoreCase = true)
+                }
+                if (weakNetworkCount > 0) {
+                    Text(
+                        text = stringResource(R.string.wifi_passwords_weak_security_warning, weakNetworkCount),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
                     )
                 }
@@ -396,7 +517,6 @@ fun WifiPasswordsScreen(bottomPadding: Dp, onBack: () -> Unit) {
                     items(rows, key = { it.ssid }) { network ->
                         val isConnected = network.ssid == connected
                         val isRevealed = network.ssid in revealed
-                        val label = stringResource(R.string.tab_wifi_passwords)
 
                         SegmentedCard {
                             SegmentedListItem(
@@ -427,10 +547,10 @@ fun WifiPasswordsScreen(bottomPadding: Dp, onBack: () -> Unit) {
                                         if (network.password.isNotEmpty()) {
                                             IconButton(
                                                 onClick = {
-                                                    revealed = if (isRevealed) {
-                                                        revealed - network.ssid
+                                                    if (isRevealed) {
+                                                        revealed = revealed - network.ssid
                                                     } else {
-                                                        revealed + network.ssid
+                                                        pendingRevealNetwork = network
                                                     }
                                                 }
                                             ) {
@@ -446,12 +566,10 @@ fun WifiPasswordsScreen(bottomPadding: Dp, onBack: () -> Unit) {
 
                                             IconButton(
                                                 onClick = {
-                                                    if (copyPassword(context, label, network.password)) {
-                                                        toast(
-                                                            context,
-                                                            context.getString(R.string.toast_copied_to_clipboard)
-                                                        )
-                                                    }
+                                                    authenticateForSensitiveAction(
+                                                        network,
+                                                        WifiCredentialAction.COPY
+                                                    )
                                                 }
                                             ) {
                                                 Icon(
@@ -461,6 +579,22 @@ fun WifiPasswordsScreen(bottomPadding: Dp, onBack: () -> Unit) {
                                                     )
                                                 )
                                             }
+                                        }
+
+                                        IconButton(onClick = {
+                                            if (network.security.equals("OWE", ignoreCase = true)) {
+                                                toast(
+                                                    context,
+                                                    context.getString(R.string.wifi_credentials_qr_unsupported)
+                                                )
+                                            } else {
+                                                pendingQrNetwork = network
+                                            }
+                                        }) {
+                                            Icon(
+                                                Icons.Outlined.QrCode2,
+                                                contentDescription = "Show Wi-Fi QR code"
+                                            )
                                         }
 
                                         // Connecting and forgetting are what a saved network can be
@@ -511,6 +645,25 @@ fun WifiPasswordsScreen(bottomPadding: Dp, onBack: () -> Unit) {
 
                                                                 WifiControl.Join.FAILED ->
                                                                     context.getString(R.string.wifi_passwords_action_failed)
+                                                            }
+                                                        }
+                                                    }
+                                                )
+                                                DropdownMenuItem(
+                                                    text = {
+                                                        Text(stringResource(R.string.wifi_passwords_disconnect))
+                                                    },
+                                                    enabled = !busy && isConnected,
+                                                    onClick = {
+                                                        menuFor = null
+                                                        perform {
+                                                            if (WifiControl.disconnect(network.ssid)) {
+                                                                context.getString(
+                                                                    R.string.wifi_passwords_disconnected_toast,
+                                                                    network.ssid
+                                                                )
+                                                            } else {
+                                                                context.getString(R.string.wifi_passwords_action_failed)
                                                             }
                                                         }
                                                     }
@@ -576,6 +729,84 @@ fun WifiPasswordsScreen(bottomPadding: Dp, onBack: () -> Unit) {
         )
     }
 
+    pendingRevealNetwork?.let { network ->
+        AlertDialog(
+            onDismissRequest = { pendingRevealNetwork = null },
+            title = { Text(stringResource(R.string.wifi_credentials_reveal_title)) },
+            text = {
+                Text(
+                    stringResource(R.string.wifi_credentials_reveal_message, network.ssid),
+                    style = MaterialTheme.typography.bodyMedium
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    authenticateForSensitiveAction(network, WifiCredentialAction.REVEAL)
+                }) {
+                    Text(stringResource(R.string.wifi_passwords_show))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingRevealNetwork = null }) {
+                    Text(stringResource(android.R.string.cancel))
+                }
+            }
+        )
+    }
+
+    pendingQrNetwork?.let { network ->
+        AlertDialog(
+            onDismissRequest = { pendingQrNetwork = null },
+            title = { Text(stringResource(R.string.wifi_credentials_qr_title)) },
+            text = {
+                Text(
+                    stringResource(R.string.wifi_credentials_qr_message, network.ssid),
+                    style = MaterialTheme.typography.bodyMedium
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    authenticateForSensitiveAction(network, WifiCredentialAction.QR)
+                }) {
+                    Text(stringResource(R.string.wifi_passwords_qr_confirm))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingQrNetwork = null }) {
+                    Text(stringResource(android.R.string.cancel))
+                }
+            }
+        )
+    }
+
+    qrNetwork?.let { network ->
+        val qrBitmap by produceState<Bitmap?>(null, network) {
+            value = withContext(Dispatchers.Default) { createWifiQrBitmap(network) }
+        }
+        AlertDialog(
+            onDismissRequest = { qrNetwork = null },
+            title = { Text(network.ssid) },
+            text = {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    qrBitmap?.let { bitmap ->
+                        Image(bitmap.asImageBitmap(), contentDescription = "Wi-Fi QR code for ${network.ssid}", modifier = Modifier.size(240.dp))
+                    } ?: run {
+                        Text("Could not create a QR code for this network.")
+                    }
+                    Text(
+                        stringResource(R.string.wifi_credentials_qr_warning),
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { qrNetwork = null }) {
+                    Text(stringResource(android.R.string.ok))
+                }
+            }
+        )
+    }
+
     if (forgettingAll) {
         AlertDialog(
             onDismissRequest = { forgettingAll = false },
@@ -605,7 +836,11 @@ fun WifiPasswordsScreen(bottomPadding: Dp, onBack: () -> Unit) {
 
     if (choosingExport) {
         AlertDialog(
-            onDismissRequest = { choosingExport = false },
+            onDismissRequest = {
+                choosingExport = false
+                exportPassword = ""
+                exportRows = emptyList()
+            },
             title = { Text(stringResource(R.string.wifi_backup_export)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -635,6 +870,7 @@ fun WifiPasswordsScreen(bottomPadding: Dp, onBack: () -> Unit) {
                         onValueChange = { exportPassword = it },
                         singleLine = true,
                         enabled = WifiBackup.canEncrypt(),
+                        visualTransformation = PasswordVisualTransformation(),
                         label = { Text(stringResource(R.string.wifi_backup_password)) },
                         supportingText = {
                             Text(
@@ -654,14 +890,48 @@ fun WifiPasswordsScreen(bottomPadding: Dp, onBack: () -> Unit) {
             confirmButton = {
                 PillButton(onClick = {
                     choosingExport = false
-                    val stamp = SimpleDateFormat("yyyyMMdd-HHmm", Locale.US).format(Date())
-                    createFile.launch(
-                        WifiBackup.fileName(exportFormat, exportPassword.isNotEmpty(), stamp)
-                    )
+                    if (exportPassword.isEmpty()) {
+                        confirmUnencryptedExport = true
+                    } else {
+                        launchExportDocument()
+                    }
                 }) { Text(stringResource(android.R.string.ok)) }
             },
             dismissButton = {
-                PillButtonQuiet(onClick = { choosingExport = false }) {
+                PillButtonQuiet(onClick = {
+                    choosingExport = false
+                    exportPassword = ""
+                    exportRows = emptyList()
+                }) {
+                    Text(stringResource(android.R.string.cancel))
+                }
+            }
+        )
+    }
+
+    if (confirmUnencryptedExport) {
+        AlertDialog(
+            onDismissRequest = { confirmUnencryptedExport = false },
+            title = { Text(stringResource(R.string.wifi_backup_unencrypted_title)) },
+            text = {
+                Text(
+                    stringResource(R.string.wifi_backup_unencrypted_message, exportRows.size),
+                    style = MaterialTheme.typography.bodyMedium
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmUnencryptedExport = false
+                    launchExportDocument()
+                }) {
+                    Text(stringResource(R.string.wifi_backup_unencrypted_confirm))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    confirmUnencryptedExport = false
+                    exportRows = emptyList()
+                }) {
                     Text(stringResource(android.R.string.cancel))
                 }
             }
@@ -677,6 +947,7 @@ fun WifiPasswordsScreen(bottomPadding: Dp, onBack: () -> Unit) {
                     value = importPassword,
                     onValueChange = { importPassword = it },
                     singleLine = true,
+                    visualTransformation = PasswordVisualTransformation(),
                     label = { Text(stringResource(R.string.wifi_backup_password)) },
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -684,10 +955,12 @@ fun WifiPasswordsScreen(bottomPadding: Dp, onBack: () -> Unit) {
             confirmButton = {
                 PillButton(onClick = {
                     pendingImport = null
+                    val password = importPassword
+                    importPassword = ""
                     scope.launch {
                         busy = true
                         val decoded = withContext(Dispatchers.IO) {
-                            WifiBackup.decode(bytes, importPassword)
+                            WifiBackup.decode(bytes, password)
                         }
                         busy = false
                         when (decoded) {
@@ -707,6 +980,137 @@ fun WifiPasswordsScreen(bottomPadding: Dp, onBack: () -> Unit) {
             }
         )
     }
+}
+
+@Composable
+private fun CurrentConnectionCard(
+    ssid: String,
+    details: WifiLinkDetails?,
+    modifier: Modifier = Modifier
+) {
+    Card(
+        modifier = modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)
+    ) {
+        Column(
+            modifier = Modifier.padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Text(
+                stringResource(R.string.wifi_connection_details),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSecondaryContainer
+            )
+            Text(ssid, style = MaterialTheme.typography.titleMedium)
+            if (details == null) {
+                Text(
+                    stringResource(R.string.wifi_connection_details_unavailable),
+                    style = MaterialTheme.typography.bodySmall
+                )
+            } else {
+                details.frequencyMhz?.let { frequency ->
+                    val band = when (frequency) {
+                        in 2400..2500 -> stringResource(R.string.wifi_connection_band_24)
+                        in 4900..5924 -> stringResource(R.string.wifi_connection_band_5)
+                        in 5925..7125 -> stringResource(R.string.wifi_connection_band_6)
+                        else -> null
+                    }
+                    if (band != null) {
+                        Text(stringResource(R.string.wifi_connection_frequency, band, frequency))
+                    }
+                }
+                details.signalDbm?.let { signal ->
+                    val signalLabel = when {
+                        signal >= -50 -> R.string.wifi_connection_signal_excellent
+                        signal >= -60 -> R.string.wifi_connection_signal_good
+                        signal >= -70 -> R.string.wifi_connection_signal_fair
+                        else -> R.string.wifi_connection_signal_weak
+                    }
+                    Text(
+                        stringResource(
+                            R.string.wifi_connection_signal,
+                            signal,
+                            stringResource(signalLabel)
+                        )
+                    )
+                }
+                details.linkSpeedMbps?.let {
+                    Text(stringResource(R.string.wifi_connection_link_speed, it))
+                }
+                details.localIp?.let { Text(stringResource(R.string.wifi_connection_ip, it)) }
+                details.gateway?.let { Text(stringResource(R.string.wifi_connection_gateway, it)) }
+                if (details.dnsServers.isNotEmpty()) {
+                    Text(
+                        stringResource(
+                            R.string.wifi_connection_dns,
+                            details.dnsServers.joinToString()
+                        )
+                    )
+                }
+            }
+        }
+    }
+}
+
+private fun readWifiLinkDetails(context: Context): WifiLinkDetails? {
+    val connectivity = context.getSystemService(ConnectivityManager::class.java) ?: return null
+    val activeNetwork = connectivity.activeNetwork
+    val activeCapabilities = activeNetwork?.let(connectivity::getNetworkCapabilities)
+    val wifiNetwork = if (activeCapabilities?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true) {
+        activeNetwork
+    } else {
+        connectivity.allNetworks.firstOrNull { network ->
+            connectivity.getNetworkCapabilities(network)
+                ?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true
+        }
+    } ?: return null
+
+    val linkProperties = connectivity.getLinkProperties(wifiNetwork)
+    val wifiInfo = context.getSystemService(WifiManager::class.java)?.connectionInfo
+    val addresses = linkProperties?.linkAddresses.orEmpty()
+        .mapNotNull { it.address.hostAddress?.substringBefore('%') }
+    return WifiLinkDetails(
+        frequencyMhz = wifiInfo?.frequency?.takeIf { it > 0 },
+        signalDbm = wifiInfo?.rssi?.takeIf { it in -126..0 },
+        linkSpeedMbps = wifiInfo?.linkSpeed?.takeIf { it > 0 },
+        localIp = addresses.firstOrNull { ':' !in it } ?: addresses.firstOrNull(),
+        gateway = linkProperties?.routes
+            ?.firstOrNull { it.isDefaultRoute }
+            ?.gateway
+            ?.hostAddress
+            ?.substringBefore('%'),
+        dnsServers = linkProperties?.dnsServers.orEmpty()
+            .mapNotNull { it.hostAddress?.substringBefore('%') }
+            .distinct()
+    )
+}
+
+private tailrec fun Context.findFragmentActivity(): FragmentActivity? = when (this) {
+    is FragmentActivity -> this
+    is ContextWrapper -> baseContext.findFragmentActivity()
+    else -> null
+}
+
+private fun createWifiQrBitmap(network: WifiRow): Bitmap? {
+    if (network.security.equals("OWE", ignoreCase = true)) return null
+    return runCatching {
+        val type = when (network.security.uppercase(Locale.ROOT)) {
+            "", "NONE", "OPEN" -> "nopass"
+            "WEP" -> "WEP"
+            else -> "WPA"
+        }
+        fun escape(value: String) = value.replace("\\", "\\\\")
+            .replace(";", "\\;").replace(",", "\\,").replace(":", "\\:").replace("\"", "\\\"")
+        val payload = "WIFI:T:$type;S:${escape(network.ssid)};P:${escape(network.password)};;"
+        val matrix = QRCodeWriter().encode(payload, BarcodeFormat.QR_CODE, 640, 640)
+        val colors = IntArray(matrix.width * matrix.height) { index ->
+            if (matrix[index % matrix.width, index / matrix.width]) android.graphics.Color.BLACK
+            else android.graphics.Color.WHITE
+        }
+        Bitmap.createBitmap(matrix.width, matrix.height, Bitmap.Config.ARGB_8888).apply {
+            setPixels(colors, 0, matrix.width, 0, 0, matrix.width, matrix.height)
+        }
+    }.getOrNull()
 }
 
 /** The search box, the same shape the app's other lists use. */
@@ -786,7 +1190,7 @@ private fun PasswordLine(
                 Text(
                     text = stringResource(R.string.wifi_passwords_connected),
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.primary
+                    color = OmniTokens.brandPrimary()
                 )
             }
         }
@@ -832,22 +1236,5 @@ private fun readFile(context: Context, uri: Uri): ByteArray? = runCatching {
     context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
 }.getOrNull()
 
-/**
- * Puts a key on the clipboard, marked sensitive.
- *
- * Written out rather than handed to a helper because of the flag: a plain text clip is previewed
- * by the system at the top of the screen and kept in the clipboard's history, and a wifi password
- * is the last thing that should be. The sensitive flag is the platform's own way of saying that,
- * and the one the Settings app marks its own copies with.
- */
-private fun copyPassword(context: Context, label: String, value: String): Boolean = runCatching {
-    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-        ?: return false
-
-    val clip = ClipData.newPlainText(label, value)
-    clip.description.extras = PersistableBundle().apply {
-        putBoolean(ClipDescription.EXTRA_IS_SENSITIVE, true)
-    }
-    clipboard.setPrimaryClip(clip)
-    true
-}.getOrDefault(false)
+private fun copyPassword(context: Context, label: String, value: String): Boolean =
+    SensitiveClipboard.put(context, label, value)

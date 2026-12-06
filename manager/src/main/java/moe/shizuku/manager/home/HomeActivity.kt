@@ -22,11 +22,13 @@ import android.view.Menu
 import android.view.WindowManager
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.PredictiveBackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -45,6 +47,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -94,6 +97,7 @@ import com.hamondev.shevery.tasker.Command
 import com.hamondev.shevery.tasker.PluginContract
 import androidx.compose.runtime.livedata.observeAsState
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableFloatStateOf
 import moe.shizuku.manager.security.AuthManager
 import moe.shizuku.manager.security.SecuritySettings
 import androidx.compose.runtime.mutableStateOf
@@ -108,6 +112,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.blur
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import moe.shizuku.manager.ui.compose.scrollMotionBlur
@@ -125,6 +130,8 @@ import moe.shizuku.manager.R
 import moe.shizuku.manager.ShizukuSettings
 import moe.shizuku.manager.settings.UsbDebuggingHideManager
 import moe.shizuku.manager.settings.UsbDebuggingHideService
+import moe.shizuku.manager.ui.theme.OmniTokens
+import kotlinx.coroutines.CancellationException
 import moe.shizuku.manager.settings.SettingsSection
 import moe.shizuku.manager.adb.AdbArm
 import moe.shizuku.manager.adb.AdbStarter
@@ -250,7 +257,8 @@ abstract class HomeActivity : AppActivity() {
             lifecycleScope.launch(Dispatchers.IO) {
                 try {
                     StubManager.install(applicationContext)
-                } catch (_: Throwable) {
+                } catch (t: Throwable) {
+                    android.util.Log.w("HomeActivity", "Failed to install compatibility stub", t)
                 }
             }
         }
@@ -368,6 +376,7 @@ abstract class HomeActivity : AppActivity() {
                     PluginContract.TARGET_SECTION_AUTOMATION
             }
             var selectedTab by rememberSaveable { mutableIntStateOf(if (isTargetAutomation) 4 else 0) }
+            var tabBackProgress by remember { mutableFloatStateOf(0f) }
             var settingsTargetSection by remember {
                 mutableStateOf(if (isTargetAutomation) SettingsSection.AUTOMATION else null)
             }
@@ -394,6 +403,12 @@ abstract class HomeActivity : AppActivity() {
             }
             val computListState = rememberSaveable(saver = LazyListState.Saver) {
                 LazyListState()
+            }
+            val labsListState = rememberSaveable(saver = LazyListState.Saver) {
+                LazyListState()
+            }
+            val labsGridState = rememberSaveable(saver = LazyGridState.Saver) {
+                LazyGridState()
             }
             val cachedModules = remember {
                 mutableStateOf<List<moe.shizuku.manager.module.AdbModule>>(emptyList(), neverEqualPolicy())
@@ -441,6 +456,7 @@ abstract class HomeActivity : AppActivity() {
             var motionBlurEnabled by remember { mutableStateOf(ShizukuSettings.isMotionBlurEnabled()) }
             var motionBlurIntensity by remember { mutableIntStateOf(ShizukuSettings.getMotionBlurIntensity()) }
             var motionBlurStrength by remember { mutableIntStateOf(ShizukuSettings.getMotionBlurStrength()) }
+            var shakeToReportBug by remember { mutableStateOf(ShizukuSettings.isShakeToReportBug()) }
             DisposableEffect(Unit) {
                 val prefs = ShizukuSettings.getPreferences()
                 val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
@@ -459,10 +475,40 @@ abstract class HomeActivity : AppActivity() {
                     if (key == ShizukuSettings.MOTION_BLUR_STRENGTH) {
                         motionBlurStrength = ShizukuSettings.getMotionBlurStrength()
                     }
+                    if (key == ShizukuSettings.SHAKE_TO_REPORT_BUG) {
+                        shakeToReportBug = ShizukuSettings.isShakeToReportBug()
+                    }
                 }
                 prefs.registerOnSharedPreferenceChangeListener(listener)
                 onDispose {
                     prefs.unregisterOnSharedPreferenceChangeListener(listener)
+                }
+            }
+            val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+            DisposableEffect(shakeToReportBug, lifecycleOwner) {
+                if (!shakeToReportBug) {
+                    onDispose { }
+                } else {
+                    val detector = moe.shizuku.manager.utils.ShakeDetector(this@HomeActivity) {
+                        runOnUiThread {
+                            startActivity(Intent(this@HomeActivity, moe.shizuku.manager.settings.BugReportDialogActivity::class.java))
+                        }
+                    }
+                    val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+                        when (event) {
+                            androidx.lifecycle.Lifecycle.Event.ON_RESUME -> detector.start()
+                            androidx.lifecycle.Lifecycle.Event.ON_PAUSE -> detector.stop()
+                            else -> Unit
+                        }
+                    }
+                    if (lifecycleOwner.lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)) {
+                        detector.start()
+                    }
+                    lifecycleOwner.lifecycle.addObserver(observer)
+                    onDispose {
+                        lifecycleOwner.lifecycle.removeObserver(observer)
+                        detector.stop()
+                    }
                 }
             }
 
@@ -498,7 +544,16 @@ abstract class HomeActivity : AppActivity() {
                 ) {
                     var showSplashAnimation by rememberSaveable { mutableStateOf(true) }
 
-                    Box(Modifier.fillMaxSize()) {
+                    Box(
+                        Modifier
+                            .fillMaxSize()
+                            .graphicsLayer {
+                                scaleX = 1f - tabBackProgress * 0.04f
+                                scaleY = 1f - tabBackProgress * 0.04f
+                                translationX = size.width * tabBackProgress * 0.08f
+                                alpha = 1f - tabBackProgress * 0.08f
+                            }
+                    ) {
                         if (!unlocked) {
                         LockedScreen(
                             onUnlock = {
@@ -516,17 +571,28 @@ abstract class HomeActivity : AppActivity() {
                             }
                         )
                     } else if (activeDetail != null) {
+                        val currentDetail = activeDetail
                         BackHandler {
                             activeDetail = null
                         }
-                        DetailHost(
-                            detail = activeDetail!!,
-                            onBack = { activeDetail = null },
-                            onOpenDetail = { activeDetail = it }
-                        )
+                        if (currentDetail != null) {
+                            DetailHost(
+                                detail = currentDetail,
+                                onBack = { activeDetail = null },
+                                onOpenDetail = { activeDetail = it }
+                            )
+                        }
                     } else {
-                        BackHandler(enabled = selectedTab != 0) {
-                            selectedTab = 0
+                        PredictiveBackHandler(enabled = selectedTab != 0) { progress ->
+                            try {
+                                progress.collect { event ->
+                                    tabBackProgress = event.progress
+                                }
+                                tabBackProgress = 0f
+                                selectedTab = 0
+                            } catch (e: CancellationException) {
+                                tabBackProgress = 0f
+                            }
                         }
                         Box(Modifier.fillMaxSize()) {
                         Scaffold(
@@ -537,8 +603,9 @@ abstract class HomeActivity : AppActivity() {
                             initialPage = selectedTab.coerceIn(0, 4),
                             pageCount = { 5 }
                         )
+                        val hostView = androidx.compose.ui.platform.LocalView.current
                         LaunchedEffect(selectedTab, swipeBetweenTabs) {
-                            if (swipeBetweenTabs && pagerState.currentPage != selectedTab) {
+                            if (swipeBetweenTabs && pagerState.targetPage != selectedTab) {
                                 try {
                                     pagerState.animateScrollToPage(selectedTab.coerceIn(0, 4))
                                 } catch (_: Exception) {
@@ -546,14 +613,14 @@ abstract class HomeActivity : AppActivity() {
                             }
                         }
                         LaunchedEffect(
-                            pagerState.currentPage,
-                            pagerState.isScrollInProgress,
+                            pagerState.targetPage,
                             swipeBetweenTabs
                         ) {
-                            if (swipeBetweenTabs && !pagerState.isScrollInProgress &&
-                                selectedTab != pagerState.currentPage
-                            ) {
-                                selectedTab = pagerState.currentPage
+                            if (swipeBetweenTabs && selectedTab != pagerState.targetPage) {
+                                selectedTab = pagerState.targetPage
+                                if (pagerState.isScrollInProgress) {
+                                    hostView.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK)
+                                }
                             }
                         }
                         val tabContent: @Composable (Int) -> Unit = { targetTab ->
@@ -590,6 +657,14 @@ abstract class HomeActivity : AppActivity() {
                                     localNetworkPermissionState = localNetworkPermissionState,
                                     isPrimaryUser = UserHandleCompat.myUserId() == 0,
                                     isRooted = EnvironmentUtils.isRooted(),
+                                    onSettings = { selectedTab = 4 },
+                                    onAbout = {
+                                        startActivity(Intent(this@HomeActivity, moe.shizuku.manager.about.AboutActivity::class.java))
+                                    },
+                                    onModules = { selectedTab = 1 },
+                                    onLearnMore = {
+                                        CustomTabsHelper.launchUrlOrCopy(this@HomeActivity, Helps.HOME.get())
+                                    },
                                     onRefresh = {
                                         checkServerStatus()
                                         appsModel.load()
@@ -684,6 +759,8 @@ abstract class HomeActivity : AppActivity() {
                                 )
                                 2 -> moe.shizuku.manager.ui.screen.LabsScreen(
                                     bottomPadding = 80.dp,
+                                    listState = labsListState,
+                                    gridState = labsGridState,
                                     onOpenDetail = { activeDetail = it }
                                 )
                                 3 -> moe.shizuku.manager.logs.ComputScreen(listState = computListState)
@@ -737,27 +814,81 @@ abstract class HomeActivity : AppActivity() {
                         }
                     }
                 }
-                val navItems = listOf(
-                    NavItem(stringResource(R.string.app_name), Icons.Rounded.Home),
-                    NavItem(stringResource(R.string.modules_title), Icons.Rounded.Apps),
-                    NavItem(stringResource(R.string.tab_labs), Icons.Rounded.Science),
-                    NavItem(stringResource(R.string.comput_title), Icons.Rounded.Terminal),
-                    NavItem(stringResource(R.string.settings_title), Icons.Rounded.Settings)
+                var navSlotIds by remember { mutableStateOf(NavBarConfigStore.loadSlotIds()) }
+                var showCustomizeNavSheet by remember { mutableStateOf(false) }
+                var showContextSearchSheet by remember { mutableStateOf(false) }
+
+                val coreNavTabs = NavBarConfigStore.coreTabs(
+                    homeTitle = stringResource(R.string.app_name),
+                    modulesTitle = stringResource(R.string.modules_title),
+                    labsTitle = stringResource(R.string.tab_labs),
+                    computTitle = stringResource(R.string.comput_title),
+                    settingsTitle = stringResource(R.string.settings_title)
                 )
+                val resolvedNavSlots = remember(navSlotIds, coreNavTabs) {
+                    NavBarConfigStore.resolveSlots(navSlotIds, coreNavTabs)
+                }
+                val navItems = remember(resolvedNavSlots) {
+                    resolvedNavSlots.map { NavItem(it.label, it.icon) }
+                }
+                val selectedNavIndex = remember(resolvedNavSlots, selectedTab) {
+                    resolvedNavSlots.indexOfFirst {
+                        it is NavSlot.CoreTab && it.tabIndex == selectedTab
+                    }.coerceAtLeast(0)
+                }
+
+                val onNavIndexSelected: (Int) -> Unit = { idx ->
+                    when (val slot = resolvedNavSlots.getOrNull(idx)) {
+                        is NavSlot.CoreTab -> selectedTab = slot.tabIndex
+                        is NavSlot.PinnedLab -> activeDetail = slot.detail
+                        null -> Unit
+                    }
+                }
 
                 if (useClassicNav) {
                     RefreshedNavigationBar(
                         items = navItems,
-                        selectedIndex = selectedTab,
-                        onItemSelected = { selectedTab = it },
+                        selectedIndex = selectedNavIndex,
+                        onItemSelected = onNavIndexSelected,
                         modifier = Modifier.align(Alignment.BottomCenter)
                     )
                 } else {
                     ExpressiveFloatingNavigationBar(
                         items = navItems,
-                        selectedIndex = selectedTab,
-                        onItemSelected = { selectedTab = it },
-                        modifier = Modifier.align(Alignment.BottomCenter)
+                        selectedIndex = selectedNavIndex,
+                        onItemSelected = onNavIndexSelected,
+                        modifier = Modifier.align(Alignment.BottomCenter),
+                        onLongPress = { showCustomizeNavSheet = true },
+                        onSearchClick = { showContextSearchSheet = true }
+                    )
+                }
+
+                if (showCustomizeNavSheet) {
+                    CustomizeNavBarSheet(
+                        currentSlotIds = navSlotIds,
+                        coreTabs = coreNavTabs,
+                        onApply = { navSlotIds = it },
+                        onDismiss = { showCustomizeNavSheet = false }
+                    )
+                }
+
+                if (showContextSearchSheet) {
+                    ContextSearchSheet(
+                        selectedTab = selectedTab,
+                        modules = cachedModules.value,
+                        onOpenDetail = { activeDetail = it },
+                        onOpenSettingsSection = { section ->
+                            settingsTargetSection = section
+                            selectedTab = 4
+                        },
+                        onOpenTab = { selectedTab = it },
+                        onOpenModuleWebUi = { id ->
+                            startActivity(
+                                Intent(this@HomeActivity, moe.shizuku.manager.module.ModuleWebViewActivity::class.java)
+                                    .putExtra(moe.shizuku.manager.module.ModuleWebViewActivity.EXTRA_MODULE_ID, id)
+                            )
+                        },
+                        onDismiss = { showContextSearchSheet = false }
                     )
                 }
 
@@ -1061,7 +1192,10 @@ abstract class HomeActivity : AppActivity() {
 
     override fun onResume() {
         super.onResume()
-        UsbDebuggingHideManager.restore(this)
+        val locked = getSystemService(android.app.KeyguardManager::class.java)?.isKeyguardLocked == true
+        if (!locked || !UsbDebuggingHideManager.isLockscreenRestrictionEnabled()) {
+            UsbDebuggingHideManager.restore(this)
+        }
         UsbDebuggingHideService.refresh(this)
         if (SecuritySettings.isActionProtected(SecuritySettings.ProtectedAction.APP_OPEN) && !AuthManager.isAppOpenSessionValid()) {
             isAppUnlocked.value = false
@@ -1246,9 +1380,10 @@ private fun pagerOffsetBlur(
     return (offset * maxRadius * sensitivity).dp
 }
 
-private data class HomeButtonSpec(
+internal data class HomeButtonSpec(
     @param:StringRes val label: Int,
-    @param:DrawableRes val icon: Int,
+    @param:DrawableRes val icon: Int = 0,
+    val imageVector: androidx.compose.ui.graphics.vector.ImageVector? = null,
     val primary: Boolean = false,
     val enabled: Boolean = true,
     val onClick: () -> Unit
@@ -1262,6 +1397,10 @@ private fun HomeScreen(
     localNetworkPermissionState: LocalNetworkPermissionState,
     isPrimaryUser: Boolean,
     isRooted: Boolean,
+    onSettings: () -> Unit,
+    onAbout: () -> Unit,
+    onModules: () -> Unit,
+    onLearnMore: () -> Unit,
     onRefresh: () -> Unit,
     onStop: () -> Unit,
     onManageApps: () -> Unit,
@@ -1287,6 +1426,33 @@ private fun HomeScreen(
     val grantedCount = grantedResource?.data ?: 0
     val running = serverState == ShizukuStateMachine.State.RUNNING || status.isRunning
     val adbPermission = status.permission
+    if (EnvironmentUtils.isWatch(context)) {
+        WearHomeScreen(
+            serviceResource = serviceResource,
+            grantedResource = grantedResource,
+            localNetworkPermissionState = localNetworkPermissionState,
+            isPrimaryUser = isPrimaryUser,
+            isRooted = isRooted,
+            onRefresh = onRefresh,
+            onSettings = onSettings,
+            onAbout = onAbout,
+            onStop = onStop,
+            onModules = onModules,
+            onManageApps = onManageApps,
+            onTerminal = onTerminal,
+            onStartRoot = onStartRoot,
+            onStartWirelessAdb = onStartWirelessAdb,
+            onPairWirelessAdb = onPairWirelessAdb,
+            onOpenWirelessGuide = onOpenWirelessGuide,
+            onShowAdbCommand = onShowAdbCommand,
+            onOpenAdbHelp = onOpenAdbHelp,
+            onOpenAdbPermissionHelp = onOpenAdbPermissionHelp,
+            onLearnMore = onLearnMore,
+            onCopyDiagnostics = onCopyDiagnostics,
+            onRequestLocalNetworkPermission = onRequestLocalNetworkPermission
+        )
+        return
+    }
     val canUseWirelessAdb by produceState(
         initialValue = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R || ShizukuSettings.isTcpMode(),
         key1 = status.isRunning
@@ -2252,10 +2418,11 @@ private fun SimpleActionCard(
 }
 
 @Composable
-private fun HomeCard(
-    @DrawableRes icon: Int,
+internal fun HomeCard(
+    @DrawableRes icon: Int = 0,
+    imageVector: androidx.compose.ui.graphics.vector.ImageVector? = null,
     title: String,
-    body: String,
+    body: String = "",
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     onClick: (() -> Unit)? = null,
@@ -2273,7 +2440,7 @@ private fun HomeCard(
             .alpha(if (enabled) 1f else 0.56f),
         shape = MaterialTheme.shapes.extraLarge,
         color = MaterialTheme.colorScheme.surfaceContainer,
-        tonalElevation = 2.dp
+        border = BorderStroke(OmniTokens.hairlineWidth, OmniTokens.hairlineColor())
     ) {
         Row(
             modifier = Modifier.padding(18.dp),
@@ -2285,12 +2452,21 @@ private fun HomeCard(
                 color = MaterialTheme.colorScheme.primaryContainer
             ) {
                 Box(contentAlignment = Alignment.Center) {
-                    ShizukuIcon(
-                        icon = icon,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                        modifier = Modifier.size(24.dp)
-                    )
+                    if (imageVector != null) {
+                        ShizukuIcon(
+                            imageVector = imageVector,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                            modifier = Modifier.size(24.dp)
+                        )
+                    } else if (icon != 0) {
+                        ShizukuIcon(
+                            icon = icon,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                            modifier = Modifier.size(24.dp)
+                        )
+                    }
                 }
             }
             Column(
@@ -2317,7 +2493,7 @@ private fun HomeCard(
 }
 
 @Composable
-private fun HomeButtons(buttons: List<HomeButtonSpec>) {
+internal fun HomeButtons(buttons: List<HomeButtonSpec>) {
     if (buttons.isEmpty()) return
 
     Spacer(Modifier.height(8.dp))
@@ -2332,7 +2508,7 @@ private fun HomeButtons(buttons: List<HomeButtonSpec>) {
                     onClick = button.onClick,
                     contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp)
                 ) {
-                    ButtonIcon(button.icon)
+                    ButtonIcon(button.icon, button.imageVector)
                     Text(stringResource(button.label))
                 }
             } else if (button.enabled) {
@@ -2340,7 +2516,7 @@ private fun HomeButtons(buttons: List<HomeButtonSpec>) {
                     onClick = button.onClick,
                     contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp)
                 ) {
-                    ButtonIcon(button.icon)
+                    ButtonIcon(button.icon, button.imageVector)
                     Text(stringResource(button.label))
                 }
             } else {
@@ -2349,7 +2525,7 @@ private fun HomeButtons(buttons: List<HomeButtonSpec>) {
                     onClick = button.onClick,
                     contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp)
                 ) {
-                    ButtonIcon(button.icon)
+                    ButtonIcon(button.icon, button.imageVector)
                     Text(stringResource(button.label))
                 }
             }
@@ -2358,14 +2534,27 @@ private fun HomeButtons(buttons: List<HomeButtonSpec>) {
 }
 
 @Composable
-private fun ButtonIcon(@DrawableRes icon: Int) {
-    ShizukuIcon(
-        icon = icon,
-        contentDescription = null,
-        modifier = Modifier
-            .padding(end = 8.dp)
-            .size(18.dp)
-    )
+private fun ButtonIcon(
+    @DrawableRes icon: Int = 0,
+    imageVector: androidx.compose.ui.graphics.vector.ImageVector? = null
+) {
+    if (imageVector != null) {
+        ShizukuIcon(
+            imageVector = imageVector,
+            contentDescription = null,
+            modifier = Modifier
+                .padding(end = 8.dp)
+                .size(18.dp)
+        )
+    } else if (icon != 0) {
+        ShizukuIcon(
+            icon = icon,
+            contentDescription = null,
+            modifier = Modifier
+                .padding(end = 8.dp)
+                .size(18.dp)
+        )
+    }
 }
 
 private fun formatServiceUptime(millis: Long): String {
@@ -2399,55 +2588,6 @@ internal fun buildServiceSummary(context: android.content.Context, status: Servi
         context.getString(R.string.home_status_service_version, user, version)
     }
     return htmlToPlainText(raw)
-}
-
-internal fun buildDiagnostics(
-    context: android.content.Context,
-    status: ServiceStatus,
-    grantedCount: Int,
-    localNetworkPermissionState: LocalNetworkPermissionState,
-    isRooted: Boolean,
-    watchdogEnabled: Boolean = false,
-    dhizukuEnabled: Boolean = false,
-    tcpMode: Boolean = false,
-    launchMode: Int = 0
-): String {
-    val versionName = context.packageManager.getPackageInfo(context.packageName, 0).versionName
-    val localNetwork = if (localNetworkPermissionState.required) {
-        "${localNetworkPermissionState.label}: " +
-                if (localNetworkPermissionState.granted) context.getString(R.string.diagnostics_granted) else context.getString(R.string.diagnostics_missing)
-    } else {
-        context.getString(R.string.diagnostics_not_required)
-    }
-    fun onOff(enabled: Boolean) = if (enabled) {
-        context.getString(R.string.diagnostics_enabled)
-    } else {
-        context.getString(R.string.diagnostics_disabled)
-    }
-    val lastLaunch = when (launchMode) {
-        ShizukuSettings.LaunchMethod.ROOT -> "root"
-        ShizukuSettings.LaunchMethod.ADB -> "adb"
-        ShizukuSettings.LaunchMethod.DHIZUKU -> "dhizuku"
-        else -> context.getString(R.string.diagnostics_unknown)
-    }
-
-    return buildString {
-        appendLine("${context.getString(R.string.diagnostics_app)}: ${context.getString(R.string.app_name)} $versionName (${BuildConfig.VERSION_CODE})")
-        appendLine("${context.getString(R.string.diagnostics_android)}: ${Build.VERSION.RELEASE} / SDK ${Build.VERSION.SDK_INT} / ${Build.VERSION.CODENAME}")
-        appendLine("${context.getString(R.string.diagnostics_device)}: ${Build.MANUFACTURER} ${Build.MODEL}")
-        appendLine("${context.getString(R.string.diagnostics_service)}: ${if (status.isRunning) context.getString(R.string.diagnostics_running) else context.getString(R.string.diagnostics_stopped)}")
-        appendLine("${context.getString(R.string.diagnostics_server_uid)}: ${status.uid}")
-        appendLine("${context.getString(R.string.diagnostics_server_api)}: ${status.apiVersion}.${status.patchVersion}")
-        appendLine("${context.getString(R.string.diagnostics_selinux)}: ${status.seContext ?: context.getString(R.string.diagnostics_unknown)}")
-        appendLine("${context.getString(R.string.diagnostics_adb_permission)}: ${if (status.permission) context.getString(R.string.diagnostics_full) else context.getString(R.string.diagnostics_limited)}")
-        appendLine("${context.getString(R.string.diagnostics_authorized_apps)}: $grantedCount")
-        appendLine("${context.getString(R.string.diagnostics_local_network)}: $localNetwork")
-        appendLine("${context.getString(R.string.diagnostics_error_protect)}: ${onOff(watchdogEnabled)}")
-        appendLine("${context.getString(R.string.diagnostics_dhizuku_mode)}: ${onOff(dhizukuEnabled)}")
-        appendLine("${context.getString(R.string.diagnostics_tcp_mode)}: ${onOff(tcpMode)}")
-        appendLine("${context.getString(R.string.diagnostics_launch_mode)}: $lastLaunch")
-        appendLine("${context.getString(R.string.diagnostics_root)}: ${if (isRooted) context.getString(R.string.diagnostics_available) else context.getString(R.string.diagnostics_unavailable)}")
-    }.trim()
 }
 
 

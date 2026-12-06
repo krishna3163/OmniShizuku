@@ -31,6 +31,7 @@ public class ShizukuSettings {
     public static final String AUTO_DISABLE_USB_DEBUGGING = "auto_disable_usb_debugging";
     public static final String START_ON_BOOT_ADB = "start_on_boot_adb";
     public static final String USE_CLASSIC_NAV = "use_classic_nav";
+    public static final String SHAKE_TO_REPORT_BUG = "shake_to_report_bug";
 
 
     private static SharedPreferences sPreferences;
@@ -292,12 +293,25 @@ public class ShizukuSettings {
         public static final String KEY_WAIT_FOR_WIFI = "wait_for_wifi";
         public static final String KEY_SYSTEM_START_METHOD = "system_start_method";
         public static final String KEY_LEGACY_PAIRING = "legacy_pairing";
+        public static final String KEY_LEGACY_RISH_COMPATIBILITY = "legacy_rish_compatibility";
         public static final String KEY_TRANSLATION = "translation";
         public static final String KEY_TRANSLATION_CONTRIBUTORS = "translation_contributors";
         public static final String KEY_LIGHT_THEME = "light_theme";
         public static final String KEY_BLACK_NIGHT_THEME = "black_night_theme";
         public static final String KEY_USE_SYSTEM_COLOR = "use_system_color";
         public static final String KEY_UPDATE_MODE = "update_mode";
+        public static final String KEY_HELPER_NOTIFICATIONS = "helper_notifications_enabled";
+        public static final String KEY_MESSAGES_OVER_OTHER_APPS = "messages_over_other_apps_enabled";
+        public static final String KEY_LIVE_ACTIVITY_NOTIFICATIONS = "live_activity_notifications_enabled";
+        public static final String KEY_USB_CONNECTION_NOTIFICATION = "usb_connection_notification_enabled";
+        public static final String KEY_CRASH_REPORTS_ENABLED = "crash_reports_enabled";
+        public static final String KEY_CRASH_REPORTS_CONSENT_PROMPTED = "crash_reports_consent_prompted";
+        public static final String KEY_AUTO_RESTART_AFTER_UPDATE = "auto_restart_after_update";
+        public static final String KEY_SAFETY_OFFLINE_ENABLED = "safety_offline_enabled";
+        public static final String KEY_SAFETY_VT_ENABLED = "safety_vt_enabled";
+        public static final String KEY_SAFETY_VT_API_KEY = "safety_vt_api_key";
+        public static final String KEY_SAFETY_PITHUS_ENABLED = "safety_pithus_enabled";
+        public static final String KEY_SAFETY_PITHUS_API_KEY = "safety_pithus_api_key";
     }
 
     public static final String KEY_HELP = "help";
@@ -498,6 +512,46 @@ public class ShizukuSettings {
         return getPreferences().getBoolean(Keys.KEY_LEGACY_PAIRING, false);
     }
 
+
+    public static boolean getHelperNotificationsEnabled() {
+        return getPreferences().getBoolean(Keys.KEY_HELPER_NOTIFICATIONS, false);
+    }
+
+    public static void setHelperNotificationsEnabled(boolean enabled) {
+        getPreferences().edit().putBoolean(Keys.KEY_HELPER_NOTIFICATIONS, enabled).apply();
+    }
+
+    public static boolean getMessagesOverOtherAppsEnabled() {
+        return getPreferences().getBoolean(Keys.KEY_MESSAGES_OVER_OTHER_APPS, false);
+    }
+
+    public static void setMessagesOverOtherAppsEnabled(boolean enabled) {
+        getPreferences().edit().putBoolean(Keys.KEY_MESSAGES_OVER_OTHER_APPS, enabled).apply();
+    }
+
+    public static boolean getLiveActivityNotificationsEnabled() {
+        return getPreferences().getBoolean(Keys.KEY_LIVE_ACTIVITY_NOTIFICATIONS, true);
+    }
+
+    public static void setLiveActivityNotificationsEnabled(boolean enabled) {
+        getPreferences().edit().putBoolean(Keys.KEY_LIVE_ACTIVITY_NOTIFICATIONS, enabled).apply();
+    }
+
+    public static boolean getUsbConnectionNotificationEnabled() {
+        return getPreferences().getBoolean(Keys.KEY_USB_CONNECTION_NOTIFICATION, false);
+    }
+
+    public static void setUsbConnectionNotificationEnabled(boolean enabled) {
+        getPreferences().edit().putBoolean(Keys.KEY_USB_CONNECTION_NOTIFICATION, enabled).apply();
+    }
+    public static boolean getLegacyRishCompatibility() {
+        return getPreferences().getBoolean(Keys.KEY_LEGACY_RISH_COMPATIBILITY, false);
+    }
+
+    public static void setLegacyRishCompatibility(boolean enabled) {
+        getPreferences().edit().putBoolean(Keys.KEY_LEGACY_RISH_COMPATIBILITY, enabled).apply();
+    }
+
     public static String getLanguageTag() {
         String tag = getPreferences().getString(Keys.KEY_LANGUAGE, null);
         return TextUtils.isEmpty(tag) ? moe.shizuku.manager.utils.AppLocale.SYSTEM : tag;
@@ -529,6 +583,82 @@ public class ShizukuSettings {
                 moe.shizuku.manager.service.WatchdogService.stop(context);
                 moe.shizuku.manager.receiver.WatchdogAlarmReceiver.cancel(context);
             }
-        } catch (Throwable ignored) {}
+        } catch (Throwable t) {
+            android.util.Log.w("ShizukuSettings", "Failed updating Watchdog service state", t);
+        }
+    }
+
+    public static boolean isCrashReportsEnabled() {
+        return getPreferences().getBoolean(Keys.KEY_CRASH_REPORTS_ENABLED, false);
+    }
+
+    public static void setCrashReportsEnabled(boolean enabled) {
+        getPreferences().edit().putBoolean(Keys.KEY_CRASH_REPORTS_ENABLED, enabled).commit();
+    }
+
+    public static boolean hasCrashReportsConsentPrompted() {
+        return getPreferences().getBoolean(Keys.KEY_CRASH_REPORTS_CONSENT_PROMPTED, false);
+    }
+
+    public static void setCrashReportsConsentPrompted(boolean prompted) {
+        getPreferences().edit().putBoolean(Keys.KEY_CRASH_REPORTS_CONSENT_PROMPTED, prompted).commit();
+    }
+
+    public static boolean getAutoRestartAfterUpdate() {
+        return getPreferences().getBoolean(Keys.KEY_AUTO_RESTART_AFTER_UPDATE, false);
+    }
+
+    public static void setAutoRestartAfterUpdate(boolean enabled) {
+        getPreferences().edit().putBoolean(Keys.KEY_AUTO_RESTART_AFTER_UPDATE, enabled).apply();
+    }
+
+    public static boolean isSafetyOfflineEnabled() {
+        return getPreferences().getBoolean(Keys.KEY_SAFETY_OFFLINE_ENABLED, true);
+    }
+
+    public static void setSafetyOfflineEnabled(boolean enabled) {
+        getPreferences().edit().putBoolean(Keys.KEY_SAFETY_OFFLINE_ENABLED, enabled).apply();
+    }
+
+    public static boolean isSafetyVirusTotalEnabled() {
+        return getPreferences().getBoolean(Keys.KEY_SAFETY_VT_ENABLED, true);
+    }
+
+    public static void setSafetyVirusTotalEnabled(boolean enabled) {
+        getPreferences().edit().putBoolean(Keys.KEY_SAFETY_VT_ENABLED, enabled).apply();
+    }
+
+    public static String getVirusTotalApiKey() {
+        return getPreferences().getString(Keys.KEY_SAFETY_VT_API_KEY, "");
+    }
+
+    public static void setVirusTotalApiKey(String key) {
+        getPreferences().edit().putString(Keys.KEY_SAFETY_VT_API_KEY, key == null ? "" : key.trim()).apply();
+    }
+
+    public static boolean isSafetyPithusEnabled() {
+        return getPreferences().getBoolean(Keys.KEY_SAFETY_PITHUS_ENABLED, true);
+    }
+
+    public static void setSafetyPithusEnabled(boolean enabled) {
+        getPreferences().edit().putBoolean(Keys.KEY_SAFETY_PITHUS_ENABLED, enabled).apply();
+    }
+
+    public static String getPithusApiKey() {
+        return getPreferences().getString(Keys.KEY_SAFETY_PITHUS_API_KEY, "");
+    }
+
+    public static void setPithusApiKey(String key) {
+        getPreferences().edit().putString(Keys.KEY_SAFETY_PITHUS_API_KEY, key == null ? "" : key.trim()).apply();
+    }
+
+    public static boolean isShakeToReportBug() {
+        return getPreferences().getBoolean(SHAKE_TO_REPORT_BUG, false);
+    }
+
+    public static void setShakeToReportBug(boolean enabled) {
+        getPreferences().edit().putBoolean(SHAKE_TO_REPORT_BUG, enabled).apply();
     }
 }
+
+

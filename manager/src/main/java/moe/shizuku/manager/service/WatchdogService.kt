@@ -46,16 +46,25 @@ import moe.shizuku.manager.utils.SettingsPage
 import moe.shizuku.manager.utils.ShizukuStateMachine
 import moe.shizuku.manager.utils.createChannelCompat
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicLong
+import java.util.concurrent.atomic.AtomicReference
+import moe.shizuku.manager.service.HidingWatchService
 import moe.shizuku.manager.utils.Diag
+import moe.shizuku.manager.notifications.HelperEvent
+import moe.shizuku.manager.notifications.HelperEventType
+import moe.shizuku.manager.notifications.HelperNotificationManager
+import moe.shizuku.manager.notifications.NotificationPreferences
+import moe.shizuku.manager.notifications.WatchdogLiveState
+import moe.shizuku.manager.notifications.WatchdogLiveStateMapper
+import moe.shizuku.manager.notifications.WatchdogLiveDecision
 
 class WatchdogService : Service() {
 
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
-    private var pendingRestart = false
-
-    /** Set while the user owes a notification that an outage is over. */
-    @Volatile
-    private var awaitingRecovery = false
+    private val recoveryState = AtomicReference(WatchdogRecoveryState.IDLE)
+    private val recoveryAttemptId = AtomicLong(0L)
+    private val recoveryAttemptsCount = AtomicLong(0L)
+    @Volatile private var recoverySucceededFlag: Boolean = false
 
     /** Only one restart at a time, and not one every few seconds for the same outage. */
     private val restartInFlight = AtomicBoolean(false)
@@ -69,107 +78,100 @@ class WatchdogService : Service() {
      */
     private val breaker = StartCircuitBreaker(BREAKER_MAX_ATTEMPTS, BREAKER_WINDOW_MS)
 
+    private fun transition(event: WatchdogRecoveryEvent): WatchdogRecoveryState =
+        recoveryState.updateAndGet { WatchdogRecoveryMachine.reduce(it, event) }
+
+    private fun isPendingOrRestarting(): Boolean = when (recoveryState.get()) {
+        WatchdogRecoveryState.PENDING_RESTART, WatchdogRecoveryState.RESTARTING -> true
+        else -> false
+    }
+
+    private fun markAwaitingRecovery() {
+        if (recoveryState.get() == WatchdogRecoveryState.GAVE_UP) return
+        transition(WatchdogRecoveryEvent.CrashDetected)
+        updateWatchdogNotification()
+    }
+
     private val stateListener: (ShizukuStateMachine.State) -> Unit = { state ->
-        // Deliberately not cleared when the server is seen running again: the binder that
-        // reports that is the sticky one, and during a replacement it arrives while the old
-        // server is still up, an instant before the death the mark was set for. Clearing
-        // there wiped the mark and the death came through as a crash after all. The mark
-        // carries its own deadline, so a stale one drops itself.
         when (state) {
             ShizukuStateMachine.State.CRASHED ->
-                // Three ways for this to be somebody's decision rather than a crash: the
-                // server is being replaced, or it was stopped on purpose, or a start that
-                // asked for it is already on its way. Reporting any of those as a crash and
-                // starting again over the top of it is what made a deliberate restart look
-                // like Shizuku falling over, twice.
                 when {
-                    WatchdogGuard.consumeExpectedDeath() ->
+                    WatchdogGuard.consumeExpectedDeath() -> {
                         Diag.debug(TAG, "Server went down as expected, nothing to report")
+                        updateWatchdogNotification()
+                    }
 
-                    ShizukuSettings.getManuallyStopped() ->
+                    ShizukuSettings.getManuallyStopped() -> {
                         Diag.debug(TAG, "Server was stopped on purpose, nothing to report")
+                        recoveryAttemptId.incrementAndGet()
+                        restartInFlight.set(false)
+                        transition(WatchdogRecoveryEvent.ManualStop)
+                        updateWatchdogNotification()
+                    }
 
                     else -> {
                         Diag.warn(TAG, "Server died: reporting it and starting it again")
+                        recoveryAttemptsCount.set(0)
+                        recoverySucceededFlag = false
                         showCrashNotification()
-                        awaitingRecovery = true
+                        markAwaitingRecovery()
+                        HelperNotificationManager.post(
+                            HelperEvent(
+                                type = HelperEventType.SERVER_STOPPED,
+                                recoveryAttemptId = recoveryAttemptId.get(),
+                                errorIdentity = "server_crashed",
+                                showRestart = ShizukuSettings.isWatchdogStartAllowed() && !ShizukuSettings.getManuallyStopped()
+                            ),
+                            applicationContext
+                        )
+                        updateWatchdogNotification()
                         attemptRestart()
                     }
                 }
 
             ShizukuStateMachine.State.RUNNING -> {
-                // Server is back, so there is nothing left for the screen-on retry to do,
-                // and any outage the user was told about is over.
-                pendingRestart = false
-                // A server that came back - however it came back - is proof the breaker was
-                // counting failures that were not permanent, so the count starts over. The
-                // reset is unconditional on purpose: a server that is up now may have come back
-                // while the breaker was open, and a count left standing would stop the next
-                // genuine crash from being recovered.
+                val prev = recoveryState.getAndSet(WatchdogRecoveryState.IDLE)
+                val wasRecovering = prev == WatchdogRecoveryState.AWAITING_RECOVERY || prev == WatchdogRecoveryState.GAVE_UP ||
+                    prev == WatchdogRecoveryState.RESTARTING || prev == WatchdogRecoveryState.PENDING_RESTART
                 resetBreaker()
-                if (awaitingRecovery) {
-                    awaitingRecovery = false
+                recoveryAttemptsCount.set(0)
+                if (wasRecovering) {
+                    recoverySucceededFlag = true
                     showRecoveryNotification()
+                    HelperNotificationManager.onServerHealthy(applicationContext)
+                } else {
+                    recoverySucceededFlag = false
+                    runCatching { HelperNotificationManager.onServerHealthy(applicationContext) }
                 }
+                updateWatchdogNotification()
             }
 
-            else -> Unit
+            else -> updateWatchdogNotification()
         }
     }
 
-    /**
-     * Screen-on receiver: when the user turns the screen on after a crash, trigger
-     * a fresh restart. Crash-time restart attempts frequently fail (mDNS / wireless
-     * debugging don't work with the screen off) and WorkManager then accumulates
-     * exponential backoff, making the restart indefinitely slow.
-     *
-     * One of two triggers now, and it was the only one: see [startRecoveryLoop] for what
-     * happened to every server that died while the phone was already awake.
-     */
     private val screenOnReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             if (intent.action != Intent.ACTION_USER_PRESENT) return
-            if (pendingRestart) {
+            if (isPendingOrRestarting()) {
                 Diag.debug(TAG, "Screen unlocked with pending restart retrying now")
                 attemptRestart()
             } else {
-                // Self-heal on unlock: catches deaths whose CRASHED transition was
-                // never observed (e.g. the manager process was dead at the time).
                 checkServerAndRestartIfDead()
             }
         }
     }
 
-    /**
-     * Event-based crash detection alone is not enough: the CRASHED transition is
-     * lost if the manager process was dead when the server died, and the state
-     * machine boots as STOPPED after every process restart. So whenever the
-     * watchdog (re)starts, on screen unlock, and on the recovery loop's own timer,
-     * probe whether the server is actually running and restart it if not, unless the
-     * user stopped it on purpose (manual stop sets the suppression flag; any start
-     * request or a confirmed RUNNING state clears it).
-     */
     private fun checkServerAndRestartIfDead() {
         serviceScope.launch {
-            // Grace period so a sticky binder delivered right after process start
-            // can flip the state to RUNNING before we probe it.
             delay(BINDER_GRACE_MS)
             if (ShizukuSettings.getManuallyStopped()) return@launch
-            // With start on boot off and a server that has not run in this boot, "not running"
-            // is not a crash: it is the state the user chose for a reboot. Wait for a start to
-            // make this a server worth keeping alive; see [ShizukuSettings.isWatchdogStartAllowed].
             if (!ShizukuSettings.isWatchdogStartAllowed()) {
                 Diag.debug(TAG, "Server not started since boot and start on boot is off; not starting it")
                 return@launch
             }
-            // A replacement is in flight: the old server being gone right now is the point
-            // of it, and starting another one would race it.
             if (WatchdogGuard.isExpectingDeath()) return@launch
             when (ShizukuStateMachine.get()) {
-                // A start/stop appears to be in flight. Give it ample time to
-                // resolve instead of skipping outright a state stuck at
-                // STARTING/STOPPING from a silently failed operation would
-                // otherwise disable this check forever.
                 ShizukuStateMachine.State.STARTING,
                 ShizukuStateMachine.State.STOPPING -> {
                     delay(IN_FLIGHT_GRACE_MS)
@@ -184,33 +186,12 @@ class WatchdogService : Service() {
         }
     }
 
-    /**
-     * The recovery that does not wait for an unlock, and the reason it exists.
-     *
-     * The unlock trigger is a real signal - mDNS and wireless debugging genuinely do not work
-     * with the screen off - but it was the only retry there was, and that is not enough. A
-     * server that dies while the phone is in the user's hand, being used, is never unlocked, so
-     * nothing retried it and Shizuku stayed down until the app was opened; the start-up probe
-     * inside this service is what made opening the app look like the only cure.
-     *
-     * Reported from the device and reproduced: with the manager open and the server killed, the
-     * watchdog's own attempt collapsed and the log said only "leaving the retry armed", waiting
-     * for an unlock that was never going to come.
-     *
-     * So the same probe runs on a timer for as long as the watchdog is up. It is cheap - one
-     * binder ping - it skips everything a deliberate stop or an in-flight replacement skips, and
-     * [attemptRestart] keeps its own cooldown, so a server that cannot come back yet is retried
-     * rather than nagged.
-     */
     private fun startRecoveryLoop() {
         serviceScope.launch {
             while (isActive) {
                 delay(RECOVERY_POLL_MS)
                 if (ShizukuSettings.getManuallyStopped()) continue
-                // Nothing to recover until the server has run in this boot, when start on boot
-                // is off; the state listener wakes this loop up once it does.
                 if (!ShizukuSettings.isWatchdogStartAllowed()) continue
-                // The local answer first because it is free; the probe below asks the binder.
                 if (ShizukuStateMachine.isRunning()) continue
                 checkServerAndRestartIfDead()
             }
@@ -223,13 +204,6 @@ class WatchdogService : Service() {
             return
         }
 
-        // The boot gate: start on boot off and no run yet in this boot means the server is down
-        // because nobody asked for it, and starting it here would be a boot start by another name.
-        //
-        // And the unlock: every restart here ends in WorkManager or in a direct TCP connection
-        // that a reboot has already taken away, and neither is there before the first unlock. The
-        // process can be this early because the app is direct-boot aware. Waited out rather than
-        // tried; the unlock hook starts the watchdog again, and its probe comes back here.
         when (decideStartNow(
             applicationContext.isUserUnlockedCompat(),
             ShizukuSettings.isWatchdogStartAllowed(),
@@ -244,53 +218,48 @@ class WatchdogService : Service() {
                 Diag.debug(TAG, "Restart attempt skipped: the server has not run since boot")
                 return
             }
-            // The watchdog does not ask for the start that can be made before the unlock (it passes
-            // no such method), so START_LOCKED is not an answer it gets; it waits like the rest.
             StartNowDecision.DEFER_UNTIL_UNLOCK, StartNowDecision.START_LOCKED -> {
                 Diag.debug(TAG, "Restart deferred until the user is unlocked${BootTimeline.suffix()}")
-                pendingRestart = true
+                if (recoveryState.get() != WatchdogRecoveryState.GAVE_UP) transition(WatchdogRecoveryEvent.RestartDeferred)
                 return
             }
         }
 
-        // The breaker is open, so the last [BREAKER_MAX_ATTEMPTS] starts all failed. Trying
-        // again is what the user was watching happen, so this is where it stops: the notice
-        // has been posted, and the way back is a start they asked for themselves.
         if (breaker.open) {
             Diag.debug(TAG, "Restart attempt skipped: the breaker is open")
+            transition(WatchdogRecoveryEvent.BreakerOpened)
+            HelperNotificationManager.post(
+                HelperEvent(
+                    type = HelperEventType.NEEDS_ATTENTION,
+                    recoveryAttemptId = recoveryAttemptId.get(),
+                    errorIdentity = "circuit_breaker_open",
+                    showRestart = true
+                ),
+                applicationContext
+            )
+            updateWatchdogNotification()
             return
         }
 
-        // A list is holding the debugging toggle off for an app the user has open. A start could
-        // not work - it needs that very toggle - and the attempt would write the toggle back on,
-        // which is the opposite of what the list is for. Waited out rather than tried: the watch
-        // asks for a start itself the moment nothing is hidden any more.
         if (HidingWatchService.holding()) {
             Diag.debug(TAG, "Restart attempt skipped: hiding is holding the debugging toggle off")
-            pendingRestart = true
+            if (recoveryState.get() != WatchdogRecoveryState.GAVE_UP) transition(WatchdogRecoveryEvent.RestartDeferred)
+            updateWatchdogNotification()
             return
         }
 
-        // A start of ours is running right now, and that start is the one that has to find the
-        // port: a no-network attempt is given minutes for it, while this poll comes around every
-        // thirty seconds and forces a start by cancelling the queued work. The attempt in flight
-        // was therefore thrown away thirty seconds in, time after time, and the window it needed
-        // never arrived. Waited on rather than replaced, with the retry left armed for its end.
-        // On every release, not only the one that needs the longest window: at a boot the boot
-        // receiver's start and this one arrive within seconds of each other, and the second one
-        // replacing the first is what put two starters on the phone, the later one killing the
-        // earlier one's server. A start still inside its STARTING grace counts the same.
         if (AdbStartRun.startInProgress()) {
             Diag.debug(TAG, "Restart attempt skipped: a start is already in flight")
-            pendingRestart = true
+            if (recoveryState.get() != WatchdogRecoveryState.GAVE_UP) transition(WatchdogRecoveryEvent.RestartDeferred)
+            updateWatchdogNotification()
             return
         }
 
-        // The binder listener and the unlock probe can land here for the same outage, and a
-        // restart that keeps failing must not turn into a start every few seconds.
         val now = SystemClock.elapsedRealtime()
         if (now - lastRestartAt < RESTART_COOLDOWN_MS) {
             Diag.debug(TAG, "Restart attempt skipped: one was made moments ago")
+            if (recoveryState.get() != WatchdogRecoveryState.GAVE_UP) transition(WatchdogRecoveryEvent.RestartDeferred)
+            updateWatchdogNotification()
             return
         }
         if (!restartInFlight.compareAndSet(false, true)) {
@@ -298,83 +267,81 @@ class WatchdogService : Service() {
             return
         }
         lastRestartAt = now
+        recoveryAttemptsCount.incrementAndGet()
         recordAttempt(now)
+        if (recoveryState.get() == WatchdogRecoveryState.GAVE_UP) {
+            restartInFlight.set(false)
+            updateWatchdogNotification()
+            return
+        }
+        recoveryState.set(WatchdogRecoveryState.RESTARTING)
+        updateWatchdogNotification()
+        val attemptId = recoveryAttemptId.incrementAndGet()
 
-        // Cancel any prior WorkManager attempt so we don't inherit exponential backoff
         WorkManager.getInstance(applicationContext).cancelUniqueWork(AdbStartWorker.UNIQUE_WORK_NAME)
 
         serviceScope.launch {
+            fun isStaleAttempt(): Boolean =
+                attemptId != recoveryAttemptId.get() ||
+                    ShizukuSettings.getManuallyStopped() ||
+                    WatchdogGuard.isExpectingDeath()
+
             try {
                 val tcpPort = EnvironmentUtils.getAdbTcpPort()
                 val usbMethod =
                     ShizukuSettings.getStartMethod() == ShizukuSettings.StartMethod.USB
                 if (usbMethod && tcpPort > 0 && EnvironmentUtils.isUsbDebuggingEnabled()) {
-                    // Direct TCP restart for the USB method fastest path, no mDNS
-                    // needed. A wireless setup must restart over TLS below: taking the
-                    // classic port here is what made a wireless setup come back
-                    // reporting itself as USB debugging after a crash.
-                    pendingRestart = false
-                    AdbStarter.startAdb(applicationContext, tcpPort)
-                    Starter.waitForBinder()
-                    AdbStarter.logStartedPids(tcpPort)
+                    if (!isStaleAttempt() && recoveryState.get() == WatchdogRecoveryState.RESTARTING) {
+                        recoveryState.compareAndSet(WatchdogRecoveryState.RESTARTING, WatchdogRecoveryState.AWAITING_RECOVERY)
+                        AdbStarter.startAdb(applicationContext, tcpPort)
+                        Starter.waitForBinder()
+                        AdbStarter.logStartedPids(tcpPort)
+                    }
                 } else {
-                    // mDNS-based restart via WorkManager. Mark pending so the
-                    // screen-on receiver can retry if this attempt fails.
-                    pendingRestart = true
-                    ShizukuReceiverStarter.start(
-                        applicationContext,
-                        forceStart = true,
-                        reason = "watchdog-restart"
-                    )
+                    if (!isStaleAttempt() && recoveryState.get() != WatchdogRecoveryState.GAVE_UP) {
+                        transition(WatchdogRecoveryEvent.RestartDeferred)
+                        ShizukuReceiverStarter.start(
+                            applicationContext,
+                            forceStart = true,
+                            reason = "watchdog-restart"
+                        )
+                    }
                 }
             } catch (e: Exception) {
                 Diag.warn(TAG, "Direct restart failed, falling back", e)
-                pendingRestart = true
-                // The direct start left the state at STARTING, and a start inside its grace is
-                // one the fallback would be told it can join. It has failed, so it is said so.
-                if (ShizukuStateMachine.markStartFailed() != ShizukuStateMachine.State.RUNNING) {
-                    ShizukuReceiverStarter.start(
-                        applicationContext,
-                        forceStart = true,
-                        reason = "watchdog-fallback"
-                    )
+                if (!isStaleAttempt() && recoveryState.get() != WatchdogRecoveryState.GAVE_UP) {
+                    transition(WatchdogRecoveryEvent.RestartDeferred)
+                    if (ShizukuStateMachine.markStartFailed() != ShizukuStateMachine.State.RUNNING) {
+                        ShizukuReceiverStarter.start(
+                            applicationContext,
+                            forceStart = true,
+                            reason = "watchdog-fallback"
+                        )
+                    }
                 }
             } finally {
-                restartInFlight.set(false)
+                if (attemptId == recoveryAttemptId.get()) {
+                    restartInFlight.set(false)
+                }
             }
 
-            // A start reports success as soon as the binder appears, and the interesting case
-            // is the one that appears and then goes away again, so the restart is checked
-            // rather than trusted: until the server is actually there, the retry stays armed.
-            //
-            // Counted from when the start ends, not from when it was asked for: through the
-            // worker the request returns at once, and at a boot finding the port takes several
-            // seconds, the start itself a few more, and the server another handful to answer.
-            // A fixed wait from the request judged all of that too early and called a server
-            // that was seconds from appearing a failure.
             delay(RECOVERY_CHECK_MS)
             awaitStartEnd()
-            // And then the server's own time to come up, which the log puts at 6 to 12 seconds
-            // after the starter reports it started.
             withTimeoutOrNull(SERVER_BOOT_GRACE_MS) {
                 ShizukuStateMachine.asFlow().first { it == ShizukuStateMachine.State.RUNNING }
             }
+            if (isStaleAttempt()) return@launch
             ShizukuStateMachine.update()
             if (ShizukuStateMachine.isRunning()) {
-                pendingRestart = false
-            } else if (!ShizukuSettings.getManuallyStopped()) {
+                if (!isStaleAttempt()) transition(WatchdogRecoveryEvent.Reset)
+            } else if (!isStaleAttempt() && recoveryState.get() != WatchdogRecoveryState.GAVE_UP) {
                 Diag.warn(TAG, "Restart did not bring the server back, leaving the retry armed")
-                pendingRestart = true
+                transition(WatchdogRecoveryEvent.RestartDeferred)
+                markAwaitingRecovery()
             }
         }
     }
 
-    /**
-     * Waits for the start in progress to end, one second at a time, up to a limit.
-     *
-     * The limit is the longest a start is allowed to take: a no-network start is given
-     * the worker's forced-discovery timeout to find a port, so it gets more than the rest.
-     */
     private suspend fun awaitStartEnd() {
         val limit =
             if (ShizukuSettings.getForceWirelessDebugging()) FORCED_IN_FLIGHT_GRACE_MS
@@ -386,31 +353,35 @@ class WatchdogService : Service() {
         }
     }
 
-    /**
-     * Counts one restart attempt, and says so when it is the one that opens the breaker.
-     *
-     * Attempts from any trigger count, including a user's own tap. Five deliberate retries in a
-     * row inside one window would have to mean four of them failed within twenty seconds of each
-     * other, so the breaker is not going to open under somebody who is simply trying again.
-     */
     private fun recordAttempt(now: Long) {
         if (!breaker.record(now)) return
-        pendingRestart = false
+        transition(WatchdogRecoveryEvent.BreakerOpened)
         Diag.warn(
             TAG,
             "Giving up: $BREAKER_MAX_ATTEMPTS starts in under " +
                 "${BREAKER_WINDOW_MS / 1000}s and the server is still down"
         )
+        HelperNotificationManager.post(
+            HelperEvent(
+                type = HelperEventType.NEEDS_ATTENTION,
+                recoveryAttemptId = recoveryAttemptId.get(),
+                errorIdentity = "circuit_breaker_open",
+                showRestart = true
+            ),
+            applicationContext
+        )
         showGaveUpNotification()
+        updateWatchdogNotification()
     }
 
-    /** A server that is running again clears the count, and re-arms the breaker with it. */
     private fun resetBreaker() {
         breaker.reset()
     }
 
+
     override fun onCreate() {
         super.onCreate()
+        instance = this
         isRunning.set(true)
         sendWatchdogChangedBroadcast(applicationContext, true)
         // The state it starts in is worth a line: a watchdog that came up after the server
@@ -423,8 +394,14 @@ class WatchdogService : Service() {
         (getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager)
             .cancel(NOTIFICATION_ID_NOT_RUNNING)
         ShizukuStateMachine.addListener(stateListener)
-        registerReceiver(screenOnReceiver, IntentFilter(Intent.ACTION_USER_PRESENT))
+        androidx.core.content.ContextCompat.registerReceiver(
+            this,
+            screenOnReceiver,
+            IntentFilter(Intent.ACTION_USER_PRESENT),
+            androidx.core.content.ContextCompat.RECEIVER_EXPORTED
+        )
         startRecoveryLoop()
+        updateWatchdogNotification()
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -435,6 +412,9 @@ class WatchdogService : Service() {
             // the RUNNING transition clears the breaker and posts nothing further.
             Diag.info(TAG, "Start asked for from the notification, resetting the breaker")
             resetBreaker()
+            recoveryAttemptsCount.set(0)
+            recoverySucceededFlag = false
+            updateWatchdogNotification()
             ShizukuReceiverStarter.start(
                 applicationContext,
                 forceStart = true,
@@ -454,6 +434,8 @@ class WatchdogService : Service() {
             // armed would find the watchdog gone and start it again, switching back on the thing
             // the user just switched off.
             WatchdogAlarmReceiver.cancel(applicationContext)
+            recoveryAttemptId.incrementAndGet()
+            restartInFlight.set(false)
             stopSelf()
             return START_NOT_STICKY
         }
@@ -474,8 +456,10 @@ class WatchdogService : Service() {
     }
 
     override fun onDestroy() {
+        if (instance === this) instance = null
+        recoveryAttemptId.incrementAndGet()
         serviceScope.cancel()
-        pendingRestart = false
+        transition(WatchdogRecoveryEvent.Reset)
         ShizukuStateMachine.removeListener(stateListener)
         runCatching { unregisterReceiver(screenOnReceiver) }
         isRunning.set(false)
@@ -490,10 +474,6 @@ class WatchdogService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     private fun buildNotification(): Notification {
-        // The v2 suffix is the point, not an oversight: a channel's settings are frozen
-        // once it exists, so turning the badge off on the old id would do nothing for
-        // anyone who already has it. The service is always running, so a dot over it says
-        // nothing except that something is permanently there.
         val channelId = "shizuku_watchdog_v2"
         val channelName = "Watchdog"
 
@@ -507,7 +487,7 @@ class WatchdogService : Service() {
 
         val launchIntent = Intent(this, MainActivity::class.java).apply {
             addFlags(
-                Intent.FLAG_ACTIVITY_NEW_TASK or 
+                Intent.FLAG_ACTIVITY_NEW_TASK or
                 Intent.FLAG_ACTIVITY_CLEAR_TOP or
                 Intent.FLAG_ACTIVITY_SINGLE_TOP
             )
@@ -523,12 +503,43 @@ class WatchdogService : Service() {
             this, 1, stopIntent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-        // Say how Shizuku is running, like every other status notification does.
         val runningMethod = runningMethodLabel()
+        val suffix = runningMethod?.let { " · $it" } ?: ""
+        val liveEnabled = NotificationPreferences.liveActivityEnabled()
+        val decision = WatchdogLiveStateMapper.map(
+            serverRunning = ShizukuStateMachine.isRunning(),
+            manuallyStopped = ShizukuSettings.getManuallyStopped(),
+            recoveryState = recoveryState.get(),
+            attempt = recoveryAttemptsCount.get().coerceAtLeast(1).toInt(),
+            recoveryJustSucceeded = recoverySucceededFlag
+        )
 
-        return NotificationCompat.Builder(this, channelId)
+        val text = if (!liveEnabled) {
+            runningMethod ?: getString(R.string.watchdog_running)
+        } else {
+            val base = when (decision.state) {
+                WatchdogLiveState.RECONNECTED -> getString(R.string.watchdog_live_reconnected)
+                WatchdogLiveState.WAITING -> getString(R.string.watchdog_live_waiting)
+                WatchdogLiveState.MANUAL_STOP -> getString(R.string.watchdog_live_stopped)
+                WatchdogLiveState.CIRCUIT_BREAKER -> getString(R.string.watchdog_live_circuit_breaker)
+                WatchdogLiveState.RESTARTING -> getString(R.string.watchdog_live_restarting)
+                WatchdogLiveState.RECOVERY_STARTED -> getString(R.string.watchdog_live_recovery_attempt, decision.formatArg ?: 1)
+                WatchdogLiveState.RUNNING -> getString(R.string.watchdog_live_running)
+                WatchdogLiveState.STOPPED -> getString(R.string.watchdog_live_stopped)
+                else -> getString(R.string.watchdog_live_stopped)
+            }
+            base + suffix
+        }
+
+        val showRestart = liveEnabled && decision.showRestartAction
+        val actionsHash = if (showRestart) 1 else 0
+        lastRenderedText = text
+        lastRenderedActionsHash = actionsHash
+
+        val builder = NotificationCompat.Builder(this, channelId)
             .setContentTitle(getString(R.string.watchdog_running))
-            .apply { if (runningMethod != null) setContentText(runningMethod) }
+            .setContentText(text)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(text))
             .setSmallIcon(R.drawable.ic_system_icon)
             .setContentIntent(launchPendingIntent)
             .addAction(
@@ -537,7 +548,63 @@ class WatchdogService : Service() {
                 stopPendingIntent
             )
             .setOngoing(true)
-            .build()
+            .setOnlyAlertOnce(true)
+
+        if (showRestart) {
+            builder.addAction(
+                R.drawable.ic_server_restart,
+                getString(R.string.watchdog_given_up_action_start),
+                PendingIntent.getService(
+                    this,
+                    2,
+                    Intent(this, WatchdogService::class.java).setAction(ACTION_START_NOW),
+                    PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+                )
+            )
+        }
+        return builder.build()
+    }
+
+    @Volatile private var lastRenderedText: String? = null
+    @Volatile private var lastRenderedActionsHash: Int = 0
+
+    private fun updateWatchdogNotification(force: Boolean = false) {
+        if (!isRunning.get()) return
+        val runningMethod = runningMethodLabel()
+        val suffix = runningMethod?.let { " · $it" } ?: ""
+        val liveEnabled = NotificationPreferences.liveActivityEnabled()
+        val decision = WatchdogLiveStateMapper.map(
+            serverRunning = ShizukuStateMachine.isRunning(),
+            manuallyStopped = ShizukuSettings.getManuallyStopped(),
+            recoveryState = recoveryState.get(),
+            attempt = recoveryAttemptsCount.get().coerceAtLeast(1).toInt(),
+            recoveryJustSucceeded = recoverySucceededFlag
+        )
+        val text = if (!liveEnabled) {
+            runningMethod ?: getString(R.string.watchdog_running)
+        } else {
+            val base = when (decision.state) {
+                WatchdogLiveState.RECONNECTED -> getString(R.string.watchdog_live_reconnected)
+                WatchdogLiveState.WAITING -> getString(R.string.watchdog_live_waiting)
+                WatchdogLiveState.MANUAL_STOP -> getString(R.string.watchdog_live_stopped)
+                WatchdogLiveState.CIRCUIT_BREAKER -> getString(R.string.watchdog_live_circuit_breaker)
+                WatchdogLiveState.RESTARTING -> getString(R.string.watchdog_live_restarting)
+                WatchdogLiveState.RECOVERY_STARTED -> getString(R.string.watchdog_live_recovery_attempt, decision.formatArg ?: 1)
+                WatchdogLiveState.RUNNING -> getString(R.string.watchdog_live_running)
+                WatchdogLiveState.STOPPED -> getString(R.string.watchdog_live_stopped)
+                else -> getString(R.string.watchdog_live_stopped)
+            }
+            base + suffix
+        }
+        val showRestart = liveEnabled && decision.showRestartAction
+        val actionsHash = if (showRestart) 1 else 0
+
+        if (!force && text == lastRenderedText && actionsHash == lastRenderedActionsHash) {
+            return // Throttled: identical content, prevent notification flicker
+        }
+
+        val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        runCatching { nm.notify(NOTIFICATION_ID_WATCHDOG, buildNotification()) }
     }
 
     private fun showCrashNotification() {
@@ -713,6 +780,12 @@ class WatchdogService : Service() {
         const val ACTION_START_NOW = "ACTION_START_NOW"
         const val EXTRA_WATCHDOG_STATUS = "status"
 
+        @Volatile private var instance: WatchdogService? = null
+
+        fun currentRecoveryState(): WatchdogRecoveryState = instance?.recoveryState?.get() ?: WatchdogRecoveryState.IDLE
+        fun currentRecoveryAttemptCount(): Int = instance?.recoveryAttemptsCount?.get()?.toInt() ?: 0
+        fun requestNotificationRefresh() { runCatching { instance?.updateWatchdogNotification(force = true) } }
+
         private val isRunning = AtomicBoolean(false)
 
         // Broadcast so automation apps (e.g. MacroDroid/Tasker) can react to
@@ -782,3 +855,8 @@ class WatchdogService : Service() {
         fun isRunning(): Boolean = isRunning.get()
     }
 }
+
+
+
+
+
