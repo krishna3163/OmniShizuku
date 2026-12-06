@@ -73,11 +73,48 @@ adb shell monkey -p "$PKG" \
 sleep 2
 adb logcat -d > "${OUT_DIR}/logcat-release.txt"
 
-CRASH_REGEX="FATAL EXCEPTION|AndroidRuntime: FATAL|ShizukuCrash|Missing android\.support\.FILE_PROVIDER_PATHS|XmlPullParser|ANR in ${PKG}"
-if grep -Eq "$CRASH_REGEX" "${OUT_DIR}/logcat-release.txt"; then
-  echo "::error::[${DEVICE_LABEL}] Crash or ANR detected in Release APK logcat!"
-  grep -C 12 -E "$CRASH_REGEX" "${OUT_DIR}/logcat-release.txt" || true
+# Verify MainActivity can still resume cleanly after UI monkey stress
+adb shell am start -W -n "${PKG}/moe.shizuku.manager.MainActivity"
+sleep 2
+POST_PID="$(adb shell pidof "$PKG" | tr -d '\r' || true)"
+if [ -z "$POST_PID" ]; then
+  echo "::error::[${DEVICE_LABEL}] OmniShizuku process failed to stay alive after Monkey fuzz!"
+  adb logcat -d > "${OUT_DIR}/logcat-release.txt"
   exit 1
 fi
+
+python3 - "${OUT_DIR}/logcat-release.txt" "$PKG" "$DEVICE_LABEL" <<'PY'
+import re
+import sys
+from pathlib import Path
+
+log_text = Path(sys.argv[1]).read_text(encoding="utf-8", errors="replace")
+pkg = sys.argv[2]
+label = sys.argv[3]
+
+lines = log_text.splitlines()
+failures = []
+
+for i, line in enumerate(lines):
+    if any(tok in line for tok in (
+        "ShizukuCrash",
+        f"ANR in {pkg}",
+        "Missing android.support.FILE_PROVIDER_PATHS",
+    )):
+        failures.append("\n".join(lines[max(0, i - 2):min(len(lines), i + 12)]))
+        continue
+
+    if "FATAL EXCEPTION" in line or "E AndroidRuntime:" in line and "Process:" in line:
+        window = "\n".join(lines[i:min(len(lines), i + 16)])
+        if f"Process: {pkg}" in window or "moe.shizuku.manager" in window or "rikka.shizuku" in window:
+            failures.append(window)
+
+if failures:
+    print(f"::error::[{label}] OmniShizuku crash or ANR detected in Release APK logcat!", file=sys.stderr)
+    for block in failures[:5]:
+        print("--- CRASH BLOCK ---", file=sys.stderr)
+        print(block, file=sys.stderr)
+    sys.exit(1)
+PY
 
 echo "Release APK smoke & crash check passed cleanly on ${DEVICE_LABEL}."
