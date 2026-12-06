@@ -54,7 +54,7 @@ jobs:
           export RELEASE_STORE_PASSWORD="androidtest"
           export RELEASE_KEY_ALIAS="ci-release-test"
           export RELEASE_KEY_PASSWORD="androidtest"
-          ./gradlew :manager:assembleDebug :manager:assembleDebugAndroidTest :manager:assembleRelease --stacktrace --no-daemon
+          ./gradlew :manager:assembleDebug :manager:assembleDebugAndroidTest :manager:assembleRelease -PdisableAbiSplits=true --stacktrace --no-daemon
           rm -f -- "$TEST_KS"
 
       - name: Stage Release APK & run static R8 audit

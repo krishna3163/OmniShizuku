@@ -16,6 +16,7 @@ PKG="com.krishna.omnishizuku"
 TEST_PKG="${PKG}.test"
 OUT_DIR="ci-device-reports/${DEVICE_LABEL}"
 mkdir -p "$OUT_DIR"
+trap 'adb logcat -d > "${OUT_DIR}/logcat-failure-dump.txt" 2>/dev/null || true' ERR
 
 echo "=== [${DEVICE_LABEL}] Device Properties ==="
 adb shell getprop ro.build.version.release | sed 's/^/Android Version: /'

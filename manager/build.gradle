@@ -121,9 +121,10 @@ android {
     }
     splits {
         abi {
-            // Bundle builds (bundleRelease) fail AGP resource shrinking if ABI splits are enabled
+            // Bundle builds (bundleRelease) and CI emulator x86_64 verification disable ABI splits
             enable = gradle.startParameter.taskNames.any { it.toLowerCase().contains("release") } &&
-                !gradle.startParameter.taskNames.any { it.toLowerCase().contains("bundle") }
+                !gradle.startParameter.taskNames.any { it.toLowerCase().contains("bundle") } &&
+                providers.gradleProperty("disableAbiSplits").orNull != "true"
             reset()
             include "arm64-v8a", "armeabi-v7a"
             universalApk = true
