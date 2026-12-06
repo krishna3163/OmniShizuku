@@ -15,6 +15,7 @@ import moe.shizuku.manager.databinding.BugReportDialogBinding
 import moe.shizuku.manager.ktx.asLink
 import moe.shizuku.manager.ktx.applyTemplateArgs
 import moe.shizuku.manager.utils.CustomTabsHelper
+import moe.shizuku.manager.utils.launchBugReportByGmail
 import moe.shizuku.manager.utils.shareAppLog
 import moe.shizuku.manager.receiver.ShizukuReceiverStarter
 import moe.shizuku.manager.worker.AdbStartWorker
@@ -59,17 +60,10 @@ class BugReportDialog : DialogFragment() {
                 CustomTabsHelper.launchUrlOrCopy(context, ISSUES_NEW)
             }
             .setNegativeButton("Gmail") { _, _ ->
-                val intent = android.content.Intent(android.content.Intent.ACTION_SENDTO).apply {
-                    data = android.net.Uri.parse("mailto:")
-                    putExtra(android.content.Intent.EXTRA_SUBJECT, "OmniShizuku Bug Report")
-                    putExtra(
-                        android.content.Intent.EXTRA_TEXT,
-                        "Device: ${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}\n" +
-                            "Android: ${android.os.Build.VERSION.RELEASE} (SDK ${android.os.Build.VERSION.SDK_INT})\n\n" +
-                            "Describe the issue:\n"
-                    )
-                }
-                runCatching { startActivity(android.content.Intent.createChooser(intent, "Report via Email")) }
+                launchBugReportByGmail(
+                    context = context,
+                    details = "Bug report sent from OmniShizuku BugReportDialog"
+                )
             }
             .setNeutralButton(android.R.string.cancel) { dialog, _ ->
                 dialog.cancel()

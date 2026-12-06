@@ -17,6 +17,7 @@ import androidx.compose.material3.Icon
 import moe.shizuku.manager.about.AboutActivity
 import moe.shizuku.manager.about.ShizukuApp
 import moe.shizuku.manager.about.ShizukuApps
+import moe.shizuku.manager.utils.FirebaseTelemetry
 import android.os.Build
 import android.text.TextUtils
 import androidx.appcompat.app.AppCompatDelegate
@@ -2099,6 +2100,29 @@ private fun LazyListScope.aboutSectionContent(
                 title = "Recommendations",
                 summary = "Shizuku-powered apps picked for OmniShizuku",
                 onClick = onOpenRecommendations
+            )
+            GroupDivider()
+            SettingsRow(
+                icon = R.drawable.ic_warning_24,
+                title = stringResource(R.string.settings_report_bug),
+                summary = "Send diagnostic logs via Gmail or open a GitHub issue",
+                onClick = {
+                    context.startActivity(Intent(context, BugReportDialogActivity::class.java))
+                }
+            )
+            GroupDivider()
+            var crashReportsEnabled by remember {
+                mutableStateOf(ShizukuSettings.isCrashReportsEnabled())
+            }
+            SwitchSettingsRow(
+                icon = R.drawable.ic_outline_notifications_active_24,
+                title = stringResource(R.string.settings_crash_reports),
+                summary = stringResource(R.string.settings_crash_reports_summary),
+                checked = crashReportsEnabled,
+                onCheckedChange = { enabled ->
+                    crashReportsEnabled = enabled
+                    FirebaseTelemetry.setEnabled(context, enabled)
+                }
             )
         }
     }

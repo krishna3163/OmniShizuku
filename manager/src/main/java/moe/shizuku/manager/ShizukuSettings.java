@@ -589,7 +589,7 @@ public class ShizukuSettings {
     }
 
     public static boolean isCrashReportsEnabled() {
-        return getPreferences().getBoolean(Keys.KEY_CRASH_REPORTS_ENABLED, false);
+        return getPreferences().getBoolean(Keys.KEY_CRASH_REPORTS_ENABLED, true);
     }
 
     public static void setCrashReportsEnabled(boolean enabled) {

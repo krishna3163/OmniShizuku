@@ -3,6 +3,7 @@ package moe.shizuku.manager.settings
 import android.content.Context
 import android.os.Build
 import android.os.Bundle
+import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
@@ -28,21 +29,21 @@ class CrashReportActivity : AppCompatActivity() {
             .setPositiveButton(R.string.crash_report_yes) { _, _ ->
                 lifecycleScope.launch {
                     val details = buildString {
-                        append("OmniShizuku crash report\n")
-                        append("App: ")
-                        append(BuildConfig.APPLICATION_ID)
-                        append("\nAndroid: ")
-                        append(Build.VERSION.RELEASE)
-                        append(" (SDK ")
-                        append(Build.VERSION.SDK_INT)
-                        append(")\n")
-                        append("Device: ")
-                        append(Build.MANUFACTURER)
-                        append(' ')
-                        append(Build.MODEL)
+                        append("Uncaught crash in OmniShizuku ")
+                        append(BuildConfig.VERSION_NAME)
+                        append(" (")
+                        append(BuildConfig.VERSION_CODE)
+                        append(')')
                     }
-                    shareAppLogByGmail(this@CrashReportActivity, details)
-                    finishAndRemoveTask()
+                    val opened = shareAppLogByGmail(this@CrashReportActivity, details)
+                    if (!opened) {
+                        Toast.makeText(
+                            this@CrashReportActivity,
+                            R.string.log_share_failed,
+                            Toast.LENGTH_LONG
+                        ).show()
+                    }
+                    finish()
                 }
             }
             .setNegativeButton(R.string.crash_report_no) { _, _ ->

@@ -145,6 +145,7 @@ object Diag {
         )
 
         append(at, level, tag, clean)
+        FirebaseTelemetry.onDiagLog(level, tag, clean, throwable)
     }
 
     /**
@@ -238,7 +239,13 @@ object Diag {
      * reachable through the same provider if that path were exposed to it.
      */
     fun write(file: File): Boolean = runCatching {
-        file.writeText(entries().joinToString("\n", transform = ::line) + "\n")
+        val list = entries()
+        val body = if (list.isEmpty()) {
+            "${stamp(System.currentTimeMillis())} I ShizukuManager: No diagnostic log entries recorded yet.\n"
+        } else {
+            list.joinToString("\n", transform = ::line) + "\n"
+        }
+        file.writeText(body)
         true
     }.getOrDefault(false)
 

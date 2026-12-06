@@ -5,10 +5,10 @@ import android.content.Context
 import android.os.Build
 import android.util.Log
 import androidx.appcompat.app.AppCompatDelegate
-import com.google.firebase.crashlytics.FirebaseCrashlytics
 import com.topjohnwu.superuser.Shell
 import moe.shizuku.manager.ktx.logd
 import moe.shizuku.manager.ktx.isUserUnlockedCompat
+import moe.shizuku.manager.utils.FirebaseTelemetry
 import org.lsposed.hiddenapibypass.HiddenApiBypass
 import rikka.core.util.BuildUtils.atLeast30
 import rikka.material.app.LocaleDelegate
@@ -71,27 +71,14 @@ class ShizukuApplication : Application() {
 
         Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
             Log.e("ShizukuCrash", "Uncaught exception", throwable)
-            runCatching {
-                getSharedPreferences("crash_reporter", Context.MODE_PRIVATE).edit()
-                    .putString("pending_crash", "${throwable.javaClass.simpleName}: ${throwable.message}")
-                    .apply()
-            }
+            runCatching { FirebaseTelemetry.recordFatalCrash(this, thread, throwable) }
             runCatching {
                 moe.shizuku.manager.utils.CrashReporter.capture(this, thread, throwable)
-            }
-            if (ShizukuSettings.isCrashReportsEnabled()) {
-                runCatching { FirebaseCrashlytics.getInstance().recordException(throwable) }
             }
             runCatching { previousHandler?.uncaughtException(thread, throwable) }
         }
 
-        // Crashlytics collection strictly follows explicit user consent ("Send reports" / "Don't send").
-        try {
-            FirebaseCrashlytics.getInstance()
-                .setCrashlyticsCollectionEnabled(ShizukuSettings.isCrashReportsEnabled())
-        } catch (e: Throwable) {
-            Log.w("ShizukuCrash", "Crashlytics init failed", e)
-        }
+        FirebaseTelemetry.init(this)
 
         moe.shizuku.manager.service.WatchdogManager.init(this)
         moe.shizuku.manager.service.WatchdogManager.reconcileService(this)

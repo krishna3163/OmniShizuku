@@ -70,6 +70,8 @@ plugins {
     id('org.jetbrains.kotlin.plugin.compose')
     id('org.jetbrains.kotlin.plugin.serialization')
     id('dev.rikka.tools.refine')
+    id('com.google.gms.google-services')
+    id('com.google.firebase.crashlytics')
 }
 
 android {
@@ -112,6 +114,9 @@ android {
             shrinkResources = true
             vcsInfo.include = false
             proguardFiles 'proguard-rules.pro'
+            firebaseCrashlytics {
+                mappingFileUploadEnabled = false
+            }
         }
     }
     splits {

@@ -12,6 +12,14 @@
         <package android:name="com.bnyro.wallpaper" />
         <package android:name="com.kitsumed.shizucallrecorder" />
         <intent>
+            <action android:name="android.intent.action.SENDTO" />
+            <data android:scheme="mailto" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.SEND" />
+            <data android:mimeType="text/plain" />
+        </intent>
+        <intent>
             <action android:name="moe.shizuku.plugin.ACTION_LAB_PLUGIN" />
         </intent>
         <intent>
