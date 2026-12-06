@@ -20,8 +20,8 @@ class LabPluginManagerTest {
         val wallyou = byId["plugin.wallyou"]
         val callRecorder = byId["plugin.shizucallrecorder"]
 
-        assertEquals("com.bnyro.wallpaper", wallyou?.packageName)
-        assertEquals("you-apps/WallYou", wallyou?.githubRepo)
+        assertEquals("com.krishna.omnishizuku.plugin.wallyou", wallyou?.packageName)
+        assertEquals("krishna3163/OmniShizuku", wallyou?.githubRepo)
         assertEquals("com.kitsumed.shizucallrecorder", callRecorder?.packageName)
         assertEquals("kitsumed/ShizuCallRecorder", callRecorder?.githubRepo)
     }

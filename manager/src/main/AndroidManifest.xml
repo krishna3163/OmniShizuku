@@ -15,6 +15,7 @@
         <package android:name="com.krishna.omnishizuku.plugin.debloater" />
         <package android:name="com.krishna.omnishizuku.plugin.shizutools" />
         <package android:name="com.krishna.omnishizuku.plugin.enforcedoze" />
+        <package android:name="com.krishna.omnishizuku.plugin.wallyou" />
         <intent>
             <action android:name="android.intent.action.SENDTO" />
             <data android:scheme="mailto" />

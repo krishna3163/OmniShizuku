@@ -63,6 +63,7 @@ jobs:
           - plugin-debloater
           - plugin-enforcedoze
           - plugin-shizutools
+          - plugin-wallyou
           - manager
     steps:
       - name: Checkout repository
@@ -139,6 +140,7 @@ jobs:
             :plugin-debloater:assembleDebug :plugin-debloater:compileDebugAndroidTestKotlin \
             :plugin-enforcedoze:assembleDebug \
             :plugin-shizutools:assembleDebug :plugin-shizutools:compileDebugAndroidTestKotlin \
+            :plugin-wallyou:assembleDebug :plugin-wallyou:compileDebugAndroidTestKotlin \
             :dolphy:compileDebugKotlin \
             --stacktrace --no-daemon
 

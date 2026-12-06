@@ -134,9 +134,10 @@ OmniShizuku is licensed as a whole under the GNU General Public License v3.0
       manager/src/main/assets/axmanager_plugins.json.
     - https://github.com/rushiranpise/shizuku-modules: Live community app index
       fetched over HTTPS at runtime by ModuleCatalog.kt (not statically bundled).
-    - https://github.com/you-apps/WallYou (GPL-3.0): Offered strictly as an
-      external companion app download entry in plugins/store.json (no bundled
-      WallYou source code remains in the repository).
+    - https://github.com/you-apps/WallYou (GPL-3.0): Used as an independent,
+      standalone GPL-3.0 OmniPluginContract companion APK in plugin-wallyou/
+      consuming io.github.you-apps:wallpaper-apis:17.1 from Maven Central (see
+      plugin-wallyou/LICENSE; no GPL-3.0 WallYou library code is linked in :manager).
 
 15. ADNS
     Copyright (c) 2026 Eyal Meirom

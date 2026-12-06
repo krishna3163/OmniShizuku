@@ -70,7 +70,7 @@ jobs:
       - name: Run unit tests across manager and plugin APKs
         env:
           OMNI_VERSION_NAME: ${{ steps.version.outputs.version }}
-        run: ./gradlew :manager:testDebugUnitTest :plugin-debloater:testDebugUnitTest :plugin-enforcedoze:testDebugUnitTest :plugin-shizutools:testDebugUnitTest "-PomniVersionName=${OMNI_VERSION_NAME}" --stacktrace --no-daemon
+        run: ./gradlew :manager:testDebugUnitTest :plugin-debloater:testDebugUnitTest :plugin-enforcedoze:testDebugUnitTest :plugin-shizutools:testDebugUnitTest :plugin-wallyou:testDebugUnitTest "-PomniVersionName=${OMNI_VERSION_NAME}" --stacktrace --no-daemon
 
       - name: Build debug APKs (manager + standalone plugins)
         env:
@@ -78,7 +78,7 @@ jobs:
         run: |
           set -e -o pipefail
           chmod +x gradlew 2>/dev/null || true
-          ./gradlew :manager:assembleDebug :plugin-debloater:assembleDebug :plugin-enforcedoze:assembleDebug :plugin-shizutools:assembleDebug "-PomniVersionName=${OMNI_VERSION_NAME}" --stacktrace --no-daemon 2>&1 | tee build-debug.log
+          ./gradlew :manager:assembleDebug :plugin-debloater:assembleDebug :plugin-enforcedoze:assembleDebug :plugin-shizutools:assembleDebug :plugin-wallyou:assembleDebug "-PomniVersionName=${OMNI_VERSION_NAME}" --stacktrace --no-daemon 2>&1 | tee build-debug.log
 
       - name: Configure release signing
         id: release_signing

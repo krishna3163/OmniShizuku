@@ -29,6 +29,7 @@ GRADLE_SUBPROJECTS = [
     "plugin-debloater",
     "plugin-enforcedoze",
     "plugin-shizutools",
+    "plugin-wallyou",
 ]
 
 EXTRACTED_MANAGER_PACKAGES = [
@@ -38,6 +39,8 @@ EXTRACTED_MANAGER_PACKAGES = [
     "moe.shizuku.manager.themepatcher",
     "moe.shizuku.manager.freeze",
     "moe.shizuku.manager.lookback",
+    "moe.shizuku.manager.wallyou",
+    "net.youapps.wallpaper_apis",
 ]
 
 
@@ -130,6 +133,7 @@ class RepoFileAndFeatureIntegrityTest(unittest.TestCase):
             ("plugin-debloater/src/main/AndroidManifest.xml", "plugin.debloater"),
             ("plugin-enforcedoze/src/main/AndroidManifest.xml", "plugin.enforcedoze"),
             ("plugin-shizutools/src/main/AndroidManifest.xml", "plugin.shizutools"),
+            ("plugin-wallyou/src/main/AndroidManifest.xml", "plugin.wallyou"),
         ]
         for rel_manifest, expected_id in plugin_manifests:
             content = (ROOT / rel_manifest).read_text(encoding="utf-8")
@@ -149,6 +153,7 @@ class RepoFileAndFeatureIntegrityTest(unittest.TestCase):
             "licenses/ShizuTools-GPL-3.0.txt",
             "licenses/TRACKER_DATA_LICENSE.md",
             "dolphy/LICENSE.txt",
+            "plugin-wallyou/LICENSE",
         ]
         for rel in required_files:
             p = ROOT / rel
