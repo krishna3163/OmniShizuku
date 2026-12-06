@@ -106,7 +106,9 @@ import moe.shizuku.manager.feature.plugin.BuiltInLabVisibilityStore
 import moe.shizuku.manager.feature.plugin.LabPlugin
 import moe.shizuku.manager.feature.plugin.LabPluginManager
 import moe.shizuku.manager.feature.plugin.LabPluginStore
+import moe.shizuku.manager.feature.plugin.LabsPluginStoreCatalog
 import moe.shizuku.manager.feature.plugin.PluginKind
+import moe.shizuku.manager.feature.plugin.StorePluginEntry
 import moe.shizuku.manager.feature.registry.FeatureRegistry
 import moe.shizuku.manager.module.AdbModuleManager
 import moe.shizuku.manager.module.ModuleWebViewActivity
@@ -197,6 +199,9 @@ fun LabsScreen(
     var disabledBuiltIns by remember { mutableStateOf(BuiltInLabVisibilityStore.loadDisabled(context)) }
     var hiddenCuratedCount by remember { mutableIntStateOf(LabPluginStore.loadHiddenCuratedIds(context).size) }
     var showPluginHubDialog by rememberSaveable { mutableStateOf(false) }
+    var showGuideDialog by rememberSaveable { mutableStateOf(false) }
+    var showUploadDialog by rememberSaveable { mutableStateOf(false) }
+    var pendingAuditPlugin by remember { mutableStateOf<Pair<StorePluginEntry, LabPlugin>?>(null) }
     var busyPluginId by remember { mutableStateOf<String?>(null) }
     var hubStatusMessage by remember { mutableStateOf<String?>(null) }
     var pendingPluginAction by remember { mutableStateOf<LabPlugin?>(null) }
@@ -423,6 +428,10 @@ fun LabsScreen(
                 R.string.lab_theme_patcher, Icons.Outlined.ColorLens, Detail.THEME_PATCHER,
                 LabCategory.SYSTEM_CONTROLS, "theme patcher customization colors styles"
             ),
+            LabEntry(
+                "Labs Store", Icons.Outlined.Storefront, Detail.LABS_STORE,
+                LabCategory.PLUGINS, "labs store plugin market zip apk github audit install"
+            ),
         )
     }
 
@@ -504,10 +513,40 @@ fun LabsScreen(
         }
     }
 
+    fun requestInstallPlugin(plugin: LabPlugin) {
+        if (busyPluginId != null) return
+        val def = plugin.definition
+        val repo = def.githubRepo.orEmpty()
+        if (repo.isNotBlank() || !def.zipUrl.isNullOrBlank() || !def.apkUrl.isNullOrBlank()) {
+            val seedMatch = LabsPluginStoreCatalog.seedEntries().firstOrNull { it.id == def.id }
+            val storeEntry = seedMatch ?: StorePluginEntry(
+                id = def.id,
+                name = def.name,
+                description = def.description,
+                author = repo.substringBefore('/').ifBlank { "Community" },
+                repoFullName = repo,
+                htmlUrl = if (repo.isNotBlank()) "https://github.com/$repo" else def.releaseUrl.orEmpty(),
+                category = def.category,
+                kind = def.kind,
+                packageName = def.packageName,
+                moduleId = def.moduleId,
+                zipUrl = def.zipUrl,
+                apkUrl = def.apkUrl,
+                sourceArchiveUrl = def.zipUrl ?: LabsPluginStoreCatalog.defaultSourceArchiveUrl(repo),
+                requiresShizuku = def.requiresShizuku,
+                verifiedByCurator = def.curated,
+                stars = 0,
+            )
+            pendingAuditPlugin = storeEntry to plugin
+        } else {
+            runInstallPlugin(plugin)
+        }
+    }
+
     fun runLaunchPlugin(plugin: LabPlugin) {
         if (busyPluginId != null) return
         if (!plugin.installed) {
-            runInstallPlugin(plugin)
+            requestInstallPlugin(plugin)
             return
         }
         scope.launch {
@@ -552,7 +591,7 @@ fun LabsScreen(
     val onEntryLongClick: (LabEntry, String) -> Unit = { entry, label ->
         when {
             entry.plugin != null -> pendingPluginAction = entry.plugin
-            entry.detail != null && entry.detail != Detail.MORE_APPS -> {
+            entry.detail != null && entry.detail != Detail.MORE_APPS && entry.detail != Detail.LABS_STORE -> {
                 pendingRemoveBuiltIn = entry.detail to label
             }
             entry.custom != null -> showPluginHubDialog = true
@@ -563,6 +602,18 @@ fun LabsScreen(
         TopAppBar(
             title = { Text(stringResource(R.string.tab_labs)) },
             actions = {
+                IconButton(onClick = { onOpenDetail(Detail.LABS_STORE) }) {
+                    Icon(
+                        imageVector = Icons.Outlined.Storefront,
+                        contentDescription = "Labs Store"
+                    )
+                }
+                IconButton(onClick = { showGuideDialog = true }) {
+                    Icon(
+                        imageVector = Icons.Outlined.Info,
+                        contentDescription = "Plugin Maker & AI Guide"
+                    )
+                }
                 IconButton(onClick = { showPluginHubDialog = true }) {
                     Icon(
                         imageVector = Icons.Outlined.Extension,
@@ -1014,7 +1065,7 @@ fun LabsScreen(
                     showPluginHubDialog = false
                     hubStatusMessage = null
                 },
-                onInstallPlugin = { plugin -> runInstallPlugin(plugin) },
+                onInstallPlugin = { plugin -> requestInstallPlugin(plugin) },
                 onLaunchPlugin = { plugin -> runLaunchPlugin(plugin) },
                 onUninstallPlugin = { plugin -> runUninstallPlugin(plugin) },
                 onRemovePluginEntry = { plugin ->
@@ -1042,7 +1093,7 @@ fun LabsScreen(
                         }
                     }
                 },
-                onOpenStore = { onOpenDetail(Detail.MORE_APPS) },
+                onOpenStore = { onOpenDetail(Detail.LABS_STORE) },
                 onAddPluginDefinition = { def ->
                     LabPluginStore.upsertCustom(context, def)
                     hubStatusMessage = "${def.name} added to Plugins."
@@ -1084,7 +1135,7 @@ fun LabsScreen(
                         TextButton(
                             onClick = {
                                 pendingPluginAction = null
-                                runInstallPlugin(plugin)
+                                requestInstallPlugin(plugin)
                             }
                         ) {
                             Text("Install")
@@ -1139,6 +1190,32 @@ fun LabsScreen(
                     TextButton(onClick = { pendingRemoveBuiltIn = null }) {
                         Text(stringResource(R.string.labs_custom_cancel))
                     }
+                }
+            )
+        }
+
+        pendingAuditPlugin?.let { (storeEntry, plugin) ->
+            PluginSafetyAuditDialog(
+                entry = storeEntry,
+                onDismiss = { pendingAuditPlugin = null },
+                onConfirmInstall = { runInstallPlugin(plugin) }
+            )
+        }
+
+        if (showGuideDialog) {
+            LabsAiGuideDialog(
+                onDismiss = { showGuideDialog = false },
+                onOpenUploadPlugin = { showUploadDialog = true }
+            )
+        }
+
+        if (showUploadDialog) {
+            PluginUploadDialog(
+                onDismiss = { showUploadDialog = false },
+                onAddLocally = { def ->
+                    LabPluginStore.upsertCustom(context, def)
+                    Toast.makeText(context, "${def.name} added to Labs Plugins", Toast.LENGTH_SHORT).show()
+                    reloadPluginState()
                 }
             )
         }

@@ -6,12 +6,27 @@ import os
 import re
 import shutil
 import subprocess
+import zipfile
 from pathlib import Path
 from xml.sax.saxutils import escape as xml_escape
 
 VALID_CATEGORIES = ("APP_MANAGEMENT", "SYSTEM_CONTROLS", "UTILITIES", "COMPANION_APPS")
 DETAIL_NAME_RE = re.compile(r"^[A-Z][A-Z0-9_]{2,40}$")
 ICON_NAME_RE = re.compile(r"^[A-Z][A-Za-z0-9]{1,40}$")
+PLUGIN_ID_RE = re.compile(r"^[a-z][a-z0-9._-]{1,63}$")
+PACKAGE_ID_RE = re.compile(r"^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$")
+
+PLUGIN_AUDIT_RULES = (
+    ("HIGH", re.compile(r"(?i)\brm\s+-[rf]*r[rf]*\s+/"), "Destructive recursive delete from root"),
+    ("HIGH", re.compile(r"(?i)\b(mkfs|dd\s+.*\bof=/dev/|reboot\s+(bootloader|recovery|fastboot|edl))"), "Partition wipe / critical reboot command"),
+    ("HIGH", re.compile(r"(?i)(curl|wget|fetch)\b[^\n|]*\|\s*(sh|ash|bash)"), "Pipes remote script directly into shell"),
+    ("HIGH", re.compile(r"(?i)/data/system\b|/data/misc/adb"), "Modifies sensitive system/ADB state files"),
+    ("HIGH", re.compile(r"(?i)base64\s+(-d|--decode)\b[^\n|]*\|\s*(sh|ash|bash|eval)"), "Executes base64-decoded payload"),
+    ("MEDIUM", re.compile(r"(?i)\bsu(\s+-c|\s+root|\s*$)|/data/adb\b"), "Invokes su / root paths"),
+    ("MEDIUM", re.compile(r"(?i)\bpm\s+uninstall\b"), "Uninstalls Android packages"),
+    ("MEDIUM", re.compile(r"(?i)http://(?!127\.0\.0\.1|localhost|module\.local)"), "Uses unencrypted HTTP URL"),
+    ("MEDIUM", re.compile(r"(?i)\b(READ_CALL_LOG|READ_SMS|READ_CONTACTS|BIND_ACCESSIBILITY_SERVICE)\b"), "Requests sensitive user-data permission"),
+)
 
 # Safety guard so adb shell probes cannot run destructive wipe/erase commands.
 DESTRUCTIVE_ADB_PATTERNS = (
@@ -426,8 +441,8 @@ def tool_scaffold_lab(repo_root: Path, args: dict) -> dict:
     # 3. LabsScreen.kt
     labs_anchor_head = (
         '            LabEntry(\n'
-        '                R.string.lab_theme_patcher, Icons.Outlined.ColorLens, Detail.THEME_PATCHER,\n'
-        '                LabCategory.SYSTEM_CONTROLS, "theme patcher customization colors styles"\n'
+        '                "Labs Store", Icons.Outlined.Storefront, Detail.LABS_STORE,\n'
+        '                LabCategory.PLUGINS, "labs store plugin market zip apk github audit install"\n'
         '            ),'
     )
     labs_anchor = f"{labs_anchor_head}\n        )"
@@ -446,9 +461,9 @@ def tool_scaffold_lab(repo_root: Path, args: dict) -> dict:
     )
 
     # 4. DetailHost.kt
-    host_anchor = "                    Detail.QUICK_TILES -> moe.shizuku.manager.quicktiles.QuickTileSettingsScreen(bottomPadding = 0.dp, onBack = onBack)"
+    host_anchor = "                    Detail.LABS_STORE -> moe.shizuku.manager.ui.screen.LabsStoreScreen(bottomPadding = 0.dp, onBack = onBack)"
     if host_anchor not in host_txt:
-        raise RuntimeError("Could not find QUICK_TILES route anchor in DetailHost.kt")
+        raise RuntimeError("Could not find LABS_STORE route anchor in DetailHost.kt")
     new_host_txt = host_txt.replace(
         host_anchor,
         f"{host_anchor}\n                    Detail.{detail_name} -> moe.shizuku.manager.ui.screen.{screen_name}(bottomPadding = 0.dp, onBack = onBack)",
@@ -714,4 +729,225 @@ class {test_name} {{
         "test": test_name,
         "files_changed": planned_files,
         "verify_next": "Run `run_checks` with `task='labs-tests'` and `task='compile'` to verify on OmniShizuku.",
+    }
+
+
+def tool_scaffold_plugin(repo_root: Path, args: dict) -> dict:
+    """Generate a standalone OmniShizuku plugin (ADB Module ZIP or OmniPlugin APK contract)."""
+    plugin_id = str(args.get("plugin_id") or "").strip().lower()
+    if not PLUGIN_ID_RE.match(plugin_id):
+        raise ValueError("plugin_id must match ^[a-z][a-z0-9._-]{1,63}$")
+
+    plugin_type = str(args.get("plugin_type") or "adb_module").strip().lower()
+    if plugin_type not in ("adb_module", "apk_contract"):
+        raise ValueError("plugin_type must be 'adb_module' or 'apk_contract'")
+
+    name = str(args.get("name") or plugin_id).strip()
+    description = str(args.get("description") or f"OmniShizuku plugin for {name}").strip()
+    author = str(args.get("author") or "OmniShizuku Contributor").strip()
+    shell_command = str(args.get("shell_command") or "getprop ro.build.version.release").strip()
+    requires_shizuku = bool(args.get("requires_shizuku", True))
+    package_zip = bool(args.get("package_zip", plugin_type == "adb_module"))
+    dry_run = bool(args.get("dry_run", False))
+
+    package_name = str(args.get("package_name") or f"io.github.omnishizuku.{plugin_id.replace('-', '_').replace('.', '_')}").strip()
+    if plugin_type == "apk_contract" and not PACKAGE_ID_RE.match(package_name):
+        raise ValueError("package_name must be a valid Android applicationId (e.g. com.example.plugin)")
+
+    out_dir = repo_root / "plugins" / "generated" / plugin_id
+    zip_out = repo_root / "plugins" / "generated" / f"{plugin_id}.zip"
+
+    if plugin_type == "adb_module":
+        safe_cmd_js = shell_command.replace("\\", "\\\\").replace('"', '\\"').replace("'", "\\'")
+        files = {
+            "module.prop": (
+                f"id={plugin_id}\n"
+                f"name={name}\n"
+                f"version=v1.0.0\n"
+                f"versionCode=1\n"
+                f"author={author}\n"
+                f"description={description}\n"
+                f"usesShellBridge={'true' if requires_shizuku else 'false'}\n"
+            ),
+            "action.sh": (
+                "#!/system/bin/sh\n"
+                f"# Action script for {name}\n"
+                f"{shell_command}\n"
+            ),
+            "webroot/index.html": f"""<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>{name}</title>
+  <style>
+    body {{ font-family: system-ui, sans-serif; margin: 16px; background: #111318; color: #e2e2e9; }}
+    button {{ padding: 10px 16px; border-radius: 10px; border: 0; background: #adc6ff; color: #002e69; font-weight: 600; }}
+    pre {{ background: #1e2027; padding: 12px; border-radius: 10px; overflow-x: auto; }}
+  </style>
+</head>
+<body>
+  <h2>{name}</h2>
+  <p>{description}</p>
+  <button onclick="runPlugin()">Run Command</button>
+  <pre id="out">Ready.</pre>
+  <script>
+    function runPlugin() {{
+      if (!window.Shizuku) {{
+        document.getElementById('out').textContent = 'Enable Full Trust + Full Access to use Shizuku JS bridge.';
+        return;
+      }}
+      const res = JSON.parse(window.Shizuku.exec('{safe_cmd_js}'));
+      document.getElementById('out').textContent = res.stdout || res.stderr || ('exitCode=' + res.exitCode);
+    }}
+  </script>
+</body>
+</html>
+""",
+            "README.md": (
+                f"# {name}\n\n"
+                f"{description}\n\n"
+                f"- **Type:** ADB Module ZIP (`module.prop` + `webroot/index.html` + `action.sh`)\n"
+                f"- **Install:** Open OmniShizuku -> Labs -> Labs Store -> Install Local ZIP\n"
+            ),
+        }
+    else:
+        files = {
+            "AndroidManifest.xml": f"""<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="{package_name}">
+    <application android:label="{xml_escape(name)}">
+        <activity
+            android:name=".PluginEntryActivity"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="moe.shizuku.plugin.ACTION_LAB_PLUGIN" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+            <meta-data android:name="moe.shizuku.plugin.id" android:value="{package_name}" />
+            <meta-data android:name="moe.shizuku.plugin.name" android:value="{xml_escape(name)}" />
+            <meta-data android:name="moe.shizuku.plugin.description" android:value="{xml_escape(description)}" />
+            <meta-data android:name="moe.shizuku.plugin.category" android:value="Plugins" />
+            <meta-data android:name="moe.shizuku.plugin.requires_shizuku" android:value="{'true' if requires_shizuku else 'false'}" />
+        </activity>
+    </application>
+</manifest>
+""",
+            "PluginEntryActivity.kt": f"""package {package_name}
+
+import android.app.Activity
+import android.os.Bundle
+import android.widget.TextView
+
+class PluginEntryActivity : Activity() {{
+    override fun onCreate(savedInstanceState: Bundle?) {{
+        super.onCreate(savedInstanceState)
+        val caller = intent.getStringExtra("moe.shizuku.plugin.extra.CALLER_PACKAGE").orEmpty()
+        val shizukuReady = intent.getBooleanExtra("moe.shizuku.plugin.extra.SHIZUKU_READY", false)
+        setContentView(TextView(this).apply {{
+            text = "{_kotlin_string(name)} launched from $caller (Shizuku ready=$shizukuReady)"
+            setPadding(48, 48, 48, 48)
+        }})
+    }}
+}}
+""",
+            "README.md": (
+                f"# {name} (OmniPlugin Contract APK)\n\n"
+                f"Build this standalone APK with package `{package_name}`. Once installed, OmniShizuku discovers it automatically in Labs.\n"
+            ),
+        }
+
+    planned = [str((out_dir / rel).relative_to(repo_root).as_posix()) for rel in files]
+    if plugin_type == "adb_module" and package_zip:
+        planned.append(str(zip_out.relative_to(repo_root).as_posix()))
+
+    if dry_run:
+        return {
+            "dry_run": True,
+            "plugin_id": plugin_id,
+            "plugin_type": plugin_type,
+            "files_to_create": planned,
+        }
+
+    for rel, content in files.items():
+        dest = out_dir / rel
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        dest.write_text(content, encoding="utf-8", newline="\n")
+
+    if plugin_type == "adb_module" and package_zip:
+        zip_out.parent.mkdir(parents=True, exist_ok=True)
+        with zipfile.ZipFile(zip_out, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+            for rel in files:
+                zf.write(out_dir / rel, arcname=rel)
+
+    return {
+        "scaffolded": True,
+        "plugin_id": plugin_id,
+        "plugin_type": plugin_type,
+        "files_created": planned,
+        "zip_path": str(zip_out.relative_to(repo_root).as_posix()) if (plugin_type == "adb_module" and package_zip) else None,
+        "store_entry": {
+            "id": f"adbmodule.{plugin_id}" if plugin_type == "adb_module" else f"plugin.{plugin_id}",
+            "name": name,
+            "description": description,
+            "author": author,
+            "repo_full_name": "<owner>/<repo>",
+            "kind": "ADB_MODULE" if plugin_type == "adb_module" else "COMPANION_APK",
+            "package_name": package_name if plugin_type == "apk_contract" else None,
+            "requires_shizuku": requires_shizuku,
+        },
+    }
+
+
+def tool_audit_plugin_zip(repo_root: Path, args: dict) -> dict:
+    """Statically scan a plugin ZIP archive for Zip-Slip paths and risky shell/network patterns."""
+    raw_path = str(args.get("zip_path") or "").strip()
+    if not raw_path:
+        raise ValueError("zip_path is required")
+    candidate = Path(raw_path)
+    target = candidate.resolve() if candidate.is_absolute() else (repo_root / candidate).resolve()
+    if not target.is_file():
+        raise FileNotFoundError(f"ZIP file not found: {raw_path}")
+
+    zip_slip_entries = []
+    findings = []
+    files_scanned = 0
+    text_exts = {".sh", ".prop", ".html", ".htm", ".js", ".ts", ".json", ".xml", ".kt", ".java", ".py", ".txt", ".md"}
+
+    with zipfile.ZipFile(target, "r") as zf:
+        for info in zf.infolist():
+            name = info.filename
+            if name.startswith("/") or name.startswith("\\") or ".." in Path(name).parts:
+                zip_slip_entries.append(name)
+            if info.is_dir():
+                continue
+            ext = Path(name).suffix.lower()
+            if ext not in text_exts and Path(name).name not in ("module.prop", "action.sh", "service.sh"):
+                continue
+            files_scanned += 1
+            if info.file_size > 1024 * 1024:
+                findings.append({"file": name, "severity": "MEDIUM", "reason": "Large script/text file (>1 MB)"})
+                continue
+            data = zf.read(info).decode("utf-8", errors="replace")
+            for severity, pattern, reason in PLUGIN_AUDIT_RULES:
+                if pattern.search(data):
+                    findings.append({"file": name, "severity": severity, "reason": reason})
+
+    if zip_slip_entries or any(f["severity"] == "HIGH" for f in findings):
+        risk_level = "HIGH"
+    elif findings:
+        risk_level = "MEDIUM"
+    else:
+        risk_level = "LOW"
+
+    return {
+        "zip_path": str(target),
+        "risk_level": risk_level,
+        "files_scanned": files_scanned,
+        "zip_slip_entries": zip_slip_entries,
+        "findings": findings,
+        "recommendation": (
+            "Safe baseline: no dangerous patterns detected in static scan."
+            if risk_level == "LOW"
+            else "Review flagged findings carefully before installing."
+        ),
     }

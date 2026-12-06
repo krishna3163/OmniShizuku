@@ -1,8 +1,10 @@
 package moe.shizuku.manager.feature.plugin
 
 import moe.shizuku.manager.module.AdbModule
+import moe.shizuku.manager.module.ModuleRepo
 import moe.shizuku.manager.module.ReleaseAsset
 import moe.shizuku.manager.ui.Detail
+import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -158,5 +160,70 @@ class LabPluginManagerTest {
         )
         val selected = LabPluginManager.selectBestApkAsset(assets)
         assertEquals("app-universal-release.apk", selected?.name)
+    }
+
+    @Test
+    fun storeCatalogMergesByRepoPreservingHighestStarsAndSeedSchema() {
+        val curated = listOf(
+            LabsPluginStoreCatalog.fromRecord(
+                StorePluginRecord(
+                    id = "plugin.wallyou",
+                    name = "WallYou",
+                    repoFullName = "you-apps/WallYou",
+                    kind = PluginKind.COMPANION_APK,
+                    packageName = "com.bnyro.wallpaper",
+                    verifiedByCurator = true,
+                    stars = 100,
+                )
+            )
+        )
+        val community = listOf(
+            LabsPluginStoreCatalog.fromModuleRepo(
+                ModuleRepo(
+                    fullName = "you-apps/WallYou",
+                    stars = 1500,
+                    release = ModuleRepo.RepoRelease(apkUrl = "https://example.com/wallyou.apk"),
+                ),
+                PluginKind.COMPANION_APK,
+            ),
+            LabsPluginStoreCatalog.fromModuleRepo(
+                ModuleRepo(
+                    fullName = "dev/dns-module",
+                    description = "DNS tweak",
+                    stars = 80,
+                ),
+                PluginKind.ADB_MODULE,
+            ),
+        )
+        val merged = LabsPluginStoreCatalog.mergeStoreEntries(curated, community, emptyList())
+        assertEquals(2, merged.size)
+        val wallyou = merged.first { it.repoFullName == "you-apps/WallYou" }
+        assertEquals(1500, wallyou.stars)
+        assertTrue(wallyou.verifiedByCurator)
+        assertEquals("https://example.com/wallyou.apk", wallyou.apkUrl)
+    }
+
+    @Test
+    fun guideTemplatesAndSubmissionRecordAreWellFormed() {
+        assertTrue(PluginGuideTemplates.AI_SECURITY_AUDIT_PROMPT.contains("SAFE"))
+        assertTrue(PluginGuideTemplates.AI_PLUGIN_MAKER_PROMPT.contains("ACTION_LAB_PLUGIN"))
+        assertTrue(PluginGuideTemplates.MCP_CONFIG_SNIPPET.contains("scaffold_plugin"))
+        assertTrue(PluginGuideTemplates.PLUGIN_API_CONTRACT_SNIPPET.contains("window.Shizuku"))
+
+        val record = PluginGuideTemplates.buildSubmissionRecord(
+            name = "My DNS Tool",
+            description = "Quick Private DNS switcher",
+            author = "alice",
+            repoFullName = "alice/dns-plugin",
+            kind = PluginKind.ADB_MODULE,
+            packageName = null,
+            directUrl = null,
+            license = "MIT",
+            requiresShizuku = true,
+        )
+        val jsonText = PluginGuideTemplates.formatSubmissionJson(record)
+        val decoded = Json.decodeFromString(StorePluginRecord.serializer(), jsonText)
+        assertEquals(record.id, decoded.id)
+        assertEquals("alice/dns-plugin", decoded.repoFullName)
     }
 }

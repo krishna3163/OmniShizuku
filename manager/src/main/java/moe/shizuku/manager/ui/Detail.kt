@@ -69,6 +69,7 @@ enum class Detail(
     DFROOT,
     SHIZUWALL,
     QUICK_TILES,
+    LABS_STORE,
     MORE_APPS;
 
     companion object {

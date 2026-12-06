@@ -75,6 +75,7 @@ object FeatureRegistry {
         definition(Detail.STEALTH, FeatureCategory.UTILITIES, "Stealth controls", "visibility detection"),
         definition(Detail.LOOKBACK, FeatureCategory.UTILITIES, "Screen recording", "screen capture playback"),
         definition(Detail.DFROOT, FeatureCategory.SYSTEM_CONTROLS, "Root & Privilege Check", "root su shizuku environment check"),
+        definition(Detail.LABS_STORE, FeatureCategory.COMPANION_APPS, "Labs Store", "plugins store zip apk modules catalog"),
         definition(Detail.MORE_APPS, FeatureCategory.COMPANION_APPS, "Shizuku Store", "catalog applications")
     )
 

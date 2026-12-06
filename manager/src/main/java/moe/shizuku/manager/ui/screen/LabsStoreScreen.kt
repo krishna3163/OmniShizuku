@@ -1,0 +1,534 @@
+package moe.shizuku.manager.ui.screen
+
+import android.content.Intent
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Clear
+import androidx.compose.material.icons.outlined.Archive
+import androidx.compose.material.icons.outlined.CloudUpload
+import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Download
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.OpenInNew
+import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.Security
+import androidx.compose.material.icons.outlined.Verified
+import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.launch
+import moe.shizuku.manager.feature.plugin.LabPlugin
+import moe.shizuku.manager.feature.plugin.LabPluginManager
+import moe.shizuku.manager.feature.plugin.LabPluginStore
+import moe.shizuku.manager.feature.plugin.LabsPluginStoreCatalog
+import moe.shizuku.manager.feature.plugin.PluginKind
+import moe.shizuku.manager.feature.plugin.StorePluginEntry
+import moe.shizuku.manager.module.AdbModuleManager
+import moe.shizuku.manager.module.ModuleWebViewActivity
+import java.util.Locale
+
+private enum class StoreFilter(val label: String) {
+    ALL("All"),
+    HIGH_STARS("50+ Stars"),
+    ADB_MODULES("ADB Modules"),
+    APK_PLUGINS("APK Plugins"),
+    VERIFIED("Verified"),
+}
+
+/**
+ * In-app Labs Plugin Store sorted by most-starred repositories first, with mandatory
+ * "Download ZIP -> Audit with AI Agent" safety guidance, local ZIP sideloading, `(i)` AI/MCP
+ * guide, and community plugin upload.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun LabsStoreScreen(
+    bottomPadding: Dp = 0.dp,
+    onBack: () -> Unit,
+    onOpenModuleWebUi: ((String) -> Unit)? = null,
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+
+    var storeEntries by remember { mutableStateOf(LabsPluginStoreCatalog.seedEntries()) }
+    var installedPlugins by remember { mutableStateOf<List<LabPlugin>>(emptyList()) }
+    var loading by remember { mutableStateOf(true) }
+    var query by rememberSaveable { mutableStateOf("") }
+    var selectedFilter by remember { mutableStateOf(StoreFilter.ALL) }
+    var busyEntryId by remember { mutableStateOf<String?>(null) }
+    var statusBanner by remember { mutableStateOf<String?>(null) }
+
+    var pendingAuditEntry by remember { mutableStateOf<StorePluginEntry?>(null) }
+    var showGuideDialog by remember { mutableStateOf(false) }
+    var showUploadDialog by remember { mutableStateOf(false) }
+
+    val openWebUi: (String) -> Unit = { moduleId ->
+        if (onOpenModuleWebUi != null) {
+            onOpenModuleWebUi(moduleId)
+        } else {
+            runCatching {
+                context.startActivity(
+                    Intent(context, ModuleWebViewActivity::class.java)
+                        .putExtra(ModuleWebViewActivity.EXTRA_MODULE_ID, moduleId)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                )
+            }
+        }
+    }
+
+    fun refreshAll() {
+        scope.launch {
+            loading = true
+            installedPlugins = LabPluginManager.loadPlugins(context)
+            storeEntries = LabsPluginStoreCatalog.loadStore()
+            loading = false
+        }
+    }
+
+    LaunchedEffect(Unit) { refreshAll() }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        scope.launch {
+            installedPlugins = LabPluginManager.loadPlugins(context)
+        }
+    }
+
+    val zipPicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null && busyEntryId == null) {
+            busyEntryId = "local-zip"
+            statusBanner = "Installing local plugin ZIP..."
+            scope.launch {
+                val res = runCatching { AdbModuleManager.install(context, uri) }
+                statusBanner = res.fold(
+                    onSuccess = { mod -> "${mod.name} installed in Labs." },
+                    onFailure = { err -> err.message ?: "Local ZIP install failed." }
+                )
+                busyEntryId = null
+                installedPlugins = LabPluginManager.loadPlugins(context)
+            }
+        }
+    }
+
+    val installedByRepo = remember(installedPlugins) {
+        installedPlugins.filter { it.installed }
+            .associateBy { it.definition.canonicalKey() }
+    }
+
+    val filteredEntries = remember(storeEntries, query, selectedFilter) {
+        val q = query.trim().lowercase(Locale.ROOT)
+        storeEntries.filter { entry ->
+            when (selectedFilter) {
+                StoreFilter.ALL -> true
+                StoreFilter.HIGH_STARS -> entry.isHighTrustStars
+                StoreFilter.ADB_MODULES -> entry.kind == PluginKind.ADB_MODULE
+                StoreFilter.APK_PLUGINS -> entry.kind == PluginKind.COMPANION_APK
+                StoreFilter.VERIFIED -> entry.verifiedByCurator
+            }
+        }.filter { entry ->
+            if (q.isEmpty()) true
+            else entry.name.lowercase(Locale.ROOT).contains(q) ||
+                entry.description.lowercase(Locale.ROOT).contains(q) ||
+                entry.repoFullName.lowercase(Locale.ROOT).contains(q) ||
+                entry.category.lowercase(Locale.ROOT).contains(q)
+        }
+    }
+
+    fun executeInstall(entry: StorePluginEntry) {
+        if (busyEntryId != null) return
+        busyEntryId = entry.id
+        statusBanner = "Installing ${entry.name}..."
+        scope.launch {
+            val def = entry.toLabPluginDefinition()
+            LabPluginStore.upsertCustom(context, def)
+            val result = LabPluginManager.installPlugin(context, def) { msg ->
+                statusBanner = msg
+            }
+            val msg = LabPluginManager.handleResultInUi(context, result, openWebUi)
+            if (!msg.isNullOrBlank()) {
+                statusBanner = msg
+                Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
+            } else {
+                statusBanner = null
+            }
+            busyEntryId = null
+            installedPlugins = LabPluginManager.loadPlugins(context)
+        }
+    }
+
+    Column(modifier = Modifier.fillMaxSize()) {
+        TopAppBar(
+            title = { Text("Labs Store") },
+            windowInsets = WindowInsets(0.dp, 0.dp, 0.dp, 0.dp),
+            navigationIcon = {
+                IconButton(onClick = onBack) {
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                }
+            },
+            actions = {
+                IconButton(onClick = { showGuideDialog = true }) {
+                    Icon(Icons.Outlined.Info, contentDescription = "Plugin maker, MCP & AI guide")
+                }
+                IconButton(onClick = { showUploadDialog = true }) {
+                    Icon(Icons.Outlined.CloudUpload, contentDescription = "Upload plugin")
+                }
+                IconButton(onClick = { refreshAll() }, enabled = !loading) {
+                    Icon(Icons.Outlined.Refresh, contentDescription = "Refresh store")
+                }
+            }
+        )
+
+        if (loading) {
+            LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+        }
+
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(
+                start = 16.dp,
+                end = 16.dp,
+                top = 8.dp,
+                bottom = bottomPadding + 16.dp
+            ),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            item(key = "store-safety-banner") {
+                Card(
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.secondaryContainer
+                    ),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier.padding(12.dp),
+                        verticalAlignment = Alignment.Top,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Security,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSecondaryContainer
+                        )
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(
+                                text = "Safety first: audit before installing",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Text(
+                                text = "Store plugins are sorted by GitHub stars. Prefer most-starred plugins, download the ZIP first, and ask an AI agent to check it before installing.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSecondaryContainer
+                            )
+                        }
+                    }
+                }
+            }
+
+            item(key = "store-actions") {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    FilledTonalButton(
+                        enabled = busyEntryId == null,
+                        onClick = {
+                            zipPicker.launch(
+                                arrayOf("application/zip", "application/x-zip-compressed", "application/octet-stream")
+                            )
+                        },
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Icon(Icons.Outlined.Archive, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("Install Local ZIP", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                    OutlinedButton(
+                        onClick = { showUploadDialog = true },
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Icon(Icons.Outlined.CloudUpload, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("Upload Plugin", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+            }
+
+            statusBanner?.let { banner ->
+                item(key = "store-status") {
+                    Surface(
+                        color = MaterialTheme.colorScheme.primaryContainer,
+                        shape = MaterialTheme.shapes.small,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            text = banner,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            modifier = Modifier.padding(10.dp)
+                        )
+                    }
+                }
+            }
+
+            item(key = "store-search") {
+                OutlinedTextField(
+                    value = query,
+                    onValueChange = { query = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    placeholder = { Text("Search Labs plugins, repos, or Shizuku apps") },
+                    leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
+                    trailingIcon = if (query.isNotEmpty()) {
+                        {
+                            IconButton(onClick = { query = "" }) {
+                                Icon(Icons.Filled.Clear, contentDescription = "Clear search")
+                            }
+                        }
+                    } else null
+                )
+            }
+
+            item(key = "store-filters") {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    StoreFilter.entries.take(3).forEach { filter ->
+                        FilterChip(
+                            selected = selectedFilter == filter,
+                            onClick = { selectedFilter = filter },
+                            label = { Text(filter.label, maxLines = 1) }
+                        )
+                    }
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    StoreFilter.entries.drop(3).forEach { filter ->
+                        FilterChip(
+                            selected = selectedFilter == filter,
+                            onClick = { selectedFilter = filter },
+                            label = { Text(filter.label, maxLines = 1) }
+                        )
+                    }
+                }
+            }
+
+            items(items = filteredEntries, key = { it.id }) { entry ->
+                val def = entry.toLabPluginDefinition()
+                val installedMatch = installedByRepo[def.canonicalKey()]
+                    ?: installedPlugins.firstOrNull {
+                        it.installed &&
+                            !entry.repoFullName.isBlank() &&
+                            it.definition.githubRepo.equals(entry.repoFullName, ignoreCase = true)
+                    }
+                val isBusy = busyEntryId == entry.id
+
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
+                ) {
+                    Column(
+                        modifier = Modifier.padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Text(
+                                        text = entry.name,
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.SemiBold,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    if (entry.verifiedByCurator) {
+                                        Icon(
+                                            imageVector = Icons.Outlined.Verified,
+                                            contentDescription = "Verified",
+                                            modifier = Modifier.size(16.dp),
+                                            tint = MaterialTheme.colorScheme.primary
+                                        )
+                                    }
+                                }
+                                Text(
+                                    text = "${entry.repoFullName.ifBlank { entry.author }} • ${
+                                        if (entry.kind == PluginKind.ADB_MODULE) "ADB Module" else "Plugin APK"
+                                    }",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+
+                            Surface(
+                                color = if (entry.isHighTrustStars) {
+                                    MaterialTheme.colorScheme.primaryContainer
+                                } else {
+                                    MaterialTheme.colorScheme.surfaceVariant
+                                },
+                                shape = MaterialTheme.shapes.small
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(3.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Star,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(14.dp),
+                                        tint = MaterialTheme.colorScheme.primary
+                                    )
+                                    Text(
+                                        text = entry.stars.toString(),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                }
+                            }
+                        }
+
+                        if (entry.description.isNotBlank()) {
+                            Text(
+                                text = entry.description,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            if (isBusy) {
+                                CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+                                Text("Installing...", style = MaterialTheme.typography.bodySmall)
+                            } else if (installedMatch != null) {
+                                FilledTonalButton(
+                                    onClick = {
+                                        scope.launch {
+                                            val res = LabPluginManager.launchPlugin(context, installedMatch)
+                                            val msg = LabPluginManager.handleResultInUi(context, res, openWebUi)
+                                            if (!msg.isNullOrBlank()) {
+                                                Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+                                            }
+                                        }
+                                    }
+                                ) {
+                                    Icon(Icons.Outlined.OpenInNew, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Spacer(Modifier.width(4.dp))
+                                    Text("Open")
+                                }
+                                OutlinedButton(
+                                    onClick = {
+                                        scope.launch {
+                                            val res = LabPluginManager.uninstallPlugin(context, installedMatch)
+                                            val msg = LabPluginManager.handleResultInUi(context, res, openWebUi)
+                                            if (!msg.isNullOrBlank()) statusBanner = msg
+                                            installedPlugins = LabPluginManager.loadPlugins(context)
+                                        }
+                                    }
+                                ) {
+                                    Icon(Icons.Outlined.Delete, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Spacer(Modifier.width(4.dp))
+                                    Text("Uninstall")
+                                }
+                            } else {
+                                FilledTonalButton(
+                                    onClick = { pendingAuditEntry = entry }
+                                ) {
+                                    Icon(Icons.Outlined.Download, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Spacer(Modifier.width(4.dp))
+                                    Text("Audit & Install")
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    pendingAuditEntry?.let { entry ->
+        PluginSafetyAuditDialog(
+            entry = entry,
+            onDismiss = { pendingAuditEntry = null },
+            onConfirmInstall = { executeInstall(entry) }
+        )
+    }
+
+    if (showGuideDialog) {
+        LabsAiGuideDialog(
+            onDismiss = { showGuideDialog = false },
+            onOpenUploadPlugin = { showUploadDialog = true }
+        )
+    }
+
+    if (showUploadDialog) {
+        PluginUploadDialog(
+            onDismiss = { showUploadDialog = false },
+            onAddLocally = { def ->
+                LabPluginStore.upsertCustom(context, def)
+                Toast.makeText(context, "${def.name} added to Labs Plugins", Toast.LENGTH_SHORT).show()
+                refreshAll()
+            }
+        )
+    }
+}

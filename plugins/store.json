@@ -1,0 +1,30 @@
+[
+  {
+    "id": "plugin.wallyou",
+    "name": "WallYou Wallpapers",
+    "description": "External Material 3 wallpaper browser and auto-changer app (you-apps/WallYou, GPL-3.0).",
+    "author": "you-apps",
+    "repo_full_name": "you-apps/WallYou",
+    "category": "Personalization",
+    "kind": "COMPANION_APK",
+    "package_name": "com.bnyro.wallpaper",
+    "license": "GPL-3.0",
+    "requires_shizuku": false,
+    "verified_by_curator": true,
+    "stars": 1400
+  },
+  {
+    "id": "plugin.shizucallrecorder",
+    "name": "ShizuCallRecorder",
+    "description": "External Shizuku-powered Android call recorder plugin app (kitsumed/ShizuCallRecorder).",
+    "author": "kitsumed",
+    "repo_full_name": "kitsumed/ShizuCallRecorder",
+    "category": "Utilities",
+    "kind": "COMPANION_APK",
+    "package_name": "com.kitsumed.shizucallrecorder",
+    "license": "GPL-3.0",
+    "requires_shizuku": true,
+    "verified_by_curator": true,
+    "stars": 120
+  }
+]

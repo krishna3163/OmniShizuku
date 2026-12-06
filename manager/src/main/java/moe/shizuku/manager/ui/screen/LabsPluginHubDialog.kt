@@ -229,7 +229,7 @@ private fun PluginsTabContent(
         ) {
             Icon(Icons.Outlined.ShoppingBag, contentDescription = null, modifier = Modifier.size(16.dp))
             Spacer(Modifier.width(6.dp))
-            Text("Shizuku Store", maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text("Labs Store", maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 

@@ -384,6 +384,45 @@ TOOLS = [
             "additionalProperties": False,
         },
     },
+    {
+        "name": "scaffold_plugin",
+        "description": (
+            "Generate a standalone OmniShizuku Labs plugin (`adb_module` ZIP with module.prop + webroot + action.sh, "
+            "or `apk_contract` implementing moe.shizuku.plugin.ACTION_LAB_PLUGIN) under plugins/generated/."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "plugin_id": {"type": "string"},
+                "name": {"type": "string"},
+                "description": {"type": "string"},
+                "plugin_type": {"type": "string", "enum": ["adb_module", "apk_contract"]},
+                "author": {"type": "string"},
+                "package_name": {"type": "string"},
+                "shell_command": {"type": "string"},
+                "requires_shizuku": {"type": "boolean"},
+                "package_zip": {"type": "boolean"},
+                "dry_run": {"type": "boolean"},
+            },
+            "required": ["plugin_id", "name"],
+            "additionalProperties": False,
+        },
+    },
+    {
+        "name": "audit_plugin_zip",
+        "description": (
+            "Download-first safety scanner for plugin ZIP archives: checks for Zip-Slip paths, destructive shell commands, "
+            "remote `curl | sh` pipes, base64 payloads, unencrypted HTTP, and sensitive Android permissions."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "zip_path": {"type": "string"},
+            },
+            "required": ["zip_path"],
+            "additionalProperties": False,
+        },
+    },
 ]
 
 
@@ -880,6 +919,8 @@ HANDLERS = {
     "analyze_lab_use_case": _wrap_labs(labs_tools.tool_analyze_lab_use_case),
     "probe_adb": _wrap_labs(labs_tools.tool_probe_adb),
     "scaffold_lab": _wrap_labs(labs_tools.tool_scaffold_lab),
+    "scaffold_plugin": _wrap_labs(labs_tools.tool_scaffold_plugin),
+    "audit_plugin_zip": _wrap_labs(labs_tools.tool_audit_plugin_zip),
 }
 
 RESOURCES = [
@@ -903,6 +944,13 @@ RESOURCES = [
         "description": "Complete reference for all omnishizuku-fixer MCP tools and agent prompts.",
         "mimeType": "text/markdown",
         "_path": "docs/mcp-agent-fixer.md",
+    },
+    {
+        "uri": "omnishizuku://guide/plugins",
+        "name": "Labs Plugin Architecture & Store Guide",
+        "description": "Open Plugin APK contract, ADB Module ZIP format, and Labs Store curation.",
+        "mimeType": "text/markdown",
+        "_path": "docs/plugins-architecture.md",
     },
 ]
 
