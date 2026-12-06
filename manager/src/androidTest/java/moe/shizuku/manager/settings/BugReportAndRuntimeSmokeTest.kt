@@ -112,6 +112,6 @@ class BugReportAndRuntimeSmokeTest {
 
         val mailto = buildMailtoUri(BUG_REPORT_EMAIL, "Subject Line", summary)
         assertEquals("mailto", mailto.scheme)
-        assertTrue(mailto.toString().contains(BUG_REPORT_EMAIL))
+        assertTrue(mailto.toString().startsWith("mailto:$BUG_REPORT_EMAIL?"))
     }
 }

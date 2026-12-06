@@ -228,7 +228,7 @@ internal fun buildDiagnosticSummary(
 
 internal fun buildMailtoUri(email: String, subject: String, body: String): Uri =
     Uri.parse(
-        "mailto:${Uri.encode(email)}" +
+        "mailto:${Uri.encode(email, "@")}" +
             "?subject=${Uri.encode(subject)}" +
             "&body=${Uri.encode(body.take(4000))}"
     )
