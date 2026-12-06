@@ -43,18 +43,29 @@ jobs:
 
       - name: Build Debug, AndroidTest & Release APKs
         run: |
+          set -euo pipefail
           chmod +x gradlew
+          TEST_KS="$RUNNER_TEMP/ci-test-release.jks"
+          rm -f -- "$TEST_KS"
+          keytool -genkeypair -v -keystore "$TEST_KS" -storepass androidtest \
+            -alias ci-release-test -keypass androidtest -keyalg RSA -keysize 2048 \
+            -validity 30 -dname "CN=OmniShizuku CI Test,O=CI,C=US"
+          export RELEASE_KEYSTORE_FILE="$TEST_KS"
+          export RELEASE_STORE_PASSWORD="androidtest"
+          export RELEASE_KEY_ALIAS="ci-release-test"
+          export RELEASE_KEY_PASSWORD="androidtest"
           ./gradlew :manager:assembleDebug :manager:assembleDebugAndroidTest :manager:assembleRelease --stacktrace --no-daemon
+          rm -f -- "$TEST_KS"
 
-      - name: Stage test-installable Release APK & run static R8 audit
+      - name: Stage Release APK & run static R8 audit
         run: |
           set -euo pipefail
           mkdir -p ci-apks
           DEBUG_APK="$(find manager/build/outputs/apk/debug -maxdepth 2 -name '*.apk' ! -name '*-unsigned.apk' | head -n1)"
           TEST_APK="$(find manager/build/outputs/apk/androidTest/debug -maxdepth 2 -name '*.apk' | head -n1)"
-          RELEASE_APK="$(find manager/build/outputs/apk/release -maxdepth 2 -name '*universal*.apk' | head -n1)"
+          RELEASE_APK="$(find manager/build/outputs/apk/release -maxdepth 2 -name '*universal*.apk' ! -name '*-unsigned.apk' | head -n1)"
           if [ -z "$RELEASE_APK" ]; then
-            RELEASE_APK="$(find manager/build/outputs/apk/release -maxdepth 2 -name '*.apk' | head -n1)"
+            RELEASE_APK="$(find manager/build/outputs/apk/release -maxdepth 2 -name '*.apk' ! -name '*-unsigned.apk' | head -n1)"
           fi
           test -f "$DEBUG_APK"
           test -f "$TEST_APK"
@@ -67,23 +78,8 @@ jobs:
           test -f "$MAPPING"
           cp "$MAPPING" ci-apks/mapping.txt
 
-          # Sign unsigned release universal APK with ephemeral debug key so emulators can adb-install & test exact R8 bytecode
           OUT_RELEASE="ci-apks/omnishizuku-release-universal-test.apk"
-          if [[ "$RELEASE_APK" == *-unsigned.apk ]]; then
-            DEBUG_KS="${HOME}/.android/debug.keystore"
-            if [ ! -f "$DEBUG_KS" ]; then
-              mkdir -p "${HOME}/.android"
-              keytool -genkeypair -v -keystore "$DEBUG_KS" -storepass android \
-                -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 \
-                -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
-            fi
-            "$ANDROID_SDK_ROOT/build-tools/37.0.0/apksigner" sign \
-              --ks "$DEBUG_KS" --ks-key-alias androiddebugkey \
-              --ks-pass pass:android --key-pass pass:android \
-              --out "$OUT_RELEASE" "$RELEASE_APK"
-          else
-            cp "$RELEASE_APK" "$OUT_RELEASE"
-          fi
+          cp "$RELEASE_APK" "$OUT_RELEASE"
 
           python3 scripts/verify_apk_static.py --apk "$OUT_RELEASE" --mapping ci-apks/mapping.txt
 
