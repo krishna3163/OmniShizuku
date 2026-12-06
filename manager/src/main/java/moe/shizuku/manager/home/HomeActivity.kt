@@ -761,7 +761,13 @@ abstract class HomeActivity : AppActivity() {
                                     bottomPadding = 80.dp,
                                     listState = labsListState,
                                     gridState = labsGridState,
-                                    onOpenDetail = { activeDetail = it }
+                                    onOpenDetail = { activeDetail = it },
+                                    onOpenModuleWebUi = { id ->
+                                        startActivity(
+                                            Intent(this@HomeActivity, moe.shizuku.manager.module.ModuleWebViewActivity::class.java)
+                                                .putExtra(moe.shizuku.manager.module.ModuleWebViewActivity.EXTRA_MODULE_ID, id)
+                                        )
+                                    }
                                 )
                                 3 -> moe.shizuku.manager.logs.ComputScreen(listState = computListState)
                                 4 -> moe.shizuku.manager.settings.SettingsScreen(

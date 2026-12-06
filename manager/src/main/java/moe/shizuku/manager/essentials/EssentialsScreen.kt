@@ -1,4 +1,4 @@
-﻿package moe.shizuku.manager.essentials
+package moe.shizuku.manager.essentials
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
@@ -242,12 +242,6 @@ fun EssentialsScreen(
                 title = "Tools & Studio",
                 icon = Icons.Outlined.Build,
                 items = listOf(
-                    EssentialItem(
-                        title = "WallYou Wallpapers",
-                        summary = "Browse and set wallpapers from multiple sources with auto-changer",
-                        icon = Icons.Outlined.Wallpaper,
-                        detail = Detail.WALLYOU
-                    ),
                     EssentialItem(
                         title = "Universal Android Debloater (UAD)",
                         summary = "1.6MB community safety-ranked package removal & 1-tap restore",

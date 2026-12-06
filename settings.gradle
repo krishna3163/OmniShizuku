@@ -17,13 +17,6 @@ pluginManagement {
         id("dev.rikka.tools.materialthemebuilder") version "1.5.1"
         id("dev.rikka.tools.refine") version "4.4.0"
     }
-    resolutionStrategy {
-        eachPlugin {
-            if (requested.id.id == "kotlinx-serialization") {
-                useModule("org.jetbrains.kotlin:kotlin-serialization:2.4.21")
-            }
-        }
-    }
 }
 dependencyResolutionManagement {
     repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
@@ -63,8 +56,6 @@ include ':nightdog'
 include ':tasker'
 include ':database'
 include ':app-process'
-include ':wallpaper-apis'
-project(':wallpaper-apis').projectDir = new File(rootDir, 'third_party/WallYou/wallpaper-apis')
 include ':dolphy'
 
 def root = "api"

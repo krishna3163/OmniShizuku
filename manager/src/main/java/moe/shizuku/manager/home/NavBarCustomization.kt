@@ -48,7 +48,6 @@ object NavBarConfigStore {
     val DEFAULT_IDS = listOf("tab:0", "tab:1", "tab:2", "tab:3", "tab:4")
 
     val AVAILABLE_PINNABLE_LABS: List<NavSlot.PinnedLab> = listOf(
-        NavSlot.PinnedLab(Detail.WALLYOU, "WallYou", Icons.Rounded.Wallpaper),
         NavSlot.PinnedLab(Detail.SHELL, "Shell", Icons.Rounded.Terminal),
         NavSlot.PinnedLab(Detail.CAFFEINATE, "Caffeinate", Icons.Rounded.Coffee),
         NavSlot.PinnedLab(Detail.DEBLOATER, "Debloater", Icons.Rounded.CleaningServices),

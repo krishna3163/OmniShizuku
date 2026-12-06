@@ -426,8 +426,8 @@ def tool_scaffold_lab(repo_root: Path, args: dict) -> dict:
     # 3. LabsScreen.kt
     labs_anchor_head = (
         '            LabEntry(\n'
-        '                R.string.lab_wallyou, Icons.Outlined.Wallpaper, Detail.WALLYOU,\n'
-        '                LabCategory.UTILITIES, "wallpaper wall you backgrounds customization"\n'
+        '                R.string.lab_theme_patcher, Icons.Outlined.ColorLens, Detail.THEME_PATCHER,\n'
+        '                LabCategory.SYSTEM_CONTROLS, "theme patcher customization colors styles"\n'
         '            ),'
     )
     labs_anchor = f"{labs_anchor_head}\n        )"

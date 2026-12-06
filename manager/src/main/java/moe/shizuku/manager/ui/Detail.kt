@@ -67,8 +67,6 @@ enum class Detail(
     UNIVERSAL_PIP,
     LOCAL_SHELL,
     DFROOT,
-    WALLYOU,
-    WALLYOU_SETTINGS,
     SHIZUWALL,
     QUICK_TILES,
     MORE_APPS;

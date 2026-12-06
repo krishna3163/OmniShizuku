@@ -10,9 +10,11 @@ import android.provider.Settings
 import android.widget.Toast
 import androidx.annotation.StringRes
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -47,6 +49,7 @@ import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -99,7 +102,14 @@ import moe.shizuku.manager.manage.ActiveFeaturesRegistry
 import moe.shizuku.manager.feature.custom.CustomLabAction
 import moe.shizuku.manager.feature.custom.CustomLabEntry
 import moe.shizuku.manager.feature.custom.CustomLabStore
+import moe.shizuku.manager.feature.plugin.BuiltInLabVisibilityStore
+import moe.shizuku.manager.feature.plugin.LabPlugin
+import moe.shizuku.manager.feature.plugin.LabPluginManager
+import moe.shizuku.manager.feature.plugin.LabPluginStore
+import moe.shizuku.manager.feature.plugin.PluginKind
 import moe.shizuku.manager.feature.registry.FeatureRegistry
+import moe.shizuku.manager.module.AdbModuleManager
+import moe.shizuku.manager.module.ModuleWebViewActivity
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 
@@ -119,6 +129,7 @@ private enum class LabCategory(
     @StringRes val titleRes: Int,
     @StringRes val descriptionRes: Int
 ) {
+    PLUGINS(R.string.labs_category_plugins, R.string.labs_category_plugins_desc),
     APP_MANAGEMENT(R.string.labs_category_app_management, R.string.labs_category_app_management_desc),
     SYSTEM_CONTROLS(R.string.labs_category_system_controls, R.string.labs_category_system_controls_desc),
     UTILITIES(R.string.labs_category_utilities, R.string.labs_category_utilities_desc),
@@ -141,13 +152,14 @@ private enum class LabCategory(
  * name like "Hide wireless debugging" reads on one line, and it is the shape every other list in
  * the app already has.
  */
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 fun LabsScreen(
     bottomPadding: Dp,
     listState: LazyListState = rememberSaveable(saver = LazyListState.Saver) { LazyListState() },
     gridState: LazyGridState = rememberSaveable(saver = LazyGridState.Saver) { LazyGridState() },
-    onOpenDetail: (Detail) -> Unit
+    onOpenDetail: (Detail) -> Unit,
+    onOpenModuleWebUi: ((String) -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val prefs = remember {
@@ -178,12 +190,39 @@ fun LabsScreen(
     }
     var isDefaultInstaller by remember { mutableStateOf(isOmniShizukuDefaultInstaller(context)) }
 
-    // The user's own rows. Read once and then kept in step by the add/remove dialog, so a change
-    // shows up behind it immediately rather than after the next time the tab is opened.
+    // The user's own rows and installable plugins. Kept in step by the Plugin Hub and
+    // refreshed whenever the tab resumes so external APK installs/uninstalls show immediately.
     var customEntries by remember { mutableStateOf(CustomLabStore.load(context)) }
-    var showCustomLabsDialog by rememberSaveable { mutableStateOf(false) }
+    var plugins by remember { mutableStateOf<List<LabPlugin>>(emptyList()) }
+    var disabledBuiltIns by remember { mutableStateOf(BuiltInLabVisibilityStore.loadDisabled(context)) }
+    var hiddenCuratedCount by remember { mutableIntStateOf(LabPluginStore.loadHiddenCuratedIds(context).size) }
+    var showPluginHubDialog by rememberSaveable { mutableStateOf(false) }
+    var busyPluginId by remember { mutableStateOf<String?>(null) }
+    var hubStatusMessage by remember { mutableStateOf<String?>(null) }
+    var pendingPluginAction by remember { mutableStateOf<LabPlugin?>(null) }
+    var pendingRemoveBuiltIn by remember { mutableStateOf<Pair<Detail, String>?>(null) }
     var pendingShellCommand by remember { mutableStateOf<CustomLabEntry?>(null) }
     val scope = rememberCoroutineScope()
+    val openModuleWebUi: (String) -> Unit = { moduleId ->
+        if (onOpenModuleWebUi != null) {
+            onOpenModuleWebUi(moduleId)
+        } else {
+            runCatching {
+                context.startActivity(
+                    Intent(context, ModuleWebViewActivity::class.java)
+                        .putExtra(ModuleWebViewActivity.EXTRA_MODULE_ID, moduleId)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                )
+            }
+        }
+    }
+    fun reloadPluginState() {
+        scope.launch {
+            plugins = LabPluginManager.loadPlugins(context)
+            disabledBuiltIns = BuiltInLabVisibilityStore.loadDisabled(context)
+            hiddenCuratedCount = LabPluginStore.loadHiddenCuratedIds(context).size
+        }
+    }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         refresh++
         essentialsHubUnlocked = DeveloperFeatures.isEssentialsHubUnlocked(context)
@@ -191,6 +230,9 @@ fun LabsScreen(
     }
     LaunchedEffect(refresh) {
         active = withContext(Dispatchers.IO) { ActiveFeaturesRegistry.getActiveDetails(context) }
+        plugins = LabPluginManager.loadPlugins(context)
+        disabledBuiltIns = BuiltInLabVisibilityStore.loadDisabled(context)
+        hiddenCuratedCount = LabPluginStore.loadHiddenCuratedIds(context).size
     }
     // The full Labs catalogue. Descriptive terms are indexed alongside the visible names so a
     // search can find common alternate names without adding duplicate entries to the list.
@@ -381,31 +423,37 @@ fun LabsScreen(
                 R.string.lab_theme_patcher, Icons.Outlined.ColorLens, Detail.THEME_PATCHER,
                 LabCategory.SYSTEM_CONTROLS, "theme patcher customization colors styles"
             ),
-            LabEntry(
-                R.string.lab_wallyou, Icons.Outlined.Wallpaper, Detail.WALLYOU,
-                LabCategory.UTILITIES, "wallpaper wall you backgrounds customization"
-            ),
         )
     }
 
     // Added last so they get a section of their own at the end of the list: a custom row is a
     // shortcut, and a shortcut sorted in among the built-in tools would be hard to tell apart
     // from one.
-    val entries = remember(builtInEntries, customEntries) {
-        builtInEntries + customEntries.map { it.asLabEntry() }
+    val entries = remember(builtInEntries, plugins, customEntries) {
+        builtInEntries + plugins.map { it.asLabEntry() } + customEntries.map { it.asLabEntry() }
     }
 
-    val hiddenLabDetails = remember {
-        emptySet<Detail>()
-    }
-    val visibleEntries = remember(entries, hiddenLabDetails) {
-        entries.filterNot { it.detail in hiddenLabDetails }
+    val visibleEntries = remember(entries, disabledBuiltIns) {
+        entries.filterNot { it.detail != null && it.detail in disabledBuiltIns }
     }
     var filterActiveOnly by rememberSaveable { mutableStateOf(false) }
+    var filterPluginsOnly by rememberSaveable { mutableStateOf(false) }
+    var filterExperimentalOnly by rememberSaveable { mutableStateOf(false) }
 
-    val filteredByFilter = remember(visibleEntries, filterActiveOnly, active) {
-        if (!filterActiveOnly) visibleEntries
-        else visibleEntries.filter { it.detail != null && it.detail in active }
+    val filteredByFilter = remember(visibleEntries, filterActiveOnly, filterPluginsOnly, filterExperimentalOnly, active) {
+        visibleEntries.filter { entry ->
+            if (filterActiveOnly) {
+                val builtInActive = entry.detail != null && entry.detail in active
+                val pluginActive = entry.plugin?.installed == true && entry.plugin.enabled
+                if (!builtInActive && !pluginActive) return@filter false
+            }
+            if (filterPluginsOnly && entry.plugin == null) return@filter false
+            if (filterExperimentalOnly) {
+                val isExp = entry.detail?.let { FeatureRegistry.get(it)?.experimental } == true
+                if (!isExp) return@filter false
+            }
+            true
+        }
     }
     val displayEntries = remember(filteredByFilter, context) {
         filteredByFilter.map { entry ->
@@ -438,9 +486,61 @@ fun LabsScreen(
             .toSortedMap(compareBy { it.ordinal })
     }
 
+    fun runInstallPlugin(plugin: LabPlugin) {
+        if (busyPluginId != null) return
+        busyPluginId = plugin.id
+        hubStatusMessage = "Preparing ${plugin.name}..."
+        scope.launch {
+            val result = LabPluginManager.installPlugin(context, plugin.definition) { msg ->
+                hubStatusMessage = msg
+            }
+            val toastMsg = LabPluginManager.handleResultInUi(context, result, openModuleWebUi)
+            hubStatusMessage = toastMsg
+            if (!toastMsg.isNullOrBlank()) {
+                Toast.makeText(context, toastMsg, Toast.LENGTH_LONG).show()
+            }
+            busyPluginId = null
+            reloadPluginState()
+        }
+    }
+
+    fun runLaunchPlugin(plugin: LabPlugin) {
+        if (busyPluginId != null) return
+        if (!plugin.installed) {
+            runInstallPlugin(plugin)
+            return
+        }
+        scope.launch {
+            val result = LabPluginManager.launchPlugin(context, plugin)
+            val toastMsg = LabPluginManager.handleResultInUi(context, result, openModuleWebUi)
+            hubStatusMessage = toastMsg
+            if (!toastMsg.isNullOrBlank()) {
+                Toast.makeText(context, toastMsg, Toast.LENGTH_LONG).show()
+            }
+            reloadPluginState()
+        }
+    }
+
+    fun runUninstallPlugin(plugin: LabPlugin) {
+        if (busyPluginId != null) return
+        busyPluginId = plugin.id
+        scope.launch {
+            val result = LabPluginManager.uninstallPlugin(context, plugin)
+            val toastMsg = LabPluginManager.handleResultInUi(context, result, openModuleWebUi)
+            hubStatusMessage = toastMsg
+            if (!toastMsg.isNullOrBlank()) {
+                Toast.makeText(context, toastMsg, Toast.LENGTH_SHORT).show()
+            }
+            busyPluginId = null
+            reloadPluginState()
+        }
+    }
+
     val onEntryClick: (LabEntry) -> Unit = { entry ->
         val custom = entry.custom
+        val plugin = entry.plugin
         when {
+            plugin != null -> runLaunchPlugin(plugin)
             custom != null && custom.action == CustomLabAction.SHELL -> pendingShellCommand = custom
             custom != null -> runCustomLabAction(context, custom)
             entry.packageName != null && entry.releaseUrl != null ->
@@ -449,14 +549,24 @@ fun LabsScreen(
         }
     }
 
+    val onEntryLongClick: (LabEntry, String) -> Unit = { entry, label ->
+        when {
+            entry.plugin != null -> pendingPluginAction = entry.plugin
+            entry.detail != null && entry.detail != Detail.MORE_APPS -> {
+                pendingRemoveBuiltIn = entry.detail to label
+            }
+            entry.custom != null -> showPluginHubDialog = true
+        }
+    }
+
     Column(modifier = Modifier.fillMaxSize()) {
         TopAppBar(
             title = { Text(stringResource(R.string.tab_labs)) },
             actions = {
-                IconButton(onClick = { showCustomLabsDialog = true }) {
+                IconButton(onClick = { showPluginHubDialog = true }) {
                     Icon(
                         imageVector = Icons.Outlined.Extension,
-                        contentDescription = stringResource(R.string.labs_custom_add)
+                        contentDescription = "Manage Labs Plugins"
                     )
                 }
                 IconButton(
@@ -634,7 +744,22 @@ fun LabsScreen(
                     selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
                 )
             )
-            var filterExperimentalOnly by rememberSaveable { mutableStateOf(false) }
+            FilterChip(
+                selected = filterPluginsOnly,
+                onClick = { filterPluginsOnly = !filterPluginsOnly },
+                label = { Text(stringResource(R.string.lab_filter_plugins_only)) },
+                leadingIcon = {
+                    Icon(
+                        imageVector = Icons.Outlined.Extension,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp)
+                    )
+                },
+                colors = FilterChipDefaults.filterChipColors(
+                    selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
+                    selectedLabelColor = MaterialTheme.colorScheme.onSecondaryContainer
+                )
+            )
             FilterChip(
                 selected = filterExperimentalOnly,
                 onClick = { filterExperimentalOnly = !filterExperimentalOnly },
@@ -720,15 +845,23 @@ fun LabsScreen(
                                 key = { row -> row.entry.key() }
                             ) { row ->
                                 val entry = row.entry
+                                val plugin = entry.plugin
                                 LabGridCard(
                                     entry = entry,
                                     label = row.label,
-                                    categoryLabel = row.categoryLabel,
-                                    isActive = entry.detail?.let { it in active } == true,
+                                    categoryLabel = when {
+                                        plugin == null -> row.categoryLabel
+                                        plugin.installed -> "Installed plugin"
+                                        else -> "Tap to install"
+                                    },
+                                    isActive = (entry.detail?.let { it in active } == true) ||
+                                        (plugin?.installed == true && plugin.enabled),
+                                    isBusy = plugin != null && busyPluginId == plugin.id,
                                     modifier = entry.detail?.let {
                                         Modifier.televisionReturnFocus(it)
                                     } ?: Modifier,
-                                    onClick = { onEntryClick(entry) }
+                                    onClick = { onEntryClick(entry) },
+                                    onLongClick = { onEntryLongClick(entry, row.label) }
                                 )
                             }
                         }
@@ -791,16 +924,23 @@ fun LabsScreen(
                                 key = { row -> row.entry.key() }
                             ) { row ->
                                 val entry = row.entry
+                                val plugin = entry.plugin
                                 SegmentedCard {
                                     SegmentedListItem(
-                                        modifier = entry.detail?.let {
+                                        modifier = (entry.detail?.let {
                                             Modifier.televisionReturnFocus(it)
-                                        } ?: Modifier,
+                                        } ?: Modifier).combinedClickable(
+                                            onClick = { onEntryClick(entry) },
+                                            onLongClick = { onEntryLongClick(entry, row.label) }
+                                        ),
+                                        focusableOnTelevision = false,
                                         centerSlots = true,
                                         leadingContent = {
                                             Box {
                                                 FeaturePlateIcon(entry.icon)
-                                                if (entry.detail?.let { it in active } == true) {
+                                                if ((entry.detail?.let { it in active } == true) ||
+                                                    (plugin?.installed == true && plugin.enabled)
+                                                ) {
                                                     Box(
                                                         modifier = Modifier
                                                             .align(Alignment.BottomEnd)
@@ -812,13 +952,33 @@ fun LabsScreen(
                                             }
                                         },
                                         headlineContent = { Text(row.label) },
+                                        supportingContent = if (plugin != null) {
+                                            {
+                                                Text(
+                                                    text = if (plugin.installed) {
+                                                        "Installed • Hold to manage or uninstall"
+                                                    } else {
+                                                        "Plugin available • Tap to install"
+                                                    },
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                            }
+                                        } else null,
                                         trailingContent = {
-                                            Icon(
-                                                Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                                                contentDescription = null
-                                            )
+                                            if (plugin != null && busyPluginId == plugin.id) {
+                                                CircularProgressIndicator(
+                                                    modifier = Modifier.size(18.dp),
+                                                    strokeWidth = 2.dp
+                                                )
+                                            } else {
+                                                Icon(
+                                                    Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                                    contentDescription = null
+                                                )
+                                            }
                                         },
-                                        onClick = { onEntryClick(entry) }
+                                        onClick = null
                                     )
                                 }
                             }
@@ -834,12 +994,152 @@ fun LabsScreen(
             }
         }
 
-        if (showCustomLabsDialog) {
-            CustomLabDialog(
-                entries = customEntries,
-                onDismiss = { showCustomLabsDialog = false },
-                onAdd = { entry -> customEntries = CustomLabStore.add(context, entry) },
-                onDelete = { entry -> customEntries = CustomLabStore.remove(context, entry.id) }
+        if (showPluginHubDialog) {
+            val builtInItems = remember(builtInEntries, context) {
+                builtInEntries.mapNotNull { entry ->
+                    val detail = entry.detail ?: return@mapNotNull null
+                    val label = entry.labelString ?: if (entry.labelRes != 0) context.getString(entry.labelRes) else detail.name
+                    detail to label
+                }
+            }
+            LabsPluginHubDialog(
+                plugins = plugins,
+                customShortcuts = customEntries,
+                builtInItems = builtInItems,
+                disabledBuiltIns = disabledBuiltIns,
+                hiddenCuratedCount = hiddenCuratedCount,
+                busyPluginId = busyPluginId,
+                statusMessage = hubStatusMessage,
+                onDismiss = {
+                    showPluginHubDialog = false
+                    hubStatusMessage = null
+                },
+                onInstallPlugin = { plugin -> runInstallPlugin(plugin) },
+                onLaunchPlugin = { plugin -> runLaunchPlugin(plugin) },
+                onUninstallPlugin = { plugin -> runUninstallPlugin(plugin) },
+                onRemovePluginEntry = { plugin ->
+                    if (plugin.definition.curated) {
+                        LabPluginStore.setCuratedHidden(context, plugin.id, true)
+                    } else {
+                        LabPluginStore.removeCustom(context, plugin.id)
+                    }
+                    reloadPluginState()
+                },
+                onInstallLocalZip = { uri ->
+                    if (busyPluginId == null) {
+                        busyPluginId = "local-zip"
+                        hubStatusMessage = "Installing local module ZIP..."
+                        scope.launch {
+                            val outcome = runCatching {
+                                AdbModuleManager.install(context, uri)
+                            }
+                            hubStatusMessage = outcome.fold(
+                                onSuccess = { mod -> "${mod.name} installed." },
+                                onFailure = { err -> err.message ?: "Module ZIP install failed." }
+                            )
+                            busyPluginId = null
+                            reloadPluginState()
+                        }
+                    }
+                },
+                onOpenStore = { onOpenDetail(Detail.MORE_APPS) },
+                onAddPluginDefinition = { def ->
+                    LabPluginStore.upsertCustom(context, def)
+                    hubStatusMessage = "${def.name} added to Plugins."
+                    reloadPluginState()
+                },
+                onRestoreCurated = {
+                    LabPluginStore.loadHiddenCuratedIds(context).forEach { id ->
+                        LabPluginStore.setCuratedHidden(context, id, false)
+                    }
+                    reloadPluginState()
+                },
+                onAddShortcut = { entry -> customEntries = CustomLabStore.add(context, entry) },
+                onDeleteShortcut = { entry -> customEntries = CustomLabStore.remove(context, entry.id) },
+                onToggleBuiltIn = { detail, enabled ->
+                    disabledBuiltIns = BuiltInLabVisibilityStore.setDisabled(context, detail, !enabled)
+                },
+                onRestoreAllBuiltIns = {
+                    disabledBuiltIns = BuiltInLabVisibilityStore.restoreAll(context)
+                }
+            )
+        }
+
+        pendingPluginAction?.let { plugin ->
+            AlertDialog(
+                onDismissRequest = { pendingPluginAction = null },
+                title = { Text(plugin.name) },
+                text = { Text(plugin.description) },
+                confirmButton = {
+                    if (plugin.installed) {
+                        TextButton(
+                            onClick = {
+                                pendingPluginAction = null
+                                runLaunchPlugin(plugin)
+                            }
+                        ) {
+                            Text("Open")
+                        }
+                    } else {
+                        TextButton(
+                            onClick = {
+                                pendingPluginAction = null
+                                runInstallPlugin(plugin)
+                            }
+                        ) {
+                            Text("Install")
+                        }
+                    }
+                },
+                dismissButton = {
+                    if (plugin.installed) {
+                        TextButton(
+                            onClick = {
+                                pendingPluginAction = null
+                                runUninstallPlugin(plugin)
+                            }
+                        ) {
+                            Text("Uninstall")
+                        }
+                    } else {
+                        TextButton(
+                            onClick = {
+                                pendingPluginAction = null
+                                if (plugin.definition.curated) {
+                                    LabPluginStore.setCuratedHidden(context, plugin.id, true)
+                                } else {
+                                    LabPluginStore.removeCustom(context, plugin.id)
+                                }
+                                reloadPluginState()
+                            }
+                        ) {
+                            Text("Hide")
+                        }
+                    }
+                }
+            )
+        }
+
+        pendingRemoveBuiltIn?.let { (detail, label) ->
+            AlertDialog(
+                onDismissRequest = { pendingRemoveBuiltIn = null },
+                title = { Text("Remove $label?") },
+                text = { Text("Hide $label from Labs? You can restore it anytime from the Plugin Hub.") },
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            disabledBuiltIns = BuiltInLabVisibilityStore.setDisabled(context, detail, true)
+                            pendingRemoveBuiltIn = null
+                        }
+                    ) {
+                        Text("Remove")
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { pendingRemoveBuiltIn = null }) {
+                        Text(stringResource(R.string.labs_custom_cancel))
+                    }
+                }
             )
         }
 
@@ -971,10 +1271,13 @@ private data class LabEntry(
     val labelString: String? = null,
     @StringRes val labelRes: Int = 0,
     /** Set only on entries the user added, and what makes a row run instead of open a screen. */
-    val custom: CustomLabEntry? = null
+    val custom: CustomLabEntry? = null,
+    /** Set only on modular plugins managed through [LabPluginManager]. */
+    val plugin: LabPlugin? = null,
 ) {
     /** Unique across a list of rows, including two custom rows with the same name. */
-    fun key(): String = custom?.id
+    fun key(): String = plugin?.let { "plugin:${it.id}" }
+        ?: custom?.id
         ?: "$labelRes:${labelString.orEmpty()}:${packageName.orEmpty()}"
 
     constructor(
@@ -1015,6 +1318,19 @@ private data class LabEntry(
         labelRes = 0
     )
 }
+
+private fun LabPlugin.asLabEntry(): LabEntry = LabEntry(
+    icon = when {
+        kind == PluginKind.ADB_MODULE -> Icons.Outlined.Extension
+        id == "plugin.wallyou" -> Icons.Outlined.Wallpaper
+        id == "plugin.shizucallrecorder" -> Icons.Outlined.Call
+        else -> Icons.Outlined.Extension
+    },
+    category = LabCategory.PLUGINS,
+    searchTerms = "$name $description ${definition.packageName.orEmpty()} ${definition.category} plugin ${if (installed) "installed" else "installable"}",
+    labelString = name,
+    plugin = this
+)
 
 private fun CustomLabEntry.asLabEntry(): LabEntry = LabEntry(
     icon = when (action) {
@@ -1126,20 +1442,26 @@ private fun openCompanionTool(context: Context, packageName: String, releaseUrl:
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun LabGridCard(
     entry: LabEntry,
     label: String,
     categoryLabel: String,
     isActive: Boolean,
+    isBusy: Boolean = false,
     onClick: () -> Unit,
+    onLongClick: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     Surface(
         modifier = modifier
             .fillMaxWidth()
             .height(136.dp)
-            .clickable(onClick = onClick)
+            .combinedClickable(
+                onClick = onClick,
+                onLongClick = onLongClick
+            )
             .then(
                 if (LocalAmoledTheme.current) {
                     Modifier.border(
@@ -1177,7 +1499,19 @@ private fun LabGridCard(
                         )
                     }
                 }
-                if (entry.packageName != null && entry.releaseUrl != null) {
+                if (isBusy) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(16.dp),
+                        strokeWidth = 2.dp
+                    )
+                } else if (entry.plugin != null && !entry.plugin.installed) {
+                    Icon(
+                        Icons.Outlined.Download,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp),
+                        tint = MaterialTheme.colorScheme.primary
+                    )
+                } else if (entry.packageName != null && entry.releaseUrl != null) {
                     Icon(
                         Icons.AutoMirrored.Filled.OpenInNew,
                         contentDescription = null,

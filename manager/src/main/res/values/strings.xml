@@ -1122,7 +1122,9 @@ Wi-Fi is required for the first restart because OmniShizuku must connect to the 
     <string name="lab_shizuwall">ShizuWall Firewall</string>
     <string name="lab_caffeinate">Caffeinate</string>
     <string name="lab_theme_patcher">Theme Patcher</string>
-    <string name="lab_wallyou">WallYou Wallpapers</string>
+    <string name="labs_category_plugins">Plugins &amp; Extensions</string>
+    <string name="labs_category_plugins_desc">Install or uninstall standalone plugin APKs and ADB modules on demand</string>
+    <string name="lab_filter_plugins_only">Plugins</string>
     <string name="lab_filter_active_now">Active now</string>
     <string name="lab_companion_open_failed">Could not open the companion app or its release page.</string>
     <string name="tab_firewall">Firewall</string>

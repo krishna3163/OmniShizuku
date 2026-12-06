@@ -422,15 +422,6 @@ class AboutActivity : AppActivity() {
             GroupDivider()
             SettingsRow(
                 icon = R.drawable.ic_baseline_link_24,
-                title = "WallYou (You Apps / Bnyro)",
-                summary = "wallpaper-apis module & wallpaper integration (GPL-3.0)",
-                onClick = {
-                    CustomTabsHelper.launchUrlOrCopy(context, "https://github.com/you-apps/WallYou")
-                }
-            )
-            GroupDivider()
-            SettingsRow(
-                icon = R.drawable.ic_baseline_link_24,
                 title = "Dolphy-App (unvoiddd)",
                 summary = "Dolphy module integration (GPL-3.0)",
                 onClick = {

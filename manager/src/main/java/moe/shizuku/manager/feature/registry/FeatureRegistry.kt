@@ -75,8 +75,6 @@ object FeatureRegistry {
         definition(Detail.STEALTH, FeatureCategory.UTILITIES, "Stealth controls", "visibility detection"),
         definition(Detail.LOOKBACK, FeatureCategory.UTILITIES, "Screen recording", "screen capture playback"),
         definition(Detail.DFROOT, FeatureCategory.SYSTEM_CONTROLS, "Root & Privilege Check", "root su shizuku environment check"),
-        definition(Detail.WALLYOU, FeatureCategory.UTILITIES, "WallYou", "wallpaper backgrounds"),
-        definition(Detail.WALLYOU_SETTINGS, FeatureCategory.UTILITIES, "WallYou settings", "wallpaper scheduling"),
         definition(Detail.MORE_APPS, FeatureCategory.COMPANION_APPS, "Shizuku Store", "catalog applications")
     )
 

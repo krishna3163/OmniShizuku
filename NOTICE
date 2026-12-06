@@ -18,16 +18,7 @@ OmniShizuku is licensed as a whole under the GNU General Public License v3.0
    themepatcher/ThemePatcherService.kt, and receiver/IntentReceiver.kt.
    Original @author attributions are preserved.
 
-3. WallYou (wallpaper-apis)
-   https://github.com/you-apps/WallYou
-   Copyright (C) You Apps contributors (Bnyro, SuhasDissa, M00NJ)
-   Licensed under GNU GPL-3.0; see licenses/WallYou-GPL-3.0.txt and
-   wallpaper-apis/LICENSE.
-   The wallpaper-apis/ module (net.youapps.wallpaper_apis) and WallYou
-   integration under manager/src/main/java/moe/shizuku/manager/wallyou/
-   incorporate WallYou components under GNU GPL-3.0.
-
-4. Dolphy-App
+3. Dolphy-App
    https://github.com/unvoiddd/Dolphy-App
    Copyright (C) the Dolphy-App contributors
    Licensed under GNU GPL-3.0; see dolphy/LICENSE.txt.
@@ -40,7 +31,7 @@ OmniShizuku is licensed as a whole under the GNU General Public License v3.0
    their upstream licensing and attribution under
    dolphy/src/main/assets/attributions/.
 
-5. Essentials
+4. Essentials
    https://github.com/sameerasw/essentials
    Copyright (c) 2025-2026 Sameera Sandakelum (sameerasw.com)
    Licensed under MIT; see licenses/Essentials-MIT.txt.
@@ -51,7 +42,7 @@ OmniShizuku is licensed as a whole under the GNU General Public License v3.0
    Caffeinate controller and wake-lock service under
    manager/src/main/java/moe/shizuku/manager/essentials/.
 
-6. ADNS
+5. ADNS
    Copyright (c) 2026 Eyal Meirom
    Licensed under MIT; see licenses/ADNS-MIT.txt.
    Private DNS hostname normalization in
@@ -60,21 +51,21 @@ OmniShizuku is licensed as a whole under the GNU General Public License v3.0
    manager/src/main/java/moe/shizuku/manager/dns/PrivateDnsManager.kt are
    adapted from ADNS.
 
-7. ShizuPlus
+6. ShizuPlus
    Copyright 2026 thejaustin
    Licensed under Apache License 2.0.
    Package-name validation in
    manager/src/main/java/moe/shizuku/manager/utils/PackageNameValidator.kt is
    adapted from ShizuPlus InputValidationUtils.isValidPackageName.
 
-8. Duck Detector
+7. Duck Detector
    Copyright (C) Eltavine
    Licensed under Apache License 2.0.
    Contributor wall layout, geometry, and motion under
    manager/src/main/java/moe/shizuku/manager/ui/component/ContributorWall*.kt
    are ported from Duck Detector.
 
-9. BlurView
+8. BlurView
    https://github.com/Dimezis/BlurView
    Copyright (C) Dimezis
    Licensed under Apache License 2.0.
