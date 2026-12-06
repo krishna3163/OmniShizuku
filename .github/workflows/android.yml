@@ -12,7 +12,7 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
 
     steps:
     - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
@@ -38,7 +38,7 @@ jobs:
 
     - name: Run Android Lint (non-blocking)
       continue-on-error: true
-      timeout-minutes: 15
+      timeout-minutes: 10
       run: ./gradlew :manager:lintDebug --stacktrace --no-daemon
 
     - name: Upload Test Report
