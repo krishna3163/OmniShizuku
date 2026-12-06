@@ -161,7 +161,14 @@ internal fun LabsPluginHubDialog(
                             onUninstallPlugin = onUninstallPlugin,
                             onRemovePluginEntry = onRemovePluginEntry,
                             onInstallLocalZip = {
-                                zipPicker.launch(arrayOf("application/zip", "application/x-zip-compressed", "application/octet-stream"))
+                                zipPicker.launch(
+                                    arrayOf(
+                                        "application/zip",
+                                        "application/x-zip-compressed",
+                                        "application/vnd.android.package-archive",
+                                        "application/octet-stream"
+                                    )
+                                )
                             },
                             onOpenStore = {
                                 onDismiss()
@@ -221,7 +228,7 @@ private fun PluginsTabContent(
         ) {
             Icon(Icons.Outlined.Archive, contentDescription = null, modifier = Modifier.size(16.dp))
             Spacer(Modifier.width(6.dp))
-            Text("Install ZIP", maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text("Scan ZIP / APK", maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         OutlinedButton(
             onClick = onOpenStore,

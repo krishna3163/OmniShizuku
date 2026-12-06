@@ -108,9 +108,9 @@ import moe.shizuku.manager.feature.plugin.LabPluginManager
 import moe.shizuku.manager.feature.plugin.LabPluginStore
 import moe.shizuku.manager.feature.plugin.LabsPluginStoreCatalog
 import moe.shizuku.manager.feature.plugin.PluginKind
+import moe.shizuku.manager.feature.plugin.PreparedPluginScan
 import moe.shizuku.manager.feature.plugin.StorePluginEntry
 import moe.shizuku.manager.feature.registry.FeatureRegistry
-import moe.shizuku.manager.module.AdbModuleManager
 import moe.shizuku.manager.module.ModuleWebViewActivity
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
@@ -202,6 +202,7 @@ fun LabsScreen(
     var showGuideDialog by rememberSaveable { mutableStateOf(false) }
     var showUploadDialog by rememberSaveable { mutableStateOf(false) }
     var pendingAuditPlugin by remember { mutableStateOf<Pair<StorePluginEntry, LabPlugin>?>(null) }
+    var pendingAntivirusScan by remember { mutableStateOf<PreparedPluginScan.Scanned?>(null) }
     var busyPluginId by remember { mutableStateOf<String?>(null) }
     var hubStatusMessage by remember { mutableStateOf<String?>(null) }
     var pendingPluginAction by remember { mutableStateOf<LabPlugin?>(null) }
@@ -498,15 +499,27 @@ fun LabsScreen(
     fun runInstallPlugin(plugin: LabPlugin) {
         if (busyPluginId != null) return
         busyPluginId = plugin.id
-        hubStatusMessage = "Preparing ${plugin.name}..."
+        hubStatusMessage = "Downloading & scanning ${plugin.name}..."
         scope.launch {
-            val result = LabPluginManager.installPlugin(context, plugin.definition) { msg ->
+            when (val prep = LabPluginManager.prepareAndScanPlugin(context, plugin.definition) { msg ->
                 hubStatusMessage = msg
-            }
-            val toastMsg = LabPluginManager.handleResultInUi(context, result, openModuleWebUi)
-            hubStatusMessage = toastMsg
-            if (!toastMsg.isNullOrBlank()) {
-                Toast.makeText(context, toastMsg, Toast.LENGTH_LONG).show()
+            }) {
+                is PreparedPluginScan.Scanned -> {
+                    hubStatusMessage = null
+                    pendingAntivirusScan = prep
+                }
+                is PreparedPluginScan.FallbackBrowser -> {
+                    hubStatusMessage = null
+                    moe.shizuku.manager.utils.CustomTabsHelper.launchUrlOrCopy(context, prep.url)
+                }
+                is PreparedPluginScan.InstalledDirectly -> {
+                    hubStatusMessage = prep.message
+                    Toast.makeText(context, prep.message, Toast.LENGTH_LONG).show()
+                }
+                is PreparedPluginScan.Error -> {
+                    hubStatusMessage = prep.message
+                    Toast.makeText(context, prep.message, Toast.LENGTH_LONG).show()
+                }
             }
             busyPluginId = null
             reloadPluginState()
@@ -1078,18 +1091,22 @@ fun LabsScreen(
                 },
                 onInstallLocalZip = { uri ->
                     if (busyPluginId == null) {
-                        busyPluginId = "local-zip"
-                        hubStatusMessage = "Installing local module ZIP..."
+                        busyPluginId = "local-scan"
+                        hubStatusMessage = "Scanning selected ZIP/APK with Antivirus..."
                         scope.launch {
-                            val outcome = runCatching {
-                                AdbModuleManager.install(context, uri)
+                            when (val prep = LabPluginManager.prepareAndScanLocalUri(
+                                context = context,
+                                uri = uri,
+                                displayName = uri.lastPathSegment ?: "plugin.zip"
+                            )) {
+                                is PreparedPluginScan.Scanned -> {
+                                    hubStatusMessage = null
+                                    pendingAntivirusScan = prep
+                                }
+                                is PreparedPluginScan.Error -> hubStatusMessage = prep.message
+                                else -> hubStatusMessage = null
                             }
-                            hubStatusMessage = outcome.fold(
-                                onSuccess = { mod -> "${mod.name} installed." },
-                                onFailure = { err -> err.message ?: "Module ZIP install failed." }
-                            )
                             busyPluginId = null
-                            reloadPluginState()
                         }
                     }
                 },
@@ -1199,6 +1216,33 @@ fun LabsScreen(
                 entry = storeEntry,
                 onDismiss = { pendingAuditPlugin = null },
                 onConfirmInstall = { runInstallPlugin(plugin) }
+            )
+        }
+
+        pendingAntivirusScan?.let { scanned ->
+            PluginAntivirusDialog(
+                scanned = scanned,
+                onDismiss = {
+                    scanned.stagedFile.delete()
+                    pendingAntivirusScan = null
+                },
+                onConfirmInstall = {
+                    pendingAntivirusScan = null
+                    busyPluginId = scanned.plugin.id
+                    hubStatusMessage = "Installing ${scanned.plugin.name}..."
+                    scope.launch {
+                        val result = LabPluginManager.installScannedFile(context, scanned) { msg ->
+                            hubStatusMessage = msg
+                        }
+                        val msg = LabPluginManager.handleResultInUi(context, result, openModuleWebUi)
+                        hubStatusMessage = msg
+                        if (!msg.isNullOrBlank()) {
+                            Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
+                        }
+                        busyPluginId = null
+                        reloadPluginState()
+                    }
+                }
             )
         }
 

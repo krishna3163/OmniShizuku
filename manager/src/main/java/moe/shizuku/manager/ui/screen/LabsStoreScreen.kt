@@ -70,8 +70,8 @@ import moe.shizuku.manager.feature.plugin.LabPluginManager
 import moe.shizuku.manager.feature.plugin.LabPluginStore
 import moe.shizuku.manager.feature.plugin.LabsPluginStoreCatalog
 import moe.shizuku.manager.feature.plugin.PluginKind
+import moe.shizuku.manager.feature.plugin.PreparedPluginScan
 import moe.shizuku.manager.feature.plugin.StorePluginEntry
-import moe.shizuku.manager.module.AdbModuleManager
 import moe.shizuku.manager.module.ModuleWebViewActivity
 import java.util.Locale
 
@@ -107,6 +107,7 @@ fun LabsStoreScreen(
     var statusBanner by remember { mutableStateOf<String?>(null) }
 
     var pendingAuditEntry by remember { mutableStateOf<StorePluginEntry?>(null) }
+    var pendingAntivirusScan by remember { mutableStateOf<PreparedPluginScan.Scanned?>(null) }
     var showGuideDialog by remember { mutableStateOf(false) }
     var showUploadDialog by remember { mutableStateOf(false) }
 
@@ -144,16 +145,23 @@ fun LabsStoreScreen(
         contract = ActivityResultContracts.OpenDocument()
     ) { uri ->
         if (uri != null && busyEntryId == null) {
-            busyEntryId = "local-zip"
-            statusBanner = "Installing local plugin ZIP..."
+            busyEntryId = "local-scan"
+            statusBanner = "Scanning local file with Antivirus..."
             scope.launch {
-                val res = runCatching { AdbModuleManager.install(context, uri) }
-                statusBanner = res.fold(
-                    onSuccess = { mod -> "${mod.name} installed in Labs." },
-                    onFailure = { err -> err.message ?: "Local ZIP install failed." }
+                val prep = LabPluginManager.prepareAndScanLocalUri(
+                    context = context,
+                    uri = uri,
+                    displayName = uri.lastPathSegment ?: "plugin.zip"
                 )
                 busyEntryId = null
-                installedPlugins = LabPluginManager.loadPlugins(context)
+                when (prep) {
+                    is PreparedPluginScan.Scanned -> {
+                        statusBanner = null
+                        pendingAntivirusScan = prep
+                    }
+                    is PreparedPluginScan.Error -> statusBanner = prep.message
+                    else -> statusBanner = null
+                }
             }
         }
     }
@@ -185,21 +193,32 @@ fun LabsStoreScreen(
     fun executeInstall(entry: StorePluginEntry) {
         if (busyEntryId != null) return
         busyEntryId = entry.id
-        statusBanner = "Installing ${entry.name}..."
+        statusBanner = "Downloading & scanning ${entry.name}..."
         scope.launch {
             val def = entry.toLabPluginDefinition()
             LabPluginStore.upsertCustom(context, def)
-            val result = LabPluginManager.installPlugin(context, def) { msg ->
+            val prep = LabPluginManager.prepareAndScanPlugin(context, def) { msg ->
                 statusBanner = msg
-            }
-            val msg = LabPluginManager.handleResultInUi(context, result, openWebUi)
-            if (!msg.isNullOrBlank()) {
-                statusBanner = msg
-                Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
-            } else {
-                statusBanner = null
             }
             busyEntryId = null
+            when (prep) {
+                is PreparedPluginScan.Scanned -> {
+                    statusBanner = null
+                    pendingAntivirusScan = prep
+                }
+                is PreparedPluginScan.FallbackBrowser -> {
+                    statusBanner = null
+                    moe.shizuku.manager.utils.CustomTabsHelper.launchUrlOrCopy(context, prep.url)
+                }
+                is PreparedPluginScan.InstalledDirectly -> {
+                    statusBanner = prep.message
+                    Toast.makeText(context, prep.message, Toast.LENGTH_LONG).show()
+                }
+                is PreparedPluginScan.Error -> {
+                    statusBanner = prep.message
+                    Toast.makeText(context, prep.message, Toast.LENGTH_LONG).show()
+                }
+            }
             installedPlugins = LabPluginManager.loadPlugins(context)
         }
     }
@@ -282,14 +301,19 @@ fun LabsStoreScreen(
                         enabled = busyEntryId == null,
                         onClick = {
                             zipPicker.launch(
-                                arrayOf("application/zip", "application/x-zip-compressed", "application/octet-stream")
+                                arrayOf(
+                                    "application/zip",
+                                    "application/x-zip-compressed",
+                                    "application/vnd.android.package-archive",
+                                    "application/octet-stream"
+                                )
                             )
                         },
                         modifier = Modifier.weight(1f)
                     ) {
-                        Icon(Icons.Outlined.Archive, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Icon(Icons.Outlined.Security, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text("Install Local ZIP", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text("Scan ZIP / APK", maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                     OutlinedButton(
                         onClick = { showUploadDialog = true },
@@ -511,6 +535,33 @@ fun LabsStoreScreen(
             entry = entry,
             onDismiss = { pendingAuditEntry = null },
             onConfirmInstall = { executeInstall(entry) }
+        )
+    }
+
+    pendingAntivirusScan?.let { scanned ->
+        PluginAntivirusDialog(
+            scanned = scanned,
+            onDismiss = {
+                scanned.stagedFile.delete()
+                pendingAntivirusScan = null
+            },
+            onConfirmInstall = {
+                pendingAntivirusScan = null
+                busyEntryId = scanned.plugin.id
+                statusBanner = "Installing ${scanned.plugin.name}..."
+                scope.launch {
+                    val result = LabPluginManager.installScannedFile(context, scanned) { msg ->
+                        statusBanner = msg
+                    }
+                    val msg = LabPluginManager.handleResultInUi(context, result, openWebUi)
+                    statusBanner = msg
+                    if (!msg.isNullOrBlank()) {
+                        Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
+                    }
+                    busyEntryId = null
+                    installedPlugins = LabPluginManager.loadPlugins(context)
+                }
+            }
         )
     }
 

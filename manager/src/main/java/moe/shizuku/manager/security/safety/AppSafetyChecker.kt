@@ -112,12 +112,35 @@ object AppSafetyChecker {
             .joinToString(":") { "%02X".format(it) }
     }.getOrNull()
 
-    internal fun resolveApkSha256(ai: ApplicationInfo): String? {
-        val path = ai.sourceDir ?: return null
-        val file = File(path)
+    suspend fun evaluateFileSha256(sha256: String): Pair<SafetyCheckStatus, SafetyCheckStatus> =
+        withContext(Dispatchers.IO) {
+            if (sha256.isBlank()) {
+                val err = SafetyCheckStatus.Failed("File hash unavailable")
+                return@withContext err to err
+            }
+            val vtKey = ShizukuSettings.getVirusTotalApiKey().trim()
+            val pithusKey = ShizukuSettings.getPithusApiKey().trim()
+            coroutineScope {
+                val vtDeferred = async {
+                    when {
+                        !ShizukuSettings.isSafetyVirusTotalEnabled() -> SafetyCheckStatus.KeyRequired
+                        vtKey.isEmpty() -> SafetyCheckStatus.KeyRequired
+                        else -> lookupVirusTotal(sha256, vtKey)
+                    }
+                }
+                val pithusDeferred = async {
+                    when {
+                        !ShizukuSettings.isSafetyPithusEnabled() -> SafetyCheckStatus.KeyRequired
+                        pithusKey.isEmpty() -> SafetyCheckStatus.KeyRequired
+                        else -> lookupPithus(sha256, pithusKey)
+                    }
+                }
+                vtDeferred.await() to pithusDeferred.await()
+            }
+        }
+
+    internal fun computeFileSha256(file: File): String? {
         if (!file.isFile || !file.canRead()) return null
-        val cacheKey = "$path:${file.length()}:${file.lastModified()}"
-        apkHashCache[cacheKey]?.let { return it }
         return runCatching {
             val md = MessageDigest.getInstance("SHA-256")
             val buf = ByteArray(64 * 1024)
@@ -128,10 +151,17 @@ object AppSafetyChecker {
                     md.update(buf, 0, read)
                 }
             }
-            val hex = md.digest().joinToString("") { "%02x".format(it) }
-            apkHashCache[cacheKey] = hex
-            hex
+            md.digest().joinToString("") { "%02x".format(it) }
         }.getOrNull()
+    }
+
+    internal fun resolveApkSha256(ai: ApplicationInfo): String? {
+        val path = ai.sourceDir ?: return null
+        val file = File(path)
+        if (!file.isFile || !file.canRead()) return null
+        val cacheKey = "$path:${file.length()}:${file.lastModified()}"
+        apkHashCache[cacheKey]?.let { return it }
+        return computeFileSha256(file)?.also { apkHashCache[cacheKey] = it }
     }
 
     private fun lookupVirusTotal(sha256: String, apiKey: String): SafetyCheckStatus = runCatching {

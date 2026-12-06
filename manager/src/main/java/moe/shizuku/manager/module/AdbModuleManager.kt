@@ -126,6 +126,19 @@ object AdbModuleManager {
                 temp.outputStream().use { output -> input.copyTo(output) }
             } ?: error("Unable to read selected ZIP file.")
 
+            onLog("- Running antivirus security scan...")
+            val avReport = moe.shizuku.manager.security.safety.PluginAntivirusScanner.scanFileSync(context, temp)
+            if (avReport.verdict == moe.shizuku.manager.security.safety.AntivirusVerdict.MALICIOUS) {
+                val reason = avReport.findings.firstOrNull()?.detail ?: "Blocked malicious archive"
+                onLog("! Antivirus blocked install: $reason")
+                error("Antivirus blocked unsafe module: $reason")
+            }
+            if (avReport.verdict == moe.shizuku.manager.security.safety.AntivirusVerdict.SUSPICIOUS) {
+                onLog("! Antivirus warnings (${avReport.findings.size}); review findings carefully.")
+            } else {
+                onLog("- Antivirus scan clean (${avReport.entriesScanned} entries verified).")
+            }
+
             ZipFile(temp).use { zip ->
                 val allEntries = zip.entries().asSequence().toList()
                 onLog("- Opening ZIP archive (${allEntries.size} entries)...")
