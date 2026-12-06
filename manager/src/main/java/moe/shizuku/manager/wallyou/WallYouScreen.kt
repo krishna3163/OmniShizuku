@@ -49,7 +49,6 @@ import net.youapps.wallpaper_apis.le.LemmyApi
 import net.youapps.wallpaper_apis.na.NasaPotdApi
 import net.youapps.wallpaper_apis.ow.OwallsApi
 import net.youapps.wallpaper_apis.pb.PixabayApi
-import net.youapps.wallpaper_apis.pi.PinterestApi
 import net.youapps.wallpaper_apis.ps.PicsumApi
 import net.youapps.wallpaper_apis.px.GooglePixelApi
 import net.youapps.wallpaper_apis.re.RedditApi
@@ -71,9 +70,7 @@ data class WallpaperEngineOption(
 private val ENGINES = listOf(
     WallpaperEngineOption("Wallhaven", "Ultra HD & Anime", Icons.Outlined.AutoAwesome, supportsSearch = true),
     WallpaperEngineOption("Unsplash", "Curated Photography", Icons.Outlined.PhotoLibrary, supportsSearch = true),
-    WallpaperEngineOption("Unsplash Likes", "Curated Likes Collection", Icons.Outlined.Favorite, supportsSearch = false),
     WallpaperEngineOption("Pixabay", "4K Curated Photos", Icons.Outlined.Camera, supportsSearch = true),
-    WallpaperEngineOption("Pinterest", "Visual Discovery Pins", Icons.Outlined.PushPin, supportsSearch = true),
     WallpaperEngineOption("WallpaperCave", "Featured & Latest Packs", Icons.Outlined.Collections, supportsSearch = false),
     WallpaperEngineOption("Zedge", "Popular Phone Walls", Icons.Outlined.PhoneAndroid, supportsSearch = true),
     WallpaperEngineOption("Windows Spotlight", "Microsoft Daily Scenic", Icons.Outlined.Window, supportsSearch = false),
@@ -145,18 +142,8 @@ fun WallYouScreen(
                                 selectedTags = listOf(activeTag)
                             }
                         }
-                        "Unsplash Likes" -> UnsplashApi().apply {
-                            collectionId = "LqO9knU9z2A"
-                        }
                         "Bing" -> BingApi()
                         "Pixabay" -> PixabayApi().apply {
-                            if (searchQuery.isNotBlank()) {
-                                selectedTags = listOf(searchQuery)
-                            } else if (activeTag != "Trending") {
-                                selectedTags = listOf(activeTag)
-                            }
-                        }
-                        "Pinterest" -> PinterestApi().apply {
                             if (searchQuery.isNotBlank()) {
                                 selectedTags = listOf(searchQuery)
                             } else if (activeTag != "Trending") {
@@ -445,7 +432,7 @@ fun WallYouScreen(
                             wallpapers = wallpapers,
                             onWallpaperClick = { activeWallpaperDetail = it },
                             canLoadMore = selectedEngine.name in listOf(
-                                "Wallhaven", "Pixabay", "Unsplash", "Unsplash Likes",
+                                "Wallhaven", "Pixabay", "Unsplash",
                                 "WallpaperCave", "Zedge", "Bing", "Google Pixel",
                                 "Reddit", "Lemmy", "Imgth", "Picsum"
                             ),

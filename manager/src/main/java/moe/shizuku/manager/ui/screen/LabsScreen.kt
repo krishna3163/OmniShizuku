@@ -350,13 +350,6 @@ fun LabsScreen(
                 LabCategory.UTILITIES, "more applications discover shizuku store repository"
             ),
             LabEntry(
-                R.string.lab_call_recording,
-                Icons.Outlined.Call,
-                Detail.CALL_RECORDING,
-                LabCategory.UTILITIES,
-                "call recording phone calls voice recorder audio"
-            ),
-            LabEntry(
                 R.string.lab_dfroot,
                 Icons.Outlined.Security,
                 Detail.DFROOT,

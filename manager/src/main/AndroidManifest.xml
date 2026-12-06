@@ -829,24 +829,6 @@
             android:exported="false"
             android:foregroundServiceType="specialUse" />
 
-        <!-- Phone state receiver for call detection -->
-        <receiver
-            android:name=".callrecorder.PhoneStateReceiver"
-            android:permission="android.permission.READ_PHONE_STATE"
-            android:enabled="true"
-            android:exported="true">
-            <intent-filter>
-                <action android:name="android.intent.action.PHONE_STATE" />
-            </intent-filter>
-        </receiver>
-
-        <!-- Recording foreground service -->
-        <service
-            android:name=".callrecorder.RecordingForegroundService"
-            android:exported="false"
-            android:foregroundServiceType="microphone" />
-
-
         <!-- Settings Quick Settings Tiles -->
         <service android:name=".tile.SettingsSearchTileService" android:icon="@drawable/ic_tile_settings_search" android:label="@string/tile_settings_search" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE" android:exported="true"><intent-filter><action android:name="android.service.quicksettings.action.QS_TILE"/></intent-filter></service>
         <service android:name=".tile.SettingsLanguagesTileService" android:icon="@drawable/ic_tile_language" android:label="@string/tile_settings_languages" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE" android:exported="true"><intent-filter><action android:name="android.service.quicksettings.action.QS_TILE"/></intent-filter></service>

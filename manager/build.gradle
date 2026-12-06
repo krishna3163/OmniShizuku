@@ -1,4 +1,69 @@
 import com.android.build.gradle.internal.tasks.CompileArtProfileTask
+import org.gradle.api.artifacts.transform.InputArtifact
+import org.gradle.api.artifacts.transform.TransformAction
+import org.gradle.api.artifacts.transform.TransformOutputs
+import org.gradle.api.artifacts.transform.TransformParameters
+import org.gradle.api.artifacts.type.ArtifactTypeDefinition
+import org.gradle.api.attributes.Attribute
+import org.gradle.api.file.FileSystemLocation
+import org.gradle.api.provider.Provider
+import org.gradle.api.tasks.PathSensitive
+import org.gradle.api.tasks.PathSensitivity
+import java.util.zip.ZipEntry
+import java.util.zip.ZipFile
+import java.util.zip.ZipOutputStream
+
+/**
+ * Strips bundled `org/xmlpull/**`, `android/content/res/XmlResourceParser`, and
+ * `android/util/AttributeSet` classes (e.g., from ARSCLib) that shadow Android's bootclasspath.
+ * Without this, R8 repackages those bootclasspath interfaces/classes and miscompiles
+ * `Resources.getXml` / `FileProvider.loadXmlMetaData` into `null` or broken
+ * `Missing android.support.FILE_PROVIDER_PATHS meta-data` throws in release builds.
+ */
+abstract class StripBootclasspathClassesTransform implements TransformAction<TransformParameters.None> {
+    @InputArtifact
+    @PathSensitive(PathSensitivity.NAME_ONLY)
+    abstract Provider<FileSystemLocation> getInputArtifact()
+
+    @Override
+    void transform(TransformOutputs outputs) {
+        def input = inputArtifact.get().asFile
+        if (!input.isFile() || !input.name.endsWith('.jar')) {
+            outputs.file(input)
+            return
+        }
+        def shouldStrip = { String name ->
+            name.startsWith('org/xmlpull/') ||
+                name.startsWith('android/content/res/XmlResourceParser') ||
+                name.startsWith('android/util/AttributeSet')
+        }
+        new ZipFile(input).withCloseable { zip ->
+            def hasBootclasspathOverlap = zip.entries().asIterator().any { shouldStrip(it.name) }
+            if (!hasBootclasspathOverlap) {
+                outputs.file(input)
+                return
+            }
+            def outFile = outputs.file(input.name)
+            new ZipOutputStream(outFile.newOutputStream()).withCloseable { zos ->
+                def buf = new byte[8192]
+                zip.entries().asIterator().each { entry ->
+                    if (shouldStrip(entry.name)) return
+                    def copy = new ZipEntry(entry.name)
+                    zos.putNextEntry(copy)
+                    if (!entry.isDirectory()) {
+                        zip.getInputStream(entry).withCloseable { is ->
+                            int len
+                            while ((len = is.read(buf)) > 0) {
+                                zos.write(buf, 0, len)
+                            }
+                        }
+                    }
+                    zos.closeEntry()
+                }
+            }
+        }
+    }
+}
 
 plugins {
     id('com.android.application')
@@ -154,6 +219,25 @@ configurations.named('composeMappingProducerClasspath') {
 }
 
 dependencies {
+    def stripBootclasspath = Attribute.of('stripBootclasspath', Boolean)
+    attributesSchema {
+        attribute(stripBootclasspath)
+    }
+    artifactTypes.getByName('jar') {
+        attributes.attribute(stripBootclasspath, false)
+    }
+    registerTransform(StripBootclasspathClassesTransform) {
+        from.attribute(ArtifactTypeDefinition.ARTIFACT_TYPE_ATTRIBUTE, 'jar')
+            .attribute(stripBootclasspath, false)
+        to.attribute(ArtifactTypeDefinition.ARTIFACT_TYPE_ATTRIBUTE, 'jar')
+            .attribute(stripBootclasspath, true)
+    }
+    configurations.matching {
+        it.name in ['debugCompileClasspath', 'debugRuntimeClasspath', 'releaseCompileClasspath', 'releaseRuntimeClasspath']
+    }.configureEach {
+        attributes.attribute(stripBootclasspath, true)
+    }
+
     implementation 'com.google.zxing:core:3.5.4'
     implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-core:1.11.0'
     implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0-rc02'

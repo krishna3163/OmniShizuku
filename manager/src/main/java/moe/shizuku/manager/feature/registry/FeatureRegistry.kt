@@ -73,7 +73,6 @@ object FeatureRegistry {
         definition(Detail.INTENTS, FeatureCategory.UTILITIES, "Intent shell", "intent broadcast activity"),
         definition(Detail.PERMISSIONS, FeatureCategory.UTILITIES, "Permission manager", "runtime permissions access"),
         definition(Detail.STEALTH, FeatureCategory.UTILITIES, "Stealth controls", "visibility detection"),
-        definition(Detail.CALL_RECORDING, FeatureCategory.UTILITIES, "Call recording", "phone audio recording"),
         definition(Detail.LOOKBACK, FeatureCategory.UTILITIES, "Screen recording", "screen capture playback"),
         definition(Detail.DFROOT, FeatureCategory.SYSTEM_CONTROLS, "Root & Privilege Check", "root su shizuku environment check"),
         definition(Detail.WALLYOU, FeatureCategory.UTILITIES, "WallYou", "wallpaper backgrounds"),
@@ -135,7 +134,7 @@ object FeatureRegistry {
             Detail.POWER, Detail.DISPLAY, Detail.WIFI_PASSWORDS, Detail.SYSTEMUI_TUNER,
             Detail.ENFORCE_DOZE, Detail.PRIVATE_DNS, Detail.TETHER, Detail.MIXED_AUDIO,
             Detail.SOUND_MASTER, Detail.UNIVERSAL_PIP, Detail.SECURITY, Detail.THEME_PATCHER,
-            Detail.SHIZUWALL, Detail.CALL_RECORDING, Detail.DFROOT, Detail.SHELL,
+            Detail.SHIZUWALL, Detail.DFROOT, Detail.SHELL,
             Detail.LOCAL_SHELL, Detail.FILES, Detail.INSTALL
         )
         return FeatureDefinition(

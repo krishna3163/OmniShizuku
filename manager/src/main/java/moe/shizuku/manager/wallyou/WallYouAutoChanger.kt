@@ -26,7 +26,6 @@ import net.youapps.wallpaper_apis.le.LemmyApi
 import net.youapps.wallpaper_apis.na.NasaPotdApi
 import net.youapps.wallpaper_apis.ow.OwallsApi
 import net.youapps.wallpaper_apis.pb.PixabayApi
-import net.youapps.wallpaper_apis.pi.PinterestApi
 import net.youapps.wallpaper_apis.ps.PicsumApi
 import net.youapps.wallpaper_apis.px.GooglePixelApi
 import net.youapps.wallpaper_apis.re.RedditApi
@@ -98,10 +97,10 @@ object WallYouChangerPrefs {
     }.getOrDefault(false)
 
     val ALL_ONLINE_SOURCES = listOf(
-        "Wallhaven", "Unsplash", "Unsplash Likes", "Pixabay", "Bing",
+        "Wallhaven", "Unsplash", "Pixabay", "Bing",
         "Reddit", "Windows Spotlight", "WallpaperCave", "Zedge",
         "Google Pixel", "NASA", "OWalls", "Wikipedia", "Picsum",
-        "Pinterest", "Lemmy", "Imgth"
+        "Lemmy", "Imgth"
     )
 
     private fun prefs(context: Context) =
@@ -325,9 +324,8 @@ class WallYouAutoChanger(
         val api = when (chosenSource) {
             "Wallhaven" -> WallhavenApi()
             "Unsplash" -> UnsplashApi()
-            "Unsplash Likes" -> UnsplashApi().apply { collectionId = "LqO9knU9z2A" }
+            "Unsplash Likes" -> UnsplashApi().apply { selectedFilters = mapOf("orientation" to "any", "order_by" to "popular") }
             "Pixabay" -> PixabayApi()
-            "Pinterest" -> PinterestApi()
             "Bing" -> BingApi()
             "Reddit" -> RedditApi()
             "Lemmy" -> LemmyApi()

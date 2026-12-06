@@ -66,7 +66,6 @@ enum class Detail(
     LOOKBACK,
     UNIVERSAL_PIP,
     LOCAL_SHELL,
-    CALL_RECORDING,
     DFROOT,
     WALLYOU,
     WALLYOU_SETTINGS,

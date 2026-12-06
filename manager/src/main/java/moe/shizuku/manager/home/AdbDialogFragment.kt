@@ -155,7 +155,13 @@ fun AdbDiscoveryDialog(
                         }
                         try {
                             context.startActivity(intent)
-                        } catch (_: ActivityNotFoundException) {
+                        } catch (e: Exception) {
+                            android.util.Log.w("AdbDiscoveryDialog", "Could not open Developer settings", e)
+                            runCatching {
+                                context.startActivity(
+                                    Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                )
+                            }
                         }
                     }
                 ) {
