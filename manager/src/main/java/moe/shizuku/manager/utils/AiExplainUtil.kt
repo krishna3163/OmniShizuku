@@ -51,7 +51,7 @@ object AiExplainUtil {
         val resolvedKey = active?.let { p -> AiProviderRepository.getKey(p.id).takeIf { it.isNotBlank() } }
             ?: apiKey
         if (resolvedKey.isBlank()) {
-            return@withContext "API key is empty! Please configure it in Shevery Settings."
+            return@withContext "API key is empty! Please configure it in OmniShizuku Settings."
         }
 
         val currentLocale = java.util.Locale.getDefault()
@@ -87,11 +87,11 @@ object AiExplainUtil {
         val resolvedKey = active?.let { p -> AiProviderRepository.getKey(p.id).takeIf { it.isNotBlank() } }
             ?: apiKey
         if (resolvedKey.isBlank()) {
-            return@withContext Result.failure(IllegalStateException("API key is empty! Please configure it in Shevery Settings."))
+            return@withContext Result.failure(IllegalStateException("API key is empty! Please configure it in OmniShizuku Settings."))
         }
 
         val requestPrompt = "You are a shell command assistant for an Android device.\n" +
-                "This shell is the device's privileged shell served by Shizuku/Shevery; it runs Android's toybox " +
+                "This shell is the device's privileged shell served by OmniShizuku; it runs Android's toybox " +
                 "with commands such as pm, am, dumpsys, settings, cmd, service, getprop, toybox, run-as and standard " +
                 "text utilities. Linux-host commands like apt, dpkg, systemctl, journalctl, ifconfig, iptables are " +
                 "NOT available and must never be used.\n" +

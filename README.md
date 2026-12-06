@@ -1,226 +1,485 @@
-[English](README.md) | [Русский](README.ru.md) | [Қазақша](README.kk.md) | [Qazaqşa (Latın)](README.kk-Latn.md) | [Português](README.pt.md) | [Español](README.es.md) | [العربية](README.ar.md) | [简体中文](README.zh-CN.md) | [日本語](README.ja.md)
-
-# ⚡ OmniShizuku
-
 <div align="center">
 
-<img src="screenshots/logo.png" width="160" height="160" alt="OmniShizuku Mascot Logo" style="border-radius: 28px; box-shadow: 0 10px 30px rgba(0,200,255,0.3);" />
+<img src="manager/src/main/res/mipmap-xxxhdpi/ic_launcher.webp" width="128" height="128" alt="OmniShizuku Logo">
 
-# 👑 The God Mode for Android
-### Stop Installing 4 Different Apps. Experience True Privileged Freedom — No Root Required.
+# OmniShizuku
 
-**Created & Maintained by [Krishna](https://github.com/krishna3163)**
+**A powerful, feature-rich fork of Shizuku with enhanced modules, modern UI, and extended system control capabilities.**
 
-[![Version](https://img.shields.io/badge/Version-v0.0.1-blueviolet?style=for-the-badge)](https://github.com/krishna3163/OmniShizuku/releases)
-[![Stars](https://img.shields.io/github/stars/krishna3163/OmniShizuku?style=for-the-badge&color=yellow)](https://github.com/krishna3163/OmniShizuku/stargazers)
-[![Forks](https://img.shields.io/github/forks/krishna3163/OmniShizuku?style=for-the-badge&color=orange)](https://github.com/krishna3163/OmniShizuku/network/members)
-[![Build Android APK](https://img.shields.io/github/actions/workflow/status/krishna3163/OmniShizuku/apk-build.yml?branch=main&style=for-the-badge&label=Build%20APK)](https://github.com/krishna3163/OmniShizuku/actions/workflows/apk-build.yml)
-[![Releases](https://img.shields.io/github/v/release/krishna3163/OmniShizuku?style=for-the-badge&color=blue)](https://github.com/krishna3163/OmniShizuku/releases)
-[![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg?style=for-the-badge)](LICENSE)
-[![Android Support](https://img.shields.io/badge/Android-7.0%20to%2017%20(API%2024--37)-success?style=for-the-badge&logo=android)](https://developer.android.com)
+[![GitHub](https://img.shields.io/badge/GitHub-krishna3163%2FOmniShizuku-blue?logo=github&style=for-the-badge)](https://github.com/krishna3163/OmniShizuku)
+[![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg?style=for-the-badge)](LICENSE)
+[![Android](https://img.shields.io/badge/Android-5.0%2B-green?logo=android&style=for-the-badge)](https://developer.android.com)
+[![API](https://img.shields.io/badge/API%20Level-21%2B-brightgreen?style=for-the-badge)](https://developer.android.com/guide/topics/manifest/uses-sdk-element)
+[![Shizuku](https://img.shields.io/badge/Powered%20by-Shizuku%20API-orange?style=for-the-badge)](https://github.com/RikkaApps/Shizuku)
 
-**Application Package:** `com.krishna.omnishizuku`
-
-[⚡ Download Latest APK](#-instant-download--quick-start) • [✨ Killer Features](#-what-makes-omnishizuku-unbeatable) • [⚔️ Comparison Showdown](#️-the-ultimate-showdown-omnishizuku-vs-the-rest) • [📚 Full Docs](docs/)
+🌐 **Documentation available in:** [English](./README.md) • [हिन्दी](./readme/README.hi.md) • [Español](./readme/README.es.md) • [Français](./readme/README.fr.md) • [中文（简体）](./readme/README.zh.md) • [中文（繁體）](./readme/README.zh_tw.md) • [Русский](./readme/README.ru.md) • [العربية](./readme/README.ar.md) • [日本語](./readme/README.ja.md) • [Português](./readme/README.pt.md) • [Қазақша](./readme/README.kk.md) • [Qazaqşa](./readme/README.kk-Latn.md)
 
 </div>
 
 ---
 
-## 💥 Tired of the Shizuku Hassle?
+## 📖 Table of Contents
 
-Let’s be honest:
-- ❌ **Tired of your Shizuku server dying randomly** whenever Android gets aggressive with memory?
-- ❌ **Tired of juggling 4 different apps** just to manage your phone? *(Shizuku for APIs + Dhizuku for Device Owner + aShell for terminal + Shizuku-Keeper to keep it alive)*.
-- ❌ **Want Magisk-like ZIP modules** for battery & performance tweaks, but can't unlock your bootloader or afford to trip Knox & Banking apps?
-- ❌ **Tired of confusing terminal errors** with zero guidance?
-
-### 🚀 Say Hello to OmniShizuku.
-**OmniShizuku replaces them all.** It unites the classic Shizuku privileged binder protocol, the entire Shizuku-Next modular extension engine, Dhizuku Device Owner controls, Gemini AI terminal intelligence, and NightDog self-healing crash recovery into **one stunning, biometric-secured Material 3 super-app.**
-
----
-
-## ✨ What Makes OmniShizuku Unbeatable?
-
-### 1. 📦 "Magisk for Non-Root" (ADB Modules Engine)
-Flash standalone ZIP modules directly from your phone — no unlocked bootloader, no root, no voided warranty!
-- **Rich Module Format:** Supports `module.prop`, artwork banners, `action.sh` one-shot tools, and background daemons (`service.sh`).
-- **Embedded WebUI Dashboards:** Modules can render full interactive HTML5/JavaScript dashboards with native `window.Shizuku` IPC bridging!
-- **Online GitHub Catalog:** Browse, download, and update community modules with a single tap.
-- **Safety Policies:** Safe Mode sandboxing, execution timeouts, output quotas, and audit logs.
-
-### 2. 🐕 Unkillable Daemon (NightDog Watchdog v14.5)
-- The #1 frustration of ADB users is servers dying in the background.
-- OmniShizuku features an intelligent **NightDog Watchdog** daemon that continuously monitors server heartbeats.
-- If Android kills the service under heavy RAM pressure, NightDog **automatically revives and restarts the server via Wireless Debugging** without needing a PC reconnect!
-
-### 3. 🛡️ Device Owner & Dhizuku Super-Bridge
-- Full Device Owner (DPM) management built right in.
-- Configure granular delegation scopes, block bloatware, toggle system restrictions, and manage policies.
-- **100% Dhizuku Compatible:** Apps built for Dhizuku talk seamlessly to OmniShizuku!
-
-### 4. 🤖 Comput Console & Gemini AI Copilot
-- Built-in interactive privileged ADB shell with instant macro buttons.
-- **Gemini AI Diagnostics:** Stuck on a cryptic Android shell error? Gemini AI automatically translates raw error logs into clear, actionable explanations.
-- **Commandium AI:** Generate complex shell commands simply by typing what you want in plain English or Hinglish!
-
-### 5. 🔒 Fort Knox Biometric Protection
-- Don't let unauthorized users or sneaky apps exploit your privileged environment.
-- Master Biometric Lock: Protect permission grants, module execution, and sensitive settings behind **Fingerprint, Face Unlock, or Device Lock PIN/Password**.
-
-### 6. 🧪 All 15 Power-User Labs (Inherited from Shizuku-Next)
-OmniShizuku retains **100% of Shizuku-Next’s acclaimed power tools**:
-- 🌐 **Per-App Network Firewall:** Cut off internet access for any app without a VPN and without root (`cmd connectivity set-package-networking-enabled`).
-- 🚫 **Autostart Blocker:** Stop greedy background apps from launching themselves on boot (`RUN_ANY_IN_BACKGROUND`).
-- 🕶️ **6-Layer Stealth Anti-Detection:** Dynamically hide Developer Options, USB Debugging, Wireless Debugging, Accessibility, Private DNS, and VPN flags from banking/corporate apps.
-- 🔑 **Cleartext Wi-Fi Password Viewer:** Read stored Wi-Fi passwords with zero root access.
-- 📁 **Privileged File Explorer:** Browse and manage protected Android system files.
-- 🚀 **Unexported Activity Launcher:** Launch hidden system menus and OEM secret screens.
-- 🌙 **Force Dark Mode:** Force AMOLED dark mode on stubborn, uncooperative apps.
-- 🖥️ **Display Overrides:** Change resolution, DPI density, and force 120Hz/high refresh rates.
-- ⚡ **Advanced Power Menu:** Direct reboot to Recovery, Fastboot, and Bootloader.
-- 🛑 **Phantom Process Killer Stopper:** Disable Android 12+'s 32-process limit for heavy Termux / compilation workloads.
-- 📦 **Split-APK InstallerX Engine:** Install multi-APKs, bypass downgrade restrictions, and customize installation flags.
+- [Overview](#-overview)
+- [Screenshots](#-screenshots)
+- [Why Use OmniShizuku?](#-why-use-omnishizuku)
+- [Key Features](#-key-features)
+  - [Labs - Advanced System Tools (40 Tools)](#labs---advanced-system-tools)
+  - [Modules System](#modules-system)
+  - [Call Recording](#call-recording)
+  - [AI & Developer Features](#ai--developer-features)
+  - [UI/UX Enhancements](#uiux-enhancements)
+- [Feature Comparison](#-feature-comparison-with-other-shizuku-forks)
+- [System Requirements](#-system-requirements)
+- [Installation](#-installation)
+- [Getting Started](#-getting-started)
+- [Building from Source](#-building-from-source)
+- [Architecture & Security](#-architecture--security)
+- [Permissions Explained](#-permissions-explained)
+- [Contributing](#-contributing)
+- [Credits & Acknowledgments](#-credits--acknowledgments)
+- [License](#-license)
+- [Support](#-support)
 
 ---
 
-## ⚔️ The Ultimate Showdown: OmniShizuku vs The Rest
+## 🔍 Overview
 
-See how OmniShizuku dominates every other fork and solution in the Android ecosystem:
+**OmniShizuku** is an extensively enhanced, open-source fork of the original [Shizuku](https://github.com/RikkaApps/Shizuku) project. It extends Shizuku's powerful system-level API access by combining it with a vast collection of practical utilities, system tweaks, privacy controls, and an intuitive modern interface.
 
-| Feature / Power | Official Shizuku | Shizuku-Next | ShizukuPlus / Shizako | Dhizuku | Magisk / Root | ⚡ **OmniShizuku** |
-| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
-| **No Root Required?** | ✅ Yes | ✅ Yes | ✅ Yes | ✅ Yes | ❌ **No (Trips Knox)** | 🌟 **Yes (100% Non-Root)** |
-| **Privileged Binder API** | ✅ Yes | ✅ Yes | ✅ Yes | ❌ No | ❌ No | 🌟 **Yes (Blazing Fast)** |
-| **Device Owner (DPM) Controls** | ❌ No | ❌ No | ❌ No | ✅ Yes | ❌ No | 🌟 **Yes (Built-in)** |
-| **Dhizuku App Compatibility** | ❌ No | ❌ No | ❌ No | ✅ Yes | ❌ No | 🌟 **Yes (Dual Protocol)** |
-| **ZIP Modules Engine (Magisk-style)** | ❌ No | ✅ Yes | ❌ No | ❌ No | ✅ Yes (Root only) | 🌟 **Yes (Rootless ZIPs!)** |
-| **Module WebUI & JS Bridge** | ❌ No | ✅ Yes | ❌ No | ❌ No | ❌ No | 🌟 **Yes (HTML5 Dashboards)** |
-| **AI Terminal (Gemini / Comput)** | ❌ No | ❌ No | ❌ No | ❌ No | ❌ No | 🌟 **Yes (AI Diagnosed)** |
-| **Self-Healing Watchdog (NightDog)** | ❌ No | ⚠️ Basic | ❌ No | ❌ No | ❌ No | 🌟 **Yes (Auto-Revive)** |
-| **Biometric / PIN Security Gate** | ❌ No | ❌ No | ❌ No | ❌ No | ❌ No | 🌟 **Yes (Fingerprint Lock)** |
-| **15 Labs Power Tools (Firewall/Wi-Fi)**| ❌ No | ✅ Yes | ⚠️ Partial | ❌ No | ❌ No | 🌟 **Yes (All 15 Included)** |
-| **Anti-Detection Hiding (6 Layers)** | ❌ No | ✅ Yes | ⚠️ Basic | ❌ No | ⚠️ Requires Zygisk | 🌟 **Yes (Dynamic Auto-Hide)** |
-| **Android 17 / API 37 Support** | ❌ Stale | ⚠️ API 36 | ❌ Stale | ❌ Stale | ⚠️ Manual | 🌟 **Yes (compileSdk 37)** |
-| **Modern Compose Material 3 UI** | ❌ Legacy | ⚠️ Partial | ❌ Legacy | ❌ Legacy | ❌ Legacy | 🌟 **Yes (Expressive M3)** |
-
-> **The Verdict:** While other forks only offer one piece of the puzzle, **OmniShizuku is the complete puzzle.**
+🌐 **Documentation available in:** [English](./README.md) • [हिन्दी](./readme/README.hi.md) • [Español](./readme/README.es.md) • [Français](./readme/README.fr.md) • [中文（简体）](./readme/README.zh.md) • [中文（繁體）](./readme/README.zh_tw.md) • [Русский](./readme/README.ru.md) • [العربية](./readme/README.ar.md) • [日本語](./readme/README.ja.md) • [Português](./readme/README.pt.md) • [Қазақша](./readme/README.kk.md) • [Qazaqşa](./readme/README.kk-Latn.md)
+Built with **Material Design 3 Expressive**, OmniShizuku empowers users to take full control of their Android device without requiring full root access in most cases - leveraging Shizuku's ADB/root bridging capabilities. From display customization and battery optimization to app management, debloating, call recording, and advanced automation, OmniShizuku is your all-in-one system utility suite.
 
 ---
 
-## 📸 Visual Showcase
+## 📸 Screenshots
 
-<div align="center">
-
-| 📱 Main Dashboard | 🤖 Comput AI Console | 📦 ADB Modules Manager | ⚙️ Settings & Labs |
-| :---: | :---: | :---: | :---: |
-| <img src="screenshots/main.png" width="220" /> | <img src="screenshots/comput.png" width="220" /> | <img src="screenshots/modules.png" width="220" /> | <img src="screenshots/settings.png" width="220" /> |
-| *Real-time server state & quick toggles* | *AI explanations, macros & commandium* | *ZIP modules, WebUIs & catalogs* | *Biometrics, firewall & 15 labs* |
-
-</div>
+| **Home & Status** | **App Permissions** | **ADB Modules** | **Labs Catalog** | **Comput (Terminal & AI)** | **Settings** |
+|:---:|:---:|:---:|:---:|:---:|:---:|
+| <img src="screenshots/home.png" width="165" alt="Home Screen" /> | <img src="screenshots/manage_apps.png" width="165" alt="Manage Authorized Apps" /> | <img src="screenshots/modules.png" width="165" alt="ADB Modules" /> | <img src="screenshots/labs.png" width="165" alt="Labs Catalog" /> | <img src="screenshots/comput.png" width="165" alt="Comput Console" /> | <img src="screenshots/settings.png" width="165" alt="Settings Screen" /> |
+| Real-time service status & wireless ADB pairing | Whitelist mode, granular permissions & session-only access | Magisk/KernelSU-style ZIP module installer & manager | 39+ powerful system controls & tweaks | Privileged shell terminal with Gemini/AI generation | Device Owner, backups, automation & security config |
 
 ---
 
-## 🚀 Instant Download & Quick Start
+### 🔬 Featured Labs & System Capabilities
 
-> [!IMPORTANT]
-> **Fresh Install Recommended:** Due to our unified package ID (`com.krishna.omnishizuku`), please **uninstall older Shizuku or Shevery manager builds** first to avoid Android signature conflicts.
-
-### Step 1: Download
-- 📦 **Latest CI Builds (Every Commit):** [GitHub Actions](https://github.com/krishna3163/OmniShizuku/actions/workflows/apk-build.yml) &rarr; Scroll down to **Artifacts** to download `omnishizuku-release.apk`.
-- 🏷️ **Stable GitHub Releases:** [Releases Page](https://github.com/krishna3163/OmniShizuku/releases)
-
-### Step 2: Launch with Your Favorite Method
-
-```mermaid
-graph LR
-    A[Start OmniShizuku] --> B[Wireless Debugging]
-    A --> C[PC / OTG Shell]
-    A --> D[Direct Root]
-    A --> E[Dhizuku Device Owner]
-    B --> F((⚡ Server Running))
-    C --> F
-    D --> F
-    E --> F
-```
-
-1. **Wireless Debugging (Android 11+ / No PC required):**
-   - Developer Options &rarr; Enable **Wireless Debugging** &rarr; Tap **Pair device with pairing code**.
-   - Enter the 6-digit code in OmniShizuku & tap **Start**.
-2. **Via PC (ADB USB Shell):**
-   ```bash
-   adb shell sh /sdcard/Android/data/com.krishna.omnishizuku/starter.sh
-   ```
-3. **Rooted Device (Magisk / KernelSU / APatch):**
-   - Open OmniShizuku &rarr; Tap **Start under Root** &rarr; Grant Superuser access.
-4. **Via Dhizuku (Device Owner):**
-   - Authorize OmniShizuku in Dhizuku for background management.
+| **System Controls & Power Tools** | **Native ShizuWall Firewall** |
+|:---:|:---:|
+| <img src="screenshots/labs_tools.png" width="260" alt="Labs System Tools" /> | <img src="screenshots/shizuwall.png" width="260" alt="ShizuWall Firewall" /> |
+| Enforce Doze, Mixed Audio, Private DNS & Screen Security | Zero-VPN native firewall with tracker scanner & appop rules |
 
 ---
 
-## 📚 Deep Dive Documentation
+## 💡 Why Use OmniShizuku?
 
-Read our comprehensive technical guides in the [`docs/`](docs/) directory:
-
-| Document | Topic |
-| :--- | :--- |
-| 📖 [**Comput AI Agent Guide**](docs/comput-agent.md) | Terminal environment, Gemini AI copilot, and macro scripting. |
-| 🛡️ [**Device Owner & DPM Guide**](docs/device-owner.md) | Profile owner setup, policy restrictions, and delegation scopes. |
-| 📦 [**ADB Modules User Guide**](docs/adb-modules-guide.md) | Installing ZIP modules, Safe Mode policies, and troubleshooting. |
-| 🛠️ [**ADB Modules API Reference**](docs/adb-modules-api.md) | Writing your own modules: hooks, environment variables, and WebUI bridge. |
-| 🌐 [**GitHub Catalog Publishing**](docs/github-catalog.md) | Packaging and publishing custom modules for the global catalog. |
-| 🕶️ [**Stealth Edition & Stubs**](docs/stealth-and-stubs.md) | Hiding privileged status from hostile inspection. |
-| 🧪 [**Labs, USB Hiding & Firewall**](docs/lab-and-extras.md) | Network blocking, dynamic 6-layer hiding, and accessibility controls. |
-| 🔌 [**Tasker & MacroDroid Plugin**](docs/tasker-plugin.md) | Automation triggers, broadcast intents, and auto-start scripts. |
-| 🐕 [**NightDog Watchdog Recovery**](docs/nightdog.md) | Daemon health monitoring and auto-reconnection architecture. |
-| 🚀 [**Android 17 Compatibility**](docs/android-17-compatibility.md) | Architectural changes for compileSdk 37 / Android Baklava. |
-| 📡 [**Intents Reference**](docs/intents.md) | Complete documentation of all supported broadcast intents. |
+- **All-in-One Solution** - No need for multiple root/ADB apps. Everything from debloating to display tweaks in one place.
+- **No Root Required** - Works with Shizuku via Wireless ADB (Android 11+) or ADB, making it accessible to a wider audience.
+- **Modern & Intuitive UI** - Clean Material 3 Expressive interface with smooth animations, dynamic theming, and optimized layouts for phones, tablets, TVs and Wear OS.
+- **Actively Enhanced** - Regular updates with new features, bug fixes, and improvements beyond the original Shizuku.
+- **Privacy-Focused** - Granular control over app permissions, appops, hiding features, and system-level restrictions.
+- **Safe & Reversible** - Most changes are reversible, with backup/restore capabilities for debloating and module management.
+- **Extensible Module System** - Community-driven modules with built-in catalog, discovery, and installation support.
+- **Enterprise-Grade Stability** - Defensive coding practices, crash handling, timeout safeguards, and OEM compatibility fixes.
 
 ---
 
-## 💻 Building from Source
+## ✨ Key Features
+
+### Labs - Advanced System Tools
+
+The Labs catalog houses 40 system-level tools categorized cleanly across App Management, System Controls, and Utilities:
+
+#### 📱 App Management (8 Tools)
+| Feature | Description |
+| --- | --- |
+| **App Ops** | Granular control over hidden app permissions, runtime op gates, and background privileges. |
+| **Firewall** | Network-level app firewall blocking Wi-Fi and mobile data per application without consuming a VPN slot. |
+| **Autostart** | Restrict applications from waking up or starting services automatically at device boot. |
+| **Hiding Modes** | Hide Developer Options, USB/Wireless Debugging, Accessibility services, Private DNS, and VPN states from detection. |
+| **Force Dark Mode** | System-wide forced dark theme across third-party applications, even without native dark theme support. |
+| **Universal Debloater (UAD)** | Community safety-ranked package debloater with safety ratings, explanations, and 1-tap restore. |
+| **App Freezer** | Instantly freeze and suspend background applications to reclaim RAM and halt battery drain. |
+| **Axeron Gaming Optimizer** | System-level performance tuning, game boost, animation tweaks, and process optimizations. |
+
+#### ⚙️ System Controls (18 Tools)
+| Feature | Description |
+| --- | --- |
+| **Power Menu** | Privileged reboot to System, Recovery, Bootloader/Fastboot, Safe Mode, or instant power off. |
+| **Display Tweaker** | Override display resolution, modify screen density (DPI), and force custom refresh rates. |
+| **Wi-Fi Passwords** | View, copy, and export saved Wi-Fi network credentials directly via privileged shell. |
+| **SystemUI Tuner** | Customize status bar icon visibility, battery icon styles, clock seconds, and immersive navigation. |
+| **Enforce Doze (Deep Sleep)** | Force immediate aggressive Doze deep sleep mode whenever the screen turns off. |
+| **Private DNS Controller** | Switch between encrypted DNS providers (Cloudflare, AdGuard, Quad9, Google, NextDNS, Custom) with auto-revert timers. |
+| **Audio Stream Master** | Independent fine-grained volume sliders for Media, Ring, Alarm, Call, Voice, and System audio streams. |
+| **Carrier Tethering** | Bypass carrier entitlement checks and restrictions on Wi-Fi hotspot and USB tethering. |
+| **Mixed Audio** | Multi-app concurrent audio playback bypass (prevent background apps from pausing when another app plays audio). |
+| **SoundMaster** | Per-app audio focus and volume routing mixer. |
+| **Universal Picture-in-Picture** | Force any unsupported app into Picture-in-Picture (PiP) mode using virtual display projection. |
+| **Screen Security & DRM** | Bypass `FLAG_SECURE` restrictions to allow screenshots and screen recording in secure/banking apps. |
+| **Auto DND (Zen Mode)** | Automated Do Not Disturb rules based on foreground app focus, custom schedules, and triggers. |
+| **Root & Privilege Check** | Built-in environment inspector for Shizuku UID and available `su` binaries. |
+| **Quick Settings Tiles** | Interactive manager and setup suite for 18 custom Quick Settings tiles. |
+| **ShizuWall Firewall** | Advanced firewall interface featuring an integrated tracker & telemetry scanner and socket monitor. |
+| **Caffeinate** | Keep device screen awake with a tile and persistent notification for reading or navigation. |
+| **Theme Patcher** | System-level accent colors, font styling, and UI theme modifications. |
+
+#### 🛠️ Utilities (14 Tools)
+| Feature | Description |
+| --- | --- |
+| **Shell** | Interactive privileged command-line terminal with real-time streaming output. |
+| **Log Viewer** | Real-time system logcat viewer with tag, package, level filtering, and export capabilities. |
+| **Device Info** | Comprehensive hardware, kernel, battery health, thermal sensors, and SoC dashboard. |
+| **Activities Launcher** | Inspect and launch exported, unexported, or hidden Android activities and intents. |
+| **Files** | Privileged filesystem browser with read/write access to protected `/data` and app directories. |
+| **App Installer Pro** | Privileged package installer supporting APK, APKS split bundles, and XAPK formats. |
+| **Terminal Apps** | Quick switcher and launcher for external terminal emulators. |
+| **LocalShell** | Standalone local shell interface. |
+| **Intents** | Fire custom explicit or implicit system intents, broadcast receivers, and services. |
+| **Stealth Mode** | Anti-detection measures to prevent target apps from detecting Shizuku, root, or debugging state. |
+| **Permissions Manager** | Overview and revocation/granting of elevated permissions across all installed packages. |
+| **Shizuku Store** | Built-in catalog to discover and download open-source apps built for Shizuku. |
+| **Call Recording** | Built-in local audio recording and optional call-state auto-recording using Android MediaRecorder. |
+| **WallYou Wallpapers** | In-app wallpaper browser, fetcher, and wallpaper switcher. |
+
+### Modules System
+
+OmniShizuku features a powerful, extensible module system inspired by Magisk/KernelSU modules but designed for Shizuku-based mods:
+
+- **Module Catalog** - Browse community modules from a curated GitHub-based catalog with search, filtering, and sorting.
+- **Module Discovery** - Automatic discovery of modules from GitHub repositories tagged with `shevery-modules` or official sources.
+- **One-Tap Installation** - Download, verify, and install modules directly from the app with progress tracking.
+- **Module Manager** - Enable, disable, update, and remove installed modules with ease.
+- **WebUI Support** - Many modules include web-based configuration interfaces accessible from within the app.
+- **Module Scripts** - Execute install, uninstall, service, and boot scripts with proper logging and error handling.
+- **Update Checker** - Automatic update detection for installed modules from their GitHub releases.
+- **Safe Installation** - Validation of module structure, props, and scripts before installation.
+- **Cross-Platform UI** - Optimized module screens for phones, tablets, TVs, and Wear OS.
+
+### Call Recording
+
+Built-in support for local audio recording and optional call-state auto-recording using standard Android `MediaRecorder`:
+
+- **MediaRecorder Pipeline** - Supports M4A (AAC), 3GP (AMR), and MP4 (AAC) local recording.
+- **Foreground Service** - Persistent recording foreground service (`microphone` type) with live notifications.
+- **Call State Auto-Recording** - Optional automatic start/stop via `PhoneStateReceiver` with incoming/outgoing/contact filters.
+- **Recording Management** - View, play, and delete recordings with an intuitive UI.
+- **Permission Handling** - Runtime permission checks for microphone, phone state, contacts, and notifications.
+
+### AI & Developer Features
+
+- **AI Manager** - Integrated AI capabilities with support for multiple providers (configurable in settings).
+- **Developer Options** - Advanced developer tools, debugging utilities, and experimental features.
+- **Bug Report System** - Built-in bug reporting with logs, device info, and crash reports.
+- **Labs Reapply** - Reapply persistent lab modifications after updates or reboots.
+- **Device Info Dashboard** - Comprehensive device information with detailed hardware, software, and system properties.
+- **Log Viewer** - Real-time logcat viewer with filtering and search capabilities.
+
+### UI/UX Enhancements
+
+- **Material 3 Expressive Design** - Latest Material Design with dynamic color theming (Material You) support.
+- **Multi-Form Factor Support** - Optimized for phones, tablets, foldables, Android TV, and Wear OS.
+- **Dark Mode & AMOLED Black** - Full dark theme support with pure black option for AMOLED displays.
+- **Smooth Animations** - Polished transitions, lazy motion blur optimization, and fluid interactions.
+- **Adaptive Layouts** - Responsive UI that adapts to screen sizes and orientations.
+- **Localization** - Extensive multi-language support (English, Hindi, Spanish, French, Chinese, Russian, Japanese, Arabic, Kazakh, and more).
+- **Accessibility** - Wireless ADB Auto-PIN with accessibility service support (opt-in only).
+- **Performance Optimized** - Lazy loading, bounded data fetching, timeout safeguards, and efficient memory usage.
+- **Crash Resilience** - Defensive binder access, uncaught exception handling, and graceful degradation on OEM-specific issues.
+
+---
+
+## 📊 Feature Comparison with Other Shizuku Forks
+
+| Feature | **OmniShizuku** | **Shizuku (Original)** | **Shizuku Next** | **Xhizuku** | **Shevery** | **ShizukuPlus** | **Stellar** |
+| --- | :------------: | :--------------------: | :------------: | :--------: | :--------: | :------------: | :--------: |
+| **Base Functionality** | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| **Wireless ADB / TCP Mode** | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| **Root Support** | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| **Dhizuku Support** | ✅ | ❌ | ❌ | ❌ | ✅ | ✅ | ❌ |
+| **Autostart** | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| **Module System** | ✅ | ❌ | ❌ | ✅ | ✅ | ❌ | ❌ |
+| **Labs Advanced Tools (40 Tools)** | ✅ | ❌ | Partial | Partial | Partial | ❌ | Partial |
+| **App Debloater (UAD)** | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
+| **App Freezer** | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
+| **Firewall (Zero-VPN)** | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
+| **Quick Settings Tiles Suite (18 tiles)** | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
+| **ShizuWall Native Firewall** | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
+| **Tracker & Telemetry Scanner** | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
+| **Caffeinate Screen Stay-Awake** | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
+| **Private DNS Auto-Revert & Cycles** | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
+| **Root & Privilege Check** | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
+| **WallYou Dynamic Wallpapers** | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
+| **Universal Picture-in-Picture** | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
+| **Display Tweaker** | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
+| **Call Recording** | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
+| **Theme Patcher** | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
+| **Built-in Terminal** | ✅ | ❌ | ✅ | ❌ | ✅ | ❌ | ✅ |
+| **AI Integration** | ✅ | ❌ | ❌ | ❌ | ✅ | ❌ | ❌ |
+| **Material 3 Expressive** | ✅ | ❌ | Material 3 | Material 3 | Material 3 | ❌ | ❌ |
+| **TV/Wear OS Support** | ✅ | Partial | Partial | Partial | ❌ | ❌ | ❌ |
+| **Onboarding Flow** | ✅ | ❌ | ❌ | ✅ | ❌ | ❌ | ❌ |
+| **Stealth Features** | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
+| **Wireless ADB Auto-PIN** | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
+| **License** | GPL-3.0 | Apache-2.0 | Apache-2.0 | Apache-2.0 | Apache-2.0 | Apache-2.0 | MPL-2.0 |
+
+*Comparison is based on publicly available features at the time of writing. Features may change over time.*
+
+---
+
+## 📱 System Requirements
+
+| Component | Requirement |
+| --- | --- |
+| **Android Version** | Android 5.0 (Lollipop) API 21 or higher |
+| **Architecture** | arm64-v8a, armeabi-v7a, x86, x86_64 |
+| **Shizuku** | Shizuku service must be running (via Wireless Debugging, ADB over USB, or Root) |
+| **Permissions** | Shizuku permission grant required for most features |
+| **Storage** | ~50-80 MB for installation (varies by features) |
+| **Optional** | Accessibility service for Wireless ADB Auto-PIN feature |
+
+---
+
+## 📥 Installation
+
+### From GitHub Releases (Recommended)
+
+1. Go to the [Releases page](https://github.com/krishna3163/OmniShizuku/releases)
+2. Download the latest `manager-debug.apk` or `manager-release.apk`
+3. Install the APK on your Android device
+4. Follow the setup process
+
+### Via ADB
 
 ```bash
-# 1. Clone the repository with submodules
-git clone --recurse-submodules https://github.com/krishna3163/OmniShizuku.git
+adb install -r OmniShizuku.apk
+```
+
+### Important Notes
+
+- If you have the original Shizuku installed, you can usually install OmniShizuku alongside it, or replace it. Check compatibility for your use case.
+- Some features require specific Android versions or device capabilities.
+- For call recording features, additional permissions may be required depending on Android version.
+
+---
+
+## 🚀 Getting Started
+
+1. **Install OmniShizuku** - Download and install the APK
+2. **Setup Shizuku** - Start Shizuku service via Wireless Debugging (Android 11+) or ADB/Root
+3. **Grant Permission** - Open OmniShizuku and grant Shizuku permission when prompted
+4. **Explore** - Navigate through Home, Apps, Modules, Labs, and Settings tabs
+5. **Customize** - Head to Essentials Hub or Labs to enable features you need
+6. **Stay Safe** - Read feature descriptions before applying system-level changes
+
+**For Wireless Debugging (Android 11+):**
+- Go to `Settings > Developer Options > Wireless debugging` and pair with OmniShizuku or Shizuku
+
+**For ADB (via PC):**
+```bash
+adb shell sh /storage/emulated/0/Android/data/moe.shizuku.privileged.api/start.sh
+```
+*(Or use the appropriate start command for your setup)*
+
+---
+
+## 🔨 Building from Source
+
+### Prerequisites
+
+- [Android Studio](https://developer.android.com/studio) (latest stable) or [Android SDK](https://developer.android.com/studio#command-tools)
+- [JDK 17](https://adoptium.net/) or higher
+- [Git](https://git-scm.com/)
+- Gradle (wrapper included)
+
+### Clone and Build
+
+```bash
+# Clone the repository
+git clone https://github.com/krishna3163/OmniShizuku.git
 cd OmniShizuku
 
-# 2. Build Debug Variant
+# Build debug APK
 ./gradlew :manager:assembleDebug
 
-# 3. Build Release Variant
+# Build release APK (requires signing configuration)
 ./gradlew :manager:assembleRelease
+
+# Install to connected device
+./gradlew :manager:installDebug
 ```
-*Generated APKs will be in `manager/build/outputs/apk/{debug,release}/`.*
+
+The debug APK will be located at: `manager/build/outputs/apk/debug/manager-debug.apk`
+
+### Build Requirements
+
+- `compileSdk`: 36
+- `minSdk`: 21
+- `targetSdk`: 36
+- Kotlin with Jetpack Compose
+- R8/ProGuard for release builds
 
 ---
 
-## 🙏 Special Thanks & Upstream Hall of Fame
+## 🔐 Architecture & Security
 
-OmniShizuku is built on the shoulders of giants. We express our utmost respect and heartfelt gratitude to:
+### Security Measures
 
-* **[RikkaApps/Shizuku](https://github.com/RikkaApps/Shizuku)** — The original, revolutionary privileged binder architecture created by Rikka.
-* **[HmnDev-Tech/shevery](https://github.com/HmnDev-Tech/shevery)** — Upstream features, expanded UI, and multi-module foundation.
-* **[iamr0s/Dhizuku](https://github.com/iamr0s/Dhizuku)** & **[rosan/Dhizuku](https://github.com/rosan/Dhizuku)** — Device Owner management concepts and bridging protocols.
-* **[timschneeb/ShizuStore](https://github.com/timschneeb/ShizuStore)** — App Store catalog repository synchronization patterns.
-* **[wxxsfxyzm/InstallerX-Revived](https://github.com/wxxsfxyzm/InstallerX-Revived)** — Split-APK installation techniques and staging flows.
-* **[zacharee/InstallWithOptions](https://github.com/zacharee/InstallWithOptions)** — Granular package installation options and bypass flags.
-* **[d4rken/porter](https://github.com/d4rken/porter)** — Clean Android IPC helper primitives and binder wrappers.
-* **[topjohnwu/libsu](https://github.com/topjohnwu/libsu)** — Root shell service management and robust binder transaction wrappers.
-* **[kerneldroid](https://github.com/kerneldroid)** — Compose UI components, catalog modules, and Android 17 / API 37 compatibility work.
-* **[DP-Hridayan/aShellYou](https://github.com/DP-Hridayan/aShellYou)** — ADB command terminal UI and computing tools.
-* **[protonpony/Shizuku-Keeper](https://github.com/protonpony/Shizuku-Keeper)** — Wireless Debugging daemon boot autostart architecture.
-* **[Landon Moran](https://github.com/LandonMoran)** — Contributions to Dhizuku bridging, TCP networking fixes, and service stability.
+- **Defensive Programming** - Null-safe binder access, try-catch blocks around critical operations, and graceful fallbacks
+- **Permission Scoping** - Minimal permission usage with runtime permission requests where necessary
+- **Secure IPC** - AIDL interfaces for inter-process communication with proper service binding
+- **No Telemetry** - No analytics, tracking, or data collection
+- **Open Source** - Fully transparent, auditable codebase
+- **Reversible Changes** - Most modifications can be undone through the app
+- **Validation** - Module validation, package verification, and safe installation practices
+- **OEM Compatibility** - Special handling for Realme, OPPO, Xiaomi, OnePlus and other OEMs with aggressive battery optimization
+
+### Architecture Highlights
+
+- **MVVM Pattern** - Clean separation of concerns with ViewModels and UI state
+- **Jetpack Compose** - Modern declarative UI framework
+- **Kotlin Coroutines** - Asynchronous operations with proper lifecycle handling
+- **Room/Preferences** - Local data persistence
+- **Hilt/Dagger** - Dependency injection (where applicable)
+- **Modular Design** - Feature modules for better organization and maintainability
 
 ---
 
-## 📜 100% Free & Open Source
+## 🔑 Permissions Explained
 
-OmniShizuku is free software licensed under the **[Apache License 2.0](LICENSE)**.
+| Permission | Purpose | Required For |
+| --- | --- | --- |
+| `QUERY_ALL_PACKAGES` | List and manage installed apps | App Ops, Debloater, Freezer, Modules |
+| `READ_EXTERNAL_STORAGE` / `MANAGE_EXTERNAL_STORAGE` | File access | File Explorer, APK installation |
+| `POST_NOTIFICATIONS` | Show notifications | Services, Caffeinate, Recording |
+| `FOREGROUND_SERVICE` | Run background services | Call recording, ShizuWall, Caffeinate |
+| `READ_PHONE_STATE`, `RECORD_AUDIO` | Call detection and recording | Call Recorder |
+| `BIND_ACCESSIBILITY_SERVICE` | Auto-fill Wireless ADB PIN | Wireless ADB Auto-PIN (opt-in) |
+| `PACKAGE_USAGE_STATS` | Usage data access | Some optimization features |
+| `REQUEST_INSTALL_PACKAGES` | Install APKs | Package Installer Pro |
+| `SYSTEM_ALERT_WINDOW` | Overlay display | Universal PiP, Screen Overlays |
 
-> [!CAUTION]
-> **Free App Notice:** OmniShizuku is and always will be **100% free and open-source**. Never pay any third-party website, seller, or file host to download this app.
+*Most permissions are only requested when needed for specific features.*
+
+---
+
+## 🤝 Contributing
+
+Contributions are welcome! Whether it's bug reports, feature requests, documentation improvements, or code contributions.
+
+### How to Contribute
+
+1. **Fork** the repository
+2. **Create** a feature branch (`git checkout -b feature/AmazingFeature`)
+3. **Commit** your changes (`git commit -m 'Add some AmazingFeature'`)
+4. **Push** to the branch (`git push origin feature/AmazingFeature`)
+5. **Open** a Pull Request
+
+### Guidelines
+
+- Follow existing code style and conventions
+- Write clear commit messages
+- Test your changes thoroughly
+- Update documentation if needed
+- For major features, open an issue first to discuss
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for contribution rules, [MCP Agent Fixer Guide](docs/mcp-agent-fixer.md) for automated AI issue/build-fix workflows via `.mcp.json`, and [Labs Guide](docs/labs-guide.md) for adding new Labs services.
+
+---
+
+## 🙏 Credits & Acknowledgments
+
+### Core Projects
+
+- **[RikkaApps/Shizuku](https://github.com/RikkaApps/Shizuku)** - The original project that made all of this possible. Huge thanks to Rikka and all contributors.
+- **[Dhizuku](https://github.com/iamr0s/Dhizuku)** - For Dhizuku API integration support.
+
+### Communities & Inspirations
+
+- **[Universal Android Debloater (UAD)](https://github.com/0x192/universal-android-debloater)** - Safety rankings and debloating methodology
+- **[LSPosed](https://github.com/LSPosed/LSPosed)** - Inspiration for module system concepts
+- **[Magisk](https://github.com/topjohnwu/Magisk)** - Module system architecture inspiration
+- **[KernelSU](https://github.com/tiann/KernelSU)** - Modern root solution inspiration
+
+### Module Developers & Integrations
+
+- **[legendsayantan/ShizuTools](https://github.com/legendsayantan/ShizuTools)** - MixedAudio, SoundMaster, LookBack, ThemePatcher, UniversalPiP, and IntentShell components (GPL-3.0)
+- **[you-apps/WallYou](https://github.com/you-apps/WallYou)** - `wallpaper-apis` module and wallpaper integration (GPL-3.0)
+- **[unvoiddd/Dolphy-App](https://github.com/unvoiddd/Dolphy-App)** - Dolphy module integration (GPL-3.0)
+- **[sameerasw/essentials](https://github.com/sameerasw/essentials)** - Device utilities, watermark engine, and Caffeinate components (MIT)
+- **[RBN-Apps/Quick-Tile-Settings](https://github.com/RBN-Apps/Quick-Tile-Settings)** - Companion app integration
+- **[AhmetCanArslan/ShizuWall](https://github.com/AhmetCanArslan/ShizuWall)** - Companion app integration
+- **[Shevery Modules Community](https://github.com/topics/shevery-modules)** - Community module ecosystem
+
+### Special Thanks
+
+A heartfelt thank you to:
+
+- **The Shizuku Community** - For continuous support, feedback, and testing
+- **All Contributors** - Everyone who has reported bugs, suggested features, submitted PRs, or helped improve OmniShizuku
+- **Translators** - For making OmniShizuku accessible in multiple languages
+- **Beta Testers** - For helping catch bugs and ensuring stability
+- **OEM Community** - For sharing device-specific workarounds and fixes
+
+### Why Choose OmniShizuku?
+
+OmniShizuku stands apart by combining the power of Shizuku with a comprehensive suite of practical tools in one beautifully designed app. Instead of juggling multiple apps for debloating, tweaking, optimizing, and managing your device, OmniShizuku brings everything together with a cohesive experience. Whether you're a casual user looking to disable bloatware or a power user seeking deep system customization, OmniShizuku provides the tools you need with safety, reversibility, and ease of use at its core.
+
+---
+
+## 📄 License
+
+This project is licensed under the **GNU General Public License v3.0 (GPL-3.0)**. See the [LICENSE](LICENSE) file for the full license text and [NOTICE](NOTICE) for third-party copyright and license attributions.
+
+```
+Copyright (C) 2024-2026 krishna3163 and contributors
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU General Public License as published by
+the Free Software Foundation, either version 3 of the License, or
+(at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+GNU General Public License for more details.
+
+You should have received a copy of the GNU General Public License
+along with this program.  If not, see <https://www.gnu.org/licenses/>.
+```
+
+---
+
+## 💬 Support
+
+- **GitHub Issues**: [Report bugs or request features](https://github.com/krishna3163/OmniShizuku/issues)
+- **GitHub Discussions**: [Ask questions and share ideas](https://github.com/krishna3163/OmniShizuku/discussions)
+- **Documentation**: Check the README in your preferred language
+- **Source Code**: [github.com/krishna3163/OmniShizuku](https://github.com/krishna3163/OmniShizuku)
+
+---
 
 <div align="center">
-  <sub>Crafted with passion by <b>Krishna</b> & the Open-Source Android Community.</sub>
+
+**Made with ❤️ by [krishna3163](https://github.com/krishna3163) and the amazing OmniShizuku community**
+
+*If you find OmniShizuku useful, please consider giving it a ⭐ on GitHub!*
+
 </div>
+
+---
+
+## 📺 Video Tutorial
+
+New to OmniShizuku? Watch this tutorial to learn how to use the app and explore its features.
+
+<p align="center">
+  <a href="https://www.youtube.com/watch?v=952NPUiB8SI">
+    <img src="https://img.youtube.com/vi/952NPUiB8SI/maxresdefault.jpg" alt="OmniShizuku Video Tutorial" width="700">
+  </a>
+</p>
+
+<p align="center">
+  🎬 <a href="https://www.youtube.com/watch?v=952NPUiB8SI"><strong>Watch Tutorial on YouTube</strong></a>
+</p>
+
+Special thanks to **Tech Karan** for creating and sharing this helpful tutorial with the OmniShizuku community. ❤️

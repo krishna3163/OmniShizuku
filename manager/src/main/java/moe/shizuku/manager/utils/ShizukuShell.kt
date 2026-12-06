@@ -2,8 +2,16 @@ package moe.shizuku.manager.utils
 
 import android.util.Log
 import rikka.shizuku.Shizuku
+import java.util.concurrent.ExecutionException
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.TimeoutException
 
 private const val TAG = "ShizukuShell"
+private const val SHELL_COMMAND_TIMEOUT_SECONDS = 15L
+private val shellOutputExecutor = Executors.newCachedThreadPool { task ->
+    Thread(task, "ShizukuShellOutput").apply { isDaemon = true }
+}
 
 /**
  * Runs [cmd] as shell through Shizuku and returns its output, or null when it couldn't
@@ -14,14 +22,39 @@ private const val TAG = "ShizukuShell"
  */
 fun runShellCommand(cmd: String): String? {
     val process = newShellProcess(cmd) ?: return null
+    val output = shellOutputExecutor.submit<String> {
+        val out = process.inputStream.bufferedReader().use { it.readText() }
+        val err = process.errorStream.bufferedReader().use { it.readText() }
+        if (out.isNotEmpty()) out else err
+    }
 
     return try {
-        process.inputStream.bufferedReader().use { it.readText() }.trim().ifEmpty { null }
-    } catch (e: Throwable) {
+        val res = output.get(SHELL_COMMAND_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+        val exitCode = try {
+            process.waitFor(2, TimeUnit.SECONDS)
+            process.exitValue()
+        } catch (_: Exception) { 0 }
+        
+        // If execution succeeded (exit 0) and produced empty output (typical for settings put), return empty string instead of null
+        if (exitCode == 0 && res.trim().isEmpty()) {
+            ""
+        } else {
+            res.trim().ifEmpty { if (exitCode == 0) "" else null }
+        }
+    } catch (e: TimeoutException) {
+        Log.w(TAG, "Timed out waiting for shell command: $cmd")
+        null
+    } catch (e: ExecutionException) {
+        Log.w(TAG, "Shell command via Shizuku failed: $cmd", e.cause ?: e)
+        null
+    } catch (e: InterruptedException) {
+        Thread.currentThread().interrupt()
         Log.w(TAG, "Shell command via Shizuku failed: $cmd", e)
         null
     } finally {
-        runCatching { process.destroy() }
+        output.cancel(true)
+        process.destroy()
+        process.destroyForcibly()
     }
 }
 

@@ -138,12 +138,12 @@
     <string name="app_management_deselect_all"><![CDATA[Batalkan pemilihan semua]]></string>
     <string name="app_management_loading"><![CDATA[Sedang memuat aplikasi…]]></string>
     <string name="settings_start_on_boot_adb"><![CDATA[Mulai saat boot melalui debugging nirkabel]]></string>
-    <string name="settings_start_on_boot_adb_summary"><![CDATA[Saat booting, aktifkan fitur Debugging Nirkabel sebentar dan jalankan Shevery melalui ADB (port TCP 5555). Tidak perlu akses root; Wi-Fi hanya diperlukan sebentar saja.]]></string>
-    <string name="settings_start_on_boot_adb_summary_no_tcp"><![CDATA[Saat booting, aktifkan fitur Debugging Nirkabel sebentar dan jalankan Shevery melalui ADB. Tidak perlu akses root; Wi-Fi hanya diperlukan sebentar saja.]]></string>
+    <string name="settings_start_on_boot_adb_summary"><![CDATA[Saat booting, aktifkan fitur Debugging Nirkabel sebentar dan jalankan OmniShizuku melalui ADB (port TCP 5555). Tidak perlu akses root; Wi-Fi hanya diperlukan sebentar saja.]]></string>
+    <string name="settings_start_on_boot_adb_summary_no_tcp"><![CDATA[Saat booting, aktifkan fitur Debugging Nirkabel sebentar dan jalankan OmniShizuku melalui ADB. Tidak perlu akses root; Wi-Fi hanya diperlukan sebentar saja.]]></string>
     <string name="settings_start_on_boot_adb_granted"><![CDATA[Izin WRITE_SECURE_SETTINGS telah diberikan.]]></string>
     <string name="settings_start_on_boot_adb_warning_no_tcp"><![CDATA[Pengikatan TCP (port 5555) dinonaktifkan: debugging nirkabel akan tetap diaktifkan.]]></string>
     <string name="settings_start_on_boot_adb_missing_permission_title"><![CDATA[Izin tidak ditemukan]]></string>
-    <string name="settings_start_on_boot_adb_not_running"><![CDATA[Shevery tidak berjalan. Jalankan layanan tersebut terlebih dahulu, lalu kembali ke sini dan aktifkan pengaturan ini.]]></string>
+    <string name="settings_start_on_boot_adb_not_running"><![CDATA[OmniShizuku tidak berjalan. Jalankan layanan tersebut terlebih dahulu, lalu kembali ke sini dan aktifkan pengaturan ini.]]></string>
     <string name="settings_start_on_boot_adb_grant_failed"><![CDATA[Pemberian izin otomatis gagal. Jalankan perintah ini dari komputer untuk memberikan izin secara manual:]]></string>
     <string name="settings_start_on_boot_adb_missing_permission_copy"><![CDATA[Perintah salin]]></string>
     <string name="settings_start_on_boot_adb_missing_permission_instruction"><![CDATA[Cara penggunaan:
@@ -151,7 +151,7 @@
 2. Di terminal, jalankan perintah dari kolom di atas.]]></string>
     <string name="modules_title"><![CDATA[Modul ADB]]></string>
     <string name="modules_settings_title"><![CDATA[Modul]]></string>
-    <string name="modules_settings_summary"><![CDATA[Instal modul ZIP dan jalankan tindakan-tindakan tersebut melalui server ADB/root Shevery yang aktif]]></string>
+    <string name="modules_settings_summary"><![CDATA[Instal modul ZIP dan jalankan tindakan-tindakan tersebut melalui server ADB/root OmniShizuku yang aktif]]></string>
     <string name="modules_header_summary"><![CDATA[%1$d terpasang, %2$d diaktifkan]]></string>
     <string name="modules_version_label"><![CDATA[Versi: %s]]></string>
     <string name="modules_author_label"><![CDATA[Penulis: %s]]></string>
@@ -169,7 +169,7 @@
     <string name="modules_permission_service"><![CDATA[Jalankan Layanan]]></string>
     <string name="modules_permission_service_summary"><![CDATA[Izinkan service.sh ketika tindakan latar belakang juga diaktifkan.]]></string>
     <string name="modules_permission_web_bridge"><![CDATA[Jembatan antarmuka pengguna web (WebUI)]]></string>
-    <string name="modules_permission_web_bridge_summary"><![CDATA[Tampilkan jendela Shevery hanya untuk WebUI lokal dan hanya saat koneksi internet WebView dimatikan.]]></string>
+    <string name="modules_permission_web_bridge_summary"><![CDATA[Tampilkan jendela OmniShizuku hanya untuk WebUI lokal dan hanya saat koneksi internet WebView dimatikan.]]></string>
     <string name="modules_permission_web_network"><![CDATA[Internet Tampilan Web]]></string>
     <string name="modules_permission_web_network_summary"><![CDATA[Izinkan navigasi/aset HTTPS. Pengaturan ini menonaktifkan paparan shell bridge untuk WebView tersebut.]]></string>
     <string name="modules_permission_web_download"><![CDATA[Unduhan UI Web()]]></string>
@@ -197,7 +197,7 @@
     <string name="modules_webui"><![CDATA[Modul WebUI]]></string>
     <string name="modules_delete"><![CDATA[Hapus]]></string>
     <string name="modules_delete_title"><![CDATA[Hapus modul?]]></string>
-    <string name="modules_delete_message"><![CDATA[%s akan dihapus dari penyimpanan modul Shevery.]]></string>
+    <string name="modules_delete_message"><![CDATA[%s akan dihapus dari penyimpanan modul OmniShizuku.]]></string>
     <string name="modules_action_result"><![CDATA[Tindakan selesai: keluar %d]]></string>
     <string name="modules_action_failed"><![CDATA[Tindakan gagal]]></string>
     <string name="modules_service_result"><![CDATA[Layanan selesai: keluar %d]]></string>
@@ -235,77 +235,77 @@
     <string name="modules_download_enqueued"><![CDATA[Pengunduhan telah dimulai di latar belakang]]></string>
     <string name="modules_search_placeholder"><![CDATA[Cari modul katalog…]]></string>
     <string name="about_source_code_button"><![CDATA[Kode sumber]]></string>
-    <string name="service_already_stopped"><![CDATA[Layanan Shevery sudah dihentikan.]]></string>
-    <string name="service_stop_success"><![CDATA[Layanan Shevery dihentikan.]]></string>
+    <string name="service_already_stopped"><![CDATA[Layanan OmniShizuku sudah dihentikan.]]></string>
+    <string name="service_stop_success"><![CDATA[Layanan OmniShizuku dihentikan.]]></string>
     <string name="service_stop_still_running"><![CDATA[layanan masih berjalan]]></string>
-    <string name="service_stop_failed"><![CDATA[Gagal menghentikan Shevery: %1$s]]></string>
-    <string name="permission_group_label"><![CDATA[Shevery]]></string>
+    <string name="service_stop_failed"><![CDATA[Gagal menghentikan OmniShizuku: %1$s]]></string>
+    <string name="permission_group_label" translatable="false">OmniShizuku</string>
     <string name="permission_group_description"><![CDATA[@string/permission_label]]></string>
     <string name="starting_root_shell"><![CDATA[Memulai shell root…]]></string>
     <string name="lab_features_title"><![CDATA[Fitur Laboratorium]]></string>
     <string name="lab_features_summary"><![CDATA[Fitur eksperimental]]></string>
-    <string name="shizuku_connectors_title"><![CDATA[Konektor Shevery]]></string>
-    <string name="shizuku_connectors_summary"><![CDATA[Izinkan plugin untuk mengaktifkan Shevery]]></string>
+    <string name="shizuku_connectors_title"><![CDATA[Konektor OmniShizuku]]></string>
+    <string name="shizuku_connectors_summary"><![CDATA[Izinkan plugin untuk mengaktifkan OmniShizuku]]></string>
     <string name="unsafe_warning_title"><![CDATA[Peringatan]]></string>
     <string name="unsafe_warning_message"><![CDATA[Mengaktifkan fitur ini TIDAK AMAN. Apakah Anda yakin?]]></string>
     <string name="dhizuku_mode_title"><![CDATA[Modus Dhizuku]]></string>
-    <string name="dhizuku_mode_summary"><![CDATA[Izinkan Shevery untuk beroperasi melalui ikatan dengan Dhizuku]]></string>
+    <string name="dhizuku_mode_summary"><![CDATA[Izinkan OmniShizuku untuk beroperasi melalui ikatan dengan Dhizuku]]></string>
     <string name="home_dhizuku_title"><![CDATA[Mulai (melalui Dhizuku)]]></string>
-    <string name="home_dhizuku_description"><![CDATA[Untuk perangkat yang dikelola oleh Dhizuku, Anda dapat menjalankan Shevery secara langsung menggunakan hak akses Pemilik Perangkat.]]></string>
+    <string name="home_dhizuku_description"><![CDATA[Untuk perangkat yang dikelola oleh Dhizuku, Anda dapat menjalankan OmniShizuku secara langsung menggunakan hak akses Pemilik Perangkat.]]></string>
     <string name="dhizuku_warning_title"><![CDATA[Peringatan: Mode Dhizuku]]></string>
-    <string name="dhizuku_warning_message"><![CDATA[Dhizuku dirancang untuk hak akses Pemilik Perangkat/admin. Beberapa perintah shell dan perintah khusus ADB mungkin tidak berfungsi dengan baik atau bahkan sama sekali tidak didukung saat menjalankan Shevery melalui Dhizuku. Apakah Anda yakin ingin melanjutkan?]]></string>
+    <string name="dhizuku_warning_message"><![CDATA[Dhizuku dirancang untuk hak akses Pemilik Perangkat/admin. Beberapa perintah shell dan perintah khusus ADB mungkin tidak berfungsi dengan baik atau bahkan sama sekali tidak didukung saat menjalankan OmniShizuku melalui Dhizuku. Apakah Anda yakin ingin melanjutkan?]]></string>
     <string name="settings_tcp_mode"><![CDATA[Mode TCP]]></string>
-    <string name="settings_tcp_mode_summary"><![CDATA[Jalankan ulang ADB pada port TCP 5555 agar Shevery dapat terhubung kembali tanpa harus bergantung pada port Wireless Debugging yang terus berubah.]]></string>
+    <string name="settings_tcp_mode_summary"><![CDATA[Jalankan ulang ADB pada port TCP 5555 agar OmniShizuku dapat terhubung kembali tanpa harus bergantung pada port Wireless Debugging yang terus berubah.]]></string>
     <string name="settings_restart_dialog_title"><![CDATA[Perlu dilakukan restart]]></string>
-    <string name="settings_restart_dialog_message"><![CDATA[Shevery perlu di-restart agar perubahan mode TCP ini berlaku.]]></string>
-    <string name="settings_restart_dialog_message_wifi_required"><![CDATA[Wi-Fi diperlukan saat restart pertama karena Shevery harus terhubung ke port Wireless Debugging yang sedang digunakan sebelum mengubah nomor port ADB menjadi 5555.]]></string>
+    <string name="settings_restart_dialog_message"><![CDATA[OmniShizuku perlu di-restart agar perubahan mode TCP ini berlaku.]]></string>
+    <string name="settings_restart_dialog_message_wifi_required"><![CDATA[Wi-Fi diperlukan saat restart pertama karena OmniShizuku harus terhubung ke port Wireless Debugging yang sedang digunakan sebelum mengubah nomor port ADB menjadi 5555.]]></string>
     <string name="settings_auto_disable_usb_debugging"><![CDATA[Menonaktifkan debugging USB secara otomatis]]></string>
-    <string name="settings_auto_disable_usb_debugging_summary"><![CDATA[Matikan debugging USB setelah reboot jika Shevery tidak dikonfigurasi untuk dijalankan saat boot]]></string>
+    <string name="settings_auto_disable_usb_debugging_summary"><![CDATA[Matikan debugging USB setelah reboot jika OmniShizuku tidak dikonfigurasi untuk dijalankan saat boot]]></string>
     <string name="settings_service_group"><![CDATA[Pemeliharaan Layanan]]></string>
     <string name="settings_application"><![CDATA[Aplikasi]]></string>
     <string name="settings_appearance"><![CDATA[Penampilan]]></string>
     <string name="lab_service_behavior_title"><![CDATA[Perilaku Layanan]]></string>
     <string name="lab_keep_alive_title"><![CDATA[Jaga Agar Layanan Tetap Berjalan]]></string>
-    <string name="lab_keep_alive_summary"><![CDATA[Periksa secara berkala apakah layanan Shevery sedang berjalan dan jalankan ulang jika diperlukan]]></string>
+    <string name="lab_keep_alive_summary"><![CDATA[Periksa secara berkala apakah layanan OmniShizuku sedang berjalan dan jalankan ulang jika diperlukan]]></string>
     <string name="lab_auto_restart_title"><![CDATA[Restart Otomatis Saat Terjadi Gangguan]]></string>
-    <string name="lab_auto_restart_summary"><![CDATA[Secara otomatis mencoba memulai ulang layanan Shevery jika layanan tersebut tiba-tiba berhenti berfungsi]]></string>
+    <string name="lab_auto_restart_summary"><![CDATA[Secara otomatis mencoba memulai ulang layanan OmniShizuku jika layanan tersebut tiba-tiba berhenti berfungsi]]></string>
     <string name="lab_notify_death_title"><![CDATA[Pemberitahuan tentang Penghentian Layanan]]></string>
-    <string name="lab_notify_death_summary"><![CDATA[Tampilkan pemberitahuan saat layanan Shevery berhenti secara tak terduga]]></string>
+    <string name="lab_notify_death_summary"><![CDATA[Tampilkan pemberitahuan saat layanan OmniShizuku berhenti secara tak terduga]]></string>
     <string name="lab_debugging_title"><![CDATA[Pencarian Kesalahan]]></string>
     <string name="lab_verbose_logging_title"><![CDATA[Pencatatan Log yang Terperinci]]></string>
     <string name="lab_verbose_logging_summary"><![CDATA[Tulis log debug yang terperinci ke Logcat. Nonaktifkan fitur ini saat digunakan dalam lingkungan produksi untuk menghemat daya baterai]]></string>
     <string name="notification_channel_watchdog"><![CDATA[Pengawas Layanan]]></string>
-    <string name="notification_watchdog_title"><![CDATA[Layanan Shevery Dihentikan]]></string>
-    <string name="notification_watchdog_text"><![CDATA[Layanan Shevery telah berhenti secara tiba-tiba.]]></string>
-    <string name="watchdog_service_title"><![CDATA[Shevery Watchdog sedang aktif]]></string>
-    <string name="watchdog_service_text"><![CDATA[Pemantauan layanan Shevery untuk pemulihan keep-alive]]></string>
+    <string name="notification_watchdog_title"><![CDATA[Layanan OmniShizuku Dihentikan]]></string>
+    <string name="notification_watchdog_text"><![CDATA[Layanan OmniShizuku telah berhenti secara tiba-tiba.]]></string>
+    <string name="watchdog_service_title"><![CDATA[OmniShizuku Watchdog sedang aktif]]></string>
+    <string name="watchdog_service_text"><![CDATA[Pemantauan layanan OmniShizuku untuk pemulihan keep-alive]]></string>
     <string name="watchdog_action_turn_off"><![CDATA[Mematikan]]></string>
     <string name="watchdog_action_channel_settings"><![CDATA[Matikan Peringatan]]></string>
-    <string name="notification_control_channel_name"><![CDATA[Kontrol Shevery]]></string>
-    <string name="notification_startup_channel_name"><![CDATA[Startup Shevery]]></string>
-    <string name="notification_startup_title"><![CDATA[Memulai Shevery]]></string>
+    <string name="notification_control_channel_name"><![CDATA[Kontrol OmniShizuku]]></string>
+    <string name="notification_startup_channel_name"><![CDATA[Startup OmniShizuku]]></string>
+    <string name="notification_startup_title"><![CDATA[Memulai OmniShizuku]]></string>
     <string name="notification_startup_enabling_wifi"><![CDATA[Mengaktifkan debugging Wi-Fi…]]></string>
     <string name="notification_startup_connecting"><![CDATA[Sedang terhubung ke ADB…]]></string>
-    <string name="notification_startup_started"><![CDATA[Shevery mulai.]]></string>
-    <string name="notification_startup_failed"><![CDATA[Gagal menjalankan Shevery.]]></string>
+    <string name="notification_startup_started"><![CDATA[OmniShizuku mulai.]]></string>
+    <string name="notification_startup_failed"><![CDATA[Gagal menjalankan OmniShizuku.]]></string>
     <string name="notification_startup_no_port"><![CDATA[Port debugging nirkabel tidak ditemukan dalam waktu 15 detik.]]></string>
-    <string name="notification_startup_no_permission"><![CDATA[Tidak dapat dijalankan saat boot: izin yang diperlukan belum diberikan. Buka Shevery dan berikan izin tersebut terlebih dahulu.]]></string>
+    <string name="notification_startup_no_permission"><![CDATA[Tidak dapat dijalankan saat boot: izin yang diperlukan belum diberikan. Buka OmniShizuku dan berikan izin tersebut terlebih dahulu.]]></string>
     <string name="notification_startup_waiting_unlock"><![CDATA[Menunggu proses pembukaan kunci perangkat dimulai…]]></string>
     <string name="notification_startup_cancel"><![CDATA[Batalkan]]></string>
     <string name="notification_startup_attempt_now"><![CDATA[Coba sekarang]]></string>
-    <string name="wadb_notification_title"><![CDATA[Memulai Shevery…]]></string>
+    <string name="wadb_notification_title"><![CDATA[Memulai OmniShizuku…]]></string>
     <string name="wadb_notification_wifi_required"><![CDATA[Menunggu koneksi Wi-Fi sebelum melanjutkan]]></string>
     <string name="wadb_notification_retry"><![CDATA[Menunggu untuk mencoba lagi]]></string>
     <string name="wadb_error_title"><![CDATA[Terjadi kesalahan saat memulai saat booting]]></string>
-    <string name="wadb_error_notify_dev"><![CDATA[Ketuk untuk memulai ulang Shevery.]]></string>
+    <string name="wadb_error_notify_dev"><![CDATA[Ketuk untuk memulai ulang OmniShizuku.]]></string>
     <string name="wadb_permission_error_notification_title"><![CDATA[Kesalahan Izin]]></string>
-    <string name="wadb_permission_error_notification_content"><![CDATA[Shevery tidak dapat dijalankan saat boot. Buka Shevery untuk memeriksa masalahnya.]]></string>
+    <string name="wadb_permission_error_notification_content"><![CDATA[OmniShizuku tidak dapat dijalankan saat boot. Buka OmniShizuku untuk memeriksa masalahnya.]]></string>
     <string name="wadb_notification_channel"><![CDATA[Layanan auto-start ADB]]></string>
     <string name="wadb_notification_attempt_now"><![CDATA[Coba sekarang]]></string>
-    <string name="notification_control_title_running"><![CDATA[Shevery sedang berlari]]></string>
-    <string name="notification_control_title_stopped"><![CDATA[Shevery dihentikan]]></string>
-    <string name="notification_control_text_running"><![CDATA[Ketuk untuk membuka Shevery, atau perbesar pemberitahuan ini untuk menghentikannya.]]></string>
-    <string name="notification_control_text_stopped"><![CDATA[Ketuk untuk membuka Shevery, atau perbesar notifikasi ini untuk menjalankannya.]]></string>
+    <string name="notification_control_title_running"><![CDATA[OmniShizuku sedang berlari]]></string>
+    <string name="notification_control_title_stopped"><![CDATA[OmniShizuku dihentikan]]></string>
+    <string name="notification_control_text_running"><![CDATA[Ketuk untuk membuka OmniShizuku, atau perbesar pemberitahuan ini untuk menghentikannya.]]></string>
+    <string name="notification_control_text_stopped"><![CDATA[Ketuk untuk membuka OmniShizuku, atau perbesar notifikasi ini untuk menjalankannya.]]></string>
     <string name="notification_control_action_start"><![CDATA[Mulai]]></string>
     <string name="notification_control_action_stop"><![CDATA[Berhenti]]></string>
     <string name="settings_update_group_title"><![CDATA[Pembaruan]]></string>
@@ -333,11 +333,11 @@
     <string name="update_settings_github_pat_clear"><![CDATA[Jelas]]></string>
     <string name="update_settings_github_pat_delete"><![CDATA[Hapus token]]></string>
     <string name="update_settings_github_pat_delete_summary"><![CDATA[Hapus token GitHub yang tersimpan]]></string>
-    <string name="shevery_update_check_title"><![CDATA[Periksa pembaruan Shevery]]></string>
-    <string name="shevery_update_check_summary"><![CDATA[Periksa apakah ada versi terbaru dari Shevery Manager]]></string>
-    <string name="shevery_update_checking"><![CDATA[Memeriksa pembaruan Shevery…]]></string>
-    <string name="shevery_update_up_to_date"><![CDATA[Shevery sudah diperbarui (%s)]]></string>
-    <string name="shevery_update_available_title"><![CDATA[Pembaruan terbaru Shevery sudah tersedia!]]></string>
+    <string name="shevery_update_check_title"><![CDATA[Periksa pembaruan OmniShizuku]]></string>
+    <string name="shevery_update_check_summary"><![CDATA[Periksa apakah ada versi terbaru dari OmniShizuku Manager]]></string>
+    <string name="shevery_update_checking"><![CDATA[Memeriksa pembaruan OmniShizuku…]]></string>
+    <string name="shevery_update_up_to_date"><![CDATA[OmniShizuku sudah diperbarui (%s)]]></string>
+    <string name="shevery_update_available_title"><![CDATA[Pembaruan terbaru OmniShizuku sudah tersedia!]]></string>
     <string name="shevery_update_available_msg"><![CDATA[Versi %1$s sudah tersedia (saat ini: %2$s)]]></string>
     <string name="shevery_update_download_apk"><![CDATA[Unduh APK]]></string>
     <string name="shevery_update_view_release"><![CDATA[Lihat di GitHub]]></string>
@@ -345,7 +345,7 @@
     <string name="shevery_update_channel_summary"><![CDATA[Pilih saluran rilis pembaruan]]></string>
     <string name="app_update_channel_stable"><![CDATA[Stabil]]></string>
     <string name="app_update_channel_beta"><![CDATA[Pra-rilis &amp; Beta]]></string>
-    <string name="shevery_update_group_title"><![CDATA[Pembaruan Aplikasi Shevery]]></string>
+    <string name="shevery_update_group_title"><![CDATA[Pembaruan Aplikasi OmniShizuku]]></string>
     <string name="shevery_update_modules_group_title"><![CDATA[Pembaruan Modul &amp; Katalog]]></string>
     <string name="shevery_update_check_failed"><![CDATA[Pemeriksaan pembaruan gagal: %s]]></string>
     <string name="modules_catalog"><![CDATA[Katalog]]></string>
@@ -392,7 +392,7 @@
     <string name="comput_recommand_title"><![CDATA[ReCommand untuk Komput]]></string>
     <string name="comput_recommand_summary"><![CDATA[Tampilkan kotak dialog konfirmasi sebelum menjalankan perintah di konsol Comput]]></string>
     <string name="comput_recommand_confirmation"><![CDATA[Apakah Anda yakin ingin menjalankan perintah ADB ini di Comput?]]></string>
-    <string name="comput_ai_api_key_empty"><![CDATA[Kunci API Google AI Studio kosong! Silakan konfigurasikan di Pengaturan Shevery (Pengaturan Konsol Komput).]]></string>
+    <string name="comput_ai_api_key_empty"><![CDATA[Kunci API Google AI Studio kosong! Silakan konfigurasikan di Pengaturan OmniShizuku (Pengaturan Konsol Komput).]]></string>
     <string name="comput_ai_api_key_title"><![CDATA[Kunci API Google AI Studio]]></string>
     <string name="comput_ai_api_key_not_configured"><![CDATA[Belum dikonfigurasi (Gemini AI tidak akan berfungsi)]]></string>
     <string name="comput_gemini_model_title"><![CDATA[Model AI Gemini]]></string>
@@ -425,9 +425,9 @@ Sedang dijalankan...]]></string>
     <string name="comput_exit_code"><![CDATA[[E] Perintah telah berakhir dengan kode %1$d.]]></string>
     <string name="comput_running_macro"><![CDATA[Menjalankan makro: %1$s]]></string>
     <string name="comput_executing_cmd"><![CDATA[> Menjalankan perintah: %1$s]]></string>
-    <string name="comput_error_not_running"><![CDATA[Kesalahan: Layanan Shevery dengan hak akses khusus tidak sedang berjalan. Silakan jalankan layanan tersebut terlebih dahulu.]]></string>
-    <string name="comput_error_no_binder"><![CDATA[Kesalahan: Tidak dapat mengambil binder Shevery.]]></string>
-    <string name="comput_console_initialized"><![CDATA[Konsol telah diinisialisasi. Layanan Shevery dengan hak istimewa telah terhubung.
+    <string name="comput_error_not_running"><![CDATA[Kesalahan: Layanan OmniShizuku dengan hak akses khusus tidak sedang berjalan. Silakan jalankan layanan tersebut terlebih dahulu.]]></string>
+    <string name="comput_error_no_binder"><![CDATA[Kesalahan: Tidak dapat mengambil binder OmniShizuku.]]></string>
+    <string name="comput_console_initialized"><![CDATA[Konsol telah diinisialisasi. Layanan OmniShizuku dengan hak istimewa telah terhubung.
 Siap menerima perintah.]]></string>
     <string name="comput_ai_explanation"><![CDATA[Penjelasan AI]]></string>
     <string name="comput_commandium"><![CDATA[Komando]]></string>
@@ -441,7 +441,7 @@ Siap menerima perintah.]]></string>
     <string name="comput_use_command"><![CDATA[Gunakan perintah]]></string>
     <string name="comput_copied_to_clipboard"><![CDATA[Telah disalin ke papan klip]]></string>
     <string name="comput_copy_command"><![CDATA[Perintah Salin]]></string>
-    <string name="comput_hero_title"><![CDATA[Meja Konsol Shevery]]></string>
+    <string name="comput_hero_title"><![CDATA[Meja Konsol OmniShizuku]]></string>
     <string name="comput_hero_subtitle"><![CDATA[Terminal shell yang tangguh di perangkat Anda, didukung oleh Shizuku.]]></string>
     <string name="comput_status_ready"><![CDATA[Siap]]></string>
     <string name="comput_status_running"><![CDATA[Berlari]]></string>
@@ -499,13 +499,13 @@ Siap menerima perintah.]]></string>
     <string name="diagnostics_limited"><![CDATA[terbatas]]></string>
     <string name="diagnostics_unknown"><![CDATA[tidak diketahui]]></string>
     <string name="error_protect_title"><![CDATA[Perlindungan Kesalahan]]></string>
-    <string name="error_protect_summary"><![CDATA[Memantau kondisi layanan secara reaktif. Otomatis memulai ulang Shevery jika terdeteksi masalah atau crash.]]></string>
+    <string name="error_protect_summary"><![CDATA[Memantau kondisi layanan secara reaktif. Otomatis memulai ulang OmniShizuku jika terdeteksi masalah atau crash.]]></string>
     <string name="settings_tcp_5555_title"><![CDATA[Pengikatan TCP 5555]]></string>
     <string name="settings_tcp_5555_summary"><![CDATA[Hubungkan server ADB lokal ke port 5555 agar tetap berfungsi tanpa perlu memperbarui port Debugging Nirkabel.]]></string>
     <string name="settings_tcp_5555_button"><![CDATA[Hubungkan ke 5555]]></string>
     <string name="settings_tcp_5555_bind_success"><![CDATA[ADB telah berhasil dihubungkan ke port TCP 5555]]></string>
     <string name="settings_tcp_5555_bind_failed"><![CDATA[Gagal menghubungkan ADB ke port 5555: %1$s]]></string>
-    <string name="settings_tcp_5555_bind_failed_generic"><![CDATA[Diperlukan Root, Dhizuku, atau Shevery yang aktif.]]></string>
+    <string name="settings_tcp_5555_bind_failed_generic"><![CDATA[Diperlukan Root, Dhizuku, atau OmniShizuku yang aktif.]]></string>
     <string name="accessibility_manager_title"><![CDATA[Manajer Aksesibilitas]]></string>
     <string name="accessibility_manager_lab_group"><![CDATA[Aksesibilitas]]></string>
     <string name="accessibility_manager_lab_title"><![CDATA[Manajer Aksesibilitas]]></string>
@@ -515,25 +515,25 @@ Siap menerima perintah.]]></string>
     <string name="accessibility_manager_keep_alive_summary"><![CDATA[Aktifkan kembali layanan aksesibilitas yang disematkan ketika sistem atau pengguna menonaktifkannya]]></string>
     <string name="accessibility_manager_auto_boot_title"><![CDATA[Jalankan saat sistem dinyalakan]]></string>
     <string name="accessibility_manager_auto_boot_summary"><![CDATA[Menjalankan daemon keep-alive secara otomatis setelah perangkat di-reboot]]></string>
-    <string name="accessibility_manager_shizuku_required"><![CDATA[Shevery tidak sedang berjalan. Jalankan aplikasi ini untuk mengaktifkan atau menonaktifkan layanan aksesibilitas.]]></string>
+    <string name="accessibility_manager_shizuku_required"><![CDATA[OmniShizuku tidak sedang berjalan. Jalankan aplikasi ini untuk mengaktifkan atau menonaktifkan layanan aksesibilitas.]]></string>
     <string name="accessibility_manager_services_group"><![CDATA[Layanan aksesibilitas (%1$d)]]></string>
     <string name="accessibility_manager_services_empty"><![CDATA[Tidak ditemukan layanan aksesibilitas yang terpasang.]]></string>
     <string name="accessibility_manager_service_no_description"><![CDATA[Layanan ini tidak menyediakan deskripsi.]]></string>
-    <string name="accessibility_manager_write_failed"><![CDATA[Gagal memperbarui layanan aksesibilitas. Pastikan Shevery sedang berjalan dan memiliki izin.]]></string>
+    <string name="accessibility_manager_write_failed"><![CDATA[Gagal memperbarui layanan aksesibilitas. Pastikan OmniShizuku sedang berjalan dan memiliki izin.]]></string>
     <string name="accessibility_manager_pin"><![CDATA[Layanan pin untuk menjaga agar tetap aktif]]></string>
     <string name="accessibility_manager_unpin"><![CDATA[Lepaskan layanan]]></string>
     <string name="accessibility_daemon_channel_name"><![CDATA[Jaga koneksi tetap aktif]]></string>
     <string name="accessibility_daemon_notification_title"><![CDATA[Fitur keep-alive aksesibilitas aktif]]></string>
     <string name="accessibility_daemon_notification_text"><![CDATA[Layanan aksesibilitas yang disematkan akan dipulihkan jika dinonaktifkan]]></string>
     <string name="settings_compat_stub"><![CDATA[Rintisan Legacy Shizuku]]></string>
-    <string name="settings_compat_stub_summary"><![CDATA[Menginstal paket stub (moe.shizuku.privileged.api) agar aplikasi yang melakukan pemeriksaan ketat terhadap Shizuku Manager versi lama tetap dapat berfungsi. Permintaan izin dan Binder diteruskan ke Shevery.]]></string>
+    <string name="settings_compat_stub_summary"><![CDATA[Menginstal paket stub (moe.shizuku.privileged.api) agar aplikasi yang melakukan pemeriksaan ketat terhadap Shizuku Manager versi lama tetap dapat berfungsi. Permintaan izin dan Binder diteruskan ke OmniShizuku.]]></string>
     <string name="settings_compat_stub_installed"><![CDATA[Stub Legacy telah dipasang melalui %1$s]]></string>
     <string name="settings_compat_stub_uninstalled"><![CDATA[Stub warisan telah dihapus]]></string>
     <string name="settings_compat_stub_failed"><![CDATA[Gagal melakukan %1$s pada stub lama melalui %2$s: %3$s]]></string>
-    <string name="settings_compat_stub_none"><![CDATA[Tidak ada saluran yang tersedia (mulai dari Shevery terlebih dahulu)]]></string>
+    <string name="settings_compat_stub_none"><![CDATA[Tidak ada saluran yang tersedia (mulai dari OmniShizuku terlebih dahulu)]]></string>
     <string name="dialog_adb_discovery_message"><![CDATA[Harap aktifkan "Debugging nirkabel" di "Opsi pengembang". "Debugging nirkabel" akan dinonaktifkan secara otomatis saat terjadi perubahan jaringan.
 
-Perhatikan, jangan menonaktifkan "Opsi pengembang" atau "Debugging USB", karena hal itu akan menghentikan Shevery.]]></string>
+Perhatikan, jangan menonaktifkan "Opsi pengembang" atau "Debugging USB", karena hal itu akan menghentikan OmniShizuku.]]></string>
     <string name="dialog_wireless_adb_not_enabled"><![CDATA[Debugging nirkabel belum diaktifkan.
 Perhatikan, sebelum Android 11, untuk mengaktifkan debugging nirkabel, koneksi ke komputer wajib ada.]]></string>
     <string name="dialog_adb_pairing_message"><![CDATA[Silakan mulai proses pemasangan dengan mengikuti langkah-langkah berikut: "Opsi Pengembang" - "Debugging nirkabel" - "Memasangkan perangkat menggunakan kode pemasangan".
@@ -541,21 +541,21 @@ Perhatikan, sebelum Android 11, untuk mengaktifkan debugging nirkabel, koneksi k
 Setelah proses pemasangan dimulai, Anda dapat memasukkan kode pemasangan.]]></string>
     <string name="adb_error_key_store"><![CDATA[Tidak dapat membuat kunci untuk debugging nirkabel.
 Hal ini mungkin disebabkan oleh mekanisme KeyStore pada perangkat ini yang tidak berfungsi.]]></string>
-    <string name="home_adb_is_limited_description"><![CDATA[Pabrikan perangkat Anda telah membatasi izin adb, sehingga aplikasi yang menggunakan Shevery tidak akan berfungsi dengan baik.
+    <string name="home_adb_is_limited_description"><![CDATA[Pabrikan perangkat Anda telah membatasi izin adb, sehingga aplikasi yang menggunakan OmniShizuku tidak akan berfungsi dengan baik.
 
 Biasanya, pembatasan ini dapat dicabut dengan menyesuaikan beberapa pengaturan di "Opsi Pengembang". Silakan baca panduan bantuan untuk detail cara melakukannya.
 
-Anda mungkin perlu me-restart Shevery agar perubahan tersebut berlaku.]]></string>
+Anda mungkin perlu me-restart OmniShizuku agar perubahan tersebut berlaku.]]></string>
     <string name="terminal_tutorial_1_description"><![CDATA[Jika terdapat file dengan nama yang sama di dalam folder yang dipilih, file-file tersebut akan dihapus.
 
-Fungsi ekspor ini menggunakan SAF (Storage Access Framework). Dilaporkan bahwa MIUI mengganggu fungsi SAF. Jika Anda menggunakan MIUI, Anda mungkin perlu mengekstrak file tersebut dari apk Shevery atau mengunduhnya dari GitHub.]]></string>
+Fungsi ekspor ini menggunakan SAF (Storage Access Framework). Dilaporkan bahwa MIUI mengganggu fungsi SAF. Jika Anda menggunakan MIUI, Anda mungkin perlu mengekstrak file tersebut dari apk OmniShizuku atau mengunduhnya dari GitHub.]]></string>
     <string name="toast_copied_to_clipboard"><![CDATA[%s
  telah disalin ke papan klip.]]></string>
     <string name="adb_pairing_tutorial_content_miui">Pengguna MIUI mungkin perlu mengganti gaya notifikasi ke "Android" dari "Notification" - "Notification shade" di pengaturan sistem.</string>
     <string name="comput_no_macros">Belum ada makro yang disimpan. Klik \'Rekam Makro\' untuk mulai merekam perintah konsol.</string>
 
     <string name="tcp_prompt_dialog_title"><![CDATA[Aktifkan Mode TCP Persisten?]]></string>
-    <string name="tcp_prompt_dialog_message"><![CDATA[Shevery sedang berjalan, tetapi Mode TCP Persisten saat ini dinonaktifkan.\n\nMengaktifkan Mode TCP memungkinkan Shevery untuk tetap berjalan dan menyambung kembali secara otomatis di latar belakang—bahkan tanpa Wi-Fi—hingga perangkat Anda dimulai ulang.]]></string>
+    <string name="tcp_prompt_dialog_message"><![CDATA[OmniShizuku sedang berjalan, tetapi Mode TCP Persisten saat ini dinonaktifkan.\n\nMengaktifkan Mode TCP memungkinkan OmniShizuku untuk tetap berjalan dan menyambung kembali secara otomatis di latar belakang—bahkan tanpa Wi-Fi—hingga perangkat Anda dimulai ulang.]]></string>
     <string name="tcp_prompt_dialog_enable"><![CDATA[Memungkinkan]]></string>
     <string name="tcp_prompt_dialog_later"><![CDATA[Tidak Sekarang]]></string>
     <string name="tcp_prompt_dialog_do_not_remind"><![CDATA[Jangan ingatkan aku lagi]]></string>
@@ -564,7 +564,7 @@ Fungsi ekspor ini menggunakan SAF (Storage Access Framework). Dilaporkan bahwa M
     <string name="automation_settings_title"><![CDATA[Otomatisasi]]></string>
     <string name="automation_section_summary"><![CDATA[Tasker, MacroDroid, dan intent siaran]]></string>
     <string name="automation_tasker_macrodroid_title"><![CDATA[Tasker & MacroDroid]]></string>
-    <string name="automation_dialog_description"><![CDATA[Kontrol Shevery dengan Tasker atau MacroDroid melalui plugin bawaan atau dengan mengirimkan intent siaran. Ketuk untuk menyalin.]]></string>
+    <string name="automation_dialog_description"><![CDATA[Kontrol OmniShizuku dengan Tasker atau MacroDroid melalui plugin bawaan atau dengan mengirimkan intent siaran. Ketuk untuk menyalin.]]></string>
     <string name="automation_dialog_actions_header"><![CDATA[Tindakan Siaran]]></string>
     <string name="automation_dialog_target_header"><![CDATA[Paket Target]]></string>
     <string name="automation_copied_to_clipboard"><![CDATA[Disalin ke papan klip]]></string>

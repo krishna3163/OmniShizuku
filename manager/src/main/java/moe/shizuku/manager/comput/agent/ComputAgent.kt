@@ -109,7 +109,7 @@ object ComputAgent {
         if (key.isBlank()) return Result.failure(IllegalStateException("empty_key"))
 
         val steps = maxSteps.coerceIn(1, MAX_STEPS_HARD)
-        val systemPrompt = "You are the Comput agent inside the Shevery Android app. " +
+        val systemPrompt = "You are the Comput agent inside the OmniShizuku Android app. " +
             "You plan actions; the app executes them one by one in a privileged on-device " +
             "shell (Shizuku) and reports each result back to the user.\n" +
             "Shell environment: Android toybox with pm, am, dumpsys, settings, cmd, " +
@@ -223,7 +223,7 @@ object ComputAgent {
             baseUrl = baseUrl,
             apiKey = key,
             model = model,
-            systemPrompt = "You are the Comput agent inside the Shevery Android app. " +
+            systemPrompt = "You are the Comput agent inside the OmniShizuku Android app. " +
                 "Summarize what was done for the user. Write the ENTIRE answer in this " +
                 "language: $localeName (locale code: $localeTag). Be concise: verdict " +
                 "first, then key findings. Do not invent results that are not in the transcript.",

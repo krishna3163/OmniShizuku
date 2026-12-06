@@ -4,11 +4,13 @@ import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.util.Log
 import moe.shizuku.manager.ui.component.televisionTextInput
+import moe.shizuku.manager.ui.theme.OmniTokens
 import moe.shizuku.manager.AppConstants
 import android.content.pm.PackageInfo
 import android.content.pm.PackageManager
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,18 +18,24 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Sort
+import androidx.compose.material.icons.outlined.Security
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -38,6 +46,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.TopAppBar
 import moe.shizuku.manager.ui.component.RefreshBox
 import moe.shizuku.manager.ui.component.TelevisionRefreshButton
@@ -46,8 +56,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -60,9 +72,15 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import moe.shizuku.manager.R
+import moe.shizuku.manager.manage.AppAudit
+import moe.shizuku.manager.manage.AppOp
 import moe.shizuku.manager.manage.InstalledPackages
+import moe.shizuku.manager.manage.OpMode
+import moe.shizuku.manager.manage.PackageTools
+import moe.shizuku.manager.utils.ShizukuStateMachine
 import moe.shizuku.manager.ui.component.AppFilterChip
 import moe.shizuku.manager.ui.component.appLabel
 import moe.shizuku.manager.ui.component.packageLine
@@ -97,7 +115,26 @@ enum class ManageFilter {
      * Apps with no launcher entry, so they never appear in the app drawer services,
      * system pieces and background components. The same meaning the Apps tab gives it.
      */
-    HIDDEN
+    HIDDEN,
+
+    /** Apps with a process alive right now, read from the shell's process list. */
+    RUNNING,
+
+    /** Apps installed in /system/priv-app, which hold permissions no ordinary app can. */
+    PRIVILEGED,
+
+    /** Apps holding overlay, notification listener or accessibility access. */
+    SPECIAL
+}
+
+enum class SortOrder {
+    /** Most recently installed first: when the app first appeared on the device. */
+    RECENTLY_INSTALLED,
+
+    /** Most recently updated first: when the APK last changed. */
+    RECENTLY_UPDATED,
+
+    ALPHABETICAL
 }
 
 /**
@@ -117,6 +154,7 @@ fun ManageScreen(
 ) {
     val context = LocalContext.current
     val pm = context.packageManager
+    val scope = rememberCoroutineScope()
 
     var apps by remember { mutableStateOf<List<PackageInfo>>(emptyList()) }
     var loading by remember { mutableStateOf(true) }
@@ -135,6 +173,50 @@ fun ManageScreen(
     // Bumped whenever something changed, to re-read the list (a removed app belongs under
     // a different filter afterwards).
     var version by remember { mutableIntStateOf(0) }
+    var selectionMode by rememberSaveable { mutableStateOf(false) }
+    // The audit and its app rows share this screen's navigation, so opening an app from the
+    // audit lands on the same detail page the list uses.
+    var auditOpen by rememberSaveable { mutableStateOf(false) }
+    var runningPackages by remember { mutableStateOf<Set<String>?>(null) }
+    var privilegedPackages by remember { mutableStateOf(emptySet<String>()) }
+    var specialPackages by remember { mutableStateOf(emptySet<String>()) }
+    val selectedPackages = remember { mutableStateListOf<String>() }
+    val batchOps = remember { PackageTools.supportedOps() }
+    var selectedBatchOp by remember { mutableStateOf(batchOps.firstOrNull()) }
+    var selectedBatchMode by remember { mutableStateOf(OpMode.ALLOW) }
+    var showBatchDialog by remember { mutableStateOf(false) }
+    var showBatchConfirm by remember { mutableStateOf(false) }
+    var batchRunning by remember { mutableStateOf(false) }
+    var batchMessage by remember { mutableStateOf<String?>(null) }
+
+    fun toggleSelected(packageName: String) {
+        if (packageName in selectedPackages) selectedPackages.remove(packageName)
+        else selectedPackages.add(packageName)
+    }
+
+    fun applyBatchOp() {
+        val op = selectedBatchOp ?: return
+        if (selectedPackages.isEmpty() || batchRunning) return
+        val targets = selectedPackages.toList()
+        val mode = selectedBatchMode
+        batchRunning = true
+        batchMessage = null
+        scope.launch {
+            val results = withContext(Dispatchers.IO) {
+                targets.map { packageName ->
+                    packageName to runCatching {
+                        PackageTools.setOp(context, packageName, op.name, mode)
+                    }.getOrDefault(false)
+                }
+            }
+            val succeeded = results.count { it.second }
+            batchMessage = "$succeeded of ${targets.size} apps updated"
+            batchRunning = false
+            selectedPackages.clear()
+            selectionMode = false
+            version++
+        }
+    }
 
     // Which version the list has been read for, so that opening this screen twice cannot read
     // it twice: the second read would put the cost back on a screen that already has an
@@ -154,8 +236,9 @@ fun ManageScreen(
         loading = true
         Log.d(AppConstants.TAG, "Manage: reading the installed packages")
         apps = withContext(Dispatchers.IO) {
-            @Suppress("DEPRECATION")
-            InstalledPackages.all(context, PackageManager.MATCH_UNINSTALLED_PACKAGES)
+            InstalledPackages.all(context, 0)
+                .filter { it.applicationInfo != null && (it.applicationInfo!!.flags and ApplicationInfo.FLAG_INSTALLED) != 0 }
+                .distinctBy { it.packageName }
         }
         loadedFor = version
         loading = false
@@ -192,15 +275,24 @@ fun ManageScreen(
             return@LaunchedEffect
         }
         if (derivedFor == version) return@LaunchedEffect
-        launcherless = withContext(Dispatchers.IO) {
-            InstalledPackages.launcherless(context, apps)
+        val derived = withContext(Dispatchers.IO) {
+            Triple(
+                InstalledPackages.launcherless(context, apps),
+                InstalledPackages.runningPackages(),
+                AppAudit.privileged(apps)
+            )
         }
+        launcherless = derived.first
+        runningPackages = derived.second
+        privilegedPackages = derived.third
+        specialPackages = withContext(Dispatchers.IO) { AppAudit.specialAccess(context, apps) }
         derivedFor = version
     }
 
     val shown = remember(
         apps, query, sortOrder, filter,
-        systemPackages, userPackages, disabledPackages, launcherless
+        systemPackages, userPackages, disabledPackages, launcherless,
+        runningPackages, privilegedPackages, specialPackages
     ) {
         val byFilter = when (filter) {
             ManageFilter.ALL -> apps
@@ -208,6 +300,9 @@ fun ManageScreen(
             ManageFilter.SYSTEM -> apps.filter { it.packageName in systemPackages }
             ManageFilter.DISABLED -> apps.filter { it.packageName in disabledPackages }
             ManageFilter.HIDDEN -> apps.filter { it.packageName in launcherless }
+            ManageFilter.RUNNING -> apps.filter { it.packageName in runningPackages.orEmpty() }
+            ManageFilter.PRIVILEGED -> apps.filter { it.packageName in privilegedPackages }
+            ManageFilter.SPECIAL -> apps.filter { it.packageName in specialPackages }
         }
         val trimmed = query.trim()
         val filtered = if (trimmed.isBlank()) {
@@ -226,6 +321,23 @@ fun ManageScreen(
     }
 
     val open = openPackage
+    BackHandler(enabled = selectionMode) {
+        selectionMode = false
+        selectedPackages.clear()
+    }
+    if (auditOpen) {
+        BackHandler { auditOpen = false }
+        AppAuditScreen(
+            bottomPadding = bottomPadding,
+            onBack = { auditOpen = false },
+            onOpenApp = { packageName ->
+                auditOpen = false
+                openPackage = packageName
+            }
+        )
+        return
+    }
+
     if (open != null) {
         BackHandler { openPackage = null }
         AppDetailScreen(
@@ -247,7 +359,17 @@ fun ManageScreen(
 
     Column(modifier = Modifier.fillMaxSize()) {
         TopAppBar(
-            title = { Text(stringResource(R.string.tab_manage)) },
+            title = {
+                Column {
+                    Text(stringResource(R.string.tab_manage))
+                    Text(
+                        text = stringResource(R.string.labs_app_ops_desc),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 2
+                    )
+                }
+            },
             windowInsets = WindowInsets(0.dp, 0.dp, 0.dp, 0.dp),
             // Shown when this is opened from the Labs list rather than being the page: it is a
             // detail over the tabs then, with no bar underneath to go back to.
@@ -263,6 +385,16 @@ fun ManageScreen(
             },
             actions = {
                 TelevisionRefreshButton(refreshing, refresh)
+                IconButton(onClick = { auditOpen = true }) {
+                    Icon(Icons.Outlined.Security, contentDescription = "Permission audit")
+                }
+                TextButton(
+                    onClick = {
+                        selectionMode = !selectionMode
+                        selectedPackages.clear()
+                        batchMessage = null
+                    }
+                ) { Text(if (selectionMode) "Cancel" else "Select") }
                 IconButton(onClick = { sortMenu = true }) {
                     Icon(Icons.Filled.Sort, contentDescription = null)
                 }
@@ -290,8 +422,9 @@ fun ManageScreen(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp, vertical = 4.dp),
-            horizontalArrangement = Arrangement.SpaceBetween
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             ManageFilter.entries.forEach { option ->
                 val count = when (option) {
@@ -300,6 +433,9 @@ fun ManageScreen(
                     ManageFilter.SYSTEM -> systemPackages.size
                     ManageFilter.DISABLED -> disabledPackages.size
                     ManageFilter.HIDDEN -> launcherless.size
+                    ManageFilter.RUNNING -> runningPackages?.size ?: 0
+                    ManageFilter.PRIVILEGED -> privilegedPackages.size
+                    ManageFilter.SPECIAL -> specialPackages.size
                 }
                 AppFilterChip(
                     label = stringResource(
@@ -309,6 +445,9 @@ fun ManageScreen(
                             ManageFilter.SYSTEM -> R.string.manage_filter_system
                             ManageFilter.DISABLED -> R.string.manage_filter_disabled
                             ManageFilter.HIDDEN -> R.string.manage_filter_hidden
+                            ManageFilter.RUNNING -> R.string.manage_filter_running
+                            ManageFilter.PRIVILEGED -> R.string.manage_filter_privileged
+                            ManageFilter.SPECIAL -> R.string.manage_filter_special
                         }
                     ),
                     count = count,
@@ -339,16 +478,52 @@ fun ManageScreen(
             shape = MaterialTheme.shapes.extraLarge,
             colors = OutlinedTextFieldDefaults.colors(
                 unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
-                focusedBorderColor = MaterialTheme.colorScheme.primary
+                focusedBorderColor = OmniTokens.brandPrimary()
             )
         )
+
+        if (selectionMode) {
+            val visiblePackages = shown.asSequence()
+                .map { it.packageName }
+                .filterNot { it in removedPackages }
+                .toList()
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("${selectedPackages.size} selected", style = MaterialTheme.typography.labelLarge)
+                TextButton(
+                    onClick = {
+                        if (visiblePackages.all { it in selectedPackages }) {
+                            selectedPackages.removeAll(visiblePackages.toSet())
+                        } else {
+                            selectedPackages.addAll(visiblePackages.filterNot { it in selectedPackages })
+                        }
+                    },
+                    enabled = visiblePackages.isNotEmpty()
+                ) { Text("Select visible") }
+                TextButton(
+                    onClick = { showBatchDialog = true },
+                    enabled = selectedPackages.isNotEmpty() && !batchRunning
+                ) { Text(if (batchRunning) "Applying…" else "Set app op") }
+            }
+        }
+        batchMessage?.let { message ->
+            Text(
+                message,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
 
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(1f)
         ) {
-            val listState = rememberLazyListState()
+            val listState = rememberSaveable(saver = LazyListState.Saver) { LazyListState() }
             RefreshBox(
                 isRefreshing = refreshing,
                 onRefresh = refresh,
@@ -360,18 +535,40 @@ fun ManageScreen(
                 contentPadding = PaddingValues(start = 16.dp, top = 4.dp, end = 16.dp, bottom = bottomPadding),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                items(shown, key = { it.rowKey() }) { pi ->
+                items(
+                    items = shown,
+                    key = { it.rowKey() },
+                    contentType = { "manage_app_row" }
+                ) { pi: PackageInfo ->
                     val removed = pi.packageName in removedPackages
 
                     SegmentedCard {
                         SegmentedListItem(
-                            onClick = { openPackage = pi.packageName },
-                            leadingContent = {
-                                // A removed app has no icon to load the row keeps the
-                                // space so the labels stay aligned with the rest.
-                                if (removed) Box(modifier = Modifier.padding(20.dp)) else AppIcon(pi)
+                            onClick = {
+                                if (removed) return@SegmentedListItem
+                                if (selectionMode) toggleSelected(pi.packageName)
+                                else openPackage = pi.packageName
                             },
-                            headlineContent = { Text(appLabel(pm, pi)) },
+                            enabled = !removed,
+                            leadingContent = {
+                                if (selectionMode) {
+                                    Checkbox(
+                                        checked = pi.packageName in selectedPackages,
+                                        onCheckedChange = { if (!removed) toggleSelected(pi.packageName) },
+                                        enabled = !removed
+                                    )
+                                } else if (removed) {
+                                    // A removed app has no icon to load the row keeps the
+                                    // space so the labels stay aligned with the rest.
+                                    Box(modifier = Modifier.padding(20.dp))
+                                } else {
+                                    AppIcon(pi)
+                                }
+                            },
+                            headlineContent = {
+                                val label = remember(pi.packageName) { appLabel(pm, pi) }
+                                Text(label)
+                            },
                             // The name has the whole first line now; the package, the chips and
                             // the arrow share the line under it, and the package gives way.
                             supportingContent = {
@@ -384,11 +581,13 @@ fun ManageScreen(
                                         hidden = pi.packageName in launcherless,
                                         removed = removed
                                     )
-                                    Icon(
-                                        Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
+                                    if (!selectionMode) {
+                                        Icon(
+                                            Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
                                 }
                             },
                             // Centred, so the chip and the arrow sit against the row rather than
@@ -417,6 +616,12 @@ fun ManageScreen(
                             textAlign = TextAlign.Center
                         )
 
+                        filter == ManageFilter.RUNNING && runningPackages == null -> Text(
+                            text = stringResource(R.string.manage_filter_running_unavailable),
+                            style = MaterialTheme.typography.bodyMedium,
+                            textAlign = TextAlign.Center
+                        )
+
                         filter != ManageFilter.ALL -> Text(
                             text = stringResource(R.string.manage_filter_empty),
                             style = MaterialTheme.typography.bodyMedium,
@@ -439,5 +644,81 @@ fun ManageScreen(
                 modifier = Modifier.align(Alignment.BottomEnd)
             )
         }
+    }
+
+    if (showBatchDialog) {
+        AlertDialog(
+            onDismissRequest = { showBatchDialog = false },
+            title = { Text("Set app operation") },
+            text = {
+                Column(
+                    modifier = Modifier.heightIn(max = 460.dp).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Text("Operation", style = MaterialTheme.typography.labelLarge)
+                    batchOps.forEach { op ->
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            RadioButton(
+                                selected = selectedBatchOp?.name == op.name,
+                                onClick = { selectedBatchOp = op }
+                            )
+                            Text(stringResource(op.label), style = MaterialTheme.typography.bodyMedium)
+                        }
+                    }
+                    Text("New mode", style = MaterialTheme.typography.labelLarge)
+                    OpMode.entries.forEach { mode ->
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            RadioButton(
+                                selected = selectedBatchMode == mode,
+                                onClick = { selectedBatchMode = mode }
+                            )
+                            Text(mode.id.replaceFirstChar { it.uppercase() }, style = MaterialTheme.typography.bodyMedium)
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showBatchDialog = false
+                        showBatchConfirm = true
+                    },
+                    enabled = selectedBatchOp != null
+                ) { Text("Continue") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showBatchDialog = false }) {
+                    Text(stringResource(android.R.string.cancel))
+                }
+            }
+        )
+    }
+
+    if (showBatchConfirm) {
+        val op = selectedBatchOp
+        AlertDialog(
+            onDismissRequest = { showBatchConfirm = false },
+            title = { Text("Confirm bulk change") },
+            text = {
+                Text(
+                    "Set ${op?.name ?: "the selected operation"} to ${selectedBatchMode.id} for ${selectedPackages.size} apps? Selected system apps are included."
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showBatchConfirm = false
+                        applyBatchOp()
+                    },
+                    enabled = op != null && selectedPackages.isNotEmpty() &&
+                        !batchRunning && ShizukuStateMachine.isRunning()
+                ) { Text(if (batchRunning) "Applying…" else "Apply") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showBatchConfirm = false }) {
+                    Text(stringResource(android.R.string.cancel))
+                }
+            }
+        )
     }
 }

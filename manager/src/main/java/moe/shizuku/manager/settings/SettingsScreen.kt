@@ -100,6 +100,7 @@ import moe.shizuku.manager.ui.compose.SettingsRow
 import moe.shizuku.manager.ui.compose.ShizukuLazyScaffold
 import moe.shizuku.manager.ui.compose.SwitchSettingsRow
 import moe.shizuku.manager.ui.compose.htmlToPlainText
+import moe.shizuku.manager.ui.theme.OmniTokens
 import rikka.core.util.ResourceUtils
 import rikka.core.util.ClipboardUtils
 import rikka.material.app.LocaleDelegate
@@ -351,6 +352,7 @@ fun SettingsScreen(
     var expHaptics by remember { mutableStateOf(ModuleSettings.isServiceStateHapticsEnabled()) }
     var expUptime by remember { mutableStateOf(ModuleSettings.isServiceUptimeShown()) }
     var expKeepScreen by remember { mutableStateOf(ModuleSettings.isKeepScreenOnWhileStarting()) }
+    var shakeToReportBug by remember { mutableStateOf(ShizukuSettings.isShakeToReportBug()) }
     var showUnsafeDialog by remember { mutableStateOf(false) }
     var showRevokeDialog by remember { mutableStateOf(false) }
     var recreateTick by remember { mutableIntStateOf(0) }
@@ -857,6 +859,7 @@ fun SettingsScreen(
                             expHaptics = expHaptics,
                             expUptime = expUptime,
                             expKeepScreen = expKeepScreen,
+                            shakeToReportBug = shakeToReportBug,
                             onNotifyRecoveryChange = { value ->
                                 notifyRecovery = value
                                 ModuleSettings.setNotifyOnRecovery(value)
@@ -884,6 +887,10 @@ fun SettingsScreen(
                             onExpKeepScreenChange = { value ->
                                 expKeepScreen = value
                                 ModuleSettings.setKeepScreenOnWhileStarting(value)
+                            },
+                            onShakeToReportBugChange = { value ->
+                                shakeToReportBug = value
+                                ShizukuSettings.setShakeToReportBug(value)
                             },
                             onOpenAccessibility = {
                                 context.startActivity(Intent(context, AccessibilityManagerActivity::class.java))
@@ -955,7 +962,7 @@ fun SettingsScreen(
                                         Icon(
                                             imageVector = Icons.Rounded.ChevronRight,
                                             contentDescription = null,
-                                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                            tint = OmniTokens.brandPrimary()
                                         )
                                     }
                                 )
@@ -1051,8 +1058,8 @@ fun SettingsScreen(
                     Text(stringResource(android.R.string.cancel))
                 }
             },
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-            shape = MaterialTheme.shapes.extraLarge
+            containerColor = OmniTokens.brandPrimary(),
+            shape = OmniTokens.shapeLarge
         )
     }
 
@@ -1077,8 +1084,8 @@ fun SettingsScreen(
                     Text(stringResource(android.R.string.cancel))
                 }
             },
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-            shape = MaterialTheme.shapes.extraLarge
+            containerColor = OmniTokens.brandPrimary(),
+            shape = OmniTokens.shapeLarge
         )
     }
 
@@ -1125,8 +1132,8 @@ fun SettingsScreen(
                     Text(stringResource(android.R.string.cancel))
                 }
             },
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-            shape = MaterialTheme.shapes.extraLarge
+            containerColor = OmniTokens.brandPrimary(),
+            shape = OmniTokens.shapeLarge
         )
     }
 
@@ -1151,8 +1158,8 @@ fun SettingsScreen(
                     Text(stringResource(android.R.string.cancel))
                 }
             },
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-            shape = MaterialTheme.shapes.extraLarge
+            containerColor = OmniTokens.brandPrimary(),
+            shape = OmniTokens.shapeLarge
         )
     }
 
@@ -1272,15 +1279,15 @@ fun SettingsScreen(
                         Spacer(Modifier.height(8.dp))
                         Text(
                             text = stringResource(R.string.settings_start_on_boot_adb_missing_permission_instruction),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            style = OmniTokens.bodySmall(),
+                            color = OmniTokens.semanticInfo()
                         )
                         if (!tcpMode) {
                             Spacer(Modifier.height(12.dp))
                             Text(
                                 text = stringResource(R.string.settings_start_on_boot_adb_warning_no_tcp),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                style = OmniTokens.bodySmall(),
+                                color = OmniTokens.semanticInfo()
                             )
                         }
                     }
@@ -1329,8 +1336,8 @@ fun SettingsScreen(
                     Text(stringResource(android.R.string.cancel))
                 }
             },
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-            shape = MaterialTheme.shapes.extraLarge
+            containerColor = OmniTokens.brandPrimary(),
+            shape = OmniTokens.shapeLarge
         )
     }
 
@@ -1355,8 +1362,8 @@ fun SettingsScreen(
                     Text(stringResource(android.R.string.cancel))
                 }
             },
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-            shape = MaterialTheme.shapes.extraLarge
+            containerColor = OmniTokens.brandPrimary(),
+            shape = OmniTokens.shapeLarge
         )
     }
 }
@@ -1596,8 +1603,8 @@ private fun MotionBlurSliderRow(
         trailing = {
             Text(
                 text = "$value%",
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.primary
+                style = OmniTokens.labelLarge(),
+                color = OmniTokens.brandPrimary()
             )
         }
     )
@@ -1820,8 +1827,8 @@ private fun LazyListScope.automationSectionContent(
         SettingsGroup(title = stringResource(R.string.automation_security_group_title)) {
             Text(
                 text = stringResource(R.string.automation_security_description),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = OmniTokens.bodyMedium(),
+                color = OmniTokens.semanticInfo(),
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
             )
             GroupDivider()
@@ -1844,8 +1851,8 @@ private fun LazyListScope.automationSectionContent(
         SettingsGroup(title = stringResource(R.string.automation_tasker_macrodroid_title)) {
             Text(
                 text = stringResource(R.string.automation_dialog_description),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = OmniTokens.bodyMedium(),
+                color = OmniTokens.semanticInfo(),
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
             )
             GroupDivider()
@@ -1904,6 +1911,7 @@ private fun LazyListScope.extrasSectionContent(
     expHaptics: Boolean,
     expUptime: Boolean,
     expKeepScreen: Boolean,
+    shakeToReportBug: Boolean,
     onNotifyRecoveryChange: (Boolean) -> Unit,
     onAutoRefreshChange: (Boolean) -> Unit,
     onVerboseLoggingChange: (Boolean) -> Unit,
@@ -1911,6 +1919,7 @@ private fun LazyListScope.extrasSectionContent(
     onExpHapticsChange: (Boolean) -> Unit,
     onExpUptimeChange: (Boolean) -> Unit,
     onExpKeepScreenChange: (Boolean) -> Unit,
+    onShakeToReportBugChange: (Boolean) -> Unit,
     onOpenAccessibility: () -> Unit,
     onRestartService: () -> Unit,
     onClearUpdateBanner: () -> Unit,
@@ -1955,6 +1964,14 @@ private fun LazyListScope.extrasSectionContent(
                 summary = stringResource(R.string.lab_verbose_logging_summary),
                 checked = verboseLogging,
                 onCheckedChange = onVerboseLoggingChange
+            )
+            GroupDivider()
+            SwitchSettingsRow(
+                icon = R.drawable.ic_warning_24,
+                title = stringResource(R.string.settings_shake_to_report_title),
+                summary = stringResource(R.string.settings_shake_to_report_summary),
+                checked = shakeToReportBug,
+                onCheckedChange = onShakeToReportBugChange
             )
             GroupDivider()
             SettingsRow(
@@ -2064,7 +2081,9 @@ private fun LazyListScope.aboutSectionContent(
             SettingsRow(
                 icon = R.drawable.ic_outline_info_24,
                 title = stringResource(R.string.app_name),
-                summary = if (versionName.isNotBlank()) "v$versionName" else null,
+                summary = if (versionName.isNotBlank()) {
+                    if (versionName.startsWith("v", ignoreCase = true)) versionName else "v$versionName"
+                } else null,
                 onClick = onOpenAbout
             )
             GroupDivider()
@@ -2215,8 +2234,8 @@ private fun ContributorsCreditsScreen(onNavigateUp: () -> Unit) {
                 Text(
                     text = "Projects this fork is built on — code and ideas taken over with thanks, " +
                         "their authors did not commit to this repository.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = OmniTokens.bodyMedium(),
+                    color = OmniTokens.semanticInfo(),
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
                 )
                 credits.forEachIndexed { index, credit ->
@@ -2257,8 +2276,8 @@ private fun RecommendationsScreen(onNavigateUp: () -> Unit) {
                     } else {
                         "Shizuku-powered apps (offline list). Add a GitHub token in Settings for a live GitHub list. Tap Refresh to retry."
                     },
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = OmniTokens.bodyMedium(),
+                    color = OmniTokens.semanticInfo(),
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
                 )
 
@@ -2278,8 +2297,8 @@ private fun RecommendationsScreen(onNavigateUp: () -> Unit) {
                     } else {
                         Text(
                             text = if (isLive) "Live from GitHub" else "Offline",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            style = OmniTokens.bodySmall(),
+                            color = OmniTokens.semanticInfo()
                         )
                     }
                 }
@@ -2288,8 +2307,8 @@ private fun RecommendationsScreen(onNavigateUp: () -> Unit) {
                 if (apps.isEmpty() && isLoading) {
                     Text(
                         text = "Loading…",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = OmniTokens.bodyMedium(),
+                        color = OmniTokens.semanticInfo(),
                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
                     )
                 } else {

@@ -1,18 +1,21 @@
-@file:OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
+@file:OptIn(
+    androidx.compose.foundation.ExperimentalFoundationApi::class,
+    androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class
+)
 
 package moe.shizuku.manager.about
 
 import android.os.Bundle
+import android.widget.Toast
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -35,15 +38,13 @@ import moe.shizuku.manager.module.update.SheveryAppUpdateResult
 import moe.shizuku.manager.module.update.SheveryUpdateChecker
 import moe.shizuku.manager.R
 import moe.shizuku.manager.app.AppActivity
+import moe.shizuku.manager.settings.DeveloperFeatures
 import moe.shizuku.manager.ui.compose.ShizukuExpressiveTheme
 import moe.shizuku.manager.ui.compose.ShizukuLazyScaffold
 import moe.shizuku.manager.ui.compose.SettingsGroup
 import moe.shizuku.manager.ui.compose.SettingsRow
 import moe.shizuku.manager.ui.compose.GroupDivider
 import moe.shizuku.manager.utils.CustomTabsHelper
-
-private const val ABOUT_ICON_TAP_THRESHOLD = 7
-private const val ABOUT_ICON_TAP_URL = "https://www.youtube.com/watch?v=dQw4w9WgXcQ"
 
 class AboutActivity : AppActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -133,6 +134,14 @@ class AboutActivity : AppActivity() {
 
                     item {
                         Spacer(modifier = Modifier.height(24.dp))
+                    }
+
+                    item {
+                        AboutLicensesGroup()
+                    }
+
+                    item {
+                        Spacer(modifier = Modifier.height(24.dp))
                         Text(
                             text = "Open Source Project",
                             style = MaterialTheme.typography.bodySmall,
@@ -176,7 +185,6 @@ class AboutActivity : AppActivity() {
     @Composable
     private fun AboutHeader() {
         val context = androidx.compose.ui.platform.LocalContext.current
-        var iconTaps by remember { mutableIntStateOf(0) }
         val appIcon = remember(context) {
             runCatching {
                 val drawable = context.packageManager.getApplicationIcon(context.packageName)
@@ -202,13 +210,6 @@ class AboutActivity : AppActivity() {
                         modifier = Modifier
                             .size(96.dp)
                             .clip(RoundedCornerShape(24.dp))
-                            .clickable {
-                                iconTaps++
-                                if (iconTaps >= ABOUT_ICON_TAP_THRESHOLD) {
-                                    iconTaps = 0
-                                    CustomTabsHelper.launchUrlOrCopy(context, ABOUT_ICON_TAP_URL)
-                                }
-                            }
                     )
                 }
 
@@ -233,7 +234,25 @@ class AboutActivity : AppActivity() {
                         style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
+                        modifier = Modifier
+                            .combinedClickable(
+                                onClick = {
+                                    Toast.makeText(
+                                        context,
+                                        "OmniShizuku v${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE}) • Long-press to unlock developer tools",
+                                        Toast.LENGTH_SHORT
+                                    ).show()
+                                },
+                                onLongClick = {
+                                    DeveloperFeatures.unlockEssentialsHub(context)
+                                    Toast.makeText(
+                                        context,
+                                        R.string.developer_essentials_hub_unlocked,
+                                        Toast.LENGTH_SHORT
+                                    ).show()
+                                }
+                            )
+                            .padding(horizontal = 16.dp, vertical = 6.dp)
                     )
                 }
 
@@ -365,6 +384,66 @@ class AboutActivity : AppActivity() {
                 summary = "github.com/krishna3163/OmniShizuku/releases",
                 onClick = {
                     CustomTabsHelper.launchUrlOrCopy(context, "https://github.com/krishna3163/OmniShizuku/releases")
+                }
+            )
+        }
+    }
+
+    @Composable
+    private fun AboutLicensesGroup() {
+        val context = this@AboutActivity
+        SettingsGroup(title = "License & Third-Party Credits") {
+            SettingsRow(
+                icon = R.drawable.ic_outline_info_24,
+                title = "GNU General Public License v3.0",
+                summary = "OmniShizuku is licensed under GPL-3.0. Tap to view LICENSE.",
+                onClick = {
+                    CustomTabsHelper.launchUrlOrCopy(context, "https://github.com/krishna3163/OmniShizuku/blob/main/LICENSE")
+                }
+            )
+            GroupDivider()
+            SettingsRow(
+                icon = R.drawable.ic_baseline_link_24,
+                title = "Upstream Shizuku (RikkaApps)",
+                summary = "Apache-2.0 (combined under GPL-3.0)",
+                onClick = {
+                    CustomTabsHelper.launchUrlOrCopy(context, "https://github.com/RikkaApps/Shizuku")
+                }
+            )
+            GroupDivider()
+            SettingsRow(
+                icon = R.drawable.ic_baseline_link_24,
+                title = "ShizuTools (legendsayantan)",
+                summary = "MixedAudio, SoundMaster, LookBack, ThemePatcher, PiP (GPL-3.0)",
+                onClick = {
+                    CustomTabsHelper.launchUrlOrCopy(context, "https://github.com/legendsayantan/ShizuTools")
+                }
+            )
+            GroupDivider()
+            SettingsRow(
+                icon = R.drawable.ic_baseline_link_24,
+                title = "WallYou (You Apps / Bnyro)",
+                summary = "wallpaper-apis module & wallpaper integration (GPL-3.0)",
+                onClick = {
+                    CustomTabsHelper.launchUrlOrCopy(context, "https://github.com/you-apps/WallYou")
+                }
+            )
+            GroupDivider()
+            SettingsRow(
+                icon = R.drawable.ic_baseline_link_24,
+                title = "Dolphy-App (unvoiddd)",
+                summary = "Dolphy module integration (GPL-3.0)",
+                onClick = {
+                    CustomTabsHelper.launchUrlOrCopy(context, "https://github.com/unvoiddd/Dolphy-App")
+                }
+            )
+            GroupDivider()
+            SettingsRow(
+                icon = R.drawable.ic_outline_info_24,
+                title = "Full Third-Party Notices",
+                summary = "View NOTICE for Essentials, ADNS, ShizuPlus, BlurView & more",
+                onClick = {
+                    CustomTabsHelper.launchUrlOrCopy(context, "https://github.com/krishna3163/OmniShizuku/blob/main/NOTICE")
                 }
             )
         }

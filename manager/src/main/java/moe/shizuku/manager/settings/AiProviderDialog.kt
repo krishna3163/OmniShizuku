@@ -16,18 +16,22 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -41,7 +45,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
@@ -51,6 +57,7 @@ import kotlinx.coroutines.launch
 import moe.shizuku.manager.R
 import moe.shizuku.manager.commandium.AiModelPickerScreen
 import moe.shizuku.manager.commandium.AiProviderRepository
+import moe.shizuku.manager.commandium.LocalDeviceAiAdvisor
 import moe.shizuku.manager.commandium.aiProviderPresets
 import moe.shizuku.manager.commandium.matchPresetName
 import moe.shizuku.manager.commandium.urlIsValid
@@ -90,6 +97,9 @@ fun AiProviderDialog(
     var presetName by remember { mutableStateOf(matchPresetName(currentName, currentBaseUrl)) }
     var presetMenuExpanded by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    val hardwareProfile = remember(context) { LocalDeviceAiAdvisor.inspect(context) }
+    val isLocalProvider = LocalDeviceAiAdvisor.isLocalBaseUrl(baseUrl)
 
     // Preload the cached model list when editing a known provider (if any).
     // Brand-new providers auto-discover 500ms after the URL+key settle; edited
@@ -109,15 +119,15 @@ fun AiProviderDialog(
                 modelOptions = cached
             }
         }
-        val stale = haveCache && AiProviderRepository.isModelCacheStale(providerId!!, url)
+        val stale = haveCache && providerId != null && AiProviderRepository.isModelCacheStale(providerId, url)
         if (haveCache && !stale) return@LaunchedEffect
-        if (stale) {
+        if (stale && providerId != null) {
             // Show the cached list immediately, refresh silently behind it.
             AiClient.listModels(url, apiKey.trim())
                 .onSuccess { list ->
                     if (list.isNotEmpty()) {
                         modelOptions = AiProviderRepository.displayModels(url, list)
-                        AiProviderRepository.setCachedModels(providerId!!, url, list)
+                        AiProviderRepository.setCachedModels(providerId, url, list)
                     }
                 }
                 .onFailure { }
@@ -151,7 +161,11 @@ fun AiProviderDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.comput_ai_provider_title)) },
         text = {
-            Column(modifier = Modifier.fillMaxWidth()) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+            ) {
                 AiStageIndicator(
                     stage = when {
                         model.isNotBlank() || AiExplainUtil.resolveModel(baseUrl.trim()).isNotBlank() -> 3
@@ -188,7 +202,11 @@ fun AiProviderDialog(
                                     name = preset.name
                                     baseUrl = preset.baseUrl
                                     apiKey = ""
-                                    model = ""
+                                    model = if (LocalDeviceAiAdvisor.isLocalBaseUrl(preset.baseUrl)) {
+                                        hardwareProfile.recommendedModelId
+                                    } else {
+                                        ""
+                                    }
                                     modelOptions = emptyList()
                                     baseUrlError = false
                                 },
@@ -197,6 +215,49 @@ fun AiProviderDialog(
                     }
                 }
                 Spacer(Modifier.height(12.dp))
+                if (isLocalProvider) {
+                    Surface(
+                        color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.6f),
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Text(
+                                text = "On-Device Hardware Advisor",
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSecondaryContainer
+                            )
+                            Text(
+                                text = "RAM: ${hardwareProfile.totalRamMb} MB • CPU: ${hardwareProfile.cpuCores} cores • SoC: ${hardwareProfile.socName} (${hardwareProfile.primaryAbi})",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSecondaryContainer
+                            )
+                            Text(
+                                text = "Fastest compatible model: ${hardwareProfile.recommendedModelId}",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                            hardwareProfile.compatibleModels.forEach { rec ->
+                                FilterChip(
+                                    selected = model == rec.id,
+                                    onClick = { model = rec.id },
+                                    label = {
+                                        Text(
+                                            text = if (rec.isRecommended) "${rec.displayName} ★" else rec.displayName,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                )
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(12.dp))
+                }
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it },

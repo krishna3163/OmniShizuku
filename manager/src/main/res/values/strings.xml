@@ -2,6 +2,13 @@
 <resources>
     <string name="app_name" translatable="false">OmniShizuku</string>
 
+    <string name="mixedaudio">Mixed Audio &amp; Focus Manager</string>
+    <string name="desc_mixedaudio">Configure per-app audio AppOps. Concurrent playback depends on Android and app focus handling.</string>
+    <string name="force_applying_mixedaudio_may_crash">AppOps audio changes may disrupt apps. Concurrent playback is not guaranteed.</string>
+    <string name="do_not_un_mute_apps_that_are_being_controlled_by_soundmaster">Do not un-mute apps that are being controlled by SoundMaster, while SoundMaster is running.</string>
+    <string name="unmute_all_apps">Unmute All Apps</string>
+    <string name="disable_all_mixedaudio">Reset All Focus Overrides</string>
+
     
     <string name="translation_contributors">sermart1234, ruvlad</string>
 
@@ -10,6 +17,8 @@
     <string name="accessibility_close">Close</string>
     <string name="accessibility_more_options">More options</string>
     <string name="accessibility_open_on_github">Open on GitHub</string>
+    <string name="developer_essentials_hub_unlocked">Essentials Hub is unlocked. Return to Labs to open it.</string>
+    <string name="device_info_load_failed">Couldn\'t load device information. Try refreshing.</string>
 
     
     <string name="home_status_service_is_running">%1$s is running</string>
@@ -115,8 +124,8 @@
     <string name="app_management_dialog_adb_is_limited_title">The permission of adb is limited</string>
     <string name="app_management_dialog_adb_is_limited_message">It\'s highly possible that your device manufacturer limits the permission of adb.&lt;p&gt;There may be a solution for your system in &lt;b&gt;&lt;a href="%1$s"&gt;this document&lt;/a&gt;&lt;/b&gt;.</string>
     <string name="app_management_item_summary_requires_root">* requires OmniShizuku runs with root</string>
-    <string name="app_management_loading">Loading apps…</string>
-    <string name="app_management_search_hint">Search applications…</string>
+    <string name="app_management_loading">Loading appsâ€¦</string>
+    <string name="app_management_search_hint">Search applicationsâ€¦</string>
     <string name="app_management_clear_search">Clear search</string>
     <string name="app_management_filter_all">All (%1$d)</string>
     <string name="app_management_filter_allowed">Allowed (%1$d)</string>
@@ -180,7 +189,7 @@ With %1$s, in any terminal app, you can connect to and interact with the shell r
     <string name="settings_use_system_color">Use system theme color</string>
 
     
-    <string name="modules_title">ADB Modules</string>
+    <string name="modules_title">Modules</string>
     <string name="modules_settings_title">Modules</string>
     <string name="modules_settings_summary">Install ZIP modules and run their actions through the active OmniShizuku ADB/root server</string>
     <string name="modules_header_summary">%1$d installed, %2$d enabled</string>
@@ -215,7 +224,7 @@ With %1$s, in any terminal app, you can connect to and interact with the shell r
     <string name="modules_install_success">Installed %s</string>
     <string name="modules_install_failed">Install failed: %s</string>
     <string name="modules_install_zip_module">Install Module</string>
-    <string name="modules_installing_zip">Installing ZIP module…</string>
+    <string name="modules_installing_zip">Installing ZIP moduleâ€¦</string>
     <string name="modules_zip_unreadable">Unable to read ZIP file</string>
     <string name="modules_live_log_title">Running %s</string>
     <string name="modules_live_log_hide">Hide</string>
@@ -228,7 +237,7 @@ With %1$s, in any terminal app, you can connect to and interact with the shell r
     <string name="modules_untrust">Untrust</string>
     <string name="modules_run_action">Action</string>
     <string name="modules_run_service">Service</string>
-    <string name="modules_running">Running module script…</string>
+    <string name="modules_running">Running module scriptâ€¦</string>
     <string name="modules_open_webui">WebUI</string>
     <string name="modules_shortcut">Shortcut</string>
     <string name="modules_shortcut_added">Shortcut added to home screen</string>
@@ -263,17 +272,17 @@ With %1$s, in any terminal app, you can connect to and interact with the shell r
     <string name="modules_tab_installed">Installed</string>
     <string name="modules_tab_catalog">Catalog</string>
     <string name="modules_check_updates">Check updates</string>
-    <string name="modules_checking_updates">Checking for updates…</string>
+    <string name="modules_checking_updates">Checking for updatesâ€¦</string>
     <string name="modules_no_updates">All modules are up to date</string>
     <string name="modules_update_available">Update available: v%s</string>
     <string name="modules_update_button">Update</string>
-    <string name="modules_updating">Updating module…</string>
+    <string name="modules_updating">Updating moduleâ€¦</string>
     <string name="modules_update_success">Module updated to v%s</string>
     <string name="modules_download_downloads">Download to Downloads</string>
     <string name="modules_download_install">Download &amp; Install</string>
-    <string name="modules_downloading">Downloading…</string>
+    <string name="modules_downloading">Downloadingâ€¦</string>
     <string name="modules_download_enqueued">Download started in background</string>
-    <string name="modules_search_placeholder">Search catalog modules…</string>
+    <string name="modules_search_placeholder">Search catalog modulesâ€¦</string>
 
     
     <string name="action_about">About</string>
@@ -290,10 +299,10 @@ With %1$s, in any terminal app, you can connect to and interact with the shell r
 
     
     <string name="notification_channel_service_status">Service start status</string>
-    <string name="notification_service_starting">OmniShizuku service is starting…</string>
+    <string name="notification_service_starting">OmniShizuku service is startingâ€¦</string>
     <string name="notification_service_start_failed">Start OmniShizuku service failed.</string>
     <string name="notification_service_start_no_root">Failed to request root permission.</string>
-    <string name="notification_working">Working…</string>
+    <string name="notification_working">Workingâ€¦</string>
     <string name="notification_channel_adb_pairing">Wireless debugging pairing</string>
     <string name="notification_adb_pairing_input_paring_code">Enter pairing code</string>
     <string name="notification_adb_pairing_searching_for_service_title">Searching for pairing service</string>
@@ -320,7 +329,7 @@ With %1$s, in any terminal app, you can connect to and interact with the shell r
 
     
     <string name="starter">Starter</string>
-    <string name="starting_root_shell" translatable="false">Starting root shell…</string>
+    <string name="starting_root_shell" translatable="false">Starting root shellâ€¦</string>
     <string name="start_with_root_failed">Can\'t start service because root permission is not granted or this device is not rooted.</string>
 
     
@@ -367,10 +376,13 @@ Wi-Fi is required for the first restart because OmniShizuku must connect to the 
     <string name="usb_debugging_hide_apps">Selected apps</string>
     <string name="usb_debugging_hide_notification_channel">USB debugging hide</string>
     <string name="usb_debugging_hide_notification_title">USB debugging is being managed</string>
-    <string name="usb_debugging_hide_notification_summary">USB debugging is turned off only while a selected app is in the foreground</string>
+    <string name="usb_debugging_hide_notification_summary">USB debugging is off while a selected app is open or the optional lock-screen restriction applies</string>
+    <string name="usb_debugging_hide_lockscreen_title">Disable USB debugging while locked</string>
+    <string name="usb_debugging_hide_lockscreen_summary">Turn USB debugging off while the device is locked, then restore its previous state after unlock.</string>
+    <string name="usb_debugging_hide_lockscreen_warning">This is a device-wide change, not a per-USB-port control. Turning off USB debugging can disconnect ADB and stop ADB-backed Shizuku sessions while the device is locked. Keep OmniShizuku running and grant secure-settings access; after a force-stop or reboot, recovery may wait until you open the app.</string>
     <string name="network_firewall_title">Firewall</string>
     <string name="network_firewall_open_summary">Block selected apps from network access without a VPN</string>
-    <string name="network_firewall_summary">Uses Android’s platform firewall (Android 11 or newer), not a VPN. OmniShizuku shows rules it created; the firewall chain is shared, so enabling it may also activate rules set by other apps.</string>
+    <string name="network_firewall_summary">Uses Androidâ€™s platform firewall (Android 11 or newer), not a VPN. OmniShizuku shows rules it created; the firewall chain is shared, so enabling it may also activate rules set by other apps.</string>
     <string name="network_firewall_unsupported">The platform firewall commands require Android 11 or newer.</string>
     <string name="network_firewall_server_required">Start OmniShizuku with Shizuku before changing firewall rules.</string>
     <string name="network_firewall_apps">Apps</string>
@@ -445,18 +457,18 @@ Wi-Fi is required for the first restart because OmniShizuku must connect to the 
     <string name="notification_control_channel_name">OmniShizuku Control</string>
     <string name="notification_startup_channel_name">OmniShizuku startup</string>
     <string name="notification_startup_title">Starting OmniShizuku</string>
-    <string name="notification_startup_enabling_wifi">Enabling Wi-Fi debugging…</string>
-    <string name="notification_startup_connecting">Connecting to ADB…</string>
+    <string name="notification_startup_enabling_wifi">Enabling Wi-Fi debuggingâ€¦</string>
+    <string name="notification_startup_connecting">Connecting to ADBâ€¦</string>
     <string name="notification_startup_started">OmniShizuku started.</string>
     <string name="notification_startup_failed">Failed to start OmniShizuku.</string>
     <string name="notification_startup_no_port">Wireless debugging port not found within 15 seconds.</string>
     <string name="notification_startup_no_permission">Cannot start on boot: a required permission is not granted. Open OmniShizuku and grant the permission first.</string>
-    <string name="notification_startup_waiting_unlock">Waiting for device unlock to start…</string>
+    <string name="notification_startup_waiting_unlock">Waiting for device unlock to startâ€¦</string>
     <string name="notification_startup_cancel">Cancel</string>
     <string name="notification_startup_attempt_now">Attempt now</string>
 
     
-    <string name="wadb_notification_title">Starting OmniShizuku…</string>
+    <string name="wadb_notification_title">Starting OmniShizukuâ€¦</string>
     <string name="wadb_notification_wifi_required">Awaiting Wi-Fi connection before proceeding</string>
     <string name="wadb_notification_retry">Waiting to retry</string>
     <string name="wadb_error_title">Error while starting on boot</string>
@@ -503,17 +515,17 @@ Wi-Fi is required for the first restart because OmniShizuku must connect to the 
     
     <string name="shevery_update_check_title">Check for OmniShizuku updates</string>
     <string name="shevery_update_check_summary">Check for newer versions of OmniShizuku manager</string>
-    <string name="shevery_update_checking">Checking for OmniShizuku updates…</string>
+    <string name="shevery_update_checking">Checking for OmniShizuku updatesâ€¦</string>
     <string name="shevery_update_up_to_date">OmniShizuku is up to date (%s)</string>
     <string name="shevery_update_available_title">New OmniShizuku update available!</string>
     <string name="shevery_update_available_msg">Version %1$s is available (current: %2$s)</string>
     <string name="shevery_update_download_apk">Download APK</string>
     <string name="shevery_update_view_release">View on GitHub</string>
     <string name="shevery_update_download_install">Download &amp; Install</string>
-    <string name="shevery_update_downloading_title">Downloading update…</string>
+    <string name="shevery_update_downloading_title">Downloading updateâ€¦</string>
     <string name="shevery_update_download_progress">%1$d%% downloaded</string>
-    <string name="shevery_update_preparing">Preparing download…</string>
-    <string name="shevery_update_installing">Installing update…</string>
+    <string name="shevery_update_preparing">Preparing downloadâ€¦</string>
+    <string name="shevery_update_installing">Installing updateâ€¦</string>
     <string name="shevery_update_install_failed_title">Installation failed</string>
     <string name="shevery_update_retry">Retry</string>
     <string name="shevery_update_download_manual">Download manually</string>
@@ -533,7 +545,7 @@ Wi-Fi is required for the first restart because OmniShizuku must connect to the 
     
     <string name="modules_catalog">Catalog</string>
     <string name="modules_catalog_title">Module Catalog</string>
-    <string name="modules_catalog_empty">No modules found — check your token and internet connection, then try again</string>
+    <string name="modules_catalog_empty">No modules found â€” check your token and internet connection, then try again</string>
     <string name="modules_catalog_empty_retry">Try again</string>
     <string name="modules_catalog_empty_token">Edit token</string>
     <string name="modules_catalog_sort_newest">Newest</string>
@@ -549,10 +561,10 @@ Wi-Fi is required for the first restart because OmniShizuku must connect to the 
     <string name="modules_catalog_token_hint">GitHub Personal Access Token</string>
     <string name="modules_catalog_token_description">A token is needed to search GitHub for modules. You can create one at github.com/settings/tokens</string>
     <string name="modules_catalog_token_format_warning">Token should start with ghp_ or github_pat_ and be at least 30 characters</string>
-    <string name="modules_catalog_loading">Loading catalog…</string>
+    <string name="modules_catalog_loading">Loading catalogâ€¦</string>
     <string name="modules_catalog_error">Failed to load catalog</string>
     <string name="modules_catalog_install">Install</string>
-    <string name="modules_catalog_installing">Installing…</string>
+    <string name="modules_catalog_installing">Installingâ€¦</string>
     <string name="modules_catalog_view_github">View on GitHub</string>
     <string name="modules_catalog_skip_token">Skip</string>
     <string name="modules_catalog_open">Open Catalog</string>
@@ -629,7 +641,7 @@ Wi-Fi is required for the first restart because OmniShizuku must connect to the 
     <string name="comput_ai_delete_confirm_title">Delete provider?</string>
     <string name="comput_ai_delete_confirm_text">Remove %1$s? Its saved API key will be deleted too.</string>
     <string name="comput_ai_test_connection">Test connection</string>
-    <string name="comput_ai_test_testing">Testing…</string>
+    <string name="comput_ai_test_testing">Testingâ€¦</string>
     <string name="comput_ai_test_ok">Connected (%1$d models)</string>
     <string name="comput_ai_test_fail">Failed: %1$s</string>
     <string name="comput_ai_test_no_key">Enter an API key before testing.</string>
@@ -672,21 +684,21 @@ Wi-Fi is required for the first restart because OmniShizuku must connect to the 
     <string name="comput_ai_stage_2">Credentials</string>
     <string name="comput_ai_stage_3">Model</string>
     <string name="comput_ai_discover_models">Discover models</string>
-    <string name="comput_ai_discovering">Discovering models…</string>
+    <string name="comput_ai_discovering">Discovering modelsâ€¦</string>
     <string name="comput_ai_models_found">%1$d models found. Tap \"model\" to pick.</string>
-    <string name="comput_ai_models_none">No model list at this endpoint — enter the model manually.</string>
+    <string name="comput_ai_models_none">No model list at this endpoint â€” enter the model manually.</string>
     <string name="comput_ai_pick_model">Pick model</string>
     <string name="comput_ai_default_model">Default (recommended)</string>
     <string name="comput_ai_search_models">Search models</string>
     <string name="comput_ai_no_models_match">No models match</string>
     <string name="comput_ai_switch_title">Switch AI model</string>
     <string name="comput_ai_chip_active">AI: %1$s</string>
-    <string name="comput_ai_chip_active_model">AI: %1$s · %2$s</string>
-    <string name="comput_ai_no_active_toast">No active AI provider configured. Add one in Settings → Comput Console → AI Provider.</string>
+    <string name="comput_ai_chip_active_model">AI: %1$s Â· %2$s</string>
+    <string name="comput_ai_no_active_toast">No active AI provider configured. Add one in Settings â†’ Comput Console â†’ AI Provider.</string>
     <string name="comput_ai_error_hint">Check the active provider and model in Settings.</string>
     <string name="comput_ai_empty_title">No AI providers yet</string>
     <string name="comput_ai_empty_body">Add a provider with your API key to use AI in Comput Console. Start with a preset or enter a custom endpoint.</string>
-    <string name="comput_ai_switch_fail">Couldn’t load models — check the provider connection.</string>
+    <string name="comput_ai_switch_fail">Couldnâ€™t load models â€” check the provider connection.</string>
     <string name="comput_commandium">Commandium</string>
     <string name="comput_commandium_assistant">Commandium AI Assistant</string>
     <string name="comput_commandium_description">Generate shell commands using natural language. AI will output a raw, copyable command.</string>
@@ -700,7 +712,7 @@ Wi-Fi is required for the first restart because OmniShizuku must connect to the 
     <string name="comput_agent_goal_placeholder">e.g. Check battery health and free space</string>
     <string name="comput_agent_run">Run agent</string>
     <string name="comput_agent_stop">Stop</string>
-    <string name="comput_agent_planning">Planning with AI…</string>
+    <string name="comput_agent_planning">Planning with AIâ€¦</string>
     <string name="comput_agent_plan_empty">The agent could not build a plan for this goal.</string>
     <string name="comput_agent_executing">Step %1$d of %2$d</string>
     <string name="comput_agent_final_answer">Result</string>
@@ -716,11 +728,11 @@ Wi-Fi is required for the first restart because OmniShizuku must connect to the 
     <string name="comput_agent_denied">Denied by user</string>
     <string name="comput_agent_stopped">Stopped by user</string>
     <string name="comput_agent_no_output">No output.</string>
-    <string name="comput_agent_summarizing">Summarizing…</string>
+    <string name="comput_agent_summarizing">Summarizingâ€¦</string>
     <string name="comput_agent_safety_title">Agent safety mode</string>
-    <string name="comput_agent_mode_secure">Secure — ask every time</string>
+    <string name="comput_agent_mode_secure">Secure â€” ask every time</string>
     <string name="comput_agent_mode_secure_summary">The agent asks before every command</string>
-    <string name="comput_agent_mode_turbo">Turbo — run without asking</string>
+    <string name="comput_agent_mode_turbo">Turbo â€” run without asking</string>
     <string name="comput_agent_mode_turbo_summary">The agent runs every planned action immediately</string>
     <string name="comput_agent_mode_custom">Custom</string>
     <string name="comput_agent_mode_custom_summary">Per-action settings below</string>
@@ -858,7 +870,7 @@ Wi-Fi is required for the first restart because OmniShizuku must connect to the 
 
     
     <string name="tcp_prompt_dialog_title">Enable Persistent TCP Mode?</string>
-    <string name="tcp_prompt_dialog_message">OmniShizuku is running, but Persistent TCP Mode is currently disabled.\n\nEnabling TCP Mode allows OmniShizuku to stay running and auto-reconnect in the background—even without Wi-Fi—until your device is restarted.</string>
+    <string name="tcp_prompt_dialog_message">OmniShizuku is running, but Persistent TCP Mode is currently disabled.\n\nEnabling TCP Mode allows OmniShizuku to stay running and auto-reconnect in the backgroundâ€”even without Wi-Fiâ€”until your device is restarted.</string>
     <string name="tcp_prompt_dialog_enable">Enable</string>
     <string name="tcp_prompt_dialog_later">Not Now</string>
     <string name="tcp_prompt_dialog_do_not_remind">Don\'t remind me again</string>
@@ -885,7 +897,7 @@ Wi-Fi is required for the first restart because OmniShizuku must connect to the 
     <string name="home_automation_button_view_intents">View intents</string>
     <string name="home_automation_bottom_sheet_intents">Automation Intents</string>
     <string name="home_automation_bottom_sheet_description">Configure intents in Tasker or MacroDroid, or run the command directly from Termux / ADB. Tap any field to copy.</string>
-    <string name="home_automation_connectors_disabled_warning">Connectors are currently disabled. Enable them in Settings → Automation to allow incoming broadcast intents.</string>
+    <string name="home_automation_connectors_disabled_warning">Connectors are currently disabled. Enable them in Settings â†’ Automation to allow incoming broadcast intents.</string>
     <string name="home_automation_device_restriction">To use the start intent on older Android versions without root, you first need to enable ADB over TCP by running %1$s from a PC.</string>
     <string name="home_automation_label_action">Action</string>
     <string name="home_automation_label_package">Package</string>
@@ -956,13 +968,13 @@ Wi-Fi is required for the first restart because OmniShizuku must connect to the 
     <string name="device_owner_inactive">Device Owner is not configured</string>
     <string name="device_owner_inactive_desc">To enable Device Owner, remove all accounts from your device, then run this command via ADB:</string>
     <string name="device_owner_transfer_button">Transfer</string>
-    <string name="device_owner_transfer_dialog_hint">Target application must first be enabled under Android Settings тЖТ Security тЖТ Device admin apps.</string>
+    <string name="device_owner_transfer_dialog_hint">Target application must first be enabled under Android Settings Ñ‚Ð–Ð¢ Security Ñ‚Ð–Ð¢ Device admin apps.</string>
     <string name="device_owner_transfer_dialog_message">This will permanently transfer Device Owner rights from OmniShizuku to the selected application. OmniShizuku will no longer be Device Owner.</string>
     <string name="device_owner_transfer_dialog_title">Transfer Device Ownership?</string>
     <string name="device_owner_transfer_failed">Failed to transfer ownership</string>
     <string name="device_owner_transfer_no_admin_apps">No eligible device admin apps found</string>
     <string name="device_owner_transfer_open_settings">Open Settings</string>
-    <string name="device_owner_transfer_search_hint">Search appsтАж</string>
+    <string name="device_owner_transfer_search_hint">Search appsÑ‚ÐÐ¶</string>
     <string name="device_owner_transfer_select_target">Select target admin app</string>
     <string name="device_owner_transfer_status_active">Active as device admin</string>
     <string name="device_owner_transfer_status_inactive">Inactive (must enable in Settings)</string>
@@ -1026,7 +1038,7 @@ Wi-Fi is required for the first restart because OmniShizuku must connect to the 
     
     <string name="notification_channel_automation_alerts">Automation Alerts</string>
     <string name="notification_auth_missing_title">Auth token required</string>
-    <string name="notification_auth_missing_message">Add the “auth” extra to your intent. You can find your token under Automation in Settings.</string>
+    <string name="notification_auth_missing_message">Add the â€œauthâ€ extra to your intent. You can find your token under Automation in Settings.</string>
     <string name="notification_auth_invalid_title">Invalid auth token</string>
     <string name="notification_auth_invalid_message">Make sure the token in your intent matches the one in OmniShizuku Settings.</string>
     <string name="notification_connectors_disabled_title">Automation connectors disabled</string>
@@ -1069,7 +1081,7 @@ Wi-Fi is required for the first restart because OmniShizuku must connect to the 
     <string name="dialog_adb_pairing_accessibility_navigate">Please start pairing by performing the following steps:\n- Navigate to \"Developer Options\"\n- Enable \"USB debugging\" and \"Wireless debugging\"\n- Tap the left side of \"Wireless debugging\"\n- Tap \"Pair device with pairing code.\" Shizuku will automatically detect the pairing code.</string>
     <string name="adb_error_stop_tcp">Could not stop ADB over TCP</string>
     <string name="enable">Enable</string>
-    <string name="auto_pair_instructions">Pair without typing a code:\n\n1. Developer options → Wireless debugging\n2. Pair device with pairing code\n\nShizuku reads the code and port straight from that dialog and starts itself. Keep the dialog open until pairing finishes.</string>
+    <string name="auto_pair_instructions">Pair without typing a code:\n\n1. Developer options â†’ Wireless debugging\n2. Pair device with pairing code\n\nShizuku reads the code and port straight from that dialog and starts itself. Keep the dialog open until pairing finishes.</string>
     <string name="auto_pair_manual">Manual</string>
     <string name="home_dialog_reboot_required_title">Reboot required</string>
     <string name="home_dialog_reboot_required_message">A device reboot is required for Shizuku to work properly. To continue, please reboot your device.</string>
@@ -1099,6 +1111,21 @@ Wi-Fi is required for the first restart because OmniShizuku must connect to the 
     <string name="tab_shell">Shell</string>
     <string name="tab_labs">Labs</string>
     <string name="lab_more_apps">Shizuku Store</string>
+    <string name="lab_companion_call_recorder">Call recording</string>
+    <string name="dfroot_title">Root &amp; Privilege Check</string>
+    <string name="lab_companion_quick_tiles">Quick Settings tiles</string>
+    <string name="lab_companion_shizuwall">ShizuWall firewall</string>
+    <string name="lab_mixed_audio">Mixed Audio &amp; Focus Manager</string>
+    <string name="lab_sound_master">SoundMaster</string>
+    <string name="lab_call_recording">Call Recording</string>
+    <string name="lab_dfroot">Root &amp; Privilege Check</string>
+    <string name="lab_quick_tiles">Quick Settings Tiles</string>
+    <string name="lab_shizuwall">ShizuWall Firewall</string>
+    <string name="lab_caffeinate">Caffeinate</string>
+    <string name="lab_theme_patcher">Theme Patcher</string>
+    <string name="lab_wallyou">WallYou Wallpapers</string>
+    <string name="lab_filter_active_now">Active now</string>
+    <string name="lab_companion_open_failed">Could not open the companion app or its release page.</string>
     <string name="tab_firewall">Firewall</string>
     <string name="tab_autostart">Autostart</string>
     <string name="labs_filter_allowed">Allowed</string>
@@ -1138,15 +1165,66 @@ Wi-Fi is required for the first restart because OmniShizuku must connect to the 
 
     <string name="hiding_signal_vpn">VPN</string>
     <string name="hiding_vpn_client">VPN client to Hide</string>
+    <string name="hiding_scan_title">Read-only environment report</string>
+    <string name="hiding_scan_description">A local snapshot of configuration signals exposed by Android APIs. It does not test what a third-party app can detect.</string>
+    <string name="hiding_scan_overview">%1$d apps have configured rules across %2$d enabled modes.</string>
+    <string name="hiding_scan_loading">Reading device configuration...</string>
+    <string name="hiding_scan_enabled">Enabled</string>
+    <string name="hiding_scan_disabled">Disabled</string>
+    <string name="hiding_scan_limited">Platform-limited</string>
+    <string name="hiding_scan_unknown">Unknown</string>
+    <string name="hiding_scan_proxy">Proxy</string>
+    <string name="hiding_scan_root">Root access</string>
+    <string name="hiding_scan_mock_location">Mock location</string>
+    <string name="hiding_scan_bootloader">Bootloader state</string>
+    <string name="hiding_scan_emulator">Emulator status</string>
+    <string name="hiding_scan_source_settings">Android Settings (read-only)</string>
+    <string name="hiding_scan_source_connectivity">Android connectivity state</string>
+    <string name="hiding_scan_source_root_check">Local root-capability check; not an app-integrity test</string>
+    <string name="hiding_scan_source_platform_limit">Not reliably exposed by a public Android API</string>
+    <string name="hiding_scan_global_warning">Existing Hiding modes change real device settings while active. Other apps may observe those global changes; Android does not guarantee per-app concealment.</string>
+    <string name="hiding_matrix_title">Compatibility matrix - reporting only</string>
+    <string name="hiding_matrix_android_api">Android API</string>
+    <string name="hiding_matrix_shizuku">Shizuku</string>
+    <string name="hiding_matrix_adb">ADB</string>
+    <string name="hiding_matrix_backend_root">Root</string>
+    <string name="hiding_matrix_row">%1$s: %2$s | %3$s: %4$s | %5$s: %6$s | %7$s: %8$s</string>
+    <string name="hiding_matrix_settings">Settings and connectivity</string>
+    <string name="hiding_matrix_root_signal">Root availability</string>
+    <string name="hiding_matrix_limited_signals">Bootloader, emulator, mock-location status</string>
+    <string name="hiding_matrix_read_only">Read-only</string>
+    <string name="hiding_matrix_not_used">Not used</string>
+    <string name="hiding_matrix_limited">Limited</string>
+    <string name="hiding_matrix_capability_check">Capability check</string>
+    <string name="hiding_matrix_not_checked">Not checked</string>
+    <string name="hiding_scan_verification_note">The report verifies local settings only. It cannot verify what other apps see or guarantee compatibility.</string>
 
     <string name="tab_force_dark">Force dark mode</string>
     <string name="force_dark_gate">Force dark mode</string>
     <string name="force_dark_gate_disabled">Force dark mode is off</string>
     <string name="force_dark_count">%1$d forced</string>
+    <string name="force_dark_batch_title">Update visible apps</string>
+    <string name="force_dark_batch_force_visible">Force dark for %1$d visible apps</string>
+    <string name="force_dark_batch_clear_visible">Clear force dark for %1$d visible apps</string>
+    <string name="force_dark_batch_force_message">Force dark for %1$d visible apps? Running apps will be restarted so the setting takes effect.</string>
+    <string name="force_dark_batch_clear_message">Clear force dark for %1$d visible apps? Running apps will be restarted so the setting takes effect.</string>
+    <string name="force_dark_batch_force">Force visible</string>
+    <string name="force_dark_batch_clear">Clear visible</string>
+    <string name="force_dark_batch_applying">Updating visible apps…</string>
     <string name="force_dark_filter_forced">Forced</string>
     <string name="force_dark_filter_not">Not forced</string>
     <string name="force_dark_empty">Nothing is forced dark.</string>
     <string name="force_dark_system_theme">Switch system theme instead</string>
+    <string name="force_dark_overview_title">Per-app theme controls</string>
+    <string name="force_dark_overview_summary">%1$d apps have a force-dark rule saved. Shizuku applies the device setting only while a selected app is in the foreground.</string>
+    <string name="force_dark_compatibility_note">Android does not expose a reliable scanner for another app\'s native dark theme or force-dark support. A saved rule is not a guarantee, and colors or images may look wrong.</string>
+    <string name="force_dark_advanced_limits">AMOLED black, dimming, intensity controls, and per-app schedules require app or platform support that this mechanism cannot provide reliably.</string>
+    <string name="force_dark_system_theme_summary">This changes the device-wide theme while selected apps are open. It is not a per-app theme.</string>
+    <string name="force_dark_filter_all">All</string>
+    <string name="force_dark_status_forced">Force-dark rule saved; app compatibility varies</string>
+    <string name="force_dark_status_unknown">No rule; native and force-dark support unknown</string>
+    <string name="force_dark_status_disabled">Saved rule; controller is off</string>
+    <string name="force_dark_none_unforced">Every listed app already has a force-dark rule.</string>
     <string name="force_dark_toggled">Forced closed the app</string>
     <string name="force_dark_notification_title">Force dark mode is on</string>
     <string name="force_dark_notification_text">An app on the force dark mode list is open</string>
@@ -1165,6 +1243,9 @@ Wi-Fi is required for the first restart because OmniShizuku must connect to the 
     <string name="power_bootloader">Reboot to bootloader</string>
     <string name="power_bootloader_summary">Restart into fastboot mode to connect to a computer.</string>
     <string name="power_bootloader_confirm">The phone will restart into the bootloader and stay there until you restart it, usually from a computer.</string>
+    <string name="power_safe_mode">Reboot to safe mode</string>
+    <string name="power_safe_mode_summary">Restart Android with third-party apps disabled.</string>
+    <string name="power_safe_mode_confirm">The phone will restart in safe mode. Third-party apps will be temporarily disabled.</string>
     <string name="power_off">Power off</string>
     <string name="power_off_summary">Turn off the phone.</string>
     <string name="power_off_confirm">The phone will turn off now. Unsaved work will be lost.</string>
@@ -1178,8 +1259,20 @@ Wi-Fi is required for the first restart because OmniShizuku must connect to the 
     <string name="power_restart_system_ui">Restart System UI</string>
     <string name="power_restart_system_ui_summary">Restart the status bar, navigation bar and notification shade. Requires root.</string>
     <string name="power_needs_root">Root is required, but this device is not rooted.</string>
-    <string name="power_needs_shizuku_rooted">Shizuku is not running. Only soft reboot is available.</string>
+    <string name="power_needs_shizuku_rooted">Shizuku is not running. Only the actions that need root are available.</string>
     <string name="power_failed">Could not run %1$s</string>
+    <string name="power_needs_android">Not available on this Android version.</string>
+    <string name="power_needs_admin">Needs OmniShizuku to be a device admin.</string>
+    <string name="power_section_main">Power</string>
+    <string name="power_section_advanced">Advanced power</string>
+    <string name="power_fastbootd">Reboot to fastbootd</string>
+    <string name="power_fastbootd_summary">Restart into userspace fastboot to flash system partitions.</string>
+    <string name="power_fastbootd_confirm">The phone will restart into fastbootd and stay there until you leave it, usually from a computer.</string>
+    <string name="power_download">Reboot to download mode</string>
+    <string name="power_download_summary">Restart into the manufacturer\'s flashing mode.</string>
+    <string name="power_download_confirm">The phone will restart into download mode and stay there until you restart it.</string>
+    <string name="power_lock">Lock screen</string>
+    <string name="power_lock_summary">Lock the phone now, as if its screen lock had timed out.</string>
     <string name="tab_display">Display</string>
     <string name="display_description">Change the screen resolution, density, and refresh rate. If the screen becomes hard to use, tap Reset next to the setting.</string>
     <string name="display_needs_shizuku">Start Shizuku to view or change these settings.</string>
@@ -1199,6 +1292,27 @@ Wi-Fi is required for the first restart because OmniShizuku must connect to the 
     <string name="display_failed">Could not change %1$s</string>
     <string name="display_hz">%1$d Hz</string>
     <string name="display_modes_missing">Could not detect supported refresh rates. Enter a value manually.</string>
+    <string name="display_confirmed">Display changes kept</string>
+    <string name="display_restored">Previous display configuration restored</string>
+    <string name="display_profile">Display profile</string>
+    <string name="display_information">Display information</string>
+    <string name="display_information_unavailable">Unavailable until Shizuku is running.</string>
+    <string name="display_information_mode">Mode %1$d â€¢ %2$d Hz â€¢ %3$d dpi</string>
+    <string name="display_information_logical">Logical size: %1$dx%2$d</string>
+    <string name="display_information_modes">Supported modes: %1$d â€¢ HDR: %2$s</string>
+    <string name="display_information_hdr_missing">not reported</string>
+    <string name="display_wide_gamut_supported">Wide colour gamut supported</string>
+    <string name="display_wide_gamut_missing">Wide colour gamut not reported</string>
+    <string name="display_restore_last">Restore last saved configuration</string>
+    <string name="display_profiles">Display profiles</string>
+    <string name="display_profiles_summary">Profiles change only settings supported by the device. Every profile is applied temporarily first and must be confirmed.</string>
+    <string name="display_custom_profile_name">Custom profile name</string>
+    <string name="display_save_current">Save current values</string>
+    <string name="display_profile_saved">Profile saved</string>
+    <string name="display_confirm_title">Confirm display change</string>
+    <string name="display_confirm_message">The display will automatically be restored in %1$d seconds unless you confirm that it remains usable.</string>
+    <string name="display_keep_changes">Keep changes</string>
+    <string name="display_restore">Restore</string>
     <string name="activities_apps_count">%1$d apps</string>
     <string name="activities_count">%1$d activities</string>
     <string name="activities_launcher">Launcher</string>
@@ -1323,6 +1437,9 @@ Wi-Fi is required for the first restart because OmniShizuku must connect to the 
     <string name="log_filter_all">All</string>
     <string name="log_filter_problems">Error</string>
     <string name="log_refresh">Pull the newest from logcat</string>
+    <string name="log_live_start">Refresh every second</string>
+    <string name="log_live_stop">Stop refreshing every second</string>
+    <string name="log_line_copied">Line copied</string>
     <string name="log_save">Save</string>
     <string name="log_clear">Clear</string>
     <string name="log_cleared">Log cleared</string>
@@ -1338,7 +1455,7 @@ Wi-Fi is required for the first restart because OmniShizuku must connect to the 
     <string name="log_capture_device">Entire device</string>
     <string name="log_capture_choose">App to record</string>
     <string name="log_capture_choose_hint">Search apps</string>
-    <string name="log_capture_running">Recording %1$s · %2$d lines · %3$s</string>
+    <string name="log_capture_running">Recording %1$s Â· %2$d lines Â· %3$s</string>
     <string name="log_capture_idle">Nothing is being recorded.</string>
     <string name="log_capture_waiting">Recording. Nothing has been logged yet.</string>
     <string name="log_capture_empty">Nothing has been recorded yet.</string>
@@ -1384,6 +1501,7 @@ Wi-Fi is required for the first restart because OmniShizuku must connect to the 
 
     <string name="hiding_carries_session_usb">Not applied: Shizuku uses USB debugging, so hiding it would stop Shizuku.</string>
     <string name="tab_settings">Settings</string>
+    <string name="tab_dolphy">Dolphy</string>
     <string name="home_status_transport_label">Transport</string>
     <string name="home_status_started_with">Current</string>
     <string name="home_status_started_default">Default</string>
@@ -1433,6 +1551,35 @@ Wi-Fi is required for the first restart because OmniShizuku must connect to the 
     <string name="catalog_apk_installed">%1$s installed</string>
     <string name="catalog_install_failed">The install could not be started.</string>
     <string name="catalog_view_github">View on GitHub</string>
+    <string name="catalog_refresh">Refresh apps</string>
+    <string name="catalog_open_directory">Open app directory</string>
+    <string name="catalog_clear_search">Clear search</string>
+    <string name="catalog_only_apk">APK only</string>
+    <string name="catalog_favorites">Favorites</string>
+    <string name="catalog_no_favorites">No favorites yet. Tap the heart on an app to save it here.</string>
+    <string name="catalog_no_results">No apps match these filters.</string>
+    <string name="catalog_add_favorite">Add to favorites</string>
+    <string name="catalog_remove_favorite">Remove from favorites</string>
+    <string name="catalog_uncategorized">Uncategorized</string>
+    <string name="catalog_stars">%1$d stars</string>
+    <string name="catalog_updated_date">Updated %1$s</string>
+    <string name="catalog_release_summary">Release %1$s · %2$s</string>
+    <string name="catalog_install">Install</string>
+    <string name="catalog_installing">Installing\u2026</string>
+    <string name="catalog_download_apk">Download APK</string>
+    <string name="catalog_saving">Saving\u2026</string>
+    <string name="catalog_download_choice_title">Get this APK</string>
+    <string name="catalog_download_choice_message">Install %1$s now, or save the APK in Downloads?</string>
+    <string name="catalog_install_now">Install now</string>
+    <string name="catalog_save_apk_only">Save APK only</string>
+    <string name="catalog_download_failed">APK download failed: %1$s</string>
+    <string name="catalog_apk_saved">%1$s APK saved to Downloads</string>
+    <string name="catalog_apk_cleanup_failed">The temporary APK could not be removed.</string>
+    <string name="catalog_details_title">App details</string>
+    <string name="catalog_readme">README</string>
+    <string name="catalog_readme_loading">Loading README\u2026</string>
+    <string name="catalog_readme_unavailable">README is not available for this repository.</string>
+    <string name="catalog_readme_page">%1$d of %2$d</string>
     <string name="modules_repo_retry">Retry</string>
     <string name="modules_repo_error">Could not load the repositories.</string>
     <string name="modules_repo_by_author">by %1$s</string>
@@ -1503,6 +1650,13 @@ Wi-Fi is required for the first restart because OmniShizuku must connect to the 
     <string name="tools_terminal_summary">Run shell commands in any terminal app, using rish</string>
     <string name="tools_battery">Battery optimization</string>
     <string name="intents_title">Intents</string>
+    <string name="intents_subtitle">Build and send supported intents. Review before execution.</string>
+    <string name="home_section_status">Status</string>
+    <string name="home_section_actions">Server Actions</string>
+    <string name="home_section_methods">Start Methods</string>
+    <string name="home_section_device">Device Details</string>
+    <string name="home_section_metrics">Live Metrics</string>
+    <string name="home_section_support">Support</string>
     <string name="about_package">Package</string>
     <string name="check_for_updates_now">Check now</string>
     <string name="start_failed">Could not start Shizuku</string>
@@ -1654,7 +1808,7 @@ Wi-Fi is required for the first restart because OmniShizuku must connect to the 
     <string name="permissions_allowed">Allowed</string>
     <string name="permissions_action_allow">Allow</string>
     <string name="permissions_action_settings">Settings</string>
-    <string name="permissions_open_settings_hint">Android will not ask again. Turn it on under App info → Permissions.</string>
+    <string name="permissions_open_settings_hint">Android will not ask again. Turn it on under App info â†’ Permissions.</string>
     <string name="permissions_notifications">Notifications</string>
     <string name="permissions_notifications_summary">Shows the pairing code, start progress and errors.</string>
     <string name="permissions_nearby">Nearby devices</string>
@@ -1672,7 +1826,7 @@ Wi-Fi is required for the first restart because OmniShizuku must connect to the 
     <string name="settings_support_coffee">Buy me a coffee</string>
     <string name="settings_support_coffee_note">Support the development of Shizuku-Next</string>
     <string name="settings_contributors">Contributors</string>
-    <string name="settings_contributors_hint">Drag to explore · Pinch to zoom · Tap for details</string>
+    <string name="settings_contributors_hint">Drag to explore Â· Pinch to zoom Â· Tap for details</string>
     
     <plurals name="contributor_commits">
         <item quantity="one">%1$d commit</item>
@@ -1693,7 +1847,37 @@ Wi-Fi is required for the first restart because OmniShizuku must connect to the 
     <string name="contributor_summary_code_translations">Worked on %1$s, and translated the app into %2$s.</string>
     <string name="contributor_summary_default">Contributor</string>
     <string name="settings_legacy_pairing">Legacy pairing</string>
-    <string name="settings_legacy_pairing_summary">Enter the pairing code in a dialog instead of a notification</string>
+    <string name="settings_legacy_pairing_summary">Enter the pairing code in a dialog instead of a notification</string>    <string name="legacy_rish_channel_description">Keeps legacy Rish shell binder compatibility available while OmniShizuku server is running.</string>
+    <string name="legacy_rish_notification_title">OmniShizuku Compatibility</string>
+    <string name="legacy_rish_state_active">Keeping legacy Rish shell Binder available for compatible apps.</string>
+    <string name="legacy_rish_state_starting">Starting legacy Rish compatibility…</string>
+    <string name="legacy_rish_state_reconnecting">Reconnecting legacy Rish compatibility…</string>
+    <string name="legacy_rish_state_waiting">Waiting for Shizuku server to keep legacy Rish shell Binder available.</string>
+    <string name="legacy_rish_state_stopping">Stopping legacy Rish compatibility…</string>
+    <string name="legacy_rish_state_error">Legacy Rish compatibility error: %1$s</string>
+    <string name="legacy_rish_state_disabled">Legacy Rish compatibility is disabled.</string>
+    <string name="legacy_rish_unknown_error">Unknown error</string>
+    <string name="legacy_rish_action_disable">Disable</string>
+    <string name="settings_legacy_rish_compatibility">Legacy Rish compatibility</string>
+    <string name="settings_legacy_rish_compatibility_summary">Keep legacy Rish shell Binder available for compatible apps while the server runs</string>
+    <string name="settings_legacy_rish_server_status">Shizuku server</string>
+    <string name="settings_legacy_rish_lifecycle_status">Compatibility status</string>
+    <string name="settings_legacy_rish_binder_status">Binder availability</string>
+    <string name="settings_legacy_rish_service_status">Service status</string>
+    <string name="settings_legacy_rish_last_event">Last event</string>
+    <string name="settings_legacy_rish_error">Error / recovery</string>
+    <string name="settings_legacy_rish_status_running">Running</string>
+    <string name="settings_legacy_rish_status_stopped">Stopped</string>
+    <string name="settings_legacy_rish_status_available">Available</string>
+    <string name="settings_legacy_rish_status_unavailable">Unavailable</string>
+    <string name="settings_legacy_rish_status_none">None</string>
+    <string name="settings_legacy_rish_status_active">Active</string>
+    <string name="settings_legacy_rish_status_waiting">Waiting for server</string>
+    <string name="settings_legacy_rish_status_starting">Starting</string>
+    <string name="settings_legacy_rish_status_reconnecting">Reconnecting</string>
+    <string name="settings_legacy_rish_status_stopping">Stopping</string>
+    <string name="settings_legacy_rish_status_error">Error</string>
+    <string name="settings_legacy_rish_status_disabled">Disabled</string>
 
     
     <string name="bug_report_dialog_before_reporting">First, please do the following:</string>
@@ -1834,7 +2018,7 @@ Wi-Fi is required for the first restart because OmniShizuku must connect to the 
     
     <string name="error">Error</string>
     <string name="off">Off</string>
-    <string name="accessibility_service_description">Pairs wireless debugging without typing the code.\n\nShizuku reads the pairing code and port from the system\'s “Pair with device” screen, pairs, and starts itself. On TVs (e.g. Android 14+) it drives the whole flow and switches off once a code is found.</string>
+    <string name="accessibility_service_description">Pairs wireless debugging without typing the code.\n\nShizuku reads the pairing code and port from the system\'s â€œPair with deviceâ€ screen, pairs, and starts itself. On TVs (e.g. Android 14+) it drives the whole flow and switches off once a code is found.</string>
 
     
     <string name="tab_manage">App ops</string>
@@ -1844,6 +2028,10 @@ Wi-Fi is required for the first restart because OmniShizuku must connect to the 
     <string name="manage_filter_system">System</string>
     <string name="manage_filter_disabled">Disabled</string>
     <string name="manage_filter_hidden">Hidden</string>
+    <string name="manage_filter_running">Running</string>
+    <string name="manage_filter_privileged">Privileged</string>
+    <string name="manage_filter_special">Special access</string>
+    <string name="manage_filter_running_unavailable">Start Shizuku to read the running processes.</string>
     <string name="manage_filter_empty">Nothing in this filter.</string>
     <string name="manage_empty">No apps found.</string>
     <string name="manage_status_system">System</string>
@@ -1870,6 +2058,8 @@ Wi-Fi is required for the first restart because OmniShizuku must connect to the 
     <string name="app_section_info">Info</string>
     <string name="app_permissions_note">Only permissions whose protection includes development, or the dangerous ones, can be changed through adb; the platform refuses the rest however trusted Shizuku is, so those rows keep their switch off.</string>
     <string name="app_permissions_none">This app has no system permissions.</string>
+    <string name="app_permission_group_other">Other permissions</string>
+    <string name="app_permission_group_summary">%1$s · %2$d of %3$d granted</string>
     <string name="app_permission_locked">%1$s, cannot be changed through ADB</string>
     <string name="app_permission_granted">Permission granted</string>
     <string name="app_permission_revoked">Permission revoked</string>
@@ -1991,6 +2181,8 @@ Wi-Fi is required for the first restart because OmniShizuku must connect to the 
     <string name="wifi_passwords_all_actions">All networks</string>
     <string name="wifi_passwords_connected">Connected</string>
     <string name="wifi_passwords_connect">Connect</string>
+    <string name="wifi_passwords_disconnect">Disconnect</string>
+    <string name="wifi_passwords_disconnected_toast">Disconnected from %1$s</string>
     <string name="wifi_passwords_wifi_off">Wi-Fi is off. Turn it on and try again.</string>
     <string name="wifi_passwords_wifi_off_hint">Wi-Fi is off. Turn it on to connect.</string>
     <string name="wifi_passwords_connected_toast">Connected to %1$s</string>
@@ -2001,6 +2193,36 @@ Wi-Fi is required for the first restart because OmniShizuku must connect to the 
     <string name="wifi_passwords_forget_all_message">All saved networks will be forgotten, including the current network. This cannot be undone.</string>
     <string name="wifi_passwords_forgot_all">%1$d networks forgotten</string>
     <string name="wifi_passwords_action_failed">Action failed. Check the log for details.</string>
+    <string name="wifi_passwords_weak_security_warning">%1$d saved network(s) use open or WEP security.</string>
+    <string name="wifi_passwords_qr_confirm">Authenticate and show QR</string>
+    <string name="wifi_credentials_reveal_title">Reveal saved password?</string>
+    <string name="wifi_credentials_reveal_message">Show the password for %1$s? Anyone who can see your screen may read it.</string>
+    <string name="wifi_credentials_qr_title">Share this Wi-Fi network?</string>
+    <string name="wifi_credentials_qr_message">The QR code contains access details for %1$s. Anyone who scans it can join this network.</string>
+    <string name="wifi_credentials_qr_warning">This QR code contains the network credentials. Keep it private.</string>
+    <string name="wifi_credentials_qr_unsupported">This QR format cannot represent OWE security.</string>
+    <string name="wifi_credentials_auth_title">Verify to show Wi-Fi credentials</string>
+    <string name="wifi_credentials_reveal_subtitle">Reveal the saved password for %1$s</string>
+    <string name="wifi_credentials_qr_subtitle">Show a shareable QR code for %1$s</string>
+    <string name="wifi_credentials_copy_subtitle">Copy the saved password for %1$s</string>
+    <string name="wifi_credentials_auth_unavailable">Authentication is unavailable; credentials remain hidden.</string>
+    <string name="wifi_credentials_auth_required">Set up a device screen lock or strong biometrics before accessing saved Wi-Fi credentials.</string>
+    <string name="wifi_credentials_auth_failed">Authentication was not completed; credentials remain hidden.</string>
+    <string name="wifi_connection_details">Current connection details</string>
+    <string name="wifi_connection_band_24">2.4 GHz</string>
+    <string name="wifi_connection_band_5">5 GHz</string>
+    <string name="wifi_connection_band_6">6 GHz</string>
+    <string name="wifi_connection_frequency">%1$s (%2$d MHz)</string>
+    <string name="wifi_connection_signal">%1$d dBm - %2$s</string>
+    <string name="wifi_connection_signal_excellent">Excellent signal</string>
+    <string name="wifi_connection_signal_good">Good signal</string>
+    <string name="wifi_connection_signal_fair">Fair signal</string>
+    <string name="wifi_connection_signal_weak">Weak signal</string>
+    <string name="wifi_connection_link_speed">%1$d Mbps link speed</string>
+    <string name="wifi_connection_ip">IP: %1$s</string>
+    <string name="wifi_connection_gateway">Gateway: %1$s</string>
+    <string name="wifi_connection_dns">DNS: %1$s</string>
+    <string name="wifi_connection_details_unavailable">Link diagnostics are not available for this connection.</string>
     <string name="wifi_backup_export">Export networks</string>
     <string name="wifi_backup_import">Import networks</string>
     <string name="wifi_backup_export_message">Saves your networks and passwords to a file. You can protect the file with a password. Without the password, the file cannot be opened.</string>
@@ -2008,6 +2230,9 @@ Wi-Fi is required for the first restart because OmniShizuku must connect to the 
     <string name="wifi_backup_format_compressed">Compressed</string>
     <string name="wifi_backup_password">Password</string>
     <string name="wifi_backup_password_hint">Leave empty to create an unprotected file.</string>
+    <string name="wifi_backup_unencrypted_title">Export without encryption?</string>
+    <string name="wifi_backup_unencrypted_message">This file will contain %1$d saved network credential(s) without encryption. Anyone with the file can read the passwords.</string>
+    <string name="wifi_backup_unencrypted_confirm">Export unprotected</string>
     <string name="wifi_backup_needs_android8">Password protection needs Android 8 or later.</string>
     <string name="wifi_backup_exported">%1$d networks written</string>
     <string name="wifi_backup_imported">%1$d of %2$d networks added</string>
@@ -2040,6 +2265,7 @@ Wi-Fi is required for the first restart because OmniShizuku must connect to the 
     <string name="files_action_select_all">Select all</string>
     <string name="files_action_rename">Rename</string>
     <string name="files_action_copy">Copy</string>
+    <string name="files_action_share">Share</string>
     <string name="files_action_cut">Cut</string>
     <string name="files_action_paste_copy">Paste here</string>
     <string name="files_action_paste_move">Move here</string>
@@ -2057,10 +2283,42 @@ Wi-Fi is required for the first restart because OmniShizuku must connect to the 
     <string name="files_working_extracting">Extracting</string>
 
 <string name="tab_install">App installer</string>
+    <string name="tab_debloater">Universal Debloater (UAD)</string>
+    <string name="tab_systemui_tuner">SystemUI Tuner</string>
+    <string name="tab_enforce_doze">Enforce Doze (Deep Sleep)</string>
+    <string name="tab_private_dns">Private DNS Controller</string>
+    <string name="tab_freezer">App Freezer</string>
+    <string name="tab_audio_master">Audio Stream Master</string>
+    <string name="tab_carrier_tether">Carrier Tethering</string>
+    <string name="tab_screen_security">Screen Security &amp; DRM</string>
+    <string name="tab_autodnd">Auto DND (Zen Mode)</string>
+    <string name="tab_optimizer">Axeron Gaming Optimizer</string>
+    <string name="tab_edge_lighting">Notification Edge Lighting</string>
+    <string name="tab_media_keys">Volume Key Track Skipper</string>
+    <string name="tab_essentials">Essentials Hub</string>
+    <string name="tab_dynamic_island">Dynamic Island</string>
+    <string name="tab_battery_center">Battery Center &amp; Guard</string>
+    <string name="tab_smart_pixels">Smart Pixels (AMOLED Saver)</string>
+    <string name="tab_watermark">Photo Watermark &amp; EXIF</string>
+    <string name="tab_pocket_mode">Pocket Mode Guard</string>
+    <string name="tab_shut_up">Shut Up (Media Muter)</string>
 <string name="install_no_file">No package chosen</string>
 <string name="install_choose">Choose</string>
-<string name="install_choose_hint">APK, APKS, or XAPK file</string>
+<string name="install_choose_hint">APK, APKS, APKM, XAPK, or ZIP file</string>
 <string name="install_action">Install</string>
+<string name="install_bulk">Bulk</string>
+<string name="install_bulk_queue">Bulk queue (%1$d)</string>
+<string name="install_bulk_limit">The queue is limited to %1$d files. The remaining selections were skipped.</string>
+<string name="install_bulk_file">Package %1$d</string>
+<string name="install_bulk_current">Installing \u00b7 %1$s</string>
+<string name="install_bulk_action">Install %1$d packages</string>
+<string name="install_bulk_running">Installing %1$d of %2$d</string>
+<string name="install_bulk_installed">Installed: %1$s</string>
+<string name="install_bulk_failed">Failed: %1$s</string>
+<string name="install_zip_bundle">ZIP bundle</string>
+<string name="install_zip_bundle_desc">Every app inside is installed in turn. A split app inside the zip is installed as one app.</string>
+<string name="install_split_bundle">Split package</string>
+<string name="install_split_bundle_desc">Its splits are installed together as one app.</string>
 <string name="install_running">Installing\u2026</string>
 <string name="install_done">Installed.</string>
 
@@ -2147,4 +2405,348 @@ Wi-Fi is required for the first restart because OmniShizuku must connect to the 
     <string name="nightdog_title">NightDog Beta</string>
     <string name="nightdog_summary">Lightweight system monitor with zero energy consumption</string>
     <string name="nightdog_description">NightDog monitors server health using inotify (zero polling). Runs as shell process.</string>
+
+    <string name="wireless_adb_pin_service_description">Enters the wireless ADB pairing PIN into the systemâ€™s â€œPair with deviceâ€ dialog through an accessibility service.\n\nOnly the settings apps that host that dialog are read, and only after you switch automatic entry on in settings.</string>
+
+    <string name="settings_wireless_adb_auto_pin">Auto-enter wireless ADB pairing PIN</string>
+    <string name="settings_wireless_adb_auto_pin_summary">Let an accessibility service enter the pairing PIN into the â€œPair with deviceâ€ dialog. Off: you type it yourself. Manual: the manager tells you when the dialog is up. Automatic: the PIN is entered for you.</string>
+    <string name="settings_wireless_adb_auto_pin_off">Off</string>
+    <string name="settings_wireless_adb_auto_pin_manual">Manual</string>
+    <string name="settings_wireless_adb_auto_pin_automatic">Automatic</string>
+    <string name="settings_wireless_adb_pin">Pairing PIN</string>
+    <string name="settings_wireless_adb_pin_summary">The 6-digit PIN the accessibility service enters when automatic mode is on.</string>
+    <string name="settings_wireless_adb_auto_pin_enabled">Automatic pairing PIN entry is on. Open the â€œPair with deviceâ€ dialog in settings and the PIN will be filled in for you.</string>
+    <string name="settings_wireless_adb_auto_pin_summary_accessibility_on">Accessibility service is enabled. PIN will be entered automatically when the pairing dialog appears.</string>
+    <string name="settings_wireless_adb_auto_pin_summary_accessibility_off">Accessibility service is not enabled. Automatic mode will not work until you enable it in Accessibility settings.</string>
+    <string name="settings_wireless_adb_auto_pin_accessibility_needed">Accessibility permission is required for automatic PIN entry. Please enable it in Accessibility settings.</string>
+    <string name="settings_wireless_adb_auto_pin_manual_enabled">Manual mode is on. You will be notified when the pairing dialog appears.</string>
+    <string name="wireless_adb_pin_entered">Pairing PIN entered automatically.</string>
+    <string name="wireless_adb_pin_not_found">Could not find the pairing PIN field.</string>
+
+
+    <!-- Call Recorder -->
+    <string name="call_recorder_title">Call Recorder</string>
+    <string name="call_recorder_notification_title">Call Recording Active</string>
+    <string name="call_recorder_start">Start Recording</string>
+    <string name="call_recorder_stop">Stop Recording</string>
+    <string name="call_recorder_recordings">Recordings</string>
+    <string name="call_recorder_settings">Settings</string>
+    <string name="call_recorder_about">About</string>
+    <string name="call_recorder_auto_record">Auto-Record Calls</string>
+    <string name="call_recorder_record_incoming">Record Incoming</string>
+    <string name="call_recorder_record_outgoing">Record Outgoing</string>
+    <string name="call_recorder_ignore_anonymous">Ignore Anonymous</string>
+    <string name="call_recorder_ignore_contacts">Ignore Contacts</string>
+    <string name="call_recorder_no_recordings">No recordings yet</string>
+    <string name="call_recorder_unknown">Unknown</string>
+    <string name="call_recorder_legal">Recording calls may require consent. Check your local laws.</string>
+    <string name="call_recorder_license">Licensed under GNU GPL v3.0</string>
+
+    <!-- Unified first-launch disclaimer. All six legal sections are shown on a single
+         scrollable screen; a 5-second countdown gates the consent checkbox. -->
+    <string name="onboarding_disclaimer_title">Before You Continue</string>
+    <string name="onboarding_disclaimer_intro">Please read the following sections carefully. OmniShizuku grants system-level privileges, which can change how your device behaves and what third parties can do with it. By continuing, you acknowledge these risks and accept full responsibility.</string>
+    <string name="onboarding_disclaimer_section_1_title">1. What OmniShizuku Provides</string>
+    <string name="onboarding_disclaimer_section_1_body">OmniShizuku provides access to system-level APIs through the Shizuku framework. It is provided as-is, without warranty of any kind, express or implied.</string>
+    <string name="onboarding_disclaimer_section_2_title">2. Real Privileges Granted</string>
+    <string name="onboarding_disclaimer_section_2_body">Using OmniShizuku grants real system privileges to applications. These privileges allow apps to perform actions that are normally restricted, including modifying system settings, accessing protected data, and controlling device behavior.</string>
+    <string name="onboarding_disclaimer_section_3_title">3. Device Owner Side Effects</string>
+    <string name="onboarding_disclaimer_section_3_body">Enabling device owner or profile owner mode may have side effects, including the inability to uninstall certain apps, restrictions on factory reset, and additional management controls enforced by the device.</string>
+    <string name="onboarding_disclaimer_section_4_title">4. Root Access Risks</string>
+    <string name="onboarding_disclaimer_section_4_body">Using root access bypasses Android\'s security model. Root access can expose your device to malware, compromise sensitive data, and may void your device warranty. Proceed with caution.</string>
+    <string name="onboarding_disclaimer_section_5_title">5. Third-Party Behavior</string>
+    <string name="onboarding_disclaimer_section_5_body">OmniShizuku may interact with third-party applications and services. We are not responsible for the behavior, data collection, or security practices of third-party apps you choose to grant privileges to.</string>
+    <string name="onboarding_disclaimer_section_6_title">6. License and Legal</string>
+    <string name="onboarding_disclaimer_section_6_body">OmniShizuku is distributed under the GNU General Public License v3.0 (GPL-3.0). Use of this software is at your own risk. See LICENSE for full terms.</string>
+    <string name="onboarding_disclaimer_section_7_title">7. Banking, Financial and Security Warning</string>
+    <string name="onboarding_disclaimer_section_7_body">OmniShizuku can bypass screen-security protections (such as FLAG_SECURE) that banking, financial and other security-sensitive apps rely on. Granting system privileges may allow apps to observe sensitive screens, capture input, or interfere with security mechanisms. Do not grant privileges to apps you do not trust, and avoid using privileged apps while performing banking, payments or other sensitive operations.</string>
+    <string name="onboarding_disclaimer_agree_button">I Agree and Proceed</string>
+    <string name="onboarding_disclaimer_agree_label">I have read and agree to the above</string>
+
+
+    <string name="this_app_requires_u_shizuku">This app requires </string>
+    <string name="debloater">Debloater</string>
+    <string name="themepatcher">ThemePatcher</string>
+    <string name="lookback">LookBack</string>
+    <string name="localshell">LocalShell</string>
+    <string name="intent_shell">IntentShell</string>
+    <string name="desc_intent_shell">Execute raw adb commands, on-demand through intents.</string>
+    <string name="desc_adb_shell">Locally execute raw adb commands.</string>
+    <string name="desc_lookback">Seamlessly downgrade apps to older versions, without re-install.</string>
+    <string name="desc_themepatcher">Use premium themes from the theme store in oppo, oneplus or realme devices for free.</string>
+    <string name="desc_debloater">Uninstall unnecessary system apps to remove ads, save battery and improve performance.</string>
+    <string name="_100">100</string>
+    <string name="percentage_sign">%</string>
+    <string name="soundmaster">SoundMaster</string>
+    <string name="desc_soundmaster">Control audio output of individual apps, play on multiple outputs simultaneously, and more! </string>
+    <string name="new_slider_for">Select which app to control :</string>
+    <string name="no_sliders_added">No sliders added</string>
+    <string name="new_slider">New Slider</string>
+    <string name="removable_apps">Removable apps -</string>
+    <string name="please_wait">Please waitâ€¦</string>
+    <string name="welcome">Welcome!</string>
+    <string name="ensure_no_adb_restrictions">Open the Shizuku app to ensure there are no warnings.</string>
+    <string name="directions_lookback">Select an apk file to be installed as a downgrade.</string>
+    <string name="directions_themepatcher">Pick any premium theme / font / wallpaper from the theme store, then take a short Free Trial.</string>
+    <string name="app">App</string>
+    <string name="no_description">no description</string>
+    <string name="stereo">Stereo:</string>
+    <string name="left">Left</string>
+    <string name="right">Right</string>
+    <string name="eq">EQ:</string>
+    <string name="low_bands">Low Bands</string>
+    <string name="mid_bands">Mid Bands</string>
+    <string name="high_bands">High Bands</string>
+    <string name="command_getevent">getevent -q</string>
+    <string name="switch_output_device">Switch Output Device:</string>
+    <string name="default_">Default</string>
+    <string name="run">Run</string>
+    <string name="enter_command">Enter Commandâ€¦</string>
+    <string name="accept_adb_intents">Accept adb intents</string>
+    <string name="intent_shell_security">Intent shell locks for 5 minutes after usage of a wrong access key, to prevent brute force attempts.</string>
+    <string name="access_key">Access key</string>
+    <string name="ok">OK</string>
+    <string name="key_copied_to_clipboard">Key copied to clipboard</string>
+    <string name="trial_item_detected_generating_patch">Trial item detected, generating patch..</string>
+    <string name="patched">Patched - </string>
+    <string name="select_audio_output">Select Audio Output :</string>
+    <string name="confirm_to_uninstall">Uninstall</string>
+    <string name="links">Links :</string>
+    <string name="soundmaster_initial_noti">Make sure to disable %1$s before you power off the device.</string>
+    <string name="url_uad_lists">https://cdn.jsdelivr.net/gh/Universal-Debloater-Alliance/universal-android-debloater-next-generation@main/resources/assets/uad_lists.json</string>
+    <string name="none">None</string>
+    <string name="permission_error">Permission error! Open the shizuku app to learn more.</string>
+    <string name="shizuku_error">Shizuku Error!</string>
+    <string name="universalpip">UniversalPip beta</string>
+    <string name="desc_universalpip">Switch apps to picture-in-picture mode even if they don\'t allow it. May not support some launchers.</string>
+    <string name="confirm_to_disable">Disable</string>
+    <string name="confirm_to_enable">Enable</string>
+    <string name="first_fragment_label">First Fragment</string>
+    <string name="second_fragment_label">Second Fragment</string>
+    <string name="next">Next</string>
+    <string name="previous">Previous</string>
+    <string name="copy_logs">copy logs</string>
+    <string name="clear_logs">clear logs</string>
+    <string name="shizuku">Shizuku</string>
+    <string name="logs">Logs</string>
+    <string name="search_for_app">Type to search for an app</string>
+    <string name="show_on_volume_change">Visible on volume change</string>
+    <string name="show_soundmaster_notification">Show Control Notification</string>
+    <string name="open_controls">Open Controls</string>
+    <string name="auto_hide_soundmaster">Hide after Timeout</string>
+    <string name="themepatcher_initial_noti">Take a short trial on Theme Storeâ€¦</string>
+    <string name="themepatcher_patching">ThemePatcher is applying patches </string>
+
+    <!-- Enforce Doze -->
+    <string name="enforcedoze_service_enabled">Enforce Doze Enabled</string>
+    <string name="enforcedoze_service_enabled_summary">Force deep Doze after screen-off with battery-saving optimizations</string>
+    <string name="enforcedoze_disable_when_charging">Disable When Charging</string>
+    <string name="enforcedoze_disable_when_charging_summary">Skips entering Doze when device is connected to charger</string>
+    <string name="enforcedoze_disable_motion_sensors">Disable Motion Sensors in Doze</string>
+    <string name="enforcedoze_disable_motion_sensors_summary">Prevents device movement from waking the phone out of deep sleep</string>
+    <string name="enforcedoze_turn_off_all_sensors">Disable All Sensors in Doze</string>
+    <string name="enforcedoze_turn_off_all_sensors_summary">Disables all sensors when Doze is active</string>
+    <string name="enforcedoze_turn_off_biometrics">Turn Off Biometrics in Doze</string>
+    <string name="enforcedoze_turn_off_biometrics_summary">Disables biometric unlock when Doze is active</string>
+    <string name="enforcedoze_turn_on_battery_saver">Turn On Battery Saver in Doze</string>
+    <string name="enforcedoze_turn_on_battery_saver_summary">Enables Battery Saver when Doze is active</string>
+    <string name="enforcedoze_turn_on_airplane">Turn On Airplane Mode in Doze</string>
+    <string name="enforcedoze_turn_on_airplane_summary">Enables Airplane mode when Doze is active</string>
+    <string name="enforcedoze_turn_off_bluetooth">Turn Off Bluetooth in Doze</string>
+    <string name="enforcedoze_turn_off_bluetooth_summary">Disables Bluetooth when Doze is active</string>
+    <string name="enforcedoze_turn_off_gps">Turn Off GPS in Doze</string>
+    <string name="enforcedoze_turn_off_gps_summary">Disables location/GPS when Doze is active</string>
+    <string name="enforcedoze_turn_off_wifi">Turn Off WiFi in Doze</string>
+    <string name="enforcedoze_turn_off_wifi_summary">Disables WiFi when Doze is active</string>
+    <string name="enforcedoze_ignore_if_hotspot">Ignore If Hotspot</string>
+    <string name="enforcedoze_ignore_if_hotspot_summary">Skips network toggles when hotspot is active</string>
+    <string name="enforcedoze_turn_off_data">Turn Off Mobile Data in Doze</string>
+    <string name="enforcedoze_turn_off_data_summary">Disables mobile data when Doze is active</string>
+    <string name="enforcedoze_whitelist_music">Whitelist Music App Network</string>
+    <string name="enforcedoze_whitelist_music_summary">Keeps network active for currently playing music app</string>
+    <string name="enforcedoze_whitelist_current_app">Whitelist Current App</string>
+    <string name="enforcedoze_whitelist_current_app_summary">Does not suspend the currently focused app from blocklist</string>
+    <string name="enforcedoze_wait_for_unlock">Wait for Unlock</string>
+    <string name="enforcedoze_wait_for_unlock_summary">Waits for user to unlock before exiting Doze on screen on</string>
+    <string name="enforcedoze_auto_rotate_fix">Auto Rotate/Brightness Fix</string>
+    <string name="enforcedoze_auto_rotate_fix_summary">Toggles auto-rotate and brightness on Doze exit to fix stuck values</string>
+    <string name="enforcedoze_doze_enter_delay">Doze Enter Delay</string>
+    <string name="enforcedoze_doze_enter_delay_summary">Seconds before entering Doze after screen off (0 = immediate)</string>
+    <string name="enforcedoze_show_persistent_notif">Show Persistent Notification</string>
+    <string name="enforcedoze_show_persistent_notif_summary">Shows Doze stats in a persistent notification</string>
+    <string name="enforcedoze_show_disabled_notif">Show Disabled Notification</string>
+    <string name="enforcedoze_show_disabled_notif_summary">Shows a notification when EnforceDoze is disabled</string>
+    <string name="enforcedoze_disable_stats">Disable Doze Stats</string>
+    <string name="enforcedoze_disable_stats_summary">Disables Doze usage statistics tracking</string>
+    <string name="enforcedoze_disable_logcat">Disable Logcat</string>
+    <string name="enforcedoze_disable_logcat_summary">Disables logcat logging for EnforceDoze</string>
+    <string name="enforcedoze_app_blocklist">Doze App Blocklist</string>
+    <string name="enforcedoze_app_blocklist_summary">Apps to suspend during Doze</string>
+    <string name="enforcedoze_notification_blocklist">Notification Blocklist</string>
+    <string name="enforcedoze_notification_blocklist_summary">Apps whose notifications to disable during Doze</string>
+    <string name="enforcedoze_custom_periods">Custom Doze Periods</string>
+    <string name="enforcedoze_custom_periods_summary">Time periods when Doze is active</string>
+    <string name="enforcedoze_tunables">device_config Tunables</string>
+    <string name="enforcedoze_tunables_summary">Edit device_idle tunables for non-root devices</string>
+    <string name="enforcedoze_force_deep_doze">Force Deep Doze</string>
+    <string name="enforcedoze_reset_doze">Reset Doze</string>
+    <string name="enforcedoze_deep_doze_state">Deep Doze State</string>
+    <string name="enforcedoze_light_doze_state">Light Doze State</string>
+    <string name="enforcedoze_device_idle_status">Device Idle Status</string>
+    <string name="enforcedoze_stats_no_data">No stats available yet</string>
+    <string name="enforcedoze_stats_long_text">Last screen off: %1$s\nTime dozing: %2$s minutes\nBattery change: %3$s%%</string>
+    <string name="enforcedoze_stats_summary_text">Battery change: %1$s%%</string>
+    <string name="enforcedoze_silent_notif_title">EnforceDoze Running</string>
+    <string name="enforcedoze_silent_notif_text">EnforceDoze is running in the background</string>
+    <string name="enforcedoze_disabled_notif_title">EnforceDoze Disabled</string>
+    <string name="enforcedoze_disabled_notif_text">EnforceDoze is currently disabled</string>
+
+    <!-- Settings Quick Settings Tiles -->
+    <string name="tile_action_not_found">No app found for this action</string>
+    <string name="tile_settings_search">Search Settings</string>
+    <string name="tile_settings_search_subtitle">Search device settings</string>
+    <string name="tile_settings_languages">Languages</string>
+    <string name="tile_settings_languages_subtitle">Language and input</string>
+    <string name="tile_settings_personal_dictionary">Personal Dictionary</string>
+    <string name="tile_settings_personal_dictionary_subtitle">Custom words dictionary</string>
+    <string name="tile_settings_privacy">Privacy</string>
+    <string name="tile_settings_privacy_subtitle">Privacy and permissions</string>
+    <string name="tile_settings_display">Display</string>
+    <string name="tile_settings_display_subtitle">Brightness and screen</string>
+    <string name="tile_settings_home_app">Home App</string>
+    <string name="tile_settings_home_app_subtitle">Default launcher</string>
+    <string name="tile_settings_notification_history">Notification History</string>
+    <string name="tile_settings_notification_history_subtitle">Recent notifications</string>
+    <string name="tile_settings_vpn">VPN</string>
+    <string name="tile_settings_vpn_subtitle">Virtual private network</string>
+    <string name="tile_settings_data_usage">Data Usage</string>
+    <string name="tile_settings_data_usage_subtitle">Cellular and Wi-Fi data</string>
+    <string name="tile_settings_cast">Screen Cast</string>
+    <string name="tile_settings_cast_subtitle">Wireless display</string>
+    <string name="tile_settings_connected_devices">Connected Devices</string>
+    <string name="tile_settings_connected_devices_subtitle">Bluetooth and pairing</string>
+    <string name="tile_settings_about_phone">About Phone</string>
+    <string name="tile_settings_about_phone_subtitle">Device status and software</string>
+
+
+    <!-- Notifications -->
+    <string name="notification_channel_helper">Helper notifications</string>
+    <string name="notification_channel_usb_connection">USB connection</string>
+    <string name="notification_helper_stopped_title">Shizuku stopped</string>
+    <string name="notification_helper_stopped_text">The Shizuku server is no longer running. Tap to investigate or restart it.</string>
+    <string name="notification_helper_attention_title">Shizuku needs attention</string>
+    <string name="notification_helper_attention_text">The server encountered a problem. Open OmniShizuku to see the recovery status.</string>
+    <string name="notification_helper_recovered_title">Shizuku recovered</string>
+    <string name="notification_helper_recovered_text">The Shizuku server is running again.</string>
+    <string name="notification_helper_permission_title">Permission required</string>
+    <string name="notification_helper_permission_text">An operation requires your attention. Open OmniShizuku to review the permission request.</string>
+    <string name="notification_helper_action_restart">Restart</string>
+
+    <string name="settings_notifications_title">Notifications</string>
+    <string name="settings_helper_notifications_title">Helper notifications</string>
+    <string name="settings_helper_notifications_summary">Get notified when Shizuku+ stops or needs your attention.</string>
+    <string name="settings_messages_over_apps_title">Messages over other apps</string>
+    <string name="settings_messages_over_apps_summary">Show short Shizuku+ messages while you\'re using another app.</string>
+    <string name="settings_messages_over_apps_disabled_note">Messages will only appear while Shizuku+ is open. Pairing results will still arrive as notifications.</string>
+    <string name="settings_live_activity_title">Live Activity Notifications</string>
+    <string name="settings_live_activity_summary">Show real-time service activity in the Watchdog notification.</string>
+    <string name="settings_usb_connection_notification_title">USB connection &amp; switch notification</string>
+    <string name="settings_usb_connection_notification_summary">Keep quick access to Shizuku+ tools available when a phone or USB device is connected.</string>
+    <string name="settings_notification_permission">Notification permission</string>
+    <string name="settings_notification_permission_granted">Allowed</string>
+    <string name="settings_notification_permission_denied">Not allowed</string>
+    <string name="settings_overlay_permission">Overlay permission</string>
+    <string name="settings_clear_helper_history">Clear notification history</string>
+    <string name="settings_usb_status">USB connection status</string>
+    <string name="settings_usb_status_connected">Connected</string>
+    <string name="settings_usb_status_disconnected">Disconnected</string>
+
+    <string name="watchdog_live_running">Shizuku server running · Monitoring health</string>
+    <string name="watchdog_live_monitoring">Monitoring server health</string>
+    <string name="watchdog_live_stopped">Shizuku server stopped</string>
+    <string name="watchdog_live_recovery_started">Server stopped · Watchdog is attempting recovery</string>
+    <string name="watchdog_live_restarting">Restarting Shizuku server</string>
+    <string name="watchdog_live_waiting">Waiting for server initialization</string>
+    <string name="watchdog_live_reconnected">Server successfully recovered</string>
+    <string name="watchdog_live_recovery_failed">Recovery failed — attention required</string>
+    <string name="watchdog_live_circuit_breaker">Automatic recovery temporarily paused</string>
+    <string name="watchdog_live_recovery_attempt">Server stopped · Recovery attempt %1$d</string>
+
+    <string name="notification_usb_connected_title">OmniShizuku — USB connected</string>
+    <string name="notification_usb_connected_text">Your device is connected. Quick access to USB and ADB tools.</string>
+    <string name="notification_usb_action_debugging">USB debugging</string>
+    <string name="notification_usb_action_adb">ADB tools</string>
+    <string name="notification_usb_action_diagnostics">Diagnostics</string>
+    <string name="notification_usb_action_dashboard">Dashboard</string>
+
+    <!-- Crash Reporting Consent -->
+    <string name="settings_crash_reports">Help fix crashes</string>
+    <string name="settings_crash_reports_summary">Send crash reports to help fix crashes and improve OmniShizuku</string>
+    <string name="settings_crash_reports_prompt_message">Send crash reports to help fix crashes and improve OmniShizuku? Reports help identify crashes and can be turned off at any time in Settings.</string>
+    <string name="settings_crash_reports_send">Send reports</string>
+    <string name="settings_crash_reports_dont_send">Don\'t send</string>
+    <string name="crash_report_title">OmniShizuku stopped unexpectedly</string>
+    <string name="crash_report_message">The app crashed and a log was prepared. Would you like to send the bug report to the developer?</string>
+    <string name="crash_report_yes">Yes, report by Gmail</string>
+    <string name="crash_report_no">Close app</string>
+    <string name="crash_report_restart">Restart app</string>
+
+    <!-- App Safety Check (Shizuku+ parity) -->
+    <string name="app_safety_check_title">App safety check</string>
+    <string name="app_safety_check_subtitle">App details in access requests: Source &amp; signer, VirusTotal, Pithus</string>
+    <string name="app_safety_section_title">App safety check</string>
+    <string name="app_safety_source_signer">Source &amp; signer</string>
+    <string name="app_safety_source_unknown">Unknown installer (sideloaded)</string>
+    <string name="app_safety_signer_sha256">Signing certificate SHA-256</string>
+    <string name="app_safety_signer_unavailable">Signing certificate could not be read</string>
+    <string name="app_safety_virustotal">VirusTotal (%1$d scanners)</string>
+    <string name="app_safety_virustotal_summary">Hash lookup across 70 antivirus scanners</string>
+    <string name="app_safety_pithus">Pithus (malware intel)</string>
+    <string name="app_safety_pithus_summary">Hash lookup in open-source malware intelligence</string>
+    <string name="app_safety_key_required">Key required — this check is skipped until you add one</string>
+    <string name="app_safety_add_key">Add key</string>
+    <string name="app_safety_scanning">Checking hash…</string>
+    <string name="app_safety_offline_title">App details in access requests</string>
+    <string name="app_safety_offline_summary">Source &amp; signer (offline)</string>
+    <string name="app_safety_virustotal_key">VirusTotal API key</string>
+    <string name="app_safety_pithus_key">Pithus API key</string>
+    <string name="app_safety_key_not_set">Not set — check skipped until you add one</string>
+    <string name="app_safety_api_key_label">API key</string>
+    <string name="app_safety_api_key_hint">Stored locally on this device and sent only to the selected provider API.</string>
+    <string name="app_safety_clear">Clear</string>
+    <string name="app_safety_add">Add</string>
+    <string name="app_safety_edit">Edit</string>
+    <string name="app_safety_show">Show</string>
+    <string name="app_safety_hide">Hide</string>
+    <string name="app_safety_expand">Expand</string>
+    <string name="app_safety_collapse">Collapse</string>
+
+    <!-- Auto-restart after update & Manual Add App -->
+    <string name="settings_auto_restart_after_update">Restart after an update</string>
+    <string name="settings_auto_restart_after_update_summary">Automatically restart the Shizuku server after OmniShizuku updates</string>
+    <string name="app_management_add_authorized_app">Add app by package name</string>
+    <string name="app_management_package_name">Package name</string>
+    <string name="app_management_package_name_hint">Enter exact package ID (e.g. com.example.app)</string>
+    <string name="app_management_invalid_package_name">Invalid package name</string>
+    <string name="app_management_package_not_installed">%1$s is not installed</string>
+    <string name="app_management_package_already_granted">%1$s is already granted</string>
+    <string name="app_management_grant_failed">Failed to grant %1$s</string>
+    <string name="app_management_permission_limited">Start Shizuku server first to grant apps</string>
+    <string name="app_management_granted_one">Granted Shizuku access to %1$s</string>
+
+    <!-- Essentials Services & Quick Settings Tiles -->
+    <string name="essentials_accessibility_label">OmniShizuku Essentials Service</string>
+    <string name="essentials_accessibility_description">Enables Pocket Mode touch guard, Smart Pixels OLED grid, Notification Edge Lighting, Volume Key Remapping, Dynamic Island overlays, and automatic screen-off cleanup.</string>
+    <string name="essentials_notification_listener_label">OmniShizuku Essentials Notifications</string>
+    <string name="tile_smart_pixels">Smart Pixels</string>
+    <string name="tile_edge_lighting">Edge Lighting</string>
+    <string name="tile_sound_mode">Sound Mode</string>
+    <string name="tile_stay_awake">Stay Awake</string>
+        <string name="tile_lock_screen">Lock Screen</string>
+    <string name="tile_shut_up">Shut Up!</string>
+    <string name="tile_refresh_rate">Refresh Rate</string>
+    <string name="settings_shake_to_report_title">Shake to report bug</string>
+    <string name="settings_shake_to_report_summary">Shake your phone to quickly open the bug report and log capture dialog</string>
+    <string name="action_back">Back</string>
 </resources>
+

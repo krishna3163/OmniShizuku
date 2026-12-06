@@ -1,0 +1,6 @@
+id=adb-test-module
+name=ADB Test Module
+version=v1.0.0
+versionCode=1
+author=OmniShizuku
+description=Debug test module for verifying ZIP install, action.sh, service.sh, and local WebUI.

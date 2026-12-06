@@ -2,3 +2,6 @@
 	path = api
 	url = https://github.com/RikkaApps/Shizuku-API.git
 	branch = master
+[submodule "third_party/WallYou"]
+	path = third_party/WallYou
+	url = https://github.com/you-apps/WallYou.git

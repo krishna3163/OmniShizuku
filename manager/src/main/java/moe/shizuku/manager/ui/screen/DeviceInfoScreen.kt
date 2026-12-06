@@ -1,5 +1,10 @@
 package moe.shizuku.manager.ui.screen
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.util.Log
+import android.widget.Toast
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -18,6 +23,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -26,6 +32,7 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -40,11 +47,13 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.withContext
 import moe.shizuku.manager.R
 import moe.shizuku.manager.manage.DeviceInfo
@@ -72,6 +81,7 @@ import moe.shizuku.manager.utils.ShizukuStateMachine
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DeviceInfoScreen(bottomPadding: Dp, onBack: () -> Unit) {
+    val context = LocalContext.current
     var battery by remember { mutableStateOf<DeviceInfo.Battery?>(null) }
     var capacity by remember { mutableStateOf<DeviceInfo.Capacity?>(null) }
     var history by remember { mutableStateOf<List<DeviceInfo.Sample>>(emptyList()) }
@@ -83,32 +93,44 @@ fun DeviceInfoScreen(bottomPadding: Dp, onBack: () -> Unit) {
     var cpu by remember { mutableStateOf<DeviceInfo.Cpu?>(null) }
     var shizuku by remember { mutableStateOf<DeviceInfo.ShizukuState?>(null) }
     var loading by remember { mutableStateOf(true) }
+    var loadFailed by remember { mutableStateOf(false) }
     var version by remember { mutableIntStateOf(0) }
 
     LaunchedEffect(version) {
         loading = true
-        withContext(Dispatchers.IO) {
-            // One pass: the three dumps this screen reads are fetched once and parsed by
-            // everything that wants them. Reading them per section turned a second of shell into
-            // five.
-            val all = DeviceInfo.snapshot()
-            battery = all.battery
-            samsung = all.samsung
-            capacity = all.capacity
-            history = all.history
-            drain = all.drain
-            usage = all.usage
-            system = all.system
-            thermal = all.thermal
-            cpu = all.cpu
-            shizuku = all.shizuku
+        loadFailed = false
+        try {
+            // One pass: the dumps this screen reads are fetched once and parsed by everything
+            // that wants them. Bounded by an overall deadline so the spinner can never stick
+            // forever - sections that answered are shown, the rest is left absent.
+            val all = withContext(Dispatchers.IO) { DeviceInfo.snapshot() }
+            if (all != null) {
+                battery = all.battery
+                samsung = all.samsung
+                capacity = all.capacity
+                history = all.history
+                drain = all.drain
+                usage = all.usage
+                system = all.system
+                thermal = all.thermal
+                cpu = all.cpu
+                shizuku = all.shizuku
+            } else {
+                loadFailed = true
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.e("DeviceInfoScreen", "Unable to load device information", e)
+            loadFailed = true
+        } finally {
+            loading = false
         }
-        loading = false
     }
 
     Column(modifier = Modifier.fillMaxSize()) {
         TopAppBar(
-            title = { Text(stringResource(R.string.tab_device_info)) },
+            title = { Column { Text(stringResource(R.string.tab_device_info)); Text("Hardware, build, and device details available on this device.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1) } },
             windowInsets = WindowInsets(0.dp, 0.dp, 0.dp, 0.dp),
             navigationIcon = {
                 IconButton(onClick = onBack) {
@@ -116,6 +138,33 @@ fun DeviceInfoScreen(bottomPadding: Dp, onBack: () -> Unit) {
                 }
             },
             actions = {
+                if (!loading && !loadFailed) {
+                    IconButton(onClick = {
+                        val summary = buildString {
+                            battery?.let {
+                                appendLine("Battery: level=${it.level}%, status=${DeviceInfo.statusText(it.status)}, health=${it.health}, temperature=${DeviceInfo.celsius(it.temperatureC)}, voltage=${it.voltageMv}mV, current=${it.currentAverageUa ?: it.currentUa}uA, charge=${it.chargeCounterUah}uAh, technology=${it.technology}")
+                            }
+                            capacity?.let { appendLine("Battery capacity (mAh): estimated=${it.estimated}, last=${it.last}, min=${it.min}, max=${it.max}, rated=${it.rated}, typical=${it.typical}") }
+                            samsung?.takeIf { it.present }?.let { appendLine("Samsung battery: ASOC=${it.asocPercent}%, BSOH=${it.bsohPercent}%, cycles=${it.cycles}, firstUse=${it.firstUse}, maxTemperature=${it.maxTemperatureC}C, maxCurrent=${it.maxCurrentMa}mA") }
+                            system?.let {
+                                appendLine("Device: model=${it.model}, codename=${it.device}, brand=${it.brand}, Android=${it.android}, SDK=${it.sdk}, kernel=${it.kernel}, ABI=${it.abi}, cores=${it.cpuCores}, uptime=${DeviceInfo.uptime(it.uptimeMillis)}")
+                                appendLine("Memory: total=${it.memoryTotalMb}MB, used=${it.memoryUsedMb}MB; storage: total=${it.storageTotalMb}MB, free=${it.storageFreeMb}MB")
+                            }
+                            usage?.let { appendLine("Battery use time: screenOn=${it.screenOn}, onBattery=${it.onBattery}, screenOff=${it.screenOff}, doze=${it.doze}") }
+                            if (drain.isNotEmpty()) appendLine("Battery drain (mAh): ${drain.joinToString { (name, value) -> "$name=${"%.2f".format(value)}" }}")
+                            thermal?.let { appendLine("Thermal zones (${it.total}): ${it.zones.joinToString { zone -> "${zone.name}=${DeviceInfo.celsius(zone.temperatureC)}" }}") }
+                            cpu?.let { appendLine("CPU load=${DeviceInfo.loadAverage(it.load)}; busy processes=${it.processes.take(10).joinToString { process -> "${process.name} ${process.percent}%" }}") }
+                            shizuku?.let { appendLine("Shizuku: running=${it.running}, UID=${it.uid}, version=${it.version}, start=${it.startMethod}, transport=${it.transport}, watchdog=${it.watchdog}, hiddenFor=${it.hiddenFor}, heldSignals=${it.heldSignals.joinToString()}") }
+                        }.trim()
+                        if (summary.isNotEmpty()) {
+                            val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                            cm.setPrimaryClip(ClipData.newPlainText("Device Info", summary))
+                            Toast.makeText(context, "Device info copied", Toast.LENGTH_SHORT).show()
+                        }
+                    }) {
+                        Icon(Icons.Outlined.ContentCopy, contentDescription = "Copy")
+                    }
+                }
                 IconButton(onClick = { version++ }) {
                     Icon(Icons.Outlined.Refresh, contentDescription = stringResource(R.string.device_refresh))
                 }
@@ -124,6 +173,18 @@ fun DeviceInfoScreen(bottomPadding: Dp, onBack: () -> Unit) {
 
         if (loading) {
             CenteredMessage { LoadingIndicator() }
+            return@Column
+        }
+
+        if (loadFailed) {
+            CenteredMessage {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(stringResource(R.string.device_info_load_failed))
+                    TextButton(onClick = { version++ }) {
+                        Text(stringResource(R.string.device_refresh))
+                    }
+                }
+            }
             return@Column
         }
 

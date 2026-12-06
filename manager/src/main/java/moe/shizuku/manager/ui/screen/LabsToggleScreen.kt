@@ -19,6 +19,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -28,6 +30,7 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.outlined.AccessibilityNew
 import androidx.compose.material.icons.outlined.DeveloperMode
 import androidx.compose.material.icons.outlined.Dns
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.OpenInNew
 import androidx.compose.material.icons.outlined.RestartAlt
 import androidx.compose.material.icons.outlined.Shield
@@ -35,6 +38,7 @@ import androidx.compose.material.icons.outlined.Usb
 import androidx.compose.material.icons.outlined.VpnKey
 import androidx.compose.material.icons.outlined.WifiOff
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -45,6 +49,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -70,6 +75,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import moe.shizuku.manager.ui.component.televisionTextInput
+import moe.shizuku.manager.ui.theme.OmniTokens
 import moe.shizuku.manager.ui.component.PillButtonQuiet
 import moe.shizuku.manager.AppConstants
 import moe.shizuku.manager.R
@@ -100,9 +106,8 @@ import moe.shizuku.manager.utils.ShizukuStateMachine
  * The two features that use it differ only in where that state lives. Autostart is an app op, and
  * the platform will hand over every app in it in a single command. The firewall's deny bit cannot
  * be asked for in bulk - the command takes one package, and six hundred round trips is not a
- * screen anyone waits for - so that list keeps its own record and says so, which is what a
- * firewall without root does, and why the app's own page reads the truth from the platform
- * instead.
+ * screen anyone waits for - so this list shows the rules it recorded after verification and
+ * reports the platform chain status separately.
  *
  * A row is the row the Apps tab uses, a card per app with its icon and its switch, because this
  * is the same kind of list asking a different question.
@@ -152,8 +157,7 @@ enum class AppToggleFeature(
     );
 
     /**
-     * The op behind Autostart. The firewall's bit is not an app op at all, so nothing reads
-     * this for it.
+     * The background-execution AppOp behind Autostart. The firewall's bit is not an app op.
      */
     val op: String
         get() = "RUN_ANY_IN_BACKGROUND"
@@ -169,11 +173,19 @@ enum class AppToggleFeature(
 
     @get:StringRes
     val onLabelRes: Int
-        get() = if (signal != null) R.string.hiding_filter_hidden else R.string.labs_filter_blocked
+        get() = when {
+            signal != null -> R.string.hiding_filter_hidden
+            this == AUTOSTART -> R.string.labs_filter_background_restricted
+            else -> R.string.labs_filter_blocked
+        }
 
     @get:StringRes
     val offLabelRes: Int
-        get() = if (signal != null) R.string.hiding_filter_shown else R.string.labs_filter_allowed
+        get() = when {
+            signal != null -> R.string.hiding_filter_shown
+            this == AUTOSTART -> R.string.labs_filter_background_allowed
+            else -> R.string.labs_filter_allowed
+        }
 
     /**
      * Whether the list is only about apps somebody installed.
@@ -183,6 +195,14 @@ enum class AppToggleFeature(
      * packages listed against a question they never ask would bury the six that do.
      */
     val userAppsOnly: Boolean get() = signal != null
+
+    @get:StringRes
+    val descriptionRes: Int
+        get() = when (this) {
+            FIREWALL -> R.string.labs_firewall_desc
+            AUTOSTART -> R.string.labs_autostart_desc
+            else -> R.string.labs_hiding_desc
+        }
 
     /** Whether the list cannot do anything at all without the shell. */
     val needsShell: Boolean get() = signal != null || this == AUTOSTART
@@ -194,6 +214,7 @@ enum class AppToggleFeature(
  * list to choose from, this has nothing else to offer.
  */
 private enum class ToggleFilter { ALL, ALLOWED, BLOCKED }
+private enum class ToggleKindFilter { ALL, USER, SYSTEM, DISABLED, HIDDEN }
 
 /**
  * How much of itself a list keeps while its mode is switched off.
@@ -221,9 +242,14 @@ fun LabsToggleScreen(
     var filter by remember { mutableStateOf(ToggleFilter.ALL) }
     // The other question the list answers, and the one the app-ops list already asked: what
     // kind of app it is, so a system package can be told from something you installed.
-    var kind by remember { mutableStateOf(ManageFilter.ALL) }
+    var kind by remember(feature) {
+        mutableStateOf(
+            if (feature == AppToggleFeature.AUTOSTART) ToggleKindFilter.USER else ToggleKindFilter.ALL
+        )
+    }
     var version by remember { mutableIntStateOf(0) }
     var running by remember { mutableStateOf(ShizukuStateMachine.isRunning()) }
+    var firewallChainEnabled by remember { mutableStateOf<Boolean?>(null) }
     var vpnClient by remember { mutableStateOf(Hiding.chosenVpnClient()) }
     var gateOn by remember {
         mutableStateOf(
@@ -239,6 +265,10 @@ fun LabsToggleScreen(
         }
         ?: stringResource(R.string.hiding_vpn_client_none)
     var pickingVpn by remember { mutableStateOf(false) }
+    var selectionMode by remember { mutableStateOf(false) }
+    val selectedPackages = remember { androidx.compose.runtime.mutableStateListOf<String>() }
+    var pendingBatchState by remember { mutableStateOf<Boolean?>(null) }
+    var batchRunning by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
 
     /** What putting one app on or off this list writes, whichever kind of list it is. */
@@ -259,6 +289,11 @@ fun LabsToggleScreen(
         }
         blocked = withContext(Dispatchers.IO) { readBlocked(feature, context) }
         running = ShizukuStateMachine.isRunning()
+        firewallChainEnabled = if (feature == AppToggleFeature.FIREWALL && running) {
+            withContext(Dispatchers.IO) { PackageTools.firewallChainEnabled() }
+        } else {
+            null
+        }
         // Opening a list is as good a reason as any to make sure the watch is up: it may have
         // stood itself down while Shizuku was away, and a list that does nothing would look
         // like a broken switch.
@@ -318,6 +353,44 @@ fun LabsToggleScreen(
                 withContext(Dispatchers.IO) { HidingWatchService.refresh(context) }
             }
             blocked = withContext(Dispatchers.IO) { readBlocked(feature, context) }
+            if (feature == AppToggleFeature.FIREWALL) {
+                firewallChainEnabled = withContext(Dispatchers.IO) {
+                    PackageTools.firewallChainEnabled()
+                }
+            }
+        }
+    }
+
+    fun applyBatch(shouldBlock: Boolean) {
+        val targets = selectedPackages.toList()
+        if (targets.isEmpty() || batchRunning) return
+        batchRunning = true
+        scope.launch {
+            targets.forEach { packageName ->
+                withContext(Dispatchers.IO) {
+                    when {
+                        feature.signal != null -> writeBlocked(packageName, shouldBlock)
+                        !BlockedGates.isEnabled(feature.name) -> {
+                            val kept = BlockedGates.kept(feature.name)
+                            BlockedGates.setKept(
+                                feature.name,
+                                if (shouldBlock) kept + packageName else kept - packageName
+                            )
+                            true
+                        }
+                        else -> writeBlocked(packageName, shouldBlock)
+                    }
+                }
+            }
+            blocked = withContext(Dispatchers.IO) { readBlocked(feature, context) }
+            if (feature.signal != null) {
+                withContext(Dispatchers.IO) { HidingWatchService.refresh(context) }
+            }
+            selectedPackages.clear()
+            selectionMode = false
+            pendingBatchState = null
+            batchRunning = false
+            version++
         }
     }
 
@@ -358,11 +431,11 @@ fun LabsToggleScreen(
         val byKind = if (feature.userAppsOnly) {
             apps.filter { it.packageName in userPackages }
         } else when (kind) {
-            ManageFilter.ALL -> apps
-            ManageFilter.USER -> apps.filter { it.packageName in userPackages }
-            ManageFilter.SYSTEM -> apps.filter { it.packageName in systemPackages }
-            ManageFilter.DISABLED -> apps.filter { it.packageName in disabledPackages }
-            ManageFilter.HIDDEN -> apps.filter { it.packageName in launcherless }
+            ToggleKindFilter.ALL -> apps
+            ToggleKindFilter.USER -> apps.filter { it.packageName in userPackages }
+            ToggleKindFilter.SYSTEM -> apps.filter { it.packageName in systemPackages }
+            ToggleKindFilter.DISABLED -> apps.filter { it.packageName in disabledPackages }
+            ToggleKindFilter.HIDDEN -> apps.filter { it.packageName in launcherless }
         }
         val byState = when (filter) {
             ToggleFilter.ALL -> byKind
@@ -393,6 +466,9 @@ fun LabsToggleScreen(
                 compareBy({ (app, _) -> app.packageName !in blocked }, { (_, label) -> label })
             )
             .map { (app, _) -> app }
+    }
+    val firewallConfiguredBlockedCount = remember(apps, blocked) {
+        apps.count { it.packageName in blocked }
     }
 
     if (pickingVpn) {
@@ -485,24 +561,62 @@ fun LabsToggleScreen(
         }
     }
 
+    var showInfoDialog by remember { mutableStateOf(false) }
+
+    if (showInfoDialog) {
+        AlertDialog(
+            onDismissRequest = { showInfoDialog = false },
+            title = { Text(stringResource(feature.titleRes)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(stringResource(feature.descriptionRes))
+                    if (feature == AppToggleFeature.FIREWALL) {
+                        FirewallDashboard(
+                            totalApps = apps.size,
+                            configuredBlocked = firewallConfiguredBlockedCount,
+                            gateOn = gateOn,
+                            shizukuRunning = running,
+                            chainEnabled = firewallChainEnabled
+                        )
+                    } else if (feature == AppToggleFeature.AUTOSTART) {
+                        AutostartDashboard(
+                            totalApps = apps.size,
+                            configuredRestricted = apps.count { it.packageName in blocked },
+                            gateOn = gateOn,
+                            shizukuRunning = running
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showInfoDialog = false }) {
+                    Text(stringResource(android.R.string.ok))
+                }
+            }
+        )
+    }
+
     Column(modifier = Modifier.fillMaxSize()) {
         TopAppBar(
             title = {
                 Column {
                     Text(stringResource(feature.titleRes))
-                    // How many are blocked, next to the name: the list's filters can say it,
-                    // but the count is the thing somebody opens this screen to see.
                     Text(
-                        // "Off" rather than a count while the mode is switched off: the number
-                        // of apps on the list is true either way, and it is not the thing this
-                        // screen is currently doing.
-                        // Off shows what is being kept rather than repeating the word below it,
-                        // which is the one question this screen still answers with the list out
-                        // of sight.
-                        text = if (!gateOn) {
-                            stringResource(R.string.hiding_gate_kept, blocked.size)
-                        } else {
-                            stringResource(feature.countRes, blocked.size)
+                        text = when {
+                            feature == AppToggleFeature.FIREWALL && !running ->
+                                "$firewallConfiguredBlockedCount configured - Shizuku required"
+                            feature == AppToggleFeature.FIREWALL && firewallChainEnabled == false ->
+                                "$firewallConfiguredBlockedCount configured - backend inactive"
+                            feature == AppToggleFeature.FIREWALL && firewallChainEnabled == null ->
+                                "$firewallConfiguredBlockedCount configured - backend status unknown"
+                            feature == AppToggleFeature.FIREWALL ->
+                                "$firewallConfiguredBlockedCount configured"
+                            feature == AppToggleFeature.AUTOSTART && !gateOn ->
+                                "${blocked.size} saved background restrictions"
+                            feature == AppToggleFeature.AUTOSTART ->
+                                "${blocked.size} background restrictions"
+                            !gateOn -> stringResource(R.string.hiding_gate_kept, blocked.size)
+                            else -> stringResource(feature.countRes, blocked.size)
                         },
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -516,6 +630,16 @@ fun LabsToggleScreen(
                 }
             },
             actions = {
+                IconButton(onClick = { showInfoDialog = true }) {
+                    Icon(Icons.Outlined.Info, contentDescription = "Info")
+                }
+                TextButton(
+                    onClick = {
+                        selectionMode = !selectionMode
+                        selectedPackages.clear()
+                    },
+                    enabled = !batchRunning
+                ) { Text(if (selectionMode) "Cancel" else "Select") }
                 // In the header, where the whole screen is about it and one look at the title says
                 // which mode is being switched: on a card of its own it took the top of the list
                 // and said nothing the switch does not say itself.
@@ -530,6 +654,15 @@ fun LabsToggleScreen(
                 )
             }
         )
+
+        if (feature.needsShell && !running) {
+            Text(
+                text = stringResource(R.string.apps_needs_shizuku),
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error
+            )
+        }
 
         // Two rows, because they answer two questions and one row cannot say which is which:
         // what kind of app this is, and whether it is blocked. Five kind labels do not fit on a
@@ -579,22 +712,22 @@ fun LabsToggleScreen(
         ) {
             // Not on a hiding list: everything on one is an app somebody installed, so there
             // is no second kind of app to tell it apart from.
-            if (!feature.userAppsOnly) ManageFilter.entries.forEach { option ->
+            if (!feature.userAppsOnly) ToggleKindFilter.entries.forEach { option ->
                 val count = when (option) {
-                    ManageFilter.ALL -> apps.size
-                    ManageFilter.USER -> userPackages.size
-                    ManageFilter.SYSTEM -> systemPackages.size
-                    ManageFilter.DISABLED -> disabledPackages.size
-                    ManageFilter.HIDDEN -> launcherless.size
+                    ToggleKindFilter.ALL -> apps.size
+                    ToggleKindFilter.USER -> userPackages.size
+                    ToggleKindFilter.SYSTEM -> systemPackages.size
+                    ToggleKindFilter.DISABLED -> disabledPackages.size
+                    ToggleKindFilter.HIDDEN -> launcherless.size
                 }
                 AppFilterChip(
                     label = stringResource(
                         when (option) {
-                            ManageFilter.ALL -> R.string.manage_filter_all
-                            ManageFilter.USER -> R.string.manage_filter_user
-                            ManageFilter.SYSTEM -> R.string.manage_filter_system
-                            ManageFilter.DISABLED -> R.string.manage_filter_disabled
-                            ManageFilter.HIDDEN -> R.string.manage_filter_hidden
+                            ToggleKindFilter.ALL -> R.string.manage_filter_all
+                            ToggleKindFilter.USER -> R.string.manage_filter_user
+                            ToggleKindFilter.SYSTEM -> R.string.manage_filter_system
+                            ToggleKindFilter.DISABLED -> R.string.manage_filter_disabled
+                            ToggleKindFilter.HIDDEN -> R.string.manage_filter_hidden
                         }
                     ),
                     count = count,
@@ -666,12 +799,63 @@ fun LabsToggleScreen(
             shape = MaterialTheme.shapes.extraLarge,
             colors = OutlinedTextFieldDefaults.colors(
                 unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
-                focusedBorderColor = MaterialTheme.colorScheme.primary
+                focusedBorderColor = OmniTokens.brandPrimary()
             )
         )
 
+        if (selectionMode) {
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("${selectedPackages.size} selected", style = MaterialTheme.typography.labelLarge)
+                    TextButton(
+                        onClick = {
+                            val visible = shown.map { it.packageName }
+                            if (visible.all { it in selectedPackages }) selectedPackages.removeAll(visible.toSet())
+                            else selectedPackages.addAll(visible.filterNot { it in selectedPackages })
+                        },
+                        enabled = shown.isNotEmpty() && !batchRunning
+                    ) { Text("Select visible") }
+                }
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    TextButton(
+                        modifier = Modifier.weight(1f),
+                        onClick = { pendingBatchState = true },
+                        enabled = selectedPackages.isNotEmpty() && !batchRunning
+                    ) {
+                        Text(
+                            if (feature == AppToggleFeature.AUTOSTART) {
+                                "Restrict selected"
+                            } else {
+                                "Hide selected"
+                            }
+                        )
+                    }
+                    TextButton(
+                        modifier = Modifier.weight(1f),
+                        onClick = { pendingBatchState = false },
+                        enabled = selectedPackages.isNotEmpty() && !batchRunning
+                    ) {
+                        Text(
+                            if (feature == AppToggleFeature.AUTOSTART) {
+                                "Allow selected"
+                            } else {
+                                "Unhide selected"
+                            }
+                        )
+                    }
+                }
+            }
+        }
+
         Box(modifier = Modifier.fillMaxSize().alpha(contentAlpha)) {
-            val listState = rememberLazyListState()
+            val listState = rememberSaveable(saver = LazyListState.Saver) { LazyListState() }
             LazyColumn(
                 state = listState,
                 modifier = Modifier.fillMaxSize(),
@@ -708,7 +892,22 @@ fun LabsToggleScreen(
                     val isBlocked = pi.packageName in blocked
                     SegmentedCard {
                         ListItem(
-                            leadingContent = { AppIcon(pi) },
+                            leadingContent = {
+                                if (selectionMode) {
+                                    Checkbox(
+                                        checked = pi.packageName in selectedPackages,
+                                        onCheckedChange = {
+                                            if (it) selectedPackages.add(pi.packageName)
+                                            else selectedPackages.remove(pi.packageName)
+                                        },
+                                        enabled = !batchRunning
+                                    )
+                                } else AppIcon(pi)
+                            },
+                            modifier = if (selectionMode) Modifier.clickable(enabled = !batchRunning) {
+                                if (pi.packageName in selectedPackages) selectedPackages.remove(pi.packageName)
+                                else selectedPackages.add(pi.packageName)
+                            } else Modifier,
                             headlineContent = { Text(appLabel(pm, pi)) },
                             supportingContent = {
                                 AppRowLine(pi.packageName) {
@@ -750,7 +949,7 @@ fun LabsToggleScreen(
                                         // The gate off means the list is not being applied, and a
                                         // switch that changes nothing is a switch to stop offering:
                                         // it is dimmed with the rest of the list.
-                                        enabled = (!feature.needsShell || running) &&
+                                        enabled = !selectionMode && (!feature.needsShell || running) &&
                                             !carriesSession && gateOn,
                                         onCheckedChange = { checked ->
                                             blocked = if (checked) blocked + pi.packageName
@@ -790,7 +989,7 @@ fun LabsToggleScreen(
                                 textAlign = TextAlign.Center
                             )
 
-                            kind != ManageFilter.ALL -> Text(
+                            kind != ToggleKindFilter.ALL -> Text(
                                 text = stringResource(R.string.apps_filter_empty),
                                 style = MaterialTheme.typography.bodyMedium,
                                 textAlign = TextAlign.Center
@@ -810,6 +1009,55 @@ fun LabsToggleScreen(
                 listState = listState,
                 bottomPadding = bottomPadding,
                 modifier = Modifier.align(Alignment.BottomEnd)
+            )
+        }
+
+        pendingBatchState?.let { shouldBlock ->
+            AlertDialog(
+                onDismissRequest = { if (!batchRunning) pendingBatchState = null },
+                title = {
+                    Text(
+                        when {
+                            feature == AppToggleFeature.AUTOSTART && shouldBlock ->
+                                "Restrict background execution?"
+                            feature == AppToggleFeature.AUTOSTART ->
+                                "Allow background execution?"
+                            shouldBlock -> "Hide selected apps?"
+                            else -> "Unhide selected apps?"
+                        }
+                    )
+                },
+                text = {
+                    Text(
+                        if (feature == AppToggleFeature.AUTOSTART) {
+                            "${if (shouldBlock) "Apply the background restriction to" else "Remove the background restriction from"} " +
+                                "${selectedPackages.size} selected apps. Boot receiver behavior may vary by device."
+                        } else {
+                            "${if (shouldBlock) "Add" else "Remove"} ${selectedPackages.size} apps ${if (shouldBlock) "to" else "from"} this list. System apps are included if selected."
+                        }
+                    )
+                },
+                confirmButton = {
+                    TextButton(
+                        onClick = { applyBatch(shouldBlock) },
+                        enabled = !batchRunning && (!feature.needsShell || running) && !carriesSession
+                    ) {
+                        Text(
+                            when {
+                                batchRunning -> "Applying..."
+                                feature == AppToggleFeature.AUTOSTART && shouldBlock -> "Restrict"
+                                feature == AppToggleFeature.AUTOSTART -> "Allow"
+                                shouldBlock -> "Hide"
+                                else -> "Unhide"
+                            }
+                        )
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { pendingBatchState = null }, enabled = !batchRunning) {
+                        Text(stringResource(android.R.string.cancel))
+                    }
+                }
             )
         }
     }
@@ -833,4 +1081,163 @@ private suspend fun readBlocked(
 
     // This app's own record; the platform cannot be asked for the list.
     else -> PackageTools.readFirewallBlocked(context)
+}
+
+@Composable
+private fun FirewallDashboard(
+    totalApps: Int,
+    configuredBlocked: Int,
+    gateOn: Boolean,
+    shizukuRunning: Boolean,
+    chainEnabled: Boolean?
+) {
+    val backendState = when {
+        !shizukuRunning -> "Permission required"
+        chainEnabled == true -> "Active"
+        chainEnabled == false -> "Inactive"
+        else -> "Unsupported / unknown"
+    }
+    val backendDetails = when {
+        !shizukuRunning ->
+            "Shizuku is not running, so firewall status cannot be checked or changed."
+        chainEnabled == false ->
+            "The platform firewall chain is inactive. Saved rules are not currently filtering traffic."
+        chainEnabled == true && !gateOn ->
+            "The platform chain is enabled, but this module's saved rules are paused."
+        chainEnabled == true ->
+            "The platform chain is enabled. Per-app rules are stored by this app and cannot be enumerated in bulk."
+        else ->
+            "The platform did not expose its firewall status. Filtering is unverified."
+    }
+    val rulesWithActiveChain = when {
+        chainEnabled == true && gateOn -> configuredBlocked.toString()
+        chainEnabled == false || !gateOn -> "0"
+        else -> "—"
+    }
+    val backendColor = when {
+        chainEnabled == true -> MaterialTheme.colorScheme.primary
+        else -> MaterialTheme.colorScheme.error
+    }
+
+    SegmentedCard(modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("Network backend", style = MaterialTheme.typography.titleSmall)
+                Text(
+                    backendState,
+                    style = MaterialTheme.typography.labelLarge,
+                    color = backendColor
+                )
+            }
+            Text(
+                backendDetails,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                FirewallMetric("Installed apps", totalApps.toString(), Modifier.weight(1f))
+                FirewallMetric("Configured blocks", configuredBlocked.toString(), Modifier.weight(1f))
+                FirewallMetric("Saved rules (chain on)", rulesWithActiveChain, Modifier.weight(1f))
+            }
+            Text(
+                "Blocked-connection counts and daily data usage are unavailable. " +
+                    "Per-app Wi-Fi/mobile, domain, IP, and port filtering are not provided by this backend.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}
+
+@Composable
+private fun FirewallMetric(label: String, value: String, modifier: Modifier = Modifier) {
+    Column(modifier = modifier) {
+        Text(value, style = MaterialTheme.typography.titleMedium)
+        Text(
+            label,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+}
+
+@Composable
+private fun AutostartDashboard(
+    totalApps: Int,
+    configuredRestricted: Int,
+    gateOn: Boolean,
+    shizukuRunning: Boolean
+) {
+    val status = when {
+        !shizukuRunning -> "Permission required"
+        gateOn -> "Control enabled"
+        else -> "Restrictions paused"
+    }
+    val details = when {
+        !shizukuRunning ->
+            "Start Shizuku and grant access to inspect or change app-op restrictions."
+        gateOn ->
+            "RUN_ANY_IN_BACKGROUND is a background AppOp. Boot-receiver behavior varies by Android version and device."
+        else ->
+            "Rules are saved locally but are not currently applied."
+    }
+    val restrictionsLabel =
+        if (shizukuRunning && gateOn) "Observed AppOp restrictions" else "Saved restrictions"
+
+    SegmentedCard(modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("Background execution", style = MaterialTheme.typography.titleSmall)
+                Text(
+                    status,
+                    style = MaterialTheme.typography.labelLarge,
+                    color = if (shizukuRunning && gateOn) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        MaterialTheme.colorScheme.error
+                    }
+                )
+            }
+            Text(
+                details,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                FirewallMetric("Installed apps", totalApps.toString(), Modifier.weight(1f))
+                FirewallMetric(
+                    restrictionsLabel,
+                    configuredRestricted.toString(),
+                    Modifier.weight(1f)
+                )
+            }
+            Text(
+                "Boot history, running services, wake locks, jobs, alarms, and battery usage are not monitored here. " +
+                    "The list opens on User apps; avoid restricting critical phone, launcher, or system services. " +
+                    "Force Stop and Disable are separate from this restriction.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
 }

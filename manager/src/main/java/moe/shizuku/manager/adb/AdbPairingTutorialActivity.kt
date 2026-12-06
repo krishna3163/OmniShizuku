@@ -149,8 +149,8 @@ class AdbPairingTutorialActivity : AppActivity() {
     }
 
     private fun isNotificationEnabled(): Boolean {
-        val nm = getSystemService(NotificationManager::class.java)
-        val channel = nm.getNotificationChannel(AdbPairingService.notificationChannel)
+        val nm = getSystemService(NotificationManager::class.java) ?: return false
+        val channel = runCatching { nm.getNotificationChannel(AdbPairingService.notificationChannel) }.getOrNull()
         return nm.areNotificationsEnabled() &&
                 (channel == null || channel.importance != NotificationManager.IMPORTANCE_NONE)
     }
@@ -179,11 +179,11 @@ class AdbPairingTutorialActivity : AppActivity() {
                 && e is ForegroundServiceStartNotAllowedException
             ) {
                 val mode = getSystemService(AppOpsManager::class.java)
-                    .noteOpNoThrow("android:start_foreground", android.os.Process.myUid(), packageName, null, null)
+                    ?.noteOpNoThrow("android:start_foreground", android.os.Process.myUid(), packageName, null, null)
                 if (mode == AppOpsManager.MODE_ERRORED) {
                     Toast.makeText(this, "OP_START_FOREGROUND is denied. What are you doing?", Toast.LENGTH_LONG).show()
                 }
-                startService(intent)
+                runCatching { startService(intent) }
             }
         }
     }

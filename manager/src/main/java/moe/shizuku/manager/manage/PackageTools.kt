@@ -15,6 +15,7 @@ import moe.shizuku.manager.utils.ShizukuStateMachine
 import moe.shizuku.manager.utils.ShizukuSystemApis
 import moe.shizuku.manager.utils.UserHandleCompat
 import moe.shizuku.manager.utils.runShellCommand
+import moe.shizuku.manager.utils.PackageNameValidator
 
 private const val TAG = "PackageTools"
 
@@ -52,6 +53,7 @@ enum class PermissionKind { PRIVILEGED, RUNTIME }
 data class AppPermission(
     val name: String,
     val short: String,
+    val groupLabel: String?,
     val kind: PermissionKind,
     val granted: Boolean,
     val changeable: Boolean,
@@ -171,11 +173,9 @@ data class AppDetail(
  */
 private val OPS = listOf(
     Triple("RUN_IN_BACKGROUND", R.string.app_op_background, R.string.app_op_background_note),
-    // The blunter half of the same question, and the one autostart managers reach for: it
-    // denies background execution whether or not the app is on screen, which takes its boot
-    // receivers with it. They are separate ops because the platform treats them that way, and
-    // the pairing is worth keeping visible: denying one is a decision about how an app may run,
-    // not a setting that quietly does the same thing twice.
+    // The broader background-execution restriction used by the Autostart screen. It is a
+    // background AppOp, not a universal control over boot receivers; device and Android behavior
+    // can still differ from what the app's label suggests.
     Triple("RUN_ANY_IN_BACKGROUND", R.string.app_op_any_background, R.string.app_op_any_background_note),
     Triple("START_FOREGROUND", R.string.app_op_foreground, R.string.app_op_foreground_note),
     Triple("WAKE_LOCK", R.string.app_op_wake_lock, R.string.app_op_wake_lock_note),
@@ -203,6 +203,11 @@ private val OPS = listOf(
 
 object PackageTools {
 
+    /** Curated app-op set shared by per-app and batch management controls. */
+    fun supportedOps(): List<AppOp> = OPS.map { (name, label, note) ->
+        AppOp(name, label, note, OpMode.DEFAULT)
+    }
+
     /** Where the firewall list's own record of what it blocked is kept. */
     private const val PREF_FIREWALL_BLOCKED = "firewall_blocked_packages"
 
@@ -216,6 +221,7 @@ object PackageTools {
      * can read (ops, bucket, battery exemption) come back empty when it is.
      */
     fun loadDetail(context: Context, packageName: String): AppDetail? {
+        if (!PackageNameValidator.isValid(packageName)) return null
         val pm = context.packageManager
         // The signing and signature flags have to be asked for explicitly: without them
         // `signingInfo` comes back null and the signature fact reads as missing rather
@@ -315,6 +321,10 @@ object PackageTools {
                 AppPermission(
                     name = name,
                     short = name.substringAfterLast('.'),
+                    groupLabel = pi?.group?.let { groupName ->
+                        runCatching { pm.getPermissionGroupInfo(groupName, 0).loadLabel(pm).toString() }
+                            .getOrNull()
+                    },
                     kind = kind,
                     granted = granted,
 
@@ -461,6 +471,7 @@ object PackageTools {
      * opinion before giving up.
      */
     fun setPermission(context: Context, packageName: String, permission: String, grant: Boolean): Boolean {
+        if (!PackageNameValidator.isValid(packageName) || !PackageNameValidator.isValid(permission)) return false
         if (!ShizukuStateMachine.isRunning()) return false
         val userId = UserHandleCompat.myUserId()
 
@@ -483,6 +494,7 @@ object PackageTools {
      * between a switch that works and one that lies.
      */
     fun setOp(context: Context, packageName: String, op: String, mode: OpMode): Boolean {
+        if (!PackageNameValidator.isValid(packageName) || OPS.none { it.first == op }) return false
         shellOk("cmd appops set $packageName $op ${mode.id}")
         return readOp(packageName, op) == mode
     }
@@ -496,11 +508,13 @@ object PackageTools {
     ): Boolean = setOp(context, packageName, op, if (blocked) OpMode.DENY else OpMode.ALLOW)
 
     fun setBucket(context: Context, packageName: String, bucket: StandbyBucket): Boolean {
+        if (!PackageNameValidator.isValid(packageName)) return false
         shellOk("am set-standby-bucket $packageName ${bucket.id}")
         return readBucket(context, packageName) == bucket
     }
 
     fun setBatteryUnrestricted(context: Context, packageName: String, unrestricted: Boolean): Boolean {
+        if (!PackageNameValidator.isValid(packageName)) return false
         val sign = if (unrestricted) "+" else "-"
         // The two entry points that exist across the range we support; the second is the
         // newer one and is where the first goes missing.
@@ -518,6 +532,7 @@ object PackageTools {
      * `package:allow` on stdout.
      */
     fun readNetworkBlocked(context: Context, packageName: String): Boolean? {
+        if (!PackageNameValidator.isValid(packageName)) return null
         val answer = runShellCommand("cmd connectivity get-package-networking-enabled $packageName")
         when {
             answer?.endsWith(":deny") == true -> return true
@@ -535,6 +550,8 @@ object PackageTools {
      *
      * Null when neither can say, which is passed on as itself rather than guessed at.
      */
+    fun firewallChainEnabled(): Boolean? = chainEnabled()
+
     private fun chainEnabled(): Boolean? {
         val answer = runShellCommand("cmd connectivity get-chain3-enabled")
         when {
@@ -570,6 +587,7 @@ object PackageTools {
      * why the row says what it is rather than pretending it is a documented feature.
      */
     fun setNetworkBlocked(context: Context, packageName: String, blocked: Boolean): Boolean {
+        if (!PackageNameValidator.isValid(packageName)) return false
         if (chainEnabled() != true) {
             setChainEnabled(true)
         }
@@ -723,12 +741,14 @@ object PackageTools {
     }
 
     fun forceStop(context: Context, packageName: String): Boolean =
-        shellOk("am force-stop $packageName")
+        PackageNameValidator.isValid(packageName) && shellOk("am force-stop $packageName")
 
     fun clearData(context: Context, packageName: String): Boolean =
-        shellOk("pm clear --user ${UserHandleCompat.myUserId()} $packageName")
+        PackageNameValidator.isValid(packageName) &&
+            shellOk("pm clear --user ${UserHandleCompat.myUserId()} $packageName")
 
     fun setSuspended(context: Context, packageName: String, suspended: Boolean): Boolean {
+        if (!PackageNameValidator.isValid(packageName)) return false
         val verb = if (suspended) "suspend" else "unsuspend"
         return shellOk("pm $verb --user ${UserHandleCompat.myUserId()} $packageName")
     }
@@ -738,6 +758,7 @@ object PackageTools {
      * check it landed instead of trusting the command's exit code alone.
      */
     fun setDisabled(context: Context, packageName: String, disabled: Boolean): Boolean {
+        if (!PackageNameValidator.isValid(packageName)) return false
         val userId = UserHandleCompat.myUserId()
         val verb = if (disabled) "disable-user" else "enable"
         shellOk("pm $verb --user $userId $packageName")
@@ -748,6 +769,7 @@ object PackageTools {
     }
 
     fun uninstallForUser(context: Context, packageName: String): Boolean {
+        if (!PackageNameValidator.isValid(packageName)) return false
         val userId = UserHandleCompat.myUserId()
         shellOk("pm uninstall --user $userId $packageName")
         return runCatching {
@@ -757,6 +779,7 @@ object PackageTools {
     }
 
     fun restoreSystemApp(context: Context, packageName: String): Boolean {
+        if (!PackageNameValidator.isValid(packageName)) return false
         val userId = UserHandleCompat.myUserId()
         shellOk("pm install-existing --user $userId $packageName")
         return runCatching {

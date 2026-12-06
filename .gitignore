@@ -19,18 +19,24 @@ signing.properties
 
 **/build/
 *.jks
-.agents/
 node_modules/
+__pycache__/
+*.py[cod]
 .next/
 next-env.d.ts
 tsconfig.tsbuildinfo
 /tmp/
 .backup_plus_server/
 
-# Design and scratch docs
+# Design, scratch and internal tracking docs
 DESIGN.md
 design.md
 *.design.md
+PONYTAIL.md
+ponytail.md
+remaining.md
+*.scratch.*
+scratch/
 
 # Web / Vercel artifacts
 /app/
@@ -45,3 +51,25 @@ design.md
 /vercel.json
 
 
+code-scanning-alerts.json
+
+# Local AI Agent Harnesses and Plugins (kept local, excluded from Git repo)
+.agents/
+.claude-plugin/
+.codex-plugin/
+.cursor-plugin/
+agents/
+skills/
+resources/
+assets/icon.svg
+plugin.json
+GEMINI.md
+docs/claude.md
+docs/codex.md
+docs/copilot.md
+docs/cursor.md
+docs/harnesses.md
+docs/egm-integration-audit.md
+
+
+labs_ui_todo.md

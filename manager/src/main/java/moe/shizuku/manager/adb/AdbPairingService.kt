@@ -9,8 +9,10 @@ import android.os.Build
 import android.os.IBinder
 import android.util.Log
 import androidx.lifecycle.Observer
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.GlobalScope
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import moe.shizuku.manager.R
 import moe.shizuku.manager.ShizukuSettings
@@ -34,6 +36,7 @@ class AdbPairingService : Service() {
         private const val replyAction = "reply"
         private const val remoteInputResultKey = "paring_code"
         private const val portKey = "paring_code"
+        private const val PAIRING_TIMEOUT_MS = 10 * 60 * 1000L
 
         fun startIntent(context: Context): Intent {
             return Intent(context, AdbPairingService::class.java).setAction(startAction)
@@ -49,6 +52,13 @@ class AdbPairingService : Service() {
     }
 
     private var adbMdns: AdbMdns? = null
+    private val watchdogHandler = android.os.Handler(android.os.Looper.getMainLooper())
+    private val pairingTimeoutRunnable = Runnable {
+        Log.w(tag, "Pairing watchdog timeout reached; stopping foreground service")
+        stopSearch()
+        stopForeground(STOP_FOREGROUND_REMOVE)
+        stopSelf()
+    }
 
     private val observer = Observer<Int> { port ->
         Log.i(tag, "Pairing service port: $port")
@@ -58,7 +68,7 @@ class AdbPairingService : Service() {
         // we need to put the port into Intent
         val notification = createInputNotification(port)
 
-        getSystemService(NotificationManager::class.java).notify(notificationId, notification)
+        getSystemService(NotificationManager::class.java)?.notify(notificationId, notification)
     }
 
     private var started = false
@@ -66,7 +76,7 @@ class AdbPairingService : Service() {
     override fun onCreate() {
         super.onCreate()
 
-        getSystemService(NotificationManager::class.java).createNotificationChannel(
+        getSystemService(NotificationManager::class.java)?.createNotificationChannel(
             NotificationChannel(
                 notificationChannel,
                 getString(R.string.notification_channel_adb_pairing),
@@ -96,6 +106,7 @@ class AdbPairingService : Service() {
                 }
             }
             stopAction -> {
+                stopSearch()
                 stopForeground(STOP_FOREGROUND_REMOVE)
                 stopSelf()
                 null
@@ -113,7 +124,7 @@ class AdbPairingService : Service() {
 
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
                     && e is ForegroundServiceStartNotAllowedException) {
-                    getSystemService(NotificationManager::class.java).notify(notificationId, notification)
+                    getSystemService(NotificationManager::class.java)?.notify(notificationId, notification)
                 }
             }
         }
@@ -121,18 +132,25 @@ class AdbPairingService : Service() {
     }
 
     private fun startSearch() {
+        watchdogHandler.removeCallbacks(pairingTimeoutRunnable)
+        watchdogHandler.postDelayed(pairingTimeoutRunnable, PAIRING_TIMEOUT_MS)
         if (started) return
         started = true
         adbMdns = AdbMdns(this, AdbMdns.TLS_PAIRING, observer).apply { start() }
     }
 
     private fun stopSearch() {
+        watchdogHandler.removeCallbacks(pairingTimeoutRunnable)
         if (!started) return
         started = false
         adbMdns?.stop()
     }
 
+    private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
     override fun onDestroy() {
+        watchdogHandler.removeCallbacks(pairingTimeoutRunnable)
+        serviceScope.cancel()
         super.onDestroy()
         stopSearch()
     }
@@ -143,13 +161,13 @@ class AdbPairingService : Service() {
     }
 
     private fun onInput(code: String, port: Int): Notification {
-        GlobalScope.launch(Dispatchers.IO) {
+        serviceScope.launch {
             val host = "127.0.0.1"
 
             val key = try {
                 AdbKey(PreferenceAdbKeyStore(ShizukuSettings.getPreferences()), "shizuku")
             } catch (e: Throwable) {
-                e.printStackTrace()
+                Log.w(tag, "Failed to load adb key", e)
                 return@launch
             }
 

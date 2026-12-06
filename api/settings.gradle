@@ -2,12 +2,13 @@ pluginManagement {
     repositories {
         google()
         mavenCentral()
+        maven { url = uri("https://maven.aliyun.com/repository/public") }
         mavenLocal()
     }
     plugins {
-        id("com.android.application") version "9.4.0-alpha07"
-        id("com.android.library") version "9.4.0-alpha07"
-        id("org.jetbrains.kotlin.android") version "2.4.20-Beta2"
+        id("com.android.application") version "9.5.0-rc01"
+        id("com.android.library") version "9.5.0-rc01"
+        id("org.jetbrains.kotlin.android") version "2.4.21"
         id("dev.rikka.tools.autoresconfig") version "1.2.2"
         id("dev.rikka.tools.materialthemebuilder") version "1.5.1"
         id("dev.rikka.tools.refine") version "4.4.0"
@@ -15,15 +16,16 @@ pluginManagement {
 }
 
 plugins {
-    id("com.android.settings") version "9.4.0-alpha07"
+    id("com.android.settings") version "9.5.0-rc01"
 }
 
 android {
-    compileSdk = 36
+    compileSdk = 37
+    compileSdkMinor = 1
     minSdk = 24
-    targetSdk = 36
-    ndkVersion = "30.0.14904198"
-    buildToolsVersion = "36.0.0"
+    targetSdk = 37
+    ndkVersion = "29.0.14206865"
+    buildToolsVersion = "37.0.0"
 }
 
 dependencyResolutionManagement {
@@ -31,6 +33,7 @@ dependencyResolutionManagement {
     repositories {
         google()
         mavenCentral()
+        maven { url = uri("https://maven.aliyun.com/repository/public") }
         mavenLocal()
     }
     versionCatalogs {

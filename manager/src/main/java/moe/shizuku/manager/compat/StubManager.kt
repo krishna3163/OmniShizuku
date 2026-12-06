@@ -24,6 +24,7 @@ import moe.shizuku.manager.adb.PreferenceAdbKeyStore
 import moe.shizuku.manager.deviceowner.DeviceOwnerManager
 import moe.shizuku.manager.ktx.logd
 import moe.shizuku.manager.utils.EnvironmentUtils
+import moe.shizuku.manager.utils.SafeIntentUtils
 import moe.shizuku.server.IShizukuService
 import rikka.shizuku.Shizuku
 import java.io.File
@@ -184,10 +185,12 @@ object StubManager {
                 val packageInstaller = context.packageManager.packageInstaller
                 val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)
                 if (Build.VERSION.SDK_INT >= 34) {
-                    try {
+                    runCatching {
                         val method = params.javaClass.getMethod("setInstallFlags", Int::class.javaPrimitiveType)
                         method.invoke(params, 0x01000000 or 0x00000002)
-                    } catch (_: Throwable) {}
+                    }.onFailure { e ->
+                        android.util.Log.d("StubManager", "setInstallFlags unavailable", e)
+                    }
                 }
                 val sessionId = packageInstaller.createSession(params)
                 val session = packageInstaller.openSession(sessionId)
@@ -221,9 +224,8 @@ object StubManager {
                                     @Suppress("DEPRECATION")
                                     i.getParcelableExtra(Intent.EXTRA_INTENT)
                                 }
-                                if (confirmIntent != null) {
-                                    confirmIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                                    context.startActivity(confirmIntent)
+                                if (confirmIntent != null && SafeIntentUtils.isSafeInstallerIntent(context, confirmIntent)) {
+                                    context.startActivity(SafeIntentUtils.sanitizeInstallerIntent(confirmIntent))
                                     return
                                 }
                             }
@@ -241,7 +243,7 @@ object StubManager {
                         context,
                         receiver,
                         IntentFilter(action),
-                        ContextCompat.RECEIVER_EXPORTED
+                        ContextCompat.RECEIVER_NOT_EXPORTED
                     )
                     try {
                         session.commit(pendingIntent.intentSender)
@@ -252,11 +254,11 @@ object StubManager {
                             }
                         }
                     } finally {
-                        try { context.unregisterReceiver(receiver) } catch (_: Throwable) {}
+                        runCatching { context.unregisterReceiver(receiver) }
                     }
                     installResult ?: Result(false, CHANNEL_DEVICE_OWNER, "install timed out")
                 } catch (e: Throwable) {
-                    try { session.abandon() } catch (_: Throwable) {}
+                    runCatching { session.abandon() }
                     throw e
                 }
             } catch (e: Throwable) {
@@ -290,9 +292,8 @@ object StubManager {
                                 @Suppress("DEPRECATION")
                                 i.getParcelableExtra(Intent.EXTRA_INTENT)
                             }
-                            if (confirmIntent != null) {
-                                confirmIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                                context.startActivity(confirmIntent)
+                            if (confirmIntent != null && SafeIntentUtils.isSafeInstallerIntent(context, confirmIntent)) {
+                                context.startActivity(SafeIntentUtils.sanitizeInstallerIntent(confirmIntent))
                                 return
                             }
                         }
@@ -310,7 +311,7 @@ object StubManager {
                     context,
                     receiver,
                     IntentFilter(action),
-                    ContextCompat.RECEIVER_EXPORTED
+                    ContextCompat.RECEIVER_NOT_EXPORTED
                 )
                 try {
                     packageInstaller.uninstall(type.packageName, pendingIntent.intentSender)
@@ -320,7 +321,7 @@ object StubManager {
                         }
                     }
                 } finally {
-                    try { context.unregisterReceiver(receiver) } catch (_: Throwable) {}
+                    runCatching { context.unregisterReceiver(receiver) }
                 }
                 uninstallResult ?: Result(false, CHANNEL_DEVICE_OWNER, "uninstall timed out")
             } catch (e: Throwable) {

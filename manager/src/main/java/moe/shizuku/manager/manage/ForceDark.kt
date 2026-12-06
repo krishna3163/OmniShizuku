@@ -3,6 +3,7 @@ package moe.shizuku.manager.manage
 import moe.shizuku.manager.ShizukuSettings
 import moe.shizuku.manager.utils.Diag
 import moe.shizuku.manager.utils.runShellCommand
+import moe.shizuku.manager.utils.PackageNameValidator
 
 /**
  * Dark for the apps that never got around to it, one app at a time.
@@ -66,6 +67,14 @@ object ForceDark {
         if (packageName.isBlank()) return
         val apps = apps().toMutableSet()
         if (forced) apps.add(packageName) else apps.remove(packageName)
+        prefs().edit().putStringSet(PREF_APPS, apps).apply()
+    }
+
+    /** Changes a visible batch of per-app rules with one preference write. */
+    fun setForced(packageNames: Collection<String>, forced: Boolean) {
+        val apps = apps().toMutableSet()
+        if (forced) apps.addAll(packageNames.filter(String::isNotBlank))
+        else apps.removeAll(packageNames.toSet())
         prefs().edit().putStringSet(PREF_APPS, apps).apply()
     }
 
@@ -206,7 +215,7 @@ object ForceDark {
      * without anything visible happening.
      */
     fun restart(packageName: String) {
-        if (packageName.isBlank()) return
+        if (!PackageNameValidator.isValid(packageName)) return
         runShellCommand("am force-stop $packageName")
         Diag.info(TAG, "restarted $packageName so it picks the switches up")
     }

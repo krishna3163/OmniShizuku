@@ -70,6 +70,23 @@ internal fun WearHomeScreen(
     val status = serviceResource?.data ?: ServiceStatus()
     val running = status.isRunning
     val canUseWirelessAdb = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R || EnvironmentUtils.getAdbTcpPort() > 0
+    val authorizedApps = grantedResource?.data?.let {
+        stringResource(R.plurals.home_app_management_authorized_apps_count, it, it)
+    } ?: "Authorized apps: loading"
+    val diagnostics = buildString {
+        appendLine("Shizuku running: $running")
+        if (running) {
+            appendLine("Server UID: ${status.uid}")
+            appendLine("API version: ${status.apiVersion}")
+        }
+        appendLine("Manager permission: ${status.permission}")
+        appendLine(authorizedApps)
+        appendLine("Root available: $isRooted")
+        appendLine("Primary user: $isPrimaryUser")
+        if (localNetworkPermissionState.required) {
+            appendLine("Local network ${localNetworkPermissionState.label}: ${localNetworkPermissionState.granted}")
+        }
+    }
     val transformationSpec = rememberTransformationSpec()
 
     WearScreenScaffold { state ->
@@ -97,6 +114,59 @@ internal fun WearHomeScreen(
                                    else stringResource(R.string.home_status_service_not_running, stringResource(R.string.app_name)),
                             style = WearMaterialTheme.typography.titleMedium
                         )
+                        if (running) {
+                            WearText(
+                                text = "API ${status.apiVersion} · UID ${status.uid}",
+                                style = WearMaterialTheme.typography.bodySmall
+                            )
+                        }
+                        WearText(
+                            text = if (status.permission) "Manager permission granted" else "Manager permission not granted",
+                            style = WearMaterialTheme.typography.bodySmall
+                        )
+                        WearText(
+                            text = authorizedApps,
+                            style = WearMaterialTheme.typography.bodySmall
+                        )
+                        WearText(
+                            text = if (isPrimaryUser) "Primary user" else "Secondary user",
+                            style = WearMaterialTheme.typography.bodySmall
+                        )
+                    }
+                }
+            }
+
+            if (localNetworkPermissionState.required) {
+                item {
+                    WearCard(
+                        onClick = {},
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .transformedHeight(this, transformationSpec),
+                        transformation = SurfaceTransformation(transformationSpec)
+                    ) {
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            WearText(
+                                text = stringResource(R.string.home_local_network_title),
+                                style = WearMaterialTheme.typography.titleSmall
+                            )
+                            WearText(
+                                text = stringResource(
+                                    if (localNetworkPermissionState.granted) R.string.home_local_network_granted
+                                    else R.string.home_local_network_missing,
+                                    localNetworkPermissionState.label
+                                ),
+                                style = WearMaterialTheme.typography.bodySmall
+                            )
+                            if (!localNetworkPermissionState.granted) {
+                                WearButton(
+                                    onClick = onRequestLocalNetworkPermission,
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    WearText(stringResource(R.string.home_local_network_grant))
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -130,6 +200,17 @@ internal fun WearHomeScreen(
                             Spacer(Modifier.width(8.dp))
                             WearText(text = stringResource(R.string.modules_title))
                         }
+                    }
+                }
+                item {
+                    WearButton(
+                        onClick = onTerminal,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .transformedHeight(this, transformationSpec),
+                        transformation = SurfaceTransformation(transformationSpec)
+                    ) {
+                        WearText("Open terminal")
                     }
                 }
             } else {
@@ -183,6 +264,74 @@ internal fun WearHomeScreen(
                             }
                         }
                     }
+                    item {
+                        WearButton(
+                            onClick = onOpenWirelessGuide,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .transformedHeight(this, transformationSpec),
+                            transformation = SurfaceTransformation(transformationSpec)
+                        ) {
+                            WearText("Wireless ADB guide")
+                        }
+                    }
+                    item {
+                        WearButton(
+                            onClick = onShowAdbCommand,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .transformedHeight(this, transformationSpec),
+                            transformation = SurfaceTransformation(transformationSpec)
+                        ) {
+                            WearText("Show ADB command")
+                        }
+                    }
+                    item {
+                        WearButton(
+                            onClick = onOpenAdbHelp,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .transformedHeight(this, transformationSpec),
+                            transformation = SurfaceTransformation(transformationSpec)
+                        ) {
+                            WearText("ADB setup help")
+                        }
+                    }
+                    item {
+                        WearButton(
+                            onClick = onOpenAdbPermissionHelp,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .transformedHeight(this, transformationSpec),
+                            transformation = SurfaceTransformation(transformationSpec)
+                        ) {
+                            WearText("ADB permission help")
+                        }
+                    }
+                }
+            }
+
+            item {
+                WearButton(
+                    onClick = { onCopyDiagnostics(diagnostics) },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .transformedHeight(this, transformationSpec),
+                    transformation = SurfaceTransformation(transformationSpec)
+                ) {
+                    WearText("Copy status")
+                }
+            }
+
+            item {
+                WearButton(
+                    onClick = onLearnMore,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .transformedHeight(this, transformationSpec),
+                    transformation = SurfaceTransformation(transformationSpec)
+                ) {
+                    WearText("Learn about Shizuku")
                 }
             }
 

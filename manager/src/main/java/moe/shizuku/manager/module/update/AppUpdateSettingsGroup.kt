@@ -5,6 +5,7 @@
 
 package moe.shizuku.manager.module.update
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -38,12 +39,14 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import android.content.Intent
 import androidx.compose.material3.Icon
+import moe.shizuku.manager.utils.SafeIntentUtils
 import androidx.compose.ui.res.painterResource
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.material3.Surface
 import moe.shizuku.manager.BuildConfig
 import moe.shizuku.manager.R
 import moe.shizuku.manager.module.ModuleSettings
+import moe.shizuku.manager.ui.theme.OmniTokens
 import moe.shizuku.manager.ui.compose.GroupDivider
 import moe.shizuku.manager.ui.compose.SettingsGroup
 import moe.shizuku.manager.ui.compose.SettingsRow
@@ -101,7 +104,7 @@ fun AppUpdateSettingsGroup() {
             onClick = { showPendingInstall.value = true },
             shape = MaterialTheme.shapes.extraLarge,
             color = MaterialTheme.colorScheme.primaryContainer,
-            tonalElevation = 2.dp,
+            border = BorderStroke(OmniTokens.hairlineWidth, OmniTokens.hairlineColor()),
             modifier = Modifier.fillMaxWidth()
         ) {
             Row(
@@ -278,9 +281,15 @@ internal fun SheveryAppUpdateDialog(
             phase = AppUpdatePhase.Downloading
             progress = -1f
             errorMessage = null
+            val downloadUrl = result.downloadUrl ?: result.htmlUrl
+            if (downloadUrl.isNullOrBlank()) {
+                errorMessage = "Download URL is not available"
+                phase = AppUpdatePhase.Failed
+                return@launch
+            }
             try {
                 AppUpdateDownloader.downloadToFile(
-                    url = result.downloadUrl!!,
+                    url = downloadUrl,
                     targetFile = apkFile,
                     onProgress = { read, total ->
                         progress = total?.takeIf { it > 0 }?.let { read.toFloat() / it } ?: -1f
@@ -290,12 +299,22 @@ internal fun SheveryAppUpdateDialog(
                 when (val outcome = AppUpdateInstaller.install(context.applicationContext, apkFile)) {
 
                     is AppUpdateInstaller.Result.UserActionRequired -> {
-                        outcome.confirmIntent?.let { confirm ->
-                            runCatching {
-                                context.startActivity(confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                        val confirm = outcome.confirmIntent
+                        val launched = confirm != null && runCatching {
+                            if (SafeIntentUtils.isSafeInstallerIntent(context, confirm)) {
+                                context.startActivity(SafeIntentUtils.sanitizeInstallerIntent(confirm))
+                                true
+                            } else {
+                                false
                             }
+                        }.getOrDefault(false)
+                        if (launched) {
+                            onDismiss()
+                        } else {
+                            apkFile.delete()
+                            phase = AppUpdatePhase.Failed
+                            errorMessage = context.getString(R.string.shevery_update_install_failed_title)
                         }
-                        onDismiss()
                     }
                     is AppUpdateInstaller.Result.Success -> {
                         runCatching {

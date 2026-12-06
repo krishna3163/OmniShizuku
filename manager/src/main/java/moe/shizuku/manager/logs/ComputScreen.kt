@@ -71,6 +71,7 @@ import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.SmartToy
 import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material.icons.rounded.Terminal
+import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -177,8 +178,13 @@ fun ComputScreen(
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
 
-    var command by remember { mutableStateOf("pm list packages -3") }
-    var outputLog by remember { mutableStateOf(context.getString(R.string.comput_console_initialized)) }
+    var command by remember { mutableStateOf("agy help") }
+    var outputLog by remember {
+        mutableStateOf(
+            context.getString(R.string.comput_console_initialized) +
+            "\n\n⚡ AGY (Embedded Gemini Shell) is pre-installed with autonomous Shizuku privilege.\nType 'agy help' or select a quick action chip."
+        )
+    }
     var isRunning by remember { mutableStateOf(false) }
     var isAdbMode by remember { mutableStateOf(false) }
     var isExplaining by remember { mutableStateOf(false) }
@@ -335,13 +341,19 @@ fun ComputScreen(
             return Pair("[E] Error: Command translates to empty string.", true)
         }
 
+        if (moe.shizuku.manager.agy.AgyCliEngine.isAgyCommand(finalCmd)) {
+            return moe.shizuku.manager.agy.AgyCliEngine.execute(context, finalCmd) { cmdToRun ->
+                executeCommandInternal(cmdToRun)
+            }
+        }
+
         val result = withContext(Dispatchers.IO) {
             if (isAdbMode) {
                 when (finalCmd) {
                     "adb_internal_help" -> {
                         return@withContext Pair("""
-                            Android Debug Bridge (Shevery Console Bridge)
-                            You are connected to the device privileged shell via Shevery.
+                            Android Debug Bridge (OmniShizuku Console Bridge)
+                            You are connected to the device privileged shell via OmniShizuku.
                             
                             For on-device shell commands, type them directly without 'adb' or 'adb shell'.
                             Examples:
@@ -355,7 +367,7 @@ fun ComputScreen(
                     "adb_internal_devices" -> {
                         return@withContext Pair("""
                             List of devices attached
-                            local_shevery_device    device
+                            local_omnishizuku_device    device
                             
                             [I] You are currently inside the shell of this device.
                         """.trimIndent(), false)
@@ -392,12 +404,16 @@ fun ComputScreen(
                 val stdoutThread = Thread {
                     try {
                         stdoutText = readStreamTail(stdoutPfd, cancelRequested, destroy)
-                    } catch (ignore: Exception) { }
+                    } catch (e: Exception) {
+                        android.util.Log.d("ComputScreen", "Failed reading stdout tail", e)
+                    }
                 }
                 val stderrThread = Thread {
                     try {
                         stderrText = readStreamTail(stderrPfd, cancelRequested, destroy)
-                    } catch (ignore: Exception) { }
+                    } catch (e: Exception) {
+                        android.util.Log.d("ComputScreen", "Failed reading stderr tail", e)
+                    }
                 }
                 stdoutThread.start()
                 stderrThread.start()
@@ -416,12 +432,12 @@ fun ComputScreen(
                     remote.exitValue()
                 } else {
                     remote.destroy()
-                    try { stdoutPfd.close() } catch (ignore: Exception) {}
-                    try { stderrPfd.close() } catch (ignore: Exception) {}
+                    runCatching { stdoutPfd.close() }
+                    runCatching { stderrPfd.close() }
                     124
                 }
-                stdoutThread.join(1000)
-                stderrThread.join(1000)
+                stdoutThread.join(3000)
+                stderrThread.join(3000)
 
                 val cancelled = cancelRequested.get()
                 val resString = buildString {
@@ -441,7 +457,7 @@ fun ComputScreen(
                     }
                     if (isEmpty()) append(context.getString(R.string.comput_command_no_output))
                 }
-                val hasFailed = !cancelled && ((!finished || exitCode != 0) || stderrText.isNotBlank())
+                val hasFailed = !cancelled && (!finished || exitCode != 0)
                 Pair(resString, hasFailed)
             } catch (e: Exception) {
                 Pair("[E] Shell execution failed: ${e.message}", true)
@@ -464,13 +480,23 @@ fun ComputScreen(
                 recordedCommands.add(cmd)
             }
 
-            if (isAdbMode) {
-                outputLog = context.getString(R.string.comput_adb_translate, cmd)
-            } else {
-                outputLog = context.getString(R.string.comput_executing, cmd)
+            val normalizedCmd = cmd.trim().let {
+                if (it.startsWith("adb shell ", ignoreCase = true)) it.substring("adb shell ".length).trim() else it
+            }
+            if (normalizedCmd.contains("libshizuku.so") && normalizedCmd.contains("--apk=") && Shizuku.pingBinder()) {
+                outputLog = "[OK] OmniShizuku service is already running. The 'adb shell' starter command is only needed from a PC when Shizuku is stopped."
+                isRunning = false
+                lastFailed = false
+                return@launch
             }
 
-            val (result, hasFailed) = executeCommandInternal(cmd)
+            if (isAdbMode) {
+                outputLog = context.getString(R.string.comput_adb_translate, normalizedCmd)
+            } else {
+                outputLog = context.getString(R.string.comput_executing, normalizedCmd)
+            }
+
+            val (result, hasFailed) = executeCommandInternal(normalizedCmd)
             val cancelled = cancelRequested.get()
             outputLog = result
             isRunning = false
@@ -487,7 +513,7 @@ fun ComputScreen(
                         isExplaining = true
                         showGeminiSection = true
                         aiExplanation = AiExplainUtil.explainFailure(
-                            contextStr = "Shevery Comput Console Shell Command Execution",
+                            contextStr = "OmniShizuku Comput Console Shell Command Execution",
                             inputDetail = cmd,
                             outputLog = result,
                             apiKey = apiKey
@@ -527,7 +553,7 @@ fun ComputScreen(
                             isExplaining = true
                             showGeminiSection = true
                             aiExplanation = AiExplainUtil.explainFailure(
-                                contextStr = "Shevery Macro Command Execution ($macroName - $cmd)",
+                                contextStr = "OmniShizuku Macro Command Execution ($macroName - $cmd)",
                                 inputDetail = cmd,
                                 outputLog = result,
                                 apiKey = apiKey
@@ -556,7 +582,7 @@ fun ComputScreen(
             showGeminiSection = true
             val apiKey = ModuleSettings.getComputApiKey()
             aiExplanation = AiExplainUtil.explainFailure(
-                contextStr = "Shevery Comput Console Shell Command Execution",
+                contextStr = "OmniShizuku Comput Console Shell Command Execution",
                 inputDetail = "Command: $command",
                 outputLog = outputLog,
                 apiKey = apiKey
@@ -573,6 +599,11 @@ fun ComputScreen(
 
     val quickActionChips = remember {
         listOf(
+            "agy help",
+            "agy info",
+            "agy fix",
+            "agy optimize",
+            "agy bug-report",
             "pm list packages -3",
             "dumpsys battery",
             "logcat -d -t 30",
@@ -584,6 +615,12 @@ fun ComputScreen(
 
     val presetLibrary = remember {
         listOf(
+            PresetCommand("AGY Help & Commands", "agy help", "AI & AGY CLI"),
+            PresetCommand("AGY Environment & Shizuku Info", "agy info", "AI & AGY CLI"),
+            PresetCommand("AGY Diagnose & Auto-Fix Logcat", "agy fix", "AI & AGY CLI"),
+            PresetCommand("AGY Privilege System Optimization", "agy optimize", "AI & AGY CLI"),
+            PresetCommand("AGY Dispatch Bug Report to GitHub", "agy bug-report", "AI & AGY CLI"),
+
             PresetCommand("User Installed Apps", "pm list packages -3", "Package Manager"),
             PresetCommand("System Packages", "pm list packages -s", "Package Manager"),
             PresetCommand("Disabled Packages", "pm list packages -d", "Package Manager"),
@@ -965,6 +1002,79 @@ fun ComputScreen(
                     },
                     onClearOutput = { clearConsole() }
                 )
+            }
+
+            if (lastFailed) {
+                item {
+                    val isBinderAlive = Shizuku.pingBinder()
+                    if (isBinderAlive) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Button(
+                                onClick = {
+                                    command = "agy fix"
+                                    runShellCommand("agy fix")
+                                },
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = MaterialTheme.colorScheme.errorContainer,
+                                    contentColor = MaterialTheme.colorScheme.onErrorContainer
+                                ),
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Icon(Icons.Rounded.AutoAwesome, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text("AGY Auto-Fix", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                            }
+
+                            Button(
+                                onClick = {
+                                    val bugCmd = "agy bug-report Command '$lastRunCommand' failed"
+                                    command = bugCmd
+                                    runShellCommand(bugCmd)
+                                },
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                                    contentColor = MaterialTheme.colorScheme.onSurface
+                                ),
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Text("Report Bug", fontSize = 12.sp)
+                            }
+                        }
+                    } else {
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.6f),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Icon(
+                                    Icons.Rounded.Warning,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.error,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                                Text(
+                                    text = androidx.compose.ui.res.stringResource(R.string.comput_error_not_running),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onErrorContainer
+                                )
+                            }
+                        }
+                    }
+                }
             }
 
             item {

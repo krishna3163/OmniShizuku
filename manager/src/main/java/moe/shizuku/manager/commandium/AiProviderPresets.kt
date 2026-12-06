@@ -14,6 +14,7 @@ data class AiProviderPreset(
 )
 
 val aiProviderPresets = listOf(
+    AiProviderPreset("Local Model (On-Device)", LocalDeviceAiAdvisor.LOCAL_BASE_URL),
     AiProviderPreset("OpenRouter", "https://openrouter.ai/api/v1"),
     AiProviderPreset("OpenAI", "https://api.openai.com/v1"),
     AiProviderPreset("DeepSeek", "https://api.deepseek.com/v1"),
@@ -25,7 +26,7 @@ val aiProviderPresets = listOf(
 )
 
 fun urlIsValid(url: String): Boolean =
-    url.startsWith("http://") || url.startsWith("https://")
+    url.startsWith("http://") || url.startsWith("https://") || url.startsWith("local://")
 
 fun matchPresetName(currentName: String, currentBaseUrl: String): String =
     when {

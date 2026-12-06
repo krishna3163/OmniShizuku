@@ -45,6 +45,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -61,6 +62,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import moe.shizuku.manager.ui.component.televisionTextInput
+import moe.shizuku.manager.ui.theme.OmniTokens
 import moe.shizuku.manager.R
 import moe.shizuku.manager.files.PrivilegedFiles
 import moe.shizuku.manager.install.AppInstall
@@ -97,6 +99,14 @@ private val DexoptFilters = listOf(
 private val Users = listOf(
     "current" to R.string.install_user_current,
     "all" to R.string.install_user_all
+)
+
+private const val MAX_BATCH_INSTALLS = 50
+
+private data class BatchInstallResult(
+    val name: String,
+    val outcome: AppInstall.Outcome,
+    val output: String
 )
 
 /**
@@ -138,6 +148,12 @@ fun InstallerScreen(path: String?, bottomPadding: Dp, onBack: () -> Unit) {
     var installed by remember { mutableStateOf<PackageInspect.Installed?>(null) }
     var reading by remember { mutableStateOf(false) }
     var unreadable by remember { mutableStateOf(false) }
+    var batchQueue by remember { mutableStateOf<List<Uri>>(emptyList()) }
+    var batchNames by remember { mutableStateOf<List<String>>(emptyList()) }
+    var batchResults by remember { mutableStateOf<List<BatchInstallResult>>(emptyList()) }
+    var batchRunning by remember { mutableStateOf(false) }
+    var batchCurrent by remember { mutableIntStateOf(0) }
+    var batchSelectionWarning by remember { mutableStateOf(false) }
 
     LaunchedEffect(target) {
         val file = target
@@ -145,6 +161,10 @@ fun InstallerScreen(path: String?, bottomPadding: Dp, onBack: () -> Unit) {
         installed = null
         unreadable = false
         if (file == null) return@LaunchedEffect
+        // A bundle is not a package, and there is nothing about an app to show until one has been
+        // unpacked: reading the archive as a package would be a copy of all of it into the cache
+        // for an answer already known - that it is not one.
+        if (isArchive(file)) return@LaunchedEffect
         reading = true
         val read = withContext(Dispatchers.IO) { PackageInspect.read(context, file) }
         // Only once the package has a name is there anything to look up, and a package that cannot
@@ -199,6 +219,55 @@ fun InstallerScreen(path: String?, bottomPadding: Dp, onBack: () -> Unit) {
             // a copy that had already been cleaned up.
             staged = copied
             target = copied
+        }
+    }
+
+    val batchPicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenMultipleDocuments()
+    ) { selected ->
+        batchQueue = selected.take(MAX_BATCH_INSTALLS)
+        batchNames = batchQueue.mapIndexed { index, uri ->
+            displayName(context, uri) ?: context.getString(R.string.install_bulk_file, index + 1)
+        }
+        batchSelectionWarning = selected.size > MAX_BATCH_INSTALLS
+        batchResults = emptyList()
+        batchCurrent = 0
+    }
+
+    fun installBatch() {
+        if (batchRunning || batchQueue.isEmpty()) return
+        val queue = batchQueue
+        val selectedOptions = options
+        batchResults = emptyList()
+        batchRunning = true
+        scope.launch {
+            val completed = mutableListOf<BatchInstallResult>()
+            queue.forEachIndexed { index, uri ->
+                batchCurrent = index + 1
+                val name = batchNames.getOrNull(index)
+                    ?: context.getString(R.string.install_bulk_file, index + 1)
+                val file = withContext(Dispatchers.IO) { stage(context, uri) }
+                if (file == null) {
+                    completed += BatchInstallResult(
+                        name,
+                        AppInstall.Outcome.Failed(context.getString(R.string.install_could_not_read)),
+                        ""
+                    )
+                } else {
+                    val output = StringBuilder()
+                    val outcome = runCatching {
+                        AppInstall.install(file, selectedOptions) { output.append(it) }
+                    }.getOrElse { error ->
+                        AppInstall.Outcome.Failed(error.message ?: error.javaClass.simpleName)
+                    }
+                    withContext(Dispatchers.IO) {
+                        runCatching { PrivilegedFiles.delete(file) }
+                    }
+                    completed += BatchInstallResult(name, outcome, output.toString())
+                }
+                batchResults = completed.toList()
+            }
+            batchRunning = false
         }
     }
 
@@ -261,18 +330,109 @@ fun InstallerScreen(path: String?, bottomPadding: Dp, onBack: () -> Unit) {
                             )
                         },
                         trailingContent = {
-                            PillButton(
-                                enabled = !running,
-                                onClick = { picker.launch(arrayOf("*/*")) }
-                            ) { Text(stringResource(R.string.install_choose)) }
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                PillButton(
+                                    enabled = !running && !batchRunning,
+                                    onClick = { picker.launch(arrayOf("*/*")) }
+                                ) { Text(stringResource(R.string.install_choose)) }
+                                PillButton(
+                                    enabled = !running && !batchRunning,
+                                    onClick = { batchPicker.launch(arrayOf("*/*")) }
+                                ) { Text(stringResource(R.string.install_bulk)) }
+                            }
                         },
                         centerSlots = true
                     )
                 }
             }
 
-            if (target != null) {
-                item { PackageDetailsCard(details, installed, reading, unreadable) }
+            val chosen = target
+            if (chosen != null) {
+                // A zip has no package of its own to describe; what can be said about it is that
+                // everything inside goes, which is the thing the details below cannot say.
+                if (isArchive(chosen)) {
+                    item { BundleNoteCard(isZip = chosen.endsWith(".zip", ignoreCase = true)) }
+                } else {
+                    item { PackageDetailsCard(details, installed, reading, unreadable) }
+                }
+            }
+
+            if (batchQueue.isNotEmpty()) {
+                item {
+                    SegmentedCard {
+                        Column(
+                            modifier = Modifier.padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(
+                                stringResource(R.string.install_bulk_queue, batchQueue.size),
+                                style = MaterialTheme.typography.titleSmall
+                            )
+                            if (batchSelectionWarning) {
+                                Text(
+                                    stringResource(R.string.install_bulk_limit, MAX_BATCH_INSTALLS),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.error
+                                )
+                            }
+                            batchQueue.forEachIndexed { index, uri ->
+                                val name = batchNames.getOrNull(index)
+                                    ?: stringResource(R.string.install_bulk_file, index + 1)
+                                Text(
+                                    text = if (batchRunning && batchCurrent == index + 1) {
+                                        stringResource(R.string.install_bulk_current, name)
+                                    } else {
+                                        name
+                                    },
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            PillButton(
+                                modifier = Modifier.fillMaxWidth(),
+                                enabled = !running && !batchRunning,
+                                onClick = { installBatch() }
+                            ) {
+                                Text(
+                                    if (batchRunning) {
+                                        stringResource(
+                                            R.string.install_bulk_running,
+                                            batchCurrent,
+                                            batchQueue.size
+                                        )
+                                    } else {
+                                        stringResource(R.string.install_bulk_action, batchQueue.size)
+                                    }
+                                )
+                            }
+                            batchResults.forEach { entry ->
+                                val success = entry.outcome is AppInstall.Outcome.Done
+                                Text(
+                                    text = if (success) {
+                                        stringResource(R.string.install_bulk_installed, entry.name)
+                                    } else {
+                                        stringResource(R.string.install_bulk_failed, entry.name)
+                                    },
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = if (success) OmniTokens.brandPrimary() else MaterialTheme.colorScheme.error
+                                )
+                                if (!success) {
+                                    val message = (entry.outcome as? AppInstall.Outcome.Failed)?.message.orEmpty()
+                                    if (message.isNotBlank()) Text(message, style = MaterialTheme.typography.bodySmall)
+                                }
+                                val detail = detail(entry.output)
+                                if (detail.isNotBlank()) {
+                                    Text(
+                                        detail,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        fontFamily = FontFamily.Monospace,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
             }
 
             item {
@@ -397,7 +557,7 @@ fun InstallerScreen(path: String?, bottomPadding: Dp, onBack: () -> Unit) {
             item {
                 PillButton(
                     modifier = Modifier.fillMaxWidth(),
-                    enabled = target != null && !running,
+                    enabled = target != null && !running && !batchRunning,
                     onClick = { target?.let { file -> scope.launch { perform(file) } } }
                 ) { Text(stringResource(R.string.install_action)) }
             }
@@ -430,7 +590,7 @@ fun InstallerScreen(path: String?, bottomPadding: Dp, onBack: () -> Unit) {
                                     style = MaterialTheme.typography.titleSmall,
                                     color = when (outcome) {
                                         is AppInstall.Outcome.Done ->
-                                            MaterialTheme.colorScheme.primary
+                                            OmniTokens.brandPrimary()
                                         is AppInstall.Outcome.Failed ->
                                             MaterialTheme.colorScheme.error
                                     }
@@ -458,7 +618,7 @@ fun InstallerScreen(path: String?, bottomPadding: Dp, onBack: () -> Unit) {
                                                 else Icons.Outlined.RemoveCircleOutline,
                                                 contentDescription = null,
                                                 tint = if (row.applied) {
-                                                    MaterialTheme.colorScheme.primary
+                                                    OmniTokens.brandPrimary()
                                                 } else {
                                                     MaterialTheme.colorScheme.onSurfaceVariant
                                                 },
@@ -881,6 +1041,45 @@ private suspend fun stage(context: Context, uri: Uri): String? = runCatching {
     val input = context.contentResolver.openInputStream(uri) ?: return null
     input.use { source -> AppInstall.stage(source, name) }
 }.getOrNull()
+
+/** Whether [path] is an archive of packages rather than one package. */
+private fun isArchive(path: String): Boolean =
+    listOf(".apks", ".apkm", ".xapk", ".zip").any { path.endsWith(it, ignoreCase = true) }
+
+/** What a zip does, in the place its package details would otherwise be. */
+@Composable
+private fun BundleNoteCard(isZip: Boolean) {
+    SegmentedCard {
+        SegmentedListItem(
+            headlineContent = {
+                Text(
+                    stringResource(
+                        if (isZip) R.string.install_zip_bundle else R.string.install_split_bundle
+                    )
+                )
+            },
+            supportingContent = {
+                Text(
+                    stringResource(
+                        if (isZip) {
+                            R.string.install_zip_bundle_desc
+                        } else {
+                            R.string.install_split_bundle_desc
+                        }
+                    )
+                )
+            },
+            leadingContent = {
+                Icon(
+                    Icons.Outlined.Android,
+                    contentDescription = null,
+                    modifier = Modifier.size(22.dp)
+                )
+            },
+            centerSlots = true
+        )
+    }
+}
 
 private fun displayName(context: Context, uri: Uri): String? = runCatching {
     context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)

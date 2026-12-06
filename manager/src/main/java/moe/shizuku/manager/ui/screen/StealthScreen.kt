@@ -60,6 +60,7 @@ import moe.shizuku.manager.stealth.validateDisplayName
 import moe.shizuku.manager.stealth.validatePackageName
 import moe.shizuku.manager.ui.component.SegmentedColumn
 import moe.shizuku.manager.ui.component.SegmentedListItem
+import moe.shizuku.manager.ui.theme.OmniTokens
 import moe.shizuku.manager.utils.ApkUtils.ORIGINAL_PACKAGE_NAME
 import moe.shizuku.manager.utils.Diag
 import moe.shizuku.manager.utils.ApkUtils.buildApkFilename
@@ -74,9 +75,9 @@ import android.content.Context
 import rikka.shizuku.ShizukuProvider
 
 private fun Context.shizukuPermission() =
-    runCatching {
-        packageManager.getPermissionInfo(ShizukuProvider.PERMISSION, 0)
-    }.getOrNull()
+    sequenceOf("com.krishna.omnishizuku.permission.API_V23", ShizukuProvider.PERMISSION)
+        .mapNotNull { permission -> runCatching { packageManager.getPermissionInfo(permission, 0) }.getOrNull() }
+        .firstOrNull()
 
 fun Context.isShizukuInstalled() =
     shizukuPermission() != null
@@ -155,7 +156,7 @@ fun StealthScreen(onBack: () -> Unit) {
 
     Column(modifier = Modifier.fillMaxSize()) {
         TopAppBar(
-            title = { Text(stringResource(R.string.tools_stealth)) },
+            title = { Column { Text(stringResource(R.string.tools_stealth)); Text("Configure supported visibility controls. Detection evasion is not guaranteed.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1) } },
             windowInsets = WindowInsets(0.dp, 0.dp, 0.dp, 0.dp),
             navigationIcon = {
                 IconButton(onClick = onBack) {
@@ -181,6 +182,22 @@ fun StealthScreen(onBack: () -> Unit) {
                 contentPadding = PaddingValues(16.dp),
                 verticalArrangement = Arrangement.spacedBy(13.dp)
             ) {
+            item {
+                val (status, guidance) = when (action) {
+                    Action.HIDE -> "Original app is visible" to "Create a renamed copy to hide the original package name."
+                    Action.UNHIDE -> "Original package name is hidden" to "Use Unhide to restore the compatibility forwarder for the hidden copy."
+                    Action.REHIDE -> "Renamed copy is active" to "Use the action below to remove this copy and rebuild the hidden setup."
+                }
+                SegmentedColumn(modifier = Modifier.fillMaxWidth()) {
+                    item {
+                        SegmentedListItem(
+                            headlineContent = { Text(status) },
+                            supportingContent = { Text(guidance) }
+                        )
+                    }
+                }
+            }
+
             // The description lives on the settings row; repeating it here would
             // just push the actual content down.
             // Tapping this card copies a snippet the user can send to a developer

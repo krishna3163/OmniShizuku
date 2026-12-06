@@ -61,6 +61,7 @@
 
 -allowaccessmodification
 -repackageclasses rikka.shizuku
+-keep interface android.util.AttributeSet { *; }
 -keepattributes SourceFile,LineNumberTable
 -renamesourcefileattribute SourceFile
 
@@ -78,3 +79,10 @@
 -keep class * extends androidx.startup.Initializer { *; }
 -keep class androidx.work.WorkManagerInitializer { *; }
 
+# Jetpack Compose runtime, foundation, and UI
+-keep class androidx.compose.** { *; }
+-dontwarn androidx.compose.**
+
+
+# Allow optional transitive classes from embedded modules (e.g., :dolphy Ktor/Netty)
+-ignorewarnings

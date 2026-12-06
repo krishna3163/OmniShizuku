@@ -1,5 +1,7 @@
 package moe.shizuku.manager.module.catalog
 
+import android.content.Context
+import android.content.ContextWrapper
 import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
@@ -79,6 +81,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.fragment.app.FragmentActivity
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import kotlinx.coroutines.Dispatchers
@@ -92,8 +95,11 @@ import moe.shizuku.manager.R
 import moe.shizuku.manager.module.AdbModuleManager
 import moe.shizuku.manager.module.ModuleSettings
 import moe.shizuku.manager.module.discovery.DiscoveredModule
+import moe.shizuku.manager.ui.theme.OmniTokens
 import moe.shizuku.manager.module.discovery.ModuleDiscoveryManager
 import moe.shizuku.manager.module.update.ModuleInstaller
+import moe.shizuku.manager.security.AuthManager
+import moe.shizuku.manager.security.SecuritySettings
 import moe.shizuku.manager.ui.compose.ShizukuExpressiveTheme
 import moe.shizuku.manager.ui.compose.ShizukuIcon
 import moe.shizuku.manager.ui.compose.ShizukuLazyScaffold
@@ -122,6 +128,21 @@ fun CatalogScreen(onNavigateUp: () -> Unit) {
         }
     }
     val context = LocalContext.current
+
+    fun authorizeModuleInstall(action: () -> Unit) {
+        val protectedAction = SecuritySettings.ProtectedAction.MODULE_MANAGEMENT
+        if (!SecuritySettings.isActionProtected(protectedAction)) {
+            action()
+            return
+        }
+        val activity = context.findFragmentActivity()
+        if (activity == null) {
+            Toast.makeText(context, "Authentication is unavailable; installation was not started", Toast.LENGTH_LONG).show()
+            return
+        }
+        AuthManager.executeWithAuth(activity, protectedAction, action)
+    }
+
     val discoveryManager = remember { ModuleDiscoveryManager.getInstance(context) }
     val installer = remember { ModuleInstaller.getInstance() }
 
@@ -141,16 +162,23 @@ fun CatalogScreen(onNavigateUp: () -> Unit) {
     val client = remember { OkHttpClient() }
 
     LaunchedEffect(token) {
-        if (token.isNullOrBlank()) { showTokenDialog = true; isLoading = false }
-        else {
+        isLoading = true
+        error = null
+        try {
             val cached = discoveryManager.getModules(forceRefresh = false)
-            if (cached.isNotEmpty()) { modules = cached; isLoading = false }
-            else {
-                isLoading = true; error = null
-                try { modules = discoveryManager.getModules(forceRefresh = true) }
-                catch (e: Exception) { error = e.message }
-                finally { isLoading = false }
+            if (cached.isNotEmpty()) {
+                modules = cached
+            } else {
+                modules = discoveryManager.getModules(forceRefresh = true)
             }
+            val discoveryErr = discoveryManager.error.value
+            if (!discoveryErr.isNullOrBlank() && modules.isEmpty()) {
+                error = discoveryErr
+            }
+        } catch (e: Exception) {
+            error = e.message
+        } finally {
+            isLoading = false
         }
     }
 
@@ -230,7 +258,7 @@ fun CatalogScreen(onNavigateUp: () -> Unit) {
 
         if (showTokenDialog) {
             TokenInputDialog(
-                onDismiss = { showTokenDialog = false; if (TokenStore.getToken(context).isNullOrBlank()) onNavigateUp() },
+                onDismiss = { showTokenDialog = false },
                 onTokenSet = { pat -> TokenStore.setToken(context, pat); token = pat; showTokenDialog = false }
             )
         }
@@ -240,28 +268,30 @@ fun CatalogScreen(onNavigateUp: () -> Unit) {
                 module = module,
                 onDismiss = { showInstallDialog = null },
                 onInstall = { mode ->
-                    showInstallDialog = null
-                    ModuleSettings.setInstallMode(mode)
-                    installing = module.moduleId
-                    val owner = module.repoFullName.substringBefore('/')
-                    val repo = module.repoFullName.substringAfter('/')
-                    AdbModuleManager.launchCatalogInstall(
-                        context = context,
-                        moduleId = module.moduleId,
-                        moduleName = module.moduleName,
-                        owner = owner,
-                        repo = repo,
-                        subPath = module.subPath
-                    ) { result ->
-                        installing = null
-                        result.fold(
-                            onSuccess = {
-                                Toast.makeText(context, context.getString(R.string.modules_install_success, module.moduleName), Toast.LENGTH_SHORT).show()
-                            },
-                            onFailure = {
-                                Toast.makeText(context, context.getString(R.string.modules_catalog_install_failed, it.message ?: it.javaClass.simpleName), Toast.LENGTH_LONG).show()
-                            }
-                        )
+                    authorizeModuleInstall {
+                        showInstallDialog = null
+                        ModuleSettings.setInstallMode(mode)
+                        installing = module.moduleId
+                        val owner = module.repoFullName.substringBefore('/')
+                        val repo = module.repoFullName.substringAfter('/')
+                        AdbModuleManager.launchCatalogInstall(
+                            context = context,
+                            moduleId = module.moduleId,
+                            moduleName = module.moduleName,
+                            owner = owner,
+                            repo = repo,
+                            subPath = module.subPath
+                        ) { result ->
+                            installing = null
+                            result.fold(
+                                onSuccess = {
+                                    Toast.makeText(context, context.getString(R.string.modules_install_success, module.moduleName), Toast.LENGTH_SHORT).show()
+                                },
+                                onFailure = {
+                                    Toast.makeText(context, context.getString(R.string.modules_catalog_install_failed, it.message ?: it.javaClass.simpleName), Toast.LENGTH_LONG).show()
+                                }
+                            )
+                        }
                     }
                 }
             )
@@ -313,18 +343,27 @@ fun CatalogScreen(onNavigateUp: () -> Unit) {
     }
 }
 
+private tailrec fun Context.findFragmentActivity(): FragmentActivity? = when (this) {
+    is FragmentActivity -> this
+    is ContextWrapper -> baseContext.findFragmentActivity()
+    else -> null
+}
+
+private fun bannerCandidateUrls(module: DiscoveredModule): List<String> {
+    val owner = module.repoFullName.substringBefore('/')
+    val repo = module.repoFullName.substringAfter('/')
+    val subPath = module.subPath?.trim('/')?.let { "$it/" } ?: ""
+    return listOf(
+        "https://raw.githubusercontent.com/$owner/$repo/main/${subPath}banner.png",
+        "https://raw.githubusercontent.com/$owner/$repo/master/${subPath}banner.png",
+        "https://raw.githubusercontent.com/$owner/$repo/main/${subPath}banner.jpg",
+        "https://raw.githubusercontent.com/$owner/$repo/master/${subPath}banner.jpg"
+    )
+}
+
 private suspend fun checkModuleDanger(client: OkHttpClient, module: DiscoveredModule): String? {
     return withContext(Dispatchers.IO) {
-        val owner = module.repoFullName.substringBefore('/')
-        val repo = module.repoFullName.substringAfter('/')
-        val subPath = module.subPath?.trim('/')?.let { "$it/" } ?: ""
-        val candidates = listOf(
-            "https://raw.githubusercontent.com/$owner/$repo/main/${subPath}banner.png",
-            "https://raw.githubusercontent.com/$owner/$repo/master/${subPath}banner.png",
-            "https://raw.githubusercontent.com/$owner/$repo/main/${subPath}banner.jpg",
-            "https://raw.githubusercontent.com/$owner/$repo/master/${subPath}banner.jpg"
-        )
-        for (url in candidates) {
+        for (url in bannerCandidateUrls(module)) {
             try {
                 val req = Request.Builder().url(url).head().build()
                 client.newCall(req).execute().use { resp ->
@@ -334,7 +373,9 @@ private suspend fun checkModuleDanger(client: OkHttpClient, module: DiscoveredMo
                         return@withContext null
                     }
                 }
-            } catch (_: Exception) {}
+            } catch (e: Exception) {
+                android.util.Log.d("CatalogScreen", "Failed banner size check for $url", e)
+            }
         }
         null
     }
@@ -382,9 +423,17 @@ private fun CatalogListScreen(
 
         if (!isLoading && error != null) {
             item {
-                Surface(modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.errorContainer) {
-                    Column(modifier = Modifier.padding(16.dp)) {
-                        Text(error ?: "Error", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onErrorContainer)
+                Surface(modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.secondaryContainer) {
+                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(error ?: "Error", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSecondaryContainer)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            FilledTonalButton(onClick = onRefresh) {
+                                Text(stringResource(R.string.modules_catalog_empty_retry), style = MaterialTheme.typography.labelLarge)
+                            }
+                            OutlinedButton(onClick = onEditToken) {
+                                Text(stringResource(R.string.modules_catalog_empty_token), style = MaterialTheme.typography.labelLarge)
+                            }
+                        }
                     }
                 }
             }
@@ -392,7 +441,7 @@ private fun CatalogListScreen(
 
         if (!isLoading && modules.isEmpty() && error == null) {
             item {
-                Surface(modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerLow, tonalElevation = 1.dp) {
+                Surface(modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerLow, border = BorderStroke(OmniTokens.hairlineWidth, OmniTokens.hairlineColor())) {
                     Column(modifier = Modifier.padding(20.dp)) {
                         Text(stringResource(R.string.modules_catalog_empty), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Spacer(modifier = Modifier.height(12.dp))
@@ -449,19 +498,15 @@ private fun ModuleDetailScreen(
         withContext(Dispatchers.IO) {
             coroutineScope {
                 val bannerDeferred = async {
-                    val candidates = listOf(
-                        "https://raw.githubusercontent.com/$owner/$repo/main/${subPath}banner.png",
-                        "https://raw.githubusercontent.com/$owner/$repo/master/${subPath}banner.png",
-                        "https://raw.githubusercontent.com/$owner/$repo/main/${subPath}banner.jpg",
-                        "https://raw.githubusercontent.com/$owner/$repo/master/${subPath}banner.jpg"
-                    )
-                    for (url in candidates) {
+                    for (url in bannerCandidateUrls(module)) {
                         try {
                             val req = Request.Builder().url(url).head().build()
                             client.newCall(req).execute().use { resp ->
                                 if (resp.isSuccessful) return@async url
                             }
-                        } catch (_: Exception) {}
+                        } catch (e: Exception) {
+                            android.util.Log.d("CatalogScreen", "Failed banner probe for $url", e)
+                        }
                     }
                     null
                 }
@@ -476,13 +521,15 @@ private fun ModuleDetailScreen(
                     for (url in candidates) {
                         try {
                             val req = Request.Builder().url(url).build()
-                            val resp = client.newCall(req).execute()
-                            if (resp.isSuccessful) {
-                                val body = resp.body?.string()?.take(MAX_README_CHARS)
-                                resp.close()
-                                if (!body.isNullOrBlank()) return@async body
+                            client.newCall(req).execute().use { resp ->
+                                if (resp.isSuccessful) {
+                                    val body = resp.body?.string()?.take(MAX_README_CHARS)
+                                    if (!body.isNullOrBlank()) return@async body
+                                }
                             }
-                        } catch (_: Exception) {}
+                        } catch (e: Exception) {
+                            android.util.Log.d("CatalogScreen", "Failed README fetch for $url", e)
+                        }
                     }
                     null
                 }
@@ -509,7 +556,7 @@ private fun ModuleDetailScreen(
         bottomBar = {
             Surface(
                 color = MaterialTheme.colorScheme.surfaceContainer,
-                tonalElevation = 3.dp
+                border = BorderStroke(OmniTokens.hairlineWidth, OmniTokens.hairlineColor())
             ) {
                 Row(
                     modifier = Modifier
@@ -607,13 +654,14 @@ private fun ModuleDetailScreen(
                     Column(modifier = Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text("README", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
 
+                        val content = readmeContent
                         if (isLoadingReadme) {
                             Row(modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp), horizontalArrangement = Arrangement.Center) {
                                 LoadingIndicator(Modifier.size(28.dp))
                             }
-                        } else if (!readmeContent.isNullOrBlank()) {
+                        } else if (!content.isNullOrBlank()) {
                             Surface(shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainerHighest, modifier = Modifier.fillMaxWidth()) {
-                                ReadmeText(content = readmeContent!!, modifier = Modifier.padding(16.dp))
+                                ReadmeText(content = content, modifier = Modifier.padding(16.dp))
                             }
                         } else {
                             Surface(shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainerHigh, modifier = Modifier.fillMaxWidth()) {
@@ -662,7 +710,7 @@ private fun CatalogModuleCard(
         modifier = modifier.fillMaxWidth().clickable(onClick = onCardClick),
         shape = MaterialTheme.shapes.large,
         color = if (installed) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.surfaceContainerLow,
-        tonalElevation = if (installed) 0.dp else 2.dp
+        border = if (installed) null else BorderStroke(OmniTokens.hairlineWidth, OmniTokens.hairlineColor())
     ) {
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -858,10 +906,14 @@ private fun ReadmeText(content: String, modifier: Modifier = Modifier) {
                 Regex("^\\d+\\.\\s").containsMatchIn(t) -> {
                     val indent = (line.length - line.trimStart().length) / 2
                     val indentDp = (indent * 16).dp
-                    val match = Regex("^(\\d+)\\.\\s(.+)").find(t)!!
-                    Row(modifier = Modifier.padding(start = indentDp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("${match.groupValues[1]}.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        StyledText(parseInline(match.groupValues[2], linkColor), MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    val match = Regex("^(\\d+)\\.\\s*(.*)").find(t)
+                    if (match != null) {
+                        Row(modifier = Modifier.padding(start = indentDp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text("${match.groupValues[1]}.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            StyledText(parseInline(match.groupValues[2], linkColor), MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    } else {
+                        StyledText(parseInline(t, linkColor), MaterialTheme.typography.bodySmall)
                     }
                 }
                 t.startsWith("- ") || t.startsWith("* ") -> {
