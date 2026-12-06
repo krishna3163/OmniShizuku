@@ -1,0 +1,241 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>SystemUI Tuner</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #111318;
+      --card: #1c2028;
+      --text: #e6e8ee;
+      --muted: #9aa2b1;
+      --accent: #6ea8fe;
+      --border: #2c3240;
+    }
+    @media (prefers-color-scheme: light) {
+      :root {
+        --bg: #f6f7fb;
+        --card: #ffffff;
+        --text: #161922;
+        --muted: #5b6475;
+        --accent: #2563eb;
+        --border: #e2e6f0;
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 14px;
+      font-family: system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px;
+      margin-bottom: 12px;
+    }
+    h2 { margin: 0 0 6px; font-size: 16px; }
+    p.sub { margin: 0 0 10px; font-size: 13px; color: var(--muted); }
+    .row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 0;
+      border-top: 1px solid var(--border);
+      gap: 10px;
+    }
+    .row:first-of-type { border-top: none; }
+    .btns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+    button {
+      border: 1px solid var(--border);
+      background: transparent;
+      color: var(--text);
+      padding: 8px 12px;
+      border-radius: 10px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button.primary {
+      background: var(--accent);
+      color: #fff;
+      border-color: var(--accent);
+    }
+    #status { font-size: 12px; color: var(--muted); margin-top: 6px; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h2>SystemUI Tuner</h2>
+    <p class="sub">Adjust status bar icons, clock, battery percentage, immersive bars, and animation scales offline via Shizuku.</p>
+    <div id="status">Loading current system settings...</div>
+  </div>
+
+  <div class="card">
+    <h2>Status Bar</h2>
+    <div class="row">
+      <span>Clock seconds</span>
+      <input id="clockSeconds" type="checkbox" />
+    </div>
+    <div class="row">
+      <span>Battery percentage</span>
+      <input id="batteryPercent" type="checkbox" />
+    </div>
+    <div class="btns">
+      <button onclick="setPreset('minimal')">Minimal Icons</button>
+      <button onclick="setPreset('all')">Show All Icons</button>
+    </div>
+    <div id="iconsList"></div>
+  </div>
+
+  <div class="card">
+    <h2>Immersive Policy</h2>
+    <div class="btns">
+      <button onclick="setImmersive('')">Standard</button>
+      <button onclick="setImmersive('immersive.full=*')">Full</button>
+      <button onclick="setImmersive('immersive.status=*')">Hide Status</button>
+      <button onclick="setImmersive('immersive.navigation=*')">Hide Nav</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Animation Scales (All 3)</h2>
+    <div class="btns">
+      <button onclick="setScale('0.0')">0.0x</button>
+      <button onclick="setScale('0.5')">0.5x</button>
+      <button onclick="setScale('1.0')">1.0x</button>
+      <button onclick="setScale('1.5')">1.5x</button>
+      <button class="primary" onclick="restoreAll()">Restore Defaults</button>
+    </div>
+  </div>
+
+  <script>
+    const SLOTS = [
+      ['battery', 'Battery'],
+      ['clock', 'Clock'],
+      ['alarm_clock', 'Alarm Clock'],
+      ['wifi', 'Wi-Fi'],
+      ['mobile', 'Mobile Data'],
+      ['bluetooth', 'Bluetooth'],
+      ['headset', 'Headset'],
+      ['location', 'Location'],
+      ['nfc', 'NFC'],
+      ['hotspot', 'Hotspot'],
+      ['volume', 'Volume'],
+      ['cast', 'Cast'],
+      ['vpn', 'VPN'],
+      ['rotate', 'Auto-Rotate'],
+      ['zen', 'Do Not Disturb']
+    ];
+
+    function execSh(cmd) {
+      if (!window.Shizuku || !window.Shizuku.exec) {
+        return { ok: false, stdout: '', stderr: 'Shell bridge disabled for this module' };
+      }
+      return JSON.parse(window.Shizuku.exec(cmd));
+    }
+
+    function readSetting(table, key) {
+      const res = execSh('settings get ' + table + ' ' + key);
+      if (!res.ok) return null;
+      const val = (res.stdout || '').trim();
+      return !val || val === 'null' ? '' : val;
+    }
+
+    function setStatus(msg) {
+      document.getElementById('status').textContent = msg;
+    }
+
+    let hiddenSet = new Set();
+
+    function renderIcons() {
+      const box = document.getElementById('iconsList');
+      box.textContent = '';
+      SLOTS.forEach(([slot, label]) => {
+        const row = document.createElement('div');
+        row.className = 'row';
+        const span = document.createElement('span');
+        span.textContent = label + ' (' + slot + ')';
+        const cb = document.createElement('input');
+        cb.type = 'checkbox';
+        cb.checked = !hiddenSet.has(slot);
+        cb.addEventListener('change', () => {
+          if (cb.checked) hiddenSet.delete(slot); else hiddenSet.add(slot);
+          const list = Array.from(hiddenSet).join(',');
+          execSh('settings put secure icon_blacklist ' + (list || '""'));
+          setStatus('Updated icon blacklist.');
+        });
+        row.appendChild(span);
+        row.appendChild(cb);
+        box.appendChild(row);
+      });
+    }
+
+    function refresh() {
+      const cs = readSetting('secure', 'clock_seconds');
+      const bp = readSetting('secure', 'status_bar_show_battery_percent');
+      const bl = readSetting('secure', 'icon_blacklist') || '';
+      const scale = readSetting('global', 'animator_duration_scale') || '1.0';
+      const imm = readSetting('global', 'policy_control') || 'standard';
+      hiddenSet = new Set(bl.split(',').map(s => s.trim()).filter(Boolean));
+      document.getElementById('clockSeconds').checked = cs === '1';
+      document.getElementById('batteryPercent').checked = bp === '1';
+      renderIcons();
+      setStatus('Loaded · Scale ' + scale + 'x · Immersive: ' + imm);
+    }
+
+    document.getElementById('clockSeconds').addEventListener('change', e => {
+      execSh('settings put secure clock_seconds ' + (e.target.checked ? '1' : '0'));
+      setStatus('Clock seconds updated.');
+    });
+
+    document.getElementById('batteryPercent').addEventListener('change', e => {
+      execSh('settings put secure status_bar_show_battery_percent ' + (e.target.checked ? '1' : '0'));
+      setStatus('Battery percentage updated.');
+    });
+
+    function setPreset(kind) {
+      if (kind === 'minimal') {
+        ['alarm_clock', 'headset', 'nfc', 'hotspot'].forEach(s => hiddenSet.add(s));
+      } else {
+        SLOTS.forEach(([s]) => hiddenSet.delete(s));
+      }
+      const list = Array.from(hiddenSet).join(',');
+      execSh('settings put secure icon_blacklist ' + (list || '""'));
+      renderIcons();
+      setStatus('Applied ' + kind + ' icon preset.');
+    }
+
+    function setImmersive(policy) {
+      if (!policy) execSh('settings delete global policy_control');
+      else execSh('settings put global policy_control ' + policy);
+      setStatus('Updated immersive mode: ' + (policy || 'Standard'));
+    }
+
+    function setScale(val) {
+      execSh('settings put global window_animation_scale ' + val +
+        ' && settings put global transition_animation_scale ' + val +
+        ' && settings put global animator_duration_scale ' + val);
+      setStatus('Animation scales set to ' + val + 'x');
+    }
+
+    function restoreAll() {
+      execSh('settings delete secure icon_blacklist' +
+        ' && settings put secure clock_seconds 0' +
+        ' && settings put secure status_bar_show_battery_percent 0' +
+        ' && settings delete global policy_control' +
+        ' && settings put global window_animation_scale 1.0' +
+        ' && settings put global transition_animation_scale 1.0' +
+        ' && settings put global animator_duration_scale 1.0');
+      refresh();
+      setStatus('Restored SystemUI Tuner defaults.');
+    }
+
+    refresh();
+  </script>
+</body>
+</html>

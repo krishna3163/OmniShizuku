@@ -42,10 +42,10 @@ jobs:
             "build-tools;37.0.0" \
             "ndk;29.0.14206865"
 
-      - name: Run manager unit tests and build debug APK
+      - name: Run unit tests and build manager and plugin debug APKs
         run: |
           chmod +x ./gradlew
-          ./gradlew :manager:testDebugUnitTest :manager:assembleDebug --stacktrace --no-daemon
+          ./gradlew :manager:testDebugUnitTest :manager:assembleDebug :plugin-debloater:testDebugUnitTest :plugin-enforcedoze:testDebugUnitTest :plugin-shizutools:testDebugUnitTest :plugin-debloater:assembleDebug :plugin-enforcedoze:assembleDebug :plugin-shizutools:assembleDebug --stacktrace --no-daemon
 
       - name: Upload debug APK
         if: success()

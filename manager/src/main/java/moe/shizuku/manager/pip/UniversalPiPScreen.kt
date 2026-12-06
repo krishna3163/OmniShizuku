@@ -28,9 +28,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import moe.shizuku.manager.R
-import moe.shizuku.manager.audio.PipReceiver
-import moe.shizuku.manager.audio.PipStarterActivity.Companion.handlePip
-import moe.shizuku.manager.audio.SoundMasterService
+import moe.shizuku.manager.pip.PipReceiver
+import moe.shizuku.manager.pip.PipStarterActivity.Companion.handlePip
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -70,7 +69,6 @@ fun UniversalPiPScreen(
         val notificationManager = NotificationManagerCompat.from(context)
         if (show) {
             val intent = Intent(context, PipReceiver::class.java)
-            SoundMasterService.uiIntent = intent
             val channelId = "notifications"
             val notificationBuilder = NotificationCompat.Builder(context, channelId)
                 .setSmallIcon(R.drawable.outline_info_24)

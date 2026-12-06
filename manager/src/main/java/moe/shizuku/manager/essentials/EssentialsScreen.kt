@@ -26,7 +26,6 @@ import moe.shizuku.manager.R
 import moe.shizuku.manager.manage.ActiveFeaturesRegistry
 import moe.shizuku.manager.manage.ForceDark
 import moe.shizuku.manager.dnd.AutoDndManager
-import moe.shizuku.manager.freeze.FreezerManager
 import moe.shizuku.manager.service.HidingWatchService
 import moe.shizuku.manager.ui.component.ExpressiveSwitch
 import androidx.compose.ui.Alignment
@@ -77,8 +76,7 @@ fun EssentialsScreen(
         }.getOrDefault(emptySet())
         quickToggleStates = mapOf(
             Detail.FORCE_DARK to ForceDark.isEnabled(),
-            Detail.AUTODND to AutoDndManager.isEnabled(context),
-            Detail.FREEZER to FreezerManager.isAutoFreezeEnabled(context)
+            Detail.AUTODND to AutoDndManager.isEnabled(context)
         )
     }
 
@@ -502,7 +500,6 @@ fun EssentialsScreen(
                                                                         HidingWatchService.refresh(context)
                                                                     }
                                                                     Detail.AUTODND -> AutoDndManager.setEnabled(context, enabled)
-                                                                    Detail.FREEZER -> FreezerManager.setAutoFreezeEnabled(context, enabled)
                                                                     else -> Unit
                                                                 }
                                                             }

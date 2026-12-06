@@ -73,9 +73,22 @@
     <uses-feature android:name="android.hardware.usb.host" android:required="false" />
 
     <application
+        android:name=".DolphyApplication"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:label="@string/app_name"
+        android:theme="@style/Theme.Dolphy"
         android:usesCleartextTraffic="true"
         android:extractNativeLibs="true"
         tools:replace="android:extractNativeLibs">
+
+        <provider
+            android:name="rikka.shizuku.ShizukuProvider"
+            android:authorities="${applicationId}.shizuku"
+            android:enabled="true"
+            android:exported="true"
+            android:multiprocess="false"
+            android:permission="android.permission.INTERACT_ACROSS_USERS_FULL" />
 
         <meta-data android:name="com.google.android.gms.cast.framework.OPTIONS_PROVIDER_CLASS_NAME"
             android:value="com.droid.dolphy.tvcast.DolphyCastOptionsProvider" />
@@ -86,6 +99,32 @@
             android:launchMode="singleTop"
             android:label="Dolphy"
             android:theme="@style/Theme.Dolphy.Splash">
+
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+
+            <intent-filter>
+                <action android:name="moe.shizuku.plugin.ACTION_LAB_PLUGIN" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+
+            <meta-data
+                android:name="moe.shizuku.plugin.id"
+                android:value="plugin.dolphy" />
+            <meta-data
+                android:name="moe.shizuku.plugin.name"
+                android:value="Dolphy" />
+            <meta-data
+                android:name="moe.shizuku.plugin.description"
+                android:value="IR remotes, BLE tools, NFC/RFID, BadUSB &amp; hardware lab plugin" />
+            <meta-data
+                android:name="moe.shizuku.plugin.category"
+                android:value="Utilities" />
+            <meta-data
+                android:name="moe.shizuku.plugin.requires_shizuku"
+                android:value="false" />
 
             <intent-filter>
                 <action android:name="android.nfc.action.TAG_DISCOVERED" />

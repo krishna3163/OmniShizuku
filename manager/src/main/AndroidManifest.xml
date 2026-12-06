@@ -11,6 +11,10 @@
         <package android:name="com.arslan.shizuwall" />
         <package android:name="com.bnyro.wallpaper" />
         <package android:name="com.kitsumed.shizucallrecorder" />
+        <package android:name="com.krishna.omnishizuku.plugin.dolphy" />
+        <package android:name="com.krishna.omnishizuku.plugin.debloater" />
+        <package android:name="com.krishna.omnishizuku.plugin.shizutools" />
+        <package android:name="com.krishna.omnishizuku.plugin.enforcedoze" />
         <intent>
             <action android:name="android.intent.action.SENDTO" />
             <data android:scheme="mailto" />
@@ -595,83 +599,6 @@
             android:enabled="true"
             android:exported="false" />
 
-        <service
-            android:name=".tile.DozeTileService"
-            android:icon="@drawable/ic_system_icon"
-            android:label="Deep Sleep"
-            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE"
-            android:exported="true">
-            <intent-filter>
-                <action android:name="android.service.quicksettings.action.QS_TILE" />
-            </intent-filter>
-        </service>
-
-        <service
-            android:name=".tile.EnforceDozeTileService"
-            android:icon="@drawable/ic_system_icon"
-            android:label="EnforceDoze"
-            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE"
-            android:exported="true">
-            <intent-filter>
-                <action android:name="android.service.quicksettings.action.QS_TILE" />
-            </intent-filter>
-        </service>
-
-        <!-- EnforceDoze Service & Receivers -->
-        <service
-            android:name=".doze.EnforceDozeService"
-            android:enabled="true"
-            android:exported="false"
-            android:foregroundServiceType="specialUse"
-            tools:targetApi="34">
-            <property
-                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
-                android:value="EnforceDoze background optimization and deep sleep monitoring service." />
-        </service>
-
-        <receiver
-            android:name=".doze.EnableEnforceDozeReceiver"
-            android:enabled="true"
-            android:exported="true">
-            <intent-filter>
-                <action android:name="com.krishna.omnishizuku.ENABLE_ENFORCE_DOZE" />
-                <action android:name="com.akylas.enforcedoze.ENABLE_FORCEDOZE" />
-            </intent-filter>
-        </receiver>
-
-        <receiver
-            android:name=".doze.DisableEnforceDozeReceiver"
-            android:enabled="true"
-            android:exported="true">
-            <intent-filter>
-                <action android:name="com.krishna.omnishizuku.DISABLE_ENFORCE_DOZE" />
-                <action android:name="com.akylas.enforcedoze.DISABLE_FORCEDOZE" />
-            </intent-filter>
-        </receiver>
-
-        <receiver
-            android:name=".doze.EnforceDozeBootReceiver"
-            android:enabled="true"
-            android:exported="true">
-            <intent-filter>
-                <action android:name="android.intent.action.BOOT_COMPLETED" />
-            </intent-filter>
-        </receiver>
-
-        <receiver
-            android:name=".doze.CustomDozePeriodReceiver"
-            android:enabled="true"
-            android:exported="false" />
-
-        <receiver
-            android:name=".doze.DozeReceiver"
-            android:exported="false">
-            <intent-filter>
-                <action android:name="android.intent.action.SCREEN_OFF" />
-                <action android:name="android.intent.action.SCREEN_ON" />
-            </intent-filter>
-        </receiver>
-
         <!-- Dynamic 6-Layer Hiding Watch Service (Shizuku-Next) -->
         <service
             android:name=".service.HidingWatchService"
@@ -756,33 +683,16 @@
             android:exported="false" />
 
         <activity
-            android:name=".lookback.LookbackActivity"
-            android:exported="false" />
-
-        <activity
-            android:name=".audio.SoundMasterActivity"
-            android:excludeFromRecents="true"
-            android:exported="false"
-            android:label=""
-            android:theme="@style/DialogActivityTheme" />
-
-        <activity
-            android:name=".audio.PipStarterActivity"
+            android:name=".pip.PipStarterActivity"
             android:excludeFromRecents="true"
             android:exported="false"
             android:label=""
             android:theme="@style/DialogActivityTheme" />
 
         <receiver
-            android:name=".audio.PipReceiver"
+            android:name=".pip.PipReceiver"
             android:enabled="true"
             android:exported="false" />
-
-        <service
-            android:name=".audio.SoundMasterService"
-            android:enabled="true"
-            android:exported="false"
-            android:foregroundServiceType="mediaProjection" />
 
         <!-- Lab Features -->
         <activity
@@ -851,11 +761,6 @@
         <service android:name=".tile.SettingsCastTileService" android:icon="@drawable/ic_tile_cast" android:label="@string/tile_settings_cast" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE" android:exported="true"><intent-filter><action android:name="android.service.quicksettings.action.QS_TILE"/></intent-filter></service>
         <service android:name=".tile.SettingsConnectedDevicesTileService" android:icon="@drawable/ic_tile_devices" android:label="@string/tile_settings_connected_devices" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE" android:exported="true"><intent-filter><action android:name="android.service.quicksettings.action.QS_TILE"/></intent-filter></service>
         <service android:name=".tile.SettingsAboutPhoneTileService" android:icon="@drawable/ic_tile_about_phone" android:label="@string/tile_settings_about_phone" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE" android:exported="true"><intent-filter><action android:name="android.service.quicksettings.action.QS_TILE"/></intent-filter></service>
-
-        <service
-            android:name=".themepatcher.ThemePatcherService"
-            android:exported="false"
-            android:foregroundServiceType="shortService" />
 
         <!-- Essentials Accessibility & Notification Listener Services (#1895/#1899 parity) -->
         <service

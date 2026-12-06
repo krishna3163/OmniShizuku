@@ -263,7 +263,6 @@ dependencies {
     implementation project(':common')
     implementation project(':tasker')
     implementation project(':database')
-    implementation project(':dolphy')
     implementation 'io.coil-kt:coil-compose:2.6.0'
     compileOnly project(':nightdog')
     testImplementation project(':nightdog')

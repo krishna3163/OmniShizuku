@@ -1,0 +1,112 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" tools:targetApi="34" />
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" />
+
+    <application
+        android:allowBackup="false"
+        android:label="@string/app_name">
+        <activity
+            android:name=".EnforceDozeActivity"
+            android:exported="true"
+            android:theme="@android:style/Theme.Material.NoActionBar">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="moe.shizuku.plugin.ACTION_LAB_PLUGIN" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+
+            <meta-data android:name="moe.shizuku.plugin.id" android:value="plugin.enforcedoze" />
+            <meta-data android:name="moe.shizuku.plugin.name" android:value="EnforceDoze" />
+            <meta-data android:name="moe.shizuku.plugin.description" android:value="Aggressive Doze service, motion sensor control &amp; deep idle tunables" />
+            <meta-data android:name="moe.shizuku.plugin.category" android:value="System Controls" />
+            <meta-data android:name="moe.shizuku.plugin.requires_shizuku" android:value="true" />
+        </activity>
+
+        <service
+            android:name=".DozeTileService"
+            android:icon="@drawable/ic_dialog_info"
+            android:label="Deep Sleep"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+
+        <service
+            android:name=".EnforceDozeTileService"
+            android:icon="@drawable/ic_dialog_info"
+            android:label="EnforceDoze"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+
+        <service
+            android:name=".EnforceDozeService"
+            android:enabled="true"
+            android:exported="false"
+            android:foregroundServiceType="specialUse"
+            tools:targetApi="34">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="EnforceDoze background optimization and deep sleep monitoring service." />
+        </service>
+
+        <receiver
+            android:name=".EnableEnforceDozeReceiver"
+            android:enabled="true"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="com.krishna.omnishizuku.ENABLE_ENFORCE_DOZE" />
+                <action android:name="com.akylas.enforcedoze.ENABLE_FORCEDOZE" />
+            </intent-filter>
+        </receiver>
+
+        <receiver
+            android:name=".DisableEnforceDozeReceiver"
+            android:enabled="true"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="com.krishna.omnishizuku.DISABLE_ENFORCE_DOZE" />
+                <action android:name="com.akylas.enforcedoze.DISABLE_FORCEDOZE" />
+            </intent-filter>
+        </receiver>
+
+        <receiver
+            android:name=".EnforceDozeBootReceiver"
+            android:enabled="true"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
+
+        <receiver
+            android:name=".CustomDozePeriodReceiver"
+            android:enabled="true"
+            android:exported="false" />
+
+        <receiver
+            android:name=".DozeReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.SCREEN_OFF" />
+                <action android:name="android.intent.action.SCREEN_ON" />
+            </intent-filter>
+        </receiver>
+    </application>
+</manifest>

@@ -1,0 +1,33 @@
+<resources>
+    <string name="app_name">ShizuTools Suite</string>
+    <string name="start">Start</string>
+    <string name="themepatcher">ThemePatcher</string>
+    <string name="lookback">LookBack</string>
+    <string name="soundmaster">SoundMaster</string>
+    <string name="new_slider_for">Select which app to control :</string>
+    <string name="no_sliders_added">No sliders added</string>
+    <string name="new_slider">New Slider</string>
+    <string name="ensure_no_adb_restrictions">Open the Shizuku app to ensure there are no warnings.</string>
+    <string name="directions_lookback">Select an apk file to be installed as a downgrade.</string>
+    <string name="stereo">Stereo:</string>
+    <string name="left">Left</string>
+    <string name="right">Right</string>
+    <string name="eq">EQ:</string>
+    <string name="low_bands">Low Bands</string>
+    <string name="mid_bands">Mid Bands</string>
+    <string name="high_bands">High Bands</string>
+    <string name="switch_output_device">Switch Output Device:</string>
+    <string name="default_">Default</string>
+    <string name="patched">Patched - </string>
+    <string name="select_audio_output">Select Audio Output :</string>
+    <string name="soundmaster_initial_noti">Make sure to disable %1$s before you power off the device.</string>
+    <string name="none">None</string>
+    <string name="permission_error">Permission error! Open the shizuku app to learn more.</string>
+    <string name="search_for_app">Type to search for an app</string>
+    <string name="show_on_volume_change">Visible on volume change</string>
+    <string name="show_soundmaster_notification">Show Control Notification</string>
+    <string name="open_controls">Open Controls</string>
+    <string name="auto_hide_soundmaster">Hide after Timeout</string>
+    <string name="themepatcher_initial_noti">Take a short trial on Theme Storeâ€¦</string>
+    <string name="themepatcher_patching">ThemePatcher is applying patches </string>
+</resources>

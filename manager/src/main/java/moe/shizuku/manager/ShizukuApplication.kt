@@ -110,17 +110,6 @@ class ShizukuApplication : Application() {
         kotlin.concurrent.thread(name = "activities-assistant-restore") {
             moe.shizuku.manager.manage.Activities.restorePending()
         }
-
-        val dozeFilter = android.content.IntentFilter().apply {
-            addAction(android.content.Intent.ACTION_SCREEN_OFF)
-            addAction(android.content.Intent.ACTION_SCREEN_ON)
-        }
-        androidx.core.content.ContextCompat.registerReceiver(
-            this,
-            moe.shizuku.manager.doze.DozeReceiver(),
-            dozeFilter,
-            androidx.core.content.ContextCompat.RECEIVER_EXPORTED
-        )
     }
 
 }

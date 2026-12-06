@@ -8,8 +8,6 @@ package moe.shizuku.manager.utils
  */
 internal object PackageNameValidator {
 
-    private val pattern = Regex("^[a-zA-Z][a-zA-Z0-9_]*(\\.[a-zA-Z][a-zA-Z0-9_]*)*$")
-
     fun isValid(value: String): Boolean =
-        value.isNotEmpty() && value.length <= 255 && pattern.matches(value)
+        moe.shizuku.common.util.PackageNameValidator.isValid(value)
 }

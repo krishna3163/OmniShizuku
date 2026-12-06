@@ -1,0 +1,28 @@
+plugins {
+    id 'com.android.library'
+    id 'org.jetbrains.kotlin.plugin.compose'
+}
+
+android {
+    namespace = 'moe.shizuku.plugin.core'
+    buildFeatures {
+        compose = true
+        buildConfig = false
+    }
+}
+
+dependencies {
+    api project(':api')
+    api project(':provider')
+    api project(':common')
+
+    api 'androidx.core:core-ktx:1.19.0-rc01'
+    api 'androidx.activity:activity-compose:1.13.0'
+    api 'org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0-rc02'
+
+    api platform('androidx.compose:compose-bom:2026.06.01')
+    api 'androidx.compose.ui:ui'
+    api 'androidx.compose.foundation:foundation'
+    api 'androidx.compose.material:material-icons-extended'
+    api 'androidx.compose.material3:material3:1.5.0-alpha25'
+}

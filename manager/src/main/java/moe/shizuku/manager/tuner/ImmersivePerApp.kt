@@ -39,10 +39,8 @@ object ImmersivePerApp {
     suspend fun setEnabled(context: Context, enabled: Boolean) = withContext(Dispatchers.IO) {
         val store = prefs(context)
         if (enabled) {
-            val base = SystemSettingsManager.getSetting(
-                SystemSettingsManager.Table.GLOBAL,
-                "policy_control"
-            ).orEmpty()
+            val base = runShellCommand("settings get global policy_control")?.trim()
+                ?.takeIf { it.isNotBlank() && it != "null" }.orEmpty()
             store.edit().putBoolean(KEY_ENABLED, true).putString(KEY_BASE_POLICY, base).apply()
         } else {
             store.edit().putBoolean(KEY_ENABLED, false).apply()
@@ -85,11 +83,7 @@ object ImmersivePerApp {
             if (packageName in getPackages(context)) {
                 if (applied == packageName) return@withContext false
                 val rule = "${getMode(context).prefix}=$packageName"
-                val written = SystemSettingsManager.putSetting(
-                    SystemSettingsManager.Table.GLOBAL,
-                    "policy_control",
-                    rule
-                )
+                val written = runShellCommand("settings put global policy_control $rule") != null
                 if (written) store.edit().putString(KEY_APPLIED, packageName).apply()
                 return@withContext written
             }
@@ -108,11 +102,7 @@ object ImmersivePerApp {
         if (base.isBlank()) {
             runShellCommand("settings delete global policy_control")
         } else {
-            SystemSettingsManager.putSetting(
-                SystemSettingsManager.Table.GLOBAL,
-                "policy_control",
-                base
-            )
+            runShellCommand("settings put global policy_control $base")
         }
         prefs(context).edit().remove(KEY_APPLIED).apply()
     }

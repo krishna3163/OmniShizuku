@@ -46,9 +46,17 @@ import moe.shizuku.manager.ui.screen.ShellScreen
 import moe.shizuku.manager.ui.screen.StealthScreen
 import moe.shizuku.manager.ui.screen.TerminalScreen
 import moe.shizuku.manager.ui.screen.WifiPasswordsScreen
-import moe.shizuku.manager.debloater.DebloaterScreen
-import moe.shizuku.manager.tuner.SystemUiTunerScreen
-import moe.shizuku.manager.doze.DozeScreen
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.VolumeUp
+import androidx.compose.material.icons.outlined.AcUnit
+import androidx.compose.material.icons.outlined.DarkMode
+import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.GraphicEq
+import androidx.compose.material.icons.outlined.History
+import androidx.compose.material.icons.outlined.Palette
+import androidx.compose.material.icons.outlined.Tune
+import moe.shizuku.manager.feature.plugin.ModularPluginHostScreen
+import moe.shizuku.manager.feature.plugin.ModularPluginSpec
 import moe.shizuku.manager.dns.PrivateDnsScreen
 
 @Composable
@@ -168,12 +176,88 @@ fun DetailHost(
                         onInstalled = {}
                     )
                     Detail.STEALTH -> StealthScreen(onBack = onBack)
-                    Detail.DEBLOATER -> DebloaterScreen(bottomPadding = 0.dp, onBack = onBack)
-                    Detail.SYSTEMUI_TUNER -> SystemUiTunerScreen(bottomPadding = 0.dp, onBack = onBack)
-                    Detail.ENFORCE_DOZE -> DozeScreen(bottomPadding = 0.dp, onBack = onBack)
+                    Detail.DEBLOATER -> ModularPluginHostScreen(
+                        spec = ModularPluginSpec(
+                            pluginId = "plugin.debloater",
+                            title = "Universal Debloater (UAD)",
+                            subtitle = "Extracted into the standalone OmniShizuku Debloater plugin APK (including the 1.6 MB UAD-NG database) to keep the core manager lightweight.",
+                            sizeNote = "Standalone OmniPluginContract APK · Saves ~1.65 MB from core APK",
+                            highlights = listOf(
+                                "Full UAD-NG Recommended / Advanced / Expert / Unsafe safety classifications",
+                                "Per-user uninstall, disable, clear data, force-stop & 1-tap restore",
+                                "Dependencies & impact analyzer + offline database auto-refresh"
+                            ),
+                            icon = Icons.Outlined.Delete
+                        ),
+                        bottomPadding = 0.dp,
+                        onBack = onBack,
+                        onOpenLabsStore = { onOpenDetail(Detail.LABS_STORE) }
+                    )
+                    Detail.SYSTEMUI_TUNER -> ModularPluginHostScreen(
+                        spec = ModularPluginSpec(
+                            pluginId = "module.systemui_tuner",
+                            title = "SystemUI Tuner",
+                            subtitle = "Packaged as a lightweight offline ADB Module WebUI plugin to shrink the core APK while preserving full status bar, immersive policy & animation controls.",
+                            sizeNote = "ADB Module ZIP (< 20 KB) · Uses window.Shizuku WebUI bridge",
+                            highlights = listOf(
+                                "Status bar icon blacklist toggles plus Minimal & Show All presets",
+                                "Clock seconds, clock alignment, and battery percentage controls",
+                                "Global Immersive Mode & 0.0x–1.5x window/transition/animator scales"
+                            ),
+                            icon = Icons.Outlined.Tune
+                        ),
+                        bottomPadding = 0.dp,
+                        onBack = onBack,
+                        onOpenLabsStore = { onOpenDetail(Detail.LABS_STORE) }
+                    )
+                    Detail.ENFORCE_DOZE -> ModularPluginHostScreen(
+                        spec = ModularPluginSpec(
+                            pluginId = "plugin.enforcedoze",
+                            title = "EnforceDoze (Deep Sleep)",
+                            subtitle = "Extracted into the standalone OmniShizuku EnforceDoze plugin APK to keep background Doze receivers and services modular.",
+                            sizeNote = "Standalone OmniPluginContract APK · Saves 129 KB + 6 Doze components",
+                            highlights = listOf(
+                                "Immediate deep Doze entry on screen-off & motion sensor disabling",
+                                "device_idle tunables editor, app blocklists & custom Doze schedules",
+                                "Dedicated Deep Sleep & EnforceDoze Quick Settings tiles"
+                            ),
+                            icon = Icons.Outlined.DarkMode
+                        ),
+                        bottomPadding = 0.dp,
+                        onBack = onBack,
+                        onOpenLabsStore = { onOpenDetail(Detail.LABS_STORE) }
+                    )
                     Detail.PRIVATE_DNS -> PrivateDnsScreen(bottomPadding = 0.dp, onBack = onBack)
-                    Detail.FREEZER -> moe.shizuku.manager.freeze.FreezerScreen(bottomPadding = 0.dp, onBack = onBack)
-                    Detail.AUDIO_MASTER -> moe.shizuku.manager.audio.AudioMasterScreen(bottomPadding = 0.dp, onBack = onBack)
+                    Detail.FREEZER -> ModularPluginHostScreen(
+                        spec = shizuToolsSpec(
+                            title = "App Freezer",
+                            featureKey = "freezer",
+                            subtitle = "Suspend or unfreeze apps via the standalone ShizuTools plugin APK.",
+                            icon = Icons.Outlined.AcUnit,
+                            highlights = listOf(
+                                "Per-app & tag-batch suspension via pm suspend",
+                                "Custom tags & emergency unfreeze recovery"
+                            )
+                        ),
+                        bottomPadding = 0.dp,
+                        onBack = onBack,
+                        onOpenLabsStore = { onOpenDetail(Detail.LABS_STORE) }
+                    )
+                    Detail.AUDIO_MASTER -> ModularPluginHostScreen(
+                        spec = shizuToolsSpec(
+                            title = "Audio Stream Master",
+                            featureKey = "audio_master",
+                            subtitle = "Audio volume stream controls and custom profiles via ShizuTools plugin APK.",
+                            icon = Icons.AutoMirrored.Outlined.VolumeUp,
+                            highlights = listOf(
+                                "Per-stream volume control (media, ring, alarm, call)",
+                                "Save & restore custom sound profiles"
+                            )
+                        ),
+                        bottomPadding = 0.dp,
+                        onBack = onBack,
+                        onOpenLabsStore = { onOpenDetail(Detail.LABS_STORE) }
+                    )
                     Detail.TETHER -> moe.shizuku.manager.tether.TetherScreen(bottomPadding = 0.dp, onBack = onBack)
                     Detail.SECURITY -> moe.shizuku.manager.security.ScreenSecurityScreen(bottomPadding = 0.dp, onBack = onBack)
                     Detail.AUTODND -> moe.shizuku.manager.dnd.AutoDndScreen(bottomPadding = 0.dp, onBack = onBack)
@@ -190,10 +274,66 @@ fun DetailHost(
                     Detail.TERMINAL -> TerminalScreen(onBack = onBack)
                     Detail.INTENTS -> IntentsScreen(onBack = onBack)
                     Detail.PERMISSIONS -> PermissionsScreen(onBack = onBack)
-                    Detail.THEME_PATCHER -> moe.shizuku.manager.themepatcher.ThemePatcherScreen(onBack = onBack)
-                    Detail.MIXED_AUDIO -> moe.shizuku.manager.audio.MixedAudioScreen(onBack = onBack)
-                    Detail.SOUND_MASTER -> moe.shizuku.manager.audio.SoundMasterScreen(onBack = onBack)
-                    Detail.LOOKBACK -> moe.shizuku.manager.lookback.LookbackLauncher(onBack = onBack)
+                    Detail.THEME_PATCHER -> ModularPluginHostScreen(
+                        spec = shizuToolsSpec(
+                            title = "Theme Patcher",
+                            featureKey = "theme_patcher",
+                            subtitle = "System theme overlays & OEM theme trial patching via ShizuTools plugin APK.",
+                            icon = Icons.Outlined.Palette,
+                            highlights = listOf(
+                                "Enable/disable RRO overlay packages",
+                                "Oppo / OnePlus / Realme theme store trial patcher"
+                            )
+                        ),
+                        bottomPadding = 0.dp,
+                        onBack = onBack,
+                        onOpenLabsStore = { onOpenDetail(Detail.LABS_STORE) }
+                    )
+                    Detail.MIXED_AUDIO -> ModularPluginHostScreen(
+                        spec = shizuToolsSpec(
+                            title = "Mixed Audio & Focus",
+                            featureKey = "mixed_audio",
+                            subtitle = "Per-app AppOps audio focus & concurrent playback via ShizuTools plugin APK.",
+                            icon = Icons.Outlined.GraphicEq,
+                            highlights = listOf(
+                                "Allow concurrent multi-app audio focus",
+                                "Per-app AppOps audio focus & mute overrides"
+                            )
+                        ),
+                        bottomPadding = 0.dp,
+                        onBack = onBack,
+                        onOpenLabsStore = { onOpenDetail(Detail.LABS_STORE) }
+                    )
+                    Detail.SOUND_MASTER -> ModularPluginHostScreen(
+                        spec = shizuToolsSpec(
+                            title = "SoundMaster Mixer",
+                            featureKey = "sound_master",
+                            subtitle = "Per-app volume sliders, stereo balance & output routing via ShizuTools plugin APK.",
+                            icon = Icons.Outlined.Tune,
+                            highlights = listOf(
+                                "Independent app volume sliders, EQ bands & balance",
+                                "Per-app audio output routing & MediaProjection mixer"
+                            )
+                        ),
+                        bottomPadding = 0.dp,
+                        onBack = onBack,
+                        onOpenLabsStore = { onOpenDetail(Detail.LABS_STORE) }
+                    )
+                    Detail.LOOKBACK -> ModularPluginHostScreen(
+                        spec = shizuToolsSpec(
+                            title = "LookBack (App Downgrade)",
+                            featureKey = "lookback",
+                            subtitle = "Install older APK versions while preserving app data via ShizuTools plugin APK.",
+                            icon = Icons.Outlined.History,
+                            highlights = listOf(
+                                "Downgrade installed apps with pm install -r -d",
+                                "Keeps existing application data intact"
+                            )
+                        ),
+                        bottomPadding = 0.dp,
+                        onBack = onBack,
+                        onOpenLabsStore = { onOpenDetail(Detail.LABS_STORE) }
+                    )
                     Detail.UNIVERSAL_PIP -> moe.shizuku.manager.pip.UniversalPiPScreen(onBack = onBack)
                     Detail.LOCAL_SHELL -> moe.shizuku.manager.shell.LocalShellScreen(onBack = onBack)
                     Detail.DFROOT -> moe.shizuku.manager.dfroot.DFRootScreen(onBack = onBack)
@@ -205,3 +345,19 @@ fun DetailHost(
         }
     }
 }
+
+private fun shizuToolsSpec(
+    title: String,
+    featureKey: String,
+    subtitle: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    highlights: List<String>
+) = ModularPluginSpec(
+    pluginId = "plugin.shizutools",
+    title = title,
+    subtitle = subtitle,
+    sizeNote = "Standalone OmniPluginContract APK · Saves ~274 KB + 36 ShizuTools files",
+    highlights = highlights,
+    icon = icon,
+    launchExtras = mapOf("moe.shizuku.plugin.extra.FEATURE" to featureKey)
+)

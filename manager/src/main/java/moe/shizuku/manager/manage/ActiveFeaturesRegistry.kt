@@ -5,10 +5,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import moe.shizuku.manager.dnd.AutoDndManager
 import moe.shizuku.manager.dns.PrivateDnsManager
-import moe.shizuku.manager.doze.DozeManager
-import moe.shizuku.manager.doze.EnforceDozeManager
 import moe.shizuku.manager.essentials.CaffeinateController
-import moe.shizuku.manager.freeze.FreezerManager
 import moe.shizuku.manager.optimizer.OptimizerManager
 import moe.shizuku.manager.optimizer.PerformanceProfile
 import moe.shizuku.manager.quicktiles.QuickTileSettingsManager
@@ -45,8 +42,11 @@ object ActiveFeaturesRegistry {
             activeSet.add(Detail.FORCE_DARK)
         }
 
-        // 3. Enforce Doze & Deep Sleep
-        if (EnforceDozeManager.isServiceEnabled(context) || DozeManager.isAggressiveDozeEnabled(context)) {
+        // 3. Enforce Doze & Deep Sleep (modular plugin APK)
+        if (runCatching {
+                @Suppress("DEPRECATION")
+                context.packageManager.getPackageInfo("com.krishna.omnishizuku.plugin.enforcedoze", 0)
+            }.isSuccess) {
             activeSet.add(Detail.ENFORCE_DOZE)
         }
 
@@ -81,8 +81,11 @@ object ActiveFeaturesRegistry {
             }
         }
 
-        // 9. App Freezer
-        if (FreezerManager.isAutoFreezeEnabled(context)) {
+        // 9. App Freezer (modular ShizuTools plugin APK)
+        if (runCatching {
+                @Suppress("DEPRECATION")
+                context.packageManager.getPackageInfo("com.krishna.omnishizuku.plugin.shizutools", 0)
+            }.isSuccess) {
             activeSet.add(Detail.FREEZER)
         }
 
@@ -130,9 +133,11 @@ object ActiveFeaturesRegistry {
                 if (count > 0) "$count apps" else null
             }
             Detail.ENFORCE_DOZE -> {
-                if (EnforceDozeManager.isServiceEnabled(context)) "Enforced active"
-                else if (DozeManager.isAggressiveDozeEnabled(context)) "Aggressive active"
-                else null
+                val installed = runCatching {
+                    @Suppress("DEPRECATION")
+                    context.packageManager.getPackageInfo("com.krishna.omnishizuku.plugin.enforcedoze", 0)
+                }.isSuccess
+                if (installed) "Plugin installed" else null
             }
             Detail.PRIVATE_DNS -> {
                 val mode = PrivateDnsManager.getCurrentMode()

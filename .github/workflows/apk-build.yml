@@ -67,18 +67,18 @@ jobs:
             "build-tools;37.0.0" \
             "ndk;29.0.14206865"
 
-      - name: Run manager unit tests
+      - name: Run unit tests across manager and plugin APKs
         env:
           OMNI_VERSION_NAME: ${{ steps.version.outputs.version }}
-        run: ./gradlew :manager:testDebugUnitTest "-PomniVersionName=${OMNI_VERSION_NAME}" --stacktrace --no-daemon
+        run: ./gradlew :manager:testDebugUnitTest :plugin-debloater:testDebugUnitTest :plugin-enforcedoze:testDebugUnitTest :plugin-shizutools:testDebugUnitTest "-PomniVersionName=${OMNI_VERSION_NAME}" --stacktrace --no-daemon
 
-      - name: Build debug APK
+      - name: Build debug APKs (manager + standalone plugins)
         env:
           OMNI_VERSION_NAME: ${{ steps.version.outputs.version }}
         run: |
           set -e -o pipefail
           chmod +x gradlew 2>/dev/null || true
-          ./gradlew :manager:assembleDebug "-PomniVersionName=${OMNI_VERSION_NAME}" --stacktrace --no-daemon 2>&1 | tee build-debug.log
+          ./gradlew :manager:assembleDebug :plugin-debloater:assembleDebug :plugin-enforcedoze:assembleDebug :plugin-shizutools:assembleDebug "-PomniVersionName=${OMNI_VERSION_NAME}" --stacktrace --no-daemon 2>&1 | tee build-debug.log
 
       - name: Configure release signing
         id: release_signing
@@ -181,6 +181,14 @@ jobs:
           name: manager-debug-apk
           path: manager/build/outputs/apk/debug/*.apk
           if-no-files-found: error
+
+      - name: Upload standalone plugin debug APKs
+        if: always() && hashFiles('plugin-*/build/outputs/apk/debug/*.apk') != ''
+        uses: actions/upload-artifact@4cec3d8aa04e39d1a68397de0c4cd6fb9dce8ec1 # v4.6.1
+        with:
+          name: plugin-debug-apks
+          path: plugin-*/build/outputs/apk/debug/*.apk
+          if-no-files-found: ignore
 
       - name: Upload signed release APKs and AAB
         if: success() && steps.release_signing.outputs.configured == 'true'

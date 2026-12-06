@@ -59,6 +59,10 @@ include ':tasker'
 include ':database'
 include ':app-process'
 include ':dolphy'
+include ':plugin-core'
+include ':plugin-debloater'
+include ':plugin-enforcedoze'
+include ':plugin-shizutools'
 
 def root = "api"
 

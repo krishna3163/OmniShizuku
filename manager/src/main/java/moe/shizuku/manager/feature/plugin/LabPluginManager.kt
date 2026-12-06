@@ -394,7 +394,11 @@ object LabPluginManager {
         }
     }
 
-    suspend fun launchPlugin(context: Context, plugin: LabPlugin): PluginOperationResult {
+    suspend fun launchPlugin(
+        context: Context,
+        plugin: LabPlugin,
+        extras: Map<String, String> = emptyMap()
+    ): PluginOperationResult {
         if (!plugin.installed) {
             return installPlugin(context, plugin.definition)
         }
@@ -420,6 +424,7 @@ object LabPluginManager {
                     .setPackage(pkg)
                     .putExtra(OmniPluginContract.EXTRA_CALLER_PACKAGE, context.packageName)
                     .putExtra(OmniPluginContract.EXTRA_SHIZUKU_READY, ShizukuStateMachine.isRunning())
+                    .apply { extras.forEach { (k, v) -> putExtra(k, v) } }
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
 
                 val launchIntent = if (pluginIntent.resolveActivity(pm) != null) {
