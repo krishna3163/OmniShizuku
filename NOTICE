@@ -6,19 +6,72 @@ OmniShizuku is licensed as a whole under the GNU General Public License v3.0
 1. Upstream Shizuku
    https://github.com/RikkaApps/Shizuku
    Original components under api/, common/, server/, shell/, starter/, and
-   manager/ are originally licensed under the Apache License, Version 2.0, and
-   are combined into OmniShizuku under the GNU General Public License v3.0.
+   manager/ are originally licensed under the Apache License, Version 2.0
+   (see licenses/Apache-2.0.txt), with api/ licensed under the MIT License
+   (Copyright (c) 2021 RikkaW; see licenses/Shizuku-API-MIT.txt). Combined
+   into OmniShizuku under the GNU General Public License v3.0.
 
-2. ShizuTools
+2. Shizuku Forks (thedjchi/Shizuku, Shizuku-Next, and Shevery)
+   - https://github.com/thedjchi/Shizuku (Apache-2.0)
+   - https://github.com/rushiranpise/Shizuku-Next (Apache-2.0)
+   - https://github.com/HmnDev-Tech/shevery (Apache-2.0)
+   Licensed under Apache License, Version 2.0 (see licenses/Apache-2.0.txt).
+   Modified and extended by OmniShizuku (package architecture, Compose Material 3
+   Expressive UI, multi-platform Android TV & Wear OS support, wireless ADB
+   hardening, Labs suite, and module ecosystem); combined under GPL-3.0.
+
+3. ShizuTools
    https://github.com/legendsayantan/ShizuTools
    Copyright (C) legendsayantan
    Licensed under GNU GPL-3.0; see licenses/ShizuTools-GPL-3.0.txt.
-   Used in manager/src/main/java/moe/shizuku/manager/audio/ (SoundMaster,
-   PipStarter), lookback/LookbackActivity.kt,
-   themepatcher/ThemePatcherService.kt, and receiver/IntentReceiver.kt.
-   Original @author attributions are preserved.
+   Adapted under manager/src/main/java/moe/shizuku/manager/audio/ (AudioMaster,
+   MixedAudio, SoundMaster, PipStarter, SoundProfile), freeze/, debloater/,
+   lookback/LookbackActivity.kt, themepatcher/ThemePatcherService.kt, and
+   receiver/IntentReceiver.kt. Modified for OmniShizuku Compose UI and safety
+   checks; original @author attributions are preserved.
 
-3. Dolphy-App
+4. Universal Android Debloater (UAD / UAD-NG)
+   https://github.com/0x192/universal-android-debloater
+   https://github.com/Universal-Debloater-Alliance/universal-android-debloater-next-generation
+   Copyright (C) UAD & Universal Debloater Alliance contributors
+   Licensed under GNU GPL-3.0; see LICENSE.
+   Provides debloat safety classifications and the bundled package database
+   at manager/src/main/assets/uad_lists.json used by manager/.../debloater/.
+
+5. EnforceDoze (and ForceDoze)
+   https://github.com/Akylas/EnforceDoze
+   https://github.com/theblixguy/ForceDoze
+   Copyright (C) Akylas / ForceDoze (Suyash Srijan) contributors
+   Licensed under GNU GPL-3.0; see LICENSE.
+   Adapted with Compose UI and atomic state-machine supervision under
+   manager/src/main/java/moe/shizuku/manager/doze/ and
+   manager/src/main/java/moe/shizuku/manager/tile/EnforceDozeTileService.kt.
+
+6. Quick-Tile-Settings
+   https://github.com/RBN-Apps/Quick-Tile-Settings
+   Copyright (C) RBN-Apps contributors
+   Licensed under GNU GPL-3.0; see LICENSE.
+   Quick Settings tile controls, Private DNS / USB Debugging auto-revert logic,
+   QuickActionDialogActivity, ShortcutActionActivity (including legacy
+   com.rbn.qtsettings.action.* compatibility actions), and shortcut/tile
+   vector icons under manager/src/main/java/moe/shizuku/manager/quicktiles/
+   and manager/src/main/res/drawable/ic_shortcut_*.xml & ic_dns_*.xml are
+   adapted with Compose Material 3 Expressive modifications by OmniShizuku.
+
+7. ShizuWall & Exodus Privacy Tracker Database
+   - Source code: https://github.com/AhmetCanArslan/ShizuWall
+     Copyright (C) Ahmet Can Arslan & ShizuWall contributors
+     Licensed under GNU GPL-3.0; see LICENSE.
+     Firewall controls and DEX tracker scanner adapted under
+     manager/src/main/java/moe/shizuku/manager/shizuwall/.
+   - Bundled data: manager/src/main/assets/trackers.json
+     Contains information from the Exodus Privacy
+     (https://exodus-privacy.eu.org/) tracker database, which is made available
+     under the Open Database License (ODbL) v1.0 (contents under DbCL v1.0).
+     See licenses/TRACKER_DATA_LICENSE.md and licenses/ODbL-1.0.txt for full
+     attribution, trimming modifications, and offline-only policy.
+
+8. Dolphy-App
    https://github.com/unvoiddd/Dolphy-App
    Copyright (C) the Dolphy-App contributors
    Licensed under GNU GPL-3.0; see dolphy/LICENSE.txt.
@@ -26,48 +79,91 @@ OmniShizuku is licensed as a whole under the GNU General Public License v3.0
    navigation, and English-only changes made by OmniShizuku. Plugin
    documentation lives at
    https://github.com/unvoiddd/Dolphy-App/blob/main/docs/plugins.html.
-   Bundled third-party assets (Flipper-IRDB remote collections, Flipper
-   firmware IR assets, tv_best_remotes, bad_usb_scripts, dolphin art) keep
-   their upstream licensing and attribution under
-   dolphy/src/main/assets/attributions/.
+   Bundled third-party assets (Flipper-IRDB CC0-1.0 remote collections, Flipper
+   firmware IR assets, tv_best_remotes, bad_usb_scripts, Wikimedia CC BY-SA 4.0
+   dolphin art) keep their upstream licensing and attribution under
+   dolphy/src/main/assets/attributions/ and
+   dolphy/src/main/assets/Flipper-IRDB-main/LICENSE.
 
-4. Essentials
-   https://github.com/sameerasw/essentials
-   Copyright (c) 2025-2026 Sameera Sandakelum (sameerasw.com)
-   Licensed under MIT; see licenses/Essentials-MIT.txt.
-   Used for battery details, thermal, device and charging-mode utilities under
-   manager/src/main/java/com/sameerasw/essentials/, battery vector drawables
-   under manager/src/main/res/drawable/, the photo watermark engine and EXIF
-   metadata provider under com/sameerasw/essentials/domain/watermark/, and the
-   Caffeinate controller and wake-lock service under
-   manager/src/main/java/moe/shizuku/manager/essentials/.
+9. DFRoot Compliance Note (Clean-Room Inspector)
+   Upstream DFRoot (GPL-2.0-only) native exploit code is incompatible with
+   GPL-3.0 / Apache-2.0 and was completely removed in PR #105. The remaining
+   manager/src/main/java/moe/shizuku/manager/dfroot/DFRootScreen.kt is a
+   clean-room GPL-3.0 root and privilege environment inspector authored for
+   OmniShizuku.
 
-5. ADNS
-   Copyright (c) 2026 Eyal Meirom
-   Licensed under MIT; see licenses/ADNS-MIT.txt.
-   Private DNS hostname normalization in
-   manager/src/main/java/moe/shizuku/manager/utils/DnsHostnameValidator.kt and
-   provider profile categories in
-   manager/src/main/java/moe/shizuku/manager/dns/PrivateDnsManager.kt are
-   adapted from ADNS.
+10. Essentials
+    https://github.com/sameerasw/essentials
+    Copyright (c) 2025-2026 Sameera Sandakelum (sameerasw.com)
+    Licensed under MIT; see licenses/Essentials-MIT.txt.
+    Used for battery details, thermal, device and charging-mode utilities under
+    manager/src/main/java/com/sameerasw/essentials/, battery vector drawables
+    under manager/src/main/res/drawable/, the photo watermark engine and EXIF
+    metadata provider under com/sameerasw/essentials/domain/watermark/, and the
+    Caffeinate controller and wake-lock service under
+    manager/src/main/java/moe/shizuku/manager/essentials/.
 
-6. ShizuPlus
-   Copyright 2026 thejaustin
-   Licensed under Apache License 2.0.
-   Package-name validation in
-   manager/src/main/java/moe/shizuku/manager/utils/PackageNameValidator.kt is
-   adapted from ShizuPlus InputValidationUtils.isValidPackageName.
+11. Shizuku-Keeper
+    https://github.com/protonpony/Shizuku-Keeper
+    Copyright (c) 2025 Adam Thomas Peek
+    Licensed under MIT; see licenses/ShizuKeeper-MIT.txt.
+    Wireless Debugging boot autostart design and keep-alive flow adapted under
+    manager/src/main/java/moe/shizuku/manager/starter/ & receiver/.
 
-7. Duck Detector
-   Copyright (C) Eltavine
-   Licensed under Apache License 2.0.
-   Contributor wall layout, geometry, and motion under
-   manager/src/main/java/moe/shizuku/manager/ui/component/ContributorWall*.kt
-   are ported from Duck Detector.
+12. Dhizuku
+    https://github.com/iamr0s/Dhizuku
+    Copyright (C) iamr0s and Dhizuku contributors
+    Licensed under GNU GPL-3.0; see LICENSE.
+    Device Owner API integration and Dhizuku mode bridging under
+    manager/src/main/java/moe/shizuku/manager/dhizuku/ & deviceowner/.
 
-8. BlurView
-   https://github.com/Dimezis/BlurView
-   Copyright (C) Dimezis
-   Licensed under Apache License 2.0.
-   Blur view components under manager/src/main/java/moe/shizuku/blurview/ and
-   manager/src/main/res/values/attrs_blurview.xml.
+13. Nightzuku & aShellYou
+    - https://github.com/kerneldroid/Nightzuku
+      Licensed under Apache-2.0; see licenses/Apache-2.0.txt.
+      UI elements, Android 17 readiness, and module catalog inspiration.
+    - https://github.com/DP-Hridayan/aShellYou
+      Licensed under GNU GPL-3.0; see LICENSE.
+      Parts of the Comput UI adapted under manager/.../comput/.
+
+14. Shizuku Module Catalogs, AxManager, ShizuStore & WallYou
+    - https://github.com/timschneeb/ShizuStore (GPL-3.0-or-later, derived from
+      Aurora Droid GPL-3.0-or-later): Listed as a companion Shizuku app link
+      and module store UX inspiration.
+    - https://github.com/fahrez182/AxManager (Apache-2.0; see
+      licenses/Apache-2.0.txt): Community plugin catalog index metadata in
+      manager/src/main/assets/axmanager_plugins.json.
+    - https://github.com/rushiranpise/shizuku-modules: Live community app index
+      fetched over HTTPS at runtime by ModuleCatalog.kt (not statically bundled).
+    - https://github.com/you-apps/WallYou (GPL-3.0): Offered strictly as an
+      external companion app download entry in plugins/store.json (no bundled
+      WallYou source code remains in the repository).
+
+15. ADNS
+    Copyright (c) 2026 Eyal Meirom
+    Licensed under MIT; see licenses/ADNS-MIT.txt.
+    Private DNS hostname normalization in
+    manager/src/main/java/moe/shizuku/manager/utils/DnsHostnameValidator.kt and
+    provider profile categories in
+    manager/src/main/java/moe/shizuku/manager/dns/PrivateDnsManager.kt are
+    adapted from ADNS.
+
+16. ShizuPlus
+    Copyright 2026 thejaustin
+    Licensed under Apache License 2.0 (see licenses/Apache-2.0.txt).
+    Package-name validation in
+    manager/src/main/java/moe/shizuku/manager/utils/PackageNameValidator.kt is
+    adapted from ShizuPlus InputValidationUtils.isValidPackageName.
+
+17. Duck Detector
+    Copyright (C) Eltavine
+    Licensed under Apache License 2.0 (see licenses/Apache-2.0.txt).
+    Contributor wall layout, geometry, and motion under
+    manager/src/main/java/moe/shizuku/manager/ui/component/ContributorWall*.kt
+    are ported from Duck Detector.
+
+18. BlurView
+    https://github.com/Dimezis/BlurView
+    Copyright (C) Dimezis
+    Licensed under Apache License 2.0 (see licenses/Apache-2.0.txt).
+    Blur view components under manager/src/main/java/moe/shizuku/blurview/ and
+    manager/src/main/res/values/attrs_blurview.xml.

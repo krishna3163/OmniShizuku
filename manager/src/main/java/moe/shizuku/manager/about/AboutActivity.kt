@@ -405,7 +405,7 @@ class AboutActivity : AppActivity() {
             SettingsRow(
                 icon = R.drawable.ic_baseline_link_24,
                 title = "Upstream Shizuku (RikkaApps)",
-                summary = "Apache-2.0 (combined under GPL-3.0)",
+                summary = "Apache-2.0 (`api/` MIT) · combined under GPL-3.0",
                 onClick = {
                     CustomTabsHelper.launchUrlOrCopy(context, "https://github.com/RikkaApps/Shizuku")
                 }
@@ -413,8 +413,17 @@ class AboutActivity : AppActivity() {
             GroupDivider()
             SettingsRow(
                 icon = R.drawable.ic_baseline_link_24,
-                title = "ShizuTools (legendsayantan)",
-                summary = "MixedAudio, SoundMaster, LookBack, ThemePatcher, PiP (GPL-3.0)",
+                title = "Shizuku Forks (Shevery, Shizuku-Next, thedjchi)",
+                summary = "Upstream fork architectures & Compose UI base (Apache-2.0)",
+                onClick = {
+                    CustomTabsHelper.launchUrlOrCopy(context, "https://github.com/HmnDev-Tech/shevery")
+                }
+            )
+            GroupDivider()
+            SettingsRow(
+                icon = R.drawable.ic_baseline_link_24,
+                title = "ShizuTools & UAD-NG",
+                summary = "MixedAudio, SoundMaster, LookBack, ThemePatcher, Freeze, Debloater (GPL-3.0)",
                 onClick = {
                     CustomTabsHelper.launchUrlOrCopy(context, "https://github.com/legendsayantan/ShizuTools")
                 }
@@ -422,17 +431,53 @@ class AboutActivity : AppActivity() {
             GroupDivider()
             SettingsRow(
                 icon = R.drawable.ic_baseline_link_24,
+                title = "EnforceDoze (Akylas / ForceDoze)",
+                summary = "Aggressive Doze service, sensor control & tunables (GPL-3.0)",
+                onClick = {
+                    CustomTabsHelper.launchUrlOrCopy(context, "https://github.com/Akylas/EnforceDoze")
+                }
+            )
+            GroupDivider()
+            SettingsRow(
+                icon = R.drawable.ic_baseline_link_24,
+                title = "ShizuWall & Exodus Privacy",
+                summary = "Native firewall & DEX scanner (GPL-3.0); tracker DB (ODbL v1.0)",
+                onClick = {
+                    CustomTabsHelper.launchUrlOrCopy(context, "https://github.com/AhmetCanArslan/ShizuWall")
+                }
+            )
+            GroupDivider()
+            SettingsRow(
+                icon = R.drawable.ic_baseline_link_24,
+                title = "Quick-Tile-Settings (RBN-Apps)",
+                summary = "Private DNS & USB Debugging QS tiles, auto-revert & shortcuts (GPL-3.0)",
+                onClick = {
+                    CustomTabsHelper.launchUrlOrCopy(context, "https://github.com/RBN-Apps/Quick-Tile-Settings")
+                }
+            )
+            GroupDivider()
+            SettingsRow(
+                icon = R.drawable.ic_baseline_link_24,
                 title = "Dolphy-App (unvoiddd)",
-                summary = "Dolphy module integration (GPL-3.0)",
+                summary = "Dolphy module integration (GPL-3.0; Flipper-IRDB CC0-1.0)",
                 onClick = {
                     CustomTabsHelper.launchUrlOrCopy(context, "https://github.com/unvoiddd/Dolphy-App")
                 }
             )
             GroupDivider()
             SettingsRow(
+                icon = R.drawable.ic_baseline_link_24,
+                title = "Essentials & Shizuku-Keeper",
+                summary = "Caffeinate, battery/watermark utils & wireless boot autostart (MIT)",
+                onClick = {
+                    CustomTabsHelper.launchUrlOrCopy(context, "https://github.com/sameerasw/essentials")
+                }
+            )
+            GroupDivider()
+            SettingsRow(
                 icon = R.drawable.ic_outline_info_24,
                 title = "Full Third-Party Notices",
-                summary = "View NOTICE for Essentials, ADNS, ShizuPlus, BlurView & more",
+                summary = "View NOTICE for ShizuStore, AxManager, ADNS, ShizuPlus, BlurView & DFRoot note",
                 onClick = {
                     CustomTabsHelper.launchUrlOrCopy(context, "https://github.com/krishna3163/OmniShizuku/blob/main/NOTICE")
                 }

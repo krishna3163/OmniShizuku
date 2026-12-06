@@ -1,3 +1,10 @@
+/*
+ * Adapted from EnforceDoze (https://github.com/Akylas/EnforceDoze),
+ * originally forked from ForceDoze (https://github.com/theblixguy/ForceDoze).
+ * Licensed under GNU General Public License v3.0 (GPL-3.0).
+ * Modified for OmniShizuku with atomic state-machine coordination and Compose UI.
+ */
+
 package moe.shizuku.manager.doze
 
 import android.app.ActivityManager

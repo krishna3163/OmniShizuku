@@ -1,3 +1,9 @@
+/*
+ * Adapted from ShizuWall (https://github.com/AhmetCanArslan/ShizuWall)
+ * Licensed under GNU General Public License v3.0 (GPL-3.0).
+ * Tracker signatures use the offline Exodus Privacy database (ODbL v1.0).
+ */
+
 @file:OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
 
 package moe.shizuku.manager.shizuwall
@@ -165,6 +171,11 @@ fun ShizuWallScreen(
                             else "Firewall Inactive · Rules preserved",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Text(
+                            "Tracker data: Exodus Privacy (ODbL v1.0) · ShizuWall (GPL-3.0)",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f)
                         )
                     }
                 },

@@ -1,3 +1,9 @@
+/*
+ * Adapted from Quick-Tile-Settings (https://github.com/RBN-Apps/Quick-Tile-Settings)
+ * Licensed under GNU General Public License v3.0 (GPL-3.0).
+ * Modified for OmniShizuku Compose quick action dialogs and Caffeinate integration.
+ */
+
 package moe.shizuku.manager.quicktiles
 
 import android.content.ComponentName

@@ -1,3 +1,9 @@
+/*
+ * Adapted from ShizuWall (https://github.com/AhmetCanArslan/ShizuWall)
+ * Licensed under GNU General Public License v3.0 (GPL-3.0).
+ * Modified for OmniShizuku DEX scanning against offline Exodus Privacy signatures (ODbL v1.0).
+ */
+
 package moe.shizuku.manager.shizuwall
 
 import android.content.Context

@@ -2195,33 +2195,83 @@ private val credits = listOf(
     ),
     Contributor(
         "Shizuku (RikkaApps)",
-        "The original Shizuku project, its API and core architecture that OmniShizuku is built upon",
+        "The original Shizuku project, API (MIT) and core architecture (Apache-2.0) combined under GPL-3.0",
         "https://github.com/RikkaApps/Shizuku"
     ),
     Contributor(
+        "Shizuku Fork (thedjchi)",
+        "Upstream ADB reliability and compatibility improvements (Apache-2.0)",
+        "https://github.com/thedjchi/Shizuku"
+    ),
+    Contributor(
+        "Shizuku-Next (rushiranpise)",
+        "Extended Shizuku fork & community module index ecosystem (Apache-2.0)",
+        "https://github.com/rushiranpise/Shizuku-Next"
+    ),
+    Contributor(
         "Dhizuku (iamr0s)",
-        "Device Owner architecture, API sharing and management integrated into OmniShizuku",
+        "Device Owner architecture, API sharing and management integrated into OmniShizuku (GPL-3.0)",
         "https://github.com/iamr0s/Dhizuku"
     ),
     Contributor(
         "Shevery (HmnDev-Tech)",
-        "Upstream base code, utilities, settings hub and modular extensions",
+        "Upstream base code, utilities, settings hub and modular extensions (Apache-2.0)",
         "https://github.com/HmnDev-Tech/shevery"
     ),
     Contributor(
+        "ShizuTools (legendsayantan)",
+        "MixedAudio, SoundMaster, LookBack, ThemePatcher, Freeze & IntentReceiver components (GPL-3.0)",
+        "https://github.com/legendsayantan/ShizuTools"
+    ),
+    Contributor(
+        "Universal Android Debloater (UAD-NG)",
+        "Bundled debloater safety classifications database in uad_lists.json (GPL-3.0)",
+        "https://github.com/Universal-Debloater-Alliance/universal-android-debloater-next-generation"
+    ),
+    Contributor(
+        "EnforceDoze (Akylas / ForceDoze)",
+        "Aggressive Doze background service, motion sensor killing and tunables (GPL-3.0)",
+        "https://github.com/Akylas/EnforceDoze"
+    ),
+    Contributor(
+        "Quick-Tile-Settings (RBN-Apps)",
+        "Private DNS & USB Debugging Quick Settings tiles, auto-revert & shortcuts (GPL-3.0)",
+        "https://github.com/RBN-Apps/Quick-Tile-Settings"
+    ),
+    Contributor(
+        "ShizuWall & Exodus Privacy",
+        "Native zero-VPN firewall & tracker scanner (GPL-3.0); offline tracker database (ODbL v1.0)",
+        "https://github.com/AhmetCanArslan/ShizuWall"
+    ),
+    Contributor(
+        "Dolphy-App (unvoiddd)",
+        "Dolphy module integration (GPL-3.0; bundled Flipper-IRDB CC0-1.0)",
+        "https://github.com/unvoiddd/Dolphy-App"
+    ),
+    Contributor(
+        "Essentials (sameerasw)",
+        "Caffeinate wake-lock service, battery/thermal utilities & watermark engine (MIT)",
+        "https://github.com/sameerasw/essentials"
+    ),
+    Contributor(
+        "Shizuku-Keeper (protonpony)",
+        "Autostart on boot via Wireless Debugging (MIT)",
+        "https://github.com/protonpony/Shizuku-Keeper"
+    ),
+    Contributor(
+        "ShizuStore & AxManager",
+        "Shizuku module store inspiration (GPL-3.0-or-later) & AxManager plugin catalog (Apache-2.0)",
+        "https://github.com/timschneeb/ShizuStore"
+    ),
+    Contributor(
         "Nightzuku (kerneldroid)",
-        "Parts of the app UI, the module catalog system and Android 17 support — adapted from Nightzuku",
+        "Parts of the app UI, module catalog concepts and Android 17 support (Apache-2.0)",
         "https://github.com/kerneldroid/Nightzuku"
     ),
     Contributor(
         "aShellYou (DP-Hridayan)",
-        "Parts of the \"Comput\" UI",
+        "Parts of the \"Comput\" UI (GPL-3.0)",
         "https://github.com/DP-Hridayan/aShellYou"
-    ),
-    Contributor(
-        "Shizuku-Keeper (protonpony)",
-        "Autostart on boot via Wireless Debugging",
-        "https://github.com/protonpony/Shizuku-Keeper"
     )
 )
 

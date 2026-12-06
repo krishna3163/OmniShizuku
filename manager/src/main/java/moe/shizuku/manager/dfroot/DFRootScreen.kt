@@ -33,7 +33,8 @@ import rikka.shizuku.Shizuku
 import java.io.File
 
 /**
- * Root & Privilege Environment Inspector.
+ * Root & Privilege Environment Inspector (clean-room GPL-3.0 implementation).
+ * Note: Upstream DFRoot (GPL-2.0-only) exploit code was completely removed for GPL-3.0 compliance.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

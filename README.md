@@ -388,27 +388,35 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for contribution rules, [MCP Agent Fixer 
 
 ## 🙏 Credits & Acknowledgments
 
-### Core Projects
+### Core Projects & Forks
 
-- **[RikkaApps/Shizuku](https://github.com/RikkaApps/Shizuku)** - The original project that made all of this possible. Huge thanks to Rikka and all contributors.
-- **[Dhizuku](https://github.com/iamr0s/Dhizuku)** - For Dhizuku API integration support.
+- **[RikkaApps/Shizuku](https://github.com/RikkaApps/Shizuku)** - The original project that made all of this possible (Apache-2.0, `api/` MIT). Huge thanks to Rikka and all contributors.
+- **[thedjchi/Shizuku](https://github.com/thedjchi/Shizuku)** & **[rushiranpise/Shizuku-Next](https://github.com/rushiranpise/Shizuku-Next)** - Upstream Shizuku fork enhancements and Android compatibility (Apache-2.0).
+- **[HmnDev-Tech/shevery](https://github.com/HmnDev-Tech/shevery)** - Upstream base fork architecture, Compose UI foundations, and module system (Apache-2.0).
+- **[Dhizuku](https://github.com/iamr0s/Dhizuku)** - Device Owner architecture and API sharing integration (GPL-3.0).
 
 ### Communities & Inspirations
 
-- **[Universal Android Debloater (UAD)](https://github.com/0x192/universal-android-debloater)** - Safety rankings and debloating methodology
+- **[Universal Android Debloater (UAD / UAD-NG)](https://github.com/Universal-Debloater-Alliance/universal-android-debloater-next-generation)** (origin [0x192](https://github.com/0x192/universal-android-debloater)) - Safety rankings and bundled debloat database (GPL-3.0)
 - **[LSPosed](https://github.com/LSPosed/LSPosed)** - Inspiration for module system concepts
 - **[Magisk](https://github.com/topjohnwu/Magisk)** - Module system architecture inspiration
 - **[KernelSU](https://github.com/tiann/KernelSU)** - Modern root solution inspiration
+- **[AxManager](https://github.com/fahrez182/AxManager)** & **[shizuku-modules](https://github.com/rushiranpise/shizuku-modules)** - Community module catalog ecosystem (`AxManager` Apache-2.0)
 
 ### Module Developers & Integrations
 
-- **[legendsayantan/ShizuTools](https://github.com/legendsayantan/ShizuTools)** - MixedAudio, SoundMaster, LookBack, ThemePatcher, UniversalPiP, and IntentShell components (GPL-3.0)
-- **[you-apps/WallYou](https://github.com/you-apps/WallYou)** - `wallpaper-apis` module and wallpaper integration (GPL-3.0)
-- **[unvoiddd/Dolphy-App](https://github.com/unvoiddd/Dolphy-App)** - Dolphy module integration (GPL-3.0)
+- **[legendsayantan/ShizuTools](https://github.com/legendsayantan/ShizuTools)** - MixedAudio, SoundMaster, LookBack, ThemePatcher, UniversalPiP, Freeze, Debloater, and IntentShell components (GPL-3.0)
+- **[Akylas/EnforceDoze](https://github.com/Akylas/EnforceDoze)** (forked from [ForceDoze](https://github.com/theblixguy/ForceDoze)) - Aggressive Doze service, motion sensor control, and power-saving tunables (GPL-3.0)
+- **[RBN-Apps/Quick-Tile-Settings](https://github.com/RBN-Apps/Quick-Tile-Settings)** - Quick Settings tiles, USB Debugging / Private DNS auto-revert, shortcuts, and quick action dialogs (GPL-3.0)
+- **[AhmetCanArslan/ShizuWall](https://github.com/AhmetCanArslan/ShizuWall)** - Native firewall controls and DEX tracker scanner (GPL-3.0), using a trimmed offline copy of the **[Exodus Privacy](https://exodus-privacy.eu.org/)** database (ODbL v1.0 / DbCL v1.0)
+- **[unvoiddd/Dolphy-App](https://github.com/unvoiddd/Dolphy-App)** - Dolphy module integration (GPL-3.0; Flipper-IRDB CC0-1.0)
 - **[sameerasw/essentials](https://github.com/sameerasw/essentials)** - Device utilities, watermark engine, and Caffeinate components (MIT)
-- **[RBN-Apps/Quick-Tile-Settings](https://github.com/RBN-Apps/Quick-Tile-Settings)** - Companion app integration
-- **[AhmetCanArslan/ShizuWall](https://github.com/AhmetCanArslan/ShizuWall)** - Companion app integration
-- **[Shevery Modules Community](https://github.com/topics/shevery-modules)** - Community module ecosystem
+- **[protonpony/Shizuku-Keeper](https://github.com/protonpony/Shizuku-Keeper)** - Autostart on boot via Wireless Debugging (MIT)
+- **[DP-Hridayan/aShellYou](https://github.com/DP-Hridayan/aShellYou)** - Parts of Comput UI (GPL-3.0)
+- **[kerneldroid/Nightzuku](https://github.com/kerneldroid/Nightzuku)** - UI patterns & module catalog inspiration (Apache-2.0)
+- **[timschneeb/ShizuStore](https://github.com/timschneeb/ShizuStore)** - Listed companion Shizuku app store & UX inspiration (GPL-3.0-or-later)
+- **[you-apps/WallYou](https://github.com/you-apps/WallYou)** - External companion app offered in the Labs Store catalog (GPL-3.0; no bundled code)
+- **[DFRoot Clean-Room Check](LICENSE)** - Upstream GPL-2.0 DFRoot native exploit code was removed in `#105`; `dfroot/` contains only a clean-room GPL-3.0 privilege environment inspector
 
 ### Special Thanks
 

@@ -1,3 +1,9 @@
+/*
+ * Adapted from Quick-Tile-Settings (https://github.com/RBN-Apps/Quick-Tile-Settings)
+ * Licensed under GNU General Public License v3.0 (GPL-3.0).
+ * Preserves com.rbn.qtsettings.action.* compatibility shortcuts for OmniShizuku.
+ */
+
 package moe.shizuku.manager.quicktiles
 
 import android.app.Activity

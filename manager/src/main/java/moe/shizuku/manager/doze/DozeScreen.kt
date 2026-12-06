@@ -1,3 +1,9 @@
+/*
+ * Adapted from EnforceDoze (https://github.com/Akylas/EnforceDoze) / ForceDoze.
+ * Licensed under GNU General Public License v3.0 (GPL-3.0).
+ * Modified with OmniShizuku Material 3 Expressive Compose UI.
+ */
+
 package moe.shizuku.manager.doze
 
 import android.widget.Toast

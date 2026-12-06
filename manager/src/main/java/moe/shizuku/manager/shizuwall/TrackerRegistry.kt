@@ -1,3 +1,11 @@
+/*
+ * Adapted from ShizuWall (https://github.com/AhmetCanArslan/ShizuWall)
+ * Code licensed under GNU General Public License v3.0 (GPL-3.0).
+ * Bundled trackers.json contains data from the Exodus Privacy database
+ * (https://exodus-privacy.eu.org/), licensed under ODbL v1.0 / DbCL v1.0.
+ * See licenses/TRACKER_DATA_LICENSE.md and NOTICE.
+ */
+
 package moe.shizuku.manager.shizuwall
 
 import android.content.Context

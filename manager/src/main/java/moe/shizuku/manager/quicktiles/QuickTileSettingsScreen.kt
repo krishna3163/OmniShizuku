@@ -1,3 +1,9 @@
+/*
+ * Adapted from Quick-Tile-Settings (https://github.com/RBN-Apps/Quick-Tile-Settings)
+ * Licensed under GNU General Public License v3.0 (GPL-3.0).
+ * Modified with OmniShizuku Material 3 Expressive Compose UI.
+ */
+
 @file:OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
 
 package moe.shizuku.manager.quicktiles
