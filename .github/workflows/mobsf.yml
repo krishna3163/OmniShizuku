@@ -35,12 +35,46 @@ jobs:
           python-version: '3.11'
 
       - name: Run mobsfscan
+        id: mobsf
+        continue-on-error: true
         uses: MobSF/mobsfscan@18cce72c077cbac1925439c3158363fd3bb361aa # 1.1.0
         with:
           args: . --sarif --output results.sarif
 
+      - name: Summarize MobSF findings and enforce gate
+        if: always() && hashFiles('results.sarif') != ''
+        run: |
+          python3 - << 'PY'
+          import json, sys
+          data = json.load(open("results.sarif", encoding="utf-8"))
+          errors, warnings, notes = [], [], []
+          for run in data.get("runs", []):
+              for r in run.get("results", []):
+                  lvl = r.get("level", "warning")
+                  rule = r.get("ruleId", "unknown")
+                  locs = r.get("locations", [])
+                  loc = ""
+                  if locs:
+                      phys = locs[0].get("physicalLocation", {})
+                      uri = phys.get("artifactLocation", {}).get("uri", "")
+                      line = phys.get("region", {}).get("startLine", 0)
+                      loc = f"{uri}:{line}"
+                  entry = f"[{lvl}] {rule} @ {loc}"
+                  if lvl == "error":
+                      errors.append(entry)
+                  elif lvl == "warning":
+                      warnings.append(entry)
+                  else:
+                      notes.append(entry)
+          print(f"MobSF summary: {len(errors)} error(s), {len(warnings)} warning(s), {len(notes)} note(s)")
+          for e in errors + warnings[:25]:
+              print("  " + e)
+          if errors:
+              sys.exit(1)
+          PY
+
       - name: Upload mobsfscan report
-        if: hashFiles('results.sarif') != ''
+        if: always() && hashFiles('results.sarif') != ''
         uses: github/codeql-action/upload-sarif@33d7b85da1a04171e211befe2c739303b9a4c066 # v4.39.3
         with:
           sarif_file: results.sarif

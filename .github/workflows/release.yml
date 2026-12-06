@@ -149,6 +149,7 @@ jobs:
         run: |
           chmod +x gradlew 2>/dev/null || true
           ./gradlew :manager:assembleRelease "-PomniVersionName=${OMNI_VERSION_NAME}" --stacktrace --no-daemon
+          ./gradlew :manager:bundleRelease "-PomniVersionName=${OMNI_VERSION_NAME}" --stacktrace --no-daemon
 
       - name: Verify signed release APKs and AAB
         run: |

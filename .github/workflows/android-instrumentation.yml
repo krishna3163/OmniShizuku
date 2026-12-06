@@ -7,17 +7,19 @@ on:
     branches: [main]
   workflow_dispatch:
 
-permissions:
-  contents: read
+permissions: read-all
 
 concurrency:
   group: instrumentation-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
-  instrumentation:
+  build-apks:
+    name: Build & static-verify Debug, Test & Release APKs
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 35
+    permissions:
+      contents: read
     steps:
       - name: Checkout
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
@@ -26,7 +28,7 @@ jobs:
         uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           java-version: '21'
-          distribution: temurin
+          distribution: 'temurin'
           cache: gradle
 
       - name: Set up Android SDK
@@ -37,8 +39,101 @@ jobs:
           yes 2>/dev/null | "$sdkmanager" --licenses >/dev/null 2>&1
           set -o pipefail
           "$sdkmanager" "platforms;android-37.1" "build-tools;37.0.0" \
-            "ndk;29.0.14206865" "cmake;3.22.1" \
-            "emulator" "system-images;android-35;google_apis;x86_64"
+            "ndk;29.0.14206865" "cmake;3.22.1"
+
+      - name: Build Debug, AndroidTest & Release APKs
+        run: |
+          chmod +x gradlew
+          ./gradlew :manager:assembleDebug :manager:assembleDebugAndroidTest :manager:assembleRelease --stacktrace --no-daemon
+
+      - name: Stage test-installable Release APK & run static R8 audit
+        run: |
+          set -euo pipefail
+          mkdir -p ci-apks
+          DEBUG_APK="$(find manager/build/outputs/apk/debug -maxdepth 2 -name '*.apk' ! -name '*-unsigned.apk' | head -n1)"
+          TEST_APK="$(find manager/build/outputs/apk/androidTest/debug -maxdepth 2 -name '*.apk' | head -n1)"
+          RELEASE_APK="$(find manager/build/outputs/apk/release -maxdepth 2 -name '*universal*.apk' | head -n1)"
+          if [ -z "$RELEASE_APK" ]; then
+            RELEASE_APK="$(find manager/build/outputs/apk/release -maxdepth 2 -name '*.apk' | head -n1)"
+          fi
+          test -f "$DEBUG_APK"
+          test -f "$TEST_APK"
+          test -f "$RELEASE_APK"
+
+          cp "$DEBUG_APK" ci-apks/omnishizuku-debug.apk
+          cp "$TEST_APK" ci-apks/omnishizuku-debug-androidTest.apk
+
+          MAPPING="manager/build/outputs/mapping/release/mapping.txt"
+          test -f "$MAPPING"
+          cp "$MAPPING" ci-apks/mapping.txt
+
+          # Sign unsigned release universal APK with ephemeral debug key so emulators can adb-install & test exact R8 bytecode
+          OUT_RELEASE="ci-apks/omnishizuku-release-universal-test.apk"
+          if [[ "$RELEASE_APK" == *-unsigned.apk ]]; then
+            DEBUG_KS="${HOME}/.android/debug.keystore"
+            if [ ! -f "$DEBUG_KS" ]; then
+              mkdir -p "${HOME}/.android"
+              keytool -genkeypair -v -keystore "$DEBUG_KS" -storepass android \
+                -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 \
+                -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+            fi
+            "$ANDROID_SDK_ROOT/build-tools/37.0.0/apksigner" sign \
+              --ks "$DEBUG_KS" --ks-key-alias androiddebugkey \
+              --ks-pass pass:android --key-pass pass:android \
+              --out "$OUT_RELEASE" "$RELEASE_APK"
+          else
+            cp "$RELEASE_APK" "$OUT_RELEASE"
+          fi
+
+          python3 scripts/verify_apk_static.py --apk "$OUT_RELEASE" --mapping ci-apks/mapping.txt
+
+      - name: Upload test APK bundle
+        uses: actions/upload-artifact@4cec3d8aa04e39d1a68397de0c4cd6fb9dce8ec1 # v4.6.1
+        with:
+          name: ci-test-apks
+          path: ci-apks/
+          retention-days: 3
+          if-no-files-found: error
+
+  device-matrix:
+    name: Emulator Verify (${{ matrix.label }})
+    needs: build-apks
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        include:
+          - api-level: 29
+            profile: Nexus 5X
+            label: android-10-api29
+          - api-level: 33
+            profile: pixel_4
+            label: android-13-api33
+          - api-level: 35
+            profile: pixel_7
+            label: android-15-api35
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Download compiled APKs
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ci-test-apks
+          path: ci-apks
+
+      - name: Set up Android Emulator SDK (${{ matrix.label }})
+        run: |
+          set -euo pipefail
+          sdkmanager="$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
+          set +o pipefail
+          yes 2>/dev/null | "$sdkmanager" --licenses >/dev/null 2>&1
+          set -o pipefail
+          "$sdkmanager" "platform-tools" "emulator" "system-images;android-${{ matrix.api-level }};google_apis;x86_64"
 
       - name: Enable KVM for Android emulator
         run: |
@@ -46,23 +141,69 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
-      - name: Run instrumentation tests
+      - name: Run instrumentation & Release APK smoke tests (${{ matrix.label }})
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
-          api-level: 35
+          api-level: ${{ matrix.api-level }}
+          target: google_apis
           arch: x86_64
-          profile: pixel_2
+          profile: ${{ matrix.profile }}
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -no-audio -no-boot-anim
           emulator-boot-timeout: 900
           disable-animations: true
-          script: ./gradlew :manager:connectedDebugAndroidTest --stacktrace --no-daemon
+          script: bash scripts/emulator_apk_smoke.sh ci-apks/omnishizuku-debug.apk ci-apks/omnishizuku-debug-androidTest.apk ci-apks/omnishizuku-release-universal-test.apk "${{ matrix.label }}"
 
-      - name: Upload instrumentation reports
+      - name: Upload device logs and test reports
         if: always()
         uses: actions/upload-artifact@4cec3d8aa04e39d1a68397de0c4cd6fb9dce8ec1 # v4.6.1
         with:
-          name: android-instrumentation-reports
-          path: |
-            manager/build/outputs/androidTest-results/
-            manager/build/reports/androidTests/
+          name: ci-device-reports-${{ matrix.label }}
+          path: ci-device-reports/
           if-no-files-found: warn
+
+  auto-flag-status:
+    name: Auto-flag regressions on main
+    needs: [build-apks, device-matrix]
+    if: always() && github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+    steps:
+      - name: Flag CI regression or close resolved alert
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          BUILD_RESULT: ${{ needs.build-apks.result }}
+          MATRIX_RESULT: ${{ needs.device-matrix.result }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          gh label create "ci-regression" --color "D93F0B" --description "Automated multi-device APK/instrumentation failure" 2>/dev/null || true
+          OPEN_ISSUE="$(gh issue list --label "ci-regression" --state open --json number --jq '.[0].number // empty')"
+
+          if [ "$BUILD_RESULT" != "success" ] || [ "$MATRIX_RESULT" != "success" ]; then
+            BODY=$(cat <<EOF
+          Automated multi-device verification detected a regression on \`main\`.
+
+          - **Commit:** \`${SHA}\`
+          - **build-apks:** \`${BUILD_RESULT}\`
+          - **device-matrix (API 29 / 33 / 35):** \`${MATRIX_RESULT}\`
+          - **Workflow run:** ${RUN_URL}
+
+          Inspect the uploaded \`ci-device-reports-*\` artifacts (instrumentation logs, Monkey UI logs, and \`logcat\` dumps) for exact failure stacktraces.
+          EOF
+          )
+            if [ -n "$OPEN_ISSUE" ]; then
+              gh issue comment "$OPEN_ISSUE" --body "$BODY"
+            else
+              gh issue create \
+                --title "[CI Flag] Multi-Device APK verification failed (${SHA:0:8})" \
+                --label "ci-regression" \
+                --body "$BODY"
+            fi
+          else
+            if [ -n "$OPEN_ISSUE" ]; then
+              gh issue close "$OPEN_ISSUE" \
+                --comment "Resolved: multi-device verification (build + API 29 / 33 / 35 instrumentation & R8 release smoke) passed on \`${SHA}\` (${RUN_URL})."
+            fi
+          fi

@@ -44,6 +44,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
+import androidx.compose.material.icons.automirrored.outlined.ViewList
+import androidx.compose.material.icons.automirrored.outlined.VolumeOff
+import androidx.compose.material.icons.automirrored.outlined.VolumeUp
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.AlertDialog
@@ -257,7 +260,7 @@ fun LabsScreen(
                 LabCategory.SYSTEM_CONTROLS, "pocket proximity lock"
             ),
             LabEntry(
-                R.string.essentials_shut_up_title, Icons.Outlined.VolumeOff, Detail.SHUT_UP,
+                R.string.essentials_shut_up_title, Icons.AutoMirrored.Outlined.VolumeOff, Detail.SHUT_UP,
                 LabCategory.SYSTEM_CONTROLS, "shut up mute apps"
             ),
             LabEntry(
@@ -342,7 +345,7 @@ fun LabsScreen(
                 LabCategory.SYSTEM_CONTROLS, "dns domain name server"
             ),
             LabEntry(
-                R.string.tab_audio_master, Icons.Outlined.VolumeUp, Detail.AUDIO_MASTER,
+                R.string.tab_audio_master, Icons.AutoMirrored.Outlined.VolumeUp, Detail.AUDIO_MASTER,
                 LabCategory.SYSTEM_CONTROLS, "volume sound audio"
             ),
             LabEntry(
@@ -640,7 +643,7 @@ fun LabsScreen(
                     }
                 ) {
                     Icon(
-                        imageVector = if (isGridView) Icons.Outlined.ViewList else Icons.Outlined.GridView,
+                        imageVector = if (isGridView) Icons.AutoMirrored.Outlined.ViewList else Icons.Outlined.GridView,
                         contentDescription = if (isGridView) "Switch to list view" else "Switch to grid view"
                     )
                 }
