@@ -73,6 +73,7 @@ import moe.shizuku.manager.feature.plugin.PluginKind
 import moe.shizuku.manager.feature.plugin.PreparedPluginScan
 import moe.shizuku.manager.feature.plugin.StorePluginEntry
 import moe.shizuku.manager.module.ModuleWebViewActivity
+import moe.shizuku.manager.security.safety.AntivirusVerdict
 import java.util.Locale
 
 private enum class StoreFilter(val label: String) {
@@ -550,7 +551,11 @@ fun LabsStoreScreen(
                 busyEntryId = scanned.plugin.id
                 statusBanner = "Installing ${scanned.plugin.name}..."
                 scope.launch {
-                    val result = LabPluginManager.installScannedFile(context, scanned) { msg ->
+                    val result = LabPluginManager.installScannedFile(
+                        context = context,
+                        scanned = scanned,
+                        allowUnsafeOverride = scanned.report.verdict == AntivirusVerdict.MALICIOUS,
+                    ) { msg ->
                         statusBanner = msg
                     }
                     val msg = LabPluginManager.handleResultInUi(context, result, openWebUi)

@@ -349,11 +349,17 @@ object LabPluginManager {
 
         val report = PluginAntivirusScanner.scanFile(context, staged)
         val kind = if (report.isApk) PluginKind.COMPANION_APK else PluginKind.ADB_MODULE
+        val archiveMeta = if (report.isApk) readArchiveMeta(context, staged) else null
         val def = LabPluginDefinition(
-            id = "local.${staged.nameWithoutExtension}",
-            name = fallbackName,
-            description = "Local scanned file (${report.entriesScanned} archive entries)",
+            id = archiveMeta?.first?.let { "local.$it" } ?: "local.${staged.nameWithoutExtension}",
+            name = archiveMeta?.second ?: fallbackName,
+            description = if (archiveMeta?.first != null) {
+                "Local plugin APK (${archiveMeta.first})"
+            } else {
+                "Local scanned file (${report.entriesScanned} archive entries)"
+            },
             kind = kind,
+            packageName = archiveMeta?.first,
             category = "Local Plugins",
             requiresShizuku = kind == PluginKind.ADB_MODULE,
         )
@@ -363,10 +369,11 @@ object LabPluginManager {
     suspend fun installScannedFile(
         context: Context,
         scanned: PreparedPluginScan.Scanned,
+        allowUnsafeOverride: Boolean = false,
         onStatus: (String) -> Unit = {}
     ): PluginOperationResult = withContext(Dispatchers.IO) {
         val file = scanned.stagedFile
-        if (scanned.report.verdict == AntivirusVerdict.MALICIOUS) {
+        if (shouldBlockMaliciousInstall(scanned.report.verdict, allowUnsafeOverride)) {
             file.delete()
             val detail = scanned.report.findings.firstOrNull()?.detail ?: "Malicious payload detected"
             return@withContext PluginOperationResult.Message("Blocked by Antivirus: $detail", false)
@@ -374,19 +381,36 @@ object LabPluginManager {
 
         val plugin = scanned.plugin
         if (scanned.report.isApk || plugin.kind == PluginKind.COMPANION_APK) {
+            val archiveMeta = if (plugin.packageName.isNullOrBlank()) readArchiveMeta(context, file) else null
+            val resolvedPlugin = if (archiveMeta?.first != null) {
+                plugin.copy(
+                    packageName = archiveMeta.first,
+                    name = plugin.name.ifBlank { archiveMeta.second ?: archiveMeta.first }
+                )
+            } else {
+                plugin
+            }
+            fun rememberApkInLabs() {
+                val pkg = resolvedPlugin.packageName
+                if (!pkg.isNullOrBlank() && BuiltInPluginCatalog.curated.none { it.canonicalKey() == resolvedPlugin.canonicalKey() }) {
+                    LabPluginStore.upsertCustom(context, resolvedPlugin)
+                }
+            }
+
             val hasShell = ShizukuStateMachine.isRunning() ||
                 runCatching { Shell.getShell().isRoot }.getOrDefault(false)
             if (hasShell) {
                 var shellStaged: String? = null
                 try {
-                    onStatus("Installing ${plugin.name} via privileged shell...")
-                    val safeName = plugin.id.replace(Regex("[^A-Za-z0-9._-]"), "_") + ".apk"
+                    onStatus("Installing ${resolvedPlugin.name} via privileged shell...")
+                    val safeName = resolvedPlugin.id.replace(Regex("[^A-Za-z0-9._-]"), "_") + ".apk"
                     shellStaged = file.inputStream().use { AppInstall.stage(it, safeName) }
                     if (shellStaged != null) {
                         when (val outcome = AppInstall.install(shellStaged, AppInstall.Options())) {
                             is AppInstall.Outcome.Done -> {
                                 file.delete()
-                                return@withContext PluginOperationResult.Message("${plugin.name} scanned and installed.")
+                                rememberApkInLabs()
+                                return@withContext PluginOperationResult.Message("${resolvedPlugin.name} scanned and installed.")
                             }
                             is AppInstall.Outcome.Failed -> {
                                 Log.w(TAG, "Shell APK install failed: ${outcome.message}")
@@ -405,9 +429,11 @@ object LabPluginManager {
                 when (val res = AppUpdateInstaller.install(context, file)) {
                     is AppUpdateInstaller.Result.Success -> {
                         file.delete()
-                        PluginOperationResult.Message("${plugin.name} scanned and installed.")
+                        rememberApkInLabs()
+                        PluginOperationResult.Message("${resolvedPlugin.name} scanned and installed.")
                     }
                     is AppUpdateInstaller.Result.UserActionRequired -> {
+                        rememberApkInLabs()
                         res.confirmIntent?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                         PluginOperationResult.NeedsUserAction(
                             intent = res.confirmIntent,
@@ -426,7 +452,12 @@ object LabPluginManager {
         } else {
             return@withContext try {
                 onStatus("Installing ${plugin.name} module...")
-                val module = AdbModuleManager.install(context, Uri.fromFile(file), onLog = onStatus)
+                val module = AdbModuleManager.install(
+                    context = context,
+                    uri = Uri.fromFile(file),
+                    onLog = onStatus,
+                    allowAntivirusOverride = allowUnsafeOverride
+                )
                 PluginOperationResult.Message("${module.name} module scanned and installed.")
             } catch (e: Exception) {
                 PluginOperationResult.Message(e.message ?: "Module install failed.", false)
@@ -442,7 +473,7 @@ object LabPluginManager {
         onStatus: (String) -> Unit = {}
     ): PluginOperationResult = withContext(Dispatchers.IO) {
         when (val prep = prepareAndScanPlugin(context, plugin, onStatus)) {
-            is PreparedPluginScan.Scanned -> installScannedFile(context, prep, onStatus)
+            is PreparedPluginScan.Scanned -> installScannedFile(context, prep, onStatus = onStatus)
             is PreparedPluginScan.FallbackBrowser -> PluginOperationResult.OpenedBrowser(prep.url)
             is PreparedPluginScan.InstalledDirectly -> PluginOperationResult.Message(prep.message, prep.success)
             is PreparedPluginScan.Error -> PluginOperationResult.Message(prep.message, false)
@@ -581,6 +612,30 @@ object LabPluginManager {
 
     internal fun extractGitHubRepo(url: String?): String? =
         url?.let { LabPluginStore.normalizeGitHubRepo(it) }
+
+    internal fun shouldBlockMaliciousInstall(
+        verdict: AntivirusVerdict,
+        allowUnsafeOverride: Boolean
+    ): Boolean = verdict == AntivirusVerdict.MALICIOUS && !allowUnsafeOverride
+
+    internal fun sortForDisplay(plugins: List<LabPlugin>): List<LabPlugin> =
+        plugins.sortedWith(compareByDescending<LabPlugin> { it.installed }.thenBy { it.name.lowercase(Locale.ROOT) })
+
+    @Suppress("DEPRECATION")
+    private fun readArchiveMeta(context: Context, apkFile: File): Pair<String, String?>? = runCatching {
+        val pm = context.packageManager
+        val info = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            pm.getPackageArchiveInfo(apkFile.absolutePath, PackageManager.PackageInfoFlags.of(0))
+        } else {
+            pm.getPackageArchiveInfo(apkFile.absolutePath, 0)
+        } ?: return@runCatching null
+        val pkg = info.packageName?.takeIf { it.isNotBlank() } ?: return@runCatching null
+        val label = info.applicationInfo?.apply {
+            sourceDir = apkFile.absolutePath
+            publicSourceDir = apkFile.absolutePath
+        }?.loadLabel(pm)?.toString()?.takeIf { it.isNotBlank() }
+        pkg to label
+    }.getOrNull()
 
     @Suppress("DEPRECATION")
     private fun getPackageInfoCompat(context: Context, packageName: String) =

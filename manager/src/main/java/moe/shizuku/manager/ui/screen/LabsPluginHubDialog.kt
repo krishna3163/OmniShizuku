@@ -3,6 +3,8 @@ package moe.shizuku.manager.ui.screen
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -57,6 +59,7 @@ import moe.shizuku.manager.feature.custom.CustomLabEntry
 import moe.shizuku.manager.feature.custom.CustomLabStore
 import moe.shizuku.manager.feature.plugin.LabPlugin
 import moe.shizuku.manager.feature.plugin.LabPluginDefinition
+import moe.shizuku.manager.feature.plugin.LabPluginManager
 import moe.shizuku.manager.feature.plugin.LabPluginStore
 import moe.shizuku.manager.feature.plugin.PluginKind
 import moe.shizuku.manager.ui.Detail
@@ -205,6 +208,7 @@ internal fun LabsPluginHubDialog(
     )
 }
 
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 private fun PluginsTabContent(
     plugins: List<LabPlugin>,
@@ -240,9 +244,8 @@ private fun PluginsTabContent(
         }
     }
 
-    val sorted = remember(plugins) {
-        plugins.sortedWith(compareByDescending<LabPlugin> { it.installed }.thenBy { it.name.lowercase() })
-    }
+    val sorted = remember(plugins) { LabPluginManager.sortForDisplay(plugins) }
+    var longPressedPlugin by remember { mutableStateOf<LabPlugin?>(null) }
 
     if (sorted.isEmpty()) {
         Text(
@@ -256,7 +259,14 @@ private fun PluginsTabContent(
             Surface(
                 color = MaterialTheme.colorScheme.surfaceContainerHigh,
                 shape = MaterialTheme.shapes.medium,
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .combinedClickable(
+                        onClick = {
+                            if (plugin.installed) onLaunchPlugin(plugin) else onInstallPlugin(plugin)
+                        },
+                        onLongClick = { longPressedPlugin = plugin }
+                    )
             ) {
                 Column(
                     modifier = Modifier.padding(12.dp),
@@ -355,6 +365,40 @@ private fun PluginsTabContent(
             Spacer(Modifier.width(6.dp))
             Text("Restore $hiddenCuratedCount hidden suggested plugin(s)")
         }
+    }
+
+    longPressedPlugin?.let { target ->
+        AlertDialog(
+            onDismissRequest = { longPressedPlugin = null },
+            title = { Text(target.name) },
+            text = {
+                Text(
+                    if (target.installed) {
+                        "Uninstall ${target.name} from this device?"
+                    } else {
+                        "Remove ${target.name} from your Labs plugins list?"
+                    }
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        longPressedPlugin = null
+                        if (target.installed) onUninstallPlugin(target) else onRemovePluginEntry(target)
+                    }
+                ) {
+                    Text(
+                        text = if (target.installed) "Uninstall" else "Remove",
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { longPressedPlugin = null }) {
+                    Text("Cancel")
+                }
+            }
+        )
     }
 }
 

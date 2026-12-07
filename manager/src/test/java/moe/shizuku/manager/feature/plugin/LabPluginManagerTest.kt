@@ -3,6 +3,7 @@ package moe.shizuku.manager.feature.plugin
 import moe.shizuku.manager.module.AdbModule
 import moe.shizuku.manager.module.ModuleRepo
 import moe.shizuku.manager.module.ReleaseAsset
+import moe.shizuku.manager.security.safety.AntivirusVerdict
 import moe.shizuku.manager.ui.Detail
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
@@ -226,5 +227,47 @@ class LabPluginManagerTest {
         val decoded = Json.decodeFromString(StorePluginRecord.serializer(), jsonText)
         assertEquals(record.id, decoded.id)
         assertEquals("alice/dns-plugin", decoded.repoFullName)
+    }
+
+    @Test
+    fun shouldBlockMaliciousInstallAllowsUserProceedOverride() {
+        assertTrue(LabPluginManager.shouldBlockMaliciousInstall(AntivirusVerdict.MALICIOUS, allowUnsafeOverride = false))
+        assertFalse(LabPluginManager.shouldBlockMaliciousInstall(AntivirusVerdict.MALICIOUS, allowUnsafeOverride = true))
+        assertFalse(LabPluginManager.shouldBlockMaliciousInstall(AntivirusVerdict.SUSPICIOUS, allowUnsafeOverride = false))
+        assertFalse(LabPluginManager.shouldBlockMaliciousInstall(AntivirusVerdict.CLEAN, allowUnsafeOverride = false))
+    }
+
+    @Test
+    fun sortForDisplayPlacesInstalledPluginsFirst() {
+        val alphaUninstalled = LabPlugin(
+            definition = LabPluginDefinition(
+                id = "a",
+                name = "Alpha Plugin",
+                description = "",
+                kind = PluginKind.COMPANION_APK,
+            ),
+            installed = false,
+        )
+        val zetaInstalled = LabPlugin(
+            definition = LabPluginDefinition(
+                id = "z",
+                name = "Zeta Plugin",
+                description = "",
+                kind = PluginKind.COMPANION_APK,
+            ),
+            installed = true,
+        )
+        val betaInstalled = LabPlugin(
+            definition = LabPluginDefinition(
+                id = "b",
+                name = "Beta Plugin",
+                description = "",
+                kind = PluginKind.ADB_MODULE,
+            ),
+            installed = true,
+        )
+
+        val sorted = LabPluginManager.sortForDisplay(listOf(alphaUninstalled, zetaInstalled, betaInstalled))
+        assertEquals(listOf("b", "z", "a"), sorted.map { it.id })
     }
 }

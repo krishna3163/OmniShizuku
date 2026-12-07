@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -50,13 +51,16 @@ import androidx.compose.material.icons.automirrored.outlined.VolumeUp
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
@@ -115,6 +119,7 @@ import moe.shizuku.manager.feature.plugin.PreparedPluginScan
 import moe.shizuku.manager.feature.plugin.StorePluginEntry
 import moe.shizuku.manager.feature.registry.FeatureRegistry
 import moe.shizuku.manager.module.ModuleWebViewActivity
+import moe.shizuku.manager.security.safety.AntivirusVerdict
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 
@@ -446,7 +451,9 @@ fun LabsScreen(
     // shortcut, and a shortcut sorted in among the built-in tools would be hard to tell apart
     // from one.
     val entries = remember(builtInEntries, plugins, customEntries) {
-        builtInEntries + plugins.map { it.asLabEntry() } + customEntries.map { it.asLabEntry() }
+        builtInEntries +
+            LabPluginManager.sortForDisplay(plugins).map { it.asLabEntry() } +
+            customEntries.map { it.asLabEntry() }
     }
 
     val visibleEntries = remember(entries, disabledBuiltIns) {
@@ -921,7 +928,7 @@ fun LabsScreen(
                                     label = row.label,
                                     categoryLabel = when {
                                         plugin == null -> row.categoryLabel
-                                        plugin.installed -> "Installed plugin"
+                                        plugin.installed -> "Tap to open • Hold: uninstall"
                                         else -> "Tap to install"
                                     },
                                     isActive = (entry.detail?.let { it in active } == true) ||
@@ -1026,7 +1033,7 @@ fun LabsScreen(
                                             {
                                                 Text(
                                                     text = if (plugin.installed) {
-                                                        "Installed • Hold to manage or uninstall"
+                                                        "Installed • Tap to open • Hold to uninstall"
                                                     } else {
                                                         "Plugin available • Tap to install"
                                                     },
@@ -1040,6 +1047,12 @@ fun LabsScreen(
                                                 CircularProgressIndicator(
                                                     modifier = Modifier.size(18.dp),
                                                     strokeWidth = 2.dp
+                                                )
+                                            } else if (plugin?.installed == true) {
+                                                Icon(
+                                                    Icons.AutoMirrored.Filled.OpenInNew,
+                                                    contentDescription = "Open",
+                                                    tint = MaterialTheme.colorScheme.primary
                                                 )
                                             } else {
                                                 Icon(
@@ -1143,18 +1156,63 @@ fun LabsScreen(
             AlertDialog(
                 onDismissRequest = { pendingPluginAction = null },
                 title = { Text(plugin.name) },
-                text = { Text(plugin.description) },
-                confirmButton = {
-                    if (plugin.installed) {
-                        TextButton(
-                            onClick = {
-                                pendingPluginAction = null
-                                runLaunchPlugin(plugin)
-                            }
-                        ) {
-                            Text("Open")
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        if (plugin.description.isNotBlank()) {
+                            Text(
+                                text = plugin.description,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                         }
-                    } else {
+                        if (plugin.installed) {
+                            val meta = listOfNotNull(
+                                plugin.definition.packageName,
+                                plugin.installedVersion?.takeIf { it.isNotBlank() }?.let { "v${it.removePrefix("v")}" }
+                            ).joinToString(" • ")
+                            if (meta.isNotBlank()) {
+                                Text(
+                                    text = meta,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                            }
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                FilledTonalButton(
+                                    onClick = {
+                                        pendingPluginAction = null
+                                        runLaunchPlugin(plugin)
+                                    },
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Spacer(Modifier.width(4.dp))
+                                    Text("Open")
+                                }
+                                OutlinedButton(
+                                    onClick = {
+                                        pendingPluginAction = null
+                                        runUninstallPlugin(plugin)
+                                    },
+                                    colors = ButtonDefaults.outlinedButtonColors(
+                                        contentColor = MaterialTheme.colorScheme.error
+                                    ),
+                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.error),
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    Icon(Icons.Outlined.Delete, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Spacer(Modifier.width(4.dp))
+                                    Text("Uninstall")
+                                }
+                            }
+                        }
+                    }
+                },
+                confirmButton = {
+                    if (!plugin.installed) {
                         TextButton(
                             onClick = {
                                 pendingPluginAction = null
@@ -1167,13 +1225,8 @@ fun LabsScreen(
                 },
                 dismissButton = {
                     if (plugin.installed) {
-                        TextButton(
-                            onClick = {
-                                pendingPluginAction = null
-                                runUninstallPlugin(plugin)
-                            }
-                        ) {
-                            Text("Uninstall")
+                        TextButton(onClick = { pendingPluginAction = null }) {
+                            Text(stringResource(R.string.labs_custom_cancel))
                         }
                     } else {
                         TextButton(
@@ -1237,7 +1290,11 @@ fun LabsScreen(
                     busyPluginId = scanned.plugin.id
                     hubStatusMessage = "Installing ${scanned.plugin.name}..."
                     scope.launch {
-                        val result = LabPluginManager.installScannedFile(context, scanned) { msg ->
+                        val result = LabPluginManager.installScannedFile(
+                            context = context,
+                            scanned = scanned,
+                            allowUnsafeOverride = scanned.report.verdict == AntivirusVerdict.MALICIOUS
+                        ) { msg ->
                             hubStatusMessage = msg
                         }
                         val msg = LabPluginManager.handleResultInUi(context, result, openModuleWebUi)
@@ -1634,6 +1691,13 @@ private fun LabGridCard(
                     Icon(
                         Icons.Outlined.Download,
                         contentDescription = null,
+                        modifier = Modifier.size(16.dp),
+                        tint = MaterialTheme.colorScheme.primary
+                    )
+                } else if (entry.plugin?.installed == true) {
+                    Icon(
+                        Icons.AutoMirrored.Filled.OpenInNew,
+                        contentDescription = "Open",
                         modifier = Modifier.size(16.dp),
                         tint = MaterialTheme.colorScheme.primary
                     )

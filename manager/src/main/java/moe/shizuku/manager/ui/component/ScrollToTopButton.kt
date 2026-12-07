@@ -9,6 +9,7 @@ import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -139,6 +140,41 @@ fun ScrollToTopButton(
             Icon(
                 Icons.Filled.ArrowUpward,
                 contentDescription = stringResource(R.string.scroll_to_top)
+            )
+        }
+    }
+}
+
+/**
+ * Floating down-arrow button for long scrollable dialogs/sheets so the user can jump directly
+ * to the bottom agreement controls without excessive manual scrolling.
+ */
+@Composable
+fun ScrollToBottomButton(
+    scrollState: ScrollState,
+    modifier: Modifier = Modifier,
+    bottomPadding: Dp = 8.dp,
+) {
+    val canScrollDown by remember {
+        derivedStateOf { scrollState.maxValue > 0 && scrollState.value < scrollState.maxValue - 8 }
+    }
+    val scope = rememberCoroutineScope()
+
+    AnimatedVisibility(
+        visible = canScrollDown,
+        enter = fadeIn() + scaleIn(),
+        exit = fadeOut() + scaleOut(),
+        modifier = modifier
+    ) {
+        SmallFloatingActionButton(
+            onClick = { scope.launch { scrollState.animateScrollTo(scrollState.maxValue) } },
+            containerColor = MaterialTheme.colorScheme.primaryContainer,
+            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+            modifier = Modifier.padding(end = 4.dp, bottom = bottomPadding)
+        ) {
+            Icon(
+                imageVector = Icons.Filled.ArrowDownward,
+                contentDescription = "Jump to bottom"
             )
         }
     }

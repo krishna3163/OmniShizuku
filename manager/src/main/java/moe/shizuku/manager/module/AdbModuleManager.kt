@@ -111,7 +111,8 @@ object AdbModuleManager {
         context: Context,
         uri: Uri,
         onLog: (String) -> Unit = {},
-        onProgress: (Float?) -> Unit = {}
+        onProgress: (Float?) -> Unit = {},
+        allowAntivirusOverride: Boolean = false
     ): AdbModule = withContext(Dispatchers.IO) {
         cleanupStagingDirs(context)
         val temp = File.createTempFile("adb_module_", ".zip", context.cacheDir)
@@ -130,8 +131,13 @@ object AdbModuleManager {
             val avReport = moe.shizuku.manager.security.safety.PluginAntivirusScanner.scanFileSync(context, temp)
             if (avReport.verdict == moe.shizuku.manager.security.safety.AntivirusVerdict.MALICIOUS) {
                 val reason = avReport.findings.firstOrNull()?.detail ?: "Blocked malicious archive"
-                onLog("! Antivirus blocked install: $reason")
-                error("Antivirus blocked unsafe module: $reason")
+                if (!allowAntivirusOverride) {
+                    onLog("! Antivirus blocked install: $reason")
+                    error("Antivirus blocked unsafe module: $reason")
+                }
+                onLog("! Antivirus threat warning overridden by user: $reason")
+            } else if (avReport.verdict == moe.shizuku.manager.security.safety.AntivirusVerdict.SUSPICIOUS) {
+                onLog("- Antivirus scan: ${avReport.findings.size} warning(s) reviewed.")
             }
             if (avReport.verdict == moe.shizuku.manager.security.safety.AntivirusVerdict.SUSPICIOUS) {
                 onLog("! Antivirus warnings (${avReport.findings.size}); review findings carefully.")

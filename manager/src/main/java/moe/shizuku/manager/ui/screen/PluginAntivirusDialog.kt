@@ -1,6 +1,8 @@
 package moe.shizuku.manager.ui.screen
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -35,6 +37,7 @@ import moe.shizuku.manager.feature.plugin.PreparedPluginScan
 import moe.shizuku.manager.security.safety.AntivirusVerdict
 import moe.shizuku.manager.security.safety.PluginScanReport
 import moe.shizuku.manager.security.safety.SafetyCheckStatus
+import moe.shizuku.manager.ui.component.ScrollToBottomButton
 
 /**
  * Displays the on-device + cloud Antivirus scan report for any plugin `.zip` or `.apk`
@@ -80,116 +83,131 @@ internal fun PluginAntivirusDialog(
             )
         },
         text = {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(max = 440.dp)
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Surface(
-                    color = bannerContainer,
-                    shape = MaterialTheme.shapes.medium,
-                    modifier = Modifier.fillMaxWidth()
+            val scrollState = rememberScrollState()
+            Box(modifier = Modifier.fillMaxWidth()) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 440.dp)
+                        .verticalScroll(scrollState),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Column(
-                        modifier = Modifier.padding(12.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    Surface(
+                        color = bannerContainer,
+                        shape = MaterialTheme.shapes.medium,
+                        modifier = Modifier.fillMaxWidth()
                     ) {
-                        Text(
-                            text = "${scanned.plugin.name} (${report.entriesScanned} entries scanned)",
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.SemiBold,
-                            color = bannerContent
-                        )
-                        Text(
-                            text = when (report.verdict) {
-                                AntivirusVerdict.CLEAN ->
-                                    "Offline heuristic, Zip-Slip, binary/script, and hash checks found no threats."
-                                AntivirusVerdict.SUSPICIOUS ->
-                                    "Suspicious patterns or privileged operations were flagged below. Install only if you trust the author."
-                                AntivirusVerdict.MALICIOUS ->
-                                    "Dangerous or malicious patterns were detected. Installation has been blocked to protect your device."
-                            },
-                            style = MaterialTheme.typography.bodySmall,
-                            color = bannerContent
-                        )
-                    }
-                }
-
-                MetadataLine("SHA-256", report.sha256.take(32) + if (report.sha256.length > 32) "…" else "")
-                report.signerSha256?.let { cert ->
-                    MetadataLine("APK Signer", cert.take(29) + "…")
-                }
-                MetadataLine("VirusTotal", formatCloudStatus(report.virusTotal))
-                MetadataLine("Pithus", formatCloudStatus(report.pithus))
-
-                if (report.findings.isNotEmpty()) {
-                    Text(
-                        text = "Scan Findings (${report.findings.size})",
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                    report.findings.forEach { finding ->
-                        Surface(
-                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                            shape = MaterialTheme.shapes.small,
-                            modifier = Modifier.fillMaxWidth()
+                        Column(
+                            modifier = Modifier.padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
-                            Column(
-                                modifier = Modifier.padding(10.dp),
-                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                            Text(
+                                text = "${scanned.plugin.name} (${report.entriesScanned} entries scanned)",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = bannerContent
+                            )
+                            Text(
+                                text = when (report.verdict) {
+                                    AntivirusVerdict.CLEAN ->
+                                        "Offline heuristic, Zip-Slip, binary/script, and hash checks found no threats."
+                                    AntivirusVerdict.SUSPICIOUS ->
+                                        "Suspicious patterns or privileged operations were flagged below. Install only if you trust the author."
+                                    AntivirusVerdict.MALICIOUS ->
+                                        "Dangerous or malicious patterns were detected. This warning is informational so you can review the findings — you can still tap \"I Want to Proceed\" below at your own risk."
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = bannerContent
+                            )
+                        }
+                    }
+
+                    MetadataLine("SHA-256", report.sha256.take(32) + if (report.sha256.length > 32) "…" else "")
+                    report.signerSha256?.let { cert ->
+                        MetadataLine("APK Signer", cert.take(29) + "…")
+                    }
+                    MetadataLine("VirusTotal", formatCloudStatus(report.virusTotal))
+                    MetadataLine("Pithus", formatCloudStatus(report.pithus))
+
+                    if (report.findings.isNotEmpty()) {
+                        Text(
+                            text = "Scan Findings (${report.findings.size})",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        report.findings.forEach { finding ->
+                            Surface(
+                                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                shape = MaterialTheme.shapes.small,
+                                modifier = Modifier.fillMaxWidth()
                             ) {
-                                Text(
-                                    text = "[${finding.severity.label}] ${finding.category}",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = MaterialTheme.colorScheme.error
-                                )
-                                Text(
-                                    text = finding.location,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontFamily = FontFamily.Monospace,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                                Text(
-                                    text = finding.detail,
-                                    style = MaterialTheme.typography.bodySmall
-                                )
+                                Column(
+                                    modifier = Modifier.padding(10.dp),
+                                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                                ) {
+                                    Text(
+                                        text = "[${finding.severity.label}] ${finding.category}",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = MaterialTheme.colorScheme.error
+                                    )
+                                    Text(
+                                        text = finding.location,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontFamily = FontFamily.Monospace,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    Text(
+                                        text = finding.detail,
+                                        style = MaterialTheme.typography.bodySmall
+                                    )
+                                }
                             }
                         }
                     }
-                }
 
-                if (report.verdict == AntivirusVerdict.SUSPICIOUS) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Checkbox(checked = riskAccepted, onCheckedChange = { riskAccepted = it })
-                        Text(
-                            text = "I reviewed the antivirus warnings above and trust this plugin.",
-                            style = MaterialTheme.typography.bodySmall
-                        )
+                    if (report.verdict != AntivirusVerdict.CLEAN) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { riskAccepted = !riskAccepted },
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Checkbox(checked = riskAccepted, onCheckedChange = { riskAccepted = it })
+                            Text(
+                                text = if (report.verdict == AntivirusVerdict.MALICIOUS) {
+                                    "I reviewed the threat info above, understand the risk, and want to proceed."
+                                } else {
+                                    "I reviewed the antivirus warnings above and trust this plugin."
+                                },
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                        }
                     }
                 }
+                ScrollToBottomButton(
+                    scrollState = scrollState,
+                    modifier = Modifier.align(Alignment.BottomEnd)
+                )
             }
         },
         confirmButton = {
-            if (report.verdict != AntivirusVerdict.MALICIOUS) {
-                Button(
-                    enabled = riskAccepted,
-                    onClick = onConfirmInstall,
-                    colors = if (report.verdict == AntivirusVerdict.SUSPICIOUS) {
-                        ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
-                    } else {
-                        ButtonDefaults.buttonColors()
-                    }
-                ) {
-                    Text(
-                        if (report.verdict == AntivirusVerdict.CLEAN) "Install Safely" else "Install Anyway"
-                    )
+            Button(
+                enabled = riskAccepted,
+                onClick = onConfirmInstall,
+                colors = if (report.verdict != AntivirusVerdict.CLEAN) {
+                    ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
+                } else {
+                    ButtonDefaults.buttonColors()
                 }
+            ) {
+                Text(
+                    when (report.verdict) {
+                        AntivirusVerdict.CLEAN -> "Install Safely"
+                        AntivirusVerdict.SUSPICIOUS -> "Install Anyway"
+                        AntivirusVerdict.MALICIOUS -> "I Want to Proceed"
+                    }
+                )
             }
         },
         dismissButton = {

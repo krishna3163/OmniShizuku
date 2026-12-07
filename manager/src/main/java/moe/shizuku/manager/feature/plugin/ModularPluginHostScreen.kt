@@ -51,6 +51,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import moe.shizuku.manager.module.ModuleWebViewActivity
+import moe.shizuku.manager.security.safety.AntivirusVerdict
 import moe.shizuku.manager.ui.screen.PluginAntivirusDialog
 
 data class ModularPluginSpec(
@@ -353,6 +354,7 @@ fun ModularPluginHostScreen(
                     val res = LabPluginManager.installScannedFile(
                         context = context,
                         scanned = scanned,
+                        allowUnsafeOverride = scanned.report.verdict == AntivirusVerdict.MALICIOUS,
                         onStatus = { busyMessage = it }
                     )
                     busyMessage = null

@@ -4,7 +4,9 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.widget.Toast
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -48,6 +50,7 @@ import kotlinx.coroutines.launch
 import moe.shizuku.manager.feature.plugin.LabsPluginStoreCatalog
 import moe.shizuku.manager.feature.plugin.PluginGuideTemplates
 import moe.shizuku.manager.feature.plugin.StorePluginEntry
+import moe.shizuku.manager.ui.component.ScrollToBottomButton
 import moe.shizuku.manager.utils.CustomTabsHelper
 
 /**
@@ -89,13 +92,15 @@ internal fun PluginSafetyAuditDialog(
         },
         title = { Text("Security Audit Before Install") },
         text = {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(max = 420.dp)
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
+            val scrollState = rememberScrollState()
+            Box(modifier = Modifier.fillMaxWidth()) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 420.dp)
+                        .verticalScroll(scrollState),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
                 Surface(
                     color = if (entry.isHighTrustStars) {
                         MaterialTheme.colorScheme.secondaryContainer
@@ -216,19 +221,26 @@ internal fun PluginSafetyAuditDialog(
                     )
                 }
 
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Checkbox(
-                        checked = acknowledged,
-                        onCheckedChange = { acknowledged = it }
-                    )
-                    Text(
-                        text = "I verified the star count / audited the ZIP with an AI agent and want to install ${entry.name}.",
-                        style = MaterialTheme.typography.bodySmall
-                    )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { acknowledged = !acknowledged },
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Checkbox(
+                            checked = acknowledged,
+                            onCheckedChange = { acknowledged = it }
+                        )
+                        Text(
+                            text = "I verified the star count / audited the ZIP with an AI agent and want to install ${entry.name}.",
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
                 }
+                ScrollToBottomButton(
+                    scrollState = scrollState,
+                    modifier = Modifier.align(Alignment.BottomEnd)
+                )
             }
         },
         confirmButton = {
