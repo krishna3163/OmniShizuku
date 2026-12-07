@@ -54,5 +54,9 @@ class ModularPluginCatalogTest {
         assertEquals("moe.shizuku.plugin.ACTION_LAB_PLUGIN", OmniPluginContract.ACTION_LAB_PLUGIN)
         assertTrue(OmniPluginContract.META_PLUGIN_ID.startsWith("moe.shizuku.plugin."))
         assertTrue(OmniPluginContract.EXTRA_CALLER_PACKAGE.startsWith("moe.shizuku.plugin.extra."))
+        assertEquals(
+            "https://raw.githubusercontent.com/krishna3163/OmniShizuku-Labs/main/store.json",
+            LabsPluginStoreCatalog.OMNISHIZUKU_LABS_STORE_URL
+        )
     }
 }

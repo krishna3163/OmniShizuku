@@ -16,6 +16,8 @@ import moe.shizuku.manager.module.AdbModule
 import moe.shizuku.manager.module.AdbModuleManager
 import moe.shizuku.manager.module.ModuleCatalog
 import moe.shizuku.manager.module.ReleaseAsset
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.json.Json
 import moe.shizuku.manager.module.update.AppUpdateInstaller
 import moe.shizuku.manager.module.update.ModuleInstaller
 import moe.shizuku.manager.security.safety.AntivirusVerdict
@@ -53,10 +55,14 @@ sealed interface PreparedPluginScan {
 object LabPluginManager {
 
     private const val TAG = "LabPluginManager"
+    private const val REMOTE_LABS_CACHE_FILE = "labs_remote_store_cache.json"
+    private const val REMOTE_LABS_TTL_MS = 6L * 60L * 60L * 1000L
+    private val storeJson = Json { ignoreUnknownKeys = true }
 
     suspend fun loadPlugins(context: Context): List<LabPlugin> = withContext(Dispatchers.IO) {
         val hiddenCurated = LabPluginStore.loadHiddenCuratedIds(context)
-        val curated = BuiltInPluginCatalog.curated.filterNot { it.id in hiddenCurated }
+        val cachedRemote = loadCachedRemoteLabs(context)
+        val curated = (BuiltInPluginCatalog.curated + cachedRemote).filterNot { it.id in hiddenCurated }
         val custom = LabPluginStore.loadCustom(context)
         val manifestPlugins = discoverManifestPlugins(context)
         val adbModules = runCatching { AdbModuleManager.listModules(context) }.getOrDefault(emptyList())
@@ -72,6 +78,45 @@ object LabPluginManager {
         mergedDefs.map { def ->
             resolvePluginState(context, def, adbById)
         }
+    }
+
+    /**
+     * Fetches the latest Labs plugins & features from OmniShizuku-Labs store.json,
+     * persists them locally for fast offline access, and avoids spamming GitHub within TTL.
+     */
+    suspend fun syncRemoteLabsCatalog(
+        context: Context,
+        forceRefresh: Boolean = false
+    ): Boolean = withContext(Dispatchers.IO) {
+        val cacheFile = File(context.filesDir, REMOTE_LABS_CACHE_FILE)
+        val ageMs = System.currentTimeMillis() - cacheFile.lastModified()
+        if (!forceRefresh && cacheFile.isFile && cacheFile.length() > 2 && ageMs in 0 until REMOTE_LABS_TTL_MS) {
+            return@withContext false
+        }
+        val raw = runCatching {
+            ModuleCatalog.download(LabsPluginStoreCatalog.OMNISHIZUKU_LABS_STORE_URL).toString(Charsets.UTF_8)
+        }.getOrNull() ?: return@withContext false
+
+        val valid = runCatching {
+            storeJson.decodeFromString(ListSerializer(StorePluginRecord.serializer()), raw)
+        }.getOrNull() ?: return@withContext false
+
+        if (valid.isNotEmpty()) {
+            runCatching { cacheFile.writeText(raw, Charsets.UTF_8) }
+            return@withContext true
+        }
+        false
+    }
+
+    private fun loadCachedRemoteLabs(context: Context): List<LabPluginDefinition> {
+        val cacheFile = File(context.filesDir, REMOTE_LABS_CACHE_FILE)
+        if (!cacheFile.isFile) return emptyList()
+        return runCatching {
+            val raw = cacheFile.readText(Charsets.UTF_8)
+            storeJson.decodeFromString(ListSerializer(StorePluginRecord.serializer()), raw)
+                .map { LabsPluginStoreCatalog.fromRecord(it).toLabPluginDefinition() }
+                .filterNot(::isHiddenCatalogPlugin)
+        }.getOrDefault(emptyList())
     }
 
     private fun isHiddenCatalogPlugin(def: LabPluginDefinition): Boolean {

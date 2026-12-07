@@ -107,7 +107,7 @@ object BuiltInPluginCatalog {
             kind = PluginKind.ADB_MODULE,
             moduleId = "omnishizuku_systemui_tuner",
             githubRepo = "krishna3163/OmniShizuku",
-            zipUrl = "https://raw.githubusercontent.com/krishna3163/OmniShizuku/main/plugins/zips/omnishizuku-systemui-tuner.zip",
+            zipUrl = "https://raw.githubusercontent.com/krishna3163/OmniShizuku-Labs/main/zips/omnishizuku-systemui-tuner.zip",
             releaseUrl = "https://github.com/krishna3163/OmniShizuku/releases",
             category = "System Controls",
             requiresShizuku = true,

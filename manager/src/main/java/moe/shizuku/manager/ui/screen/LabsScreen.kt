@@ -242,6 +242,9 @@ fun LabsScreen(
         plugins = LabPluginManager.loadPlugins(context)
         disabledBuiltIns = BuiltInLabVisibilityStore.loadDisabled(context)
         hiddenCuratedCount = LabPluginStore.loadHiddenCuratedIds(context).size
+        if (LabPluginManager.syncRemoteLabsCatalog(context)) {
+            plugins = LabPluginManager.loadPlugins(context)
+        }
     }
     // The full Labs catalogue. Descriptive terms are indexed alongside the visible names so a
     // search can find common alternate names without adding duplicate entries to the list.

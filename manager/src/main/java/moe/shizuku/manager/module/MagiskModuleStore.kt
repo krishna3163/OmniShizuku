@@ -26,6 +26,13 @@ object MagiskModuleStore {
     const val CAT_ROOT_MODULES = "root-modules"
     const val CAT_NON_ROOT_MODULES = "non-root-modules"
 
+    const val AXPLUGIN_STORE_URL =
+        "https://raw.githubusercontent.com/krishna3163/OmniShizuku-AxPlugin/main/plugins.json"
+    const val ADB_MAGISK_ROOT_URL =
+        "https://raw.githubusercontent.com/krishna3163/OmniShizuku-ADB-Magisk/main/root-modules.json"
+    const val ADB_MAGISK_NON_ROOT_URL =
+        "https://raw.githubusercontent.com/krishna3163/OmniShizuku-ADB-Magisk/main/non-root-modules.json"
+
     suspend fun fetchCategory(
         slug: String,
         forceRefresh: Boolean = false,
@@ -35,20 +42,73 @@ object MagiskModuleStore {
             if (!forceRefresh) {
                 cache[slug]?.let { return@withContext it }
             }
-            val assetItems = if (slug == CAT_AXMANAGER_PLUGIN && context != null) {
+            val remoteStoreItems = remoteUrlFor(slug)?.let { url ->
+                runCatching { parseRemoteCatalogJson(fetchUrl(url), slug) }
+                    .getOrDefault(emptyList())
+            }.orEmpty()
+            val assetItems = if (remoteStoreItems.isEmpty() && slug == CAT_AXMANAGER_PLUGIN && context != null) {
                 loadAxManagerAssets(context)
             } else emptyList()
-            val items = assetItems.ifEmpty {
-                runCatching {
-                    val html = fetchUrl("https://www.magiskmodule.com/category/$slug")
-                    parseCategoryHtml(html, slug)
-                }.getOrDefault(emptyList()).ifEmpty { fallbackFor(slug) }
-            }
+            val items = remoteStoreItems
+                .ifEmpty { assetItems }
+                .ifEmpty {
+                    runCatching {
+                        val html = fetchUrl("https://www.magiskmodule.com/category/$slug")
+                        parseCategoryHtml(html, slug)
+                    }.getOrDefault(emptyList())
+                }
+                .ifEmpty { fallbackFor(slug) }
             if (items.isNotEmpty()) {
                 cache[slug] = items
             }
             items
         }
+
+    internal fun remoteUrlFor(slug: String): String? = when (slug) {
+        CAT_AXMANAGER_PLUGIN -> AXPLUGIN_STORE_URL
+        CAT_ROOT_MODULES -> ADB_MAGISK_ROOT_URL
+        CAT_NON_ROOT_MODULES -> ADB_MAGISK_NON_ROOT_URL
+        else -> null
+    }
+
+    internal fun parseRemoteCatalogJson(raw: String, slug: String): List<StoreCategoryItem> = runCatching {
+        val arr = JSONArray(raw)
+        buildList {
+            for (i in 0 until arr.length()) {
+                val obj = arr.optJSONObject(i) ?: continue
+                val name = obj.optString("name").trim()
+                val url = obj.optString("url").trim()
+                if (name.isBlank() || url.isBlank()) continue
+                val author = obj.optString("author").trim()
+                val version = obj.optString("version").trim()
+                val installs = obj.optString("installs").trim()
+                val size = obj.optString("size").trim()
+                val summaryText = obj.optString("summary").trim()
+                val thumb = obj.optString("thumbnail").trim().takeIf { it.isNotBlank() && it != "null" }
+                val metaLine = listOfNotNull(
+                    author.takeIf { it.isNotBlank() },
+                    version.takeIf { it.isNotBlank() },
+                    installs.takeIf { it.isNotBlank() }?.let { "$it installs" },
+                    size.takeIf { it.isNotBlank() }
+                ).joinToString(" · ")
+                val combinedSummary = listOfNotNull(
+                    metaLine.takeIf { it.isNotBlank() },
+                    summaryText.takeIf { it.isNotBlank() }
+                ).joinToString(" — ").take(200)
+                add(
+                    StoreCategoryItem(
+                        id = url.hashCode() + i,
+                        title = name,
+                        summary = combinedSummary,
+                        contentHtml = "",
+                        link = url,
+                        imageUrl = thumb,
+                        categorySlug = slug
+                    )
+                )
+            }
+        }
+    }.getOrDefault(emptyList())
 
     private fun loadAxManagerAssets(context: Context): List<StoreCategoryItem> = runCatching {
         val raw = context.assets.open("axmanager_plugins.json").bufferedReader().use { it.readText() }

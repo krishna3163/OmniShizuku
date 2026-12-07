@@ -50,7 +50,7 @@
     "category": "System Controls",
     "kind": "ADB_MODULE",
     "module_id": "omnishizuku_systemui_tuner",
-    "zip_url": "https://raw.githubusercontent.com/krishna3163/OmniShizuku/main/plugins/zips/omnishizuku-systemui-tuner.zip",
+    "zip_url": "https://raw.githubusercontent.com/krishna3163/OmniShizuku-Labs/main/zips/omnishizuku-systemui-tuner.zip",
     "license": "GPL-3.0",
     "requires_shizuku": true,
     "verified_by_curator": true,

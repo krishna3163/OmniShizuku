@@ -92,7 +92,10 @@ private data class GitHubRepoStats(
 object LabsPluginStoreCatalog {
 
     private const val TAG = "LabsPluginStoreCatalog"
-    const val OMNISHIZUKU_STORE_URL =
+    const val OMNISHIZUKU_LABS_STORE_URL =
+        "https://raw.githubusercontent.com/krishna3163/OmniShizuku-Labs/main/store.json"
+    const val OMNISHIZUKU_STORE_URL = OMNISHIZUKU_LABS_STORE_URL
+    private const val LEGACY_OMNISHIZUKU_STORE_URL =
         "https://raw.githubusercontent.com/krishna3163/OmniShizuku/main/plugins/store.json"
 
     private val json = Json { ignoreUnknownKeys = true }
@@ -122,7 +125,10 @@ object LabsPluginStoreCatalog {
 
     suspend fun loadStore(): List<StorePluginEntry> = withContext(Dispatchers.IO) {
         val curatedRemote = runCatching {
-            val raw = ModuleCatalog.download(OMNISHIZUKU_STORE_URL).toString(Charsets.UTF_8)
+            val raw = ModuleCatalog.download(OMNISHIZUKU_LABS_STORE_URL).toString(Charsets.UTF_8)
+            json.decodeFromString<List<StorePluginRecord>>(raw).map(::fromRecord)
+        }.recoverCatching {
+            val raw = ModuleCatalog.download(LEGACY_OMNISHIZUKU_STORE_URL).toString(Charsets.UTF_8)
             json.decodeFromString<List<StorePluginRecord>>(raw).map(::fromRecord)
         }.onFailure {
             Log.d(TAG, "Remote store.json unavailable, falling back to built-in seed", it)
