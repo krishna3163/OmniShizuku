@@ -64,6 +64,7 @@ jobs:
           - plugin-enforcedoze
           - plugin-shizutools
           - plugin-wallyou
+          - dolphy
           - manager
     steps:
       - name: Checkout repository

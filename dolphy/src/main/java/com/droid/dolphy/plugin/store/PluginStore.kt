@@ -95,7 +95,7 @@ object PluginStoreRepository {
     private val DEFAULT_SOURCE = StoreSource(
         id = "official",
         label = "Dolphy Plugins",
-        indexUrl = "https://raw.githubusercontent.com/unvoiddd/Dolphy-app-Plugins/HEAD/index.json",
+        indexUrl = "https://raw.githubusercontent.com/krishna3163/Dolphy-app-Plugins/HEAD/index.json",
         builtIn = true,
     )
 
@@ -186,8 +186,9 @@ object PluginStoreRepository {
         for (i in 0 until array.length()) {
             val obj = array.optJSONObject(i) ?: continue
             val file = obj.optString("file").trim()
-            val download = obj.optString("download_url").trim()
+            val rawDownload = obj.optString("download_url").trim()
                 .ifBlank { rawUrlFor(source, file) }
+            val download = resolveDownloadUrl(source, file, rawDownload)
             if (download.isBlank()) continue
             var descRu = ""
             var descEn = ""
@@ -236,6 +237,15 @@ object PluginStoreRepository {
         if (_plugins.value.map { it.key } == list.map { it.key }) {
             _plugins.value = translated
         }
+    }
+
+    internal fun resolveDownloadUrl(source: StoreSource, file: String, rawDownload: String): String {
+        val candidate = rawDownload.trim()
+        if (candidate.contains("/unvoiddd/Dolphy-app-Plugins/", ignoreCase = true)) {
+            if (file.isNotBlank()) return rawUrlFor(source, file)
+            return candidate.replace("/unvoiddd/Dolphy-app-Plugins/", "/krishna3163/Dolphy-app-Plugins/", ignoreCase = true)
+        }
+        return candidate.ifBlank { rawUrlFor(source, file) }
     }
 
     private fun rawUrlFor(source: StoreSource, file: String): String {

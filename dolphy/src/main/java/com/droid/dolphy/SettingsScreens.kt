@@ -701,7 +701,7 @@ fun SettingsScreen(spamViewModel: SpamViewModel, dolphyViewModel: DolphyViewMode
                             }
                             MaterialDivider()
                             SettingsItem(onClick = {
-                                uriHandler.openUri("https://github.com/unvoiddd/Dolphy-App/blob/main/docs/plugins.html")
+                                uriHandler.openUri("https://github.com/krishna3163/Dolphy-app-Plugins")
                             }) {
                                 Icon(Icons.Default.Circle, null, tint = accentColor, modifier = Modifier.size(24.dp))
                                 Spacer(Modifier.width(12.dp))
