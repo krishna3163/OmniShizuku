@@ -609,6 +609,7 @@ object ModuleSettings {
     private const val KEY_APP_PENDING_UPDATE_VERSION = "app_pending_update_version"
     private const val KEY_APP_PENDING_UPDATE_URL = "app_pending_update_url"
     private const val KEY_APP_PENDING_UPDATE_DETECTED_AT = "app_pending_update_detected_at"
+    private const val KEY_APP_DISMISSED_UPDATE_VERSION = "app_dismissed_update_version"
 
     fun setPendingUpdate(version: String, url: String, detectedAt: Long) {
         ShizukuSettings.getPreferences().edit()
@@ -637,6 +638,31 @@ object ModuleSettings {
             .remove(KEY_APP_PENDING_UPDATE_VERSION)
             .remove(KEY_APP_PENDING_UPDATE_URL)
             .remove(KEY_APP_PENDING_UPDATE_DETECTED_AT)
+            .apply()
+    }
+
+    fun dismissPendingUpdate(version: String?) {
+        val trimmed = version?.trim().orEmpty()
+        ShizukuSettings.getPreferences().edit()
+            .apply {
+                if (trimmed.isNotEmpty()) {
+                    putString(KEY_APP_DISMISSED_UPDATE_VERSION, trimmed)
+                }
+            }
+            .remove(KEY_APP_PENDING_UPDATE_VERSION)
+            .remove(KEY_APP_PENDING_UPDATE_URL)
+            .remove(KEY_APP_PENDING_UPDATE_DETECTED_AT)
+            .apply()
+    }
+
+    fun isUpdateDismissed(version: String?): Boolean {
+        val trimmed = version?.trim()?.takeIf { it.isNotEmpty() } ?: return false
+        return ShizukuSettings.getPreferences().getString(KEY_APP_DISMISSED_UPDATE_VERSION, null) == trimmed
+    }
+
+    fun clearDismissedUpdate() {
+        ShizukuSettings.getPreferences().edit()
+            .remove(KEY_APP_DISMISSED_UPDATE_VERSION)
             .apply()
     }
 }

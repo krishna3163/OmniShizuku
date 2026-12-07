@@ -4,6 +4,7 @@ import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -25,8 +26,10 @@ class ModularPluginCatalogTest {
         val recordById = records.associateBy { it.id }
         val curatedById = BuiltInPluginCatalog.curated.associateBy { it.id }
 
+        assertNull("plugin.wallyou should be hidden from store.json", recordById["plugin.wallyou"])
+        assertNull("plugin.wallyou should be hidden from BuiltInPluginCatalog", curatedById["plugin.wallyou"])
+
         val modularIds = listOf(
-            "plugin.wallyou",
             "plugin.shizucallrecorder",
             "plugin.debloater",
             "plugin.dolphy",

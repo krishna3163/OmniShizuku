@@ -79,8 +79,8 @@ class RepoFileAndFeatureIntegrityTest(unittest.TestCase):
         store = json.loads((ROOT / "plugins" / "store.json").read_text(encoding="utf-8"))
         ids = [entry["id"] for entry in store]
         self.assertEqual(len(ids), len(set(ids)), "Duplicate plugin IDs in plugins/store.json")
+        self.assertNotIn("plugin.wallyou", ids, "plugin.wallyou must remain hidden from plugins/store.json")
         for expected in (
-            "plugin.wallyou",
             "plugin.shizucallrecorder",
             "plugin.debloater",
             "plugin.dolphy",

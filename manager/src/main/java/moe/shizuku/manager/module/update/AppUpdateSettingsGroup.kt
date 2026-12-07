@@ -38,7 +38,10 @@ import java.io.File
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import android.content.Intent
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import moe.shizuku.manager.utils.SafeIntentUtils
 import androidx.compose.ui.res.painterResource
 import androidx.compose.runtime.LaunchedEffect
@@ -68,15 +71,17 @@ fun AppUpdateSettingsGroup() {
     LaunchedEffect(Unit) {
         val storedVersion = ModuleSettings.getPendingUpdateVersion()
         val storedUrl = ModuleSettings.getPendingUpdateUrl()
-        if (!storedVersion.isNullOrEmpty() && !storedUrl.isNullOrEmpty()
-            && !SheveryUpdateChecker.isTagNewerThanInstalled(storedVersion)
-        ) {
-            // Stale pending (e.g. r35 stored before r36 was installed, with no
-            // check run since): drop it instead of advertising an old version.
-            ModuleSettings.clearPendingUpdate()
-        } else {
+        val storedValid = !storedVersion.isNullOrEmpty() && !storedUrl.isNullOrEmpty() &&
+            SheveryUpdateChecker.isTagNewerThanInstalled(storedVersion) &&
+            !ModuleSettings.isUpdateDismissed(storedVersion)
+        if (storedValid) {
             pendingVersion.value = storedVersion
             pendingUrl.value = storedUrl
+        } else {
+            // Stale or dismissed pending: drop it instead of advertising an old/dismissed version.
+            ModuleSettings.clearPendingUpdate()
+            pendingVersion.value = null
+            pendingUrl.value = null
         }
     }
     val version = pendingVersion.value
@@ -127,6 +132,19 @@ fun AppUpdateSettingsGroup() {
                         text = stringResource(R.string.home_update_available_body),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onPrimaryContainer
+                    )
+                }
+                IconButton(
+                    onClick = {
+                        ModuleSettings.dismissPendingUpdate(version)
+                        pendingVersion.value = null
+                        pendingUrl.value = null
+                    }
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Close,
+                        contentDescription = "Dismiss update",
+                        tint = MaterialTheme.colorScheme.onPrimaryContainer
                     )
                 }
             }

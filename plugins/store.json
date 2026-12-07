@@ -1,19 +1,5 @@
 [
   {
-    "id": "plugin.wallyou",
-    "name": "WallYou Wallpapers",
-    "description": "Standalone OmniPluginContract WallYou APK powered by io.github.you-apps:wallpaper-apis:17.1 (GPL-3.0).",
-    "author": "krishna3163",
-    "repo_full_name": "krishna3163/OmniShizuku",
-    "category": "Personalization",
-    "kind": "COMPANION_APK",
-    "package_name": "com.krishna.omnishizuku.plugin.wallyou",
-    "license": "GPL-3.0",
-    "requires_shizuku": false,
-    "verified_by_curator": true,
-    "stars": 1400
-  },
-  {
     "id": "plugin.shizucallrecorder",
     "name": "ShizuCallRecorder",
     "description": "External Shizuku-powered Android call recorder plugin app (kitsumed/ShizuCallRecorder).",

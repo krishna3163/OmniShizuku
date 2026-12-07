@@ -1446,7 +1446,6 @@ private data class LabEntry(
 private fun LabPlugin.asLabEntry(): LabEntry = LabEntry(
     icon = when {
         kind == PluginKind.ADB_MODULE -> Icons.Outlined.Extension
-        id == "plugin.wallyou" -> Icons.Outlined.Wallpaper
         id == "plugin.shizucallrecorder" -> Icons.Outlined.Call
         else -> Icons.Outlined.Extension
     },

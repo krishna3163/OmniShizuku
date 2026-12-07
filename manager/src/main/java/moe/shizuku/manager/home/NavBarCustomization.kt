@@ -42,12 +42,14 @@ sealed class NavSlot(
 
 object NavBarConfigStore {
     private const val KEY_NAV_SLOTS = "custom_nav_bar_slots"
+    private const val KEY_NAV_DOLPHY_MIGRATED = "custom_nav_bar_dolphy_migrated"
     const val MIN_SLOTS = 2
     const val MAX_SLOTS = 6
 
-    val DEFAULT_IDS = listOf("tab:0", "tab:1", "tab:2", "tab:3", "tab:4")
+    val DEFAULT_IDS = listOf("tab:0", "tab:1", "tab:2", "tab:3", "tab:4", "lab:DOLPHY")
 
     val AVAILABLE_PINNABLE_LABS: List<NavSlot.PinnedLab> = listOf(
+        NavSlot.PinnedLab(Detail.DOLPHY, "Dolphy", Icons.Rounded.Memory),
         NavSlot.PinnedLab(Detail.SHELL, "Shell", Icons.Rounded.Terminal),
         NavSlot.PinnedLab(Detail.CAFFEINATE, "Caffeinate", Icons.Rounded.Coffee),
         NavSlot.PinnedLab(Detail.DEBLOATER, "Debloater", Icons.Rounded.CleaningServices),
@@ -75,10 +77,20 @@ object NavBarConfigStore {
     )
 
     fun loadSlotIds(): List<String> {
-        val raw = ShizukuSettings.getPreferences().getString(KEY_NAV_SLOTS, null)
+        val prefs = ShizukuSettings.getPreferences()
+        val raw = prefs.getString(KEY_NAV_SLOTS, null)
         if (raw.isNullOrBlank()) return DEFAULT_IDS
         val parsed = raw.split(",").map { it.trim() }.filter { it.isNotEmpty() }.distinct()
-        return if (parsed.size in MIN_SLOTS..MAX_SLOTS) parsed else DEFAULT_IDS
+        if (parsed.size !in MIN_SLOTS..MAX_SLOTS) return DEFAULT_IDS
+        if (!prefs.getBoolean(KEY_NAV_DOLPHY_MIGRATED, false)) {
+            prefs.edit().putBoolean(KEY_NAV_DOLPHY_MIGRATED, true).apply()
+            if ("lab:DOLPHY" !in parsed && parsed.size < MAX_SLOTS) {
+                val upgraded = parsed + "lab:DOLPHY"
+                saveSlotIds(upgraded)
+                return upgraded
+            }
+        }
+        return parsed
     }
 
     fun saveSlotIds(ids: List<String>) {

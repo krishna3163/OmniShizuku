@@ -100,7 +100,7 @@ internal fun LabsAiGuideDialog(
                             )
                             Text(
                                 text = "1. ADB Module ZIP (.zip): Package `module.prop`, `webroot/index.html`, `action.sh`, and `service.sh` into a `.zip` file. Install it from Labs Store -> Install Local ZIP or Plugin Hub.\n\n" +
-                                    "2. Any Open-Source Shizuku App (.apk): Users can install any standalone open-source Shizuku app (WallYou, ShizuCallRecorder, etc.) via Plugin Hub -> Add Plugin (package ID + GitHub repo) or implement `OmniPluginContract` with zero code copied into OmniShizuku.\n\n" +
+                                    "2. Any Open-Source Shizuku App (.apk): Users can install any standalone open-source Shizuku app via Plugin Hub -> Add Plugin (package ID + GitHub repo) or implement `OmniPluginContract` with zero code copied into OmniShizuku.\n\n" +
                                     "3. Build with Any AI Model: Copy the AI Maker Prompt (next tab) into Claude, Gemini, ChatGPT, Qwen, or a local LLM to generate a complete plugin in seconds.",
                                 style = MaterialTheme.typography.bodySmall
                             )

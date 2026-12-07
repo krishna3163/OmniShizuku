@@ -67,11 +67,18 @@ object LabPluginManager {
             custom = custom,
             manifest = manifestPlugins,
             adbModules = adbModules
-        )
+        ).filterNot(::isHiddenCatalogPlugin)
 
         mergedDefs.map { def ->
             resolvePluginState(context, def, adbById)
         }
+    }
+
+    private fun isHiddenCatalogPlugin(def: LabPluginDefinition): Boolean {
+        val pkg = def.packageName?.lowercase(Locale.ROOT)
+        return def.id == "plugin.wallyou" ||
+            pkg == "com.krishna.omnishizuku.plugin.wallyou" ||
+            pkg == "com.bnyro.wallpaper"
     }
 
     /**
@@ -100,6 +107,9 @@ object LabPluginManager {
             val meta = activityInfo.metaData
             val id = meta?.getString(OmniPluginContract.META_PLUGIN_ID)?.takeIf { it.isNotBlank() }
                 ?: "manifest.$pkg"
+            if (id == "plugin.wallyou" || pkg == "com.krishna.omnishizuku.plugin.wallyou" || pkg == "com.bnyro.wallpaper") {
+                return@mapNotNull null
+            }
             val name = meta?.getString(OmniPluginContract.META_PLUGIN_NAME)?.takeIf { it.isNotBlank() }
                 ?: info.loadLabel(pm)?.toString()?.takeIf { it.isNotBlank() }
                 ?: pkg

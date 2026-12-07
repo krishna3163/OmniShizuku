@@ -53,6 +53,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Apps
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.NearMe
 import androidx.compose.material.icons.rounded.Science
@@ -837,15 +838,22 @@ abstract class HomeActivity : AppActivity() {
                 val navItems = remember(resolvedNavSlots) {
                     resolvedNavSlots.map { NavItem(it.label, it.icon) }
                 }
-                val selectedNavIndex = remember(resolvedNavSlots, selectedTab) {
-                    resolvedNavSlots.indexOfFirst {
+                val selectedNavIndex = remember(resolvedNavSlots, selectedTab, activeDetail) {
+                    val pinnedIdx = if (activeDetail != null) {
+                        resolvedNavSlots.indexOfFirst { it is NavSlot.PinnedLab && it.detail == activeDetail }
+                    } else -1
+                    if (pinnedIdx >= 0) pinnedIdx
+                    else resolvedNavSlots.indexOfFirst {
                         it is NavSlot.CoreTab && it.tabIndex == selectedTab
                     }.coerceAtLeast(0)
                 }
 
                 val onNavIndexSelected: (Int) -> Unit = { idx ->
                     when (val slot = resolvedNavSlots.getOrNull(idx)) {
-                        is NavSlot.CoreTab -> selectedTab = slot.tabIndex
+                        is NavSlot.CoreTab -> {
+                            activeDetail = null
+                            selectedTab = slot.tabIndex
+                        }
                         is NavSlot.PinnedLab -> activeDetail = slot.detail
                         null -> Unit
                     }
@@ -1576,13 +1584,48 @@ private fun HomeScreen(
                 LaunchedEffect(Unit) {
                     val storedVersion = ModuleSettings.getPendingUpdateVersion()
                     val storedUrl = ModuleSettings.getPendingUpdateUrl()
-                    if (!storedVersion.isNullOrEmpty() && !storedUrl.isNullOrEmpty()
-                        && !SheveryUpdateChecker.isTagNewerThanInstalled(storedVersion)
-                    ) {
-                        ModuleSettings.clearPendingUpdate()
-                    } else {
+                    val storedValid = !storedVersion.isNullOrEmpty() && !storedUrl.isNullOrEmpty() &&
+                        SheveryUpdateChecker.isTagNewerThanInstalled(storedVersion) &&
+                        !ModuleSettings.isUpdateDismissed(storedVersion)
+                    if (storedValid) {
                         pendingVersion.value = storedVersion
                         pendingUrl.value = storedUrl
+                    } else {
+                        if (!storedVersion.isNullOrEmpty() || !storedUrl.isNullOrEmpty()) {
+                            ModuleSettings.clearPendingUpdate()
+                        }
+                        pendingVersion.value = null
+                        pendingUrl.value = null
+                    }
+
+                    if (ModuleSettings.isAppUpdateAutoCheckEnabled()) {
+                        val live = runCatching {
+                            SheveryUpdateChecker.getInstance().checkAppUpdate(ctx)
+                        }.getOrNull()
+                        if (live != null && live.error == null) {
+                            val liveVersion = live.latestVersion
+                            val liveUrl = live.downloadUrl
+                            if (live.hasUpdate && !liveVersion.isNullOrBlank() && !liveUrl.isNullOrBlank() &&
+                                SheveryUpdateChecker.isTagNewerThanInstalled(liveVersion)
+                            ) {
+                                if (!ModuleSettings.isUpdateDismissed(liveVersion)) {
+                                    ModuleSettings.setPendingUpdate(
+                                        version = liveVersion,
+                                        url = liveUrl,
+                                        detectedAt = System.currentTimeMillis()
+                                    )
+                                    pendingVersion.value = liveVersion
+                                    pendingUrl.value = liveUrl
+                                } else {
+                                    pendingVersion.value = null
+                                    pendingUrl.value = null
+                                }
+                            } else {
+                                ModuleSettings.clearPendingUpdate()
+                                pendingVersion.value = null
+                                pendingUrl.value = null
+                            }
+                        }
                     }
                 }
                 val version = pendingVersion.value
@@ -1612,6 +1655,21 @@ private fun HomeScreen(
                         body = ctx.getString(R.string.home_update_available_body),
                         enabled = true,
                         onClick = { showAppUpdateInstall.value = true },
+                        trailing = {
+                            IconButton(
+                                onClick = {
+                                    ModuleSettings.dismissPendingUpdate(version)
+                                    pendingVersion.value = null
+                                    pendingUrl.value = null
+                                }
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Close,
+                                    contentDescription = "Dismiss update",
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
                     )
                 }
             }
@@ -2432,6 +2490,7 @@ internal fun HomeCard(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     onClick: (() -> Unit)? = null,
+    trailing: (@Composable () -> Unit)? = null,
     content: @Composable () -> Unit = {}
 ) {
     val clickableModifier = if (onClick != null) {
@@ -2493,6 +2552,9 @@ internal fun HomeCard(
                     )
                 }
                 content()
+            }
+            if (trailing != null) {
+                trailing()
             }
         }
     }

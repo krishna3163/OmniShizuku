@@ -2249,6 +2249,11 @@ private val credits = listOf(
         "https://github.com/unvoiddd/Dolphy-App"
     ),
     Contributor(
+        "wallpaper-apis (you-apps / @Bnyro)",
+        "Maven Central library for standalone plugin-wallyou (GPL-3.0)",
+        "https://repo1.maven.org/maven2/io/github/you-apps/wallpaper-apis/"
+    ),
+    Contributor(
         "Essentials (sameerasw)",
         "Caffeinate wake-lock service, battery/thermal utilities & watermark engine (MIT)",
         "https://github.com/sameerasw/essentials"

@@ -44,12 +44,16 @@ class SheveryUpdateCheckWorker(
                 moe.shizuku.manager.module.ModuleSettings.setAppLastCheckTime(now)
             }
 
-            if (result.hasUpdate && result.downloadUrl != null) {
-                moe.shizuku.manager.module.ModuleSettings.setPendingUpdate(
-                    version = result.latestVersion ?: "",
-                    url = result.downloadUrl ?: "",
-                    detectedAt = now
-                )
+            val latest = result.latestVersion
+            val url = result.downloadUrl
+            if (result.hasUpdate && !latest.isNullOrBlank() && !url.isNullOrBlank()) {
+                if (!moe.shizuku.manager.module.ModuleSettings.isUpdateDismissed(latest)) {
+                    moe.shizuku.manager.module.ModuleSettings.setPendingUpdate(
+                        version = latest,
+                        url = url,
+                        detectedAt = now
+                    )
+                }
             } else {
                 // On latest (or no release): drop any stale pending update so the home card
                 // does not keep advertising an old version after a newer one landed or was installed.

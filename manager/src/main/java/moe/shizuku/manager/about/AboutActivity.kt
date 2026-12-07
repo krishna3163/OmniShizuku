@@ -99,6 +99,7 @@ class AboutActivity : AppActivity() {
 
                                         if (result.error == null) {
                                             if (result.hasUpdate && result.downloadUrl != null) {
+                                                ModuleSettings.clearDismissedUpdate()
                                                 ModuleSettings.setPendingUpdate(
                                                     version = result.latestVersion ?: "",
                                                     url = result.downloadUrl ?: "",
@@ -462,6 +463,15 @@ class AboutActivity : AppActivity() {
                 summary = "Dolphy module integration (GPL-3.0; Flipper-IRDB CC0-1.0)",
                 onClick = {
                     CustomTabsHelper.launchUrlOrCopy(context, "https://github.com/unvoiddd/Dolphy-App")
+                }
+            )
+            GroupDivider()
+            SettingsRow(
+                icon = R.drawable.ic_baseline_link_24,
+                title = "wallpaper-apis (you-apps / @Bnyro)",
+                summary = "Maven Central wallpaper library for standalone plugin-wallyou (GPL-3.0)",
+                onClick = {
+                    CustomTabsHelper.launchUrlOrCopy(context, "https://repo1.maven.org/maven2/io/github/you-apps/wallpaper-apis/")
                 }
             )
             GroupDivider()

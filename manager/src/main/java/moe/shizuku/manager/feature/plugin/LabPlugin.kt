@@ -17,7 +17,7 @@ enum class PluginKind {
  * Declarative definition of an external or modular Labs plugin.
  *
  * Stored purely as metadata so OmniShizuku never has to bundle upstream source code for optional
- * or differently licensed tools (e.g., WallYou, ShizuCallRecorder).
+ * or differently licensed tools (e.g., ShizuCallRecorder).
  */
 @Serializable
 data class LabPluginDefinition(
@@ -64,18 +64,6 @@ data class LabPlugin(
 object BuiltInPluginCatalog {
 
     val curated: List<LabPluginDefinition> = listOf(
-        LabPluginDefinition(
-            id = "plugin.wallyou",
-            name = "WallYou Wallpapers",
-            description = "Standalone OmniPluginContract WallYou APK powered by io.github.you-apps:wallpaper-apis (GPL-3.0).",
-            kind = PluginKind.COMPANION_APK,
-            packageName = "com.krishna.omnishizuku.plugin.wallyou",
-            githubRepo = "krishna3163/OmniShizuku",
-            releaseUrl = "https://github.com/krishna3163/OmniShizuku/releases",
-            category = "Personalization",
-            requiresShizuku = false,
-            curated = true,
-        ),
         LabPluginDefinition(
             id = "plugin.shizucallrecorder",
             name = "ShizuCallRecorder",

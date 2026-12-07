@@ -38,6 +38,7 @@ enum class Detail(
     FILES,
     INSTALL,
     DEBLOATER,
+    DOLPHY,
     SYSTEMUI_TUNER,
     ENFORCE_DOZE,
     PRIVATE_DNS,

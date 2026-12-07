@@ -116,7 +116,7 @@ object LabsPluginStoreCatalog {
             license = "GPL-3.0",
             requiresShizuku = def.requiresShizuku,
             verifiedByCurator = true,
-            stars = if (def.id == "plugin.wallyou") 1400 else 120,
+            stars = 120,
         )
     }
 
@@ -142,7 +142,12 @@ object LabsPluginStoreCatalog {
             curated = curatedRemote.ifEmpty { seedEntries() },
             modules = topicModules,
             apps = communityIndex,
-        )
+        ).filterNot {
+            it.id == "plugin.wallyou" ||
+                it.packageName == "com.krishna.omnishizuku.plugin.wallyou" ||
+                it.packageName == "com.bnyro.wallpaper" ||
+                it.repoFullName.equals("you-apps/WallYou", ignoreCase = true)
+        }
 
         enrichCuratedStars(merged)
             .sortedWith(

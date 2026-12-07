@@ -17,11 +17,12 @@ class LabPluginManagerTest {
     @Test
     fun curatedCatalogExposesExternalWallYouAndShizuCallRecorder() {
         val byId = BuiltInPluginCatalog.curated.associateBy { it.id }
-        val wallyou = byId["plugin.wallyou"]
+        assertNull("WallYou must stay hidden from Labs/Hub curated catalog", byId["plugin.wallyou"])
+        val dolphy = byId["plugin.dolphy"]
         val callRecorder = byId["plugin.shizucallrecorder"]
 
-        assertEquals("com.krishna.omnishizuku.plugin.wallyou", wallyou?.packageName)
-        assertEquals("krishna3163/OmniShizuku", wallyou?.githubRepo)
+        assertEquals("com.krishna.omnishizuku.plugin.dolphy", dolphy?.packageName)
+        assertEquals("krishna3163/OmniShizuku", dolphy?.githubRepo)
         assertEquals("com.kitsumed.shizucallrecorder", callRecorder?.packageName)
         assertEquals("kitsumed/ShizuCallRecorder", callRecorder?.githubRepo)
     }

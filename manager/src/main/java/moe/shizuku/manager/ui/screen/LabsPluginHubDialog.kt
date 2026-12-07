@@ -492,7 +492,7 @@ private fun AddPluginTabContent(
             modifier = Modifier.fillMaxWidth(),
             singleLine = true,
             label = { Text("Plugin name") },
-            placeholder = { Text(if (mode == AddPluginMode.APK) "e.g. WallYou or ShizuCallRecorder" else "e.g. Custom Shizuku Module") }
+            placeholder = { Text(if (mode == AddPluginMode.APK) "e.g. ShizuTools Suite" else "e.g. Custom Shizuku Module") }
         )
         OutlinedTextField(
             value = description,
@@ -510,7 +510,7 @@ private fun AddPluginTabContent(
                 singleLine = true,
                 isError = !packageValid,
                 label = { Text("Android package name") },
-                placeholder = { Text("e.g. com.bnyro.wallpaper") },
+                placeholder = { Text("e.g. com.example.shizukuplugin") },
                 supportingText = if (!packageValid) {
                     { Text("Enter a valid package ID (e.g. com.example.app)") }
                 } else null

@@ -266,9 +266,15 @@ fun ExpressiveFloatingNavigationBar(
                 items.forEachIndexed { index, item ->
                     val selected = index == selectedIndex
 
+                    val compactNav = items.size > 5
                     ToggleButton(
                         checked = selected,
                         onCheckedChange = { if (!selected) onItemSelected(index) },
+                        contentPadding = if (compactNav) {
+                            PaddingValues(horizontal = 8.dp, vertical = 0.dp)
+                        } else {
+                            ButtonDefaults.ContentPadding
+                        },
                         modifier = Modifier
                             .height(56.dp)
                             .semantics { this.selected = selected; role = Role.Tab }

@@ -53,6 +53,7 @@ import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.GraphicEq
 import androidx.compose.material.icons.outlined.History
+import androidx.compose.material.icons.outlined.Memory
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.Tune
 import moe.shizuku.manager.feature.plugin.ModularPluginHostScreen
@@ -188,6 +189,22 @@ fun DetailHost(
                                 "Dependencies & impact analyzer + offline database auto-refresh"
                             ),
                             icon = Icons.Outlined.Delete
+                        ),
+                        bottomPadding = 0.dp,
+                        onBack = onBack,
+                        onOpenLabsStore = { onOpenDetail(Detail.LABS_STORE) }
+                    )
+                    Detail.DOLPHY -> ModularPluginHostScreen(
+                        spec = ModularPluginSpec(
+                            pluginId = "plugin.dolphy",
+                            title = "Dolphy Hardware Lab",
+                            subtitle = "Extracted into the standalone OmniShizuku Dolphy plugin APK (IR remotes, BLE tools, NFC/RFID, BadUSB & Flipper assets).",
+                            sizeNote = "Standalone OmniPluginContract APK · Keeps hardware tools modular",
+                            highlights = listOf(
+                                "IR universal remotes & Flipper Zero IRDB library",
+                                "BLE scanner, NFC/RFID tools & BadUSB script runner"
+                            ),
+                            icon = Icons.Outlined.Memory
                         ),
                         bottomPadding = 0.dp,
                         onBack = onBack,
