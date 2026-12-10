@@ -453,6 +453,13 @@ fun LabsScreen(
                 "quick settings tiles private dns usb debugging auto revert toggle qs panel shortcut"
             ),
             LabEntry(
+                R.string.lab_multi_device_shizuku,
+                Icons.Outlined.Link,
+                Detail.MULTI_DEVICE_SHIZUKU,
+                LabCategory.SYSTEM_CONTROLS,
+                "multi device shizuku remote adb wireless pairing management"
+            ),
+            LabEntry(
                 R.string.lab_shizuwall,
                 Icons.Outlined.Security,
                 Detail.SHIZUWALL,

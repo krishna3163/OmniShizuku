@@ -40,6 +40,7 @@ import moe.shizuku.manager.ui.screen.IntentsScreen
 import moe.shizuku.manager.ui.screen.LabsToggleScreen
 import moe.shizuku.manager.ui.screen.LogScreen
 import moe.shizuku.manager.ui.screen.ManageScreen
+import moe.shizuku.manager.ui.screen.MultiDeviceShizukuScreen
 import moe.shizuku.manager.ui.screen.PermissionsScreen
 import moe.shizuku.manager.ui.screen.PowerScreen
 import moe.shizuku.manager.ui.screen.ShellScreen
@@ -357,6 +358,7 @@ fun DetailHost(
                     Detail.SHIZUWALL -> moe.shizuku.manager.shizuwall.ShizuWallScreen(bottomPadding = 0.dp, onBack = onBack)
                     Detail.QUICK_TILES -> moe.shizuku.manager.quicktiles.QuickTileSettingsScreen(bottomPadding = 0.dp, onBack = onBack)
                     Detail.LABS_STORE -> moe.shizuku.manager.ui.screen.LabsStoreScreen(bottomPadding = 0.dp, onBack = onBack)
+                    Detail.MULTI_DEVICE_SHIZUKU -> MultiDeviceShizukuScreen(onBackPress = onBack)
                 }
             }
         }

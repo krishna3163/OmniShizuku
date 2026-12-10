@@ -71,7 +71,8 @@ enum class Detail(
     SHIZUWALL,
     QUICK_TILES,
     LABS_STORE,
-    MORE_APPS;
+    MORE_APPS,
+    MULTI_DEVICE_SHIZUKU;
 
     companion object {
         fun of(feature: AppToggleFeature): Detail? = entries.firstOrNull { it.feature == feature }

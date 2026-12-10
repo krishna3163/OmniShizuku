@@ -2674,6 +2674,7 @@ Wi-Fi is required for the first restart because OmniShizuku must connect to the 
     <string name="crash_report_no">Close app</string>
     <string name="crash_report_export_logs">Export logs</string>
     <string name="crash_report_restart">Restart app</string>
+    <string name="lab_multi_device_shizuku">Multi-Device Shizuku</string>
 
     <!-- App Safety Check (Shizuku+ parity) -->
     <string name="app_safety_check_title">App safety check</string>
