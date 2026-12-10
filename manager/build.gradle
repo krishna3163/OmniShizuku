@@ -79,6 +79,8 @@ android {
         versionCode rootProject.ext.versionCode
         versionName rootProject.ext.versionName
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
+        // Limit packaged resources to English to reduce APK size.
+        resConfigs "en", "en-rUS"
         externalNativeBuild {
             cmake {
                 arguments '-DANDROID_STL=none'
@@ -110,8 +112,6 @@ android {
             signingConfig = signingConfigs.sign
             minifyEnabled = true
             shrinkResources = true
-            // Limit resources to English only - reduces APK size significantly
-            resConfigs "en", "en-rUS"
             vcsInfo.include = false
             // Use optimized proguard config + default Android optimize rules
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
