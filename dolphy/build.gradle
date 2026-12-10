@@ -58,7 +58,18 @@ android {
         checkReleaseBuilds false
         abortOnError false
     }
+
+    signingConfigs {
+        sign
+    }
+    buildTypes {
+        release {
+            signingConfig = signingConfigs.sign
+        }
+    }
 }
+
+apply from: rootProject.file('signing.gradle')
 
 chaquopy {
     defaultConfig {

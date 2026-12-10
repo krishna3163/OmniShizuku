@@ -21,11 +21,13 @@ def releaseSigningConfigured = releaseKeystore != null &&
     releaseKeyAlias != null && !releaseKeyAlias.isBlank() &&
     releaseKeyPassword != null && !releaseKeyPassword.isBlank()
 
+def androidExtension = project.extensions.getByName('android')
+
 if (releaseSigningConfigured) {
-    android.signingConfigs.sign.storeFile = releaseKeystore
-    android.signingConfigs.sign.storePassword = releaseStorePassword
-    android.signingConfigs.sign.keyAlias = releaseKeyAlias
-    android.signingConfigs.sign.keyPassword = releaseKeyPassword
+    androidExtension.signingConfigs.sign.storeFile = releaseKeystore
+    androidExtension.signingConfigs.sign.storePassword = releaseStorePassword
+    androidExtension.signingConfigs.sign.keyAlias = releaseKeyAlias
+    androidExtension.signingConfigs.sign.keyPassword = releaseKeyPassword
 }
 
 gradle.taskGraph.whenReady { taskGraph ->
@@ -40,6 +42,6 @@ gradle.taskGraph.whenReady { taskGraph ->
     }
 }
 
-android.signingConfigs.sign.enableV1Signing = true
-android.signingConfigs.sign.enableV2Signing = true
-android.signingConfigs.sign.enableV3Signing = true
+androidExtension.signingConfigs.sign.enableV1Signing = true
+androidExtension.signingConfigs.sign.enableV2Signing = true
+androidExtension.signingConfigs.sign.enableV3Signing = true

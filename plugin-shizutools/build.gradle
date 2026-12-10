@@ -33,7 +33,18 @@ android {
             returnDefaultValues = true
         }
     }
+
+    signingConfigs {
+        sign
+    }
+    buildTypes {
+        release {
+            signingConfig = signingConfigs.sign
+        }
+    }
 }
+
+apply from: rootProject.file('signing.gradle')
 
 dependencies {
     implementation project(':plugin-core')

@@ -153,15 +153,53 @@ class LabPluginManagerTest {
     }
 
     @Test
-    fun selectBestApkAssetPrefersUniversalReleaseApk() {
+    fun selectBestApkAssetSelectsMatchingPluginAndPrefersUniversalReleaseApk() {
         val assets = listOf(
             ReleaseAsset("source.zip", "https://example.com/source.zip", 100),
-            ReleaseAsset("app-debug.apk", "https://example.com/debug.apk", 100),
-            ReleaseAsset("app-armeabi-v7a-release.apk", "https://example.com/v7a.apk", 100),
-            ReleaseAsset("app-universal-release.apk", "https://example.com/universal.apk", 100),
+            ReleaseAsset("omnishizuku-manager-universal-release.apk", "https://example.com/manager.apk", 100),
+            ReleaseAsset("omnishizuku-plugin-shizutools-armeabi-v7a-release.apk", "https://example.com/v7a.apk", 100),
+            ReleaseAsset("omnishizuku-plugin-shizutools-universal-release.apk", "https://example.com/universal.apk", 100),
         )
-        val selected = LabPluginManager.selectBestApkAsset(assets)
-        assertEquals("app-universal-release.apk", selected?.name)
+        val selected = LabPluginManager.selectBestApkAsset(
+            assets,
+            "com.krishna.omnishizuku.plugin.shizutools",
+        )
+        assertEquals("omnishizuku-plugin-shizutools-universal-release.apk", selected?.name)
+    }
+
+    @Test
+    fun selectBestApkAssetDoesNotUseUnrelatedReleaseApk() {
+        val assets = listOf(
+            ReleaseAsset("omnishizuku-manager-universal-release.apk", "https://example.com/manager.apk", 100),
+        )
+        assertNull(
+            LabPluginManager.selectBestApkAsset(
+                assets,
+                "com.krishna.omnishizuku.plugin.shizutools",
+            )
+        )
+    }
+
+    @Test
+    fun unavailableFirstPartyApkShowsLocalInstallGuidanceInsteadOfOpeningReleasePage() {
+        val plugin = BuiltInPluginCatalog.curated.first { it.id == "plugin.shizutools" }
+
+        val result = LabPluginManager.fallbackForUnavailableApk(plugin, "No matching APK was found.")
+
+        assertTrue(result is PreparedPluginScan.Error)
+        assertTrue((result as PreparedPluginScan.Error).message.contains("Scan ZIP / APK"))
+    }
+
+    @Test
+    fun unavailableCommunityApkStillOpensItsReleasePage() {
+        val plugin = BuiltInPluginCatalog.curated.first { it.id == "plugin.shizucallrecorder" }
+
+        val result = LabPluginManager.fallbackForUnavailableApk(plugin, "No APK was found.")
+
+        assertEquals(
+            "https://github.com/kitsumed/ShizuCallRecorder/releases",
+            (result as PreparedPluginScan.FallbackBrowser).url,
+        )
     }
 
     @Test

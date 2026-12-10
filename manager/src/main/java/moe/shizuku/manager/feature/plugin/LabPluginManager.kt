@@ -31,7 +31,12 @@ import java.util.Locale
 
 sealed interface PluginOperationResult {
     data class Message(val text: String, val success: Boolean = true) : PluginOperationResult
-    data class NeedsUserAction(val intent: Intent?, val fallbackMessage: String? = null) : PluginOperationResult
+    data class NeedsUserAction(
+        val intent: Intent?,
+        val fallbackMessage: String? = null,
+        val pendingPackageName: String? = null,
+        val pendingPluginName: String? = null
+    ) : PluginOperationResult
     data class OpenedWebUi(val moduleId: String) : PluginOperationResult
     data class OpenedBrowser(val url: String) : PluginOperationResult
 }
@@ -55,6 +60,7 @@ sealed interface PreparedPluginScan {
 object LabPluginManager {
 
     private const val TAG = "LabPluginManager"
+    private const val FIRST_PARTY_REPO = "krishna3163/OmniShizuku"
     private const val REMOTE_LABS_CACHE_FILE = "labs_remote_store_cache.json"
     private const val REMOTE_LABS_TTL_MS = 6L * 60L * 60L * 1000L
     private val storeJson = Json { ignoreUnknownKeys = true }
@@ -262,14 +268,15 @@ object LabPluginManager {
                     if (repo != null) {
                         onStatus("Checking latest release for $repo...")
                         val release = ModuleCatalog.latestRelease(repo)
-                        selectBestApkAsset(release?.assets.orEmpty())?.url
+                        val packageName = if (isFirstPartyPlugin(plugin)) plugin.packageName.orEmpty() else null
+                        selectBestApkAsset(release?.assets.orEmpty(), packageName)?.url
                     } else null
                 }
                 if (downloadUrl.isNullOrBlank()) {
-                    val url = plugin.releaseUrl
-                        ?: plugin.githubRepo?.let { "https://github.com/$it/releases" }
-                        ?: return@withContext PreparedPluginScan.Error("No APK download source configured for ${plugin.name}.")
-                    return@withContext PreparedPluginScan.FallbackBrowser(url)
+                    return@withContext fallbackForUnavailableApk(
+                        plugin,
+                        "No matching APK was found for ${plugin.name} in the latest release."
+                    )
                 }
 
                 val stagedFile = File(scanDir, "$safeBase.apk")
@@ -283,9 +290,10 @@ object LabPluginManager {
                     PreparedPluginScan.Scanned(stagedFile, plugin, report)
                 }.getOrElse { err ->
                     stagedFile.delete()
-                    val url = plugin.releaseUrl ?: plugin.githubRepo?.let { "https://github.com/$it/releases" }
-                    if (!url.isNullOrBlank()) PreparedPluginScan.FallbackBrowser(url)
-                    else PreparedPluginScan.Error(err.message ?: "Download failed.")
+                    fallbackForUnavailableApk(
+                        plugin,
+                        "${plugin.name} could not be downloaded or scanned: ${err.message ?: "Unknown error"}."
+                    )
                 }
             }
 
@@ -399,6 +407,7 @@ object LabPluginManager {
 
             val hasShell = ShizukuStateMachine.isRunning() ||
                 runCatching { Shell.getShell().isRoot }.getOrDefault(false)
+            Log.d(TAG, "Install plugin: hasShell=$hasShell (shizukuRunning=${ShizukuStateMachine.isRunning()}, isRoot=${runCatching { Shell.getShell().isRoot }.getOrDefault(false)})")
             if (hasShell) {
                 var shellStaged: String? = null
                 try {
@@ -410,43 +419,55 @@ object LabPluginManager {
                             is AppInstall.Outcome.Done -> {
                                 file.delete()
                                 rememberApkInLabs()
+                                Log.d(TAG, "Shell install succeeded for ${resolvedPlugin.name}")
                                 return@withContext PluginOperationResult.Message("${resolvedPlugin.name} scanned and installed.")
                             }
                             is AppInstall.Outcome.Failed -> {
                                 Log.w(TAG, "Shell APK install failed: ${outcome.message}")
                             }
                         }
+                    } else {
+                        Log.w(TAG, "Shell staging returned null for ${resolvedPlugin.name}")
                     }
                 } catch (e: Exception) {
                     Log.w(TAG, "Shell install error, falling back to system installer", e)
                 } finally {
                     shellStaged?.let { runCatching { PrivilegedFiles.delete(it) } }
                 }
+            } else {
+                Log.d(TAG, "No shell/root available, using system installer for ${resolvedPlugin.name}")
             }
 
             return@withContext try {
                 onStatus("Opening Android package installer...")
+                Log.d(TAG, "Starting system installer for ${resolvedPlugin.name}")
                 when (val res = AppUpdateInstaller.install(context, file)) {
                     is AppUpdateInstaller.Result.Success -> {
                         file.delete()
                         rememberApkInLabs()
+                        Log.d(TAG, "System installer success for ${resolvedPlugin.name}")
                         PluginOperationResult.Message("${resolvedPlugin.name} scanned and installed.")
                     }
                     is AppUpdateInstaller.Result.UserActionRequired -> {
                         rememberApkInLabs()
                         res.confirmIntent?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        Log.d(TAG, "System installer requires user action for ${resolvedPlugin.name}")
                         PluginOperationResult.NeedsUserAction(
                             intent = res.confirmIntent,
-                            fallbackMessage = "Confirm installation in Android installer."
+                            fallbackMessage = "Confirm installation in Android installer. Plugin: ${resolvedPlugin.name}, Package: ${resolvedPlugin.packageName}",
+                            pendingPackageName = resolvedPlugin.packageName,
+                            pendingPluginName = resolvedPlugin.name
                         )
                     }
                     is AppUpdateInstaller.Result.Failed -> {
                         file.delete()
+                        Log.w(TAG, "System installer failed for ${resolvedPlugin.name}: ${res.message}")
                         PluginOperationResult.Message("Install failed: ${res.message}", false)
                     }
                 }
             } catch (e: Exception) {
                 file.delete()
+                Log.e(TAG, "System installer exception for ${resolvedPlugin.name}", e)
                 PluginOperationResult.Message(e.message ?: "APK install failed.", false)
             }
         } else {
@@ -595,13 +616,47 @@ object LabPluginManager {
             result.intent?.let { intent ->
                 runCatching { context.startActivity(intent) }
             }
-            result.fallbackMessage
+            // Return a message indicating user action is needed
+            // The caller should track pending install and check on resume
+            result.fallbackMessage ?: "Confirm installation in Android installer."
         }
         is PluginOperationResult.Message -> result.text.takeIf { it.isNotBlank() }
     }
 
-    internal fun selectBestApkAsset(assets: List<ReleaseAsset>): ReleaseAsset? {
-        val apks = assets.filter { it.name.endsWith(".apk", ignoreCase = true) }
+    /**
+     * Checks if a package that was pending installation (via system installer user confirmation)
+     * is now installed. Returns the package name if installed, null otherwise.
+     */
+    fun checkPendingInstall(context: Context, packageName: String): Boolean {
+        return try {
+            val pm = context.packageManager
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                pm.getPackageInfo(packageName, PackageManager.PackageInfoFlags.of(0)) != null
+            } else {
+                @Suppress("DEPRECATION")
+                pm.getPackageInfo(packageName, 0) != null
+            }
+        } catch (e: Exception) {
+            false
+        }
+    }
+
+    internal fun selectBestApkAsset(assets: List<ReleaseAsset>, packageName: String? = null): ReleaseAsset? {
+        val releaseApks = assets.filter { it.name.endsWith(".apk", ignoreCase = true) }
+        val apks = if (packageName == null) {
+            releaseApks
+        } else {
+            val packageSuffix = packageName
+                .substringAfterLast('.')
+                .lowercase(Locale.ROOT)
+                .takeIf { it.isNotBlank() }
+                ?: return null
+            releaseApks.filter { asset ->
+                packageSuffix in asset.name
+                    .lowercase(Locale.ROOT)
+                    .split(Regex("[^a-z0-9]+"))
+            }
+        }
         if (apks.isEmpty()) return null
         return apks.firstOrNull {
             val lower = it.name.lowercase(Locale.ROOT)
@@ -609,6 +664,26 @@ object LabPluginManager {
         } ?: apks.firstOrNull { "debug" !in it.name.lowercase(Locale.ROOT) }
             ?: apks.first()
     }
+
+    internal fun fallbackForUnavailableApk(
+        plugin: LabPluginDefinition,
+        message: String
+    ): PreparedPluginScan {
+        if (isFirstPartyPlugin(plugin)) {
+            return PreparedPluginScan.Error(
+                "$message Use Manage Labs Plugins -> Scan ZIP / APK to install the downloaded plugin APK."
+            )
+        }
+
+        val url = plugin.releaseUrl ?: plugin.githubRepo?.let { "https://github.com/$it/releases" }
+        return if (!url.isNullOrBlank()) PreparedPluginScan.FallbackBrowser(url)
+        else PreparedPluginScan.Error(message)
+    }
+
+    private fun isFirstPartyPlugin(plugin: LabPluginDefinition): Boolean =
+        plugin.githubRepo
+            ?.let { LabPluginStore.normalizeGitHubRepo(it) }
+            .equals(FIRST_PARTY_REPO, ignoreCase = true)
 
     internal fun extractGitHubRepo(url: String?): String? =
         url?.let { LabPluginStore.normalizeGitHubRepo(it) }

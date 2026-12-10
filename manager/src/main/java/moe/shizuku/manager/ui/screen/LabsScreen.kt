@@ -7,6 +7,7 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
+import android.util.Log
 import android.widget.Toast
 import androidx.annotation.StringRes
 import androidx.compose.foundation.BorderStroke
@@ -112,6 +113,7 @@ import moe.shizuku.manager.feature.custom.CustomLabStore
 import moe.shizuku.manager.feature.plugin.BuiltInLabVisibilityStore
 import moe.shizuku.manager.feature.plugin.LabPlugin
 import moe.shizuku.manager.feature.plugin.LabPluginManager
+import moe.shizuku.manager.feature.plugin.PluginOperationResult
 import moe.shizuku.manager.feature.plugin.LabPluginStore
 import moe.shizuku.manager.feature.plugin.LabsPluginStoreCatalog
 import moe.shizuku.manager.feature.plugin.PluginKind
@@ -211,6 +213,8 @@ fun LabsScreen(
     var showUploadDialog by rememberSaveable { mutableStateOf(false) }
     var pendingAuditPlugin by remember { mutableStateOf<Pair<StorePluginEntry, LabPlugin>?>(null) }
     var pendingAntivirusScan by remember { mutableStateOf<PreparedPluginScan.Scanned?>(null) }
+    // Track pending system installer confirmation (package name, plugin name)
+    var pendingSystemInstall by remember { mutableStateOf<Pair<String, String>?>(null) }
     var busyPluginId by remember { mutableStateOf<String?>(null) }
     var hubStatusMessage by remember { mutableStateOf<String?>(null) }
     var pendingPluginAction by remember { mutableStateOf<LabPlugin?>(null) }
@@ -241,6 +245,15 @@ fun LabsScreen(
         refresh++
         essentialsHubUnlocked = DeveloperFeatures.isEssentialsHubUnlocked(context)
         isDefaultInstaller = isOmniShizukuDefaultInstaller(context)
+        // Check if any pending system installer confirmation completed
+        pendingSystemInstall?.let { (pkgName, pluginName) ->
+            if (LabPluginManager.checkPendingInstall(context, pkgName)) {
+                Log.d("LabsScreen", "Pending system install completed: $pkgName ($pluginName)")
+                Toast.makeText(context, "$pluginName installed successfully!", Toast.LENGTH_SHORT).show()
+                pendingSystemInstall = null
+                refresh++ // Trigger reload via LaunchedEffect
+            }
+        }
     }
     LaunchedEffect(refresh) {
         active = withContext(Dispatchers.IO) { ActiveFeaturesRegistry.getActiveDetails(context) }
@@ -1302,8 +1315,20 @@ fun LabsScreen(
                         if (!msg.isNullOrBlank()) {
                             Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
                         }
-                        busyPluginId = null
-                        reloadPluginState()
+                        // Check if this was a system installer confirmation needed
+                        if (result is PluginOperationResult.NeedsUserAction) {
+                            result.pendingPackageName?.let { pkgName ->
+                                result.pendingPluginName?.let { pluginName ->
+                                    pendingSystemInstall = pkgName to pluginName
+                                    Log.d("LabsScreen", "Pending system install: $pkgName ($pluginName)")
+                                }
+                            }
+                            // Don't reload immediately - wait for user to confirm in system dialog
+                            busyPluginId = null
+                        } else {
+                            busyPluginId = null
+                            reloadPluginState()
+                        }
                     }
                 }
             )

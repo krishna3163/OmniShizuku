@@ -148,14 +148,18 @@ jobs:
           RELEASE_STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
         run: |
           chmod +x gradlew 2>/dev/null || true
-          ./gradlew :manager:assembleRelease "-PomniVersionName=${OMNI_VERSION_NAME}" --stacktrace --no-daemon
+          ./gradlew :manager:assembleRelease :dolphy:assembleRelease :plugin-debloater:assembleRelease :plugin-enforcedoze:assembleRelease :plugin-shizutools:assembleRelease "-PomniVersionName=${OMNI_VERSION_NAME}" --stacktrace --no-daemon
           ./gradlew :manager:bundleRelease "-PomniVersionName=${OMNI_VERSION_NAME}" --stacktrace --no-daemon
 
       - name: Verify signed release APKs and AAB
         run: |
           APKSIGNER="$ANDROID_SDK_ROOT/build-tools/37.0.0/apksigner"
           test -x "$APKSIGNER"
-          for APK in manager/build/outputs/apk/release/*.apk; do
+          for APK in manager/build/outputs/apk/release/*.apk \
+            dolphy/build/outputs/apk/release/*.apk \
+            plugin-debloater/build/outputs/apk/release/*.apk \
+            plugin-enforcedoze/build/outputs/apk/release/*.apk \
+            plugin-shizutools/build/outputs/apk/release/*.apk; do
             test -f "$APK"
             "$APKSIGNER" verify --verbose "$APK"
           done
@@ -182,6 +186,10 @@ jobs:
           path: |
             manager/build/outputs/apk/release/*.apk
             manager/build/outputs/bundle/release/*.aab
+            dolphy/build/outputs/apk/release/*.apk
+            plugin-debloater/build/outputs/apk/release/*.apk
+            plugin-enforcedoze/build/outputs/apk/release/*.apk
+            plugin-shizutools/build/outputs/apk/release/*.apk
           if-no-files-found: error
 
   publish:
