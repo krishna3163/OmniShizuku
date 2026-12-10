@@ -28,6 +28,7 @@ import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.ShoppingBag
 import androidx.compose.material3.AlertDialog
+import kotlin.collections.mutableSetOf
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
@@ -331,7 +332,7 @@ private fun PluginsTabContent(
                 label = { Text("All") }
             )
             FilterChip(
-                selected = filterInstalled == FilterInstalled.INSTALLED,
+                selected = filterInstalled == FilterInstalled.INSTALLLED,
                 onClick = { filterInstalled = FilterInstalled.INSTALLED },
                 label = { Text("Installed") }
             )
@@ -441,9 +442,9 @@ private fun PluginsTabContent(
                             )
                             val kindTag = buildString {
                                 append(if (plugin.kind == PluginKind.ADB_MODULE) "ADB Module" else "Plugin APK")
-                                if (plugin.definition.discoveredViaManifest) append(" • OmniPlugin")
+                                if (plugin.definition.discoveredViaManifest) append(" \u2022 OmniPlugin")
                                 if (plugin.installed && !plugin.installedVersion.isNullOrBlank()) {
-                                    append(" • v").append(plugin.installedVersion.removePrefix("v"))
+                                    append(" \u2022 v").append(plugin.installedVersion.removePrefix("v"))
                                 }
                             }
                             Text(
@@ -548,6 +549,11 @@ private fun PluginsTabContent(
         val isForceDark = target.definition.packageName?.let { pkg ->
             PluginSettingsStore.isForceDarkModeEnabled(context, target.id)
         } ?: false
+        val dependencies = target.definition.dependencies
+        val allPlugins = plugins.map { it.definition }
+        val depNames = dependencies.mapNotNull { depId ->
+            allPlugins.firstOrNull { it.id == depId }?.name
+        }
         AlertDialog(
             onDismissRequest = { longPressedPlugin = null },
             title = { Text(target.name) },
@@ -580,6 +586,29 @@ private fun PluginsTabContent(
                                     PluginSettingsStore.setForceDarkMode(context, target.id, checked)
                                 }
                             )
+                        }
+                    )
+                    if (dependencies.isNotEmpty()) {
+                        Column(
+                            modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Text(
+                                text = "Dependencies (${dependencies.size}):",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                            depNames.forEach { depName ->
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Text(
+                                        text = depName,
+                                        style = MaterialTheme.typography.bodySmall
+                                    )
+                                }
+                            }
                         }
                     }
                 }
@@ -766,6 +795,38 @@ private fun AddPluginTabContent(
                 } else null
             )
         }
+
+        // Dependencies selection
+        val allPluginDefs = plugins.map { it.definition }
+        var selectedDependencies by remember { mutableStateOf(mutableSetOf<String>()) }
+        if (allPluginDefs.isNotEmpty()) {
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Text(
+                    text = "Dependencies (optional):",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.primary
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    allPluginDefs.forEach { dep ->
+                        FilterChip(
+                            selected = dep.id in selectedDependencies,
+                            onClick = {
+                                if (dep.id in selectedDependencies) selectedDependencies.remove(dep.id)
+                                else selectedDependencies.add(dep.id)
+                            },
+                            label = { Text(dep.name, maxLines = 1) }
+                        )
+                    }
+                }
+            }
+        }
+
         OutlinedTextField(
             value = repoOrUrl,
             onValueChange = { repoOrUrl = it },
@@ -785,11 +846,12 @@ private fun AddPluginTabContent(
             AddPluginMode.SHORTCUT -> false
         }
 
-        FilledTonalButton(
+                FilledTonalButton(
             enabled = canSave,
             onClick = {
                 performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
                 val id = LabPluginStore.newId()
+                val depList = selectedDependencies.toList()
                 val def = if (mode == AddPluginMode.APK) {
                     val pkg = packageName.trim()
                     val directApk = trimmedSource.takeIf { isHttpUrl && it.contains(".apk", ignoreCase = true) }
@@ -809,6 +871,7 @@ private fun AddPluginTabContent(
                         apkUrl = directApk,
                         releaseUrl = relUrl,
                         category = "Plugins",
+                        dependencies = depList,
                     )
                 } else {
                     val modId = normalizedRepo?.substringAfter('/') ?: "plugin_${System.currentTimeMillis()}"
@@ -823,6 +886,7 @@ private fun AddPluginTabContent(
                         releaseUrl = normalizedRepo?.let { "https://github.com/$it/releases" } ?: trimmedSource,
                         category = "ADB Modules",
                         requiresShizuku = true,
+                        dependencies = depList,
                     )
                 }
                 onAddPluginDefinition(def)
@@ -830,6 +894,7 @@ private fun AddPluginTabContent(
                 description = ""
                 packageName = ""
                 repoOrUrl = ""
+                selectedDependencies.clear()
             }
         ) {
             Icon(Icons.Outlined.AddCircleOutline, contentDescription = null, modifier = Modifier.size(16.dp))

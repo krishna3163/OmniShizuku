@@ -493,11 +493,66 @@ object LabPluginManager {
         plugin: LabPluginDefinition,
         onStatus: (String) -> Unit = {}
     ): PluginOperationResult = withContext(Dispatchers.IO) {
+        // First, install any dependencies
+        val dependencyResults = installDependencies(context, plugin, onStatus)
+        if (dependencyResults.any { it is PluginOperationResult.Message && !it.success }) {
+            val failed = dependencyResults.filterIsInstance<PluginOperationResult.Message>().first { !it.success }
+            return@withContext failed
+        }
+
         when (val prep = prepareAndScanPlugin(context, plugin, onStatus)) {
             is PreparedPluginScan.Scanned -> installScannedFile(context, prep, onStatus = onStatus)
             is PreparedPluginScan.FallbackBrowser -> PluginOperationResult.OpenedBrowser(prep.url)
             is PreparedPluginScan.InstalledDirectly -> PluginOperationResult.Message(prep.message, prep.success)
             is PreparedPluginScan.Error -> PluginOperationResult.Message(prep.message, false)
+        }
+    }
+
+    /**
+     * Installs all dependencies for a plugin before installing the plugin itself.
+     * Returns a list of results for each dependency installation.
+     */
+    private suspend fun installDependencies(
+        context: Context,
+        plugin: LabPluginDefinition,
+        onStatus: (String) -> Unit
+    ): List<PluginOperationResult> = withContext(Dispatchers.IO) {
+        val allDefs = loadPlugins(context).map { it.definition }
+        val defsById = allDefs.associateBy { it.id }
+
+        plugin.dependencies.mapNotNull { depId ->
+            defsById[depId]?.let { depDef ->
+                if (isPluginInstalled(context, depDef)) {
+                    onStatus("Dependency ${depDef.name} already installed")
+                    PluginOperationResult.Message("${depDef.name} already installed.", true)
+                } else {
+                    onStatus("Installing dependency: ${depDef.name}...")
+                    installPlugin(context, depDef, onStatus)
+                }
+            }
+        }
+    }
+
+    private fun isPluginInstalled(context: Context, def: LabPluginDefinition): Boolean {
+        return when (def.kind) {
+            PluginKind.COMPANION_APK -> {
+                def.packageName?.let { pkg ->
+                    runCatching {
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                            context.packageManager.getPackageInfo(pkg, PackageManager.PackageInfoFlags.of(0)) != null
+                        } else {
+                            @Suppress("DEPRECATION")
+                            context.packageManager.getPackageInfo(pkg, 0) != null
+                        }
+                    }.getOrDefault(false)
+                } ?: false
+            }
+            PluginKind.ADB_MODULE -> {
+                def.moduleId?.let { moduleId ->
+                    runCatching { AdbModuleManager.listModules(context) }.getOrDefault(emptyList())
+                        .any { it.id.equals(moduleId, ignoreCase = true) }
+                } ?: false
+            }
         }
     }
 

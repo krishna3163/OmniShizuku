@@ -35,6 +35,7 @@ data class LabPluginDefinition(
     val requiresShizuku: Boolean = false,
     val curated: Boolean = false,
     val discoveredViaManifest: Boolean = false,
+    val dependencies: List<String> = emptyList(),
 ) {
     /** Canonical stable key for deduplicating plugin records across catalog/custom/discovered lists. */
     fun canonicalKey(): String = when (kind) {
@@ -112,6 +113,7 @@ object BuiltInPluginCatalog {
             category = "System Controls",
             requiresShizuku = true,
             curated = true,
+            dependencies = listOf("plugin.debloater"),
         ),
         LabPluginDefinition(
             id = "plugin.enforcedoze",
@@ -136,6 +138,7 @@ object BuiltInPluginCatalog {
             category = "System Controls",
             requiresShizuku = true,
             curated = true,
+            dependencies = listOf("plugin.enforcedoze"),
         ),
     )
 }
