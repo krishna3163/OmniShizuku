@@ -1,96 +1,68 @@
 package moe.shizuku.manager.utils
 
 import android.content.Context
-import android.os.Build
 import android.os.Bundle
 import android.util.Log
-import com.google.firebase.FirebaseApp
-import com.google.firebase.analytics.FirebaseAnalytics
-import com.google.firebase.crashlytics.FirebaseCrashlytics
-import moe.shizuku.manager.BuildConfig
 import moe.shizuku.manager.ShizukuSettings
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
 
-/** Exception wrapper used when forwarding `Diag.error` calls without an explicit Throwable to Crashlytics. */
+/** Exception wrapper used when recording non-fatal `Diag.error` calls locally. */
 class NonFatalDiagException(message: String) : RuntimeException(message)
 
 /**
- * Coordinates automatic Firebase Crashlytics and Firebase Analytics reporting for crashes,
- * runtime errors (`Diag.error`), and diagnostic breadcrumbs (`Diag.warn` / `Diag.error`).
+ * Local-only, privacy-respecting crash and diagnostic capture helper.
+ *
+ * Keeps crash summaries and non-fatal diagnostics strictly on-device (never bundled with
+ * Google Firebase Crashlytics/Analytics or third-party telemetry SDKs) so the user can
+ * inspect or share them manually via Gmail or GitHub bug reports.
  */
 object FirebaseTelemetry {
 
-    private const val TAG = "FirebaseTelemetry"
+    private const val TAG = "LocalCrashCapture"
     private const val PREFS_CRASH = "crash_reporter"
     private const val KEY_PENDING_CRASH = "pending_crash"
     private const val KEY_PENDING_STACK = "pending_crash_stack"
+    private const val KEY_LAST_NON_FATAL = "last_non_fatal"
     private const val NON_FATAL_COOLDOWN_MS = 5 * 60 * 1000L
     private const val MAX_SESSION_NON_FATALS = 25
 
     @Volatile
-    private var initialized = false
+    private var appContextRef: Context? = null
 
     private val recentNonFatals = ConcurrentHashMap<String, Long>()
     private val sessionNonFatalCount = AtomicInteger(0)
 
     fun init(context: Context) {
-        val appContext = context.applicationContext ?: context
-        val enabled = ShizukuSettings.isCrashReportsEnabled()
-        runCatching {
-            if (FirebaseApp.getApps(appContext).isEmpty()) {
-                FirebaseApp.initializeApp(appContext)
-            }
-            val crashlytics = FirebaseCrashlytics.getInstance()
-            crashlytics.setCrashlyticsCollectionEnabled(enabled)
-            crashlytics.setCustomKey("app_version", BuildConfig.VERSION_NAME)
-            crashlytics.setCustomKey("version_code", BuildConfig.VERSION_CODE)
-            crashlytics.setCustomKey("android_sdk", Build.VERSION.SDK_INT)
-            crashlytics.setCustomKey("device_model", "${Build.MANUFACTURER} ${Build.MODEL}")
-            crashlytics.setCustomKey("shizuku_running", ShizukuStateMachine.isRunning())
-            if (enabled) {
-                crashlytics.sendUnsentReports()
-            }
-            FirebaseAnalytics.getInstance(appContext).setAnalyticsCollectionEnabled(enabled)
-            initialized = true
-        }.onFailure { err ->
-            Log.w(TAG, "Firebase initialization skipped/failed", err)
-        }
+        appContextRef = context.applicationContext ?: context
     }
 
     fun setEnabled(context: Context, enabled: Boolean) {
+        appContextRef = context.applicationContext ?: context
         ShizukuSettings.setCrashReportsEnabled(enabled)
         ShizukuSettings.setCrashReportsConsentPrompted(true)
-        val appContext = context.applicationContext ?: context
-        runCatching {
-            if (FirebaseApp.getApps(appContext).isEmpty()) {
-                FirebaseApp.initializeApp(appContext)
+        if (!enabled) {
+            runCatching {
+                (appContextRef ?: context).getSharedPreferences(PREFS_CRASH, Context.MODE_PRIVATE)
+                    .edit()
+                    .remove(KEY_LAST_NON_FATAL)
+                    .apply()
             }
-            FirebaseCrashlytics.getInstance().setCrashlyticsCollectionEnabled(enabled)
-            FirebaseAnalytics.getInstance(appContext).setAnalyticsCollectionEnabled(enabled)
-            if (enabled) {
-                FirebaseCrashlytics.getInstance().sendUnsentReports()
-            }
-            initialized = true
-        }.onFailure { err ->
-            Log.w(TAG, "Failed updating Firebase collection state", err)
         }
     }
 
     fun onDiagLog(level: Char, tag: String, cleanMessage: String, throwable: Throwable?) {
-        if (!initialized || !ShizukuSettings.isCrashReportsEnabled()) return
-        if (level != 'W' && level != 'E') return
+        val ctx = appContextRef ?: return
+        if (!ShizukuSettings.isCrashReportsEnabled()) return
+        if (level != 'E') return
+        if (tag == "ShizukuCrash" || !shouldRecordNonFatal(tag, cleanMessage)) return
 
         runCatching {
-            val crashlytics = FirebaseCrashlytics.getInstance()
-            crashlytics.log("$level/$tag: $cleanMessage")
-            if (level == 'E' && tag != "ShizukuCrash" && shouldRecordNonFatal(tag, cleanMessage)) {
-                crashlytics.setCustomKey("shizuku_running", ShizukuStateMachine.isRunning())
-                crashlytics.setCustomKey("last_error_tag", tag)
-                crashlytics.recordException(
-                    throwable ?: NonFatalDiagException("[$tag] $cleanMessage")
-                )
-            }
+            val detail = throwable?.let { "${it.javaClass.simpleName}: ${it.message}" } ?: cleanMessage
+            ctx.getSharedPreferences(PREFS_CRASH, Context.MODE_PRIVATE)
+                .edit()
+                .putString(KEY_LAST_NON_FATAL, "[$tag] ${detail.take(500)}")
+                .apply()
         }
     }
 
@@ -101,21 +73,6 @@ object FirebaseTelemetry {
                 .putString(KEY_PENDING_CRASH, "${throwable.javaClass.simpleName}: ${throwable.message}")
                 .putString(KEY_PENDING_STACK, stack.take(4000))
                 .apply()
-        }
-
-        if (!ShizukuSettings.isCrashReportsEnabled()) return
-
-        runCatching {
-            val crashlytics = FirebaseCrashlytics.getInstance()
-            crashlytics.setCustomKey("crash_thread", thread.name)
-            crashlytics.setCustomKey("shizuku_running", ShizukuStateMachine.isRunning())
-            crashlytics.log("FATAL/${thread.name}: ${throwable.javaClass.name}: ${throwable.message}")
-            crashlytics.recordException(throwable)
-            crashlytics.sendUnsentReports()
-        }
-        logEvent(context, "app_crash_captured") {
-            putString("exception", throwable.javaClass.simpleName)
-            putString("thread", thread.name)
         }
     }
 
@@ -129,11 +86,8 @@ object FirebaseTelemetry {
         }.getOrNull()
 
     fun logEvent(context: Context, name: String, params: Bundle.() -> Unit = {}) {
-        if (!initialized || !ShizukuSettings.isCrashReportsEnabled()) return
-        runCatching {
-            val bundle = Bundle().apply(params)
-            FirebaseAnalytics.getInstance(context.applicationContext ?: context).logEvent(name, bundle)
-        }
+        // Intentionally a privacy-preserving local no-op: no third-party analytics SDKs.
+        Bundle().apply(params)
     }
 
     internal fun shouldRecordNonFatal(
