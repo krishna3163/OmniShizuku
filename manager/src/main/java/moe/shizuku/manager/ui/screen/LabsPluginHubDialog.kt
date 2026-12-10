@@ -1,6 +1,7 @@
 package moe.shizuku.manager.ui.screen
 
 import android.net.Uri
+import android.view.HapticFeedbackConstants
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -22,7 +23,9 @@ import androidx.compose.material.icons.outlined.AddCircleOutline
 import androidx.compose.material.icons.outlined.Archive
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Download
+import androidx.compose.material.icons.outlined.FilterList
 import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.ShoppingBag
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
@@ -49,6 +52,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -57,17 +61,44 @@ import moe.shizuku.manager.R
 import moe.shizuku.manager.feature.custom.CustomLabAction
 import moe.shizuku.manager.feature.custom.CustomLabEntry
 import moe.shizuku.manager.feature.custom.CustomLabStore
+import moe.shizuku.manager.feature.plugin.BuiltInPluginCatalog
 import moe.shizuku.manager.feature.plugin.LabPlugin
 import moe.shizuku.manager.feature.plugin.LabPluginDefinition
 import moe.shizuku.manager.feature.plugin.LabPluginManager
 import moe.shizuku.manager.feature.plugin.LabPluginStore
 import moe.shizuku.manager.feature.plugin.PluginKind
+import moe.shizuku.manager.feature.plugin.PluginSettingsStore
 import moe.shizuku.manager.ui.Detail
+
+@Composable
+fun performHapticFeedback(feedbackType: Int = HapticFeedbackConstants.LONG_PRESS) {
+    LocalView.current.performHapticFeedback(feedbackType)
+}
 
 private enum class AddPluginMode(val label: String) {
     APK("Plugin APK"),
     ADB_MODULE("ADB Module"),
     SHORTCUT("Quick Shortcut"),
+}
+
+private enum class FilterCategory(val label: String) {
+    ALL("All Categories"),
+    ADB_MODULES("ADB Modules"),
+    PLUGIN_APK("Plugin APKs"),
+    SHORTCUTS("Shortcuts"),
+}
+
+private enum class FilterInstalled(val label: String) {
+    ALL("All"),
+    INSTALLED("Installed"),
+    NOT_INSTALLED("Not Installed"),
+}
+
+private enum class FilterType(val label: String) {
+    ALL("All Types"),
+    CURATED("Curated"),
+    CUSTOM("Custom"),
+    MANIFEST("Manifest"),
 }
 
 /**
@@ -244,7 +275,133 @@ private fun PluginsTabContent(
         }
     }
 
-    val sorted = remember(plugins) { LabPluginManager.sortForDisplay(plugins) }
+    // Search and filter bar
+    var searchQuery by remember { mutableStateOf("") }
+    var filterCategory by remember { mutableStateOf<FilterCategory>(FilterCategory.ALL) }
+    var filterInstalled by remember { mutableStateOf<FilterInstalled>(FilterInstalled.ALL) }
+    var filterType by remember { mutableStateOf<FilterType>(FilterType.ALL) }
+
+    Column(modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
+        // Search field
+        OutlinedTextField(
+            value = searchQuery,
+            onValueChange = { searchQuery = it },
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true,
+            leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
+            placeholder = { Text("Search plugins...") },
+            label = { Text("Search") }
+        )
+
+        // Filter chips
+        Spacer(Modifier.height(8.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            FilterChip(
+                selected = filterCategory == FilterCategory.ALL,
+                onClick = { filterCategory = FilterCategory.ALL },
+                label = { Text("All Categories") }
+            )
+            FilterChip(
+                selected = filterCategory == FilterCategory.ADB_MODULES,
+                onClick = { filterCategory = FilterCategory.ADB_MODULES },
+                label = { Text("ADB Modules") }
+            )
+            FilterChip(
+                selected = filterCategory == FilterCategory.PLUGIN_APK,
+                onClick = { filterCategory = FilterCategory.PLUGIN_APK },
+                label = { Text("Plugin APKs") }
+            )
+            FilterChip(
+                selected = filterCategory == FilterCategory.SHORTCUTS,
+                onClick = { filterCategory = FilterCategory.SHORTCUTS },
+                label = { Text("Shortcuts") }
+            )
+        }
+        Spacer(Modifier.height(4.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            FilterChip(
+                selected = filterInstalled == FilterInstalled.ALL,
+                onClick = { filterInstalled = FilterInstalled.ALL },
+                label = { Text("All") }
+            )
+            FilterChip(
+                selected = filterInstalled == FilterInstalled.INSTALLED,
+                onClick = { filterInstalled = FilterInstalled.INSTALLED },
+                label = { Text("Installed") }
+            )
+            FilterChip(
+                selected = filterInstalled == FilterInstalled.NOT_INSTALLED,
+                onClick = { filterInstalled = FilterInstalled.NOT_INSTALLED },
+                label = { Text("Not Installed") }
+            )
+        }
+        Spacer(Modifier.height(4.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            FilterChip(
+                selected = filterType == FilterType.ALL,
+                onClick = { filterType = FilterType.ALL },
+                label = { Text("All Types") }
+            )
+            FilterChip(
+                selected = filterType == FilterType.CURATED,
+                onClick = { filterType = FilterType.CURATED },
+                label = { Text("Curated") }
+            )
+            FilterChip(
+                selected = filterType == FilterType.CUSTOM,
+                onClick = { filterType = FilterType.CUSTOM },
+                label = { Text("Custom") }
+            )
+            FilterChip(
+                selected = filterType == FilterType.MANIFEST,
+                onClick = { filterType = FilterType.MANIFEST },
+                label = { Text("Manifest") }
+            )
+        }
+    }
+
+    val sorted = remember(plugins, searchQuery, filterCategory, filterInstalled, filterType) {
+        LabPluginManager.sortForDisplay(plugins)
+            .filter { plugin ->
+                // Search query filter
+                val query = searchQuery.trim().lowercase()
+                val matchesQuery = query.isEmpty() ||
+                    plugin.name.lowercase().contains(query) ||
+                    plugin.description.lowercase().contains(query) ||
+                    plugin.definition.packageName.orEmpty().lowercase().contains(query) ||
+                    plugin.definition.id.lowercase().contains(query)
+                // Category filter
+                val matchesCategory = when (filterCategory) {
+                    FilterCategory.ALL -> true
+                    FilterCategory.ADB_MODULES -> plugin.kind == PluginKind.ADB_MODULE
+                    FilterCategory.PLUGIN_APK -> plugin.kind == PluginKind.COMPANION_APK && !plugin.definition.discoveredViaManifest
+                    FilterCategory.SHORTCUTS -> plugin.definition.discoveredViaManifest
+                }
+                // Installed filter
+                val matchesInstalled = when (filterInstalled) {
+                    FilterInstalled.ALL -> true
+                    FilterInstalled.INSTALLED -> plugin.installed
+                    FilterInstalled.NOT_INSTALLED -> !plugin.installed
+                }
+                // Type filter
+                val matchesType = when (filterType) {
+                    FilterType.ALL -> true
+                    FilterType.CURATED -> plugin.definition.curated
+                    FilterType.CUSTOM -> !plugin.definition.curated && !plugin.definition.discoveredViaManifest
+                    FilterType.MANIFEST -> plugin.definition.discoveredViaManifest
+                }
+                matchesQuery && matchesCategory && matchesInstalled && matchesType
+            }
+    }
     var longPressedPlugin by remember { mutableStateOf<LabPlugin?>(null) }
 
     if (sorted.isEmpty()) {
@@ -333,23 +490,43 @@ private fun PluginsTabContent(
                             CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
                             Text("Working...", style = MaterialTheme.typography.bodySmall)
                         } else if (plugin.installed) {
-                            FilledTonalButton(onClick = { onLaunchPlugin(plugin) }) {
+                            FilledTonalButton(
+                                onClick = {
+                                    performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                                    onLaunchPlugin(plugin)
+                                }
+                            ) {
                                 Icon(Icons.AutoMirrored.Outlined.OpenInNew, contentDescription = null, modifier = Modifier.size(16.dp))
                                 Spacer(Modifier.width(4.dp))
                                 Text("Open")
                             }
-                            OutlinedButton(onClick = { onUninstallPlugin(plugin) }) {
+                            OutlinedButton(
+                                onClick = {
+                                    performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                                    onUninstallPlugin(plugin)
+                                }
+                            ) {
                                 Icon(Icons.Outlined.Delete, contentDescription = null, modifier = Modifier.size(16.dp))
                                 Spacer(Modifier.width(4.dp))
                                 Text("Uninstall")
                             }
                         } else {
-                            FilledTonalButton(onClick = { onInstallPlugin(plugin) }) {
+                            FilledTonalButton(
+                                onClick = {
+                                    performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                                    onInstallPlugin(plugin)
+                                }
+                            ) {
                                 Icon(Icons.Outlined.Download, contentDescription = null, modifier = Modifier.size(16.dp))
                                 Spacer(Modifier.width(4.dp))
                                 Text("Install")
                             }
-                            IconButton(onClick = { onRemovePluginEntry(plugin) }) {
+                            IconButton(
+                                onClick = {
+                                    performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                                    onRemovePluginEntry(plugin)
+                                }
+                            ) {
                                 Icon(Icons.Outlined.Delete, contentDescription = "Remove plugin entry")
                             }
                         }
@@ -368,21 +545,49 @@ private fun PluginsTabContent(
     }
 
     longPressedPlugin?.let { target ->
+        val isForceDark = target.definition.packageName?.let { pkg ->
+            PluginSettingsStore.isForceDarkModeEnabled(context, target.id)
+        } ?: false
         AlertDialog(
             onDismissRequest = { longPressedPlugin = null },
             title = { Text(target.name) },
             text = {
-                Text(
-                    if (target.installed) {
-                        "Uninstall ${target.name} from this device?"
-                    } else {
-                        "Remove ${target.name} from your Labs plugins list?"
+                Column(
+                    modifier = Modifier.padding(bottom = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        if (target.installed) {
+                            "Uninstall ${target.name} from this device?"
+                        } else {
+                            "Remove ${target.name} from your Labs plugins list?"
+                        }
+                    )
+                    target.definition.packageName?.let { pkg ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "Force Dark Mode",
+                                style = MaterialTheme.typography.bodyMedium
+                            )
+                            Switch(
+                                checked = isForceDark,
+                                onCheckedChange = { checked ->
+                                    performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                                    PluginSettingsStore.setForceDarkMode(context, target.id, checked)
+                                }
+                            )
+                        }
                     }
-                )
+                }
             },
             confirmButton = {
                 TextButton(
                     onClick = {
+                        performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
                         longPressedPlugin = null
                         if (target.installed) onUninstallPlugin(target) else onRemovePluginEntry(target)
                     }
@@ -506,6 +711,7 @@ private fun AddPluginTabContent(
         FilledTonalButton(
             enabled = label.isNotBlank() && target.isNotBlank(),
             onClick = {
+                performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
                 onAddShortcut(
                     CustomLabEntry(
                         id = CustomLabStore.newId(),
@@ -582,6 +788,7 @@ private fun AddPluginTabContent(
         FilledTonalButton(
             enabled = canSave,
             onClick = {
+                performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
                 val id = LabPluginStore.newId()
                 val def = if (mode == AddPluginMode.APK) {
                     val pkg = packageName.trim()
@@ -651,7 +858,10 @@ private fun BuiltInLabsTabContent(
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-            TextButton(onClick = onRestoreAllBuiltIns) {
+            TextButton(onClick = {
+                performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                onRestoreAllBuiltIns
+            }) {
                 Text("Restore all")
             }
         }
@@ -686,7 +896,10 @@ private fun BuiltInLabsTabContent(
             )
             Switch(
                 checked = enabled,
-                onCheckedChange = { checked -> onToggleBuiltIn(detail, checked) }
+                onCheckedChange = { checked ->
+                    performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                    onToggleBuiltIn(detail, checked)
+                }
             )
         }
     }

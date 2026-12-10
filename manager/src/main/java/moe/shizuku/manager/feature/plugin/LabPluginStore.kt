@@ -1,6 +1,8 @@
 package moe.shizuku.manager.feature.plugin
 
 import android.content.Context
+import android.provider.Settings
+import com.topjohnwu.superuser.Shell
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
 import moe.shizuku.manager.utils.PackageNameValidator
@@ -80,6 +82,47 @@ object LabPluginStore {
     ): List<LabPluginDefinition> {
         val key = plugin.canonicalKey()
         return existing.filterNot { it.id == plugin.id || it.canonicalKey() == key } + plugin
+    }
+
+    private fun prefs(context: Context) =
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+}
+
+/**
+ * Per-plugin settings store for device-specific preferences like force dark mode.
+ */
+object PluginSettingsStore {
+
+    private const val PREFS_NAME = "plugin_settings"
+    private const val KEY_FORCE_DARK_PREFIX = "force_dark_"
+
+    fun isForceDarkModeEnabled(context: Context, pluginId: String): Boolean {
+        return prefs(context).getBoolean("$KEY_FORCE_DARK_PREFIX$pluginId", false)
+    }
+
+    fun setForceDarkMode(context: Context, pluginId: String, enabled: Boolean) {
+        prefs(context).edit().putBoolean("$KEY_FORCE_DARK_PREFIX$pluginId", enabled).apply()
+        // Apply immediately if Shizuku/root is available
+        applyForceDarkModeSetting(context, pluginId, enabled)
+    }
+
+    /**
+     * Applies the force dark mode setting via root shell.
+     * Uses the hidden API: Settings.Global.FORCE_DARK_MODE_APP
+     * Value: 0 = off, 1 = on, 2 = auto (system default)
+     */
+    fun applyForceDarkModeSetting(context: Context, pluginId: String, enabled: Boolean) {
+        val pluginDef = LabPluginStore.loadCustom(context).firstOrNull { it.id == pluginId }
+            ?: BuiltInPluginCatalog.curated.firstOrNull { it.id == pluginId }
+        pluginDef?.packageName?.let { packageName ->
+            val value = if (enabled) 1 else 0
+            // Try to apply via root shell (libsu)
+            try {
+                Shell.cmd("settings put global force_dark_mode_app $packageName $value").exec()
+            } catch (e: Exception) {
+                // Ignore - setting will be applied when root is available
+            }
+        }
     }
 
     private fun prefs(context: Context) =

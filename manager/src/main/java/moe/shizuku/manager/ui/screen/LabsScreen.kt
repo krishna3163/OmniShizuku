@@ -58,6 +58,8 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -65,34 +67,28 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
+import androidx.compose.material3.SwipeToDismiss
+import androidx.compose.material3.SwipeToDismissDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.compose.LifecycleEventEffect
-import com.topjohnwu.superuser.Shell
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
+import androidx.compose.ui.unit.sp
+import android.view.HapticFeedbackConstants
 import moe.shizuku.manager.R
 import moe.shizuku.manager.manage.ForceDark
 import moe.shizuku.manager.manage.Hiding
@@ -164,6 +160,25 @@ private enum class LabCategory(
  * name like "Hide wireless debugging" reads on one line, and it is the shape every other list in
  * the app already has.
  */
+
+/**
+ * Performs haptic feedback for a click action.
+ */
+@Composable
+fun performHapticFeedback(feedbackType: Int = HapticFeedbackConstants.LONG_PRESS) {
+    LocalView.current.performHapticFeedback(feedbackType)
+}
+
+/**
+ * Modifier that adds haptic feedback on click.
+ */
+fun Modifier.hapticFeedbackOnClick(feedbackType: Int = HapticFeedbackConstants.LONG_PRESS): Modifier = combinedClickable(
+    onClick = {
+        LocalView.current.performHapticFeedback(feedbackType)
+    },
+    onLongClick = { /* handled by caller */ false }
+)
+
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 fun LabsScreen(
@@ -1015,68 +1030,176 @@ fun LabsScreen(
                             ) { row ->
                                 val entry = row.entry
                                 val plugin = entry.plugin
-                                SegmentedCard {
-                                    SegmentedListItem(
-                                        modifier = (entry.detail?.let {
-                                            Modifier.televisionReturnFocus(it)
-                                        } ?: Modifier).combinedClickable(
-                                            onClick = { onEntryClick(entry) },
-                                            onLongClick = { onEntryLongClick(entry, row.label) }
-                                        ),
-                                        focusableOnTelevision = false,
-                                        centerSlots = true,
-                                        leadingContent = {
-                                            Box {
-                                                FeaturePlateIcon(entry.icon)
-                                                if ((entry.detail?.let { it in active } == true) ||
-                                                    (plugin?.installed == true && plugin.enabled)
+                                val canSwipeDismiss = plugin != null && plugin.installed && !busyPluginId
+                                if (canSwipeDismiss) {
+                                    SwipeToDismiss(
+                                        state = rememberSwipeToDismissState(),
+                                        directions = setOf(SwipeToDismissDefaults.DismissDirection.EndToStart),
+                                        backgroundContent = { swipeProgress ->
+                                            Surface(
+                                                color = MaterialTheme.colorScheme.errorContainer,
+                                                shape = MaterialTheme.shapes.medium,
+                                                modifier = Modifier
+                                                    .fillMaxSize()
+                                                    .wrapContentSize(Alignment.CenterEnd)
+                                                    .padding(end = 24.dp)
+                                            ) {
+                                                Row(
+                                                    modifier = Modifier
+                                                        .fillMaxSize()
+                                                        .padding(horizontal = 16.dp),
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    horizontalArrangement = Arrangement.End
                                                 ) {
-                                                    Box(
-                                                        modifier = Modifier
-                                                            .align(Alignment.BottomEnd)
-                                                            .offset(x = 2.dp, y = 2.dp)
-                                                            .size(ActiveDotSize)
-                                                            .background(ActiveGreen, CircleShape)
+                                                    Icon(
+                                                        Icons.Outlined.Delete,
+                                                        contentDescription = "Uninstall",
+                                                        tint = MaterialTheme.colorScheme.onErrorContainer
+                                                    )
+                                                    Spacer(Modifier.width(8.dp))
+                                                    Text(
+                                                        text = "Uninstall",
+                                                        color = MaterialTheme.colorScheme.onErrorContainer,
+                                                        fontWeight = FontWeight.SemiBold
                                                     )
                                                 }
                                             }
                                         },
-                                        headlineContent = { Text(row.label) },
-                                        supportingContent = if (plugin != null) {
-                                            {
-                                                Text(
-                                                    text = if (plugin.installed) {
-                                                        "Installed • Tap to open • Hold to uninstall"
-                                                    } else {
-                                                        "Plugin available • Tap to install"
+                                        dismissContent = { progress ->
+                                            SegmentedCard(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .graphicsLayer { translationX = progress }
+                                            ) {
+                                                SegmentedListItem(
+                                                    modifier = (entry.detail?.let {
+                                                        Modifier.televisionReturnFocus(it)
+                                                    } ?: Modifier).combinedClickable(
+                                                        onClick = { onEntryClick(entry) },
+                                                        onLongClick = { onEntryLongClick(entry, row.label) }
+                                                    ),
+                                                    focusableOnTelevision = false,
+                                                    centerSlots = true,
+                                                    leadingContent = {
+                                                        Box {
+                                                            FeaturePlateIcon(entry.icon)
+                                                            if ((entry.detail?.let { it in active } == true) ||
+                                                                (plugin?.installed == true && plugin.enabled)
+                                                            ) {
+                                                                Box(
+                                                                    modifier = Modifier
+                                                                        .align(Alignment.BottomEnd)
+                                                                        .offset(x = 2.dp, y = 2.dp)
+                                                                        .size(ActiveDotSize)
+                                                                        .background(ActiveGreen, CircleShape)
+                                                                )
+                                                            }
+                                                        }
                                                     },
-                                                    maxLines = 1,
-                                                    overflow = TextOverflow.Ellipsis
-                                                )
-                                            }
-                                        } else null,
-                                        trailingContent = {
-                                            if (plugin != null && busyPluginId == plugin.id) {
-                                                CircularProgressIndicator(
-                                                    modifier = Modifier.size(18.dp),
-                                                    strokeWidth = 2.dp
-                                                )
-                                            } else if (plugin?.installed == true) {
-                                                Icon(
-                                                    Icons.AutoMirrored.Filled.OpenInNew,
-                                                    contentDescription = "Open",
-                                                    tint = MaterialTheme.colorScheme.primary
-                                                )
-                                            } else {
-                                                Icon(
-                                                    Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                                                    contentDescription = null
+                                                    headlineContent = { Text(row.label) },
+                                                    supportingContent = if (plugin != null) {
+                                                        {
+                                                            Text(
+                                                                text = if (plugin.installed) {
+                                                                    "Installed • Tap to open • Hold to uninstall"
+                                                                } else {
+                                                                    "Plugin available • Tap to install"
+                                                                },
+                                                                maxLines = 1,
+                                                                overflow = TextOverflow.Ellipsis
+                                                            )
+                                                        }
+                                                    } else null,
+                                                    trailingContent = {
+                                                        if (plugin != null && busyPluginId == plugin.id) {
+                                                            CircularProgressIndicator(
+                                                                modifier = Modifier.size(18.dp),
+                                                                strokeWidth = 2.dp
+                                                            )
+                                                        } else if (plugin?.installed == true) {
+                                                            Icon(
+                                                                Icons.AutoMirrored.Filled.OpenInNew,
+                                                                contentDescription = "Open",
+                                                                tint = MaterialTheme.colorScheme.primary
+                                                            )
+                                                        } else {
+                                                            Icon(
+                                                                Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                                                contentDescription = null
+                                                            )
+                                                        }
+                                                    },
+                                                    onClick = null
                                                 )
                                             }
                                         },
-                                        onClick = null
+                                        onDismissed = { onUninstallPlugin(plugin!!) }
                                     )
+                                } else {
+                                    SegmentedCard {
+                                        SegmentedListItem(
+                                            modifier = (entry.detail?.let {
+                                                Modifier.televisionReturnFocus(it)
+                                            } ?: Modifier).combinedClickable(
+                                                onClick = { onEntryClick(entry) },
+                                                onLongClick = { onEntryLongClick(entry, row.label) }
+                                            ),
+                                            focusableOnTelevision = false,
+                                            centerSlots = true,
+                                            leadingContent = {
+                                                Box {
+                                                    FeaturePlateIcon(entry.icon)
+                                                    if ((entry.detail?.let { it in active } == true) ||
+                                                        (plugin?.installed == true && plugin.enabled)
+                                                    ) {
+                                                        Box(
+                                                            modifier = Modifier
+                                                                .align(Alignment.BottomEnd)
+                                                                .offset(x = 2.dp, y = 2.dp)
+                                                                .size(ActiveDotSize)
+                                                                .background(ActiveGreen, CircleShape)
+                                                        )
+                                                    }
+                                                }
+                                            },
+                                            headlineContent = { Text(row.label) },
+                                            supportingContent = if (plugin != null) {
+                                                {
+                                                    Text(
+                                                        text = if (plugin.installed) {
+                                                            "Installed • Tap to open • Hold to uninstall"
+                                                        } else {
+                                                            "Plugin available • Tap to install"
+                                                        },
+                                                        maxLines = 1,
+                                                        overflow = TextOverflow.Ellipsis
+                                                    )
+                                                }
+                                            } else null,
+                                            trailingContent = {
+                                                if (plugin != null && busyPluginId == plugin.id) {
+                                                    CircularProgressIndicator(
+                                                        modifier = Modifier.size(18.dp),
+                                                        strokeWidth = 2.dp
+                                                    )
+                                                } else if (plugin?.installed == true) {
+                                                    Icon(
+                                                        Icons.AutoMirrored.Filled.OpenInNew,
+                                                        contentDescription = "Open",
+                                                        tint = MaterialTheme.colorScheme.primary
+                                                    )
+                                                } else {
+                                                    Icon(
+                                                        Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                                        contentDescription = null
+                                                    )
+                                                }
+                                            },
+                                            onClick = null
+                                        )
+                                    }
                                 }
+                            }
                             }
                         }
                     }
@@ -1196,6 +1319,7 @@ fun LabsScreen(
                             ) {
                                 FilledTonalButton(
                                     onClick = {
+                                        performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
                                         pendingPluginAction = null
                                         runLaunchPlugin(plugin)
                                     },
@@ -1207,6 +1331,7 @@ fun LabsScreen(
                                 }
                                 OutlinedButton(
                                     onClick = {
+                                        performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
                                         pendingPluginAction = null
                                         runUninstallPlugin(plugin)
                                     },
@@ -1228,6 +1353,7 @@ fun LabsScreen(
                     if (!plugin.installed) {
                         TextButton(
                             onClick = {
+                                performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
                                 pendingPluginAction = null
                                 requestInstallPlugin(plugin)
                             }

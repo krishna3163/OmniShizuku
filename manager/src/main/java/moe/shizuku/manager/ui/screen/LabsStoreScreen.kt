@@ -46,6 +46,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
+import androidx.compose.material3.SwipeToDismiss
+import androidx.compose.material3.SwipeToDismissDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
@@ -410,135 +412,112 @@ fun LabsStoreScreen(
                             it.definition.githubRepo.equals(entry.repoFullName, ignoreCase = true)
                     }
                 val isBusy = busyEntryId == entry.id
+                val canSwipeDismiss = installedMatch != null && !isBusy
 
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
-                ) {
-                    Column(
-                        modifier = Modifier.padding(14.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                ) {
-                                    Text(
-                                        text = entry.name,
-                                        style = MaterialTheme.typography.titleMedium,
-                                        fontWeight = FontWeight.SemiBold,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                    if (entry.verifiedByCurator) {
-                                        Icon(
-                                            imageVector = Icons.Outlined.Verified,
-                                            contentDescription = "Verified",
-                                            modifier = Modifier.size(16.dp),
-                                            tint = MaterialTheme.colorScheme.primary
-                                        )
-                                    }
-                                }
-                                Text(
-                                    text = "${entry.repoFullName.ifBlank { entry.author }} • ${
-                                        if (entry.kind == PluginKind.ADB_MODULE) "ADB Module" else "Plugin APK"
-                                    }",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-
+                if (canSwipeDismiss) {
+                    SwipeToDismiss(
+                        state = rememberSwipeToDismissState(),
+                        directions = setOf(SwipeToDismissDefaults.DismissDirection.EndToStart),
+                        backgroundContent = { swipeProgress ->
                             Surface(
-                                color = if (entry.isHighTrustStars) {
-                                    MaterialTheme.colorScheme.primaryContainer
-                                } else {
-                                    MaterialTheme.colorScheme.surfaceVariant
-                                },
-                                shape = MaterialTheme.shapes.small
+                                color = MaterialTheme.colorScheme.errorContainer,
+                                shape = MaterialTheme.shapes.medium,
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .wrapContentSize(Alignment.CenterEnd)
+                                    .padding(end = 24.dp)
                             ) {
                                 Row(
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .padding(horizontal = 16.dp),
                                     verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(3.dp)
+                                    horizontalArrangement = Arrangement.End
                                 ) {
                                     Icon(
-                                        imageVector = Icons.Rounded.Star,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(14.dp),
-                                        tint = MaterialTheme.colorScheme.primary
+                                        Icons.Outlined.Delete,
+                                        contentDescription = "Uninstall",
+                                        tint = MaterialTheme.colorScheme.onErrorContainer
                                     )
+                                    Spacer(Modifier.width(8.dp))
                                     Text(
-                                        text = entry.stars.toString(),
-                                        style = MaterialTheme.typography.labelSmall,
+                                        text = "Uninstall",
+                                        color = MaterialTheme.colorScheme.onErrorContainer,
                                         fontWeight = FontWeight.SemiBold
                                     )
                                 }
                             }
-                        }
-
-                        if (entry.description.isNotBlank()) {
-                            Text(
-                                text = entry.description,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            if (isBusy) {
-                                CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
-                                Text("Installing...", style = MaterialTheme.typography.bodySmall)
-                            } else if (installedMatch != null) {
-                                FilledTonalButton(
-                                    onClick = {
+                        },
+                        dismissContent = { progress ->
+                            Card(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .graphicsLayer { translationX = progress },
+                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
+                            ) {
+                                PluginCardContent(
+                                    entry = entry,
+                                    installedMatch = installedMatch,
+                                    isBusy = isBusy,
+                                    onLaunch = {
                                         scope.launch {
-                                            val res = LabPluginManager.launchPlugin(context, installedMatch)
+                                            val res = LabPluginManager.launchPlugin(context, installedMatch!!)
                                             val msg = LabPluginManager.handleResultInUi(context, res, openWebUi)
                                             if (!msg.isNullOrBlank()) {
                                                 Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
                                             }
                                         }
-                                    }
-                                ) {
-                                    Icon(Icons.AutoMirrored.Outlined.OpenInNew, contentDescription = null, modifier = Modifier.size(16.dp))
-                                    Spacer(Modifier.width(4.dp))
-                                    Text("Open")
-                                }
-                                OutlinedButton(
-                                    onClick = {
+                                    },
+                                    onUninstall = {
                                         scope.launch {
-                                            val res = LabPluginManager.uninstallPlugin(context, installedMatch)
+                                            val res = LabPluginManager.uninstallPlugin(context, installedMatch!!)
                                             val msg = LabPluginManager.handleResultInUi(context, res, openWebUi)
                                             if (!msg.isNullOrBlank()) statusBanner = msg
                                             installedPlugins = LabPluginManager.loadPlugins(context)
                                         }
                                     }
-                                ) {
-                                    Icon(Icons.Outlined.Delete, contentDescription = null, modifier = Modifier.size(16.dp))
-                                    Spacer(Modifier.width(4.dp))
-                                    Text("Uninstall")
-                                }
-                            } else {
-                                FilledTonalButton(
-                                    onClick = { pendingAuditEntry = entry }
-                                ) {
-                                    Icon(Icons.Outlined.Download, contentDescription = null, modifier = Modifier.size(16.dp))
-                                    Spacer(Modifier.width(4.dp))
-                                    Text("Audit & Install")
-                                }
+                                )
+                            }
+                        },
+                        onDismissed = {
+                            scope.launch {
+                                val res = LabPluginManager.uninstallPlugin(context, installedMatch!!)
+                                val msg = LabPluginManager.handleResultInUi(context, res, openWebUi)
+                                if (!msg.isNullOrBlank()) statusBanner = msg
+                                installedPlugins = LabPluginManager.loadPlugins(context)
                             }
                         }
+                    )
+                } else {
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
+                    ) {
+                        PluginCardContent(
+                            entry = entry,
+                            installedMatch = installedMatch,
+                            isBusy = isBusy,
+                            onLaunch = {
+                                scope.launch {
+                                    val res = LabPluginManager.launchPlugin(context, installedMatch!!)
+                                    val msg = LabPluginManager.handleResultInUi(context, res, openWebUi)
+                                    if (!msg.isNullOrBlank()) {
+                                        Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+                                    }
+                                }
+                            },
+                            onUninstall = {
+                                scope.launch {
+                                    val res = LabPluginManager.uninstallPlugin(context, installedMatch!!)
+                                    val msg = LabPluginManager.handleResultInUi(context, res, openWebUi)
+                                    if (!msg.isNullOrBlank()) statusBanner = msg
+                                    installedPlugins = LabPluginManager.loadPlugins(context)
+                                }
+                            }
+                        )
                     }
                 }
+            }
             }
         }
     }
@@ -610,5 +589,117 @@ fun LabsStoreScreen(
                 refreshAll()
             }
         )
+    }
+}
+
+@Composable
+private fun PluginCardContent(
+    entry: StorePluginEntry,
+    installedMatch: LabPlugin?,
+    isBusy: Boolean,
+    onLaunch: () -> Unit,
+    onUninstall: () -> Unit,
+) {
+    Column(
+        modifier = Modifier.padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Text(
+                        text = entry.name,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    if (entry.verifiedByCurator) {
+                        Icon(
+                            imageVector = Icons.Outlined.Verified,
+                            contentDescription = "Verified",
+                            modifier = Modifier.size(16.dp),
+                            tint = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                }
+                Text(
+                    text = "${entry.repoFullName.ifBlank { entry.author }} • ${
+                        if (entry.kind == PluginKind.ADB_MODULE) "ADB Module" else "Plugin APK"
+                    }",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+
+            Surface(
+                color = if (entry.isHighTrustStars) {
+                    MaterialTheme.colorScheme.primaryContainer
+                } else {
+                    MaterialTheme.colorScheme.surfaceVariant
+                },
+                shape = MaterialTheme.shapes.small
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(3.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Star,
+                        contentDescription = null,
+                        modifier = Modifier.size(14.dp),
+                        tint = MaterialTheme.colorScheme.primary
+                    )
+                    Text(
+                        text = entry.stars.toString(),
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+            }
+        }
+
+        if (entry.description.isNotBlank()) {
+            Text(
+                text = entry.description,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            if (isBusy) {
+                CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+                Text("Installing...", style = MaterialTheme.typography.bodySmall)
+            } else if (installedMatch != null) {
+                FilledTonalButton(onClick = onLaunch) {
+                    Icon(Icons.AutoMirrored.Outlined.OpenInNew, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text("Open")
+                }
+                OutlinedButton(onClick = onUninstall) {
+                    Icon(Icons.Outlined.Delete, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text("Uninstall")
+                }
+            } else {
+                FilledTonalButton(onClick = { /* handled by parent */ }) {
+                    Icon(Icons.Outlined.Download, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text("Audit & Install")
+                }
+            }
+        }
     }
 }
