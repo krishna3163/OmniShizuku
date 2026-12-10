@@ -396,7 +396,9 @@ runs:
       working-directory: ${{ github.action_path }}
       run: |
         go get google.golang.org/genai@latest
+        go get github.com/gorilla/websocket@v1.5.4-0.20240701034025-d67f41855da4
         go mod tidy
+        test "$(go list -m -f '{{.Version}}' github.com/gorilla/websocket)" = "v1.5.4-0.20240701034025-d67f41855da4"
 
     - name: Run AI Triage Bot
       shell: bash

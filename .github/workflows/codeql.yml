@@ -23,6 +23,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          - language: go
+            build-mode: autobuild
           - language: java-kotlin
             build-mode: none
           - language: python
