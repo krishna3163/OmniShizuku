@@ -1,6 +1,7 @@
 package moe.shizuku.manager.ui.screen
 
 import android.content.Intent
+import android.util.Log
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -67,6 +68,7 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import moe.shizuku.manager.feature.plugin.LabPlugin
 import moe.shizuku.manager.feature.plugin.LabPluginManager
+import moe.shizuku.manager.feature.plugin.PluginOperationResult
 import moe.shizuku.manager.feature.plugin.LabPluginStore
 import moe.shizuku.manager.feature.plugin.LabsPluginStoreCatalog
 import moe.shizuku.manager.feature.plugin.PluginKind
@@ -109,6 +111,7 @@ fun LabsStoreScreen(
 
     var pendingAuditEntry by remember { mutableStateOf<StorePluginEntry?>(null) }
     var pendingAntivirusScan by remember { mutableStateOf<PreparedPluginScan.Scanned?>(null) }
+    var pendingSystemInstall by remember { mutableStateOf<Pair<String, String>?>(null) }
     var showGuideDialog by remember { mutableStateOf(false) }
     var showUploadDialog by remember { mutableStateOf(false) }
 
@@ -139,6 +142,15 @@ fun LabsStoreScreen(
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         scope.launch {
             installedPlugins = LabPluginManager.loadPlugins(context)
+        }
+        // Check if any pending system installer confirmation completed
+        pendingSystemInstall?.let { (pkgName, pluginName) ->
+            if (LabPluginManager.checkPendingInstall(context, pkgName)) {
+                Log.d("LabsStoreScreen", "Pending system install completed: $pkgName ($pluginName)")
+                Toast.makeText(context, "$pluginName installed successfully!", Toast.LENGTH_SHORT).show()
+                pendingSystemInstall = null
+                installedPlugins = LabPluginManager.loadPlugins(context)
+            }
         }
     }
 
@@ -563,8 +575,20 @@ fun LabsStoreScreen(
                     if (!msg.isNullOrBlank()) {
                         Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
                     }
-                    busyEntryId = null
-                    installedPlugins = LabPluginManager.loadPlugins(context)
+                    // Check if this was a system installer confirmation needed
+                    if (result is PluginOperationResult.NeedsUserAction) {
+                        result.pendingPackageName?.let { pkgName ->
+                            result.pendingPluginName?.let { pluginName ->
+                                pendingSystemInstall = pkgName to pluginName
+                                Log.d("LabsStoreScreen", "Pending system install: $pkgName ($pluginName)")
+                            }
+                        }
+                        // Don't reload immediately - wait for user to confirm in system dialog
+                        busyEntryId = null
+                    } else {
+                        busyEntryId = null
+                        installedPlugins = LabPluginManager.loadPlugins(context)
+                    }
                 }
             }
         )

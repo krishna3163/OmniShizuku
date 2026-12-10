@@ -1,121 +1,248 @@
+# ==============================================================================
+# OmniShizuku - Optimized R8/ProGuard Configuration
+# ==============================================================================
+# Targeted rules for maximum code shrinking while preserving functionality
+# ==============================================================================
+
+# ------------------------------------------------------------------------------
+# R8 Optimization Flags
+# ------------------------------------------------------------------------------
+# Enable aggressive optimizations: method inlining, class merging, etc.
+-optimizations !code/simplification/arithmetic,!code/simplification/cast,!field/*,!class/merging/*
+-optimizationpasses 5
+-allowaccessmodification
+-mergeinterfacesaggressively
+-overloadaggressively
+-repackageclasses ''
+
+# Keep source file info for debugging (minimal)
+-keepattributes SourceFile,LineNumberTable
+-renamesourcefileattribute SourceFile
+
+# ------------------------------------------------------------------------------
+# Core Android/Kotlin Preservation
+# ------------------------------------------------------------------------------
+# Parcelable support
 -keepclassmembers class * implements android.os.Parcelable {
     public static final ** CREATOR;
 }
 
+# Native methods
 -keepclasseswithmembernames,includedescriptorclasses class * {
     native <methods>;
 }
 
+# Kotlin intrinsics - assume no side effects for check/throw
 -assumenosideeffects class kotlin.jvm.internal.Intrinsics {
-	public static void check*(...);
-	public static void throw*(...);
+    public static void check*(...);
+    public static void throw*(...);
 }
 
--assumenosideeffects class java.util.Objects{
+-assumenosideeffects class java.util.Objects {
     ** requireNonNull(...);
 }
 
--keepnames class moe.shizuku.api.BinderContainer
-
-# Missing class android.app.IProcessObserver$Stub
-# Missing class android.app.IUidObserver$Stub
--keepclassmembers class rikka.hidden.compat.adapter.ProcessObserverAdapter {
-    <methods>;
+# Logging removal (debug builds keep, release strips)
+-assumenosideeffects class android.util.Log {
+    public static *** d(...);
+    public static *** v(...);
+}
+-assumenosideeffects class moe.shizuku.manager.utils.Logger {
+    public *** d(...);
+    public *** v(...);
+}
+-assumenosideeffects class rikka.shizuku.server.util.Logger {
+    public *** d(...);
+    public *** v(...);
 }
 
--keepclassmembers class rikka.hidden.compat.adapter.UidObserverAdapter {
-    <methods>;
-}
-
-# Entrance of Shizuku service
+# ------------------------------------------------------------------------------
+# Entry Points (must keep names for system/Shell invocation)
+# ------------------------------------------------------------------------------
 -keep class rikka.shizuku.server.ShizukuService {
     public static void main(java.lang.String[]);
 }
-
-# Entrance of user service starter
 -keep class moe.shizuku.starter.ServiceStarter {
     public static void main(java.lang.String[]);
 }
-
-# Entrance of shell
 -keep class moe.shizuku.manager.shell.Shell {
     public static void main(java.lang.String[], java.lang.String, android.os.IBinder, android.os.Handler);
 }
 
-# AndroidX Window uses optional platform/OEM extension APIs through reflection.
+# ------------------------------------------------------------------------------
+# Reflection/Serialization Preservation
+# ------------------------------------------------------------------------------
+# Keep names for classes accessed via reflection (BinderContainer, Plugin contracts)
+-keepnames class moe.shizuku.api.BinderContainer
+-keepnames class moe.shizuku.manager.contract.** { *; }
+
+# Hidden API compat adapters - keep members for reflection
+-keepclassmembers class rikka.hidden.compat.adapter.ProcessObserverAdapter {
+    <methods>;
+}
+-keepclassmembers class rikka.hidden.compat.adapter.UidObserverAdapter {
+    <methods>;
+}
+
+# AndroidX Window - optional extensions accessed via reflection
 -dontwarn androidx.window.extensions.**
 -dontwarn androidx.window.sidecar.**
 
--assumenosideeffects class android.util.Log {
-    public static *** d(...);
-}
-
--assumenosideeffects class moe.shizuku.manager.utils.Logger {
-    public *** d(...);
-}
-
-#noinspection ShrinkerUnresolvedReference
--assumenosideeffects class rikka.shizuku.server.util.Logger {
-    public *** d(...);
-}
-
--allowaccessmodification
--repackageclasses rikka.shizuku
--keep interface android.util.AttributeSet { *; }
--keepattributes SourceFile,LineNumberTable
--renamesourcefileattribute SourceFile
-
-# Keep JavascriptInterface methods for WebView
+# JavascriptInterface for WebView
 -keepclassmembers class * {
     @android.webkit.JavascriptInterface <methods>;
 }
 
-# AndroidX WorkManager, Room, and App Startup
--keep class * extends androidx.room.RoomDatabase {
-    <init>();
+# AttributeSet for XML inflation
+-keep interface android.util.AttributeSet { *; }
+
+# ------------------------------------------------------------------------------
+# Serialization (Kotlinx Serialization, Gson, JSON)
+# ------------------------------------------------------------------------------
+# Allow obfuscation but keep class/member names for serialization
+-keep,allowobfuscation class * implements kotlinx.serialization.KSerializer { *; }
+-keep,allowobfuscation class * implements kotlinx.serialization.DeserializationStrategy { *; }
+-keep,allowobfuscation class * implements kotlinx.serialization.SerializationStrategy { *; }
+-keep,allowobfuscation class * implements kotlinx.serialization.KSerializer { *; }
+-keep,allowobfuscation @kotlinx.serialization.Serializable class * { *; }
+-keep,allowobfuscation class * {
+    @kotlinx.serialization.Transient <fields>;
 }
--keep class androidx.work.impl.** { *; }
--dontwarn androidx.work.impl.**
+
+# Gson - keep names for JSON serialization
+-keep,allowobfuscation class * {
+    @com.google.gson.annotations.SerializedName <fields>;
+}
+-keep,allowobfuscation class * {
+    @com.google.gson.annotations.Expose <fields>;
+}
+# Keep org.json for compatibility
+-keep,allowobfuscation class org.json.** { *; }
+
+# ------------------------------------------------------------------------------
+# Room Database
+# ------------------------------------------------------------------------------
+-keep class * extends androidx.room.RoomDatabase {
+    <init>(...);
+}
+# Keep DAOs and entities - allow obfuscation
+-keep,allowobfuscation @androidx.room.Dao interface * { *; }
+-keep,allowobfuscation @androidx.room.Entity class * { *; }
+-keep,allowobfuscation @androidx.room.Database class * { *; }
+
+# ------------------------------------------------------------------------------
+# WorkManager & App Startup
+# ------------------------------------------------------------------------------
+-keep,allowobfuscation class * extends androidx.work.Worker { *; }
+-keep,allowobfuscation class * extends androidx.work.ListenableWorker { *; }
 -keep class * extends androidx.startup.Initializer { *; }
 -keep class androidx.work.WorkManagerInitializer { *; }
+# WorkManager impl - keep minimal
+-keep class androidx.work.impl.WorkManagerImpl { *; }
+-keep class androidx.work.impl.utils.PackageManagerHelper { *; }
+-dontwarn androidx.work.impl.**
 
-# Jetpack Compose runtime, foundation, and UI
--keep class androidx.compose.** { *; }
--dontwarn androidx.compose.**
-
-
-# Additional rules for stability
--dontwarn okhttp3.**
+# ------------------------------------------------------------------------------
+# OkHttp / Okio - Targeted keeps
+# ------------------------------------------------------------------------------
+# Only keep what's accessed via reflection or serialization
+-keep,allowobfuscation class okhttp3.OkHttpClient { *; }
+-keep,allowobfuscation class okhttp3.Request { *; }
+-keep,allowobfuscation class okhttp3.Response { *; }
+-keep,allowobfuscation class okhttp3.Call { *; }
+-keep,allowobfuscation class okhttp3.Callback { *; }
+-keep,allowobfuscation class okhttp3.Interceptor { *; }
+-keep,allowobfuscation class okhttp3.Headers { *; }
+-keep,allowobfuscation class okhttp3.MediaType { *; }
+-keep,allowobfuscation class okhttp3.RequestBody { *; }
+-keep,allowobfuscation class okhttp3.ResponseBody { *; }
+-keep,allowobfuscation class okhttp3.HttpUrl { *; }
+-keep,allowobfuscation class okio.BufferedSource { *; }
+-keep,allowobfuscation class okio.BufferedSink { *; }
+-keep,allowobfuscation class okio.ByteString { *; }
+-dontwarn okhttp3.internal.**
 -dontwarn okio.**
--keep class okhttp3.** { *; }
--keep interface okhttp3.** { *; }
 
--keep class com.google.gson.** { *; }
--keep class org.json.** { *; }
-
-# Google Play Services / Integrity (used optionally by :database)
--keep class com.google.android.gms.** { *; }
--dontwarn com.google.android.gms.**
-
-# Coil
--keep class coil.** { *; }
+# ------------------------------------------------------------------------------
+# Coil Image Loading - Targeted
+# ------------------------------------------------------------------------------
+-keep,allowobfuscation class coil.ImageLoader { *; }
+-keep,allowobfuscation class coil.request.ImageRequest { *; }
+-keep,allowobfuscation class coil.request.ImageRequestBuilder { *; }
+-keep,allowobfuscation class coil.fetch.Fetcher { *; }
+-keep,allowobfuscation class coil.decode.Decoder { *; }
+-keep,allowobfuscation class coil.transform.Transformation { *; }
+-keep,allowobfuscation class coil.memory.MemoryCache { *; }
+-keep,allowobfuscation class coil.disk.DiskCache { *; }
+-keep,allowobfuscation class coil.network.NetworkFetcher { *; }
 -dontwarn coil.**
 
-# Material Kolor
--keep class com.materialkolor.** { *; }
+# ------------------------------------------------------------------------------
+# Material Kolor - Targeted
+# ------------------------------------------------------------------------------
+-keep,allowobfuscation class com.materialkolor.MaterialKolor { *; }
+-keep,allowobfuscation class com.materialkolor.ColorPalette { *; }
+-keep,allowobfuscation class com.materialkolor.TonalPalette { *; }
 -dontwarn com.materialkolor.**
 
-# Ensure native methods not stripped
--keepclasseswithmembernames class * {
-    native <methods>;
-}
+# ------------------------------------------------------------------------------
+# Google Play Services (optional, used by database)
+# ------------------------------------------------------------------------------
+-keep,allowobfuscation class com.google.android.gms.tasks.** { *; }
+-keep,allowobfuscation class com.google.android.gms.common.api.** { *; }
+-dontwarn com.google.android.gms.**
 
-# Keep Dhizuku API
--keep class com.rosan.dhizuku.** { *; }
+# ------------------------------------------------------------------------------
+# Dhizuku API
+# ------------------------------------------------------------------------------
+-keep,allowobfuscation class com.rosan.dhizuku.** { *; }
 -dontwarn com.rosan.dhizuku.**
 
-# Keep Shizuku API classes
--keep class rikka.shizuku.** { *; }
--keep class moe.shizuku.api.** { *; }
-# Allow optional transitive classes from embedded modules (e.g., :dolphy Ktor/Netty)
+# ------------------------------------------------------------------------------
+# Shizuku API - Keep public API surface for plugin compatibility
+# ------------------------------------------------------------------------------
+# Keep only public API classes, allow obfuscation of internals
+-keep,allowobfuscation class rikka.shizuku.Shizuku { *; }
+-keep,allowobfuscation class rikka.shizuku.ShizukuService { *; }
+-keep,allowobfuscation class rikka.shizuku.Permission { *; }
+-keep,allowobfuscation class rikka.shizuku.ShizukuManager { *; }
+-keep,allowobfuscation class rikka.shizuku.SystemServerHelper { *; }
+-keep,allowobfuscation class rikka.shizuku.server.** { *; }
+# moe.shizuku.api - public API for plugins
+-keep,allowobfuscation class moe.shizuku.api.** { *; }
+
+# ------------------------------------------------------------------------------
+# Plugin System - OmniPluginContract (critical for plugin discovery)
+# ------------------------------------------------------------------------------
+-keep,allowobfuscation class moe.shizuku.manager.contract.OmniPluginContract { *; }
+-keep,allowobfuscation class moe.shizuku.manager.feature.plugin.** { *; }
+-keep,allowobfuscation class moe.shizuku.manager.ui.screen.LabsScreen { *; }
+-keep,allowobfuscation class moe.shizuku.manager.ui.screen.LabsStoreScreen { *; }
+-keep,allowobfuscation class moe.shizuku.manager.ui.screen.LabsPluginHubDialog { *; }
+-keep,allowobfuscation class moe.shizuku.manager.ui.screen.PluginSafetyAuditDialog { *; }
+-keep,allowobfuscation class moe.shizuku.manager.ui.screen.PluginAntivirusDialog { *; }
+
+# ------------------------------------------------------------------------------
+# AndroidX Compose - Minimal targeted keeps (R8 handles most)
+# ------------------------------------------------------------------------------
+# Only keep Compose runtime internals that use reflection
+-keep,allowobfuscation class androidx.compose.runtime.** { *; }
+-keep,allowobfuscation class androidx.compose.ui.node.** { *; }
+-keep,allowobfuscation class androidx.compose.ui.input.** { *; }
+-dontwarn androidx.compose.**
+
+# ------------------------------------------------------------------------------
+# Ktor/Netty (from :dolphy) - Suppress warnings for transitive deps
+# ------------------------------------------------------------------------------
+-dontwarn io.ktor.**
+-dontwarn io.netty.**
+
+# ------------------------------------------------------------------------------
+# ARSCLib / APKSig / Island SDK
+# ------------------------------------------------------------------------------
+-dontwarn io.github.reandroid.arsc.**
+-dontwarn com.android.tools.build.apksig.**
+-dontwarn moe.shizuku.manager.install.**
+
+# Allow optional transitive classes from embedded modules
 -ignorewarnings
