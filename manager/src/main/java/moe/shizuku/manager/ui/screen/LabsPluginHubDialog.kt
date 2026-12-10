@@ -1,5 +1,6 @@
 package moe.shizuku.manager.ui.screen
 
+import android.content.Intent
 import android.net.Uri
 import android.view.HapticFeedbackConstants
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -21,14 +22,18 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material.icons.outlined.AddCircleOutline
 import androidx.compose.material.icons.outlined.Archive
+import androidx.compose.material.icons.outlined.Backup
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.FilterList
 import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material.icons.outlined.Restore
 import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.ShoppingBag
+import androidx.compose.material.icons.outlined.Star
+import androidx.compose.material.icons.filled.Star as FilledStar
 import androidx.compose.material3.AlertDialog
-import kotlin.collections.mutableSetOf
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
@@ -69,6 +74,9 @@ import moe.shizuku.manager.feature.plugin.LabPluginManager
 import moe.shizuku.manager.feature.plugin.LabPluginStore
 import moe.shizuku.manager.feature.plugin.PluginKind
 import moe.shizuku.manager.feature.plugin.PluginSettingsStore
+import moe.shizuku.manager.feature.plugin.PluginUpdateStore
+import moe.shizuku.manager.feature.plugin.PluginRatingStore
+import moe.shizuku.manager.feature.plugin.PluginBackupStore
 import moe.shizuku.manager.ui.Detail
 
 @Composable
@@ -129,6 +137,9 @@ internal fun LabsPluginHubDialog(
     onDeleteShortcut: (CustomLabEntry) -> Unit,
     onToggleBuiltIn: (Detail, Boolean) -> Unit,
     onRestoreAllBuiltIns: () -> Unit,
+    onCheckUpdates: () -> Unit,
+    onBackupPlugins: (Uri) -> Unit,
+    onRestorePlugins: (Uri) -> Unit,
 ) {
     var selectedTab by remember { mutableIntStateOf(0) }
     val tabs = listOf("Plugins", "Add Plugin", "Built-in (${builtInItems.size - disabledBuiltIns.size}/${builtInItems.size})")
@@ -210,6 +221,25 @@ internal fun LabsPluginHubDialog(
                                 onOpenStore()
                             },
                             onRestoreCurated = onRestoreCurated,
+                            onCheckUpdates = onCheckUpdates,
+                            onBackupPlugins = onBackupPlugins,
+                            onRestorePlugins = onRestorePlugins,
+                        )
+                                            val base64 = input.readText()
+                                            val success = PluginBackupStore.importBackupFromBase64(context, base64)
+                                            if (success) {
+                                                hubStatusMessage = "Backup restored successfully"
+                                                Toast.makeText(context, "Backup restored", Toast.LENGTH_SHORT).show()
+                                            } else {
+                                                hubStatusMessage = "Failed to restore backup"
+                                                Toast.makeText(context, "Failed to restore backup", Toast.LENGTH_SHORT).show()
+                                            }
+                                            reloadPluginState()
+                                            busyPluginId = null
+                                        }
+                                    }
+                                }
+                            },
                         )
 
                         1 -> AddPluginTabContent(
@@ -253,7 +283,24 @@ private fun PluginsTabContent(
     onInstallLocalZip: () -> Unit,
     onOpenStore: () -> Unit,
     onRestoreCurated: () -> Unit,
+    onCheckUpdates: () -> Unit,
+    onBackupPlugins: () -> Unit,
+    onRestorePlugins: () -> Unit,
 ) {
+    var checkingUpdates by remember { mutableStateOf(false) }
+    
+    val backupFilePicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) onRestorePlugins(uri)
+    }
+    
+    val shareIntent = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/json")
+    ) { uri ->
+        if (uri != null) onBackupPlugins(uri)
+    }
+
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -273,6 +320,35 @@ private fun PluginsTabContent(
             Icon(Icons.Outlined.ShoppingBag, contentDescription = null, modifier = Modifier.size(16.dp))
             Spacer(Modifier.width(6.dp))
             Text("Labs Store", maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        OutlinedButton(
+            onClick = {
+                performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                onCheckUpdates()
+            },
+            enabled = !checkingUpdates
+        ) {
+            if (checkingUpdates) {
+                CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                Spacer(Modifier.width(4.dp))
+                Text("Checking...")
+            } else {
+                Icon(Icons.Outlined.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(4.dp))
+                Text("Check Updates")
+            }
+        }
+        IconButton(onClick = {
+            performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+            shareIntent.launch("omnishizuku_plugins_backup.json")
+        }) {
+            Icon(Icons.Outlined.Backup, contentDescription = "Backup plugins", modifier = Modifier.size(24.dp))
+        }
+        IconButton(onClick = {
+            performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+            backupFilePicker.launch(arrayOf("application/json"))
+        }) {
+            Icon(Icons.Outlined.Restore, contentDescription = "Restore plugins", modifier = Modifier.size(24.dp))
         }
     }
 
@@ -452,7 +528,7 @@ private fun PluginsTabContent(
                                 style = MaterialTheme.typography.labelSmall,
                                 color = if (plugin.installed) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
                             )
-                        }
+                         }
                         Surface(
                             color = if (plugin.installed) {
                                 MaterialTheme.colorScheme.primaryContainer
@@ -473,6 +549,34 @@ private fun PluginsTabContent(
                             )
                         }
                     }
+                    
+                    // Show user rating if available
+                    val userRating = PluginRatingStore.getUserRating(context, plugin.id)
+                    if (userRating != null && plugin.installed) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            (1..5).forEach { star ->
+                                Icon(
+                                    imageVector = if (star <= userRating.stars) FilledStar else Icons.Outlined.Star,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(14.dp),
+                                    tint = MaterialTheme.colorScheme.primary
+                                )
+                            }
+                            if (userRating.review?.isNotBlank() == true) {
+                                Text(
+                                    text = "\"${userRating.review}\"",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                    }
 
                     if (plugin.description.isNotBlank()) {
                         Text(
@@ -491,6 +595,34 @@ private fun PluginsTabContent(
                             CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
                             Text("Working...", style = MaterialTheme.typography.bodySmall)
                         } else if (plugin.installed) {
+                            val hasUpdate = PluginUpdateStore.isUpdateAvailable(context, plugin.id)
+                            val updateVersion = PluginUpdateStore.getLastKnownVersion(context, plugin.id)
+                            
+                            if (hasUpdate) {
+                                // Update available indicator
+                                Surface(
+                                    color = MaterialTheme.colorScheme.errorContainer,
+                                    shape = MaterialTheme.shapes.small
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                    ) {
+                                        Icon(
+                                            Icons.Outlined.SystemUpdate,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(14.dp),
+                                            tint = MaterialTheme.colorScheme.onErrorContainer
+                                        )
+                                        Spacer(Modifier.width(4.dp))
+                                        Text(
+                                            text = "Update to v$updateVersion",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onErrorContainer
+                                        )
+                                    }
+                                }
+                            }
+                            
                             FilledTonalButton(
                                 onClick = {
                                     performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
@@ -501,15 +633,30 @@ private fun PluginsTabContent(
                                 Spacer(Modifier.width(4.dp))
                                 Text("Open")
                             }
-                            OutlinedButton(
-                                onClick = {
-                                    performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
-                                    onUninstallPlugin(plugin)
+                            
+                            if (hasUpdate) {
+                                FilledTonalButton(
+                                    onClick = {
+                                        performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                                        onInstallPlugin(plugin) // Re-install will trigger update
+                                    },
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Icon(Icons.Outlined.SystemUpdate, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Spacer(Modifier.width(4.dp))
+                                    Text("Update")
                                 }
-                            ) {
-                                Icon(Icons.Outlined.Delete, contentDescription = null, modifier = Modifier.size(16.dp))
-                                Spacer(Modifier.width(4.dp))
-                                Text("Uninstall")
+                            } else {
+                                OutlinedButton(
+                                    onClick = {
+                                        performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                                        onUninstallPlugin(plugin)
+                                    }
+                                ) {
+                                    Icon(Icons.Outlined.Delete, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Spacer(Modifier.width(4.dp))
+                                    Text("Uninstall")
+                                }
                             }
                         } else {
                             FilledTonalButton(
@@ -554,6 +701,11 @@ private fun PluginsTabContent(
         val depNames = dependencies.mapNotNull { depId ->
             allPlugins.firstOrNull { it.id == depId }?.name
         }
+        val userRating = PluginRatingStore.getUserRating(context, target.id)
+        var ratingStars by remember { mutableStateOf(userRating?.stars ?: 0) }
+        var ratingReview by remember { mutableStateOf(userRating?.review ?: "") }
+        var showRatingDialog by remember { mutableStateOf(false) }
+        
         AlertDialog(
             onDismissRequest = { longPressedPlugin = null },
             title = { Text(target.name) },
@@ -609,6 +761,59 @@ private fun PluginsTabContent(
                                     )
                                 }
                             }
+                        }
+                    }
+                    // Rating section
+                    if (target.installed) {
+                        Column(
+                            modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(
+                                text = "Your Rating",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                (1..5).forEach { star ->
+                                    IconButton(
+                                        onClick = {
+                                            performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                                            ratingStars = star
+                                            PluginRatingStore.setUserRating(context, target.id, star, ratingReview.takeIf { it.isNotBlank() })
+                                        }
+                                    ) {
+                                        Icon(
+                                            imageVector = if (star <= ratingStars) FilledStar else Icons.Outlined.Star,
+                                            contentDescription = "Rate $star stars",
+                                            tint = MaterialTheme.colorScheme.primary
+                                        )
+                                    }
+                                }
+                                Spacer(Modifier.weight(1f))
+                                if (userRating != null) {
+                                    TextButton(onClick = {
+                                        performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                                        PluginRatingStore.removeUserRating(context, target.id)
+                                        ratingStars = 0
+                                        ratingReview = ""
+                                    }) {
+                                        Text("Remove")
+                                    }
+                                }
+                            }
+                            OutlinedTextField(
+                                value = ratingReview,
+                                onValueChange = { ratingReview = it },
+                                modifier = Modifier.fillMaxWidth(),
+                                singleLine = false,
+                                maxLines = 3,
+                                label = { Text("Write a review (optional)") },
+                                placeholder = { Text("What do you think about this plugin?") }
+                            )
                         }
                     }
                 }

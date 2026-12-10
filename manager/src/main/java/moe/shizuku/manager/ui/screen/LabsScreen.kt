@@ -114,6 +114,8 @@ import moe.shizuku.manager.feature.plugin.LabPluginStore
 import moe.shizuku.manager.feature.plugin.LabsPluginStoreCatalog
 import moe.shizuku.manager.feature.plugin.PluginKind
 import moe.shizuku.manager.feature.plugin.PreparedPluginScan
+import moe.shizuku.manager.feature.plugin.PluginUpdateStore
+import moe.shizuku.manager.feature.plugin.PluginBackupStore
 import moe.shizuku.manager.feature.plugin.StorePluginEntry
 import moe.shizuku.manager.feature.registry.FeatureRegistry
 import moe.shizuku.manager.module.ModuleWebViewActivity
@@ -623,6 +625,25 @@ fun LabsScreen(
             hubStatusMessage = toastMsg
             if (!toastMsg.isNullOrBlank()) {
                 Toast.makeText(context, toastMsg, Toast.LENGTH_SHORT).show()
+            }
+            busyPluginId = null
+            reloadPluginState()
+        }
+    }
+
+    fun checkForUpdates() {
+        if (busyPluginId != null) return
+        busyPluginId = "check-updates"
+        hubStatusMessage = "Checking for plugin updates..."
+        scope.launch {
+            val updates = PluginUpdateStore.checkForUpdates(context, plugins)
+            val updateCount = updates.count { it.value != null }
+            if (updateCount > 0) {
+                hubStatusMessage = "Found $updateCount plugin update(s) available!"
+                Toast.makeText(context, "Found $updateCount plugin update(s)", Toast.LENGTH_LONG).show()
+            } else {
+                hubStatusMessage = "All plugins are up to date."
+                Toast.makeText(context, "All plugins are up to date", Toast.LENGTH_SHORT).show()
             }
             busyPluginId = null
             reloadPluginState()
@@ -1284,7 +1305,43 @@ fun LabsScreen(
                 },
                 onRestoreAllBuiltIns = {
                     disabledBuiltIns = BuiltInLabVisibilityStore.restoreAll(context)
-                }
+                },
+                onCheckUpdates = checkForUpdates,
+                onBackupPlugins = { uri ->
+                    scope.launch {
+                        PluginBackupStore.exportBackupAsBase64(context)?.let { base64 ->
+                            context.contentResolver.openOutputStream(uri)?.use { out ->
+                                out.write(base64.toByteArray())
+                            }
+                            hubStatusMessage = "Backup exported successfully"
+                            Toast.makeText(context, "Backup exported", Toast.LENGTH_SHORT).show()
+                        } ?: run {
+                            hubStatusMessage = "Failed to create backup"
+                            Toast.makeText(context, "Failed to create backup", Toast.LENGTH_SHORT).show()
+                        }
+                    }
+                },
+                onRestorePlugins = { uri ->
+                    if (busyPluginId == null) {
+                        busyPluginId = "restore-backup"
+                        hubStatusMessage = "Restoring backup..."
+                        scope.launch {
+                            context.contentResolver.openInputStream(uri)?.use { input ->
+                                val base64 = input.readText()
+                                val success = PluginBackupStore.importBackupFromBase64(context, base64)
+                                if (success) {
+                                    hubStatusMessage = "Backup restored successfully"
+                                    Toast.makeText(context, "Backup restored", Toast.LENGTH_SHORT).show()
+                                } else {
+                                    hubStatusMessage = "Failed to restore backup"
+                                    Toast.makeText(context, "Failed to restore backup", Toast.LENGTH_SHORT).show()
+                                }
+                                reloadPluginState()
+                                busyPluginId = null
+                            }
+                        }
+                    }
+                },
             )
         }
 
