@@ -93,10 +93,8 @@
 -keep class com.google.gson.** { *; }
 -keep class org.json.** { *; }
 
-# Crash reporting
--keep class com.google.firebase.** { *; }
+# Google Play Services / Integrity (used optionally by :database)
 -keep class com.google.android.gms.** { *; }
--dontwarn com.google.firebase.**
 -dontwarn com.google.android.gms.**
 
 # Coil

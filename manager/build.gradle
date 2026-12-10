@@ -70,8 +70,6 @@ plugins {
     id('org.jetbrains.kotlin.plugin.compose')
     id('org.jetbrains.kotlin.plugin.serialization')
     id('dev.rikka.tools.refine')
-    id('com.google.gms.google-services')
-    id('com.google.firebase.crashlytics')
 }
 
 android {
@@ -114,9 +112,6 @@ android {
             shrinkResources = true
             vcsInfo.include = false
             proguardFiles 'proguard-rules.pro'
-            firebaseCrashlytics {
-                mappingFileUploadEnabled = false
-            }
         }
     }
     splits {
@@ -251,9 +246,6 @@ dependencies {
     implementation 'com.google.zxing:core:3.5.4'
     implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-core:1.11.0'
     implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0-rc02'
-    implementation platform('com.google.firebase:firebase-bom:34.19.0')
-    implementation 'com.google.firebase:firebase-crashlytics'
-    implementation 'com.google.firebase:firebase-analytics'
 
     implementation project(':server')
     implementation project(':rish')
