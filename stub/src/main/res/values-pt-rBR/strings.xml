@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Shizuku</string>
+    <string name="permission_group_label" translatable="false">Shizuku</string>
+    <string name="permission_group_description" translatable="false">@string/permission_label</string>
+    <string name="permission_label">acessar o Shizuku</string>
+    <string name="permission_description">Permite que o app use o Shizuku.</string>
+    <string name="dhizuku_app_name">Dhizuku</string>
+    <string name="dhizuku_permission_label">acessar o Dhizuku (OmniShizuku)</string>
+    <string name="dhizuku_permission_description">Permite que o app use o Dhizuku por meio do OmniShizuku.</string>
+</resources>

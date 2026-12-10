@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">ShizuTools Suite</string>
+    <string name="start">Iniciar</string>
+    <string name="themepatcher">ThemePatcher</string>
+    <string name="lookback">LookBack</string>
+    <string name="soundmaster">SoundMaster</string>
+    <string name="new_slider_for">Selecione qual app controlar:</string>
+    <string name="no_sliders_added">Nenhum controle deslizante adicionado</string>
+    <string name="new_slider">Novo controle deslizante</string>
+    <string name="ensure_no_adb_restrictions">Abra o app Shizuku para confirmar que não há avisos.</string>
+    <string name="directions_lookback">Selecione um arquivo APK para ser instalado como downgrade.</string>
+    <string name="stereo">Estéreo:</string>
+    <string name="left">Esquerda</string>
+    <string name="right">Direita</string>
+    <string name="eq">EQ:</string>
+    <string name="low_bands">Graves</string>
+    <string name="mid_bands">Médios</string>
+    <string name="high_bands">Agudos</string>
+    <string name="switch_output_device">Trocar dispositivo de saída:</string>
+    <string name="default_">Padrão</string>
+    <string name="patched">Aplicado - </string>
+    <string name="select_audio_output">Selecione a saída de áudio:</string>
+    <string name="soundmaster_initial_noti">Desative o %1$s antes de desligar o dispositivo.</string>
+    <string name="none">Nenhum</string>
+    <string name="permission_error">Erro de permissão! Abra o app Shizuku para saber mais.</string>
+    <string name="search_for_app">Digite para pesquisar um app</string>
+    <string name="show_on_volume_change">Visível ao mudar o volume</string>
+    <string name="show_soundmaster_notification">Mostrar notificação de controle</string>
+    <string name="open_controls">Abrir controles</string>
+    <string name="auto_hide_soundmaster">Ocultar após um tempo</string>
+    <string name="themepatcher_initial_noti">Faça um teste curto na loja de temas…</string>
+    <string name="themepatcher_patching">O ThemePatcher está aplicando os patches </string>
+</resources>
