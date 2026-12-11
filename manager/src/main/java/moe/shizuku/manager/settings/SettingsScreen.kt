@@ -768,6 +768,10 @@ fun SettingsScreen(
                             onMotionBlurStrengthChange = { value ->
                                 ShizukuSettings.setMotionBlurStrength(value)
                                 motionBlurStrength = value
+                            },
+                            startupAnimation = ShizukuSettings.getStartupAnimation(),
+                            onStartupAnimationChange = { value ->
+                                ShizukuSettings.setStartupAnimation(value)
                             }
                         )
                         SettingsSection.SECURITY -> {
@@ -1511,7 +1515,9 @@ private fun LazyListScope.appearanceSectionContent(
     onSwipeBetweenTabsChange: (Boolean) -> Unit,
     onMotionBlurChange: (Boolean) -> Unit,
     onMotionBlurIntensityChange: (Int) -> Unit,
-    onMotionBlurStrengthChange: (Int) -> Unit
+    onMotionBlurStrengthChange: (Int) -> Unit,
+    startupAnimation: Int,
+    onStartupAnimationChange: (Int) -> Unit
 ) {
     item {
         SettingsGroup(title = stringResource(R.string.settings_language)) {
@@ -1590,6 +1596,24 @@ private fun LazyListScope.appearanceSectionContent(
                     summary = stringResource(R.string.settings_motion_blur_strength_summary, motionBlurStrength),
                     value = motionBlurStrength,
                     onValueChange = onMotionBlurStrengthChange
+                )
+            }
+            GroupDivider()
+            SettingsRow(
+                icon = R.drawable.ic_outline_play_arrow_24,
+                title = stringResource(R.string.settings_startup_animation),
+                summary = stringResource(R.string.settings_startup_animation_summary),
+                onClick = { onStartupAnimationChange((startupAnimation + 1) % 3) }
+            ) {
+                Text(
+                    text = when (startupAnimation) {
+                        0 -> stringResource(R.string.settings_startup_animation_off)
+                        1 -> stringResource(R.string.settings_startup_animation_default)
+                        2 -> stringResource(R.string.settings_startup_animation_custom)
+                        else -> stringResource(R.string.settings_startup_animation_default)
+                    },
+                    style = OmniTokens.labelLarge(),
+                    color = OmniTokens.brandPrimary()
                 )
             }
         }

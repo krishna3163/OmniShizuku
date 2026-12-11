@@ -2,7 +2,8 @@
     androidx.compose.foundation.layout.ExperimentalLayoutApi::class,
     androidx.compose.foundation.ExperimentalFoundationApi::class,
     androidx.compose.material3.ExperimentalMaterial3Api::class,
-    androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class
+    androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class,
+    androidx.compose.material3.windowsizeclass.ExperimentalMaterial3WindowSizeClassApi::class
 )
 
 package moe.shizuku.manager.home
@@ -177,6 +178,17 @@ import moe.shizuku.manager.module.ModuleSettings
 import moe.shizuku.manager.module.update.SheveryUpdateChecker
 import moe.shizuku.manager.compat.StubManager
 import moe.shizuku.manager.utils.ShizukuStateMachine
+import androidx.compose.material3.windowsizeclass.WindowSizeClass
+import androidx.compose.material3.windowsizeclass.WindowWidthSizeClass
+import androidx.compose.material3.windowsizeclass.rememberWindowSizeClass
+import androidx.core.view.WindowCompat
+import androidx.compose.material3.NavigationRail
+import androidx.compose.material3.NavigationRailItem
+import androidx.compose.material3.NavigationRailItemDefaults
+import androidx.compose.foundation.layout.weight
+import moe.shizuku.manager.ui.compose.AdaptiveNavItem
+import moe.shizuku.manager.ui.compose.rememberAdaptiveNavItems
+import moe.shizuku.manager.ui.NavigationSlot
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.*
 import java.io.File
@@ -555,7 +567,18 @@ abstract class HomeActivity : AppActivity() {
                 CompositionLocalProvider(
                     LocalFloatingNavBarVisible provides floatingNavBarVisible
                 ) {
-                    var showSplashAnimation by rememberSaveable { mutableStateOf(true) }
+                    // Startup animation: only on cold start and when enabled in settings
+                    val startupAnimationSetting = remember { ShizukuSettings.getStartupAnimation() }
+                    val isColdStart = HomeActivity.isColdStart()
+                    val shouldShowSplash = remember(startupAnimationSetting, isColdStart) {
+                        startupAnimationSetting != 0 && isColdStart
+                    }
+                    var showSplashAnimation by rememberSaveable { mutableStateOf(shouldShowSplash) }
+
+                    // Mark warm start after first composition
+                    LaunchedEffect(Unit) {
+                        HomeActivity.markWarmStart()
+                    }
 
                     Box(
                         Modifier
@@ -567,7 +590,14 @@ abstract class HomeActivity : AppActivity() {
                                 alpha = 1f - tabBackProgress * 0.08f
                             }
                     ) {
-                        if (!unlocked) {
+                        if (showSplashAnimation) {
+                            AppOpeningSplashScreen(
+                                onAnimationEnd = {
+                                    showSplashAnimation = false
+                                },
+                                animationType = startupAnimationSetting
+                            )
+                        } else if (!unlocked) {
                         LockedScreen(
                             onUnlock = {
                                 AuthManager.authenticate(
@@ -607,35 +637,31 @@ abstract class HomeActivity : AppActivity() {
                                 tabBackProgress = 0f
                             }
                         }
-                        Box(Modifier.fillMaxSize()) {
-                        Scaffold(
-                        contentWindowInsets = WindowInsets(0.dp)
-                    ) { innerPadding ->
-                    Box(modifier = Modifier.padding(innerPadding).fillMaxSize()) {
-                        val pagerState = rememberPagerState(
-                            initialPage = selectedTab.coerceIn(0, 4),
-                            pageCount = { 5 }
-                        )
-                        val hostView = androidx.compose.ui.platform.LocalView.current
-                        LaunchedEffect(selectedTab, swipeBetweenTabs) {
-                            if (swipeBetweenTabs && pagerState.targetPage != selectedTab) {
-                                try {
-                                    pagerState.animateScrollToPage(selectedTab.coerceIn(0, 4))
-                                } catch (_: Exception) {
+                        // Adaptive navigation based on window size class
+                        val windowSizeClass = rememberWindowSizeClass()
+                        val windowWidthSizeClass = windowSizeClass.windowWidthSizeClass
+
+                        // Build adaptive nav items from resolved nav slots
+                        val adaptiveNavItems = remember(resolvedNavSlots) {
+                            resolvedNavSlots.mapNotNull { slot ->
+                                when (slot) {
+                                    is NavSlot.CoreTab -> AdaptiveNavItem(
+                                        title = slot.label,
+                                        icon = slot.icon,
+                                        route = "tab_${slot.tabIndex}",
+                                        alwaysShow = true
+                                    )
+                                    is NavSlot.PinnedLab -> AdaptiveNavItem(
+                                        title = slot.label,
+                                        icon = slot.icon,
+                                        route = "detail_${slot.detail.ordinal}",
+                                        alwaysShow = false
+                                    )
+                                    else -> null
                                 }
                             }
                         }
-                        LaunchedEffect(
-                            pagerState.targetPage,
-                            swipeBetweenTabs
-                        ) {
-                            if (swipeBetweenTabs && selectedTab != pagerState.targetPage) {
-                                selectedTab = pagerState.targetPage
-                                if (pagerState.isScrollInProgress) {
-                                    hostView.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK)
-                                }
-                            }
-                        }
+
                         val tabContent: @Composable (Int) -> Unit = { targetTab ->
                             // Pages 1 (Modules) and 3 (Settings hub) scroll inside
                             // ShizukuLazyScaffold, which applies directional motion blur
@@ -790,438 +816,286 @@ abstract class HomeActivity : AppActivity() {
                                 )
                             }
                                 }
-                        }
-                        if (swipeBetweenTabs) {
-                            HorizontalPager(
-                                state = pagerState,
-                                userScrollEnabled = true,
-                                beyondViewportPageCount = 1,
-                                modifier = Modifier.fillMaxSize()
-                                    .scrollMotionBlur(
-                                        pagerState = pagerState,
-                                        enabled = motionBlurEnabled && swipeBetweenTabs,
-                                        intensity = motionBlurIntensity,
-                                        strength = motionBlurStrength
-                                    )
-                            ) { page ->
-                                val pageOffset = pagerState.currentPage - page +
-                                    pagerState.currentPageOffsetFraction
-                                val horizontalBlur = pagerOffsetBlur(
-                                    enabled = motionBlurEnabled && swipeBetweenTabs,
-                                    offsetFraction = pageOffset,
-                                    intensity = motionBlurIntensity,
-                                    strength = motionBlurStrength
-                                )
-                                Box(
-                                    modifier = Modifier.fillMaxSize()
-                                        .then(if (horizontalBlur > 0.dp) Modifier.blur(horizontalBlur) else Modifier)
-                                ) {
-                                    tabContent(page)
+                            }
+
+                        Box(Modifier.fillMaxSize()) {
+                            when (windowWidthSizeClass) {
+                                WindowWidthSizeClass.COMPACT -> {
+                            // Phone: Current HorizontalPager + bottom nav
+                            PhoneLayout(
+                                selectedTab = selectedTab,
+                                onTabSelected = { selectedTab = it },
+                                swipeBetweenTabs = swipeBetweenTabs,
+                                motionBlurEnabled = motionBlurEnabled,
+                                motionBlurIntensity = motionBlurIntensity,
+                                motionBlurStrength = motionBlurStrength,
+                                tabContent = tabContent,
+                                navItems = navItems,
+                                selectedNavIndex = selectedNavIndex,
+                                onNavIndexSelected = onNavIndexSelected,
+                                useClassicNav = useClassicNav,
+                                showCustomizeNavSheet = showCustomizeNavSheet,
+                                onCustomizeNavSheetDismiss = { showCustomizeNavSheet = false },
+                                showContextSearchSheet = showContextSearchSheet,
+                                navSlotIds = navSlotIds,
+                                coreTabs = coreTabs,
+                                onNavSlotIdsChanged = { navSlotIds = it }
+                            )
                                 }
-                            }
-                        } else {
-                            androidx.compose.animation.AnimatedContent(
-                                targetState = selectedTab,
-                                transitionSpec = {
-                                    fadeIn(animationSpec = tween(300)) togetherWith
-                                        fadeOut(animationSpec = tween(300))
-                                },
-                                label = "tab_transition"
-                            ) { targetTab ->
-                                tabContent(targetTab)
-                            }
+                                WindowWidthSizeClass.MEDIUM, WindowWidthSizeClass.EXPANDED -> {
+                                    // Tablet/Desktop: Navigation rail + content
+                                    TabletDesktopLayout(
+                                        windowWidthSizeClass = windowWidthSizeClass,
+                                        adaptiveNavItems = adaptiveNavItems,
+                                        selectedRoute = if (activeDetail != null) {
+                                            "detail_${activeDetail!!.ordinal}"
+                                        } else {
+                                            "tab_$selectedTab"
+                                        },
+                                        onItemSelected = { route ->
+                                            when {
+                                                route.startsWith("tab_") -> {
+                                                    activeDetail = null
+                                                    selectedTab = route.substringAfter("tab_").toIntOrNull() ?: 0
+                                                }
+                                                route.startsWith("detail_") -> {
+                                                    val detailIndex = route.substringAfter("detail_").toIntOrNull()
+                                                    if (detailIndex != null) {
+                                                        activeDetail = Detail.values().getOrNull(detailIndex)
+                                                    }
+                                                }
+                                            }
+                                        },
+                                        tabContent = tabContent,
+                                        selectedTab = selectedTab,
+                                        activeDetail = activeDetail,
+                                        isPersistent = windowWidthSizeClass == WindowWidthSizeClass.EXPANDED
+                                    )
                         }
                     }
-                }
-                var navSlotIds by remember { mutableStateOf(NavBarConfigStore.loadSlotIds()) }
-                var showCustomizeNavSheet by remember { mutableStateOf(false) }
-                var showContextSearchSheet by remember { mutableStateOf(false) }
-
-                val coreNavTabs = NavBarConfigStore.coreTabs(
-                    homeTitle = stringResource(R.string.app_name),
-                    modulesTitle = stringResource(R.string.modules_title),
-                    labsTitle = stringResource(R.string.tab_labs),
-                    computTitle = stringResource(R.string.comput_title),
-                    settingsTitle = stringResource(R.string.settings_title)
-                )
-                val resolvedNavSlots = remember(navSlotIds, coreNavTabs) {
-                    NavBarConfigStore.resolveSlots(navSlotIds, coreNavTabs)
-                }
-                val navItems = remember(resolvedNavSlots) {
-                    resolvedNavSlots.map { NavItem(it.label, it.icon) }
-                }
-                val selectedNavIndex = remember(resolvedNavSlots, selectedTab, activeDetail) {
-                    val pinnedIdx = if (activeDetail != null) {
-                        resolvedNavSlots.indexOfFirst { it is NavSlot.PinnedLab && it.detail == activeDetail }
-                    } else -1
-                    if (pinnedIdx >= 0) pinnedIdx
-                    else resolvedNavSlots.indexOfFirst {
-                        it is NavSlot.CoreTab && it.tabIndex == selectedTab
-                    }.coerceAtLeast(0)
-                }
-
-                val onNavIndexSelected: (Int) -> Unit = { idx ->
-                    when (val slot = resolvedNavSlots.getOrNull(idx)) {
-                        is NavSlot.CoreTab -> {
-                            activeDetail = null
-                            selectedTab = slot.tabIndex
-                        }
-                        is NavSlot.PinnedLab -> activeDetail = slot.detail
-                        null -> Unit
-                    }
-                }
-
-                if (useClassicNav) {
-                    RefreshedNavigationBar(
-                        items = navItems,
-                        selectedIndex = selectedNavIndex,
-                        onItemSelected = onNavIndexSelected,
-                        modifier = Modifier.align(Alignment.BottomCenter)
-                    )
-                } else {
-                    ExpressiveFloatingNavigationBar(
-                        items = navItems,
-                        selectedIndex = selectedNavIndex,
-                        onItemSelected = onNavIndexSelected,
-                        modifier = Modifier.align(Alignment.BottomCenter),
-                        onLongPress = { showCustomizeNavSheet = true },
-                        onSearchClick = { showContextSearchSheet = true },
-                        showSearchButton = selectedTab != 2 // Hide search on Labs tab (has own search)
-                    )
                 }
 
                 if (showCustomizeNavSheet) {
                     CustomizeNavBarSheet(
                         currentSlotIds = navSlotIds,
-                        coreTabs = coreNavTabs,
-                        onApply = { navSlotIds = it },
-                        onDismiss = { showCustomizeNavSheet = false }
+                        coreTabs = coreTabs,
+                        onApply = onNavSlotIdsChanged,
+                        onDismiss = onCustomizeNavSheetDismiss
                     )
-                }
-
-                if (showContextSearchSheet) {
-                    UniversalSearchSheet(
-                        selectedTab = selectedTab,
-                        modules = cachedModules.value,
-                        dolphyEnabled = dolphyEnabled,
-                        searchRepository = searchRepository,
-                        onOpenDetail = { activeDetail = it },
-                        onOpenSettingsSection = { section ->
-                            settingsTargetSection = section
-                            selectedTab = 4
-                        },
-                        onOpenTab = { selectedTab = it },
-                        onOpenModuleWebUi = { id ->
-                            startActivity(
-                                Intent(this@HomeActivity, moe.shizuku.manager.module.ModuleWebViewActivity::class.java)
-                                    .putExtra(moe.shizuku.manager.module.ModuleWebViewActivity.EXTRA_MODULE_ID, id)
-                            )
-                        },
-                        onOpenDolphySection = { sectionName ->
-                            // Navigate to Dolphy screen and then to the section
-                            activeDetail = Detail.DOLPHY
-                            // TODO: Pass section to DolphyScreen
-                        },
-                        onRunShellCommand = { command ->
-                            // TODO: Open console with command
-                        },
-                        onDismiss = { showContextSearchSheet = false }
-                    )
-                }
-
-                if (showTcpPromptDialog && !ShizukuSettings.isTcpMode()) {
-                    AlertDialog(
-                        onDismissRequest = {
-                            hasPromptedTcpDialogThisSession = true
-                            if (doNotRemindChecked) {
-                                ShizukuSettings.setTcpModePromptSuppressed(true)
-                            }
-                            showTcpPromptDialog = false
-                        },
-                        title = {
-                            DialogTitleText(
-                                text = stringResource(R.string.tcp_prompt_dialog_title)
-                            )
-                        },
-                        text = {
-                            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                                Text(
-                                    text = stringResource(R.string.tcp_prompt_dialog_message),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .clip(MaterialTheme.shapes.small)
-                                        .clickable { doNotRemindChecked = !doNotRemindChecked }
-                                        .padding(vertical = 4.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Checkbox(
-                                        checked = doNotRemindChecked,
-                                        onCheckedChange = { doNotRemindChecked = it }
-                                    )
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    Text(
-                                        text = stringResource(R.string.tcp_prompt_dialog_do_not_remind),
-                                        style = MaterialTheme.typography.bodyMedium
-                                    )
-                                }
-                            }
-                        },
-                        confirmButton = {
-                            Button(
-                                onClick = {
-                                    hasPromptedTcpDialogThisSession = true
-                                    if (doNotRemindChecked) {
-                                        ShizukuSettings.setTcpModePromptSuppressed(true)
-                                    }
-                                    showTcpPromptDialog = false
-                                    ShizukuSettings.setTcpMode(true)
-
-                                    lifecycleScope.launch(Dispatchers.IO) {
-                                        val isAlreadyOn5555 = EnvironmentUtils.isAdbPortLive(AdbStarter.TCP_MODE_PORT)
-                                        if (isAlreadyOn5555) {
-                                            withContext(Dispatchers.Main) {
-                                                Toast.makeText(this@HomeActivity, R.string.settings_tcp_mode, Toast.LENGTH_SHORT).show()
-                                            }
-                                        } else {
-                                            val port = EnvironmentUtils.getActiveAdbPort().takeIf { it > 0 }
-                                            if (port != null) {
-                                                withContext(Dispatchers.Main) {
-                                                    moe.shizuku.manager.service.WatchdogManager.clearUserStopRequest(this@HomeActivity)
-                                                    startActivity(
-                                                        Intent(this@HomeActivity, StarterActivity::class.java).apply {
-                                                            putExtra(StarterActivity.EXTRA_IS_ROOT, false)
-                                                            putExtra(StarterActivity.EXTRA_HOST, "127.0.0.1")
-                                                            putExtra(StarterActivity.EXTRA_PORT, port)
-                                                        }
-                                                    )
-                                                }
-                                            } else {
-                                                withContext(Dispatchers.Main) {
-                                                    Toast.makeText(this@HomeActivity, R.string.dialog_wireless_adb_not_enabled, Toast.LENGTH_SHORT).show()
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                            ) {
-                                Text(stringResource(R.string.tcp_prompt_dialog_enable))
-                            }
-                        },
-                        dismissButton = {
-                            TextButton(
-                                onClick = {
-                                    hasPromptedTcpDialogThisSession = true
-                                    if (doNotRemindChecked) {
-                                        ShizukuSettings.setTcpModePromptSuppressed(true)
-                                    }
-                                    showTcpPromptDialog = false
-                                }
-                            ) {
-                                Text(stringResource(R.string.tcp_prompt_dialog_later))
-                            }
-                        },
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                        shape = MaterialTheme.shapes.extraLarge
-                    )
-                }
-
-                if (showStopDialog) {
-                    AlertDialog(
-                        onDismissRequest = { showStopDialog = false },
-                        title = {
-                            DialogTitleText(
-                                text = stringResource(R.string.action_stop)
-                            )
-                        },
-                        text = {
-                            Text(
-                                text = stringResource(R.string.dialog_stop_message),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        },
-                        confirmButton = {
-                            Button(
-                                onClick = {
-                                    showStopDialog = false
-                                    lifecycleScope.launch {
-                                        val result = moe.shizuku.manager.service.WatchdogManager.stopServerAndWait(
-                                            this@HomeActivity,
-                                            userInitiated = true
-                                        )
-                                        checkServerStatus()
-                                        appsModel.load(onlyCount = true)
-                                        moe.shizuku.manager.service.SheveryNotificationManager.updateNotification(this@HomeActivity)
-
-                                        if (result.stopped) {
-                                            Toast.makeText(this@HomeActivity, R.string.service_stop_success, Toast.LENGTH_SHORT).show()
-                                        } else {
-                                            val reason = result.error ?: getString(R.string.service_stop_still_running)
-                                            Toast.makeText(
-                                                this@HomeActivity,
-                                                getString(R.string.service_stop_failed, reason),
-                                                Toast.LENGTH_LONG
-                                            ).show()
-                                        }
-                                    }
-                                }
-                            ) {
-                                Text(stringResource(android.R.string.ok))
-                            }
-                        },
-                        dismissButton = {
-                            TextButton(onClick = { showStopDialog = false }) {
-                                Text(stringResource(android.R.string.cancel))
-                            }
-                        },
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                        shape = MaterialTheme.shapes.extraLarge
-                    )
-                }
-
-                if (showAdbCommandDialog) {
-                    AlertDialog(
-                        onDismissRequest = { showAdbCommandDialog = false },
-                        title = {
-                            DialogTitleText(
-                                text = stringResource(R.string.home_adb_button_view_command)
-                            )
-                        },
-                        text = {
-                            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                                MonospaceLog(text = Starter.adbCommand)
-                                Text(
-                                    text = stringResource(R.string.home_adb_dialog_view_command_notice),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                        },
-                        confirmButton = {
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                OutlinedButton(
-                                    onClick = {
-                                        var intent = Intent(Intent.ACTION_SEND).apply {
-                                            type = "text/plain"
-                                            putExtra(Intent.EXTRA_TEXT, Starter.adbCommand)
-                                        }
-                                        intent = Intent.createChooser(
-                                            intent,
-                                            getString(R.string.home_adb_dialog_view_command_button_send)
-                                        )
-                                        startActivity(intent)
-                                    }
-                                ) {
-                                    Text(stringResource(R.string.home_adb_dialog_view_command_button_send))
-                                }
-                                Button(
-                                    onClick = {
-                                        if (ClipboardUtils.put(this@HomeActivity, Starter.adbCommand)) {
-                                            Toast.makeText(
-                                                this@HomeActivity,
-                                                getString(R.string.toast_copied_to_clipboard, Starter.adbCommand),
-                                                Toast.LENGTH_SHORT
-                                            ).show()
-                                        }
-                                        showAdbCommandDialog = false
-                                    }
-                                ) {
-                                    Text(stringResource(R.string.home_adb_dialog_view_command_copy_button))
-                                }
-                            }
-                        },
-                        dismissButton = {
-                            TextButton(onClick = { showAdbCommandDialog = false }) {
-                                Text(stringResource(android.R.string.cancel))
-                            }
-                        },
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                        shape = MaterialTheme.shapes.extraLarge
-                    )
-                }
-
-                if (showWadbNotEnabledDialog) {
-                    AlertDialog(
-                        onDismissRequest = { showWadbNotEnabledDialog = false },
-                        text = {
-                            Text(
-                                text = stringResource(R.string.dialog_wireless_adb_not_enabled),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        },
-                        confirmButton = {
-                            Button(
-                                onClick = {
-                                    showWadbNotEnabledDialog = false
-                                    val intent = Intent(this@HomeActivity, StarterActivity::class.java).apply {
-                                        putExtra(StarterActivity.EXTRA_IS_ROOT, false)
-                                        putExtra(StarterActivity.EXTRA_HOST, "127.0.0.1")
-                                        putExtra(StarterActivity.EXTRA_PORT, AdbStarter.TCP_MODE_PORT)
-                                    }
-                                    startActivity(intent)
-                                }
-                            ) {
-                                Text(stringResource(R.string.home_quick_tcp))
-                            }
-                        },
-                        dismissButton = {
-                            TextButton(onClick = { showWadbNotEnabledDialog = false }) {
-                                Text(stringResource(android.R.string.ok))
-                            }
-                        },
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                        shape = MaterialTheme.shapes.extraLarge
-                    )
-                }
-
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                    if (showAdbDiscoveryDialog) {
-                        AdbDiscoveryDialog(
-                            onDismissRequest = { showAdbDiscoveryDialog = false },
-                            onStartService = { port ->
-                                showAdbDiscoveryDialog = false
-                                val intent = Intent(this@HomeActivity, StarterActivity::class.java).apply {
-                                    putExtra(StarterActivity.EXTRA_IS_ROOT, false)
-                                    putExtra(StarterActivity.EXTRA_HOST, "127.0.0.1")
-                                    putExtra(StarterActivity.EXTRA_PORT, port)
-                                }
-                                startActivity(intent)
-                            }
-                        )
-                    }
-
-                    if (showAdbPairDialog) {
-                        val inPairingWindow = (display?.displayId ?: -1) > 0 || isInMultiWindowMode
-                        AdbPairDialog(
-                            inPairingWindow = inPairingWindow,
-                            onDismissRequest = { showAdbPairDialog = false },
-                            onPairSuccess = {
-                                showAdbPairDialog = false
-                                showAdbDiscoveryDialog = true
-                            }
-                        )
-                    }
                 }
             }
         }
 
-        if (showSplashAnimation) {
-            AppOpeningSplashScreen(
-                onAnimationEnd = {
-                    showSplashAnimation = false
+        /**
+         * Phone layout (COMPACT): HorizontalPager + bottom navigation bar
+         */
+        @Composable
+        private fun PhoneLayout(
+            selectedTab: Int,
+            onTabSelected: (Int) -> Unit,
+            swipeBetweenTabs: Boolean,
+            motionBlurEnabled: Boolean,
+            motionBlurIntensity: Float,
+            motionBlurStrength: Float,
+            tabContent: @Composable (Int) -> Unit,
+            navItems: List<NavItem>,
+            selectedNavIndex: Int,
+            onNavIndexSelected: (Int) -> Unit,
+            useClassicNav: Boolean,
+            showCustomizeNavSheet: Boolean,
+            onCustomizeNavSheetDismiss: () -> Unit,
+            showContextSearchSheet: Boolean,
+            navSlotIds: List<Any>,
+            coreTabs: List<Any>,
+            onNavSlotIdsChanged: (List<Any>) -> Unit
+        ) {
+            val pagerState = rememberPagerState(pageCount = 5, initialPage = selectedTab)
+            val scope = rememberCoroutineScope()
+
+            if (swipeBetweenTabs) {
+                HorizontalPager(
+                    state = pagerState,
+                    userScrollEnabled = true,
+                    beyondViewportPageCount = 1,
+                    modifier = Modifier.fillMaxSize()
+                        .scrollMotionBlur(
+                            pagerState = pagerState,
+                            enabled = motionBlurEnabled && swipeBetweenTabs,
+                            intensity = motionBlurIntensity,
+                            strength = motionBlurStrength
+                        )
+                ) { page ->
+                    val pageOffset = pagerState.currentPage - page +
+                        pagerState.currentPageOffsetFraction
+                    val horizontalBlur = pagerOffsetBlur(
+                        enabled = motionBlurEnabled && swipeBetweenTabs,
+                        offsetFraction = pageOffset,
+                        intensity = motionBlurIntensity,
+                        strength = motionBlurStrength
+                    )
+                    Box(
+                        modifier = Modifier.fillMaxSize()
+                            .then(if (horizontalBlur > 0.dp) Modifier.blur(horizontalBlur) else Modifier)
+                    ) {
+                        tabContent(page)
+                    }
                 }
-            )
+            } else {
+                androidx.compose.animation.AnimatedContent(
+                    targetState = selectedTab,
+                    transitionSpec = {
+                        fadeIn(animationSpec = tween(300)) togetherWith
+                            fadeOut(animationSpec = tween(300))
+                    },
+                    label = "tab_transition"
+                ) { targetTab ->
+                    tabContent(targetTab)
+                }
+            }
+
+            if (useClassicNav) {
+                RefreshedNavigationBar(
+                    items = navItems,
+                    selectedIndex = selectedNavIndex,
+                    onItemSelected = onNavIndexSelected,
+                    modifier = Modifier.align(Alignment.BottomCenter)
+                )
+            } else {
+                ExpressiveFloatingNavigationBar(
+                    items = navItems,
+                    selectedIndex = selectedNavIndex,
+                    onItemSelected = onNavIndexSelected,
+                    modifier = Modifier.align(Alignment.BottomCenter),
+                    onLongPress = { showCustomizeNavSheet = true },
+                    onSearchClick = { showContextSearchSheet = true },
+                    showSearchButton = selectedTab != 2 // Hide search on Labs tab (has own search)
+                )
+            }
+        }
+
+        /**
+         * Tablet/Desktop layout (MEDIUM/EXPANDED): Navigation rail + content
+         */
+        @Composable
+        private fun TabletDesktopLayout(
+    windowWidthSizeClass: WindowWidthSizeClass,
+    adaptiveNavItems: List<AdaptiveNavItem>,
+    selectedRoute: String,
+    onItemSelected: (String) -> Unit,
+    tabContent: @Composable (Int) -> Unit,
+    selectedTab: Int,
+    activeDetail: moe.shizuku.manager.ui.Detail?,
+    isPersistent: Boolean
+) {
+    val railItems = adaptiveNavItems.filter { it.alwaysShow }
+
+    Scaffold(
+        contentWindowInsets = WindowInsets(0.dp)
+    ) { innerPadding ->
+        Row(modifier = Modifier.fillMaxSize()) {
+            NavigationRail(
+                modifier = Modifier
+                    .fillMaxHeight()
+                    .width(if (isPersistent) 280.dp else 72.dp)
+                    .background(MaterialTheme.colorScheme.surfaceContainer),
+                selectedIndex = railItems.indexOfFirst { it.route == selectedRoute }.coerceAtLeast(0),
+                onItemClicked = { index ->
+                    if (index < railItems.size) {
+                        onItemSelected(railItems[index].route)
+                    }
+                },
+                itemLabelsEnabled = isPersistent,
+                itemDivider = { },
+                singleItemContentPadding = if (isPersistent) {
+                    androidx.compose.material3.NavigationRailDefaults.PaddingValues(
+                        start = 16.dp,
+                        top = 8.dp,
+                        end = 16.dp,
+                        bottom = 8.dp
+                    )
+                } else {
+                    androidx.compose.material3.NavigationRailDefaults.PaddingValues(8.dp)
+                },
+                containerColor = MaterialTheme.colorScheme.surfaceContainer
+            ) {
+                railItems.forEachIndexed { index, item ->
+                    val selected = item.route == selectedRoute
+                    NavigationRailItem(
+                        selected = selected,
+                        onClick = { onItemSelected(item.route) },
+                        icon = {
+                            Icon(
+                                imageVector = item.icon,
+                                contentDescription = item.title,
+                                tint = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        },
+                        label = if (isPersistent) {
+                            {
+                                Text(
+                                    text = item.title,
+                                    style = MaterialTheme.typography.bodyMedium.copy(
+                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal
+                                    ),
+                                    color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        } else {
+                            null
+                        },
+                        colors = NavigationRailItemDefaults.colors(
+                            selectedIconColor = MaterialTheme.colorScheme.primary,
+                            selectedLabelColor = MaterialTheme.colorScheme.primary,
+                            unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                            unselectedLabelColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                            indicatorColor = MaterialTheme.colorScheme.primaryContainer
+                        )
+                    )
+                }
+            }
+
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding)
+            ) {
+                // Show the selected tab content
+                val targetTab = when {
+                    activeDetail != null -> -1
+                    else -> selectedTab
+                }
+                if (targetTab >= 0) {
+                    tabContent(targetTab)
+                } else {
+                    // Detail screen is handled by the parent
+                    Box(modifier = Modifier.fillMaxSize()) {
+                        Text("Detail view: ${activeDetail?.name}")
+                    }
+                }
+            }
         }
     }
 }
+
+companion object {
+    // Track cold start: true only on first launch after process death
+    @Volatile private var isColdStart = true
+
+    fun markWarmStart() {
+        isColdStart = false
+    }
+
+    fun isColdStart(): Boolean {
+        return isColdStart
+    }
+
+    fun resetColdStart() {
+        isColdStart = true
+    }
 }
-}
+
+@Composable
+private fun AutomationBottomSheet(
 
         Shizuku.addBinderReceivedListenerSticky(binderReceivedListener)
         Shizuku.addBinderDeadListener(binderDeadListener)

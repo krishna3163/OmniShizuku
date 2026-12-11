@@ -44,7 +44,9 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import moe.shizuku.manager.R
+import moe.shizuku.manager.ShizukuSettings
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.graphics.Color
 
 /**
  * YouTube-style opening splash animation customized for OmniShizuku's mascot logo.
@@ -53,6 +55,17 @@ import androidx.compose.material3.MaterialTheme
  */
 @Composable
 fun AppOpeningSplashScreen(
+    onAnimationEnd: () -> Unit,
+    animationType: Int = 1 // 1 = default, 2 = custom
+) {
+    when (animationType) {
+        2 -> CustomSplashAnimation(onAnimationEnd = onAnimationEnd)
+        else -> DefaultSplashAnimation(onAnimationEnd = onAnimationEnd)
+    }
+}
+
+@Composable
+private fun DefaultSplashAnimation(
     onAnimationEnd: () -> Unit
 ) {
     val scale = remember { Animatable(0.72f) }
@@ -215,5 +228,45 @@ fun AppOpeningSplashScreen(
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun CustomSplashAnimation(
+    onAnimationEnd: () -> Unit
+) {
+    // Custom animation - loads Lottie animation from file if available
+    // Falls back to default animation if no custom file found
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val customAnimPath = remember { 
+        context.getExternalFilesDir(null)?.absolutePath?.let { "$it/startup_animation.json" } 
+    }
+    val hasCustomAnim = remember(customAnimPath) {
+        customAnimPath?.let { java.io.File(it).exists() } ?: false
+    }
+    
+    if (hasCustomAnim && customAnimPath != null) {
+        // Try to load Lottie animation
+        androidx.compose.ui.platform.CompositionLocalProvider(
+            androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.platform.LocalDensity.current,
+            androidx.compose.ui.platform.LocalFontFamilyResolver provides androidx.compose.ui.platform.LocalFontFamilyResolver.current
+        ) {
+            androidx.compose.animation.lottie.LottieAnimation(
+                composition = androidx.compose.animation.lottie.rememberLottieComposition(
+                    androidx.compose.animation.lottie.LottieCompositionSpec.FileSource(
+                        java.io.File(customAnimPath)
+                    )
+                ),
+                iterations = androidx.compose.animation.core.LottieIterations.Finite(1),
+                contentScale = androidx.compose.ui.layout.ContentScale.Fit,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(MaterialTheme.colorScheme.surface),
+                onAnimationEnd = onAnimationEnd
+            )
+        }
+    } else {
+        // Fallback to default
+        DefaultSplashAnimation(onAnimationEnd = onAnimationEnd)
     }
 }

@@ -605,6 +605,11 @@ Wi-Fi is required for the first restart because OmniShizuku must connect to the 
     <string name="settings_motion_blur_intensity_summary">Max blur radius while swiping: %1$d%%</string>
     <string name="settings_motion_blur_strength">Motion blur strength</string>
     <string name="settings_motion_blur_strength_summary">How fast blur ramps up with swipe speed: %1$d%%</string>
+    <string name="settings_startup_animation">Startup animation</string>
+    <string name="settings_startup_animation_summary">Choose animation shown when app starts from cold boot</string>
+    <string name="settings_startup_animation_off">Off</string>
+    <string name="settings_startup_animation_default">Default</string>
+    <string name="settings_startup_animation_custom">Custom</string>
 
     
     <string name="comput_title">Comput</string>

@@ -271,11 +271,15 @@ dependencies {
     implementation 'androidx.compose.material:material-icons-core'
     implementation 'androidx.compose.material:material-icons-extended'
     implementation 'androidx.compose.material3:material3:1.5.0-alpha25'
+    implementation 'androidx.compose.material3:material3-adaptive:1.5.0-alpha25'
     implementation 'androidx.compose.runtime:runtime'
     implementation 'androidx.compose.runtime:runtime-livedata'
     implementation 'androidx.compose.ui:ui'
     implementation 'androidx.compose.ui:ui-tooling-preview'
     debugImplementation 'androidx.compose.ui:ui-tooling'
+
+    // Lottie for custom startup animations
+    implementation 'com.airbnb.android:lottie-compose:6.3.0'
 
     implementation 'androidx.tv:tv-foundation:1.0.0'
     implementation 'androidx.tv:tv-material:1.0.0'

@@ -32,6 +32,7 @@ public class ShizukuSettings {
     public static final String START_ON_BOOT_ADB = "start_on_boot_adb";
     public static final String USE_CLASSIC_NAV = "use_classic_nav";
     public static final String SHAKE_TO_REPORT_BUG = "shake_to_report_bug";
+    public static final String STARTUP_ANIMATION = "startup_animation";
 
 
     private static SharedPreferences sPreferences;
@@ -194,6 +195,16 @@ public class ShizukuSettings {
 
     public static void setClassicNav(boolean enabled) {
         getPreferences().edit().putBoolean(USE_CLASSIC_NAV, enabled).apply();
+    }
+
+    public static final String STARTUP_ANIMATION = "startup_animation";
+
+    public static int getStartupAnimation() {
+        return getPreferences().getInt(STARTUP_ANIMATION, 0);
+    }
+
+    public static void setStartupAnimation(int value) {
+        getPreferences().edit().putInt(STARTUP_ANIMATION, value).apply();
     }
 
     public static final String SWIPE_BETWEEN_TABS = "swipe_between_tabs";
