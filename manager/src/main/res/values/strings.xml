@@ -441,6 +441,8 @@ Wi-Fi is required for the first restart because OmniShizuku must connect to the 
     <string name="settings_section_modules_summary">Access mode, background actions, ReCommand</string>
     <string name="settings_section_updates_summary">Module catalog and app update channel</string>
     <string name="settings_section_ai_summary">AI provider and recommendations</string>
+    <string name="search_settings_title">Universal Search</string>
+    <string name="search_settings_summary">Configure AI-powered search engines</string>
     <string name="settings_section_about_summary">Version, licenses and links</string>
     <string name="notification_recovery_title">OmniShizuku Service Recovered</string>
     <string name="notification_recovery_text">ErrorProtect restarted the OmniShizuku service successfully.</string>
@@ -765,6 +767,13 @@ Wi-Fi is required for the first restart because OmniShizuku must connect to the 
     <string name="comput_status_error">Error</string>
     <string name="comput_console_section">Console</string>
     <string name="comput_console_macros">Console Macros</string>
+
+    <!-- Search Engine Settings -->
+    <string name="search_engine_title">Search Engine</string>
+    <string name="search_engines_title">Available Engines</string>
+    <string name="search_engine_keyword">Keyword Search</string>
+    <string name="search_engine_gemma">Gemma Embeddings</string>
+    <string name="search_engine_gemini">Gemini Nano</string>
     <string name="comput_stop">Stop (%1$d)</string>
     <string name="comput_record_macro">Record Macro</string>
     <string name="comput_recording_active">Recording active. Run commands using the main input to add them to this macro.</string>

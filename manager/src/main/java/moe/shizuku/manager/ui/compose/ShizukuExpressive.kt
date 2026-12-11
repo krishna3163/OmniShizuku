@@ -197,7 +197,8 @@ fun ExpressiveFloatingNavigationBar(
     onItemSelected: (Int) -> Unit,
     modifier: Modifier = Modifier,
     onLongPress: (() -> Unit)? = null,
-    onSearchClick: (() -> Unit)? = null
+    onSearchClick: (() -> Unit)? = null,
+    showSearchButton: Boolean = true
 ) {
     val navBarState = LocalFloatingNavBarVisible.current
     val haptic = LocalHapticFeedback.current
@@ -337,7 +338,7 @@ fun ExpressiveFloatingNavigationBar(
                 }
             }
         }
-        if (onSearchClick != null) {
+        if (showSearchButton && onSearchClick != null) {
             FilledTonalIconButton(
                 onClick = onSearchClick,
                 modifier = Modifier.size(56.dp),

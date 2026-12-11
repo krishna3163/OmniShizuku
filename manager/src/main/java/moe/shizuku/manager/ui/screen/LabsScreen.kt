@@ -478,6 +478,10 @@ fun LabsScreen(
                 LabCategory.SYSTEM_CONTROLS, "theme patcher customization colors styles"
             ),
             LabEntry(
+                "Theme Settings", Icons.Outlined.Palette, Detail.THEME_SETTINGS,
+                LabCategory.SYSTEM_CONTROLS, "theme settings material you dynamic color customization"
+            ),
+            LabEntry(
                 "Labs Store", Icons.Outlined.Storefront, Detail.LABS_STORE,
                 LabCategory.PLUGINS, "labs store plugin market zip apk github audit install"
             ),

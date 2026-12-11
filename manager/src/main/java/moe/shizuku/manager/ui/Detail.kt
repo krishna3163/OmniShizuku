@@ -72,7 +72,8 @@ enum class Detail(
     QUICK_TILES,
     LABS_STORE,
     MORE_APPS,
-    MULTI_DEVICE_SHIZUKU;
+    MULTI_DEVICE_SHIZUKU,
+    THEME_SETTINGS;
 
     companion object {
         fun of(feature: AppToggleFeature): Detail? = entries.firstOrNull { it.feature == feature }
