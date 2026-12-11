@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="home_usage_title">Uso atual</string>
+    <string name="home_usage_paused">A amostragem de uso pausa enquanto a tela inicial não está visível.</string>
+    <string name="home_usage_service_unavailable">Conecte o serviço do Shizuku para ver o uso ao vivo.</string>
+    <string name="home_usage_permission_missing">Conceda a permissão do Shizuku a este app para ver o uso ao vivo.</string>
+    <string name="home_usage_grant_permission">Conceder permissão</string>
+    <string name="home_usage_cpu">Uso da CPU</string>
+    <string name="home_usage_memory">RAM do dispositivo usada</string>
+    <string name="home_usage_battery_temperature">Temperatura da bateria</string>
+    <string name="home_usage_battery_drain">Estimativa de consumo da bateria</string>
+    <string name="home_usage_download">Download</string>
+    <string name="home_usage_upload">Upload</string>
+    <string name="home_usage_network_scope">Tráfego de todo o dispositivo (todos os apps/interfaces); as taxas precisam de duas amostras válidas do contador de bytes.</string>
+    <string name="home_usage_unavailable">Indisponível</string>
+    <string name="home_usage_sampling">Aguardando amostras válidas</string>
+    <string name="home_usage_percent_per_hour">%1$.1f%% / hora</string>
+    <string name="home_device_info_title">Info do dispositivo</string>
+    <string name="home_device_info_summary">Detalhes de bateria, sistema, armazenamento, térmico e Shizuku</string>
+    <string name="home_device_info_view">Ver detalhes</string>
+</resources>
