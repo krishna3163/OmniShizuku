@@ -45,7 +45,7 @@ jobs:
       - name: Run unit tests and build manager and plugin debug APKs
         run: |
           chmod +x ./gradlew
-          ./gradlew :manager:testDebugUnitTest :manager:assembleDebug :plugin-debloater:testDebugUnitTest :plugin-enforcedoze:testDebugUnitTest :plugin-shizutools:testDebugUnitTest :plugin-wallyou:testDebugUnitTest :plugin-debloater:assembleDebug :plugin-enforcedoze:assembleDebug :plugin-shizutools:assembleDebug :plugin-wallyou:assembleDebug --stacktrace --no-daemon
+          ./gradlew :shell:assembleDebug :stub:assembleDebug :manager:testDebugUnitTest :manager:assembleDebug :plugin-debloater:testDebugUnitTest :plugin-enforcedoze:testDebugUnitTest :plugin-shizutools:testDebugUnitTest :plugin-wallyou:testDebugUnitTest :plugin-debloater:assembleDebug :plugin-enforcedoze:assembleDebug :plugin-shizutools:assembleDebug :plugin-wallyou:assembleDebug --stacktrace --no-daemon
 
       - name: Upload debug APK
         if: success()

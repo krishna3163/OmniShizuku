@@ -109,7 +109,7 @@ jobs:
           OMNI_VERSION_NAME: ${{ inputs.tag }}
         run: |
           chmod +x gradlew 2>/dev/null || true
-          ./gradlew :manager:assembleDebug "-PomniVersionName=${OMNI_VERSION_NAME}" --stacktrace --no-daemon
+          ./gradlew :shell:assembleDebug :stub:assembleDebug :manager:assembleDebug "-PomniVersionName=${OMNI_VERSION_NAME}" --stacktrace --no-daemon
 
       - name: Verify debug APK signature
         run: |
@@ -148,7 +148,7 @@ jobs:
           RELEASE_STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
         run: |
           chmod +x gradlew 2>/dev/null || true
-          ./gradlew :manager:assembleRelease :dolphy:assembleRelease :plugin-debloater:assembleRelease :plugin-enforcedoze:assembleRelease :plugin-shizutools:assembleRelease "-PomniVersionName=${OMNI_VERSION_NAME}" --stacktrace --no-daemon
+          ./gradlew :shell:assembleRelease :stub:assembleRelease :manager:assembleRelease :dolphy:assembleRelease :plugin-debloater:assembleRelease :plugin-enforcedoze:assembleRelease :plugin-shizutools:assembleRelease "-PomniVersionName=${OMNI_VERSION_NAME}" --stacktrace --no-daemon
           ./gradlew :manager:bundleRelease "-PomniVersionName=${OMNI_VERSION_NAME}" --stacktrace --no-daemon
 
       - name: Verify signed release APKs and AAB

@@ -138,6 +138,7 @@ jobs:
           set -euo pipefail
           chmod +x gradlew
           ./gradlew \
+            :shell:assembleDebug :stub:assembleDebug \
             :manager:assembleDebug :manager:compileDebugAndroidTestKotlin \
             :plugin-debloater:assembleDebug :plugin-debloater:compileDebugAndroidTestKotlin \
             :plugin-enforcedoze:assembleDebug \
