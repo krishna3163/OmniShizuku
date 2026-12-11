@@ -57,6 +57,7 @@ import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Memory
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.Tune
+import moe.shizuku.manager.dolphy.DolphyScreen
 import moe.shizuku.manager.feature.plugin.ModularPluginHostScreen
 import moe.shizuku.manager.feature.plugin.ModularPluginSpec
 import moe.shizuku.manager.dns.PrivateDnsScreen
@@ -195,22 +196,7 @@ fun DetailHost(
                         onBack = onBack,
                         onOpenLabsStore = { onOpenDetail(Detail.LABS_STORE) }
                     )
-                    Detail.DOLPHY -> ModularPluginHostScreen(
-                        spec = ModularPluginSpec(
-                            pluginId = "plugin.dolphy",
-                            title = "Dolphy Hardware Lab",
-                            subtitle = "Extracted into the standalone OmniShizuku Dolphy plugin APK (IR remotes, BLE tools, NFC/RFID, BadUSB & Flipper assets).",
-                            sizeNote = "Standalone OmniPluginContract APK · Keeps hardware tools modular",
-                            highlights = listOf(
-                                "IR universal remotes & Flipper Zero IRDB library",
-                                "BLE scanner, NFC/RFID tools & BadUSB script runner"
-                            ),
-                            icon = Icons.Outlined.Memory
-                        ),
-                        bottomPadding = 0.dp,
-                        onBack = onBack,
-                        onOpenLabsStore = { onOpenDetail(Detail.LABS_STORE) }
-                    )
+                    Detail.DOLPHY -> DolphyScreen(onBackPress = onBack)
                     Detail.SYSTEMUI_TUNER -> ModularPluginHostScreen(
                         spec = ModularPluginSpec(
                             pluginId = "module.systemui_tuner",
@@ -359,6 +345,7 @@ fun DetailHost(
                     Detail.QUICK_TILES -> moe.shizuku.manager.quicktiles.QuickTileSettingsScreen(bottomPadding = 0.dp, onBack = onBack)
                     Detail.LABS_STORE -> moe.shizuku.manager.ui.screen.LabsStoreScreen(bottomPadding = 0.dp, onBack = onBack)
                     Detail.MULTI_DEVICE_SHIZUKU -> MultiDeviceShizukuScreen(onBackPress = onBack)
+                    Detail.THEME_SETTINGS -> ThemeSettingsScreen(onBackPress = onBack)
                 }
             }
         }

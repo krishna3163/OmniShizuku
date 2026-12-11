@@ -142,6 +142,9 @@ import moe.shizuku.manager.management.ApplicationManagementActivity
 import moe.shizuku.manager.module.AdbModuleManager
 import moe.shizuku.manager.module.update.SheveryAppUpdateDialog
 import moe.shizuku.manager.module.update.SheveryAppUpdateResult
+import moe.shizuku.manager.search.model.SearchEngineRepository
+import moe.shizuku.manager.search.model.SearchEngineRepositoryProvider
+import moe.shizuku.manager.search.ui.UniversalSearchSheet
 import moe.shizuku.manager.management.appsViewModel
 import moe.shizuku.manager.model.ServiceStatus
 import moe.shizuku.manager.shell.ShellTutorialActivity
@@ -152,6 +155,7 @@ import moe.shizuku.manager.ui.compose.HtmlText
 import moe.shizuku.manager.ui.compose.htmlToPlainText
 import moe.shizuku.manager.ui.compose.ShizukuIcon
 import moe.shizuku.manager.ui.compose.ShizukuExpressiveTheme
+import moe.shizuku.manager.dolphy.viewmodel.DolphySection
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
@@ -418,6 +422,14 @@ abstract class HomeActivity : AppActivity() {
             LaunchedEffect(modulesReloadTick) {
                 cachedModules.value = AdbModuleManager.listModules(applicationContext)
             }
+            
+            // Search repository for universal search
+            val searchRepository = remember {
+                SearchEngineRepositoryProvider.create(applicationContext)
+            }
+            
+            // Dolphy enabled state (default true, can be moved to settings later)
+            val dolphyEnabled by remember { mutableStateOf(true) }
             // ZIP handed over by another app through "Install Module":
             // land on ADB Modules immediately and stream installation in the Live Console
             // on AdbModuleManager.operationScope so recomposition never cancels it.
@@ -873,7 +885,8 @@ abstract class HomeActivity : AppActivity() {
                         onItemSelected = onNavIndexSelected,
                         modifier = Modifier.align(Alignment.BottomCenter),
                         onLongPress = { showCustomizeNavSheet = true },
-                        onSearchClick = { showContextSearchSheet = true }
+                        onSearchClick = { showContextSearchSheet = true },
+                        showSearchButton = selectedTab != 2 // Hide search on Labs tab (has own search)
                     )
                 }
 
@@ -887,9 +900,11 @@ abstract class HomeActivity : AppActivity() {
                 }
 
                 if (showContextSearchSheet) {
-                    ContextSearchSheet(
+                    UniversalSearchSheet(
                         selectedTab = selectedTab,
                         modules = cachedModules.value,
+                        dolphyEnabled = dolphyEnabled,
+                        searchRepository = searchRepository,
                         onOpenDetail = { activeDetail = it },
                         onOpenSettingsSection = { section ->
                             settingsTargetSection = section
@@ -901,6 +916,14 @@ abstract class HomeActivity : AppActivity() {
                                 Intent(this@HomeActivity, moe.shizuku.manager.module.ModuleWebViewActivity::class.java)
                                     .putExtra(moe.shizuku.manager.module.ModuleWebViewActivity.EXTRA_MODULE_ID, id)
                             )
+                        },
+                        onOpenDolphySection = { sectionName ->
+                            // Navigate to Dolphy screen and then to the section
+                            activeDetail = Detail.DOLPHY
+                            // TODO: Pass section to DolphyScreen
+                        },
+                        onRunShellCommand = { command ->
+                            // TODO: Open console with command
                         },
                         onDismiss = { showContextSearchSheet = false }
                     )

@@ -73,13 +73,54 @@ object ThemeState {
     }
 }
 
+/**
+ * Theme configuration stored in preferences.
+ */
+@kotlinx.serialization.Serializable
+data class ThemeConfig(
+    val useSystemColor: Boolean = true,
+    val amoled: Boolean = false,
+    val seedColor: Int = 0xFF3F51B5, // Brand indigo
+    val paletteStyle: String = "TonalSpot",
+    val specVersion: String = "2021",
+    val customPrimary: Int? = null,
+    val customSecondary: Int? = null,
+    val customTertiary: Int? = null,
+    val fontScale: Float = 1.0f,
+    val cornerRadius: String = "Medium", // Small, Medium, Large, ExtraLarge, Full
+    val elevationLevel: String = "Standard", // Flat, Standard, Elevated
+)
+
+object ThemeStore {
+    private const val PREFS_NAME = "theme_config"
+    private const val KEY_CONFIG = "theme_config"
+    private val json = kotlinx.serialization.json.Json { ignoreUnknownKeys = true; encodeDefaults = true }
+    private val serializer = ThemeConfig.serializer()
+
+    fun load(context: Context): ThemeConfig {
+        val raw = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).getString(KEY_CONFIG, null)
+        return raw?.let { json.decodeFromString(serializer, it) } ?: ThemeConfig()
+    }
+
+    fun save(context: Context, config: ThemeConfig) {
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit()
+            .putString(KEY_CONFIG, json.encodeToString(serializer, config))
+            .apply()
+        ThemeState.refresh()
+    }
+
+    fun update(context: Context, block: (ThemeConfig) -> ThemeConfig) {
+        save(context, block(load(context)))
+    }
+}
+
 @Composable
 fun ShizukuTheme(content: @Composable () -> Unit) {
     // Read the counter so theme changes recompose the tree.
     ThemeState.version
 
     val context = LocalContext.current
-    val prefs = ShizukuSettings.getPreferences()
+    val config = ThemeStore.load(context)
 
     val darkTheme = when (ShizukuSettings.getNightMode()) {
         AppCompatDelegate.MODE_NIGHT_NO -> false
@@ -87,31 +128,35 @@ fun ShizukuTheme(content: @Composable () -> Unit) {
         else -> isSystemInDarkTheme()
     }
 
-    // On by default: the system palette is the one another app can replace, and replacing it is
-    // the whole point of ColorBlendr and the apps like it - they push an overlay that rewrites
-    // the system's own colour roles, and a screen that reads those roles follows.
-    val useSystemColor = prefs.getBoolean(ShizukuSettings.Keys.KEY_USE_SYSTEM_COLOR, true) &&
-        Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
-    val amoled = darkTheme && prefs.getBoolean(ShizukuSettings.Keys.KEY_BLACK_NIGHT_THEME, false)
+    val useSystemColor = config.useSystemColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+    val amoled = darkTheme && config.amoled
 
     // The system's scheme taken whole, not re-derived from one of its colours.
-    //
-    // This was `seed = dynamicScheme(context).primary` fed back into material-kolor, which is a
-    // Material 3 palette but not the one the system is showing: it regenerates from a single
-    // seed and throws away the secondary, the tertiary, the neutral tones and every per-shade
-    // override - exactly the parts a ColorBlendr theme sets. Reading the roles themselves is
-    // what makes the app match the colours the user picked rather than merely resemble them.
     val baseScheme = if (useSystemColor) {
         if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
     } else {
-        // The brand seed, for when the system palette is not wanted: a fixed seed avoids a
-        // washed-out grey palette on a desaturated wallpaper.
+        val seedColor = if (config.customPrimary != null) Color(config.customPrimary) else Color(config.seedColor)
+        val style = when (config.paletteStyle) {
+            "FruitSalad" -> PaletteStyle.FruitSalad
+            "Content" -> PaletteStyle.Content
+            "Rainbow" -> PaletteStyle.Rainbow
+            "Fidelity" -> PaletteStyle.Fidelity
+            "Monochrome" -> PaletteStyle.Monochrome
+            "Neutral" -> PaletteStyle.Neutral
+            "Vibrant" -> PaletteStyle.Vibrant
+            "Expressive" -> PaletteStyle.Expressive
+            else -> PaletteStyle.TonalSpot
+        }
+        val specVersion = when (config.specVersion) {
+            "2024" -> ColorSpec.SpecVersion.SPEC_2024
+            else -> ColorSpec.SpecVersion.SPEC_2021
+        }
         rememberDynamicColorScheme(
-            seedColor = BrandColor,
+            seedColor = seedColor,
             isDark = darkTheme,
             isAmoled = amoled,
-            style = PaletteStyle.TonalSpot,
-            specVersion = ColorSpec.SpecVersion.SPEC_2021,
+            style = style,
+            specVersion = specVersion,
         )
     }
 
@@ -129,7 +174,16 @@ fun ShizukuTheme(content: @Composable () -> Unit) {
         surfaceContainer = Color.Black,
         surfaceContainerHigh = Color.Black,
         surfaceContainerHighest = Color.Black,
-    ) else baseScheme
+    ) else if (config.customPrimary != null || config.customSecondary != null || config.customTertiary != null) {
+        baseScheme.copy(
+            primary = config.customPrimary?.let { Color(it) } ?: baseScheme.primary,
+            secondary = config.customSecondary?.let { Color(it) } ?: baseScheme.secondary,
+            tertiary = config.customTertiary?.let { Color(it) } ?: baseScheme.tertiary,
+            onPrimary = (config.customPrimary?.let { Color(it) } ?: baseScheme.primary).onPrimary,
+            onSecondary = (config.customSecondary?.let { Color(it) } ?: baseScheme.secondary).onSecondary,
+            onTertiary = (config.customTertiary?.let { Color(it) } ?: baseScheme.tertiary).onTertiary,
+        )
+    } else baseScheme
 
     // Match the status/navigation bar icons to the app's theme, not the system's;
     // otherwise a white in-app theme gets light icons on a white bar (invisible).
@@ -154,7 +208,43 @@ fun ShizukuTheme(content: @Composable () -> Unit) {
     ) {
         MaterialTheme(
             colorScheme = colorScheme,
-            motionScheme = MotionScheme.expressive(),
+            typography = MaterialTheme.typography.copy(
+                bodyLarge = MaterialTheme.typography.bodyLarge.copy(
+                    fontSize = (MaterialTheme.typography.bodyLarge.fontSize.value * config.fontScale).sp
+                ),
+                bodyMedium = MaterialTheme.typography.bodyMedium.copy(
+                    fontSize = (MaterialTheme.typography.bodyMedium.fontSize.value * config.fontScale).sp
+                ),
+                bodySmall = MaterialTheme.typography.bodySmall.copy(
+                    fontSize = (MaterialTheme.typography.bodySmall.fontSize.value * config.fontScale).sp
+                ),
+            ),
+            shapes = MaterialTheme.shapes.copy(
+                small = when (config.cornerRadius) {
+                    "Small" -> androidx.compose.foundation.shape.RoundedCornerShape(4.dp)
+                    "Medium" -> androidx.compose.foundation.shape.RoundedCornerShape(8.dp)
+                    "Large" -> androidx.compose.foundation.shape.RoundedCornerShape(16.dp)
+                    "ExtraLarge" -> androidx.compose.foundation.shape.RoundedCornerShape(28.dp)
+                    "Full" -> androidx.compose.foundation.shape.RoundedCornerShape(50.dp)
+                    else -> androidx.compose.foundation.shape.RoundedCornerShape(8.dp)
+                },
+                medium = when (config.cornerRadius) {
+                    "Small" -> androidx.compose.foundation.shape.RoundedCornerShape(8.dp)
+                    "Medium" -> androidx.compose.foundation.shape.RoundedCornerShape(12.dp)
+                    "Large" -> androidx.compose.foundation.shape.RoundedCornerShape(20.dp)
+                    "ExtraLarge" -> androidx.compose.foundation.shape.RoundedCornerShape(32.dp)
+                    "Full" -> androidx.compose.foundation.shape.RoundedCornerShape(50.dp)
+                    else -> androidx.compose.foundation.shape.RoundedCornerShape(12.dp)
+                },
+                large = when (config.cornerRadius) {
+                    "Small" -> androidx.compose.foundation.shape.RoundedCornerShape(12.dp)
+                    "Medium" -> androidx.compose.foundation.shape.RoundedCornerShape(16.dp)
+                    "Large" -> androidx.compose.foundation.shape.RoundedCornerShape(24.dp)
+                    "ExtraLarge" -> androidx.compose.foundation.shape.RoundedCornerShape(36.dp)
+                    "Full" -> androidx.compose.foundation.shape.RoundedCornerShape(50.dp)
+                    else -> androidx.compose.foundation.shape.RoundedCornerShape(16.dp)
+                },
+            ),
             content = content
         )
     }
