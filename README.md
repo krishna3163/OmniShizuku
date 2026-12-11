@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="manager/src/main/res/mipmap-xxxhdpi/ic_launcher.webp" width="128" height="128" alt="OmniShizuku Logo">
+<img src="manager/src/main/res/mipmap-xxxhdpi/icon.png" width="128" height="128" alt="OmniShizuku Logo">
 
 # OmniShizuku
 
