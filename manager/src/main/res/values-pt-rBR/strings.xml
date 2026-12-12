@@ -2482,6 +2482,7 @@ Pronto para receber comandos.]]></string>
     <string name="settings_crash_reports_dont_send">Agora não</string>
     <string name="crash_report_title">O OmniShizuku parou inesperadamente</string>
     <string name="crash_report_message">O app travou e um log foi salvo neste dispositivo. Escolha se deseja compartilhá-lo pelo Gmail ou por outro app.</string>
+    <string name="crash_report_export_privacy_note">Os logs exportados podem incluir detalhes do dispositivo, rastreamentos de falha e logcat recente do sistema. Revise o arquivo antes de compartilhar.</string>
     <string name="crash_report_yes">Sim, relatar pelo Gmail</string>
     <string name="crash_report_no">Fechar app</string>
     <string name="crash_report_restart">Reiniciar app</string>
