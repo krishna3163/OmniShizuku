@@ -188,7 +188,7 @@ fun UniversalPiPScreen(
                 }
             }
 
-            items(filteredApps, key = { it.packageName }) { app ->
+            items(filteredApps, key = { "${it.packageName}#${it.uid}" }) { app ->
                 Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp),
