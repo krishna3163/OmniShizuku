@@ -95,13 +95,6 @@ object LabPluginStore {
         return existing.filterNot { it.id == plugin.id || it.canonicalKey() == key } + plugin
     }
 
-    private fun isValidPackageName(value: String): Boolean {
-        val parts = value.split('.')
-        return parts.size >= 2 && parts.all { part ->
-            part.isNotEmpty() && part.all { it.isLetterOrDigit() || it == '_' }
-        }
-    }
-
     private fun prefs(context: Context) =
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 }
@@ -129,7 +122,7 @@ object PluginSettingsStore {
         packageName: String? = null,
     ): Boolean {
         val editor = prefs(context).edit().putBoolean("$KEY_FORCE_DARK_PREFIX$pluginId", enabled)
-        if (!packageName.isNullOrBlank() && isValidPackageName(packageName)) {
+        if (!packageName.isNullOrBlank() && LabPluginStore.isValidPackageName(packageName)) {
             editor.putString("$KEY_FORCE_DARK_PACKAGE_PREFIX$pluginId", packageName)
         }
         editor.apply()
@@ -151,7 +144,7 @@ object PluginSettingsStore {
         val packageName = packageNameOverride
             ?: prefs(context).getString("$KEY_FORCE_DARK_PACKAGE_PREFIX$pluginId", null)
             ?: pluginDef?.packageName
-        if (packageName.isNullOrBlank() || !packageNamePattern.matches(packageName)) return false
+        if (packageName.isNullOrBlank() || !LabPluginStore.isValidPackageName(packageName)) return false
 
         val value = if (enabled) 1 else 0
         val command = "settings put global force_dark_mode_app $packageName $value"
