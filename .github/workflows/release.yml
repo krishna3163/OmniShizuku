@@ -8,6 +8,10 @@ on:
         required: true
         default: "v3.0.0"
         type: string
+      beta_tag:
+        description: "The beta prerelease that completed its 24-hour soak (for example v3.0.0-beta.abcdef12)."
+        required: true
+        type: string
       title:
         description: "Release title (defaults to the tag)."
         required: false
@@ -19,7 +23,7 @@ on:
         default: ""
         type: string
       ref:
-        description: "Git ref the release points at."
+        description: "Must remain main; the release is built from the exact tested beta commit."
         required: false
         default: "main"
         type: string
@@ -65,30 +69,60 @@ jobs:
     outputs:
       checked_sha: ${{ steps.ci.outputs.sha }}
     steps:
-      - name: Require green CI and security checks for main
+      - name: Require a tested beta and 24-hour beta soak
         id: ci
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
+          BETA_TAG: ${{ inputs.beta_tag }}
         run: |
           set -euo pipefail
-          SHA="$(gh api "repos/$REPO/branches/main" --jq '.commit.sha')"
-          export SHA
-          for workflow in verify-android.yml comprehensive-test-matrix.yml android-instrumentation.yml codeql.yml; do
-            RUN="$(gh run list --repo "$REPO" --workflow "$workflow" --branch main --commit "$SHA" --limit 20 --json databaseId,status,conclusion,headSha,updatedAt \
-              --jq 'sort_by(.updatedAt) | reverse | map(select(.headSha == env.SHA)) | .[0] // empty')"
+          MAIN_SHA="$(gh api "repos/$REPO/branches/main" --jq '.commit.sha')"
+          RELEASE="$(gh api "repos/$REPO/releases/tags/$BETA_TAG")"
+          if [ "$(jq -r '.prerelease' <<<"$RELEASE")" != "true" ]; then
+            echo "::error::Stable promotion requires a published beta prerelease."
+            exit 1
+          fi
+          BETA_SHA="$(jq -r '.target_commitish' <<<"$RELEASE")"
+          PUBLISHED_AT="$(jq -r '.published_at' <<<"$RELEASE")"
+          if [[ ! "$BETA_SHA" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::Beta release does not point to a full commit SHA."
+            exit 1
+          fi
+          if ! jq -e --arg published "$PUBLISHED_AT" '((now - ($published | fromdateiso8601)) >= 86400)' >/dev/null <<<"null"; then
+            echo "::error::Stable promotion blocked: beta $BETA_TAG has not completed its 24-hour soak."
+            exit 1
+          fi
+
+          BETA_TREE="$(gh api "repos/$REPO/git/commits/$BETA_SHA" --jq '.tree.sha')"
+          MAIN_TREE="$(gh api "repos/$REPO/git/commits/$MAIN_SHA" --jq '.tree.sha')"
+          if [ "$BETA_TREE" != "$MAIN_TREE" ]; then
+            echo "::error::Stable promotion blocked: main does not contain the exact source tree tested in $BETA_TAG. Merge the tested dev snapshot into main first."
+            exit 1
+          fi
+
+          export BETA_SHA
+          for workflow in verify-android.yml comprehensive-test-matrix.yml android-instrumentation.yml codeql.yml apk-build.yml; do
+            RUN="$(gh run list --repo "$REPO" --workflow "$workflow" --commit "$BETA_SHA" --limit 30 --json status,conclusion,headSha,updatedAt \
+              --jq 'sort_by(.updatedAt) | reverse | map(select(.headSha == env.BETA_SHA)) | .[0] // empty')"
             if [ -z "$RUN" ] || [ "$(jq -r '.status' <<<"$RUN")" != "completed" ] || [ "$(jq -r '.conclusion' <<<"$RUN")" != "success" ]; then
-              echo "::error::Stable release blocked: $workflow has not passed for main commit $SHA."
-              exit 1
-            fi
-            UPDATED_AT="$(jq -r '.updatedAt' <<<"$RUN")"
-            if ! jq -e --arg updated "$UPDATED_AT" '((now - ($updated | fromdateiso8601)) >= 86400)' >/dev/null <<<"null"; then
-              echo "::error::Stable release blocked: $workflow passed less than 24 hours ago for $SHA."
+              echo "::error::Stable release blocked: $workflow has not passed for beta commit $BETA_SHA."
               exit 1
             fi
           done
-          echo "sha=$SHA" >> "$GITHUB_OUTPUT"
-          echo "All required CI, device, and CodeQL runs passed for $SHA."
+
+          gh label create "release-blocker" --repo "$REPO" --color "B60205" \
+            --description "Confirmed issue that blocks a release" 2>/dev/null || true
+          BLOCKERS="$(gh issue list --repo "$REPO" --state open --label release-blocker \
+            --json number,title --jq '.[] | "#\(.number) \(.title)"')"
+          if [ -n "$BLOCKERS" ]; then
+            echo "::error::Stable release blocked by open release-blocker issues:"
+            echo "$BLOCKERS"
+            exit 1
+          fi
+
+          echo "sha=$BETA_SHA" >> "$GITHUB_OUTPUT"
+          echo "Stable release is pinned to the exact beta-tested commit $BETA_SHA."
 
       - name: Check out ${{ inputs.ref }}
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
@@ -111,7 +145,7 @@ jobs:
             exit 1
           fi
           if [[ "$REF" != "main" ]]; then
-            echo "::error::Stable releases must be built from main."
+            echo "::error::The source tree must be merged into main before stable promotion."
             exit 1
           fi
           if git ls-remote --exit-code --tags origin "refs/tags/$TAG" >/dev/null 2>&1; then
@@ -315,5 +349,5 @@ jobs:
           else
             gh release create latest latest-assets/* --repo "$GITHUB_REPOSITORY" \
               --title "OmniShizuku Latest Stable Build (${TAG})" --notes "$LATEST_NOTES" \
-              --target "$GITHUB_SHA" --latest
+              --target "$REF" --latest
           fi
