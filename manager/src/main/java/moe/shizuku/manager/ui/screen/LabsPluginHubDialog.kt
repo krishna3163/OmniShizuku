@@ -111,7 +111,7 @@ private enum class FilterType(val label: String) {
 
 private enum class PluginSortOption(val label: String) {
     NAME("Name"),
-    STARS("Stars"),
+    STARS("My Stars"),
     RECENT("Recent"),
 }
 
