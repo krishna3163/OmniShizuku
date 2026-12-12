@@ -12,7 +12,9 @@ reviews:
   collapse_walkthrough: false
   auto_review:
     enabled: true
-    drafts: false
+    # Draft PRs are reviewed too, so automated findings can be fixed during
+    # the dev/beta 24-hour soak instead of waiting for a PR to become ready.
+    drafts: true
     auto_incremental_review: true
     base_branches:
       - dev
