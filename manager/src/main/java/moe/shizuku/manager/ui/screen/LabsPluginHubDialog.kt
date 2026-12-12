@@ -710,9 +710,13 @@ private fun PluginsTabContent(
     }
 
     longPressedPlugin?.let { target ->
-        val isForceDark = target.definition.packageName?.let { pkg ->
-            PluginSettingsStore.isForceDarkModeEnabled(context, target.id)
-        } ?: false
+        var isForceDark by remember(target.id) {
+            mutableStateOf(
+                target.definition.packageName != null &&
+                    PluginSettingsStore.isForceDarkModeEnabled(context, target.id)
+            )
+        }
+        var forceDarkStatus by remember(target.id) { mutableStateOf<String?>(null) }
         val dependencies = target.definition.dependencies
         val allPlugins = plugins.map { it.definition }
         val depNames = dependencies.mapNotNull { depId ->
@@ -752,8 +756,26 @@ private fun PluginsTabContent(
                                 checked = isForceDark,
                                 onCheckedChange = { checked ->
                                     performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
-                                    PluginSettingsStore.setForceDarkMode(context, target.id, checked)
+                                    isForceDark = checked
+                                    val applied = PluginSettingsStore.setForceDarkMode(
+                                        context = context,
+                                        pluginId = target.id,
+                                        enabled = checked,
+                                        packageName = pkg
+                                    )
+                                    forceDarkStatus = if (applied) {
+                                        "Applied through Shizuku or root."
+                                    } else {
+                                        "Saved. Start Shizuku with permission or grant root access to apply."
+                                    }
                                 }
+                            )
+                        }
+                        forceDarkStatus?.let { message ->
+                            Text(
+                                text = message,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                     )
