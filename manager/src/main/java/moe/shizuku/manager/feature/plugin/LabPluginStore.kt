@@ -95,6 +95,13 @@ object LabPluginStore {
         return existing.filterNot { it.id == plugin.id || it.canonicalKey() == key } + plugin
     }
 
+    private fun isValidPackageName(value: String): Boolean {
+        val parts = value.split('.')
+        return parts.size >= 2 && parts.all { part ->
+            part.isNotEmpty() && part.all { it.isLetterOrDigit() || it == '_' }
+        }
+    }
+
     private fun prefs(context: Context) =
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 }
@@ -107,7 +114,6 @@ object PluginSettingsStore {
     private const val PREFS_NAME = "plugin_settings"
     private const val KEY_FORCE_DARK_PREFIX = "force_dark_"
     private const val KEY_FORCE_DARK_PACKAGE_PREFIX = "force_dark_package_"
-    private val packageNamePattern = Regex("[A-Za-z0-9_]+(?:\\\\.[A-Za-z0-9_]+)+")
 
     fun isForceDarkModeEnabled(context: Context, pluginId: String): Boolean =
         prefs(context).getBoolean("$KEY_FORCE_DARK_PREFIX$pluginId", false)
@@ -123,7 +129,7 @@ object PluginSettingsStore {
         packageName: String? = null,
     ): Boolean {
         val editor = prefs(context).edit().putBoolean("$KEY_FORCE_DARK_PREFIX$pluginId", enabled)
-        if (!packageName.isNullOrBlank() && packageNamePattern.matches(packageName)) {
+        if (!packageName.isNullOrBlank() && isValidPackageName(packageName)) {
             editor.putString("$KEY_FORCE_DARK_PACKAGE_PREFIX$pluginId", packageName)
         }
         editor.apply()
