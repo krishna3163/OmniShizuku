@@ -8,6 +8,7 @@ on:
 permissions:
   contents: read
   actions: read
+  issues: write
 
 concurrency:
   group: beta-promotion
@@ -20,6 +21,7 @@ jobs:
     permissions:
       contents: read
       actions: read
+      issues: write
     outputs:
       ready: ${{ steps.gate.outputs.ready }}
       sha: ${{ steps.gate.outputs.sha }}
