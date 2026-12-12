@@ -47,6 +47,7 @@ import moe.shizuku.manager.R
 import moe.shizuku.manager.ShizukuSettings
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.graphics.Color
+import androidx.compose.runtime.CompositionLocalProvider
 
 /**
  * YouTube-style opening splash animation customized for OmniShizuku's mascot logo.
@@ -194,7 +195,7 @@ private fun DefaultSplashAnimation(
 
                 // High-resolution mascot logo
                 Image(
-                    painter = painterResource(id = R.drawable.ic_splash_logo),
+                    painter = painterResource(id = R.mipmap.icon),
                     contentDescription = "OmniShizuku Mascot Logo",
                     modifier = Modifier
                         .size(170.dp)

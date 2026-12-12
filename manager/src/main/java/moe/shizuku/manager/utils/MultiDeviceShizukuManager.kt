@@ -9,6 +9,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import moe.shizuku.manager.ShizukuSettings
 import java.net.InetAddress
 import java.net.NetworkInterface
 import java.util.Collections

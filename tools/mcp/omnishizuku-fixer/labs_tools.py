@@ -409,10 +409,15 @@ def tool_scaffold_lab(repo_root: Path, args: dict) -> dict:
         raise ValueError(f"Test file already exists: {test_path.relative_to(repo_root)}")
 
     # 1. Detail.kt
-    detail_anchor = "    MORE_APPS;"
-    if detail_anchor not in detail_txt:
-        raise RuntimeError("Could not find MORE_APPS; anchor in Detail.kt")
-    new_detail_txt = detail_txt.replace(detail_anchor, f"    MORE_APPS,\n    {detail_name};", 1)
+    # Detail.kt: append after the current final enum entry so the new entry keeps the
+    # trailing semicolon (the anchor used to be MORE_APPS, which is no longer last).
+    detail_match = re.search(r"^(    [A-Z][A-Z0-9_]*);$", detail_txt, re.MULTILINE)
+    if detail_match is None:
+        raise RuntimeError("Could not find the final 'NAME;' enum entry in Detail.kt")
+    last_detail = detail_match.group(1)
+    new_detail_txt = detail_txt.replace(
+        f"{last_detail};", f"{last_detail},\n    {detail_name};", 1
+    )
 
     # 2. FeatureRegistry.kt
     reg_anchor = '        definition(Detail.MORE_APPS, FeatureCategory.COMPANION_APPS, "Shizuku Store", "catalog applications")'

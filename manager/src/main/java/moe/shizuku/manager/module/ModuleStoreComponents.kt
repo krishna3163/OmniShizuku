@@ -378,7 +378,9 @@ fun ShizukuAuthorizedAppsView(modifier: Modifier = Modifier) {
             if (!ShizukuStateMachine.isRunning()) {
                 emptyList()
             } else {
-                runCatching { AuthorizationManager.getPackages() }.getOrDefault(emptyList())
+                runCatching { AuthorizationManager.getPackages() }
+                    .getOrDefault(emptyList())
+                    .distinctBy { it.packageName to it.applicationInfo?.uid }
             }
         }
         loading = false

@@ -201,6 +201,7 @@ fun EdgeLightingScreen(
                             .getOrDefault(info.packageName)
                     )
                 }
+                .distinctBy { it.packageName }
                 .sortedBy { it.label.lowercase() }
                 .toList()
         }

@@ -269,28 +269,44 @@ object AdbModuleManager {
     }
 
     suspend fun runAction(module: AdbModule): ModuleActionResult = withContext(Dispatchers.IO) {
-        check(ModuleSettings.canRunAction(module)) { "actionScript is blocked by module access policy." }
-        val script = module.actionScript?.takeIf { it.isFile } ?: error("This module has no action script.")
+        if (!ModuleSettings.canRunAction(module)) {
+            return@withContext ModuleActionResult(-1, "", "Action script blocked by module access policy.")
+        }
+        val script = module.actionScript?.takeIf { it.isFile }
+            ?: return@withContext ModuleActionResult(-1, "", "This module has no action script.")
         runModuleScript(module, script, module.lastActionLog)
     }
 
     suspend fun runActionStreaming(module: AdbModule): ModuleActionResult = withContext(Dispatchers.IO) {
-        check(ModuleSettings.canRunAction(module)) { "actionScript is blocked by module access policy." }
-        val script = module.actionScript?.takeIf { it.isFile } ?: error("This module has no action script.")
+        if (!ModuleSettings.canRunAction(module)) {
+            return@withContext ModuleActionResult(-1, "", "Action script blocked by module access policy.")
+        }
+        val script = module.actionScript?.takeIf { it.isFile }
+            ?: return@withContext ModuleActionResult(-1, "", "This module has no action script.")
         runModuleScriptStreaming(module, script, module.lastActionLog, live = true, kind = ConsoleKind.ACTION)
     }
 
     suspend fun runService(module: AdbModule): ModuleActionResult = withContext(Dispatchers.IO) {
-        check(ModuleSettings.canRunService(module)) { "serviceScript is blocked by module access policy." }
-        check(ModuleSettings.canRunBackground(module)) { "Background actions are disabled." }
-        val script = module.serviceScript?.takeIf { it.isFile } ?: error("This module has no service script.")
+        if (!ModuleSettings.canRunService(module)) {
+            return@withContext ModuleActionResult(-1, "", "Service script blocked by module access policy.")
+        }
+        if (!ModuleSettings.canRunBackground(module)) {
+            return@withContext ModuleActionResult(-1, "", "Background module actions are disabled.")
+        }
+        val script = module.serviceScript?.takeIf { it.isFile }
+            ?: return@withContext ModuleActionResult(-1, "", "This module has no service script.")
         runModuleScript(module, script, module.lastServiceLog)
     }
 
     suspend fun runServiceStreaming(module: AdbModule): ModuleActionResult = withContext(Dispatchers.IO) {
-        check(ModuleSettings.canRunService(module)) { "serviceScript is blocked by module access policy." }
-        check(ModuleSettings.canRunBackground(module)) { "Background actions are disabled." }
-        val script = module.serviceScript?.takeIf { it.isFile } ?: error("This module has no service script.")
+        if (!ModuleSettings.canRunService(module)) {
+            return@withContext ModuleActionResult(-1, "", "Service script blocked by module access policy.")
+        }
+        if (!ModuleSettings.canRunBackground(module)) {
+            return@withContext ModuleActionResult(-1, "", "Background module actions are disabled.")
+        }
+        val script = module.serviceScript?.takeIf { it.isFile }
+            ?: return@withContext ModuleActionResult(-1, "", "This module has no service script.")
         runModuleScriptStreaming(module, script, module.lastServiceLog, live = true, kind = ConsoleKind.SERVICE)
     }
 

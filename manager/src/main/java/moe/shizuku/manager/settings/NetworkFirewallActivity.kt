@@ -119,6 +119,7 @@ class NetworkFirewallActivity : AppActivity() {
             .asSequence()
             .filter { it.packageName != packageName }
             .map { FirewallApp(it.packageName, it.loadLabel(packageManager).toString()) }
+            .distinctBy { it.packageName }
             .sortedBy { it.label.lowercase() }
             .toList()
 }

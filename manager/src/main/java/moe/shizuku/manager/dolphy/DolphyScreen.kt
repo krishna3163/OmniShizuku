@@ -9,12 +9,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.droid.dolphy.DolphyHost
 import moe.shizuku.manager.ui.theme.ShizukuTheme
 
 @Composable
 fun DolphyScreen(onBackPress: () -> Unit) {
-    val viewModel: DolphyMainViewModel = viewModel()
-    
     ShizukuTheme {
         Surface(
             modifier = Modifier.fillMaxSize(),
@@ -24,7 +23,7 @@ fun DolphyScreen(onBackPress: () -> Unit) {
                 modifier = Modifier.fillMaxSize(),
                 contentAlignment = Alignment.Center
             ) {
-                DolphyNavHost(viewModel, onBackPress)
+                DolphyHost()
             }
         }
     }

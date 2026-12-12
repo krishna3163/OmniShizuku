@@ -22,6 +22,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowInsetsControllerCompat
@@ -30,6 +31,8 @@ import com.materialkolor.dynamiccolor.ColorSpec
 import com.materialkolor.rememberDynamicColorScheme
 import moe.shizuku.manager.ShizukuSettings
 import moe.shizuku.manager.utils.EnvironmentUtils
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 
 /** Shizuku brand indigo, matching the XML theme's primaryColor. */
 private val BrandColor = Color(0xFF3F51B5)
@@ -80,7 +83,7 @@ object ThemeState {
 data class ThemeConfig(
     val useSystemColor: Boolean = true,
     val amoled: Boolean = false,
-    val seedColor: Int = 0xFF3F51B5, // Brand indigo
+    val seedColor: Int = 0xFF3F51B5.toInt(), // Brand indigo
     val paletteStyle: String = "TonalSpot",
     val specVersion: String = "2021",
     val customPrimary: Int? = null,
@@ -148,7 +151,7 @@ fun ShizukuTheme(content: @Composable () -> Unit) {
             else -> PaletteStyle.TonalSpot
         }
         val specVersion = when (config.specVersion) {
-            "2024" -> ColorSpec.SpecVersion.SPEC_2024
+            "2024" -> ColorSpec.SpecVersion.SPEC_2025
             else -> ColorSpec.SpecVersion.SPEC_2021
         }
         rememberDynamicColorScheme(
@@ -179,9 +182,9 @@ fun ShizukuTheme(content: @Composable () -> Unit) {
             primary = config.customPrimary?.let { Color(it) } ?: baseScheme.primary,
             secondary = config.customSecondary?.let { Color(it) } ?: baseScheme.secondary,
             tertiary = config.customTertiary?.let { Color(it) } ?: baseScheme.tertiary,
-            onPrimary = (config.customPrimary?.let { Color(it) } ?: baseScheme.primary).onPrimary,
-            onSecondary = (config.customSecondary?.let { Color(it) } ?: baseScheme.secondary).onSecondary,
-            onTertiary = (config.customTertiary?.let { Color(it) } ?: baseScheme.tertiary).onTertiary,
+            onPrimary = contentOn(config.customPrimary?.let { Color(it) } ?: baseScheme.primary),
+            onSecondary = contentOn(config.customSecondary?.let { Color(it) } ?: baseScheme.secondary),
+            onTertiary = contentOn(config.customTertiary?.let { Color(it) } ?: baseScheme.tertiary),
         )
     } else baseScheme
 
@@ -258,3 +261,7 @@ private fun Context.findActivity(): Activity? {
     }
     return context as? Activity
 }
+
+/** Black or white text on a filled color, chosen by how bright that color is. */
+private fun contentOn(color: Color): Color =
+    if (color.luminance() > 0.5f) Color.Black else Color.White

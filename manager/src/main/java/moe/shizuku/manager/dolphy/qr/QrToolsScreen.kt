@@ -13,6 +13,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import moe.shizuku.manager.dolphy.viewmodel.DolphySection
+import androidx.compose.foundation.layout.fillMaxWidth
 
 @Composable
 fun QrToolsScreen(

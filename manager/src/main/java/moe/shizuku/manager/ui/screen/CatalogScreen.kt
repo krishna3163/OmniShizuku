@@ -79,6 +79,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import java.text.SimpleDateFormat
+import java.io.ByteArrayOutputStream
 import java.util.Locale
 import java.util.TimeZone
 import kotlinx.coroutines.CancellationException
@@ -859,8 +860,37 @@ private fun Avatar(url: String?) {
         if (url == null) return@LaunchedEffect
 
         bitmap = runCatching {
-            val bytes = ModuleCatalog.download(url)
-            BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap()
+            val bytes = ModuleCatalog.stream(url) { input ->
+                val output = ByteArrayOutputStream()
+                val buffer = ByteArray(8192)
+                var total = 0
+                while (true) {
+                    val read = input.read(buffer)
+                    if (read < 0) break
+                    total += read
+                    require(total <= MAX_REPOSITORY_AVATAR_BYTES) { "Repository avatar is too large." }
+                    output.write(buffer, 0, read)
+                }
+                output.toByteArray()
+            }
+            withContext(Dispatchers.Default) {
+                val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+                if (bounds.outWidth <= 0 || bounds.outHeight <= 0) {
+                    null
+                } else {
+                    var sampleSize = 1
+                    while (maxOf(bounds.outWidth / sampleSize, bounds.outHeight / sampleSize) > MAX_REPOSITORY_AVATAR_DIMENSION) {
+                        sampleSize *= 2
+                    }
+                    BitmapFactory.decodeByteArray(
+                        bytes,
+                        0,
+                        bytes.size,
+                        BitmapFactory.Options().apply { inSampleSize = sampleSize }
+                    )?.asImageBitmap()
+                }
+            }
         }.getOrNull()
     }
 
@@ -885,6 +915,9 @@ private fun Avatar(url: String?) {
         )
     }
 }
+
+private const val MAX_REPOSITORY_AVATAR_BYTES = 4 * 1024 * 1024
+private const val MAX_REPOSITORY_AVATAR_DIMENSION = 512
 
 @Composable
 private fun CatalogMetadataPill(text: String, modifier: Modifier = Modifier) {

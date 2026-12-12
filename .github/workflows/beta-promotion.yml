@@ -1,0 +1,194 @@
+name: Promote tested dev build to beta
+
+on:
+  schedule:
+    - cron: '15 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: beta-promotion
+  cancel-in-progress: false
+
+jobs:
+  readiness:
+    name: Check 24-hour stability window
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      ready: ${{ steps.gate.outputs.ready }}
+      sha: ${{ steps.gate.outputs.sha }}
+      tag: ${{ steps.gate.outputs.tag }}
+    steps:
+      - name: Require the same dev commit to pass CI for 24 hours
+        id: gate
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          SHA="$(gh api "repos/$REPO/branches/dev" --jq '.commit.sha')"
+          SHORT_SHA="${SHA:0:8}"
+          TAG="v3.0.0-beta.${SHORT_SHA}"
+          export SHA
+
+          if gh release view "$TAG" --repo "$REPO" >/dev/null 2>&1; then
+            echo "Beta $TAG already exists; nothing to promote."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          for workflow in verify-android.yml comprehensive-test-matrix.yml android-instrumentation.yml codeql.yml; do
+            RUN="$(gh run list --repo "$REPO" --workflow "$workflow" --branch dev --commit "$SHA" --limit 20 --json status,conclusion,headSha,updatedAt \
+              --jq 'sort_by(.updatedAt) | reverse | map(select(.headSha == env.SHA)) | .[0] // empty')"
+            if [ -z "$RUN" ] || [ "$(jq -r '.status' <<<"$RUN")" != "completed" ] || [ "$(jq -r '.conclusion' <<<"$RUN")" != "success" ]; then
+              echo "::notice::Waiting for $workflow to pass for dev commit $SHORT_SHA."
+              echo "ready=false" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+
+            UPDATED_AT="$(jq -r '.updatedAt' <<<"$RUN")"
+            if ! jq -e --arg updated "$UPDATED_AT" '((now - ($updated | fromdateiso8601)) >= 86400)' >/dev/null <<<"null"; then
+              echo "::notice::The successful $workflow run for $SHORT_SHA is less than 24 hours old."
+              echo "ready=false" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+          done
+
+          echo "ready=true" >> "$GITHUB_OUTPUT"
+          echo "sha=$SHA" >> "$GITHUB_OUTPUT"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "All required checks for $SHORT_SHA have remained green for at least 24 hours."
+
+  build-and-publish:
+    name: Build and publish signed beta
+    needs: readiness
+    if: needs.readiness.outputs.ready == 'true'
+    runs-on: ubuntu-latest
+    environment: beta-release
+    timeout-minutes: 60
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout tested dev commit
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ needs.readiness.outputs.sha }}
+          fetch-depth: 0
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          java-version: '21'
+          distribution: temurin
+          cache: gradle
+
+      - name: Set up Android SDK
+        run: |
+          set -euo pipefail
+          SDKMANAGER="$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
+          set +o pipefail
+          yes 2>/dev/null | "$SDKMANAGER" --licenses >/dev/null 2>&1
+          set -o pipefail
+          "$SDKMANAGER" "platforms;android-37.1" "build-tools;37.0.0" "ndk;29.0.14206865"
+
+      - name: Configure release signing
+        id: signing
+        env:
+          KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+          KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+          STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [ -z "$KEYSTORE_BASE64" ] || [ -z "$KEY_ALIAS" ] || [ -z "$KEY_PASSWORD" ] || [ -z "$STORE_PASSWORD" ]; then
+            echo "::error::Configure the four RELEASE_* signing secrets before beta promotion."
+            exit 1
+          fi
+          KEYSTORE_PATH="$RUNNER_TEMP/omnishizuku-release-keystore.jks"
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE_PATH"
+          test -s "$KEYSTORE_PATH"
+          chmod 600 "$KEYSTORE_PATH"
+          echo "path=$KEYSTORE_PATH" >> "$GITHUB_OUTPUT"
+
+      - name: Run unit tests and build signed beta APKs and AAB
+        env:
+          OMNI_VERSION_NAME: ${{ needs.readiness.outputs.tag }}
+          RELEASE_KEYSTORE_FILE: ${{ steps.signing.outputs.path }}
+          RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+          RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+          RELEASE_STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          chmod +x ./gradlew
+          ./gradlew \
+            :common:testDebugUnitTest :database:testDebugUnitTest :server:testDebugUnitTest \
+            :nightdog:testDebugUnitTest :tasker:testDebugUnitTest :plugin-core:testDebugUnitTest \
+            :plugin-debloater:testDebugUnitTest :plugin-enforcedoze:testDebugUnitTest \
+            :plugin-shizutools:testDebugUnitTest :plugin-wallyou:testDebugUnitTest \
+            :dolphy:testDebugUnitTest :manager:testDebugUnitTest \
+            :shell:assembleRelease :stub:assembleRelease :manager:assembleRelease \
+            :dolphy:assembleRelease :plugin-debloater:assembleRelease \
+            :plugin-enforcedoze:assembleRelease :plugin-shizutools:assembleRelease \
+            "-PomniVersionName=${OMNI_VERSION_NAME}" --stacktrace --no-daemon
+          ./gradlew :manager:bundleRelease "-PomniVersionName=${OMNI_VERSION_NAME}" --stacktrace --no-daemon
+
+      - name: Verify signed APKs and AAB
+        run: |
+          set -euo pipefail
+          APKSIGNER="$ANDROID_SDK_ROOT/build-tools/37.0.0/apksigner"
+          for APK in manager/build/outputs/apk/release/*.apk dolphy/build/outputs/apk/release/*.apk \
+            plugin-debloater/build/outputs/apk/release/*.apk plugin-enforcedoze/build/outputs/apk/release/*.apk \
+            plugin-shizutools/build/outputs/apk/release/*.apk; do
+            test -f "$APK"
+            "$APKSIGNER" verify --verbose "$APK"
+          done
+          jarsigner -verify manager/build/outputs/bundle/release/manager-release.aab
+
+      - name: Upload beta APKs and AAB
+        uses: actions/upload-artifact@4cec3d8aa04e39d1a68397de0c4cd6fb9dce8ec1 # v4.6.1
+        with:
+          name: omnishizuku-${{ needs.readiness.outputs.tag }}
+          path: |
+            manager/build/outputs/apk/release/*.apk
+            manager/build/outputs/bundle/release/*.aab
+            dolphy/build/outputs/apk/release/*.apk
+            plugin-debloater/build/outputs/apk/release/*.apk
+            plugin-enforcedoze/build/outputs/apk/release/*.apk
+            plugin-shizutools/build/outputs/apk/release/*.apk
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Publish prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          TAG: ${{ needs.readiness.outputs.tag }}
+          SHA: ${{ needs.readiness.outputs.sha }}
+        run: |
+          set -euo pipefail
+          mkdir -p beta-assets
+          find manager/build/outputs/apk/release dolphy/build/outputs/apk/release \
+            plugin-debloater/build/outputs/apk/release plugin-enforcedoze/build/outputs/apk/release \
+            plugin-shizutools/build/outputs/apk/release -type f -name '*.apk' -exec cp '{}' beta-assets/ \;
+          cp manager/build/outputs/bundle/release/manager-release.aab beta-assets/
+          gh release create "$TAG" beta-assets/* --repo "$REPO" --target "$SHA" \
+            --title "OmniShizuku $TAG" --generate-notes --prerelease
+
+      - name: Remove temporary signing key
+        if: always()
+        run: rm -f -- "$RUNNER_TEMP/omnishizuku-release-keystore.jks"
+
+      - name: Upload unit test reports
+        if: always()
+        uses: actions/upload-artifact@4cec3d8aa04e39d1a68397de0c4cd6fb9dce8ec1 # v4.6.1
+        with:
+          name: beta-test-reports-${{ github.run_number }}
+          path: '**/build/test-results/testDebugUnitTest/'
+          if-no-files-found: ignore
+          retention-days: 14

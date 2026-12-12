@@ -75,7 +75,7 @@ suspend fun shareAppLogByGmail(context: Context, crashDetails: String): Boolean 
             androidRelease = Build.VERSION.RELEASE,
             sdkInt = Build.VERSION.SDK_INT,
             shizukuRunning = ShizukuStateMachine.isRunning(),
-            crashlyticsEnabled = ShizukuSettings.isCrashReportsEnabled(),
+            localCrashCaptureEnabled = ShizukuSettings.isCrashReportsEnabled(),
             extraDetails = crashDetails,
             pendingCrash = FirebaseTelemetry.readPendingCrashSummary(context),
         )
@@ -203,7 +203,7 @@ internal fun buildDiagnosticSummary(
     androidRelease: String,
     sdkInt: Int,
     shizukuRunning: Boolean,
-    crashlyticsEnabled: Boolean,
+    localCrashCaptureEnabled: Boolean,
     extraDetails: String,
     pendingCrash: String? = null,
 ): String = buildString {
@@ -212,7 +212,7 @@ internal fun buildDiagnosticSummary(
     appendLine("Device: $manufacturer $model")
     appendLine("Android: $androidRelease (SDK $sdkInt)")
     appendLine("Shizuku running: $shizukuRunning")
-    appendLine("Auto Firebase logging: $crashlyticsEnabled")
+    appendLine("Local crash capture enabled: $localCrashCaptureEnabled")
     if (extraDetails.isNotBlank()) {
         appendLine()
         appendLine(extraDetails.trim())

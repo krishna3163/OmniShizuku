@@ -67,8 +67,11 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
-import androidx.compose.material3.SwipeToDismiss
-import androidx.compose.material3.SwipeToDismissDefaults
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
+import androidx.compose.material3.SwipeToDismissBox
+import androidx.compose.material3.SwipeToDismissBoxValue
+import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -109,19 +112,37 @@ import moe.shizuku.manager.feature.custom.CustomLabStore
 import moe.shizuku.manager.feature.plugin.BuiltInLabVisibilityStore
 import moe.shizuku.manager.feature.plugin.LabPlugin
 import moe.shizuku.manager.feature.plugin.LabPluginManager
-import moe.shizuku.manager.feature.plugin.PluginOperationResult
 import moe.shizuku.manager.feature.plugin.LabPluginStore
 import moe.shizuku.manager.feature.plugin.LabsPluginStoreCatalog
-import moe.shizuku.manager.feature.plugin.PluginKind
-import moe.shizuku.manager.feature.plugin.PreparedPluginScan
+import moe.shizuku.manager.feature.plugin.LabsOfflineStoreRepository
+import moe.shizuku.manager.feature.plugin.PluginOperationResult
 import moe.shizuku.manager.feature.plugin.PluginUpdateStore
 import moe.shizuku.manager.feature.plugin.PluginBackupStore
+import moe.shizuku.manager.feature.plugin.PreparedPluginScan
 import moe.shizuku.manager.feature.plugin.StorePluginEntry
 import moe.shizuku.manager.feature.registry.FeatureRegistry
 import moe.shizuku.manager.module.ModuleWebViewActivity
 import moe.shizuku.manager.security.safety.AntivirusVerdict
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
+import androidx.lifecycle.Lifecycle
+import kotlinx.coroutines.flow.collectAsStateWithLifecycle
+import androidx.work.PeriodicWorkRequest
+import androidx.work.WorkManager
+import androidx.work.ExistingPeriodicWorkPolicy
+import java.util.concurrent.TimeUnit
+import androidx.compose.ui.graphics.Color
+import kotlinx.coroutines.Dispatchers
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.material.icons.rounded.Refreshing
+import androidx.compose.foundation.layout.fillMaxHeight
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.saveable.rememberSaveable
+import kotlinx.coroutines.withContext
+import androidx.compose.foundation.layout.wrapContentSize
 
 /** The dot that says a feature named on a row is doing something. */
 private val ActiveDotSize = 10.dp
@@ -206,6 +227,42 @@ fun LabsScreen(
     }
     var query by rememberSaveable { mutableStateOf("") }
 
+    // Offline-first state
+    val isOnline by remember { mutableStateOf(LabsOfflineStoreRepository.isOnline(context)) }
+    val cacheEntries by LabsOfflineStoreRepository.getStoreEntriesFlow(context).collectAsStateWithLifecycle(initialValue = emptyList())
+    val isCacheStale by remember { mutableStateOf(false) }
+    val cacheAge by remember { mutableStateOf(0L) }
+    val pendingInstalls by remember { mutableStateOf<List<LabsOfflineStoreRepository.PendingInstall>>(emptyList()) }
+    val showOfflineBanner by remember { mutableStateOf(false) }
+
+    // Schedule periodic sync (24h)
+    LaunchedEffect(Unit) {
+        val workRequest = PeriodicWorkRequest.Builder(LabsStoreSyncWorker::class.java, 24, TimeUnit.HOURS)
+            .build()
+        WorkManager.getInstance(context).enqueueUniquePeriodicWork(
+            LabsStoreSyncWorker.WORK_NAME,
+            ExistingPeriodicWorkPolicy.KEEP,
+            workRequest
+        )
+    }
+
+    // Check cache staleness on resume
+    LaunchedEffect(Unit) {
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                val stale = LabsOfflineStoreRepository.isCacheStale(context)
+                isCacheStale = stale
+                cacheAge = LabsOfflineStoreRepository.getCacheAge(context)
+                pendingInstalls = LabsOfflineStoreRepository.getPendingInstalls(context)
+                if (stale || !isOnline) {
+                    showOfflineBanner = true
+                }
+                // Try to sync on start
+                LabsOfflineStoreRepository.syncIfNeeded(context)
+            }
+        }
+    }
+
     // What each feature is doing, so the list can be read without opening eight screens to find
     // out. It is the only place every one of them is in sight at once, and a hiding mode that is
     // on with apps listed looks exactly like one that is off from here.
@@ -269,6 +326,19 @@ fun LabsScreen(
                 Toast.makeText(context, "$pluginName installed successfully!", Toast.LENGTH_SHORT).show()
                 pendingSystemInstall = null
                 refresh++ // Trigger reload via LaunchedEffect
+            }
+        }
+        // Process queued offline installs when coming online
+        if (isOnline && pendingInstalls.isNotEmpty()) {
+            scope.launch {
+                LabsOfflineStoreRepository.processPendingInstalls(
+                    context = context,
+                    onStatus = { hubStatusMessage = it },
+                    onResult = { name, result ->
+                        hubStatusMessage = LabPluginManager.handleResultInUi(context, result, openModuleWebUi)
+                    }
+                )
+                pendingInstalls = LabsOfflineStoreRepository.getPendingInstalls(context)
             }
         }
     }
@@ -491,10 +561,30 @@ fun LabsScreen(
     // Added last so they get a section of their own at the end of the list: a custom row is a
     // shortcut, and a shortcut sorted in among the built-in tools would be hard to tell apart
     // from one.
-    val entries = remember(builtInEntries, plugins, customEntries) {
+    val cachedStoreEntries = remember(cacheEntries, context) {
+        cacheEntries.map { entry ->
+            LabEntry(
+                labelString = entry.name,
+                icon = Icons.Outlined.Extension,
+                detail = null,
+                category = LabCategory.PLUGINS,
+                searchTerms = "${entry.name} ${entry.description} ${entry.author} ${entry.category} ${entry.repoFullName}",
+                packageName = entry.packageName,
+                releaseUrl = entry.htmlUrl,
+                plugin = LabPlugin(
+                    definition = entry.toLabPluginDefinition(),
+                    installed = false,
+                    enabled = false,
+                ),
+            )
+        }
+    }
+
+    val entries = remember(builtInEntries, plugins, customEntries, cachedStoreEntries) {
         builtInEntries +
             LabPluginManager.sortForDisplay(plugins).map { it.asLabEntry() } +
-            customEntries.map { it.asLabEntry() }
+            customEntries.map { it.asLabEntry() } +
+            cachedStoreEntries
     }
 
     val visibleEntries = remember(entries, disabledBuiltIns) {
@@ -582,6 +672,19 @@ fun LabsScreen(
 
     fun requestInstallPlugin(plugin: LabPlugin) {
         if (busyPluginId != null) return
+
+        // Queue for offline installation if not online
+        if (!isOnline) {
+            scope.launch {
+                LabsOfflineStoreRepository.addPendingInstall(context, plugin.id, plugin.name)
+                pendingInstalls = LabsOfflineStoreRepository.getPendingInstalls(context)
+                showOfflineBanner = true
+                hubStatusMessage = "${plugin.name} queued for installation when online"
+                Toast.makeText(context, "Queued for install when online", Toast.LENGTH_SHORT).show()
+            }
+            return
+        }
+
         val def = plugin.definition
         val repo = def.githubRepo.orEmpty()
         if (repo.isNotBlank() || !def.zipUrl.isNullOrBlank() || !def.apkUrl.isNullOrBlank()) {
@@ -688,6 +791,46 @@ fun LabsScreen(
         TopAppBar(
             title = { Text(stringResource(R.string.tab_labs)) },
             actions = {
+                // Offline indicator
+                if (!isOnline || isCacheStale) {
+                    androidx.compose.animation.AnimatedVisibility(
+                        visible = !isOnline || isCacheStale,
+                        enter = androidx.compose.animation.expandHorizontally(),
+                        exit = androidx.compose.animation.shrinkHorizontally()
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxHeight()
+                                .padding(horizontal = 8.dp)
+                                .background(
+                                    if (!isOnline) MaterialTheme.colorScheme.errorContainer
+                                    else MaterialTheme.colorScheme.secondaryContainer,
+                                    RoundedCornerShape(16.dp)
+                                )
+                                .padding(horizontal = 12.dp, vertical = 4.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Icon(
+                                    imageVector = if (!isOnline) Icons.Outlined.CloudOff else Icons.Outlined.WarningAmber,
+                                    contentDescription = if (!isOnline) "Offline" else "Stale data",
+                                    tint = if (!isOnline) MaterialTheme.colorScheme.onErrorContainer
+                                    else MaterialTheme.colorScheme.onSecondaryContainer
+                                )
+                                Text(
+                                    text = if (!isOnline) stringResource(R.string.labs_offline_mode)
+                                    else stringResource(R.string.labs_cache_stale),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = if (!isOnline) MaterialTheme.colorScheme.onErrorContainer
+                                    else MaterialTheme.colorScheme.onSecondaryContainer
+                                )
+                            }
+                        }
+                    }
+                }
                 IconButton(onClick = { onOpenDetail(Detail.LABS_STORE) }) {
                     Icon(
                         imageVector = Icons.Outlined.Storefront,
@@ -929,20 +1072,49 @@ fun LabsScreen(
                 lastQuery = query
             }
 
+            val pullRefreshState = rememberPullToRefreshState()
+            val pullRefreshEnabled = remember { mutableStateOf(true) }
+
+            LaunchedEffect(pullRefreshState) {
+                pullRefreshState.currentState.collect { state ->
+                    if (state is androidx.compose.material3.pulltorefresh.PullToRefreshState.Refreshing) {
+                        pullRefreshEnabled.value = false
+                        scope.launch {
+                            LabsOfflineStoreRepository.syncIfNeeded(context, force = true)
+                            pullRefreshState.finish(true)
+                            pullRefreshEnabled.value = true
+                        }
+                    }
+                }
+            }
+
             if (isGridView) {
-                LazyVerticalGrid(
-                    columns = GridCells.Adaptive(minSize = 150.dp),
-                    state = gridState,
+                PullToRefreshBox(
+                    state = pullRefreshState,
                     modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(
-                        start = 16.dp,
-                        top = 10.dp,
-                        end = 16.dp,
-                        bottom = bottomPadding + 8.dp
-                    ),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                    enabled = pullRefreshEnabled.value,
+                    refreshIndicator = {
+                        CircularProgressIndicator(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 16.dp),
+                            strokeWidth = 2.dp
+                        )
+                    }
                 ) {
+                    LazyVerticalGrid(
+                        columns = GridCells.Adaptive(minSize = 150.dp),
+                        state = gridState,
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(
+                            start = 16.dp,
+                            top = 10.dp,
+                            end = 16.dp,
+                            bottom = bottomPadding + 8.dp
+                        ),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
                     if (groupedEntries.isEmpty()) {
                         item(span = { GridItemSpan(maxLineSpan) }, key = "empty-search-grid") {
                             Column(
@@ -1011,17 +1183,30 @@ fun LabsScreen(
                     modifier = Modifier.align(Alignment.BottomEnd)
                 )
             } else {
-                LazyColumn(
-                    state = listState,
+                PullToRefreshBox(
+                    state = pullRefreshState,
                     modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(
-                        start = 16.dp,
-                        top = 10.dp,
-                        end = 16.dp,
-                        bottom = bottomPadding + 8.dp
-                    ),
-                    verticalArrangement = Arrangement.spacedBy(13.dp)
+                    enabled = pullRefreshEnabled.value,
+                    refreshIndicator = {
+                        CircularProgressIndicator(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 16.dp),
+                            strokeWidth = 2.dp
+                        )
+                    }
                 ) {
+                    LazyColumn(
+                        state = listState,
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(
+                            start = 16.dp,
+                            top = 10.dp,
+                            end = 16.dp,
+                            bottom = bottomPadding + 8.dp
+                        ),
+                        verticalArrangement = Arrangement.spacedBy(13.dp)
+                    ) {
                     if (groupedEntries.isEmpty()) {
                         item(key = "empty-search-list") {
                             Column(
@@ -1064,10 +1249,17 @@ fun LabsScreen(
                                 val plugin = entry.plugin
                                 val canSwipeDismiss = plugin != null && plugin.installed && !busyPluginId
                                 if (canSwipeDismiss) {
-                                    SwipeToDismiss(
-                                        state = rememberSwipeToDismissState(),
-                                        directions = setOf(SwipeToDismissDefaults.DismissDirection.EndToStart),
-                                        backgroundContent = { swipeProgress ->
+                                    val dismissState = rememberSwipeToDismissBoxState()
+                                    LaunchedEffect(dismissState.currentValue) {
+                                        if (dismissState.currentValue == SwipeToDismissBoxValue.EndToStart) {
+                                            dismissState.reset()
+                                            onUninstallPlugin(plugin!!)
+                                        }
+                                    }
+                                    SwipeToDismissBox(
+                                        state = dismissState,
+                                        enableDismissFromStartToEnd = false,
+                                        backgroundContent = {
                                             Surface(
                                                 color = MaterialTheme.colorScheme.errorContainer,
                                                 shape = MaterialTheme.shapes.medium,
@@ -1097,11 +1289,10 @@ fun LabsScreen(
                                                 }
                                             }
                                         },
-                                        dismissContent = { progress ->
+                                    ) {
                                             SegmentedCard(
                                                 modifier = Modifier
                                                     .fillMaxWidth()
-                                                    .graphicsLayer { translationX = progress }
                                             ) {
                                                 SegmentedListItem(
                                                     modifier = (entry.detail?.let {
@@ -1164,9 +1355,8 @@ fun LabsScreen(
                                                     onClick = null
                                                 )
                                             }
-                                        },
-                                        onDismissed = { onUninstallPlugin(plugin!!) }
-                                    )
+                                        }
+                                    }
                                 } else {
                                     SegmentedCard {
                                         SegmentedListItem(

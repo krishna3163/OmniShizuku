@@ -25,7 +25,7 @@ class CrashAndLogReportingTest {
             androidRelease = "16",
             sdkInt = 36,
             shizukuRunning = true,
-            crashlyticsEnabled = true,
+            localCrashCaptureEnabled = true,
             extraDetails = "Bug report from Labs",
             pendingCrash = "NullPointerException: sample stack",
         )
@@ -34,7 +34,7 @@ class CrashAndLogReportingTest {
         assertTrue(summary.contains("Google Pixel 9"))
         assertTrue(summary.contains("SDK 36"))
         assertTrue(summary.contains("Shizuku running: true"))
-        assertTrue(summary.contains("Auto Firebase logging: true"))
+        assertTrue(summary.contains("Local crash capture enabled: true"))
         assertTrue(summary.contains("Bug report from Labs"))
         assertTrue(summary.contains("NullPointerException: sample stack"))
         assertEquals("kk3163019@gmail.com", BUG_REPORT_EMAIL)

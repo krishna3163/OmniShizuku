@@ -1,11 +1,12 @@
 package moe.shizuku.manager.search.model
 
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.StateFlow
 
 interface AiSearchEngine {
     val engineType: SearchEngineType
     val isAvailable: Boolean
-    val downloadStatus: SearchModels.DownloadStatus
+    val downloadStatus: StateFlow<DownloadStatus>
     val downloadProgress: Flow<Float>
 
     suspend fun initialize(): Boolean
@@ -16,7 +17,7 @@ interface AiSearchEngine {
 
 interface SearchEngineRepository {
     val currentEngine: SearchEngineType
-    val engineInfos: Map<SearchEngineType, SearchModels.SearchEngineInfo>
+    val engineInfos: Map<SearchEngineType, SearchEngineInfo>
     
     suspend fun setCurrentEngine(type: SearchEngineType)
     suspend fun downloadModel(type: SearchEngineType, onProgress: (Float) -> Unit): Boolean

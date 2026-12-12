@@ -1,0 +1,79 @@
+name: Auto-fix failed CI with Copilot
+
+on:
+  workflow_run:
+    workflows:
+      - Verify Android Changes
+      - Comprehensive File & Feature Tests
+      - Android Instrumentation
+      - Android CI
+    types: [completed]
+
+permissions:
+  contents: read
+  actions: read
+  issues: write
+
+concurrency:
+  group: ci-autofix-${{ github.event.workflow_run.head_sha }}
+  cancel-in-progress: false
+
+jobs:
+  open-fix-task:
+    if: >-
+      github.event.workflow_run.conclusion == 'failure' &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      (github.event.workflow_run.head_branch == 'main' || github.event.workflow_run.head_branch == 'dev')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Create a focused CI fix issue and assign Copilot
+        env:
+          GH_TOKEN: ${{ github.token }}
+          COPILOT_PAT: ${{ secrets.COPILOT_PAT }}
+          REPO: ${{ github.repository }}
+          BRANCH: ${{ github.event.workflow_run.head_branch }}
+          SHA: ${{ github.event.workflow_run.head_sha }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          RUN_URL: ${{ github.event.workflow_run.html_url }}
+          WORKFLOW: ${{ github.event.workflow_run.name }}
+        run: |
+          set -euo pipefail
+          SHORT_SHA="${SHA:0:8}"
+          TITLE="[CI Auto-Fix] ${WORKFLOW} failed at ${SHORT_SHA}"
+
+          EXISTING="$(gh issue list --repo "$REPO" --state open --limit 100 --json number,title \
+            | jq -r --arg sha "$SHORT_SHA" '[.[] | select(.title | contains($sha))] | .[0].number // empty')"
+          if [ -n "$EXISTING" ]; then
+            echo "An open CI auto-fix issue (#$EXISTING) already tracks $SHORT_SHA."
+            exit 0
+          fi
+
+          BODY="$(cat <<EOF
+          CI failed for commit \`${SHA}\` on branch \`${BRANCH}\`.
+
+          - Workflow: **${WORKFLOW}**
+          - Failed run and logs: ${RUN_URL}
+
+          Inspect the failed workflow steps and logs, reproduce the failure, make the smallest safe fix, add or update tests, and run the relevant project checks. Open a **draft pull request** against \`${BRANCH}\`. Do not push directly to \`${BRANCH}\`, merge the PR, change release signing secrets, or upload user logs.
+          EOF
+          )"
+
+          gh label create "ci-regression" --repo "$REPO" --color "D93F0B" \
+            --description "CI failure awaiting an automated fix" 2>/dev/null || true
+          ISSUE_URL="$(gh issue create --repo "$REPO" --title "$TITLE" --body "$BODY" \
+            --label "ci-regression")"
+          ISSUE="${ISSUE_URL##*/}"
+          echo "Created CI fix issue #$ISSUE."
+
+          if [ -z "$COPILOT_PAT" ]; then
+            echo "::warning::COPILOT_PAT is missing. Add a Copilot-enabled user token with Actions read and Contents, Issues, Pull requests write access to start the coding agent."
+            exit 0
+          fi
+
+          export GH_TOKEN="$COPILOT_PAT"
+          PAYLOAD="$(jq -n --arg base "$BRANCH" \
+            '{assignees: ["copilot-swe-agent[bot]"],
+              agent_assignment: {base_branch: $base,
+                custom_instructions: "Fix the linked CI failure after inspecting its workflow run and logs. Add tests, run relevant checks, and open a draft pull request against the base branch. Never push directly to the base branch or merge."}}')"
+          gh api --method POST -H "Accept: application/vnd.github+json" \
+            "repos/$REPO/issues/$ISSUE/assignees" --input - <<<"$PAYLOAD"

@@ -74,7 +74,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.unit.dp
 import moe.shizuku.manager.R
 import moe.shizuku.manager.utils.MultiDeviceShizukuManager
 import moe.shizuku.manager.utils.MultiDeviceShizukuManager.ShizukuDevice
@@ -84,6 +83,13 @@ import moe.shizuku.manager.utils.ShizukuHealthMonitor.HealthSnapshot
 import moe.shizuku.manager.utils.ShizukuHealthMonitor.HealthStats
 import moe.shizuku.manager.utils.ShizukuStateMachine
 import moe.shizuku.manager.utils.shareAppLog
+import androidx.compose.material.icons.outlined.AccessTime
+import androidx.compose.material.icons.outlined.BugReport
+import androidx.compose.material.icons.outlined.Timer
+import kotlinx.coroutines.delay
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.foundation.rememberScrollState
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
@@ -224,12 +230,12 @@ fun MultiDeviceShizukuScreen(
                     ) {
                         HealthStatItem(
                             label = "Total Runtime",
-                            value = "${healthStats.totalRuntimeHours:.1f}h",
+                            value = "%.1fh".format(healthStats.totalRuntimeHours),
                             icon = Icons.Outlined.AccessTime
                         )
                         HealthStatItem(
                             label = "Avg Uptime",
-                            value = "${healthStats.averageUptimeMinutes:.0f}min",
+                            value = "%.0fmin".format(healthStats.averageUptimeMinutes),
                             icon = Icons.Outlined.Timer
                         )
                         HealthStatItem(
@@ -658,6 +664,7 @@ private fun AddDeviceDialog(
         }
     )
 }
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -694,12 +701,12 @@ private fun HealthDetailDialog(
                         ) {
                             HealthStatItem(
                                 label = "Total Runtime",
-                                value = "${stats.totalRuntimeHours:.1f}h",
+                                value = "%.1fh".format(stats.totalRuntimeHours),
                                 icon = Icons.Outlined.AccessTime
                             )
                             HealthStatItem(
                                 label = "Avg Uptime",
-                                value = "${stats.averageUptimeMinutes:.0f}min",
+                                value = "%.0fmin".format(stats.averageUptimeMinutes),
                                 icon = Icons.Outlined.Timer
                             )
                             HealthStatItem(
@@ -764,9 +771,4 @@ private fun HealthDetailDialog(
             }
         }
     )
-}
-
-@Composable
-private fun performHapticFeedback(feedbackType: Int = HapticFeedbackConstants.KEYBOARD_TAP) {
-    androidx.compose.ui.platform.LocalView.current.performHapticFeedback(feedbackType)
 }

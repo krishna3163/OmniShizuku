@@ -78,11 +78,9 @@ import moe.shizuku.manager.feature.plugin.PluginUpdateStore
 import moe.shizuku.manager.feature.plugin.PluginRatingStore
 import moe.shizuku.manager.feature.plugin.PluginBackupStore
 import moe.shizuku.manager.ui.Detail
-
-@Composable
-fun performHapticFeedback(feedbackType: Int = HapticFeedbackConstants.LONG_PRESS) {
-    LocalView.current.performHapticFeedback(feedbackType)
-}
+import androidx.compose.material.icons.outlined.SystemUpdate
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.horizontalScroll
 
 private enum class AddPluginMode(val label: String) {
     APK("Plugin APK"),
@@ -224,23 +222,7 @@ internal fun LabsPluginHubDialog(
                             onCheckUpdates = onCheckUpdates,
                             onBackupPlugins = onBackupPlugins,
                             onRestorePlugins = onRestorePlugins,
-                        )
-                                            val base64 = input.readText()
-                                            val success = PluginBackupStore.importBackupFromBase64(context, base64)
-                                            if (success) {
-                                                hubStatusMessage = "Backup restored successfully"
-                                                Toast.makeText(context, "Backup restored", Toast.LENGTH_SHORT).show()
-                                            } else {
-                                                hubStatusMessage = "Failed to restore backup"
-                                                Toast.makeText(context, "Failed to restore backup", Toast.LENGTH_SHORT).show()
-                                            }
-                                            reloadPluginState()
-                                            busyPluginId = null
-                                        }
-                                    }
-                                }
-                            },
-                        )
+                        ),
 
                         1 -> AddPluginTabContent(
                             customShortcuts = customShortcuts,
@@ -408,7 +390,7 @@ private fun PluginsTabContent(
                 label = { Text("All") }
             )
             FilterChip(
-                selected = filterInstalled == FilterInstalled.INSTALLLED,
+                selected = filterInstalled == FilterInstalled.INSTALLED,
                 onClick = { filterInstalled = FilterInstalled.INSTALLED },
                 label = { Text("Installed") }
             )
@@ -839,6 +821,7 @@ private fun PluginsTabContent(
             }
         )
     }
+}
 }
 
 @Composable

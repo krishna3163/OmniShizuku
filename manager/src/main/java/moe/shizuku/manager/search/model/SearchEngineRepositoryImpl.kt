@@ -1,45 +1,28 @@
 package moe.shizuku.manager.search.model
 
 import android.content.Context
-import androidx.datastore.preferences.core.Preferences
-import androidx.datastore.preferences.core.preferencesKey
-import androidx.datastore.preferences.core.stringPreferencesKey
-import androidx.datastore.preferences.rx3.RxDataStore
-import androidx.datastore.rx3.RxDataStoreBuilder
-import io.reactivex.rxjava3.core.Flowable
-import io.reactivex.rxjava3.core.Single
+import android.content.SharedPreferences
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.tasks.await
 
 class SearchEngineRepositoryImpl(
     private val context: Context,
-    private val dataStore: RxDataStore<Preferences>
+    private val prefs: SharedPreferences
 ) : SearchEngineRepository {
 
-    private val KEY_CURRENT_ENGINE = stringPreferencesKey("search_engine_current")
-    private val KEY_GEMMA_DOWNLOADED = preferencesKey<Boolean>("search_gemma_downloaded")
-    private val KEY_GEMINI_DOWNLOADED = preferencesKey<Boolean>("search_gemini_downloaded")
-
-    private val _currentEngine = MutableStateFlow<SearchEngineType>(SearchEngineType.KEYWORD)
+    private val _currentEngine = MutableStateFlow(SearchEngineType.KEYWORD)
     override val currentEngine: SearchEngineType
         get() = _currentEngine.value
 
     private val keywordEngine = KeywordSearchEngine()
-    private val gemmaEngine: GemmaEmbeddingSearchEngine
-    private val geminiEngine: GeminiNanoSearchEngine
+    private val gemmaEngine = GemmaEmbeddingSearchEngine(context)
+    private val geminiEngine = GeminiNanoSearchEngine(context)
 
     private val engines = mutableMapOf<SearchEngineType, AiSearchEngine>()
 
     init {
-        gemmaEngine = GemmaEmbeddingSearchEngine(context)
-        geminiEngine = GeminiNanoSearchEngine(context)
-        
         engines[SearchEngineType.KEYWORD] = keywordEngine
         engines[SearchEngineType.GEMMA_EMBEDDINGS] = gemmaEngine
         engines[SearchEngineType.GEMINI_NANO] = geminiEngine
@@ -49,13 +32,9 @@ class SearchEngineRepositoryImpl(
     }
 
     private fun loadCurrentEngine() {
-        CoroutineScope(Dispatchers.IO).launch {
-            val engineName = dataStore.data
-                .map { prefs -> prefs[KEY_CURRENT_ENGINE] ?: SearchEngineType.KEYWORD.name }
-                .firstOrNull()
-                .await()
-            _currentEngine.value = SearchEngineType.valueOf(engineName)
-        }
+        val saved = prefs.getString(KEY_CURRENT_ENGINE, null) ?: return
+        _currentEngine.value = runCatching { SearchEngineType.valueOf(saved) }
+            .getOrDefault(SearchEngineType.KEYWORD)
     }
 
     private fun initializeEngines() {
@@ -66,19 +45,19 @@ class SearchEngineRepositoryImpl(
         }
     }
 
-    override val engineInfos: Map<SearchEngineType, SearchModels.SearchEngineInfo>
+    override val engineInfos: Map<SearchEngineType, SearchEngineInfo>
         get() = mapOf(
-            SearchEngineType.KEYWORD to SearchModels.SearchEngineInfo(
+            SearchEngineType.KEYWORD to SearchEngineInfo(
                 type = SearchEngineType.KEYWORD,
                 isAvailable = true,
-                downloadStatus = SearchModels.DownloadStatus.DOWNLOADED
+                downloadStatus = DownloadStatus.DOWNLOADED
             ),
-            SearchEngineType.GEMMA_EMBEDDINGS to SearchModels.SearchEngineInfo(
+            SearchEngineType.GEMMA_EMBEDDINGS to SearchEngineInfo(
                 type = SearchEngineType.GEMMA_EMBEDDINGS,
                 isAvailable = gemmaEngine.isAvailable,
                 downloadStatus = gemmaEngine.downloadStatus.value
             ),
-            SearchEngineType.GEMINI_NANO to SearchModels.SearchEngineInfo(
+            SearchEngineType.GEMINI_NANO to SearchEngineInfo(
                 type = SearchEngineType.GEMINI_NANO,
                 isAvailable = geminiEngine.isAvailable,
                 downloadStatus = geminiEngine.downloadStatus.value
@@ -87,9 +66,7 @@ class SearchEngineRepositoryImpl(
 
     override suspend fun setCurrentEngine(type: SearchEngineType) {
         _currentEngine.value = type
-        dataStore.updateDataAsync { prefs ->
-            prefs.putString(KEY_CURRENT_ENGINE, type.name)
-        }.await()
+        prefs.edit().putString(KEY_CURRENT_ENGINE, type.name).apply()
     }
 
     override suspend fun downloadModel(type: SearchEngineType, onProgress: (Float) -> Unit): Boolean {
@@ -97,30 +74,30 @@ class SearchEngineRepositoryImpl(
         val success = engine.downloadModel(onProgress)
         if (success) {
             when (type) {
-                SearchEngineType.GEMMA_EMBEDDINGS -> {
-                    dataStore.updateDataAsync { prefs ->
-                        prefs.putBoolean(KEY_GEMMA_DOWNLOADED, true)
-                    }.await()
-                }
-                SearchEngineType.GEMINI_NANO -> {
-                    dataStore.updateDataAsync { prefs ->
-                        prefs.putBoolean(KEY_GEMINI_DOWNLOADED, true)
-                    }.await()
-                }
+                SearchEngineType.GEMMA_EMBEDDINGS ->
+                    prefs.edit().putBoolean(KEY_GEMMA_DOWNLOADED, true).apply()
+                SearchEngineType.GEMINI_NANO ->
+                    prefs.edit().putBoolean(KEY_GEMINI_DOWNLOADED, true).apply()
+                SearchEngineType.KEYWORD -> Unit
             }
         }
         return success
     }
 
     override fun getEngine(type: SearchEngineType): AiSearchEngine? = engines[type]
+
+    private companion object {
+        const val KEY_CURRENT_ENGINE = "search_engine_current"
+        const val KEY_GEMMA_DOWNLOADED = "search_gemma_downloaded"
+        const val KEY_GEMINI_DOWNLOADED = "search_gemini_downloaded"
+    }
 }
 
 class SearchEngineRepositoryProvider {
     companion object {
-        @Suppress("UNUSED_PARAMETER")
         fun create(context: Context): SearchEngineRepository {
-            val dataStore = RxDataStoreBuilder(context, "search_engine_prefs").build()
-            return SearchEngineRepositoryImpl(context, dataStore)
+            val prefs = context.getSharedPreferences("search_engine_prefs", Context.MODE_PRIVATE)
+            return SearchEngineRepositoryImpl(context, prefs)
         }
     }
 }

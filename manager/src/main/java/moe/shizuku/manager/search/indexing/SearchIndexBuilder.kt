@@ -7,6 +7,12 @@ import moe.shizuku.manager.feature.registry.FeatureRegistry
 import moe.shizuku.manager.module.AdbModule
 import moe.shizuku.manager.search.model.*
 import moe.shizuku.manager.settings.SettingsSection
+import androidx.compose.material.icons.rounded.Extension
+import androidx.compose.material.icons.rounded.Memory
+import androidx.compose.material.icons.rounded.PlayCircle
+import androidx.compose.material.icons.rounded.Science
+import androidx.compose.material.icons.rounded.StopCircle
+import androidx.compose.material.icons.rounded.Terminal
 
 object SearchIndexBuilder {
     private const val INDEX_VERSION = 1

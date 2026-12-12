@@ -120,6 +120,10 @@ import androidx.lifecycle.Lifecycle.State
 import android.widget.Toast
 import moe.shizuku.manager.utils.BackupRestoreUtil
 import moe.shizuku.manager.utils.AiExplainUtil
+import moe.shizuku.manager.search.model.DownloadStatus
+import moe.shizuku.manager.search.model.SearchEngineInfo
+import moe.shizuku.manager.search.model.SearchEngineRepositoryProvider
+import moe.shizuku.manager.search.model.SearchEngineType
 
 enum class SettingsSection(
     @param:StringRes val titleRes: Int,
@@ -1811,6 +1815,7 @@ private fun LazyListScope.aiSectionContent(
     }
 }
 
+@Composable
 private fun LazyListScope.searchSectionContent(
     searchRepository: moe.shizuku.manager.search.model.SearchEngineRepository
 ) {
@@ -1833,7 +1838,7 @@ private fun LazyListScope.searchSectionContent(
                 val isSelected = currentEngine == type
                 SettingsRow(
                     icon = when (type) {
-                        SearchEngineType.KEYWORD -> R.drawable.ic_outline_keyboard_24
+                        SearchEngineType.KEYWORD -> R.drawable.ic_code_24dp
                         SearchEngineType.GEMMA_EMBEDDINGS -> R.drawable.ic_code_24dp
                         SearchEngineType.GEMINI_NANO -> R.drawable.ic_code_24dp
                     },
@@ -1858,7 +1863,7 @@ private fun LazyListScope.searchSectionContent(
                     when (info.downloadStatus) {
                         DownloadStatus.NOT_DOWNLOADED -> {
                             SettingsRow(
-                                icon = R.drawable.ic_cloud_download_24,
+                                icon = R.drawable.ic_system_update_24,
                                 title = "Download Model",
                                 summary = "Download ${type.estimatedSizeMb}MB model for ${type.displayName}",
                                 onClick = {
@@ -1868,7 +1873,7 @@ private fun LazyListScope.searchSectionContent(
                         }
                         DownloadStatus.DOWNLOADING -> {
                             SettingsRow(
-                                icon = R.drawable.ic_cloud_download_24,
+                                icon = R.drawable.ic_system_update_24,
                                 title = "Downloading... ${(progress * 100).toInt()}%",
                                 summary = "Please wait while the model downloads",
                                 onClick = { /* show cancel option */ }
@@ -1876,7 +1881,7 @@ private fun LazyListScope.searchSectionContent(
                         }
                         DownloadStatus.DOWNLOADED -> {
                             SettingsRow(
-                                icon = R.drawable.ic_check_circle_24,
+                                icon = R.drawable.ic_outline_check_circle_24,
                                 title = "Model Downloaded",
                                 summary = "${type.displayName} model is ready to use",
                                 onClick = { /* show delete option */ }
@@ -1884,7 +1889,7 @@ private fun LazyListScope.searchSectionContent(
                         }
                         DownloadStatus.FAILED -> {
                             SettingsRow(
-                                icon = R.drawable.ic_error_24,
+                                icon = R.drawable.ic_server_error_24dp,
                                 title = "Download Failed",
                                 summary = "Tap to retry downloading the model",
                                 onClick = { /* retry download */ }

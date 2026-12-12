@@ -3,8 +3,9 @@ package moe.shizuku.manager.search.model
 import android.content.Context
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.MutableStateFlow
-import kotlinx.coroutines.asStateFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
 class GemmaEmbeddingSearchEngine(
@@ -12,8 +13,10 @@ class GemmaEmbeddingSearchEngine(
 ) : AiSearchEngine {
     override val engineType = SearchEngineType.GEMMA_EMBEDDINGS
     override val isAvailable = android.os.Build.VERSION.SDK_INT >= 29
-    override val downloadStatus = MutableStateFlow(SearchModels.DownloadStatus.NOT_DOWNLOADED).asStateFlow()
-    override val downloadProgress = MutableStateFlow(0f).asStateFlow()
+    private val _downloadStatus = MutableStateFlow(DownloadStatus.NOT_DOWNLOADED)
+    override val downloadStatus: StateFlow<DownloadStatus> = _downloadStatus
+    private val _downloadProgress = MutableStateFlow(0f)
+    override val downloadProgress: StateFlow<Float> = _downloadProgress
 
     private var modelLoaded = false
     private val scope = CoroutineScope(Dispatchers.IO)
@@ -24,7 +27,7 @@ class GemmaEmbeddingSearchEngine(
         val modelFile = context.getFileStreamPath("gemma_embeddings.tflite")
         if (modelFile.exists()) {
             modelLoaded = true
-            downloadStatus.value = SearchModels.DownloadStatus.DOWNLOADED
+            _downloadStatus.value = DownloadStatus.DOWNLOADED
             return true
         }
         return false
@@ -33,8 +36,8 @@ class GemmaEmbeddingSearchEngine(
     override suspend fun downloadModel(onProgress: (Float) -> Unit): Boolean {
         if (!isAvailable) return false
         
-        downloadStatus.value = SearchModels.DownloadStatus.DOWNLOADING
-        downloadProgress.value = 0f
+        _downloadStatus.value = DownloadStatus.DOWNLOADING
+        _downloadProgress.value = 0f
         
         // TODO: Implement actual model download from MediaPipe model repository
         // This is a placeholder - in production, download from:
@@ -44,7 +47,7 @@ class GemmaEmbeddingSearchEngine(
             // Simulate download progress
             for (i in 1..10) {
                 kotlinx.coroutines.delay(500)
-                downloadProgress.value = i / 10f
+                _downloadProgress.value = i / 10f
                 onProgress(i / 10f)
             }
             
@@ -54,11 +57,11 @@ class GemmaEmbeddingSearchEngine(
             modelFile.close()
             
             modelLoaded = true
-            downloadStatus.value = SearchModels.DownloadStatus.DOWNLOADED
-            downloadProgress.value = 1f
+            _downloadStatus.value = DownloadStatus.DOWNLOADED
+            _downloadProgress.value = 1f
             return true
         } catch (e: Exception) {
-            downloadStatus.value = SearchModels.DownloadStatus.FAILED
+            _downloadStatus.value = DownloadStatus.FAILED
             return false
         }
     }

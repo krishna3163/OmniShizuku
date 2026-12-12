@@ -1,13 +1,12 @@
-name: Create latest release
+name: Publish stable release
 
 on:
-  push:
-    branches: [ "main" ]
   workflow_dispatch:
     inputs:
       tag:
-        description: "Tag to release (e.g. v14.5.0). Created from <ref> when it does not exist yet."
+        description: "Stable semantic version (for example v3.0.0). Created from main when it does not exist yet."
         required: true
+        default: "v3.0.0"
         type: string
       title:
         description: "Release title (defaults to the tag)."
@@ -24,9 +23,9 @@ on:
         required: false
         default: "main"
         type: string
-      prerelease:
-        description: "Mark as pre-release (a pre-release is never marked as Latest)."
-        required: false
+      confirm_release_ready:
+        description: "Confirm the planned features are complete, all bugs are fixed, and every required check passes."
+        required: true
         default: false
         type: boolean
 
@@ -62,23 +61,63 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
+      actions: read
+    outputs:
+      checked_sha: ${{ steps.ci.outputs.sha }}
     steps:
+      - name: Require green CI and security checks for main
+        id: ci
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          SHA="$(gh api "repos/$REPO/branches/main" --jq '.commit.sha')"
+          export SHA
+          for workflow in verify-android.yml comprehensive-test-matrix.yml android-instrumentation.yml codeql.yml; do
+            RUN="$(gh run list --repo "$REPO" --workflow "$workflow" --branch main --commit "$SHA" --limit 20 --json databaseId,status,conclusion,headSha,updatedAt \
+              --jq 'sort_by(.updatedAt) | reverse | map(select(.headSha == env.SHA)) | .[0] // empty')"
+            if [ -z "$RUN" ] || [ "$(jq -r '.status' <<<"$RUN")" != "completed" ] || [ "$(jq -r '.conclusion' <<<"$RUN")" != "success" ]; then
+              echo "::error::Stable release blocked: $workflow has not passed for main commit $SHA."
+              exit 1
+            fi
+            UPDATED_AT="$(jq -r '.updatedAt' <<<"$RUN")"
+            if ! jq -e --arg updated "$UPDATED_AT" '((now - ($updated | fromdateiso8601)) >= 86400)' >/dev/null <<<"null"; then
+              echo "::error::Stable release blocked: $workflow passed less than 24 hours ago for $SHA."
+              exit 1
+            fi
+          done
+          echo "sha=$SHA" >> "$GITHUB_OUTPUT"
+          echo "All required CI, device, and CodeQL runs passed for $SHA."
+
       - name: Check out ${{ inputs.ref }}
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
-          ref: ${{ inputs.ref }}
+          ref: ${{ steps.ci.outputs.sha }}
           fetch-depth: 0
 
       - name: Validate tag
         env:
-          TAG: ${{ inputs.tag || format('v2.0.{0}', github.run_number) }}
+          TAG: ${{ inputs.tag }}
+          REF: ${{ inputs.ref }}
+          CONFIRM_RELEASE_READY: ${{ inputs.confirm_release_ready }}
         run: |
-          case "$TAG" in
-            ""|*[!A-Za-z0-9._-]*)
-              echo "::error::Invalid tag name: '$TAG'"
-              exit 1
-              ;;
-          esac
+          if [[ "$CONFIRM_RELEASE_READY" != "true" ]]; then
+            echo "::error::Stable release requires explicit confirmation that the planned work is complete."
+            exit 1
+          fi
+          if [[ ! "$TAG" =~ ^v(3|[4-9]|[1-9][0-9]+)\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Stable releases require a v3.0.0-or-newer semantic version without a prerelease suffix."
+            exit 1
+          fi
+          if [[ "$REF" != "main" ]]; then
+            echo "::error::Stable releases must be built from main."
+            exit 1
+          fi
+          if git ls-remote --exit-code --tags origin "refs/tags/$TAG" >/dev/null 2>&1; then
+            echo "::error::Tag $TAG already exists. Stable release tags are immutable; choose a new version."
+            exit 1
+          fi
 
       - name: Set up JDK 21
         uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
@@ -196,13 +235,14 @@ jobs:
     name: Publish release
     needs: build
     runs-on: ubuntu-latest
+    environment: stable-release
     permissions:
       contents: write
     steps:
       - name: Check out ${{ inputs.ref }}
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
-          ref: ${{ inputs.ref }}
+          ref: ${{ needs.build.outputs.checked_sha }}
           fetch-depth: 0
 
       - name: Download signed release artifacts
@@ -214,11 +254,10 @@ jobs:
       - name: Create release and upload signed artifacts
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ inputs.tag || format('v2.0.{0}', github.run_number) }}
+          TAG: ${{ inputs.tag }}
           TITLE: ${{ inputs.title }}
           NOTES: ${{ inputs.notes }}
-          REF: ${{ inputs.ref }}
-          PRERELEASE: ${{ inputs.prerelease }}
+          REF: ${{ needs.build.outputs.checked_sha }}
         run: |
           mkdir -p release-assets
           mapfile -t APK_FILES < <(find release-artifacts -type f -name '*.apk' -print | sort)
@@ -245,23 +284,36 @@ jobs:
           else
             args+=( --generate-notes )
           fi
-          if [ "$PRERELEASE" = "true" ]; then
-            args+=( --prerelease )
-          else
-            args+=( --latest )
-          fi
+          args+=( --latest )
           if gh release view "$TAG" >/dev/null 2>&1; then
             for asset in $(gh release view "$TAG" --json assets -q '.assets[].name' 2>/dev/null || true); do
               if [ ! -f "release-assets/$asset" ]; then
                 gh release delete-asset "$TAG" "$asset" --yes || true
               fi
             done
-            if [ "$PRERELEASE" = "true" ]; then
-              gh release edit "$TAG" --title "${TITLE:-$TAG}" --prerelease --latest=false
-            else
-              gh release edit "$TAG" --title "${TITLE:-$TAG}" --prerelease=false --latest
-            fi
+            gh release edit "$TAG" --title "${TITLE:-$TAG}" --prerelease=false --latest
             gh release upload "$TAG" release-assets/* --clobber
           else
             gh release create "${args[@]}" release-assets/*
+          fi
+
+          # Keep the rolling stable asset current for the app's updater.
+          UNIVERSAL_APK="$(find release-artifacts -type f -name '*universal*.apk' -print -quit)"
+          if [ -z "$UNIVERSAL_APK" ]; then
+            echo "::error::Universal stable APK is required for the rolling update channel."
+            exit 1
+          fi
+          mkdir -p latest-assets
+          cp "$UNIVERSAL_APK" latest-assets/omnishizuku-latest.apk
+          AAB_FILE="$(find release-artifacts -type f -name '*.aab' -print -quit)"
+          if [ -n "$AAB_FILE" ]; then cp "$AAB_FILE" latest-assets/omnishizuku-latest.aab; fi
+          LATEST_NOTES="Stable OmniShizuku build ${TAG}. APK: [omnishizuku-latest.apk](https://github.com/${GITHUB_REPOSITORY}/releases/download/latest/omnishizuku-latest.apk)"
+          if gh release view latest --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release edit latest --repo "$GITHUB_REPOSITORY" \
+              --title "OmniShizuku Latest Stable Build (${TAG})" --notes "$LATEST_NOTES" --latest
+            gh release upload latest latest-assets/* --repo "$GITHUB_REPOSITORY" --clobber
+          else
+            gh release create latest latest-assets/* --repo "$GITHUB_REPOSITORY" \
+              --title "OmniShizuku Latest Stable Build (${TAG})" --notes "$LATEST_NOTES" \
+              --target "$GITHUB_SHA" --latest
           fi

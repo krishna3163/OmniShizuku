@@ -610,6 +610,8 @@ Wi-Fi is required for the first restart because OmniShizuku must connect to the 
     <string name="settings_startup_animation_off">Off</string>
     <string name="settings_startup_animation_default">Default</string>
     <string name="settings_startup_animation_custom">Custom</string>
+    <string name="labs_offline_mode">Offline mode</string>
+    <string name="labs_cache_stale">Cache stale (24h+)</string>
 
     
     <string name="comput_title">Comput</string>
@@ -2677,13 +2679,13 @@ Wi-Fi is required for the first restart because OmniShizuku must connect to the 
     <string name="notification_usb_action_dashboard">Dashboard</string>
 
     <!-- Crash Reporting Consent -->
-    <string name="settings_crash_reports">Help fix crashes</string>
-    <string name="settings_crash_reports_summary">Send crash reports to help fix crashes and improve OmniShizuku</string>
-    <string name="settings_crash_reports_prompt_message">Send crash reports to help fix crashes and improve OmniShizuku? Reports help identify crashes and can be turned off at any time in Settings.</string>
-    <string name="settings_crash_reports_send">Send reports</string>
-    <string name="settings_crash_reports_dont_send">Don\'t send</string>
+    <string name="settings_crash_reports">Local crash capture</string>
+    <string name="settings_crash_reports_summary">Keep crash details on this device. Nothing is sent unless you choose to share a report.</string>
+    <string name="settings_crash_reports_prompt_message">Save crash details on this device to help diagnose problems? Nothing is sent unless you choose to share a report.</string>
+    <string name="settings_crash_reports_send">Enable local capture</string>
+    <string name="settings_crash_reports_dont_send">Not now</string>
     <string name="crash_report_title">OmniShizuku stopped unexpectedly</string>
-    <string name="crash_report_message">The app crashed and a log was prepared. Would you like to send the bug report to the developer?</string>
+    <string name="crash_report_message">The app crashed and a log was saved on this device. Choose whether to share it by Gmail or another app.</string>
     <string name="crash_report_yes">Yes, report by Gmail</string>
     <string name="crash_report_no">Close app</string>
     <string name="crash_report_export_logs">Export logs</string>

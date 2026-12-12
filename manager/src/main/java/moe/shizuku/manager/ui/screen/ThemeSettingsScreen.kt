@@ -63,6 +63,10 @@ import moe.shizuku.manager.ShizukuSettings
 import moe.shizuku.manager.ui.theme.ThemeConfig
 import moe.shizuku.manager.ui.theme.ThemeStore
 import moe.shizuku.manager.utils.performHapticFeedback
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.width
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
@@ -424,8 +428,13 @@ fun ThemeSettingsScreen(
                     }
                 }
                 Spacer(Modifier.height(8.dp))
+                val systemNightModeLabel = when (ShizukuSettings.getNightMode()) {
+                    androidx.appcompat.app.AppCompatDelegate.MODE_NIGHT_YES -> "On"
+                    androidx.appcompat.app.AppCompatDelegate.MODE_NIGHT_NO -> "Off"
+                    else -> "Auto"
+                }
                 Text(
-                    "System: ${when (ShizukuSettings.getNightMode()) { androidx.appcompat.app.AppCompatDelegate.MODE_NIGHT_YES -> "On" androidx.appcompat.app.AppCompatDelegate.MODE_NIGHT_NO -> "Off" else -> "Auto" }}",
+                    "System: $systemNightModeLabel",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

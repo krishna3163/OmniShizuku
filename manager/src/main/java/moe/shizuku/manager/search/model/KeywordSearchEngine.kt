@@ -1,13 +1,13 @@
 package moe.shizuku.manager.search.model
 
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.StateFlow
 
 class KeywordSearchEngine : AiSearchEngine {
     override val engineType = SearchEngineType.KEYWORD
     override val isAvailable = true
-    override val downloadStatus = SearchModels.DownloadStatus.DOWNLOADED
-    override val downloadProgress = MutableStateFlow(1f).asStateFlow()
+    override val downloadStatus: StateFlow<DownloadStatus> = MutableStateFlow(DownloadStatus.DOWNLOADED)
+    override val downloadProgress: StateFlow<Float> = MutableStateFlow(1f)
 
     override suspend fun initialize(): Boolean = true
 

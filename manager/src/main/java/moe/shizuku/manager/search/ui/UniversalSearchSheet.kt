@@ -21,6 +21,10 @@ import moe.shizuku.manager.search.indexing.SearchIndexBuilder
 import moe.shizuku.manager.module.AdbModule
 import moe.shizuku.manager.settings.SettingsSection
 import moe.shizuku.manager.ui.Detail
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.material.icons.rounded.MenuButton
+import androidx.compose.foundation.clickable
 
 @Composable
 fun UniversalSearchSheet(
@@ -112,9 +116,73 @@ fun UniversalSearchSheet(
                 )
             )
             
-            // Engine status indicator
-            if (currentEngine != SearchEngineType.KEYWORD) {
-                EngineStatusIndicator(engine!!)
+            // Engine status / AI download prompt
+            var dismissAiPrompt by remember { mutableStateOf(false) }
+            val aiEngine = engine as? AiSearchEngine
+            if (aiEngine != null) {
+                val status = aiEngine.downloadStatus.value
+                if (status == DownloadStatus.NOT_DOWNLOADED && !dismissAiPrompt) {
+                    Card(
+                        colors = CardDefaults.cardColors(
+                            containerColor = MaterialTheme.colorScheme.secondaryContainer
+                        ),
+                        shape = RoundedCornerShape(16.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "Download AI search?",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                                IconButton(
+                                    onClick = { dismissAiPrompt = true },
+                                    modifier = Modifier.size(24.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Close,
+                                        contentDescription = "Dismiss",
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                            }
+                            Text(
+                                text = "~200 MB · Downloads once and runs on your phone so what you type never leaves it.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSecondaryContainer
+                            )
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                FilledTonalButton(
+                                    onClick = {
+                                        onOpenSettingsSection(SettingsSection.SEARCH)
+                                        onDismiss()
+                                    }
+                                ) {
+                                    Text("Download in Settings")
+                                }
+                                TextButton(
+                                    onClick = {
+                                        searchRepository.setEngine(SearchEngineType.KEYWORD)
+                                    }
+                                ) {
+                                    Text("Use Word Search")
+                                }
+                            }
+                        }
+                    }
+                } else {
+                    EngineStatusIndicator(aiEngine)
+                }
             }
             
             // Results
@@ -191,19 +259,50 @@ fun EngineSelectorMenu(
     currentEngine: SearchEngineType,
     repository: moe.shizuku.manager.search.model.SearchEngineRepository
 ) {
+    var expanded by remember { mutableStateOf(false) }
     val engineInfos = repository.engineInfos
-    
-    MenuButton(onClick = { /* handled by Menu */ }) {
-        // We'll use a simple dropdown instead
-    }
-    
-    // Simple text with dropdown indicator
     val info = engineInfos[currentEngine]!!
-    Text(
-        text = "${currentEngine.displayName} ${if (info.downloadStatus == DownloadStatus.DOWNLOADED) "✓" else if (info.downloadStatus == DownloadStatus.DOWNLOADING) "⬇" else "○"}",
-        style = MaterialTheme.typography.labelMedium,
-        color = MaterialTheme.colorScheme.primary
-    )
+
+    Box {
+        TextButton(onClick = { expanded = true }) {
+            Text(
+                text = "${currentEngine.displayName} ${if (info.downloadStatus == DownloadStatus.DOWNLOADED) "✓" else if (info.downloadStatus == DownloadStatus.DOWNLOADING) "⬇" else "○"}",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.primary
+            )
+            Icon(
+                imageVector = Icons.Rounded.ArrowDropDown,
+                contentDescription = "Select search engine",
+                modifier = Modifier.size(18.dp)
+            )
+        }
+        DropdownMenu(
+            expanded = expanded,
+            onDismissRequest = { expanded = false }
+        ) {
+            SearchEngineType.entries.forEach { type ->
+                val typeInfo = engineInfos[type]
+                DropdownMenuItem(
+                    text = {
+                        Column {
+                            Text(type.displayName, fontWeight = if (type == currentEngine) FontWeight.Bold else FontWeight.Normal)
+                            if (typeInfo != null && type != SearchEngineType.KEYWORD) {
+                                Text(
+                                    text = if (typeInfo.downloadStatus == DownloadStatus.DOWNLOADED) "Ready on device" else "~200 MB · On-device",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    },
+                    onClick = {
+                        repository.setEngine(type)
+                        expanded = false
+                    }
+                )
+            }
+        }
+    }
 }
 
 @Composable

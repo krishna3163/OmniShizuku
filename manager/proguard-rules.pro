@@ -72,6 +72,14 @@
 # ------------------------------------------------------------------------------
 # Reflection/Serialization Preservation
 # ------------------------------------------------------------------------------
+# Android's enum reflection calls the generated values() method by name. Keep both synthetic
+# entry points so optimized release builds do not crash when a framework or library reflects
+# over an enum (Class.getEnumConstants()).
+-keepclassmembers enum * {
+    public static **[] values();
+    public static ** valueOf(java.lang.String);
+}
+
 # Keep names for classes accessed via reflection (BinderContainer, Plugin contracts)
 -keepnames class moe.shizuku.api.BinderContainer
 -keepnames class moe.shizuku.manager.contract.** { *; }

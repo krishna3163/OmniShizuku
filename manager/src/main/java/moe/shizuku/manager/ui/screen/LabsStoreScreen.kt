@@ -46,8 +46,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
-import androidx.compose.material3.SwipeToDismiss
-import androidx.compose.material3.SwipeToDismissDefaults
+import androidx.compose.material3.SwipeToDismissBox
+import androidx.compose.material3.SwipeToDismissBoxValue
+import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
@@ -79,6 +80,7 @@ import moe.shizuku.manager.feature.plugin.StorePluginEntry
 import moe.shizuku.manager.module.ModuleWebViewActivity
 import moe.shizuku.manager.security.safety.AntivirusVerdict
 import java.util.Locale
+import androidx.compose.foundation.layout.wrapContentSize
 
 private enum class StoreFilter(val label: String) {
     ALL("All"),
@@ -415,10 +417,20 @@ fun LabsStoreScreen(
                 val canSwipeDismiss = installedMatch != null && !isBusy
 
                 if (canSwipeDismiss) {
-                    SwipeToDismiss(
-                        state = rememberSwipeToDismissState(),
-                        directions = setOf(SwipeToDismissDefaults.DismissDirection.EndToStart),
-                        backgroundContent = { swipeProgress ->
+                    val dismissState = rememberSwipeToDismissBoxState()
+                    LaunchedEffect(dismissState.currentValue) {
+                        if (dismissState.currentValue == SwipeToDismissBoxValue.EndToStart) {
+                            val res = LabPluginManager.uninstallPlugin(context, installedMatch!!)
+                            val msg = LabPluginManager.handleResultInUi(context, res, openWebUi)
+                            if (!msg.isNullOrBlank()) statusBanner = msg
+                            installedPlugins = LabPluginManager.loadPlugins(context)
+                            dismissState.reset()
+                        }
+                    }
+                    SwipeToDismissBox(
+                        state = dismissState,
+                        enableDismissFromStartToEnd = false,
+                        backgroundContent = {
                             Surface(
                                 color = MaterialTheme.colorScheme.errorContainer,
                                 shape = MaterialTheme.shapes.medium,
@@ -448,11 +460,10 @@ fun LabsStoreScreen(
                                 }
                             }
                         },
-                        dismissContent = { progress ->
+                    ) {
                             Card(
                                 modifier = Modifier
-                                    .fillMaxWidth()
-                                    .graphicsLayer { translationX = progress },
+                                    .fillMaxWidth(),
                                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
                             ) {
                                 PluginCardContent(
@@ -478,16 +489,7 @@ fun LabsStoreScreen(
                                     }
                                 )
                             }
-                        },
-                        onDismissed = {
-                            scope.launch {
-                                val res = LabPluginManager.uninstallPlugin(context, installedMatch!!)
-                                val msg = LabPluginManager.handleResultInUi(context, res, openWebUi)
-                                if (!msg.isNullOrBlank()) statusBanner = msg
-                                installedPlugins = LabPluginManager.loadPlugins(context)
-                            }
                         }
-                    )
                 } else {
                     Card(
                         modifier = Modifier.fillMaxWidth(),
@@ -517,7 +519,6 @@ fun LabsStoreScreen(
                         )
                     }
                 }
-            }
             }
         }
     }

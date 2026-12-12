@@ -4,18 +4,27 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.rounded.Bluetooth
+import androidx.compose.material.icons.rounded.Extension
+import androidx.compose.material.icons.rounded.Nfc
+import androidx.compose.material.icons.rounded.QrCodeScanner
+import androidx.compose.material.icons.rounded.Router
+import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.TvRemote
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsStateWithLifecycle
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.lifecycle.viewmodel.compose.viewModel
-import androidx.navigation.NavType
+import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import moe.shizuku.manager.dolphy.bluetooth.BluetoothContainerScreen
 import moe.shizuku.manager.dolphy.ir.IRHomeScreen
@@ -115,7 +124,7 @@ fun DolphyBottomNavBar(
     )
 
     androidx.compose.material3.NavigationBar(
-        modifier = androidx.compose.foundation.layout.Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth(),
         containerColor = MaterialTheme.colorScheme.surfaceContainer
     ) {
         items.forEach { item ->
@@ -127,14 +136,14 @@ fun DolphyBottomNavBar(
                     androidx.compose.material3.Icon(
                         imageVector = item.icon,
                         contentDescription = item.title,
-                        modifier = androidx.compose.foundation.layout.Modifier.padding(8.dp)
+                        modifier = Modifier.padding(8.dp)
                     )
                 },
                 label = {
                     androidx.compose.material3.Text(
                         text = item.title,
                         maxLines = 1,
-                        overflow = androidx.compose.ui.text.TextOverflow.Ellipsis,
+                        overflow = TextOverflow.Ellipsis,
                         fontSize = 10.sp
                     )
                 },
