@@ -66,6 +66,7 @@ jobs:
     permissions:
       contents: read
       actions: read
+      issues: write
     outputs:
       checked_sha: ${{ steps.ci.outputs.sha }}
     steps:
