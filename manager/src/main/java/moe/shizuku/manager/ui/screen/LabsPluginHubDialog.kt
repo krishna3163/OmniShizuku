@@ -434,7 +434,6 @@ private fun PluginsTabContent(
                 label = { Text("Manifest") }
             )
         }
-    }
 
         Spacer(Modifier.height(4.dp))
         Row(
