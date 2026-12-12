@@ -30,7 +30,7 @@ name: Copilot Auto-Assign
 on:
   issues:
     types: [opened, reopened]
-  pull_request_target:
+  pull_request:
     types: [opened, reopened, synchronize, ready_for_review]
 
 permissions: read-all
@@ -81,7 +81,7 @@ jobs:
           fi
 
   copilot-review-on-pr:
-    if: github.event_name == 'pull_request_target' && github.event.sender.type != 'Bot'
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.sender.type != 'Bot'
     runs-on: ubuntu-latest
     permissions:
       pull-requests: write
