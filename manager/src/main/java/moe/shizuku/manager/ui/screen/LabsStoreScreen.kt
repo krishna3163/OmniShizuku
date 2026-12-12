@@ -421,7 +421,7 @@ fun LabsStoreScreen(
                             it.definition.githubRepo.equals(entry.repoFullName, ignoreCase = true)
                     }
                 val isBusy = busyEntryId == entry.id
-                val canSwipeDismiss = installedMatch != null && !isBusy
+                val canSwipeDismiss = installedMatch != null && !isBusy && !LabPluginManager.isSystemPackage(context, installedMatch)
 
                 if (canSwipeDismiss) {
                     val dismissState = rememberSwipeToDismissBoxState()
