@@ -26,7 +26,7 @@ class CrashReportActivity : AppCompatActivity() {
         val allowRestart = intent.getBooleanExtra(EXTRA_ALLOW_RESTART, false)
         val builder = MaterialAlertDialogBuilder(this)
             .setTitle(R.string.crash_report_title)
-            .setMessage(R.string.crash_report_message)
+            .setMessage(getString(R.string.crash_report_message) + "\n\n" + getString(R.string.crash_report_export_privacy_note))
             .setCancelable(false)
             .setPositiveButton(R.string.crash_report_yes) { _, _ ->
                 lifecycleScope.launch {
