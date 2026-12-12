@@ -65,12 +65,15 @@ jobs:
           # Any workflow that actually ran for this exact dev push must be finished
           # and green. Optional scanners that were skipped by configuration are neutral.
           ALL_RUNS="$(gh run list --repo "$REPO" --branch dev --commit "$SHA" --limit 100 \
-            --json name,status,conclusion,headSha,event)"
+            --json name,status,conclusion,headSha,event,updatedAt)"
           BAD_RUNS="$(jq -r --arg sha "$SHA" '
-            [.[] | select(.headSha == $sha and (.event == "push" or .event == "pull_request"))
-             | select(.status != "completed" or
-               (.conclusion != "success" and .conclusion != "skipped" and .conclusion != "neutral"))]
-            | .[] | "\(.name): \(.status)/\(.conclusion)"' <<<"$ALL_RUNS")"
+            [.[] | select(.headSha == $sha and (.event == "push" or .event == "pull_request"))]
+            | group_by([.name, .event])
+            | map(sort_by(.updatedAt) | last)
+            | .[]
+            | select(.status != "completed" or
+              (.conclusion != "success" and .conclusion != "skipped" and .conclusion != "neutral"))
+            | "\(.name): \(.status)/\(.conclusion)"' <<<"$ALL_RUNS")"
           if [ -n "$BAD_RUNS" ]; then
             echo "::notice::Waiting for every triggered workflow to finish successfully:"
             echo "$BAD_RUNS"
