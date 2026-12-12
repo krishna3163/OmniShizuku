@@ -288,10 +288,6 @@ object PluginUpdateStore {
 }
 
 /**
- * Store for plugin ratings and reviews.
- */
-
-/**
  * Records the last successful user-initiated plugin launch for the Plugin Hub's Recent sort.
  * Timestamps are local to this device and are not uploaded.
  */
@@ -310,6 +306,9 @@ object PluginUsageStore {
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 }
 
+/**
+ * Store for plugin ratings and reviews.
+ */
 object PluginRatingStore {
 
     private const val PREFS_NAME = "plugin_ratings"
