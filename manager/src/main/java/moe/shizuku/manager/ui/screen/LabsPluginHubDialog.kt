@@ -55,14 +55,19 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import moe.shizuku.manager.R
 import moe.shizuku.manager.feature.custom.CustomLabAction
 import moe.shizuku.manager.feature.custom.CustomLabEntry
@@ -276,6 +281,8 @@ private fun PluginsTabContent(
     onBackupPlugins: () -> Unit,
     onRestorePlugins: () -> Unit,
 ) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     var checkingUpdates by remember { mutableStateOf(false) }
     
     val backupFilePicker = rememberLauncherForActivityResult(
@@ -716,6 +723,7 @@ private fun PluginsTabContent(
             )
         }
         var forceDarkStatus by remember(target.id) { mutableStateOf<String?>(null) }
+        var isForceDarkApplying by remember(target.id) { mutableStateOf(false) }
         val dependencies = target.definition.dependencies
         val allPlugins = plugins.map { it.definition }
         val depNames = dependencies.mapNotNull { depId ->
@@ -753,19 +761,27 @@ private fun PluginsTabContent(
                             )
                             Switch(
                                 checked = isForceDark,
+                                enabled = !isForceDarkApplying,
                                 onCheckedChange = { checked ->
                                     performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
                                     isForceDark = checked
-                                    val applied = PluginSettingsStore.setForceDarkMode(
-                                        context = context,
-                                        pluginId = target.id,
-                                        enabled = checked,
-                                        packageName = pkg
-                                    )
-                                    forceDarkStatus = if (applied) {
-                                        "Applied through Shizuku or root."
-                                    } else {
-                                        "Saved. Start Shizuku with permission or grant root access to apply."
+                                    isForceDarkApplying = true
+                                    forceDarkStatus = "Applying..."
+                                    scope.launch {
+                                        val applied = withContext(Dispatchers.IO) {
+                                            PluginSettingsStore.setForceDarkMode(
+                                                context = context,
+                                                pluginId = target.id,
+                                                enabled = checked,
+                                                packageName = pkg
+                                            )
+                                        }
+                                        isForceDarkApplying = false
+                                        forceDarkStatus = if (applied) {
+                                            "Applied through Shizuku or root."
+                                        } else {
+                                            "Saved. Start Shizuku with permission or grant root access to apply."
+                                        }
                                     }
                                 }
                             )
