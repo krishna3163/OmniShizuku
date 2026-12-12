@@ -62,6 +62,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import moe.shizuku.manager.authorization.AuthorizationManager
+import moe.shizuku.manager.ui.component.rowKey
 import moe.shizuku.manager.ui.component.AppIcon
 import moe.shizuku.manager.utils.ShizukuStateMachine
 
@@ -207,8 +208,31 @@ fun StoreCategoryView(
                                     val url = item.imageUrl ?: return@produceState
                                     value = withContext(Dispatchers.IO) {
                                         runCatching {
-                                            val opts = BitmapFactory.Options().apply { inSampleSize = 4 }
-                                            URL(url).openStream().use { BitmapFactory.decodeStream(it, null, opts)?.asImageBitmap() }
+                                            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                                            URL(url).openStream().use {
+                                                BitmapFactory.decodeStream(it, null, bounds)
+                                            }
+                                            if (bounds.outWidth <= 0 || bounds.outHeight <= 0) {
+                                                null
+                                            } else {
+                                                // Store artwork can be uploaded at poster-sized or
+                                                // wallpaper-sized resolutions. Bound thumbnails
+                                                // before Compose hands them to Canvas.
+                                                var sample = 1
+                                                while (
+                                                    (bounds.outWidth / sample > 1024 ||
+                                                        bounds.outHeight / sample > 1024) &&
+                                                    sample < (1 shl 20)
+                                                ) {
+                                                    sample *= 2
+                                                }
+                                                val options = BitmapFactory.Options().apply {
+                                                    inSampleSize = sample
+                                                }
+                                                URL(url).openStream().use {
+                                                    BitmapFactory.decodeStream(it, null, options)?.asImageBitmap()
+                                                }
+                                            }
                                         }.getOrNull()
                                     }
                                 }
@@ -376,10 +400,10 @@ fun ShizukuAuthorizedAppsView(modifier: Modifier = Modifier) {
             modifier = modifier.fillMaxSize(),
             contentPadding = PaddingValues(vertical = 8.dp)
         ) {
-            items(packages, key = { it.packageName }) { pi ->
+            items(packages, key = { it.rowKey() }) { pi ->
                 val appInfo = pi.applicationInfo
                 val label = appInfo?.loadLabel(pm)?.toString() ?: pi.packageName
-                var granted by remember(pi.packageName) {
+                var granted by remember(pi.rowKey()) {
                     mutableStateOf(
                         appInfo != null && AuthorizationManager.granted(pi.packageName, appInfo.uid)
                     )
