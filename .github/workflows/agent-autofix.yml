@@ -26,7 +26,7 @@ permissions:
   issues: write
 
 concurrency:
-  group: ci-autofix-${{ github.event.workflow_run.head_sha }}
+  group: ci-autofix-${{ github.event.workflow_run.head_sha }}-${{ github.event.workflow_run.name }}
   cancel-in-progress: false
 
 jobs:
@@ -37,14 +37,13 @@ jobs:
       github.event.workflow_run.head_branch != ''
     runs-on: ubuntu-latest
     steps:
-      - name: Create a focused CI fix issue and assign Copilot
+      - name: Create or reuse a focused CI fix issue and assign Copilot
         env:
           GH_TOKEN: ${{ github.token }}
           COPILOT_PAT: ${{ secrets.COPILOT_PAT }}
           REPO: ${{ github.repository }}
           BRANCH: ${{ github.event.workflow_run.head_branch }}
           SHA: ${{ github.event.workflow_run.head_sha }}
-          RUN_ID: ${{ github.event.workflow_run.id }}
           RUN_URL: ${{ github.event.workflow_run.html_url }}
           WORKFLOW: ${{ github.event.workflow_run.name }}
         run: |
@@ -52,32 +51,46 @@ jobs:
           SHORT_SHA="${SHA:0:8}"
           TITLE="[CI Auto-Fix] ${WORKFLOW} failed at ${SHORT_SHA}"
 
+          # Match the exact workflow + commit. Different failed workflows on
+          # the same commit must not silently collapse into the first issue.
           EXISTING="$(gh issue list --repo "$REPO" --state open --limit 100 --json number,title \
-            | jq -r --arg sha "$SHORT_SHA" '[.[] | select(.title | contains($sha))] | .[0].number // empty')"
+            | jq -r --arg title "$TITLE" '[.[] | select(.title == $title)] | .[0].number // empty')"
           if [ -n "$EXISTING" ]; then
-            echo "An open CI auto-fix issue (#$EXISTING) already tracks $SHORT_SHA."
-            exit 0
-          fi
+            ISSUE="$EXISTING"
+            echo "Reusing existing CI fix issue #$ISSUE for $WORKFLOW at $SHORT_SHA."
+          else
+            BODY="$(cat <<EOF
+          CI failed for commit `$SHA` on branch `$BRANCH`.
 
-          BODY="$(cat <<EOF
-          CI failed for commit \`${SHA}\` on branch \`${BRANCH}\`.
+          - Workflow: **$WORKFLOW**
+          - Failed run and logs: $RUN_URL
 
-          - Workflow: **${WORKFLOW}**
-          - Failed run and logs: ${RUN_URL}
-
-          Inspect the failed workflow steps and logs, reproduce the failure, make the smallest safe fix, add or update tests, and run the relevant project checks. Open a **draft pull request** against \`${BRANCH}\`. Do not push directly to \`${BRANCH}\`, merge the PR, change release signing secrets, or upload user logs.
+          Inspect the failed workflow steps and logs, reproduce the failure, make the smallest safe fix, add or update tests, and run the relevant project checks. Open a **draft pull request** against `$BRANCH`. Do not push directly to `$BRANCH`, merge the PR, change release signing secrets, or upload user logs.
           EOF
           )"
 
-          gh label create "ci-regression" --repo "$REPO" --color "D93F0B" \
-            --description "CI failure awaiting an automated fix" 2>/dev/null || true
-          ISSUE_URL="$(gh issue create --repo "$REPO" --title "$TITLE" --body "$BODY" \
-            --label "ci-regression")"
-          ISSUE="${ISSUE_URL##*/}"
-          echo "Created CI fix issue #$ISSUE."
+            gh label create "ci-regression" --repo "$REPO" --color "D93F0B" \
+              --description "CI failure awaiting an automated fix" 2>/dev/null || true
+            ISSUE_URL="$(gh issue create --repo "$REPO" --title "$TITLE" --body "$BODY" \
+              --label "ci-regression")"
+            ISSUE="${ISSUE_URL##*/}"
+            echo "Created CI fix issue #$ISSUE."
+          fi
 
+          # Existing issues must still be eligible for agent assignment. The
+          # previous implementation exited above and left reused issues idle.
           if [ -z "$COPILOT_PAT" ]; then
             echo "::warning::COPILOT_PAT is missing. Add a Copilot-enabled user token with Actions read and Contents, Issues, Pull requests write access to start the coding agent."
+            exit 0
+          fi
+
+          ASSIGNEES="$(gh issue view "$ISSUE" --repo "$REPO" --json assignees --jq '[.assignees[].login]')"
+          if jq -e 'index("copilot-swe-agent[bot]") != null' <<<"$ASSIGNEES" >/dev/null; then
+            echo "Copilot coding agent is already assigned to issue #$ISSUE."
+            exit 0
+          fi
+          if jq -e 'length > 0' <<<"$ASSIGNEES" >/dev/null; then
+            echo "Issue #$ISSUE has a human assignee; preserving the existing assignment."
             exit 0
           fi
 
@@ -85,6 +98,7 @@ jobs:
           PAYLOAD="$(jq -n --arg base "$BRANCH" \
             '{assignees: ["copilot-swe-agent[bot]"],
               agent_assignment: {base_branch: $base,
-                custom_instructions: "Fix the linked CI failure after inspecting its workflow run and logs. Add tests, run relevant checks, and open a draft pull request against the base branch. Never push directly to the base branch or merge."}}')"
+                custom_instructions: "Fix the linked CI failure after inspecting its workflow run and logs. Add regression tests, run relevant Gradle and repository checks, and open a draft pull request against the base branch. Never push directly to the base branch or merge. Do not change release signing secrets or upload user crash logs."}}')"
           gh api --method POST -H "Accept: application/vnd.github+json" \
             "repos/$REPO/issues/$ISSUE/assignees" --input - <<<"$PAYLOAD"
+          echo "Assigned Copilot coding agent to issue #$ISSUE."
