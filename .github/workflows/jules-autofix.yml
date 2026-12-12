@@ -1,4 +1,4 @@
-name: Daily AI issue fixer (Jules replacement)
+name: Daily Copilot coding-agent queue
 
 on:
   schedule:
