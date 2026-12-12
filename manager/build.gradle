@@ -284,7 +284,7 @@ dependencies {
     implementation 'androidx.tv:tv-foundation:1.0.0'
     implementation 'androidx.tv:tv-material:1.0.0'
     implementation 'androidx.wear.compose:compose-foundation:1.7.1'
-    implementation 'androidx.wear.compose:compose-material3:1.8.0-alpha02'
+    implementation 'androidx.wear.compose:compose-material3:1.8.0-alpha05'
 
     implementation 'androidx.activity:activity-compose:1.13.0'
     implementation 'androidx.browser:browser:1.10.0'
