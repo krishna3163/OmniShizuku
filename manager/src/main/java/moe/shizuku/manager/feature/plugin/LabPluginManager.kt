@@ -564,6 +564,7 @@ object LabPluginManager {
         if (!plugin.installed) {
             return installPlugin(context, plugin.definition)
         }
+        PluginUsageStore.markUsed(context, plugin.id)
         return when (plugin.kind) {
             PluginKind.ADB_MODULE -> {
                 val mod = plugin.adbModule
