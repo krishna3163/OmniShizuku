@@ -316,7 +316,7 @@ dependencies {
 
     implementation 'org.lsposed.hiddenapibypass:hiddenapibypass:6.2'
 
-    implementation 'org.bouncycastle:bcpkix-jdk18on:1.86'
+    implementation 'org.bouncycastle:bcpkix-jdk18on:1.87'
 
     implementation 'io.github.iamr0s:Dhizuku-API:2.7.0'
 
