@@ -1258,16 +1258,17 @@ fun LabsScreen(
                                     val dismissState = rememberSwipeToDismissBoxState()
                                     LaunchedEffect(dismissState.currentValue) {
                                         if (dismissState.currentValue == SwipeToDismissBoxValue.EndToStart) {
+                                            val targetPlugin = plugin ?: return@LaunchedEffect
                                             hapticView.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
                                             dismissState.reset()
                                             val undo = snackbarHostState.showSnackbar(
-                                                message = "Uninstall ${plugin!!.name}?",
+                                                message = "Uninstall ${targetPlugin.name}?",
                                                 actionLabel = "Undo",
                                                 withDismissAction = false,
                                                 duration = SnackbarDuration.Short
                                             )
                                             if (undo != SnackbarResult.ActionPerformed) {
-                                                onUninstallPlugin(plugin)
+                                                onUninstallPlugin(targetPlugin)
                                             }
                                         }
                                     }
