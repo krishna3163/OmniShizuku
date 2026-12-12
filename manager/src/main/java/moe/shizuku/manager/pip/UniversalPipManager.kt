@@ -11,7 +11,8 @@ import moe.shizuku.manager.utils.runShellCommand
 data class PipAppState(
     val packageName: String,
     val label: String,
-    val allowed: Boolean?
+    val allowed: Boolean?,
+    val uid: Int = 0
 )
 
 /** Per-package PiP app-op controls. Apps still need to declare PiP support in their manifest. */
@@ -34,7 +35,7 @@ object UniversalPipManager {
                     val appInfo = info.applicationInfo ?: pm.getApplicationInfo(info.packageName, 0)
                     pm.getApplicationLabel(appInfo).toString()
                 }.getOrDefault(info.packageName)
-                PipAppState(info.packageName, label, deniedOutput?.let { info.packageName !in denied })
+                PipAppState(info.packageName, label, deniedOutput?.let { info.packageName !in denied }, info.applicationInfo?.uid ?: 0)
             }
             .sortedBy { it.label.lowercase() }
     }
