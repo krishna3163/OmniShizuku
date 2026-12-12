@@ -2,7 +2,6 @@ package moe.shizuku.manager.feature.plugin
 
 import android.content.Context
 import android.content.pm.PackageManager
-import android.provider.Settings
 import android.util.Base64
 import com.topjohnwu.superuser.Shell
 import af.shizuku.manager.database.ShizukuProcessUtils
