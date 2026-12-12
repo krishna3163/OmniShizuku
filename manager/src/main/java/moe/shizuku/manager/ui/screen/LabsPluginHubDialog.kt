@@ -76,6 +76,7 @@ import moe.shizuku.manager.feature.plugin.PluginKind
 import moe.shizuku.manager.feature.plugin.PluginSettingsStore
 import moe.shizuku.manager.feature.plugin.PluginUpdateStore
 import moe.shizuku.manager.feature.plugin.PluginRatingStore
+import moe.shizuku.manager.feature.plugin.PluginUsageStore
 import moe.shizuku.manager.feature.plugin.PluginBackupStore
 import moe.shizuku.manager.ui.Detail
 import androidx.compose.material.icons.outlined.SystemUpdate
@@ -106,6 +107,12 @@ private enum class FilterType(val label: String) {
     CURATED("Curated"),
     CUSTOM("Custom"),
     MANIFEST("Manifest"),
+}
+
+private enum class PluginSortOption(val label: String) {
+    NAME("Name"),
+    STARS("Stars"),
+    RECENT("Recent"),
 }
 
 /**
@@ -339,6 +346,7 @@ private fun PluginsTabContent(
     var filterCategory by remember { mutableStateOf<FilterCategory>(FilterCategory.ALL) }
     var filterInstalled by remember { mutableStateOf<FilterInstalled>(FilterInstalled.ALL) }
     var filterType by remember { mutableStateOf<FilterType>(FilterType.ALL) }
+    var sortOption by remember { mutableStateOf(PluginSortOption.NAME) }
 
     Column(modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
         // Search field
@@ -428,30 +436,43 @@ private fun PluginsTabContent(
         }
     }
 
-    val sorted = remember(plugins, searchQuery, filterCategory, filterInstalled, filterType) {
-        LabPluginManager.sortForDisplay(plugins)
+        Spacer(Modifier.height(4.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text("Sort:", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            PluginSortOption.entries.forEach { option ->
+                FilterChip(
+                    selected = sortOption == option,
+                    onClick = { sortOption = option },
+                    label = { Text(option.label) }
+                )
+            }
+        }
+    }
+
+    val sorted = remember(plugins, searchQuery, filterCategory, filterInstalled, filterType, sortOption) {
+        val filtered = LabPluginManager.sortForDisplay(plugins)
             .filter { plugin ->
-                // Search query filter
                 val query = searchQuery.trim().lowercase()
                 val matchesQuery = query.isEmpty() ||
                     plugin.name.lowercase().contains(query) ||
                     plugin.description.lowercase().contains(query) ||
                     plugin.definition.packageName.orEmpty().lowercase().contains(query) ||
                     plugin.definition.id.lowercase().contains(query)
-                // Category filter
                 val matchesCategory = when (filterCategory) {
                     FilterCategory.ALL -> true
                     FilterCategory.ADB_MODULES -> plugin.kind == PluginKind.ADB_MODULE
                     FilterCategory.PLUGIN_APK -> plugin.kind == PluginKind.COMPANION_APK && !plugin.definition.discoveredViaManifest
                     FilterCategory.SHORTCUTS -> plugin.definition.discoveredViaManifest
                 }
-                // Installed filter
                 val matchesInstalled = when (filterInstalled) {
                     FilterInstalled.ALL -> true
                     FilterInstalled.INSTALLED -> plugin.installed
                     FilterInstalled.NOT_INSTALLED -> !plugin.installed
                 }
-                // Type filter
                 val matchesType = when (filterType) {
                     FilterType.ALL -> true
                     FilterType.CURATED -> plugin.definition.curated
@@ -460,6 +481,20 @@ private fun PluginsTabContent(
                 }
                 matchesQuery && matchesCategory && matchesInstalled && matchesType
             }
+
+        when (sortOption) {
+            PluginSortOption.NAME -> filtered.sortedBy { it.name.lowercase() }
+            // Plugin Hub stars are the user's local rating, not a fetched GitHub star count.
+            PluginSortOption.STARS -> filtered.sortedWith(
+                compareByDescending<LabPlugin> {
+                    runCatching { PluginRatingStore.getAverageRating(context, it.id) }.getOrDefault(0f)
+                }.thenBy { it.name.lowercase() }
+            )
+            PluginSortOption.RECENT -> filtered.sortedWith(
+                compareByDescending<LabPlugin> { PluginUsageStore.getLastUsedAt(context, it.id) }
+                    .thenBy { it.name.lowercase() }
+            )
+        }
     }
     var longPressedPlugin by remember { mutableStateOf<LabPlugin?>(null) }
 
