@@ -1,0 +1,29 @@
+name: Enforce release branch flow
+
+on:
+  pull_request:
+    branches: [main, dev]
+
+permissions:
+  contents: read
+
+jobs:
+  branch-flow:
+    name: Require feature branches to enter through dev
+    runs-on: ubuntu-latest
+    steps:
+      - name: Validate pull request target
+        env:
+          BASE: ${{ github.base_ref }}
+          HEAD: ${{ github.head_ref }}
+        run: |
+          set -euo pipefail
+          if [ "$BASE" = "main" ] && [ "$HEAD" != "dev" ]; then
+            echo "::error::Feature and fix branches must merge into dev first. Only dev may promote into main."
+            exit 1
+          fi
+          if [ "$BASE" = "dev" ] && [ "$HEAD" = "main" ]; then
+            echo "::error::The release branch must never flow backwards into dev through a pull request."
+            exit 1
+          fi
+          echo "Branch flow is valid: $HEAD -> $BASE"
