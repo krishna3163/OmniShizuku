@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
+import android.content.pm.PackageManager
 import android.widget.Toast
 import androidx.core.content.FileProvider
 import kotlinx.coroutines.CoroutineScope
@@ -17,6 +18,9 @@ import moe.shizuku.manager.AppConstants
 import moe.shizuku.manager.BuildConfig
 import moe.shizuku.manager.R
 import moe.shizuku.manager.ShizukuSettings
+import af.shizuku.manager.database.ShizukuProcessUtils
+import rikka.shizuku.Shizuku
+import java.util.concurrent.TimeUnit
 import java.io.File
 
 private const val SHARED_LOG = "shizuku-log.txt"
@@ -166,14 +170,64 @@ private suspend fun writeDiagnosticReportFile(context: Context, header: String? 
     withContext(Dispatchers.IO) {
         val file = File(context.cacheDir, SHARED_LOG)
         if (!Diag.write(file)) return@withContext null
-        if (!header.isNullOrBlank()) {
-            runCatching {
-                val logs = file.readText()
-                file.writeText("$header\n\n--- Diagnostic Logs ---\n$logs")
-            }
-        }
+
+        val summary = header?.takeIf { it.isNotBlank() } ?: buildDiagnosticSummary(
+            appName = "OmniShizuku",
+            packageName = context.packageName,
+            versionName = BuildConfig.VERSION_NAME,
+            versionCode = BuildConfig.VERSION_CODE,
+            manufacturer = Build.MANUFACTURER,
+            model = Build.MODEL,
+            androidRelease = Build.VERSION.RELEASE,
+            sdkInt = Build.VERSION.SDK_INT,
+            shizukuRunning = ShizukuStateMachine.isRunning(),
+            localCrashCaptureEnabled = ShizukuSettings.isCrashReportsEnabled(),
+            extraDetails = "Crash dialog log export",
+            pendingCrash = FirebaseTelemetry.readPendingCrashSummary(context),
+        )
+        val appLogs = file.readText()
+        val recentLogcat = captureRecentLogcat()
+        file.writeText(
+            "$summary\n\n" +
+                "--- Recent logcat (up to the last 1000 lines) ---\n" +
+                "$recentLogcat\n\n" +
+                "--- OmniShizuku diagnostic log ---\n" +
+                appLogs
+        )
         file
     }
+
+/**
+ * Best-effort logcat capture. Shizuku shell permission can read the device log buffer;
+ * without it, Android may restrict the app process to its own entries.
+ */
+private fun captureRecentLogcat(): String {
+    val hasShizukuPermission = runCatching {
+        Shizuku.pingBinder() &&
+            Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED
+    }.getOrDefault(false)
+
+    if (hasShizukuPermission) {
+        val result = ShizukuProcessUtils.runPrivilegedCapture(
+            arrayOf("logcat", "-d", "-t", "1000"),
+            joinTimeoutMs = 5_000
+        )
+        if (result.exitCode == 0 && result.stdout.isNotBlank()) return result.stdout
+    }
+
+    val process = runCatching {
+        ProcessBuilder("logcat", "-d", "-t", "1000")
+            .redirectErrorStream(true)
+            .start()
+    }.getOrNull() ?: return "Logcat command is unavailable on this device."
+
+    val output = runCatching {
+        process.inputStream.bufferedReader().use { it.readText() }
+    }.getOrDefault("")
+    runCatching { process.waitFor(3, TimeUnit.SECONDS) }
+    return output.takeIf { it.isNotBlank() }
+        ?: "No logcat output was available. Android may restrict log access without Shizuku permission."
+}
 
 private fun buildEmailWithAttachmentIntent(
     uri: Uri,

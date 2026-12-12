@@ -67,6 +67,10 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.material3.SwipeToDismissBox
@@ -295,6 +299,8 @@ fun LabsScreen(
     var pendingRemoveBuiltIn by remember { mutableStateOf<Pair<Detail, String>?>(null) }
     var pendingShellCommand by remember { mutableStateOf<CustomLabEntry?>(null) }
     val scope = rememberCoroutineScope()
+    val snackbarHostState = remember { SnackbarHostState() }
+    val hapticView = LocalView.current
     val openModuleWebUi: (String) -> Unit = { moduleId ->
         if (onOpenModuleWebUi != null) {
             onOpenModuleWebUi(moduleId)
@@ -1252,8 +1258,18 @@ fun LabsScreen(
                                     val dismissState = rememberSwipeToDismissBoxState()
                                     LaunchedEffect(dismissState.currentValue) {
                                         if (dismissState.currentValue == SwipeToDismissBoxValue.EndToStart) {
+                                            val targetPlugin = plugin ?: return@LaunchedEffect
+                                            hapticView.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                                            val undo = snackbarHostState.showSnackbar(
+                                                message = "Uninstall ${targetPlugin.name}?",
+                                                actionLabel = "Undo",
+                                                withDismissAction = false,
+                                                duration = SnackbarDuration.Short
+                                            )
+                                            if (undo != SnackbarResult.ActionPerformed) {
+                                                onUninstallPlugin(targetPlugin)
+                                            }
                                             dismissState.reset()
-                                            onUninstallPlugin(plugin!!)
                                         }
                                     }
                                     SwipeToDismissBox(
@@ -1431,6 +1447,10 @@ fun LabsScreen(
                     listState = listState,
                     bottomPadding = bottomPadding,
                     modifier = Modifier.align(Alignment.BottomEnd)
+                )
+                SnackbarHost(
+                    hostState = snackbarHostState,
+                    modifier = Modifier.align(Alignment.BottomCenter).padding(8.dp)
                 )
             }
         }

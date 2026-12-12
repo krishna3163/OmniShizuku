@@ -1,9 +1,11 @@
 package moe.shizuku.manager.feature.plugin
 
 import android.content.Context
-import android.provider.Settings
+import android.content.pm.PackageManager
 import android.util.Base64
 import com.topjohnwu.superuser.Shell
+import af.shizuku.manager.database.ShizukuProcessUtils
+import rikka.shizuku.Shizuku
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
@@ -103,33 +105,71 @@ object PluginSettingsStore {
 
     private const val PREFS_NAME = "plugin_settings"
     private const val KEY_FORCE_DARK_PREFIX = "force_dark_"
+    private const val KEY_FORCE_DARK_PACKAGE_PREFIX = "force_dark_package_"
 
-    fun isForceDarkModeEnabled(context: Context, pluginId: String): Boolean {
-        return prefs(context).getBoolean("$KEY_FORCE_DARK_PREFIX$pluginId", false)
-    }
+    fun isForceDarkModeEnabled(context: Context, pluginId: String): Boolean =
+        prefs(context).getBoolean("$KEY_FORCE_DARK_PREFIX$pluginId", false)
 
-    fun setForceDarkMode(context: Context, pluginId: String, enabled: Boolean) {
-        prefs(context).edit().putBoolean("$KEY_FORCE_DARK_PREFIX$pluginId", enabled).apply()
-        // Apply immediately if Shizuku/root is available
-        applyForceDarkModeSetting(context, pluginId, enabled)
+    /**
+     * Persists the user's choice and applies it immediately through Shizuku or root.
+     * The preference is retained even when neither privilege provider is currently available.
+     */
+    fun setForceDarkMode(
+        context: Context,
+        pluginId: String,
+        enabled: Boolean,
+        packageName: String? = null,
+    ): Boolean {
+        val editor = prefs(context).edit().putBoolean("$KEY_FORCE_DARK_PREFIX$pluginId", enabled)
+        if (!packageName.isNullOrBlank() && LabPluginStore.isValidPackageName(packageName)) {
+            editor.putString("$KEY_FORCE_DARK_PACKAGE_PREFIX$pluginId", packageName)
+        }
+        editor.apply()
+        return applyForceDarkModeSetting(context, pluginId, enabled, packageName)
     }
 
     /**
-     * Applies the force dark mode setting via root shell.
-     * Uses the hidden API: Settings.Global.FORCE_DARK_MODE_APP
-     * Value: 0 = off, 1 = on, 2 = auto (system default)
+     * Applies the platform force-dark override using the hidden global setting.
+     * Value: 0 = off, 1 = on, 2 = auto (system default).
      */
-    fun applyForceDarkModeSetting(context: Context, pluginId: String, enabled: Boolean) {
+    fun applyForceDarkModeSetting(
+        context: Context,
+        pluginId: String,
+        enabled: Boolean,
+        packageNameOverride: String? = null,
+    ): Boolean {
         val pluginDef = LabPluginStore.loadCustom(context).firstOrNull { it.id == pluginId }
             ?: BuiltInPluginCatalog.curated.firstOrNull { it.id == pluginId }
-        pluginDef?.packageName?.let { packageName ->
-            val value = if (enabled) 1 else 0
-            // Try to apply via root shell (libsu)
-            try {
-                Shell.cmd("settings put global force_dark_mode_app $packageName $value").exec()
-            } catch (e: Exception) {
-                // Ignore - setting will be applied when root is available
-            }
+        val packageName = packageNameOverride
+            ?: prefs(context).getString("$KEY_FORCE_DARK_PACKAGE_PREFIX$pluginId", null)
+            ?: pluginDef?.packageName
+        if (packageName.isNullOrBlank() || !LabPluginStore.isValidPackageName(packageName)) return false
+
+        val value = if (enabled) 1 else 0
+        val command = "settings put global force_dark_mode_app $packageName $value"
+
+        // Shizuku is preferred because it uses the shell UID without requiring device root.
+        val throughShizuku = runCatching {
+            Shizuku.pingBinder() &&
+                Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED
+        }.getOrDefault(false)
+        if (throughShizuku) {
+            val result = ShizukuProcessUtils.runPrivilegedCapture(arrayOf("sh", "-c", command))
+            if (result.exitCode == 0) return true
+        }
+
+        // Root remains a supported fallback for devices without a running Shizuku service.
+        return runCatching { Shell.cmd(command).exec().isSuccess }.getOrDefault(false)
+    }
+
+    /** Re-apply saved overrides after boot; the global setting itself may be reset by the ROM. */
+    fun reapplySavedSettings(context: Context) {
+        val enabledIds = prefs(context).all.keys
+            .filter { it.startsWith(KEY_FORCE_DARK_PREFIX) && !it.startsWith(KEY_FORCE_DARK_PACKAGE_PREFIX) }
+            .filter { prefs(context).getBoolean(it, false) }
+            .map { it.removePrefix(KEY_FORCE_DARK_PREFIX) }
+        enabledIds.forEach { pluginId ->
+            runCatching { applyForceDarkModeSetting(context, pluginId, true) }
         }
     }
 
@@ -241,6 +281,25 @@ object PluginUpdateStore {
             version?.let { plugin to it }
         }
     }
+
+    private fun prefs(context: Context) =
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+}
+
+/**
+ * Records the last successful user-initiated plugin launch for the Plugin Hub's Recent sort.
+ * Timestamps are local to this device and are not uploaded.
+ */
+object PluginUsageStore {
+    private const val PREFS_NAME = "plugin_usage"
+    private const val KEY_LAST_USED_PREFIX = "last_used_"
+
+    fun markUsed(context: Context, pluginId: String, at: Long = System.currentTimeMillis()) {
+        prefs(context).edit().putLong("$KEY_LAST_USED_PREFIX$pluginId", at).apply()
+    }
+
+    fun getLastUsedAt(context: Context, pluginId: String): Long =
+        prefs(context).getLong("$KEY_LAST_USED_PREFIX$pluginId", 0L)
 
     private fun prefs(context: Context) =
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
