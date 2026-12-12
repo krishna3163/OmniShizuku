@@ -777,7 +777,7 @@ private fun PluginsTabContent(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
-                    )
+                    }
                     if (dependencies.isNotEmpty()) {
                         Column(
                             modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
