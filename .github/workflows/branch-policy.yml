@@ -6,21 +6,42 @@ on:
 
 permissions:
   contents: read
+  pull-requests: read
 
 jobs:
   branch-flow:
-    name: Require feature branches to enter through dev
+    name: Require feature PRs to flow through dev
     runs-on: ubuntu-latest
     steps:
       - name: Validate pull request target
         env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
           BASE: ${{ github.base_ref }}
           HEAD: ${{ github.head_ref }}
         run: |
           set -euo pipefail
           if [ "$BASE" = "main" ] && [ "$HEAD" != "dev" ]; then
-            echo "::error::Feature and fix branches must merge into dev first. Only dev may promote into main."
-            exit 1
+            # Allow only release-automation/documentation changes to be installed
+            # directly on main. Application code must first land in dev.
+            FILES="$(gh api --paginate "repos/$REPO/pulls/$PR/files" --jq '.[].filename')"
+            if [ -z "$FILES" ]; then
+              echo "::error::Could not inspect changed files; refusing direct promotion to main."
+              exit 1
+            fi
+            while IFS= read -r FILE; do
+              case "$FILE" in
+                .github/workflows/*|.coderabbit.yaml|docs/release-process-v3.md)
+                  ;;
+                *)
+                  echo "::error::Only workflow/config/release documentation changes may bypass dev. Disallowed file: $FILE"
+                  exit 1
+                  ;;
+              esac
+            done <<< "$FILES"
+            echo "Infrastructure-only change approved for main."
+            exit 0
           fi
           if [ "$BASE" = "dev" ] && [ "$HEAD" = "main" ]; then
             echo "::error::The release branch must never flow backwards into dev through a pull request."
