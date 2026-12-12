@@ -249,6 +249,26 @@ object PluginUpdateStore {
 /**
  * Store for plugin ratings and reviews.
  */
+
+/**
+ * Records the last successful user-initiated plugin launch for the Plugin Hub's Recent sort.
+ * Timestamps are local to this device and are not uploaded.
+ */
+object PluginUsageStore {
+    private const val PREFS_NAME = "plugin_usage"
+    private const val KEY_LAST_USED_PREFIX = "last_used_"
+
+    fun markUsed(context: Context, pluginId: String, at: Long = System.currentTimeMillis()) {
+        prefs(context).edit().putLong("$KEY_LAST_USED_PREFIX$pluginId", at).apply()
+    }
+
+    fun getLastUsedAt(context: Context, pluginId: String): Long =
+        prefs(context).getLong("$KEY_LAST_USED_PREFIX$pluginId", 0L)
+
+    private fun prefs(context: Context) =
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+}
+
 object PluginRatingStore {
 
     private const val PREFS_NAME = "plugin_ratings"
