@@ -21,16 +21,14 @@ name: Copilot Auto-Assign
 #    issue job only logs a warning and exits 0. The PR review job falls back
 #    to GITHUB_TOKEN when COPILOT_PAT is absent.
 #
-# pull_request_target (not pull_request!) is deliberate, same as ai-triage.yml:
-# reviewer requests need write access even for PRs from forks. This is safe
-# because we do NOT check out or execute the PR's own code — only GitHub API
-# calls. If you ever add `actions/checkout` on the PR head or run PR code,
-# switch back to pull_request.
+# Pull requests use the pull_request event and are limited to branches in
+# this repository. This keeps the write-capable review request away from
+# fork-controlled metadata. Fork PRs are handled by the CodeRabbit App.
 
 on:
   issues:
     types: [opened, reopened]
-  pull_request_target:
+  pull_request:
     types: [opened, reopened, synchronize, ready_for_review]
 
 permissions: read-all
@@ -81,7 +79,7 @@ jobs:
           fi
 
   copilot-review-on-pr:
-    if: github.event_name == 'pull_request_target' && github.event.sender.type != 'Bot'
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.sender.type != 'Bot'
     runs-on: ubuntu-latest
     permissions:
       pull-requests: write

@@ -1,0 +1,39 @@
+# OmniShizuku Android/Kotlin review policy.
+# CodeRabbit's GitHub App must also be installed and enabled for this repository.
+language: en-US
+
+reviews:
+  profile: assertive
+  request_changes_workflow: true
+  high_level_summary: true
+  review_status: true
+  poem: false
+  sequence_diagrams: false
+  collapse_walkthrough: false
+  auto_review:
+    enabled: true
+    drafts: false
+    auto_incremental_review: true
+    base_branches:
+      - dev
+      - main
+  path_instructions:
+    - path: "manager/**/*.kt"
+      instructions: |
+        Review Kotlin and Jetpack Compose changes for lifecycle correctness, main-thread blocking,
+        state restoration, coroutine cancellation, memory leaks, accessibility, and Android API
+        compatibility. Check multi-user/profile behavior, Shizuku permission boundaries, and
+        root/ADB fallback paths. Require regression tests for crash fixes.
+    - path: "**/*.gradle"
+      instructions: |
+        Check dependency provenance, version pinning, Android build variants, release signing,
+        ABI splits, and accidental debug-only or release-only regressions.
+    - path: ".github/workflows/**"
+      instructions: |
+        Treat workflow files as security-sensitive code. Check least-privilege permissions,
+        untrusted PR input handling, secret exposure, fork safety, concurrency, artifact integrity,
+        release branch/tag pinning, and that failed checks block promotion.
+    - path: "scripts/**"
+      instructions: |
+        Check shell quoting, set -euo pipefail, untrusted input handling, deterministic output,
+        cleanup of temporary files, and tests for both success and failure paths.

@@ -8,6 +8,7 @@ on:
 permissions:
   contents: read
   actions: read
+  issues: write
 
 concurrency:
   group: beta-promotion
@@ -20,6 +21,7 @@ jobs:
     permissions:
       contents: read
       actions: read
+      issues: write
     outputs:
       ready: ${{ steps.gate.outputs.ready }}
       sha: ${{ steps.gate.outputs.sha }}
@@ -43,7 +45,7 @@ jobs:
             exit 0
           fi
 
-          for workflow in verify-android.yml comprehensive-test-matrix.yml android-instrumentation.yml codeql.yml; do
+          for workflow in verify-android.yml comprehensive-test-matrix.yml android-instrumentation.yml codeql.yml apk-build.yml; do
             RUN="$(gh run list --repo "$REPO" --workflow "$workflow" --branch dev --commit "$SHA" --limit 20 --json status,conclusion,headSha,updatedAt \
               --jq 'sort_by(.updatedAt) | reverse | map(select(.headSha == env.SHA)) | .[0] // empty')"
             if [ -z "$RUN" ] || [ "$(jq -r '.status' <<<"$RUN")" != "completed" ] || [ "$(jq -r '.conclusion' <<<"$RUN")" != "success" ]; then
@@ -59,6 +61,36 @@ jobs:
               exit 0
             fi
           done
+
+          # Any workflow that actually ran for this exact dev push must be finished
+          # and green. Optional scanners that were skipped by configuration are neutral.
+          ALL_RUNS="$(gh run list --repo "$REPO" --branch dev --commit "$SHA" --limit 100 \
+            --json name,status,conclusion,headSha,event,updatedAt)"
+          BAD_RUNS="$(jq -r --arg sha "$SHA" '
+            [.[] | select(.headSha == $sha and (.event == "push" or .event == "pull_request"))]
+            | group_by([.name, .event])
+            | map(sort_by(.updatedAt) | last)
+            | .[]
+            | select(.status != "completed" or
+              (.conclusion != "success" and .conclusion != "skipped" and .conclusion != "neutral"))
+            | "\(.name): \(.status)/\(.conclusion)"' <<<"$ALL_RUNS")"
+          if [ -n "$BAD_RUNS" ]; then
+            echo "::notice::Waiting for every triggered workflow to finish successfully:"
+            echo "$BAD_RUNS"
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          gh label create "release-blocker" --repo "$REPO" --color "B60205" \
+            --description "Confirmed issue that blocks a release" 2>/dev/null || true
+          BLOCKERS="$(gh issue list --repo "$REPO" --state open --label release-blocker \
+            --json number,title --jq '.[] | "#\(.number) \(.title)"')"
+          if [ -n "$BLOCKERS" ]; then
+            echo "::notice::Beta promotion blocked by open release-blocker issues:"
+            echo "$BLOCKERS"
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
 
           echo "ready=true" >> "$GITHUB_OUTPUT"
           echo "sha=$SHA" >> "$GITHUB_OUTPUT"

@@ -1,15 +1,61 @@
-name: Jules status (temporarily unavailable)
+name: Daily AI issue fixer (Jules replacement)
 
 on:
+  schedule:
+    - cron: '30 2 * * *'
   workflow_dispatch:
 
 permissions:
   contents: read
+  issues: write
+
+concurrency:
+  group: daily-ai-issue-fixer
+  cancel-in-progress: false
 
 jobs:
-  status:
+  assign-fixable-issues:
+    name: Assign queued bugs to GitHub Copilot coding agent
     runs-on: ubuntu-latest
     steps:
-      - name: Explain Jules availability
+      - name: Find a small batch of unassigned bugs and queue them for Copilot
+        env:
+          GH_TOKEN: ${{ secrets.COPILOT_PAT }}
+          REPO: ${{ github.repository }}
         run: |
-          echo "::notice::Google Jules is read-only from 2026-11-11 and is scheduled to wind down on 2026-12-31. It cannot currently fix code or create pull requests. CI failures are routed to the separate Auto-fix failed CI with Copilot workflow when COPILOT_PAT and Copilot coding agent access are configured."
+          set -euo pipefail
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::warning::COPILOT_PAT is not configured. Enable GitHub Copilot coding agent and add the COPILOT_PAT repository secret."
+            exit 0
+          fi
+
+          gh label create "ai-fix" --repo "$REPO" --color "1D76DB" \
+            --description "Queued for AI-assisted bug fixing" 2>/dev/null || true
+
+          # Keep the daily batch deliberately small to avoid assigning the entire backlog.
+          ISSUES="$(gh issue list --repo "$REPO" --state open --label bug --limit 100 \
+            --json number,title,assignees,labels,createdAt \
+            --jq '[.[] | select((.assignees | length) == 0) |
+              select(([.labels[].name] | any(. == "duplicate" or . == "invalid" or . == "wontfix" or . == "question")) | not)]
+              | sort_by(.createdAt) | .[:3]')"
+
+          CI_ISSUES="$(gh issue list --repo "$REPO" --state open --label ci-regression --limit 20 \
+            --json number,title,assignees,labels,createdAt \
+            --jq '[.[] | select((.assignees | length) == 0)]')"
+
+          MERGED="$(jq -s 'add | unique_by(.number) | .[:5]' <(printf '%s' "$ISSUES") <(printf '%s' "$CI_ISSUES"))"
+          COUNT="$(jq 'length' <<<"$MERGED")"
+          echo "Queue contains $COUNT issue(s)."
+
+          for ISSUE in $(jq -r '.[].number' <<<"$MERGED"); do
+            TITLE="$(gh issue view "$ISSUE" --repo "$REPO" --json title --jq '.title')"
+            PAYLOAD="$(jq -n --arg base "dev" --arg title "$TITLE" \
+              '{assignees:["copilot-swe-agent[bot]"],
+                agent_assignment:{base_branch:$base,
+                  custom_instructions:("Investigate issue: " + $title + ". Reproduce the bug, inspect relevant code and tests, implement the smallest robust fix, add regression tests, run relevant Gradle and repository workflows, and open a draft PR targeting dev. Do not push directly to dev or main, do not merge, do not change release secrets, and never include user crash logs or personal data in commits.")}}')"
+            gh api --method POST -H "Accept: application/vnd.github+json" \
+              "repos/$REPO/issues/$ISSUE/assignees" --input - <<<"$PAYLOAD"
+            echo "Assigned issue #$ISSUE to Copilot coding agent."
+          done
+
+          echo "Daily AI fix sweep complete."
