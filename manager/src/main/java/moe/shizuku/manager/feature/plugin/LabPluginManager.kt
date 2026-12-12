@@ -564,18 +564,24 @@ object LabPluginManager {
         if (!plugin.installed) {
             return installPlugin(context, plugin.definition)
         }
-        PluginUsageStore.markUsed(context, plugin.id)
         return when (plugin.kind) {
             PluginKind.ADB_MODULE -> {
                 val mod = plugin.adbModule
                     ?: return PluginOperationResult.Message("Module is missing on disk.", false)
                 when {
-                    mod.hasWebUi -> PluginOperationResult.OpenedWebUi(mod.id)
+                    mod.hasWebUi -> {
+                        PluginUsageStore.markUsed(context, plugin.id)
+                        PluginOperationResult.OpenedWebUi(mod.id)
+                    }
                     mod.hasAction -> {
                         val res = AdbModuleManager.runAction(mod)
+                        if (res.exitCode == 0) PluginUsageStore.markUsed(context, plugin.id)
                         PluginOperationResult.Message(res.combinedOutput, res.exitCode == 0)
                     }
-                    else -> PluginOperationResult.Message("${mod.name} is installed in Modules tab.", true)
+                    else -> {
+                        PluginUsageStore.markUsed(context, plugin.id)
+                        PluginOperationResult.Message("${mod.name} is installed in Modules tab.", true)
+                    }
                 }
             }
 
@@ -604,6 +610,7 @@ object LabPluginManager {
                     true
                 }.getOrDefault(false)
                 if (launched) {
+                    PluginUsageStore.markUsed(context, plugin.id)
                     PluginOperationResult.Message("", true)
                 } else {
                     PluginOperationResult.Message("Failed to open ${plugin.name}.", false)
