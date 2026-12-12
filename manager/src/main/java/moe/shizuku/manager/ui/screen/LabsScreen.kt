@@ -1253,7 +1253,7 @@ fun LabsScreen(
                             ) { row ->
                                 val entry = row.entry
                                 val plugin = entry.plugin
-                                val canSwipeDismiss = plugin != null && plugin.installed && !busyPluginId && !LabPluginManager.isSystemPackage(context, plugin)
+                                val canSwipeDismiss = plugin != null && plugin.installed && busyPluginId == null && !LabPluginManager.isSystemPackage(context, plugin)
                                 if (canSwipeDismiss) {
                                     val dismissState = rememberSwipeToDismissBoxState()
                                     LaunchedEffect(dismissState.currentValue) {
