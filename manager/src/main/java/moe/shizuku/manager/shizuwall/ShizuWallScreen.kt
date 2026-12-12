@@ -78,6 +78,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import moe.shizuku.manager.R
+import moe.shizuku.manager.ui.component.rowKey
 import moe.shizuku.manager.manage.InstalledPackages
 import moe.shizuku.manager.manage.PackageTools
 import moe.shizuku.manager.ui.component.AppIcon
@@ -326,7 +327,7 @@ fun ShizuWallScreen(
                         .weight(1f),
                     contentPadding = PaddingValues(bottom = bottomPadding + 16.dp)
                 ) {
-                    items(filteredApps, key = { it.pkg.packageName }) { item ->
+                    items(filteredApps, key = { it.pkg.rowKey() }) { item ->
                         val pkg = item.pkg
                         val isBlocked = pkg.packageName in blockedSet
                         val label = item.label
