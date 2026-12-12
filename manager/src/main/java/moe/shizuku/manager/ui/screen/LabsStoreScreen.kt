@@ -428,7 +428,6 @@ fun LabsStoreScreen(
                     LaunchedEffect(dismissState.currentValue) {
                         if (dismissState.currentValue == SwipeToDismissBoxValue.EndToStart) {
                             hapticView.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
-                            dismissState.reset()
                             val undo = snackbarHostState.showSnackbar(
                                 message = "Uninstall ${installedMatch!!.name}?",
                                 actionLabel = "Undo",
@@ -441,6 +440,7 @@ fun LabsStoreScreen(
                                 if (!msg.isNullOrBlank()) statusBanner = msg
                                 installedPlugins = LabPluginManager.loadPlugins(context)
                             }
+                            dismissState.reset()
                         }
                     }
                     SwipeToDismissBox(
