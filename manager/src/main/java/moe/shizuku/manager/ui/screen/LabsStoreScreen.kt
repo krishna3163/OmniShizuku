@@ -46,6 +46,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.rememberSwipeToDismissBoxState
@@ -104,6 +108,8 @@ fun LabsStoreScreen(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val snackbarHostState = remember { SnackbarHostState() }
+    val hapticView = androidx.compose.ui.platform.LocalView.current
 
     var storeEntries by remember { mutableStateOf(LabsPluginStoreCatalog.seedEntries()) }
     var installedPlugins by remember { mutableStateOf<List<LabPlugin>>(emptyList()) }
@@ -266,6 +272,7 @@ fun LabsStoreScreen(
             LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
         }
 
+        Box(modifier = Modifier.weight(1f)) {
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(
@@ -420,11 +427,20 @@ fun LabsStoreScreen(
                     val dismissState = rememberSwipeToDismissBoxState()
                     LaunchedEffect(dismissState.currentValue) {
                         if (dismissState.currentValue == SwipeToDismissBoxValue.EndToStart) {
-                            val res = LabPluginManager.uninstallPlugin(context, installedMatch!!)
-                            val msg = LabPluginManager.handleResultInUi(context, res, openWebUi)
-                            if (!msg.isNullOrBlank()) statusBanner = msg
-                            installedPlugins = LabPluginManager.loadPlugins(context)
+                            hapticView.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
                             dismissState.reset()
+                            val undo = snackbarHostState.showSnackbar(
+                                message = "Uninstall ${installedMatch!!.name}?",
+                                actionLabel = "Undo",
+                                withDismissAction = false,
+                                duration = SnackbarDuration.Short
+                            )
+                            if (undo != SnackbarResult.ActionPerformed) {
+                                val res = LabPluginManager.uninstallPlugin(context, installedMatch!!)
+                                val msg = LabPluginManager.handleResultInUi(context, res, openWebUi)
+                                if (!msg.isNullOrBlank()) statusBanner = msg
+                                installedPlugins = LabPluginManager.loadPlugins(context)
+                            }
                         }
                     }
                     SwipeToDismissBox(
@@ -470,6 +486,7 @@ fun LabsStoreScreen(
                                     entry = entry,
                                     installedMatch = installedMatch,
                                     isBusy = isBusy,
+                                    onInstall = { pendingAuditEntry = entry },
                                     onLaunch = {
                                         scope.launch {
                                             val res = LabPluginManager.launchPlugin(context, installedMatch!!)
@@ -499,6 +516,7 @@ fun LabsStoreScreen(
                             entry = entry,
                             installedMatch = installedMatch,
                             isBusy = isBusy,
+                            onInstall = { pendingAuditEntry = entry },
                             onLaunch = {
                                 scope.launch {
                                     val res = LabPluginManager.launchPlugin(context, installedMatch!!)
@@ -520,6 +538,11 @@ fun LabsStoreScreen(
                     }
                 }
             }
+        }
+        SnackbarHost(
+            hostState = snackbarHostState,
+            modifier = Modifier.align(Alignment.BottomCenter).padding(8.dp)
+        )
         }
     }
 
@@ -598,6 +621,7 @@ private fun PluginCardContent(
     entry: StorePluginEntry,
     installedMatch: LabPlugin?,
     isBusy: Boolean,
+    onInstall: () -> Unit,
     onLaunch: () -> Unit,
     onUninstall: () -> Unit,
 ) {
@@ -684,18 +708,27 @@ private fun PluginCardContent(
                 CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
                 Text("Installing...", style = MaterialTheme.typography.bodySmall)
             } else if (installedMatch != null) {
-                FilledTonalButton(onClick = onLaunch) {
+                FilledTonalButton(onClick = {
+                    performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP)
+                    onLaunch()
+                }) {
                     Icon(Icons.AutoMirrored.Outlined.OpenInNew, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(4.dp))
                     Text("Open")
                 }
-                OutlinedButton(onClick = onUninstall) {
+                OutlinedButton(onClick = {
+                    performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
+                    onUninstall()
+                }) {
                     Icon(Icons.Outlined.Delete, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(4.dp))
                     Text("Uninstall")
                 }
             } else {
-                FilledTonalButton(onClick = { /* handled by parent */ }) {
+                FilledTonalButton(onClick = {
+                    performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP)
+                    onInstall()
+                }) {
                     Icon(Icons.Outlined.Download, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(4.dp))
                     Text("Audit & Install")
