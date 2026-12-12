@@ -80,6 +80,17 @@ class ShizukuApplication : Application() {
 
         FirebaseTelemetry.init(this)
 
+        // Shizuku may become available after the boot receiver ran. Re-apply persisted
+        // per-plugin force-dark settings when its privileged binder is received.
+        rikka.shizuku.Shizuku.addBinderReceivedListenerSticky {
+            kotlin.concurrent.thread(name = "plugin-force-dark-restore") {
+                runCatching {
+                    moe.shizuku.manager.feature.plugin.PluginSettingsStore
+                        .reapplySavedSettings(this@ShizukuApplication.applicationContext)
+                }
+            }
+        }
+
         moe.shizuku.manager.service.WatchdogManager.init(this)
         moe.shizuku.manager.service.WatchdogManager.reconcileService(this)
         moe.shizuku.manager.notifications.NotificationLifecycleOwner.init(this)

@@ -1,6 +1,7 @@
 package moe.shizuku.manager.feature.plugin
 
 import android.content.Context
+import android.content.pm.ApplicationInfo
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -58,6 +59,18 @@ sealed interface PreparedPluginScan {
  * standalone plugin APKs ([PluginKind.COMPANION_APK]) and ADB Modules ([PluginKind.ADB_MODULE]).
  */
 object LabPluginManager {
+
+    /**
+     * System APKs must not be exposed to the swipe-to-uninstall gesture. A failed package
+     * lookup is treated conservatively as non-uninstallable; ADB modules have no package name.
+     */
+    fun isSystemPackage(context: Context, plugin: LabPlugin): Boolean {
+        val packageName = plugin.definition.packageName ?: return false
+        return runCatching {
+            val flags = context.packageManager.getApplicationInfo(packageName, 0).flags
+            flags and (ApplicationInfo.FLAG_SYSTEM or ApplicationInfo.FLAG_UPDATED_SYSTEM_APP) != 0
+        }.getOrDefault(true)
+    }
 
     private const val TAG = "LabPluginManager"
     private const val FIRST_PARTY_REPO = "krishna3163/OmniShizuku"

@@ -36,8 +36,10 @@ class BootCompleteReceiver : BroadcastReceiver() {
 
         // Re-arm the Auto DND schedule window after a reboot; alarms do not survive it.
         runCatching { moe.shizuku.manager.dnd.AutoDndScheduler.reschedule(context.applicationContext) }
-        // Re-apply per-plugin force-dark overrides after the ROM has booted.
-        runCatching { PluginSettingsStore.reapplySavedSettings(context.applicationContext) }
+        // Re-apply per-plugin force-dark overrides off the receiver's main thread.
+        kotlin.concurrent.thread(name = "plugin-force-dark-boot") {
+            runCatching { PluginSettingsStore.reapplySavedSettings(context.applicationContext) }
+        }
 
         if (UserHandleCompat.myUserId() > 0 || Shizuku.pingBinder()) {
             // Server already alive (or secondary user): still ensure ErrorProtect

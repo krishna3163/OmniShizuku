@@ -154,8 +154,10 @@ object PluginSettingsStore {
                 Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED
         }.getOrDefault(false)
         if (throughShizuku) {
-            val result = ShizukuProcessUtils.runPrivilegedCapture(arrayOf("sh", "-c", command))
-            if (result.exitCode == 0) return true
+            val applied = runCatching {
+                ShizukuProcessUtils.runPrivilegedCapture(arrayOf("sh", "-c", command)).exitCode == 0
+            }.getOrDefault(false)
+            if (applied) return true
         }
 
         // Root remains a supported fallback for devices without a running Shizuku service.

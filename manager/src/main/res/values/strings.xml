@@ -2686,6 +2686,7 @@ Wi-Fi is required for the first restart because OmniShizuku must connect to the 
     <string name="settings_crash_reports_dont_send">Not now</string>
     <string name="crash_report_title">OmniShizuku stopped unexpectedly</string>
     <string name="crash_report_message">The app crashed and a log was saved on this device. Choose whether to share it by Gmail or another app.</string>
+    <string name="crash_report_export_privacy_note">Exported logs can include device details, crash stack traces, and recent system logcat. Review the file before sharing.</string>
     <string name="crash_report_yes">Yes, report by Gmail</string>
     <string name="crash_report_no">Close app</string>
     <string name="crash_report_export_logs">Export logs</string>
