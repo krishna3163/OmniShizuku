@@ -165,8 +165,6 @@ jobs:
             :plugin-shizutools:testDebugUnitTest :plugin-wallyou:testDebugUnitTest \
             :dolphy:testDebugUnitTest :manager:testDebugUnitTest \
             :shell:assembleRelease :stub:assembleRelease :manager:assembleRelease \
-            :dolphy:assembleRelease :plugin-debloater:assembleRelease \
-            :plugin-enforcedoze:assembleRelease :plugin-shizutools:assembleRelease \
             "-PomniVersionName=${OMNI_VERSION_NAME}" --stacktrace --no-daemon
           ./gradlew :manager:bundleRelease "-PomniVersionName=${OMNI_VERSION_NAME}" --stacktrace --no-daemon
 
@@ -174,9 +172,7 @@ jobs:
         run: |
           set -euo pipefail
           APKSIGNER="$ANDROID_SDK_ROOT/build-tools/37.0.0/apksigner"
-          for APK in manager/build/outputs/apk/release/*.apk dolphy/build/outputs/apk/release/*.apk \
-            plugin-debloater/build/outputs/apk/release/*.apk plugin-enforcedoze/build/outputs/apk/release/*.apk \
-            plugin-shizutools/build/outputs/apk/release/*.apk; do
+          for APK in manager/build/outputs/apk/release/*.apk; do
             test -f "$APK"
             "$APKSIGNER" verify --verbose "$APK"
           done
@@ -189,10 +185,6 @@ jobs:
           path: |
             manager/build/outputs/apk/release/*.apk
             manager/build/outputs/bundle/release/*.aab
-            dolphy/build/outputs/apk/release/*.apk
-            plugin-debloater/build/outputs/apk/release/*.apk
-            plugin-enforcedoze/build/outputs/apk/release/*.apk
-            plugin-shizutools/build/outputs/apk/release/*.apk
           if-no-files-found: error
           retention-days: 30
 
@@ -205,9 +197,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p beta-assets
-          find manager/build/outputs/apk/release dolphy/build/outputs/apk/release \
-            plugin-debloater/build/outputs/apk/release plugin-enforcedoze/build/outputs/apk/release \
-            plugin-shizutools/build/outputs/apk/release -type f -name '*.apk' -exec cp '{}' beta-assets/ \;
+          find manager/build/outputs/apk/release -type f -name '*.apk' -exec cp '{}' beta-assets/ \;
           cp manager/build/outputs/bundle/release/manager-release.aab beta-assets/
           gh release create "$TAG" beta-assets/* --repo "$REPO" --target "$SHA" \
             --title "OmniShizuku $TAG" --generate-notes --prerelease
