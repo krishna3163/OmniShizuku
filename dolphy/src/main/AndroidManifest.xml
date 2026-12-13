@@ -72,8 +72,8 @@
     <uses-feature android:name="android.hardware.nfc.hce" android:required="false" />
     <uses-feature android:name="android.hardware.usb.host" android:required="false" />
 
-    <!-- The host OmniShizuku application owns Application-level configuration. -->
-    <application>
+    <!-- The host owns the Application class; Dolphy still needs cleartext HTTP for its local/LAN tools. -->
+    <application android:usesCleartextTraffic="true">
 
         <provider
             android:name="rikka.shizuku.ShizukuProvider"
