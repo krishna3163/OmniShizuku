@@ -56,7 +56,7 @@ sealed interface PreparedPluginScan {
 
 /**
  * Discovers, installs, launches, toggles, and uninstalls Labs plugins across both
- * standalone plugin APKs ([PluginKind.COMPANION_APK]) and ADB Modules ([PluginKind.ADB_MODULE]).
+ * bundled first-party features, standalone companion APKs, and ADB Modules.
  */
 object LabPluginManager {
 
