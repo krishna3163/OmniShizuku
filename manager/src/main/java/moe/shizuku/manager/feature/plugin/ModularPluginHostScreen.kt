@@ -241,9 +241,9 @@ fun ModularPluginHostScreen(
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Text("Bundled feature", style = MaterialTheme.typography.titleSmall)
+                            Text("Launch access", style = MaterialTheme.typography.titleSmall)
                             Text(
-                                if (bundled.enabled) "Available inside this app" else "Disabled by your module setting",
+                                if (bundled.enabled) "Opening this feature from OmniShizuku is enabled" else "Opening is disabled; any existing background service may continue running",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
