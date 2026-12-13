@@ -236,6 +236,16 @@ object LabPluginManager {
         return byKey.values.toList()
     }
 
+    private fun bundledModulePrefs(context: Context) =
+        context.getSharedPreferences("bundled_module_state", Context.MODE_PRIVATE)
+
+    fun isBundledModuleEnabled(context: Context, moduleId: String): Boolean =
+        bundledModulePrefs(context).getBoolean("enabled:$moduleId", true)
+
+    fun setBundledModuleEnabled(context: Context, moduleId: String, enabled: Boolean) {
+        bundledModulePrefs(context).edit().putBoolean("enabled:$moduleId", enabled).apply()
+    }
+
     private fun resolvePluginState(
         context: Context,
         def: LabPluginDefinition,
@@ -243,14 +253,29 @@ object LabPluginManager {
     ): LabPlugin {
         return when (def.kind) {
             PluginKind.COMPANION_APK -> {
-                val pkg = def.packageName
-                val info = if (!pkg.isNullOrBlank()) getPackageInfoCompat(context, pkg) else null
-                LabPlugin(
-                    definition = def,
-                    installed = info != null,
-                    enabled = info?.applicationInfo?.enabled ?: false,
-                    installedVersion = info?.versionName,
-                )
+                val bundledClass = def.componentClassName
+                if (!bundledClass.isNullOrBlank()) {
+                    val exists = runCatching {
+                        context.packageManager.getActivityInfo(
+                            android.content.ComponentName(context.packageName, bundledClass), 0
+                        )
+                    }.isSuccess
+                    LabPlugin(
+                        definition = def,
+                        installed = exists,
+                        enabled = exists && isBundledModuleEnabled(context, def.id),
+                        installedVersion = if (exists) "bundled" else null,
+                    )
+                } else {
+                    val pkg = def.packageName
+                    val info = if (!pkg.isNullOrBlank()) getPackageInfoCompat(context, pkg) else null
+                    LabPlugin(
+                        definition = def,
+                        installed = info != null,
+                        enabled = info?.applicationInfo?.enabled ?: false,
+                        installedVersion = info?.versionName,
+                    )
+                }
             }
 
             PluginKind.ADB_MODULE -> {
@@ -577,6 +602,22 @@ object LabPluginManager {
         if (!plugin.installed) {
             return installPlugin(context, plugin.definition)
         }
+        val bundledClass = plugin.definition.componentClassName
+        if (!bundledClass.isNullOrBlank()) {
+            if (!plugin.enabled) {
+                return PluginOperationResult.Message("Enable this bundled feature before opening it.", false)
+            }
+            val intent = Intent().setClassName(context.packageName, bundledClass)
+                .apply { extras.forEach { (key, value) -> putExtra(key, value) } }
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            val launched = runCatching { context.startActivity(intent); true }.getOrDefault(false)
+            return if (launched) {
+                PluginUsageStore.markUsed(context, plugin.id)
+                PluginOperationResult.Message("", true)
+            } else {
+                PluginOperationResult.Message("Failed to open bundled feature " + plugin.name + ".", false)
+            }
+        }
         return when (plugin.kind) {
             PluginKind.ADB_MODULE -> {
                 val mod = plugin.adbModule
@@ -634,6 +675,12 @@ object LabPluginManager {
 
     suspend fun uninstallPlugin(context: Context, plugin: LabPlugin): PluginOperationResult =
         withContext(Dispatchers.IO) {
+            if (plugin.definition.componentClassName != null) {
+                LabPluginStore.setCuratedHidden(context, plugin.id, true)
+                return@withContext PluginOperationResult.Message(
+                    "Bundled features cannot be uninstalled separately. Disable or hide this feature instead."
+                )
+            }
             when (plugin.kind) {
                 PluginKind.ADB_MODULE -> {
                     val mod = plugin.adbModule
