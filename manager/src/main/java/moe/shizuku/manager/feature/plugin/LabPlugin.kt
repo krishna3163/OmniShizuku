@@ -95,9 +95,10 @@ object BuiltInPluginCatalog {
         LabPluginDefinition(
             id = "plugin.dolphy",
             name = "Dolphy Hardware Lab",
-            description = "Standalone OmniPluginContract Dolphy APK (IR remotes, BLE tools, NFC/RFID & Flipper assets).",
+            description = "Bundled Dolphy Hardware Lab with IR, BLE, NFC/RFID and Flipper tools.",
             kind = PluginKind.COMPANION_APK,
-            packageName = "com.krishna.omnishizuku.plugin.dolphy",
+            packageName = null,
+            componentClassName = "com.droid.dolphy.MainActivity",
             githubRepo = "krishna3163/OmniShizuku",
             releaseUrl = "https://github.com/krishna3163/OmniShizuku/releases",
             category = "Utilities",
