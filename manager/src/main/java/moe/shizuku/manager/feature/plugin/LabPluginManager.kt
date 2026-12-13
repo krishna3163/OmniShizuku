@@ -81,7 +81,9 @@ object LabPluginManager {
     suspend fun loadPlugins(context: Context): List<LabPlugin> = withContext(Dispatchers.IO) {
         val hiddenCurated = LabPluginStore.loadHiddenCuratedIds(context)
         val cachedRemote = loadCachedRemoteLabs(context)
-        val curated = (BuiltInPluginCatalog.curated + cachedRemote).filterNot { it.id in hiddenCurated }
+        val bundledAndCuratedIds = BuiltInPluginCatalog.curated.mapTo(mutableSetOf()) { it.id }
+        val curated = (BuiltInPluginCatalog.curated + cachedRemote.filterNot { it.id in bundledAndCuratedIds })
+            .filterNot { it.id in hiddenCurated }
         val custom = LabPluginStore.loadCustom(context)
         val manifestPlugins = discoverManifestPlugins(context)
         val adbModules = runCatching { AdbModuleManager.listModules(context) }.getOrDefault(emptyList())
@@ -572,6 +574,13 @@ object LabPluginManager {
     }
 
     private fun isPluginInstalled(context: Context, def: LabPluginDefinition): Boolean {
+        if (!def.componentClassName.isNullOrBlank()) {
+            return runCatching {
+                context.packageManager.getActivityInfo(
+                    android.content.ComponentName(context.packageName, def.componentClassName), 0
+                )
+            }.isSuccess
+        }
         return when (def.kind) {
             PluginKind.COMPANION_APK -> {
                 def.packageName?.let { pkg ->
