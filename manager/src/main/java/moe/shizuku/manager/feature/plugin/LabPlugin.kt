@@ -61,8 +61,8 @@ data class LabPlugin(
 }
 
 /**
- * Built-in directory of popular external plugins that work alongside OmniShizuku without
- * incorporating their source code into this repository.
+ * Curated first-party bundled features and external companion plugins. Bundled entries use
+ * componentClassName and are compiled into the host APK; external entries remain separate apps.
  */
 object BuiltInPluginCatalog {
 
