@@ -119,6 +119,8 @@ import moe.shizuku.manager.feature.plugin.LabPluginManager
 import moe.shizuku.manager.feature.plugin.LabPluginStore
 import moe.shizuku.manager.feature.plugin.LabsPluginStoreCatalog
 import moe.shizuku.manager.feature.plugin.LabsOfflineStoreRepository
+import moe.shizuku.manager.feature.plugin.LabsStoreSyncWorker
+import moe.shizuku.manager.feature.plugin.PluginKind
 import moe.shizuku.manager.feature.plugin.PluginOperationResult
 import moe.shizuku.manager.feature.plugin.PluginUpdateStore
 import moe.shizuku.manager.feature.plugin.PluginBackupStore
@@ -127,10 +129,11 @@ import moe.shizuku.manager.feature.plugin.StorePluginEntry
 import moe.shizuku.manager.feature.registry.FeatureRegistry
 import moe.shizuku.manager.module.ModuleWebViewActivity
 import moe.shizuku.manager.security.safety.AntivirusVerdict
-import androidx.lifecycle.lifecycleScope
+import com.topjohnwu.superuser.Shell
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.Lifecycle
-import kotlinx.coroutines.flow.collectAsStateWithLifecycle
 import androidx.work.PeriodicWorkRequest
 import androidx.work.WorkManager
 import androidx.work.ExistingPeriodicWorkPolicy
@@ -141,7 +144,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.material.icons.rounded.Refreshing
 import androidx.compose.foundation.layout.fillMaxHeight
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -188,24 +190,6 @@ private enum class LabCategory(
  * the app already has.
  */
 
-/**
- * Performs haptic feedback for a click action.
- */
-@Composable
-fun performHapticFeedback(feedbackType: Int = HapticFeedbackConstants.LONG_PRESS) {
-    LocalView.current.performHapticFeedback(feedbackType)
-}
-
-/**
- * Modifier that adds haptic feedback on click.
- */
-fun Modifier.hapticFeedbackOnClick(feedbackType: Int = HapticFeedbackConstants.LONG_PRESS): Modifier = combinedClickable(
-    onClick = {
-        LocalView.current.performHapticFeedback(feedbackType)
-    },
-    onLongClick = { /* handled by caller */ false }
-)
-
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 fun LabsScreen(
@@ -216,6 +200,7 @@ fun LabsScreen(
     onOpenModuleWebUi: ((String) -> Unit)? = null,
 ) {
     val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
     val prefs = remember {
         context.getSharedPreferences("labs_preferences", Context.MODE_PRIVATE)
     }
@@ -232,12 +217,12 @@ fun LabsScreen(
     var query by rememberSaveable { mutableStateOf("") }
 
     // Offline-first state
-    val isOnline by remember { mutableStateOf(LabsOfflineStoreRepository.isOnline(context)) }
+    var isOnline by remember { mutableStateOf(LabsOfflineStoreRepository.isOnline(context)) }
     val cacheEntries by LabsOfflineStoreRepository.getStoreEntriesFlow(context).collectAsStateWithLifecycle(initialValue = emptyList())
-    val isCacheStale by remember { mutableStateOf(false) }
-    val cacheAge by remember { mutableStateOf(0L) }
-    val pendingInstalls by remember { mutableStateOf<List<LabsOfflineStoreRepository.PendingInstall>>(emptyList()) }
-    val showOfflineBanner by remember { mutableStateOf(false) }
+    var isCacheStale by remember { mutableStateOf(false) }
+    var cacheAge by remember { mutableStateOf(0L) }
+    var pendingInstalls by remember { mutableStateOf<List<LabsOfflineStoreRepository.PendingInstall>>(emptyList()) }
+    var showOfflineBanner by remember { mutableStateOf(false) }
 
     // Schedule periodic sync (24h)
     LaunchedEffect(Unit) {
@@ -251,19 +236,18 @@ fun LabsScreen(
     }
 
     // Check cache staleness on resume
-    LaunchedEffect(Unit) {
-        lifecycleScope.launch {
-            repeatOnLifecycle(Lifecycle.State.STARTED) {
-                val stale = LabsOfflineStoreRepository.isCacheStale(context)
-                isCacheStale = stale
-                cacheAge = LabsOfflineStoreRepository.getCacheAge(context)
-                pendingInstalls = LabsOfflineStoreRepository.getPendingInstalls(context)
-                if (stale || !isOnline) {
-                    showOfflineBanner = true
-                }
-                // Try to sync on start
-                LabsOfflineStoreRepository.syncIfNeeded(context)
+    LaunchedEffect(lifecycleOwner) {
+        lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            isOnline = LabsOfflineStoreRepository.isOnline(context)
+            val stale = LabsOfflineStoreRepository.isCacheStale(context)
+            isCacheStale = stale
+            cacheAge = LabsOfflineStoreRepository.getCacheAge(context)
+            pendingInstalls = LabsOfflineStoreRepository.getPendingInstalls(context)
+            if (stale || !isOnline) {
+                showOfflineBanner = true
             }
+            // Try to sync on start
+            LabsOfflineStoreRepository.syncIfNeeded(context)
         }
     }
 
@@ -1079,34 +1063,23 @@ fun LabsScreen(
             }
 
             val pullRefreshState = rememberPullToRefreshState()
-            val pullRefreshEnabled = remember { mutableStateOf(true) }
-
-            LaunchedEffect(pullRefreshState) {
-                pullRefreshState.currentState.collect { state ->
-                    if (state is androidx.compose.material3.pulltorefresh.PullToRefreshState.Refreshing) {
-                        pullRefreshEnabled.value = false
-                        scope.launch {
-                            LabsOfflineStoreRepository.syncIfNeeded(context, force = true)
-                            pullRefreshState.finish(true)
-                            pullRefreshEnabled.value = true
-                        }
+            var isRefreshing by remember { mutableStateOf(false) }
+            val onPullRefresh: () -> Unit = {
+                if (!isRefreshing) {
+                    isRefreshing = true
+                    scope.launch {
+                        runCatching { LabsOfflineStoreRepository.syncIfNeeded(context, force = true) }
+                        isRefreshing = false
                     }
                 }
             }
 
             if (isGridView) {
                 PullToRefreshBox(
+                    isRefreshing = isRefreshing,
+                    onRefresh = onPullRefresh,
                     state = pullRefreshState,
-                    modifier = Modifier.fillMaxSize(),
-                    enabled = pullRefreshEnabled.value,
-                    refreshIndicator = {
-                        CircularProgressIndicator(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 16.dp),
-                            strokeWidth = 2.dp
-                        )
-                    }
+                    modifier = Modifier.fillMaxSize()
                 ) {
                     LazyVerticalGrid(
                         columns = GridCells.Adaptive(minSize = 150.dp),
@@ -1121,86 +1094,80 @@ fun LabsScreen(
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                    if (groupedEntries.isEmpty()) {
-                        item(span = { GridItemSpan(maxLineSpan) }, key = "empty-search-grid") {
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(vertical = 48.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally
-                            ) {
-                                Text(
-                                    text = stringResource(R.string.labs_search_empty_title),
-                                    style = MaterialTheme.typography.titleMedium
-                                )
-                                Text(
-                                    text = stringResource(R.string.labs_search_empty_message),
-                                    modifier = Modifier.padding(top = 6.dp),
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                                TextButton(
-                                    onClick = { query = "" },
-                                    modifier = Modifier.padding(top = 4.dp)
+                        if (groupedEntries.isEmpty()) {
+                            item(span = { GridItemSpan(maxLineSpan) }, key = "empty-search-grid") {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(vertical = 48.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally
                                 ) {
-                                    Text(stringResource(R.string.labs_clear_search))
+                                    Text(
+                                        text = stringResource(R.string.labs_search_empty_title),
+                                        style = MaterialTheme.typography.titleMedium
+                                    )
+                                    Text(
+                                        text = stringResource(R.string.labs_search_empty_message),
+                                        modifier = Modifier.padding(top = 6.dp),
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    TextButton(
+                                        onClick = { query = "" },
+                                        modifier = Modifier.padding(top = 4.dp)
+                                    ) {
+                                        Text(stringResource(R.string.labs_clear_search))
+                                    }
+                                }
+                            }
+                        } else {
+                            groupedEntries.forEach { (category, rows) ->
+                                item(span = { GridItemSpan(maxLineSpan) }, key = "category-${category.name}") {
+                                    LabsCategoryHeader(
+                                        title = rows.first().categoryLabel,
+                                        description = rows.first().categoryDescription,
+                                        count = rows.size
+                                    )
+                                }
+                                items(
+                                    items = rows,
+                                    key = { row -> row.entry.key() }
+                                ) { row ->
+                                    val entry = row.entry
+                                    val plugin = entry.plugin
+                                    LabGridCard(
+                                        entry = entry,
+                                        label = row.label,
+                                        categoryLabel = when {
+                                            plugin == null -> row.categoryLabel
+                                            plugin.installed -> "Tap to open • Hold: uninstall"
+                                            else -> "Tap to install"
+                                        },
+                                        isActive = (entry.detail?.let { it in active } == true) ||
+                                            (plugin?.installed == true && plugin.enabled),
+                                        isBusy = plugin != null && busyPluginId == plugin.id,
+                                        modifier = entry.detail?.let {
+                                            Modifier.televisionReturnFocus(it)
+                                        } ?: Modifier,
+                                        onClick = { onEntryClick(entry) },
+                                        onLongClick = { onEntryLongClick(entry, row.label) }
+                                    )
                                 }
                             }
                         }
-                    } else {
-                        groupedEntries.forEach { (category, rows) ->
-                            item(span = { GridItemSpan(maxLineSpan) }, key = "category-${category.name}") {
-                                LabsCategoryHeader(
-                                    title = rows.first().categoryLabel,
-                                    description = rows.first().categoryDescription,
-                                    count = rows.size
-                                )
-                            }
-                            items(
-                                items = rows,
-                                key = { row -> row.entry.key() }
-                            ) { row ->
-                                val entry = row.entry
-                                val plugin = entry.plugin
-                                LabGridCard(
-                                    entry = entry,
-                                    label = row.label,
-                                    categoryLabel = when {
-                                        plugin == null -> row.categoryLabel
-                                        plugin.installed -> "Tap to open • Hold: uninstall"
-                                        else -> "Tap to install"
-                                    },
-                                    isActive = (entry.detail?.let { it in active } == true) ||
-                                        (plugin?.installed == true && plugin.enabled),
-                                    isBusy = plugin != null && busyPluginId == plugin.id,
-                                    modifier = entry.detail?.let {
-                                        Modifier.televisionReturnFocus(it)
-                                    } ?: Modifier,
-                                    onClick = { onEntryClick(entry) },
-                                    onLongClick = { onEntryLongClick(entry, row.label) }
-                                )
-                            }
-                        }
                     }
-                }
 
-                ScrollToTopButton(
-                    gridState = gridState,
-                    bottomPadding = bottomPadding,
-                    modifier = Modifier.align(Alignment.BottomEnd)
-                )
+                    ScrollToTopButton(
+                        gridState = gridState,
+                        bottomPadding = bottomPadding,
+                        modifier = Modifier.align(Alignment.BottomEnd)
+                    )
+                }
             } else {
                 PullToRefreshBox(
+                    isRefreshing = isRefreshing,
+                    onRefresh = onPullRefresh,
                     state = pullRefreshState,
-                    modifier = Modifier.fillMaxSize(),
-                    enabled = pullRefreshEnabled.value,
-                    refreshIndicator = {
-                        CircularProgressIndicator(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 16.dp),
-                            strokeWidth = 2.dp
-                        )
-                    }
+                    modifier = Modifier.fillMaxSize()
                 ) {
                     LazyColumn(
                         state = listState,
@@ -1213,99 +1180,99 @@ fun LabsScreen(
                         ),
                         verticalArrangement = Arrangement.spacedBy(13.dp)
                     ) {
-                    if (groupedEntries.isEmpty()) {
-                        item(key = "empty-search-list") {
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(vertical = 48.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally
-                            ) {
-                                Text(
-                                    text = stringResource(R.string.labs_search_empty_title),
-                                    style = MaterialTheme.typography.titleMedium
-                                )
-                                Text(
-                                    text = stringResource(R.string.labs_search_empty_message),
-                                    modifier = Modifier.padding(top = 6.dp),
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                                TextButton(
-                                    onClick = { query = "" },
-                                    modifier = Modifier.padding(top = 4.dp)
+                        if (groupedEntries.isEmpty()) {
+                            item(key = "empty-search-list") {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(vertical = 48.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally
                                 ) {
-                                    Text(stringResource(R.string.labs_clear_search))
+                                    Text(
+                                        text = stringResource(R.string.labs_search_empty_title),
+                                        style = MaterialTheme.typography.titleMedium
+                                    )
+                                    Text(
+                                        text = stringResource(R.string.labs_search_empty_message),
+                                        modifier = Modifier.padding(top = 6.dp),
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    TextButton(
+                                        onClick = { query = "" },
+                                        modifier = Modifier.padding(top = 4.dp)
+                                    ) {
+                                        Text(stringResource(R.string.labs_clear_search))
+                                    }
                                 }
                             }
-                        }
-                    } else {
-                        groupedEntries.forEach { (category, rows) ->
-                            item(key = "category-${category.name}") {
-                                LabsCategoryHeader(
-                                    title = rows.first().categoryLabel,
-                                    description = rows.first().categoryDescription,
-                                    count = rows.size
-                                )
-                            }
-                            items(
-                                items = rows,
-                                key = { row -> row.entry.key() }
-                            ) { row ->
-                                val entry = row.entry
-                                val plugin = entry.plugin
-                                val canSwipeDismiss = plugin != null && plugin.installed && busyPluginId == null && !LabPluginManager.isSystemPackage(context, plugin)
-                                if (canSwipeDismiss) {
-                                    val dismissState = rememberSwipeToDismissBoxState()
-                                    LaunchedEffect(dismissState.currentValue) {
-                                        if (dismissState.currentValue == SwipeToDismissBoxValue.EndToStart) {
-                                            val targetPlugin = plugin ?: return@LaunchedEffect
-                                            hapticView.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
-                                            val undo = snackbarHostState.showSnackbar(
-                                                message = "Uninstall ${targetPlugin.name}?",
-                                                actionLabel = "Undo",
-                                                withDismissAction = false,
-                                                duration = SnackbarDuration.Short
-                                            )
-                                            if (undo != SnackbarResult.ActionPerformed) {
-                                                onUninstallPlugin(targetPlugin)
+                        } else {
+                            groupedEntries.forEach { (category, rows) ->
+                                item(key = "category-${category.name}") {
+                                    LabsCategoryHeader(
+                                        title = rows.first().categoryLabel,
+                                        description = rows.first().categoryDescription,
+                                        count = rows.size
+                                    )
+                                }
+                                items(
+                                    items = rows,
+                                    key = { row -> row.entry.key() }
+                                ) { row ->
+                                    val entry = row.entry
+                                    val plugin = entry.plugin
+                                    val canSwipeDismiss = plugin != null && plugin.installed && busyPluginId == null && !LabPluginManager.isSystemPackage(context, plugin)
+                                    if (canSwipeDismiss) {
+                                        val dismissState = rememberSwipeToDismissBoxState()
+                                        LaunchedEffect(dismissState.currentValue) {
+                                            if (dismissState.currentValue == SwipeToDismissBoxValue.EndToStart) {
+                                                val targetPlugin = plugin ?: return@LaunchedEffect
+                                                hapticView.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                                                val undo = snackbarHostState.showSnackbar(
+                                                    message = "Uninstall ${targetPlugin.name}?",
+                                                    actionLabel = "Undo",
+                                                    withDismissAction = false,
+                                                    duration = SnackbarDuration.Short
+                                                )
+                                                if (undo != SnackbarResult.ActionPerformed) {
+                                                    runUninstallPlugin(targetPlugin)
+                                                }
+                                                dismissState.reset()
                                             }
-                                            dismissState.reset()
                                         }
-                                    }
-                                    SwipeToDismissBox(
-                                        state = dismissState,
-                                        enableDismissFromStartToEnd = false,
-                                        backgroundContent = {
-                                            Surface(
-                                                color = MaterialTheme.colorScheme.errorContainer,
-                                                shape = MaterialTheme.shapes.medium,
-                                                modifier = Modifier
-                                                    .fillMaxSize()
-                                                    .wrapContentSize(Alignment.CenterEnd)
-                                                    .padding(end = 24.dp)
-                                            ) {
-                                                Row(
+                                        SwipeToDismissBox(
+                                            state = dismissState,
+                                            enableDismissFromStartToEnd = false,
+                                            backgroundContent = {
+                                                Surface(
+                                                    color = MaterialTheme.colorScheme.errorContainer,
+                                                    shape = MaterialTheme.shapes.medium,
                                                     modifier = Modifier
                                                         .fillMaxSize()
-                                                        .padding(horizontal = 16.dp),
-                                                    verticalAlignment = Alignment.CenterVertically,
-                                                    horizontalArrangement = Arrangement.End
+                                                        .wrapContentSize(Alignment.CenterEnd)
+                                                        .padding(end = 24.dp)
                                                 ) {
-                                                    Icon(
-                                                        Icons.Outlined.Delete,
-                                                        contentDescription = "Uninstall",
-                                                        tint = MaterialTheme.colorScheme.onErrorContainer
-                                                    )
-                                                    Spacer(Modifier.width(8.dp))
-                                                    Text(
-                                                        text = "Uninstall",
-                                                        color = MaterialTheme.colorScheme.onErrorContainer,
-                                                        fontWeight = FontWeight.SemiBold
-                                                    )
+                                                    Row(
+                                                        modifier = Modifier
+                                                            .fillMaxSize()
+                                                            .padding(horizontal = 16.dp),
+                                                        verticalAlignment = Alignment.CenterVertically,
+                                                        horizontalArrangement = Arrangement.End
+                                                    ) {
+                                                        Icon(
+                                                            Icons.Outlined.Delete,
+                                                            contentDescription = "Uninstall",
+                                                            tint = MaterialTheme.colorScheme.onErrorContainer
+                                                        )
+                                                        Spacer(Modifier.width(8.dp))
+                                                        Text(
+                                                            text = "Uninstall",
+                                                            color = MaterialTheme.colorScheme.onErrorContainer,
+                                                            fontWeight = FontWeight.SemiBold
+                                                        )
+                                                    }
                                                 }
-                                            }
-                                        },
-                                    ) {
+                                            },
+                                        ) {
                                             SegmentedCard(
                                                 modifier = Modifier
                                                     .fillMaxWidth()
@@ -1372,87 +1339,86 @@ fun LabsScreen(
                                                 )
                                             }
                                         }
-                                    }
-                                } else {
-                                    SegmentedCard {
-                                        SegmentedListItem(
-                                            modifier = (entry.detail?.let {
-                                                Modifier.televisionReturnFocus(it)
-                                            } ?: Modifier).combinedClickable(
-                                                onClick = { onEntryClick(entry) },
-                                                onLongClick = { onEntryLongClick(entry, row.label) }
-                                            ),
-                                            focusableOnTelevision = false,
-                                            centerSlots = true,
-                                            leadingContent = {
-                                                Box {
-                                                    FeaturePlateIcon(entry.icon)
-                                                    if ((entry.detail?.let { it in active } == true) ||
-                                                        (plugin?.installed == true && plugin.enabled)
-                                                    ) {
-                                                        Box(
-                                                            modifier = Modifier
-                                                                .align(Alignment.BottomEnd)
-                                                                .offset(x = 2.dp, y = 2.dp)
-                                                                .size(ActiveDotSize)
-                                                                .background(ActiveGreen, CircleShape)
+                                    } else {
+                                        SegmentedCard {
+                                            SegmentedListItem(
+                                                modifier = (entry.detail?.let {
+                                                    Modifier.televisionReturnFocus(it)
+                                                } ?: Modifier).combinedClickable(
+                                                    onClick = { onEntryClick(entry) },
+                                                    onLongClick = { onEntryLongClick(entry, row.label) }
+                                                ),
+                                                focusableOnTelevision = false,
+                                                centerSlots = true,
+                                                leadingContent = {
+                                                    Box {
+                                                        FeaturePlateIcon(entry.icon)
+                                                        if ((entry.detail?.let { it in active } == true) ||
+                                                            (plugin?.installed == true && plugin.enabled)
+                                                        ) {
+                                                            Box(
+                                                                modifier = Modifier
+                                                                    .align(Alignment.BottomEnd)
+                                                                    .offset(x = 2.dp, y = 2.dp)
+                                                                    .size(ActiveDotSize)
+                                                                    .background(ActiveGreen, CircleShape)
+                                                            )
+                                                        }
+                                                    }
+                                                },
+                                                headlineContent = { Text(row.label) },
+                                                supportingContent = if (plugin != null) {
+                                                    {
+                                                        Text(
+                                                            text = if (plugin.installed) {
+                                                                "Installed • Tap to open • Hold to uninstall"
+                                                            } else {
+                                                                "Plugin available • Tap to install"
+                                                            },
+                                                            maxLines = 1,
+                                                            overflow = TextOverflow.Ellipsis
                                                         )
                                                     }
-                                                }
-                                            },
-                                            headlineContent = { Text(row.label) },
-                                            supportingContent = if (plugin != null) {
-                                                {
-                                                    Text(
-                                                        text = if (plugin.installed) {
-                                                            "Installed • Tap to open • Hold to uninstall"
-                                                        } else {
-                                                            "Plugin available • Tap to install"
-                                                        },
-                                                        maxLines = 1,
-                                                        overflow = TextOverflow.Ellipsis
-                                                    )
-                                                }
-                                            } else null,
-                                            trailingContent = {
-                                                if (plugin != null && busyPluginId == plugin.id) {
-                                                    CircularProgressIndicator(
-                                                        modifier = Modifier.size(18.dp),
-                                                        strokeWidth = 2.dp
-                                                    )
-                                                } else if (plugin?.installed == true) {
-                                                    Icon(
-                                                        Icons.AutoMirrored.Filled.OpenInNew,
-                                                        contentDescription = "Open",
-                                                        tint = MaterialTheme.colorScheme.primary
-                                                    )
-                                                } else {
-                                                    Icon(
-                                                        Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                                                        contentDescription = null
-                                                    )
-                                                }
-                                            },
-                                            onClick = null
-                                        )
+                                                } else null,
+                                                trailingContent = {
+                                                    if (plugin != null && busyPluginId == plugin.id) {
+                                                        CircularProgressIndicator(
+                                                            modifier = Modifier.size(18.dp),
+                                                            strokeWidth = 2.dp
+                                                        )
+                                                    } else if (plugin?.installed == true) {
+                                                        Icon(
+                                                            Icons.AutoMirrored.Filled.OpenInNew,
+                                                            contentDescription = "Open",
+                                                            tint = MaterialTheme.colorScheme.primary
+                                                        )
+                                                    } else {
+                                                        Icon(
+                                                            Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                                            contentDescription = null
+                                                        )
+                                                    }
+                                                },
+                                                onClick = null
+                                            )
+                                        }
                                     }
                                 }
                             }
-                            }
                         }
                     }
-                }
 
-                ScrollToTopButton(
-                    listState = listState,
-                    bottomPadding = bottomPadding,
-                    modifier = Modifier.align(Alignment.BottomEnd)
-                )
-                SnackbarHost(
-                    hostState = snackbarHostState,
-                    modifier = Modifier.align(Alignment.BottomCenter).padding(8.dp)
-                )
+                    ScrollToTopButton(
+                        listState = listState,
+                        bottomPadding = bottomPadding,
+                        modifier = Modifier.align(Alignment.BottomEnd)
+                    )
+                }
             }
+            SnackbarHost(
+                hostState = snackbarHostState,
+                modifier = Modifier.align(Alignment.BottomCenter).padding(8.dp)
+            )
         }
 
         if (showPluginHubDialog) {
@@ -1527,7 +1493,7 @@ fun LabsScreen(
                 onRestoreAllBuiltIns = {
                     disabledBuiltIns = BuiltInLabVisibilityStore.restoreAll(context)
                 },
-                onCheckUpdates = checkForUpdates,
+                onCheckUpdates = { checkForUpdates() },
                 onBackupPlugins = { uri ->
                     scope.launch {
                         PluginBackupStore.exportBackupAsBase64(context)?.let { base64 ->
@@ -1548,7 +1514,7 @@ fun LabsScreen(
                         hubStatusMessage = "Restoring backup..."
                         scope.launch {
                             context.contentResolver.openInputStream(uri)?.use { input ->
-                                val base64 = input.readText()
+                                val base64 = input.bufferedReader().readText()
                                 val success = PluginBackupStore.importBackupFromBase64(context, base64)
                                 if (success) {
                                     hubStatusMessage = "Backup restored successfully"
@@ -1597,7 +1563,7 @@ fun LabsScreen(
                             ) {
                                 FilledTonalButton(
                                     onClick = {
-                                        performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                                        hapticView.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
                                         pendingPluginAction = null
                                         runLaunchPlugin(plugin)
                                     },
@@ -1609,7 +1575,7 @@ fun LabsScreen(
                                 }
                                 OutlinedButton(
                                     onClick = {
-                                        performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                                        hapticView.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
                                         pendingPluginAction = null
                                         runUninstallPlugin(plugin)
                                     },
@@ -1631,7 +1597,7 @@ fun LabsScreen(
                     if (!plugin.installed) {
                         TextButton(
                             onClick = {
-                                performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                                hapticView.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
                                 pendingPluginAction = null
                                 requestInstallPlugin(plugin)
                             }

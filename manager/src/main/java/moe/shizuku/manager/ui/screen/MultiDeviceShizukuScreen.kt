@@ -24,11 +24,14 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.Send
-import androidx.compose.material.icons.filled.Delete as FilledDelete
-import androidx.compose.material.icons.filled.Settings as FilledSettings
-import androidx.compose.material.icons.filled.Wifi as FilledWifi
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Wifi
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Close
@@ -68,7 +71,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -87,6 +92,7 @@ import androidx.compose.material.icons.outlined.AccessTime
 import androidx.compose.material.icons.outlined.BugReport
 import androidx.compose.material.icons.outlined.Timer
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.foundation.rememberScrollState
@@ -97,14 +103,15 @@ fun MultiDeviceShizukuScreen(
     onBackPress: () -> Unit,
 ) {
     val context = LocalContext.current
-    val devices by remember { mutableStateOf(MultiDeviceShizukuManager.loadDevices(context)) }
-    val activeDeviceId by remember { mutableStateOf(MultiDeviceShizukuManager.getActiveDeviceId(context)) }
-    val healthStats by remember { mutableStateOf(ShizukuHealthMonitor.getHealthStats(context)) }
-    val healthHistory by remember { mutableStateOf(ShizukuHealthMonitor.getHealthHistory(context)) }
-    val discovering by remember { mutableStateOf(false) }
-    val connectingDeviceId by remember { mutableStateOf<String?>(null) }
-    val showAddDeviceDialog by remember { mutableStateOf(false) }
-    val showHealthDialog by remember { mutableStateOf(false) }
+    val view = LocalView.current
+    var devices by remember { mutableStateOf(MultiDeviceShizukuManager.loadDevices(context)) }
+    var activeDeviceId by remember { mutableStateOf(MultiDeviceShizukuManager.getActiveDeviceId(context)) }
+    var healthStats by remember { mutableStateOf(ShizukuHealthMonitor.getHealthStats(context)) }
+    var healthHistory by remember { mutableStateOf(ShizukuHealthMonitor.getHealthHistory(context)) }
+    var discovering by remember { mutableStateOf(false) }
+    var connectingDeviceId by remember { mutableStateOf<String?>(null) }
+    var showAddDeviceDialog by remember { mutableStateOf(false) }
+    var showHealthDialog by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     
     // Auto-refresh health stats
@@ -124,7 +131,7 @@ fun MultiDeviceShizukuScreen(
                 title = { Text("Multi-Device Shizuku") },
                 navigationIcon = {
                     IconButton(onClick = onBackPress) {
-                        Icon(Icons.Outlined.ArrowBack, contentDescription = "Back")
+                        Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back")
                     }
                 },
                 actions = {
@@ -140,7 +147,7 @@ fun MultiDeviceShizukuScreen(
         floatingActionButton = {
             FilledTonalButton(
                 onClick = { 
-                    performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                    view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
                     showAddDeviceDialog = true 
                 }
             ) {
@@ -174,7 +181,7 @@ fun MultiDeviceShizukuScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Icon(
-                            imageVector = if (ShizukuStateMachine.isRunning()) Icons.Filled.CheckCircle else Icons.Filled.Close,
+                            imageVector = if (ShizukuStateMachine.isRunning()) Icons.Outlined.CheckCircle else Icons.Outlined.Close,
                             contentDescription = null,
                             tint = if (ShizukuStateMachine.isRunning()) {
                                 androidx.compose.material3.MaterialTheme.colorScheme.onPrimaryContainer
@@ -185,7 +192,7 @@ fun MultiDeviceShizukuScreen(
                         Spacer(Modifier.width(12.dp))
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = if (ShizukuStateMachine.isRunning()) "Shizuku Running" : "Shizuku Stopped",
+                                text = if (ShizukuStateMachine.isRunning()) "Shizuku Running" else "Shizuku Stopped",
                                 style = androidx.compose.material3.MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.SemiBold,
                                 color = if (ShizukuStateMachine.isRunning()) {
@@ -205,7 +212,7 @@ fun MultiDeviceShizukuScreen(
                             )
                         }
                         OutlinedButton(onClick = {
-                            performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                            view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
                             // Open Shizuku settings
                         }) {
                             Text("Manage")
@@ -247,7 +254,7 @@ fun MultiDeviceShizukuScreen(
                     }
                     Spacer(Modifier.height(8.dp))
                     LinearProgressIndicator(
-                        progress = (healthStats.averageUptimeMinutes / 60f).coerceIn(0f, 1f),
+                        progress = { (healthStats.averageUptimeMinutes / 60f).coerceIn(0f, 1f) },
                         modifier = Modifier.fillMaxWidth()
                     )
                     Spacer(Modifier.height(4.dp))
@@ -294,7 +301,7 @@ fun MultiDeviceShizukuScreen(
                         Spacer(Modifier.height(16.dp))
                         FilledTonalButton(
                             onClick = { 
-                                performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                                view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
                                 showAddDeviceDialog = true 
                             }
                         ) {
@@ -304,7 +311,7 @@ fun MultiDeviceShizukuScreen(
                 }
             } else {
                 LazyColumn(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().weight(1f),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     items(devices) { device ->
@@ -313,7 +320,7 @@ fun MultiDeviceShizukuScreen(
                             isActive = device.id == activeDeviceId,
                             onActivate = {
                                 MultiDeviceShizukuManager.setActiveDevice(context, device.id)
-                                // Note: State won't update without recomposition trigger
+                                activeDeviceId = device.id
                             },
                             onConnect = {
                                 connectingDeviceId = device.id
@@ -364,7 +371,7 @@ fun MultiDeviceShizukuScreen(
                         } else {
                             OutlinedButton(
                                 onClick = {
-                                    performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                                    view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
                                     discovering = true
                                     scope.launch {
                                         val discovered = MultiDeviceShizukuManager.discoverDevices(context)
@@ -416,14 +423,14 @@ fun MultiDeviceShizukuScreen(
 }
 
 @Composable
-private fun HealthStatItem(
+private fun RowScope.HealthStatItem(
     label: String,
     value: String,
-    icon: androidx.compose.material.icons.Icons.Outlined,
+    icon: ImageVector,
     isError: Boolean = false,
 ) {
     Column(
-        modifier = Modifier.weight(1f).fillMaxWidth(),
+        modifier = Modifier.weight(1f),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Icon(icon, contentDescription = null, tint = if (isError) androidx.compose.material3.MaterialTheme.colorScheme.error else androidx.compose.material3.MaterialTheme.colorScheme.primary)
@@ -547,9 +554,10 @@ private fun DeviceCard(
                         ) {
                             Text("Disconnect")
                         }
-                    } else if (!device.paired && !connecting) {
+                    } else if (!device.paired || connecting) {
                         FilledTonalButton(
                             onClick = onConnect,
+                            enabled = !connecting,
                             modifier = Modifier.weight(1f)
                         ) {
                             if (connecting) {
@@ -564,7 +572,7 @@ private fun DeviceCard(
                     Icon(Icons.Outlined.Edit, contentDescription = "Edit device")
                 }
                 IconButton(onClick = onRemove) {
-                    Icon(FilledDelete, contentDescription = "Remove device", tint = androidx.compose.material3.MaterialTheme.colorScheme.error)
+                    Icon(Icons.Filled.Delete, contentDescription = "Remove device", tint = androidx.compose.material3.MaterialTheme.colorScheme.error)
                 }
             }
         }
@@ -629,7 +637,7 @@ private fun AddDeviceDialog(
                             )
                         }
                     }
-                )
+                }
                 if (transportType == MultiDeviceShizukuManager.TransportType.WIRELESS || transportType == MultiDeviceShizukuManager.TransportType.TCP) {
                     OutlinedTextField(
                         value = authToken,
@@ -664,7 +672,6 @@ private fun AddDeviceDialog(
         }
     )
 }
-}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -680,7 +687,6 @@ private fun HealthDetailDialog(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .width(320.dp)
                     .heightIn(max = 400.dp)
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -730,11 +736,11 @@ private fun HealthDetailDialog(
                         Column(modifier = Modifier.padding(16.dp)) {
                             Text("Recent History", style = androidx.compose.material3.MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                             Spacer(Modifier.height(8.dp))
-                            LazyColumn(
-                                modifier = Modifier.fillMaxWidth().heightIn(max = 200.dp),
+                            Column(
+                                modifier = Modifier.fillMaxWidth(),
                                 verticalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
-                                items(history.takeLast(20).reversed()) { snapshot ->
+                                history.takeLast(20).reversed().forEach { snapshot ->
                                     Row(
                                         modifier = Modifier
                                             .fillMaxWidth()
@@ -765,7 +771,7 @@ private fun HealthDetailDialog(
                 }
             }
         },
-        dismissButton = {
+        confirmButton = {
             TextButton(onClick = onDismiss) {
                 Text("Close")
             }

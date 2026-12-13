@@ -50,6 +50,10 @@ jobs:
           set -euo pipefail
           SHORT_SHA="${SHA:0:8}"
           TITLE="[CI Auto-Fix] ${WORKFLOW} failed at ${SHORT_SHA}"
+          TARGET_BRANCH="$BRANCH"
+          if [ "$BRANCH" = "main" ] && gh api "repos/$REPO/branches/dev" >/dev/null 2>&1; then
+            TARGET_BRANCH="dev"
+          fi
 
           # Match the exact workflow + commit. Different failed workflows on
           # the same commit must not silently collapse into the first issue.
@@ -60,12 +64,12 @@ jobs:
             echo "Reusing existing CI fix issue #$ISSUE for $WORKFLOW at $SHORT_SHA."
           else
             BODY="$(cat <<EOF
-          CI failed for commit `$SHA` on branch `$BRANCH`.
+          CI failed for commit \`${SHA}\` on branch \`${BRANCH}\`.
 
-          - Workflow: **$WORKFLOW**
-          - Failed run and logs: $RUN_URL
+          - Workflow: **${WORKFLOW}**
+          - Failed run and logs: ${RUN_URL}
 
-          Inspect the failed workflow steps and logs, reproduce the failure, make the smallest safe fix, add or update tests, and run the relevant project checks. Open a **draft pull request** against `$BRANCH`. Do not push directly to `$BRANCH`, merge the PR, change release signing secrets, or upload user logs.
+          Inspect the failed workflow steps and logs, reproduce the failure, make the smallest safe fix, add or update tests, and run the relevant project checks. Open a **draft pull request** against \`${TARGET_BRANCH}\`. Do not push directly to \`${TARGET_BRANCH}\` or \`${BRANCH}\`, merge the PR, change release signing secrets, or upload user logs.
           EOF
           )"
 
@@ -95,7 +99,7 @@ jobs:
           fi
 
           export GH_TOKEN="$COPILOT_PAT"
-          PAYLOAD="$(jq -n --arg base "$BRANCH" \
+          PAYLOAD="$(jq -n --arg base "$TARGET_BRANCH" \
             '{assignees: ["copilot-swe-agent[bot]"],
               agent_assignment: {base_branch: $base,
                 custom_instructions: "Fix the linked CI failure after inspecting its workflow run and logs. Add regression tests, run relevant Gradle and repository checks, and open a draft pull request against the base branch. Never push directly to the base branch or merge. Do not change release signing secrets or upload user crash logs."}}')"

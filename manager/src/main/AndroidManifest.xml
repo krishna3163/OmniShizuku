@@ -81,8 +81,6 @@
     <uses-permission
         android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE"
         tools:ignore="ProtectedPermissions" />
-    <!-- Network state checks -->
-    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <!-- Prevent the OS from killing foreground services on boot -->
     <uses-permission

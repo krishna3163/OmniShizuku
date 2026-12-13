@@ -358,6 +358,7 @@ fun SettingsScreen(
     var verboseLogging by remember { mutableStateOf(ModuleSettings.isVerboseLogging()) }
     var notifyRecovery by remember { mutableStateOf(ModuleSettings.isNotifyOnRecovery()) }
     var autoRefresh by remember { mutableStateOf(ModuleSettings.isAutoRefreshOnResume()) }
+    val searchRepository = remember { SearchEngineRepositoryProvider.create(context) }
     var aiExplain by remember { mutableStateOf(ModuleSettings.isComputAiExplainEnabled()) }
     var expHaptics by remember { mutableStateOf(ModuleSettings.isServiceStateHapticsEnabled()) }
     var expUptime by remember { mutableStateOf(ModuleSettings.isServiceUptimeShown()) }
@@ -839,7 +840,7 @@ fun SettingsScreen(
                             }
                         )
                         SettingsSection.SEARCH -> searchSectionContent(
-                            searchRepository = SearchEngineRepositoryProvider.create(context)
+                            searchRepository = searchRepository
                         )
                         SettingsSection.BACKUPS -> backupsSectionContent(
                             onBackup = {
@@ -1815,85 +1816,81 @@ private fun LazyListScope.aiSectionContent(
     }
 }
 
-@Composable
 private fun LazyListScope.searchSectionContent(
     searchRepository: moe.shizuku.manager.search.model.SearchEngineRepository
 ) {
-    val currentEngine by remember { mutableStateOf(searchRepository.currentEngine) }
-    val engineInfos = searchRepository.engineInfos
-    
     item {
-        SettingsGroup(title = stringResource(R.string.search_settings_title)) {
-            SettingsRow(
-                icon = R.drawable.ic_code_24dp,
-                title = stringResource(R.string.search_engine_title),
-                summary = engineInfos[currentEngine]?.type?.displayName ?: "Keyword Search",
-                onClick = { /* TODO: Show engine selector dialog */ }
-            )
-        }
-    }
-    item {
-        SettingsGroup(title = stringResource(R.string.search_engines_title)) {
-            engineInfos.entries.forEach { (type, info) ->
-                val isSelected = currentEngine == type
+        var currentEngine by remember { mutableStateOf(searchRepository.currentEngine) }
+        val engineInfos = searchRepository.engineInfos
+        val scope = rememberCoroutineScope()
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            SettingsGroup(title = stringResource(R.string.search_settings_title)) {
                 SettingsRow(
-                    icon = when (type) {
-                        SearchEngineType.KEYWORD -> R.drawable.ic_code_24dp
-                        SearchEngineType.GEMMA_EMBEDDINGS -> R.drawable.ic_code_24dp
-                        SearchEngineType.GEMINI_NANO -> R.drawable.ic_code_24dp
-                    },
-                    title = type.displayName,
-                    summary = "${type.description} • ${type.estimatedSizeMb}MB",
-                    onClick = {
-                        if (info.isAvailable) {
-                            if (info.downloadStatus == DownloadStatus.DOWNLOADED || type == SearchEngineType.KEYWORD) {
-                                searchRepository.setCurrentEngine(type)
-                                currentEngine = type
-                            } else {
-                                // Show download dialog
-                                // TODO: Implement download dialog
+                    icon = R.drawable.ic_code_24dp,
+                    title = stringResource(R.string.search_engine_title),
+                    summary = engineInfos[currentEngine]?.type?.displayName ?: "Keyword Search",
+                    onClick = { /* TODO: Show engine selector dialog */ }
+                )
+            }
+            SettingsGroup(title = stringResource(R.string.search_engines_title)) {
+                engineInfos.entries.forEach { (type, info) ->
+                    SettingsRow(
+                        icon = when (type) {
+                            SearchEngineType.KEYWORD -> R.drawable.ic_code_24dp
+                            SearchEngineType.GEMMA_EMBEDDINGS -> R.drawable.ic_code_24dp
+                            SearchEngineType.GEMINI_NANO -> R.drawable.ic_code_24dp
+                        },
+                        title = type.displayName,
+                        summary = "${type.description} • ${type.estimatedSizeMb}MB",
+                        onClick = {
+                            if (info.isAvailable) {
+                                if (info.downloadStatus == DownloadStatus.DOWNLOADED || type == SearchEngineType.KEYWORD) {
+                                    scope.launch {
+                                        searchRepository.setCurrentEngine(type)
+                                        currentEngine = type
+                                    }
+                                }
                             }
                         }
-                    }
-                )
-                if (type != SearchEngineType.KEYWORD && info.isAvailable) {
-                    GroupDivider()
-                    // Download status row
-                    val progress = info.downloadProgress
-                    when (info.downloadStatus) {
-                        DownloadStatus.NOT_DOWNLOADED -> {
-                            SettingsRow(
-                                icon = R.drawable.ic_system_update_24,
-                                title = "Download Model",
-                                summary = "Download ${type.estimatedSizeMb}MB model for ${type.displayName}",
-                                onClick = {
-                                    // TODO: Show download confirmation dialog
-                                }
-                            )
-                        }
-                        DownloadStatus.DOWNLOADING -> {
-                            SettingsRow(
-                                icon = R.drawable.ic_system_update_24,
-                                title = "Downloading... ${(progress * 100).toInt()}%",
-                                summary = "Please wait while the model downloads",
-                                onClick = { /* show cancel option */ }
-                            )
-                        }
-                        DownloadStatus.DOWNLOADED -> {
-                            SettingsRow(
-                                icon = R.drawable.ic_outline_check_circle_24,
-                                title = "Model Downloaded",
-                                summary = "${type.displayName} model is ready to use",
-                                onClick = { /* show delete option */ }
-                            )
-                        }
-                        DownloadStatus.FAILED -> {
-                            SettingsRow(
-                                icon = R.drawable.ic_server_error_24dp,
-                                title = "Download Failed",
-                                summary = "Tap to retry downloading the model",
-                                onClick = { /* retry download */ }
-                            )
+                    )
+                    if (type != SearchEngineType.KEYWORD && info.isAvailable) {
+                        GroupDivider()
+                        val progress = info.downloadProgress
+                        when (info.downloadStatus) {
+                            DownloadStatus.NOT_DOWNLOADED -> {
+                                SettingsRow(
+                                    icon = R.drawable.ic_system_update_24,
+                                    title = "Download Model",
+                                    summary = "Download ${type.estimatedSizeMb}MB model for ${type.displayName}",
+                                    onClick = {
+                                        // TODO: Show download confirmation dialog
+                                    }
+                                )
+                            }
+                            DownloadStatus.DOWNLOADING -> {
+                                SettingsRow(
+                                    icon = R.drawable.ic_system_update_24,
+                                    title = "Downloading... ${(progress * 100).toInt()}%",
+                                    summary = "Please wait while the model downloads",
+                                    onClick = { /* show cancel option */ }
+                                )
+                            }
+                            DownloadStatus.DOWNLOADED -> {
+                                SettingsRow(
+                                    icon = R.drawable.ic_outline_check_circle_24,
+                                    title = "Model Downloaded",
+                                    summary = "${type.displayName} model is ready to use",
+                                    onClick = { /* show delete option */ }
+                                )
+                            }
+                            DownloadStatus.FAILED -> {
+                                SettingsRow(
+                                    icon = R.drawable.ic_server_error_24dp,
+                                    title = "Download Failed",
+                                    summary = "Tap to retry downloading the model",
+                                    onClick = { /* retry download */ }
+                                )
+                            }
                         }
                     }
                 }

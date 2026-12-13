@@ -5,7 +5,6 @@ import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
-import moe.shizuku.manager.dolphy.utils.DolphyRepository
 
 class DolphyMainViewModel : ViewModel() {
     private val _currentSection = MutableStateFlow<DolphySection>(DolphySection.BLUETOOTH)
@@ -13,10 +12,6 @@ class DolphyMainViewModel : ViewModel() {
 
     private val _isAnimating = MutableStateFlow(false)
     val isAnimating = _isAnimating.asStateFlow()
-
-    init {
-        DolphyRepository.initialize()
-    }
 
     fun navigateTo(section: DolphySection) {
         if (_currentSection.value != section) {

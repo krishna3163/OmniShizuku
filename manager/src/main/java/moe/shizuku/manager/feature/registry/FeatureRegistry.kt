@@ -77,7 +77,9 @@ object FeatureRegistry {
         definition(Detail.DOLPHY, FeatureCategory.UTILITIES, "Dolphy Hardware Lab", "dolphy infrared ir ble nfc rfid badusb flipper"),
         definition(Detail.DFROOT, FeatureCategory.SYSTEM_CONTROLS, "Root & Privilege Check", "root su shizuku environment check"),
         definition(Detail.LABS_STORE, FeatureCategory.COMPANION_APPS, "Labs Store", "plugins store zip apk modules catalog"),
-        definition(Detail.MORE_APPS, FeatureCategory.COMPANION_APPS, "Shizuku Store", "catalog applications")
+        definition(Detail.MORE_APPS, FeatureCategory.COMPANION_APPS, "Shizuku Store", "catalog applications"),
+        definition(Detail.MULTI_DEVICE_SHIZUKU, FeatureCategory.UTILITIES, "Multi-Device Shizuku", "multi device remote adb wireless"),
+        definition(Detail.THEME_SETTINGS, FeatureCategory.UTILITIES, "Theme settings", "theme color material dynamic palette")
     )
 
     private val byDetail = all.associateBy { it.detail }

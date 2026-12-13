@@ -176,7 +176,7 @@ jobs:
         run: |
           set -euo pipefail
           gh label create "ci-regression" -R "$REPO" --color "D93F0B" --description "Automated multi-device APK/instrumentation failure" 2>/dev/null || true
-          OPEN_ISSUE="$(gh issue list -R "$REPO" --label "ci-regression" --state open --json number --jq '.[0].number // empty')"
+          OPEN_ISSUE="$(gh issue list -R "$REPO" --label "ci-regression" --state open --limit 100 --json number,title --jq '[.[] | select(.title | startswith("[CI Flag]"))] | .[0].number // empty')"
 
           if [ "$BUILD_RESULT" != "success" ] || [ "$MATRIX_RESULT" != "success" ]; then
             BODY=$(cat <<EOF

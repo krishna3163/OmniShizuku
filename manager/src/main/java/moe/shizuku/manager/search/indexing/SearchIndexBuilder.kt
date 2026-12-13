@@ -11,8 +11,10 @@ import androidx.compose.material.icons.rounded.Extension
 import androidx.compose.material.icons.rounded.Memory
 import androidx.compose.material.icons.rounded.PlayCircle
 import androidx.compose.material.icons.rounded.Science
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.StopCircle
 import androidx.compose.material.icons.rounded.Terminal
+import java.util.Locale
 
 object SearchIndexBuilder {
     private const val INDEX_VERSION = 1
@@ -60,7 +62,7 @@ object SearchIndexBuilder {
             keywords = listOf("shizuku", "start", "adb", "wireless", "service"),
             naturalLanguageQueries = listOf("start shizuku", "enable shizuku", "run shizuku"),
             icon = Icons.Rounded.PlayCircle,
-            action = SearchAction.OpenScreen(),
+            action = SearchAction.OpenScreen,
             screenRoute = "shizuku_start"
         ),
         SearchableItem(
@@ -71,7 +73,7 @@ object SearchIndexBuilder {
             keywords = listOf("shizuku", "stop", "disable", "service"),
             naturalLanguageQueries = listOf("stop shizuku", "disable shizuku"),
             icon = Icons.Rounded.StopCircle,
-            action = SearchAction.OpenScreen(),
+            action = SearchAction.OpenScreen,
             screenRoute = "shizuku_stop"
         )
     )
@@ -86,7 +88,7 @@ object SearchIndexBuilder {
                 keywords = listOf("module", "adb", "webui", mod.id),
                 naturalLanguageQueries = listOf("open ${mod.name}", "run ${mod.name}", "module ${mod.name}"),
                 icon = Icons.Rounded.Extension,
-                action = SearchAction.OpenScreen(),
+                action = SearchAction.OpenScreen,
                 screenRoute = "module_webui",
                 settingsKey = mod.id
             )
@@ -104,10 +106,10 @@ object SearchIndexBuilder {
                 title = entry.title,
                 description = entry.searchKeywords.take(5).joinToString(", "),
                 category = SearchCategory.LABS,
-                keywords = keywords,
+                keywords = keywords.toList(),
                 naturalLanguageQueries = nlq,
                 icon = Icons.Rounded.Science,
-                action = SearchAction.OpenScreen(),
+                action = SearchAction.OpenScreen,
                 screenRoute = detail.name
             )
         }
@@ -154,7 +156,7 @@ object SearchIndexBuilder {
                 keywords = listOf("settings", "config", "preference") + section.name.split("_"),
                 naturalLanguageQueries = listOf("open ${section.name.lowercase()} settings", "change ${section.name.lowercase()}"),
                 icon = Icons.Rounded.Settings,
-                action = SearchAction.OpenScreen(),
+                action = SearchAction.OpenScreen,
                 screenRoute = "settings_${section.name.lowercase()}",
                 settingsKey = section.name
             )
@@ -204,13 +206,14 @@ object SearchIndexBuilder {
         
         sections.forEach { (section, features) ->
             features.forEachIndexed { index, (title, desc) ->
+                val sectionLower = section.name.lowercase(Locale.ROOT)
                 items.add(SearchableItem(
-                    id = "dolphy:${section.name.toLowerCase()}:$index",
+                    id = "dolphy:$sectionLower:$index",
                     title = title,
                     description = desc,
                     category = SearchCategory.DOLPHY,
-                    keywords = listOf("dolphy", section.name.toLowerCase()) + title.lowercase().split(" "),
-                    naturalLanguageQueries = listOf("dolphy $title", "open dolphy ${section.name.toLowerCase()}"),
+                    keywords = listOf("dolphy", sectionLower) + title.lowercase(Locale.ROOT).split(" "),
+                    naturalLanguageQueries = listOf("dolphy $title", "open dolphy $sectionLower"),
                     icon = Icons.Rounded.Memory,
                     action = SearchAction.OpenDolphySection(section.name),
                     dolphySection = section.name

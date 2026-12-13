@@ -46,6 +46,7 @@ import moe.shizuku.manager.ui.screen.PowerScreen
 import moe.shizuku.manager.ui.screen.ShellScreen
 import moe.shizuku.manager.ui.screen.StealthScreen
 import moe.shizuku.manager.ui.screen.TerminalScreen
+import moe.shizuku.manager.ui.screen.ThemeSettingsScreen
 import moe.shizuku.manager.ui.screen.WifiPasswordsScreen
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.VolumeUp

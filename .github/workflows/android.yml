@@ -2,9 +2,9 @@ name: Android CI
 
 on:
   push:
-    branches: [ "main", "release/*", "security/*" ]
+    branches: [ "main", "dev", "release/*", "security/*" ]
   pull_request:
-    branches: [ "main", "release/*", "security/*" ]
+    branches: [ "main", "dev", "release/*", "security/*" ]
 
 permissions:
   contents: read

@@ -220,6 +220,7 @@ tasks.withType(CompileArtProfileTask.class).configureEach {
     enabled = false
 }
 configurations.configureEach {
+    exclude group: 'androidx.appcompat', module: 'appcompat'
     exclude group: 'androidx.profileinstaller', module: 'profileinstaller'
 }
 configurations.named('composeMappingProducerClasspath') {

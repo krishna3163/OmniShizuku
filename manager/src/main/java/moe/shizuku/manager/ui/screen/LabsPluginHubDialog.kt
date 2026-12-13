@@ -32,7 +32,7 @@ import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.ShoppingBag
 import androidx.compose.material.icons.outlined.Star
-import androidx.compose.material.icons.filled.Star as FilledStar
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -234,9 +234,10 @@ internal fun LabsPluginHubDialog(
                             onCheckUpdates = onCheckUpdates,
                             onBackupPlugins = onBackupPlugins,
                             onRestorePlugins = onRestorePlugins,
-                        ),
+                        )
 
                         1 -> AddPluginTabContent(
+                            plugins = plugins,
                             customShortcuts = customShortcuts,
                             onAddPluginDefinition = { def ->
                                 onAddPluginDefinition(def)
@@ -278,10 +279,11 @@ private fun PluginsTabContent(
     onOpenStore: () -> Unit,
     onRestoreCurated: () -> Unit,
     onCheckUpdates: () -> Unit,
-    onBackupPlugins: () -> Unit,
-    onRestorePlugins: () -> Unit,
+    onBackupPlugins: (Uri) -> Unit,
+    onRestorePlugins: (Uri) -> Unit,
 ) {
     val context = LocalContext.current
+    val view = LocalView.current
     val scope = rememberCoroutineScope()
     var checkingUpdates by remember { mutableStateOf(false) }
     
@@ -319,7 +321,7 @@ private fun PluginsTabContent(
         }
         OutlinedButton(
             onClick = {
-                performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
                 onCheckUpdates()
             },
             enabled = !checkingUpdates
@@ -335,13 +337,13 @@ private fun PluginsTabContent(
             }
         }
         IconButton(onClick = {
-            performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+            view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
             shareIntent.launch("omnishizuku_plugins_backup.json")
         }) {
             Icon(Icons.Outlined.Backup, contentDescription = "Backup plugins", modifier = Modifier.size(24.dp))
         }
         IconButton(onClick = {
-            performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+            view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
             backupFilePicker.launch(arrayOf("application/json"))
         }) {
             Icon(Icons.Outlined.Restore, contentDescription = "Restore plugins", modifier = Modifier.size(24.dp))
@@ -583,7 +585,7 @@ private fun PluginsTabContent(
                         ) {
                             (1..5).forEach { star ->
                                 Icon(
-                                    imageVector = if (star <= userRating.stars) FilledStar else Icons.Outlined.Star,
+                                    imageVector = if (star <= userRating.stars) Icons.Filled.Star else Icons.Outlined.Star,
                                     contentDescription = null,
                                     modifier = Modifier.size(14.dp),
                                     tint = MaterialTheme.colorScheme.primary
@@ -648,7 +650,7 @@ private fun PluginsTabContent(
                             
                             FilledTonalButton(
                                 onClick = {
-                                    performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                                    view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
                                     onLaunchPlugin(plugin)
                                 }
                             ) {
@@ -660,7 +662,7 @@ private fun PluginsTabContent(
                             if (hasUpdate) {
                                 FilledTonalButton(
                                     onClick = {
-                                        performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                                        view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
                                         onInstallPlugin(plugin) // Re-install will trigger update
                                     },
                                     modifier = Modifier.fillMaxWidth()
@@ -672,7 +674,7 @@ private fun PluginsTabContent(
                             } else {
                                 OutlinedButton(
                                     onClick = {
-                                        performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                                        view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
                                         onUninstallPlugin(plugin)
                                     }
                                 ) {
@@ -684,7 +686,7 @@ private fun PluginsTabContent(
                         } else {
                             FilledTonalButton(
                                 onClick = {
-                                    performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                                    view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
                                     onInstallPlugin(plugin)
                                 }
                             ) {
@@ -694,7 +696,7 @@ private fun PluginsTabContent(
                             }
                             IconButton(
                                 onClick = {
-                                    performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                                    view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
                                     onRemovePluginEntry(plugin)
                                 }
                             ) {
@@ -763,7 +765,7 @@ private fun PluginsTabContent(
                                 checked = isForceDark,
                                 enabled = !isForceDarkApplying,
                                 onCheckedChange = { checked ->
-                                    performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                                    view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
                                     isForceDark = checked
                                     isForceDarkApplying = true
                                     forceDarkStatus = "Applying..."
@@ -835,13 +837,13 @@ private fun PluginsTabContent(
                                 (1..5).forEach { star ->
                                     IconButton(
                                         onClick = {
-                                            performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                                            view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
                                             ratingStars = star
                                             PluginRatingStore.setUserRating(context, target.id, star, ratingReview.takeIf { it.isNotBlank() })
                                         }
                                     ) {
                                         Icon(
-                                            imageVector = if (star <= ratingStars) FilledStar else Icons.Outlined.Star,
+                                            imageVector = if (star <= ratingStars) Icons.Filled.Star else Icons.Outlined.Star,
                                             contentDescription = "Rate $star stars",
                                             tint = MaterialTheme.colorScheme.primary
                                         )
@@ -850,7 +852,7 @@ private fun PluginsTabContent(
                                 Spacer(Modifier.weight(1f))
                                 if (userRating != null) {
                                     TextButton(onClick = {
-                                        performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                                        view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
                                         PluginRatingStore.removeUserRating(context, target.id)
                                         ratingStars = 0
                                         ratingReview = ""
@@ -875,7 +877,7 @@ private fun PluginsTabContent(
             confirmButton = {
                 TextButton(
                     onClick = {
-                        performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                        view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
                         longPressedPlugin = null
                         if (target.installed) onUninstallPlugin(target) else onRemovePluginEntry(target)
                     }
@@ -894,15 +896,16 @@ private fun PluginsTabContent(
         )
     }
 }
-}
 
 @Composable
 private fun AddPluginTabContent(
+    plugins: List<LabPlugin>,
     customShortcuts: List<CustomLabEntry>,
     onAddPluginDefinition: (LabPluginDefinition) -> Unit,
     onAddShortcut: (CustomLabEntry) -> Unit,
     onDeleteShortcut: (CustomLabEntry) -> Unit,
 ) {
+    val view = LocalView.current
     var mode by remember { mutableStateOf(AddPluginMode.APK) }
     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         AddPluginMode.entries.forEach { option ->
@@ -1000,7 +1003,7 @@ private fun AddPluginTabContent(
         FilledTonalButton(
             enabled = label.isNotBlank() && target.isNotBlank(),
             onClick = {
-                performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
                 onAddShortcut(
                     CustomLabEntry(
                         id = CustomLabStore.newId(),
@@ -1058,7 +1061,7 @@ private fun AddPluginTabContent(
 
         // Dependencies selection
         val allPluginDefs = plugins.map { it.definition }
-        var selectedDependencies by remember { mutableStateOf(mutableSetOf<String>()) }
+        var selectedDependencies by remember { mutableStateOf(emptySet<String>()) }
         if (allPluginDefs.isNotEmpty()) {
             Column(
                 modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
@@ -1077,8 +1080,11 @@ private fun AddPluginTabContent(
                         FilterChip(
                             selected = dep.id in selectedDependencies,
                             onClick = {
-                                if (dep.id in selectedDependencies) selectedDependencies.remove(dep.id)
-                                else selectedDependencies.add(dep.id)
+                                selectedDependencies = if (dep.id in selectedDependencies) {
+                                    selectedDependencies - dep.id
+                                } else {
+                                    selectedDependencies + dep.id
+                                }
                             },
                             label = { Text(dep.name, maxLines = 1) }
                         )
@@ -1109,7 +1115,7 @@ private fun AddPluginTabContent(
                 FilledTonalButton(
             enabled = canSave,
             onClick = {
-                performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
                 val id = LabPluginStore.newId()
                 val depList = selectedDependencies.toList()
                 val def = if (mode == AddPluginMode.APK) {
@@ -1154,7 +1160,7 @@ private fun AddPluginTabContent(
                 description = ""
                 packageName = ""
                 repoOrUrl = ""
-                selectedDependencies.clear()
+                selectedDependencies = emptySet()
             }
         ) {
             Icon(Icons.Outlined.AddCircleOutline, contentDescription = null, modifier = Modifier.size(16.dp))
@@ -1171,6 +1177,7 @@ private fun BuiltInLabsTabContent(
     onToggleBuiltIn: (Detail, Boolean) -> Unit,
     onRestoreAllBuiltIns: () -> Unit,
 ) {
+    val view = LocalView.current
     var filter by remember { mutableStateOf("") }
     if (disabledBuiltIns.isNotEmpty()) {
         Row(
@@ -1184,8 +1191,8 @@ private fun BuiltInLabsTabContent(
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             TextButton(onClick = {
-                performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
-                onRestoreAllBuiltIns
+                view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                onRestoreAllBuiltIns()
             }) {
                 Text("Restore all")
             }
@@ -1222,7 +1229,7 @@ private fun BuiltInLabsTabContent(
             Switch(
                 checked = enabled,
                 onCheckedChange = { checked ->
-                    performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                    view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
                     onToggleBuiltIn(detail, checked)
                 }
             )

@@ -921,7 +921,7 @@ abstract class HomeActivity : AppActivity() {
                         },
                         onOpenDolphySection = { sectionName ->
                             // Navigate to Dolphy screen and then to the section
-                            activeDetail = Detail.DOLPHY
+                            activeDetail = moe.shizuku.manager.ui.Detail.DOLPHY
                             // TODO: Pass section to DolphyScreen
                         },
                         onRunShellCommand = { command ->

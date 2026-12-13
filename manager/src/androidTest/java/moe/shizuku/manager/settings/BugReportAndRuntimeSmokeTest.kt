@@ -104,11 +104,11 @@ class BugReportAndRuntimeSmokeTest {
             androidRelease = "15",
             sdkInt = 35,
             shizukuRunning = false,
-            crashlyticsEnabled = true,
+            localCrashCaptureEnabled = true,
             extraDetails = "Instrumentation check"
         )
         assertTrue(summary.contains("Instrumentation check"))
-        assertTrue(summary.contains("Auto Firebase logging: true"))
+        assertTrue(summary.contains("Local crash capture enabled: true"))
 
         val mailto = buildMailtoUri(BUG_REPORT_EMAIL, "Subject Line", summary)
         assertEquals("mailto", mailto.scheme)

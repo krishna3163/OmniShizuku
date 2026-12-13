@@ -1,6 +1,7 @@
 package moe.shizuku.manager.utils
 
 import android.content.Context
+import android.content.pm.PackageManager
 import android.net.wifi.WifiManager
 import android.os.Build
 import android.provider.Settings
@@ -95,7 +96,7 @@ object MultiDeviceShizukuManager {
 
     fun getActiveDevice(context: Context): ShizukuDevice? {
         val activeId = getActiveDeviceId(context)
-        return activeId?.let { loadDevices(context).firstOrNull { it.id == it } }
+        return activeId?.let { id -> loadDevices(context).firstOrNull { it.id == id } }
     }
 
     /**
@@ -193,7 +194,7 @@ object MultiDeviceShizukuManager {
             // Use ADB to connect to the device
             val adbCmd = "adb connect ${device.address}"
             val process = Runtime.getRuntime().exec(adbCmd)
-            val output = process.inputStream.readText()
+            val output = process.inputStream.bufferedReader().readText()
             process.waitFor()
             
             val success = "connected to" in output.lowercase() || "already connected" in output.lowercase()
@@ -264,7 +265,7 @@ object ShizukuHealthMonitor {
     fun recordHealthSnapshot(context: Context, snapshot: HealthSnapshot) {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         val raw = prefs.getString(KEY_HISTORY, null)
-        val history = raw?.let { json.decodeFromString(snapshotSerializer, it) } ?: mutableListOf<HealthSnapshot>()
+        val history = (raw?.let { json.decodeFromString(snapshotSerializer, it) } ?: emptyList()).toMutableList()
         
         history.add(snapshot)
         if (history.size > MAX_HISTORY_SIZE) {
@@ -275,13 +276,13 @@ object ShizukuHealthMonitor {
         
         // Update session tracking
         if (snapshot.isRunning) {
-            val sessionStart = prefs.getLong(KEY_SESSION_START, 0)
-            if (sessionStart == 0) {
+            val sessionStart = prefs.getLong(KEY_SESSION_START, 0L)
+            if (sessionStart == 0L) {
                 prefs.edit().putLong(KEY_SESSION_START, snapshot.timestamp).apply()
             }
         } else {
-            val sessionStart = prefs.getLong(KEY_SESSION_START, 0)
-            if (sessionStart > 0) {
+            val sessionStart = prefs.getLong(KEY_SESSION_START, 0L)
+            if (sessionStart > 0L) {
                 val sessionDuration = snapshot.timestamp - sessionStart
                 val totalRuntime = prefs.getLong(KEY_TOTAL_RUNTIME, 0L)
                 prefs.edit()
@@ -344,15 +345,9 @@ object ShizukuHealthMonitor {
     suspend fun collectSnapshot(context: Context): HealthSnapshot {
         val isRunning = ShizukuStateMachine.isRunning()
         val uptime = if (isRunning) {
-            // Get process uptime
-            try {
-                val shizukuPid = rikka.shizuku.Shizuku.getPid()
-                if (shizukuPid > 0) {
-                    android.os.Process.getElapsedCpuTime() // This is not quite right, but approximate
-                } else 0L
-            } catch (e: Exception) {
-                0L
-            }
+            val sessionStart = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                .getLong(KEY_SESSION_START, 0L)
+            if (sessionStart > 0L) (System.currentTimeMillis() - sessionStart).coerceAtLeast(0L) else 0L
         } else 0L
 
         val launchMethod = when (ShizukuSettings.getRunningStartMethod()) {
@@ -388,10 +383,11 @@ object ShizukuHealthMonitor {
         // Count apps that have Shizuku permission
         try {
             val pm = context.packageManager
-            val packages = pm.getInstalledPackages(0)
+            @Suppress("DEPRECATION")
+            val packages = pm.getInstalledPackages(PackageManager.GET_PERMISSIONS)
             var count = 0
             for (pkg in packages) {
-                if (pkg.permissions?.any { it == "moe.shizuku.manager.permission.USE_SHIZUKU" } == true) {
+                if (pkg.requestedPermissions?.any { it == "moe.shizuku.manager.permission.USE_SHIZUKU" } == true) {
                     count++
                 }
             }

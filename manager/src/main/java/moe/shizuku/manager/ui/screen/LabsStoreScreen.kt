@@ -68,6 +68,7 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -159,7 +160,9 @@ fun LabsStoreScreen(
                 Log.d("LabsStoreScreen", "Pending system install completed: $pkgName ($pluginName)")
                 Toast.makeText(context, "$pluginName installed successfully!", Toast.LENGTH_SHORT).show()
                 pendingSystemInstall = null
-                installedPlugins = LabPluginManager.loadPlugins(context)
+                scope.launch {
+                    installedPlugins = LabPluginManager.loadPlugins(context)
+                }
             }
         }
     }
@@ -625,6 +628,7 @@ private fun PluginCardContent(
     onLaunch: () -> Unit,
     onUninstall: () -> Unit,
 ) {
+    val hapticView = LocalView.current
     Column(
         modifier = Modifier.padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -709,7 +713,7 @@ private fun PluginCardContent(
                 Text("Installing...", style = MaterialTheme.typography.bodySmall)
             } else if (installedMatch != null) {
                 FilledTonalButton(onClick = {
-                    performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP)
+                    hapticView.performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP)
                     onLaunch()
                 }) {
                     Icon(Icons.AutoMirrored.Outlined.OpenInNew, contentDescription = null, modifier = Modifier.size(16.dp))
@@ -717,7 +721,7 @@ private fun PluginCardContent(
                     Text("Open")
                 }
                 OutlinedButton(onClick = {
-                    performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
+                    hapticView.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
                     onUninstall()
                 }) {
                     Icon(Icons.Outlined.Delete, contentDescription = null, modifier = Modifier.size(16.dp))
@@ -726,7 +730,7 @@ private fun PluginCardContent(
                 }
             } else {
                 FilledTonalButton(onClick = {
-                    performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP)
+                    hapticView.performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP)
                     onInstall()
                 }) {
                     Icon(Icons.Outlined.Download, contentDescription = null, modifier = Modifier.size(16.dp))

@@ -15,7 +15,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.ArrowBack
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Casino
 import androidx.compose.material.icons.outlined.Colorize
 import androidx.compose.material.icons.outlined.Download
@@ -27,11 +27,13 @@ import androidx.compose.material.icons.outlined.RoundedCorner
 import androidx.compose.material.icons.outlined.Shuffle
 import androidx.compose.material.icons.outlined.TextFields
 import androidx.compose.material.icons.outlined.Upload
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.Divider
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -62,7 +64,6 @@ import moe.shizuku.manager.R
 import moe.shizuku.manager.ShizukuSettings
 import moe.shizuku.manager.ui.theme.ThemeConfig
 import moe.shizuku.manager.ui.theme.ThemeStore
-import moe.shizuku.manager.utils.performHapticFeedback
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.horizontalScroll
@@ -74,6 +75,7 @@ fun ThemeSettingsScreen(
     onBackPress: () -> Unit,
 ) {
     val context = LocalContext.current
+    val view = LocalView.current
     var config by remember { mutableStateOf(ThemeStore.load(context)) }
     val scope = rememberCoroutineScope()
 
@@ -83,28 +85,26 @@ fun ThemeSettingsScreen(
                 title = { Text("Theme Settings") },
                 navigationIcon = {
                     IconButton(onClick = onBackPress) {
-                        Icon(ArrowBack, contentDescription = "Back")
+                        Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back")
                     }
                 },
                 actions = {
                     IconButton(onClick = {
-                        performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                        view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
                         // Reset to defaults
                         config = ThemeConfig()
                         ThemeStore.save(context, config)
                     }) {
-                        Icon(Restore, contentDescription = "Reset to defaults")
+                        Icon(Icons.Outlined.Restore, contentDescription = "Reset to defaults")
                     }
                     IconButton(onClick = {
-                        performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                        view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
                         // Generate random seed
-                        val randomColor = Color(
-                            (0xFF000000 + (Math.random() * 0xFFFFFF).toInt())
-                        )
-                        config = config.copy(seedColor = randomColor.value)
+                        val randomArgb = (0xFF000000.toInt() or (Math.random() * 0xFFFFFF).toInt())
+                        config = config.copy(seedColor = randomArgb)
                         ThemeStore.save(context, config)
                     }) {
-                        Icon(Casino, contentDescription = "Random seed color")
+                        Icon(Icons.Outlined.Casino, contentDescription = "Random seed color")
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -134,7 +134,7 @@ fun ThemeSettingsScreen(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        androidx.compose.material3.FilledButton(onClick = {}, modifier = Modifier.weight(1f)) {
+                        Button(onClick = {}, modifier = Modifier.weight(1f)) {
                             Text("Filled")
                         }
                         androidx.compose.material3.OutlinedButton(onClick = {}, modifier = Modifier.weight(1f)) {
@@ -157,23 +157,31 @@ fun ThemeSettingsScreen(
                         }
                     }
                     Spacer(Modifier.height(12.dp))
-                    androidx.compose.material3.Switch(
-                        checked = true,
-                        onCheckedChange = {},
-                        modifier = Modifier.align(Alignment.CenterStart)
-                    )
-                    androidx.compose.material3.Text("Switch", modifier = Modifier.align(Alignment.CenterVertically).padding(start = 8.dp))
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        androidx.compose.material3.Switch(
+                            checked = true,
+                            onCheckedChange = {}
+                        )
+                        androidx.compose.material3.Text("Switch", modifier = Modifier.padding(start = 8.dp))
+                    }
                     Spacer(Modifier.height(12.dp))
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        androidx.compose.material3.Chip(onClick = {}, modifier = Modifier.weight(1f)) {
-                            Text("Chip")
-                        }
-                        androidx.compose.material3.FilterChip(selected = true, onClick = {}, modifier = Modifier.weight(1f)) {
-                            Text("Selected")
-                        }
+                        AssistChip(
+                            onClick = {},
+                            label = { Text("Chip") },
+                            modifier = Modifier.weight(1f)
+                        )
+                        androidx.compose.material3.FilterChip(
+                            selected = true,
+                            onClick = {},
+                            label = { Text("Selected") },
+                            modifier = Modifier.weight(1f)
+                        )
                     }
                     Spacer(Modifier.height(12.dp))
                     androidx.compose.material3.Card(
@@ -193,33 +201,43 @@ fun ThemeSettingsScreen(
             }
 
             // Color Settings
-            SettingsSection(title = "Colors", icon = Palette) {
+            SettingsSection(title = "Colors", icon = Icons.Outlined.Palette) {
                 // Use System Color (Material You)
-                androidx.compose.material3.Switch(
-                    checked = config.useSystemColor,
-                    onCheckedChange = { checked ->
-                        config = config.copy(useSystemColor = checked)
-                        ThemeStore.save(context, config)
-                    }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Column {
+                    Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
                         Text("Use System Colors (Material You)", style = MaterialTheme.typography.bodyMedium)
                         Text("Follow system wallpaper colors (Android 12+)", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
+                    androidx.compose.material3.Switch(
+                        checked = config.useSystemColor,
+                        onCheckedChange = { checked ->
+                            config = config.copy(useSystemColor = checked)
+                            ThemeStore.save(context, config)
+                        }
+                    )
                 }
 
                 // AMOLED Dark Mode
-                androidx.compose.material3.Switch(
-                    checked = config.amoled,
-                    onCheckedChange = { checked ->
-                        config = config.copy(amoled = checked)
-                        ThemeStore.save(context, config)
-                    }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Column {
+                    Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
                         Text("AMOLED Black Dark Mode", style = MaterialTheme.typography.bodyMedium)
                         Text("Pure black backgrounds for OLED screens", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
+                    androidx.compose.material3.Switch(
+                        checked = config.amoled,
+                        onCheckedChange = { checked ->
+                            config = config.copy(amoled = checked)
+                            ThemeStore.save(context, config)
+                        }
+                    )
                 }
 
                 // Seed Color Picker
@@ -236,28 +254,28 @@ fun ThemeSettingsScreen(
                                 .background(Color(config.seedColor), androidx.compose.foundation.shape.RoundedCornerShape(8.dp))
                         )
                         OutlinedButton(onClick = {
-                            performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                            view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
                             // TODO: Show color picker dialog
                         }) {
-                            Icon(Palette, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Icon(Icons.Outlined.Palette, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(4.dp))
                             Text("Pick Color")
                         }
                         Spacer(Modifier.width(16.dp))
                         OutlinedButton(onClick = {
-                            performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
-                            val randomColor = Color((0xFF000000 + (Math.random() * 0xFFFFFF).toInt()))
-                            config = config.copy(seedColor = randomColor.value)
+                            view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                            val randomArgb = (0xFF000000.toInt() or (Math.random() * 0xFFFFFF).toInt())
+                            config = config.copy(seedColor = randomArgb)
                             ThemeStore.save(context, config)
                         }) {
-                            Icon(Shuffle, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Icon(Icons.Outlined.Shuffle, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(4.dp))
                             Text("Random")
                         }
                     }
                     Spacer(Modifier.height(8.dp))
                     Text(
-                        "Current seed: #${Integer.toHexString(config.seedColor).substring(2).uppercase()}",
+                        "Current seed: #${"%06X".format(config.seedColor and 0xFFFFFF)}",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -307,7 +325,7 @@ fun ThemeSettingsScreen(
             }
 
             // Palette Style
-            SettingsSection(title = "Palette Style", icon = Layers) {
+            SettingsSection(title = "Palette Style", icon = Icons.Outlined.Layers) {
                 Text("Choose how the color palette is generated from the seed", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(Modifier.height(8.dp))
                 Row(
@@ -334,7 +352,7 @@ fun ThemeSettingsScreen(
             }
 
             // Spec Version
-            SettingsSection(title = "Material Spec Version", icon = Layers) {
+            SettingsSection(title = "Material Spec Version", icon = Icons.Outlined.Layers) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -353,7 +371,7 @@ fun ThemeSettingsScreen(
             }
 
             // Typography
-            SettingsSection(title = "Typography", icon = TextFields) {
+            SettingsSection(title = "Typography", icon = Icons.Outlined.TextFields) {
                 Text("Font Scale", style = MaterialTheme.typography.bodyMedium)
                 Slider(
                     value = config.fontScale,
@@ -371,7 +389,7 @@ fun ThemeSettingsScreen(
             }
 
             // Shape / Corner Radius
-            SettingsSection(title = "Shape & Corners", icon = RoundedCorner) {
+            SettingsSection(title = "Shape & Corners", icon = Icons.Outlined.RoundedCorner) {
                 Row(
                     modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -396,7 +414,7 @@ fun ThemeSettingsScreen(
             }
 
             // Elevation
-            SettingsSection(title = "Elevation Level", icon = Layers) {
+            SettingsSection(title = "Elevation Level", icon = Icons.Outlined.Layers) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -415,17 +433,22 @@ fun ThemeSettingsScreen(
             }
 
             // Night Mode
-            SettingsSection(title = "Dark Mode", icon = Colorize) {
-                androidx.compose.material3.Switch(
-                    checked = ShizukuSettings.getNightMode() == androidx.appcompat.app.AppCompatDelegate.MODE_NIGHT_YES,
-                    onCheckedChange = { checked ->
-                        ShizukuSettings.setNightMode(if (checked) androidx.appcompat.app.AppCompatDelegate.MODE_NIGHT_YES else androidx.appcompat.app.AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM)
-                    }
+            SettingsSection(title = "Dark Mode", icon = Icons.Outlined.Colorize) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Column {
+                    Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
                         Text("Force Dark Mode", style = MaterialTheme.typography.bodyMedium)
                         Text("Override system setting", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
+                    androidx.compose.material3.Switch(
+                        checked = ShizukuSettings.getNightMode() == androidx.appcompat.app.AppCompatDelegate.MODE_NIGHT_YES,
+                        onCheckedChange = { checked ->
+                            ShizukuSettings.setNightMode(if (checked) androidx.appcompat.app.AppCompatDelegate.MODE_NIGHT_YES else androidx.appcompat.app.AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM)
+                        }
+                    )
                 }
                 Spacer(Modifier.height(8.dp))
                 val systemNightModeLabel = when (ShizukuSettings.getNightMode()) {
@@ -447,33 +470,33 @@ fun ThemeSettingsScreen(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     OutlinedButton(onClick = {
-                        performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                        view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
                         config = ThemeConfig()
                         ThemeStore.save(context, config)
                     }, modifier = Modifier.weight(1f)) {
-                        Icon(Restore, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Icon(Icons.Outlined.Restore, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(4.dp))
                         Text("Reset All")
                     }
                     FilledTonalButton(onClick = {
-                        performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                        view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
                         // Export theme config
                         val json = kotlinx.serialization.json.Json { ignoreUnknownKeys = true; encodeDefaults = true }
                         val jsonString = json.encodeToString(ThemeConfig.serializer(), config)
                         shareText(context, jsonString, "omnishizuku_theme.json")
                     }, modifier = Modifier.weight(1f)) {
-                        Icon(Download, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Icon(Icons.Outlined.Download, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(4.dp))
                         Text("Export")
                     }
                 }
                 Spacer(Modifier.height(8.dp))
                 OutlinedButton(onClick = {
-                    performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                    view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
                     // Import theme config
                     // TODO: Show file picker
                 }) {
-                    Icon(Upload, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Icon(Icons.Outlined.Upload, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(4.dp))
                     Text("Import Theme")
                 }
@@ -505,7 +528,7 @@ private fun SettingsSection(
                 }
                 Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
             }
-            Divider()
+            HorizontalDivider()
             content()
         }
     }
@@ -518,7 +541,6 @@ private fun ColorRoleField(
     onColorChanged: (Int) -> Unit,
     onClear: () -> Unit,
 ) {
-    val current = currentColor ?: Color.Unspecified
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -531,7 +553,7 @@ private fun ColorRoleField(
                     .size(40.dp)
                     .background(Color(currentColor), androidx.compose.foundation.shape.RoundedCornerShape(8.dp))
             )
-            Text("#${Integer.toHexString(currentColor).substring(2).uppercase()}", style = MaterialTheme.typography.bodySmall)
+            Text("#${"%06X".format(currentColor and 0xFFFFFF)}", style = MaterialTheme.typography.bodySmall)
             TextButton(onClick = onClear) {
                 Text("Clear")
             }
@@ -542,7 +564,7 @@ private fun ColorRoleField(
         OutlinedButton(onClick = {
             // TODO: Show color picker
         }) {
-            Icon(FormatColorFill, contentDescription = null, modifier = Modifier.size(18.dp))
+            Icon(Icons.Outlined.FormatColorFill, contentDescription = null, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(4.dp))
             Text(if (currentColor != null) "Change" else "Set")
         }

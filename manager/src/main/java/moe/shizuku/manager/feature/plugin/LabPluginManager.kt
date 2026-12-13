@@ -573,7 +573,7 @@ object LabPluginManager {
         }
     }
 
-    private fun isPluginInstalled(context: Context, def: LabPluginDefinition): Boolean {
+    private suspend fun isPluginInstalled(context: Context, def: LabPluginDefinition): Boolean {
         if (!def.componentClassName.isNullOrBlank()) {
             return runCatching {
                 context.packageManager.getActivityInfo(

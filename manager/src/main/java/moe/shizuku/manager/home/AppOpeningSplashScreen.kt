@@ -247,25 +247,27 @@ private fun CustomSplashAnimation(
     }
     
     if (hasCustomAnim && customAnimPath != null) {
-        // Try to load Lottie animation
-        androidx.compose.ui.platform.CompositionLocalProvider(
-            androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.platform.LocalDensity.current,
-            androidx.compose.ui.platform.LocalFontFamilyResolver provides androidx.compose.ui.platform.LocalFontFamilyResolver.current
-        ) {
-            androidx.compose.animation.lottie.LottieAnimation(
-                composition = androidx.compose.animation.lottie.rememberLottieComposition(
-                    androidx.compose.animation.lottie.LottieCompositionSpec.FileSource(
-                        java.io.File(customAnimPath)
-                    )
-                ),
-                iterations = androidx.compose.animation.core.LottieIterations.Finite(1),
-                contentScale = androidx.compose.ui.layout.ContentScale.Fit,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(MaterialTheme.colorScheme.surface),
-                onAnimationEnd = onAnimationEnd
-            )
+        val composition by com.airbnb.lottie.compose.rememberLottieComposition(
+            com.airbnb.lottie.compose.LottieCompositionSpec.File(customAnimPath)
+        )
+        val progress by com.airbnb.lottie.compose.animateLottieCompositionAsState(
+            composition = composition,
+            iterations = 1
+        )
+        LaunchedEffect(composition, progress) {
+            if (composition != null && progress >= 1f) {
+                onAnimationEnd()
+            }
         }
+        val surfaceColor = MaterialTheme.colorScheme.surface
+        com.airbnb.lottie.compose.LottieAnimation(
+            composition = composition,
+            progress = { progress },
+            contentScale = androidx.compose.ui.layout.ContentScale.Fit,
+            modifier = Modifier
+                .fillMaxSize()
+                .background(surfaceColor)
+        )
     } else {
         // Fallback to default
         DefaultSplashAnimation(onAnimationEnd = onAnimationEnd)

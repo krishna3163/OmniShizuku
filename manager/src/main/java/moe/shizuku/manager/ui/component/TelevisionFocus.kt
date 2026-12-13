@@ -1,18 +1,17 @@
 package moe.shizuku.manager.ui.component
 
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.indication
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.onFocusedBoundsChanged
 import androidx.compose.foundation.shape.CornerBasedShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -20,9 +19,11 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.focus.FocusTargetModifierNode
+import androidx.compose.ui.focus.Focusability
+import androidx.compose.ui.focus.getFocusedRect
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
@@ -33,8 +34,9 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
-import androidx.compose.ui.layout.LayoutCoordinates
-import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.node.DelegatingNode
+import androidx.compose.ui.node.ModifierNodeElement
+import androidx.compose.ui.platform.InspectorInfo
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.unit.dp
 import moe.shizuku.manager.ui.theme.LocalTelevision
@@ -55,6 +57,50 @@ private class FocusOutline {
     var shape by mutableStateOf<Shape?>(null)
     var hidden by mutableStateOf(false)
     var owner: Any? = null
+    var focusTick by mutableIntStateOf(0)
+    var focusTarget: FocusTargetModifierNode? = null
+}
+
+private class FocusOutlineTargetNode(
+    private var state: FocusOutline
+) : DelegatingNode() {
+    private val focusTarget = delegate(
+        FocusTargetModifierNode(
+            focusability = Focusability.Never,
+            onFocusChange = { _, _ -> state.focusTick++ }
+        )
+    )
+
+    override fun onAttach() {
+        state.focusTarget = focusTarget
+    }
+
+    override fun onDetach() {
+        if (state.focusTarget === focusTarget) {
+            state.focusTarget = null
+        }
+    }
+
+    fun updateState(newState: FocusOutline) {
+        state = newState
+        if (isAttached) {
+            state.focusTarget = focusTarget
+        }
+    }
+}
+
+private data class FocusOutlineTargetElement(
+    private val state: FocusOutline
+) : ModifierNodeElement<FocusOutlineTargetNode>() {
+    override fun create(): FocusOutlineTargetNode = FocusOutlineTargetNode(state)
+
+    override fun update(node: FocusOutlineTargetNode) {
+        node.updateState(state)
+    }
+
+    override fun InspectorInfo.inspectableProperties() {
+        name = "televisionFocusOutlineTarget"
+    }
 }
 
 private val LocalFocusOutline = staticCompositionLocalOf<FocusOutline?> { null }
@@ -74,7 +120,6 @@ private val LocalFocusOutline = staticCompositionLocalOf<FocusOutline?> { null }
  * is tall, which is what the app's buttons, chips, fields and cards are. Off a TV this is only
  * [content].
  */
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun TelevisionFocusOutline(content: @Composable () -> Unit) {
     if (!LocalTelevision.current) {
@@ -83,30 +128,18 @@ fun TelevisionFocusOutline(content: @Composable () -> Unit) {
     }
 
     val state = remember { FocusOutline() }
-    var container by remember { mutableStateOf<LayoutCoordinates?>(null) }
-    var focused by remember { mutableStateOf<Rect?>(null) }
     val color = MaterialTheme.colorScheme.primary
     val cardShape = MaterialTheme.shapes.large
 
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .onGloballyPositioned { container = it }
-            .onFocusedBoundsChanged { coordinates ->
-                val box = container
-                // Clipped to what is visible, so an item half scrolled under a bar is outlined
-                // where it can be seen rather than over the bar.
-                focused = if (coordinates != null && box != null &&
-                    coordinates.isAttached && box.isAttached
-                ) {
-                    box.localBoundingBoxOf(coordinates)
-                } else {
-                    null
-                }
-            }
+            .then(FocusOutlineTargetElement(state))
             .drawWithContent {
                 drawContent()
-                val bounds = focused ?: return@drawWithContent
+                @Suppress("UNUSED_EXPRESSION")
+                state.focusTick
+                val bounds = state.focusTarget?.getFocusedRect() ?: return@drawWithContent
                 if (bounds.isEmpty || state.hidden) return@drawWithContent
 
                 val gap = OutlineGap.toPx()

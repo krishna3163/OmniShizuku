@@ -197,8 +197,6 @@ public class ShizukuSettings {
         getPreferences().edit().putBoolean(USE_CLASSIC_NAV, enabled).apply();
     }
 
-    public static final String STARTUP_ANIMATION = "startup_animation";
-
     public static int getStartupAnimation() {
         return getPreferences().getInt(STARTUP_ANIMATION, 0);
     }

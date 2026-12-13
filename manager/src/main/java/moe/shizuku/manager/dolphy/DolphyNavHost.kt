@@ -11,10 +11,15 @@ import androidx.compose.material.icons.rounded.Nfc
 import androidx.compose.material.icons.rounded.QrCodeScanner
 import androidx.compose.material.icons.rounded.Router
 import androidx.compose.material.icons.rounded.Settings
-import androidx.compose.material.icons.rounded.TvRemote
+import androidx.compose.material.icons.rounded.SettingsRemote
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -41,9 +46,10 @@ fun DolphyNavHost(viewModel: DolphyMainViewModel, onBackPress: () -> Unit) {
     val currentSection by viewModel.currentSection.collectAsStateWithLifecycle()
     
     // Navigate when viewModel section changes
+    val currentBackStackEntry by navController.currentBackStackEntryAsState()
     androidx.compose.runtime.LaunchedEffect(currentSection) {
         val targetRoute = currentSection.name.lowercase()
-        val currentRoute = navController.currentBackStackEntryAsState().value?.destination?.route
+        val currentRoute = currentBackStackEntry?.destination?.route
         if (currentRoute != targetRoute) {
             navController.navigate(targetRoute) {
                 launchSingleTop = true
@@ -116,7 +122,7 @@ fun DolphyBottomNavBar(
     val items = listOf(
         DolphyNavItem(DolphySection.BLUETOOTH, "Bluetooth", androidx.compose.material.icons.Icons.Rounded.Bluetooth),
         DolphyNavItem(DolphySection.NFC, "NFC", androidx.compose.material.icons.Icons.Rounded.Nfc),
-        DolphyNavItem(DolphySection.IR, "IR", androidx.compose.material.icons.Icons.Rounded.TvRemote),
+        DolphyNavItem(DolphySection.IR, "IR", androidx.compose.material.icons.Icons.Rounded.SettingsRemote),
         DolphyNavItem(DolphySection.NETWORK, "Network", androidx.compose.material.icons.Icons.Rounded.Router),
         DolphyNavItem(DolphySection.QR, "QR", androidx.compose.material.icons.Icons.Rounded.QrCodeScanner),
         DolphyNavItem(DolphySection.PLUGINS, "Plugins", androidx.compose.material.icons.Icons.Rounded.Extension),
@@ -129,25 +135,25 @@ fun DolphyBottomNavBar(
     ) {
         items.forEach { item ->
             val selected = currentSection == item.section
-            androidx.compose.material3.NavigationBarItem(
+            NavigationBarItem(
                 selected = selected,
                 onClick = { onSectionSelected(item.section) },
                 icon = {
-                    androidx.compose.material3.Icon(
+                    Icon(
                         imageVector = item.icon,
                         contentDescription = item.title,
                         modifier = Modifier.padding(8.dp)
                     )
                 },
                 label = {
-                    androidx.compose.material3.Text(
+                    Text(
                         text = item.title,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         fontSize = 10.sp
                     )
                 },
-                colors = androidx.compose.material3.NavigationBarItemDefaults.colors(
+                colors = NavigationBarItemDefaults.colors(
                     selectedIconColor = MaterialTheme.colorScheme.primary,
                     selectedTextColor = MaterialTheme.colorScheme.primary,
                     unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,

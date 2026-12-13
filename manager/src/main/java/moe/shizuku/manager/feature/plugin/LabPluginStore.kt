@@ -11,6 +11,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.MapSerializer
 import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
 import moe.shizuku.manager.utils.PackageNameValidator
 import moe.shizuku.manager.module.ModuleCatalog
@@ -234,23 +235,21 @@ object PluginUpdateStore {
         val installedWithRepo = plugins.filter { it.installed && it.definition.githubRepo?.isNotBlank() == true }
 
         for (plugin in installedWithRepo) {
-            val repo = LabPluginStore.normalizeGitHubRepo(plugin.definition.githubRepo!!)
+            val repo = LabPluginStore.normalizeGitHubRepo(plugin.definition.githubRepo ?: "") ?: continue
             val currentVersion = plugin.installedVersion?.removePrefix("v") ?: ""
             
             val latestVersion = try {
-                ModuleCatalog.latestRelease(repo)?.tagName?.removePrefix("v")
+                ModuleCatalog.latestRelease(repo)?.tag?.removePrefix("v")
             } catch (e: Exception) {
                 null
             }
 
-            val hasUpdate = latestVersion?.let { 
-                !it.isNullOrBlank() && compareVersions(it, currentVersion) > 0 
-            } ?: false
+            val hasUpdate = !latestVersion.isNullOrBlank() && compareVersions(latestVersion, currentVersion) > 0
 
-            if (hasUpdate) {
+            if (hasUpdate && latestVersion != null) {
                 result[plugin.id] = latestVersion
                 setUpdateAvailable(context, plugin.id, true)
-                setLastKnownVersion(context, plugin.id, latestVersion!!)
+                setLastKnownVersion(context, plugin.id, latestVersion)
             } else {
                 result[plugin.id] = null
                 setUpdateAvailable(context, plugin.id, false)
@@ -499,7 +498,7 @@ object PluginBackupStore {
         )
 
         val jsonString = json.encodeToString(backupSerializer, backup)
-        return Base64.encodeToString(jsonString.toByteArray(), Base64.NO_WRAP)
+        return@withContext Base64.encodeToString(jsonString.toByteArray(), Base64.NO_WRAP)
     }
 
     /**

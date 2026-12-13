@@ -21,10 +21,11 @@ import moe.shizuku.manager.search.indexing.SearchIndexBuilder
 import moe.shizuku.manager.module.AdbModule
 import moe.shizuku.manager.settings.SettingsSection
 import moe.shizuku.manager.ui.Detail
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.material.icons.rounded.MenuButton
-import androidx.compose.foundation.clickable
+import androidx.compose.ui.text.input.ImeAction
+import kotlinx.coroutines.launch
 
 @Composable
 fun UniversalSearchSheet(
@@ -40,34 +41,74 @@ fun UniversalSearchSheet(
     onRunShellCommand: (String) -> Unit,
     onDismiss: () -> Unit
 ) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     var query by remember { mutableStateOf("") }
     val searchIndex = remember(selectedTab, modules, dolphyEnabled) {
         SearchIndexBuilder.buildIndex(
-            context = LocalContext.current,
+            context = context,
             modules = modules,
             dolphyEnabled = dolphyEnabled
         )
     }
-    
-    val currentEngine = searchRepository.currentEngine
+
+    var currentEngine by remember { mutableStateOf(searchRepository.currentEngine) }
     val engine = searchRepository.getEngine(currentEngine)
-    
-    val filteredResults = remember(query, searchIndex, currentEngine) {
+
+    val filteredResults by produceState<List<SearchResult>>(
+        initialValue = emptyList(),
+        key1 = query,
+        key2 = searchIndex,
+        key3 = currentEngine
+    ) {
         val q = query.trim().lowercase()
-        if (q.isEmpty()) {
-            searchIndex.items.take(20).map { SearchResult(it, 1f, listOf()) }
+        value = if (q.isEmpty()) {
+            searchIndex.items.take(20).map { SearchResult(it, 1f, emptyList()) }
         } else if (engine != null) {
             engine.search(q, searchIndex.items, 30)
         } else {
             searchIndex.items.filter { it.title.lowercase().contains(q) }
                 .take(30)
-                .map { SearchResult(it, 1f, listOf()) }
+                .map { SearchResult(it, 1f, emptyList()) }
+        }
+    }
+
+    fun handleResultClick(result: SearchResult) {
+        val item = result.item
+        when (item.action) {
+            is SearchAction.OpenScreen -> {
+                item.screenRoute?.let { route ->
+                    when {
+                        route.startsWith("labs_") || route == "shizuku_start" || route == "shizuku_stop" -> {
+                            Detail.entries.firstOrNull { it.name == route.removePrefix("labs_") }?.let { onOpenDetail(it) }
+                        }
+                        route.startsWith("settings_") -> {
+                            SettingsSection.entries.firstOrNull { it.name.lowercase() == route.removePrefix("settings_") }?.let { onOpenSettingsSection(it) }
+                        }
+                        route == "module_webui" -> item.settingsKey?.let { onOpenModuleWebUi(it) }
+                        else -> Detail.entries.firstOrNull { it.name == route }?.let { onOpenDetail(it) } ?: onOpenTab(0)
+                    }
+                }
+                onDismiss()
+            }
+            is SearchAction.ToggleSetting -> {
+                // TODO: Implement settings toggle via Shizuku
+                onDismiss()
+            }
+            is SearchAction.RunCommand -> {
+                item.shellCommand?.let { onRunShellCommand(it) }
+                onDismiss()
+            }
+            is SearchAction.OpenDolphySection -> {
+                item.dolphySection?.let { onOpenDolphySection(it) }
+                onDismiss()
+            }
         }
     }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        sheetShape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
+        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
     ) {
         Column(
             modifier = Modifier
@@ -91,7 +132,13 @@ fun UniversalSearchSheet(
                 // Engine selector dropdown
                 EngineSelectorMenu(
                     currentEngine = currentEngine,
-                    repository = searchRepository
+                    repository = searchRepository,
+                    onEngineSelected = { type ->
+                        scope.launch {
+                            searchRepository.setCurrentEngine(type)
+                            currentEngine = type
+                        }
+                    }
                 )
             }
             
@@ -111,8 +158,8 @@ fun UniversalSearchSheet(
                 singleLine = true,
                 shape = RoundedCornerShape(16.dp),
                 modifier = Modifier.fillMaxWidth(),
-                keyboardOptions = androidx.compose.ui.text.input.KeyboardOptions(
-                    imeAction = androidx.compose.ui.text.input.ImeAction.Search
+                keyboardOptions = KeyboardOptions(
+                    imeAction = ImeAction.Search
                 )
             )
             
@@ -172,7 +219,10 @@ fun UniversalSearchSheet(
                                 }
                                 TextButton(
                                     onClick = {
-                                        searchRepository.setEngine(SearchEngineType.KEYWORD)
+                                        scope.launch {
+                                            searchRepository.setCurrentEngine(SearchEngineType.KEYWORD)
+                                            currentEngine = SearchEngineType.KEYWORD
+                                        }
                                     }
                                 ) {
                                     Text("Use Word Search")
@@ -210,39 +260,6 @@ fun UniversalSearchSheet(
             }
         }
     }
-
-    fun handleResultClick(result: SearchResult) {
-        val item = result.item
-        when (item.action) {
-            is SearchAction.OpenScreen -> {
-                item.screenRoute?.let { route ->
-                    when {
-                        route.startsWith("labs_") || route == "shizuku_start" || route == "shizuku_stop" -> {
-                            Detail.values().firstOrNull { it.name == route.replace("labs_", "") }?.let { onOpenDetail(it) }
-                        }
-                        route.startsWith("settings_") -> {
-                            SettingsSection.entries.firstOrNull { it.name.lowercase() == route.replace("settings_", "") }?.let { onOpenSettingsSection(it) }
-                        }
-                        route == "module_webui" -> item.settingsKey?.let { onOpenModuleWebUi(it) }
-                        else -> onOpenTab(0)
-                    }
-                }
-                onDismiss()
-            }
-            is SearchAction.ToggleSetting -> {
-                // TODO: Implement settings toggle via Shizuku
-                onDismiss()
-            }
-            is SearchAction.RunCommand -> {
-                item.shellCommand?.let { onRunShellCommand(it) }
-                onDismiss()
-            }
-            is SearchAction.OpenDolphySection -> {
-                item.dolphySection?.let { onOpenDolphySection(it) }
-                onDismiss()
-            }
-        }
-    }
 }
 
 private fun getTabTitle(selectedTab: Int): String = when (selectedTab) {
@@ -257,7 +274,8 @@ private fun getTabTitle(selectedTab: Int): String = when (selectedTab) {
 @Composable
 fun EngineSelectorMenu(
     currentEngine: SearchEngineType,
-    repository: moe.shizuku.manager.search.model.SearchEngineRepository
+    repository: moe.shizuku.manager.search.model.SearchEngineRepository,
+    onEngineSelected: (SearchEngineType) -> Unit
 ) {
     var expanded by remember { mutableStateOf(false) }
     val engineInfos = repository.engineInfos
@@ -296,7 +314,7 @@ fun EngineSelectorMenu(
                         }
                     },
                     onClick = {
-                        repository.setEngine(type)
+                        onEngineSelected(type)
                         expanded = false
                     }
                 )
@@ -308,7 +326,7 @@ fun EngineSelectorMenu(
 @Composable
 fun EngineStatusIndicator(engine: AiSearchEngine) {
     val status = engine.downloadStatus.value
-    val progress = engine.downloadProgress.collectAsState().value
+    val progress = engine.downloadProgress.collectAsState(initial = 0f).value
     
     if (status == DownloadStatus.DOWNLOADING) {
         Row(
@@ -316,7 +334,7 @@ fun EngineStatusIndicator(engine: AiSearchEngine) {
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            CircularProgressIndicator(progress = progress, modifier = Modifier.size(16.dp))
+            CircularProgressIndicator(progress = { progress }, modifier = Modifier.size(16.dp))
             Text("Downloading model... ${(progress * 100).toInt()}%", style = MaterialTheme.typography.bodySmall)
         }
     } else if (status == DownloadStatus.FAILED) {

@@ -14,6 +14,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.Serializable
+import moe.shizuku.manager.feature.plugin.LabsStoreCacheRepository.toStorePluginEntry
 
 object LabsOfflineStoreRepository {
     private const val TAG = "LabsOfflineStoreRepo"
@@ -95,8 +96,8 @@ object LabsOfflineStoreRepository {
 
     suspend fun addPendingInstall(context: Context, pluginId: String, pluginName: String) = withContext(Dispatchers.IO) {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        val raw = prefs.getString(KEY_PENDING, "[]")
-        val pending = json.decodeFromString(pendingSerializer, raw).toMutableList()
+        val raw = prefs.getString(KEY_PENDING, "[]") ?: "[]"
+        val pending = runCatching { json.decodeFromString(pendingSerializer, raw) }.getOrDefault(emptyList()).toMutableList()
         if (pending.none { it.pluginId == pluginId }) {
             pending.add(PendingInstall(pluginId, pluginName))
             prefs.edit().putString(KEY_PENDING, json.encodeToString(pendingSerializer, pending)).apply()
@@ -105,14 +106,14 @@ object LabsOfflineStoreRepository {
 
     suspend fun getPendingInstalls(context: Context): List<PendingInstall> = withContext(Dispatchers.IO) {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        val raw = prefs.getString(KEY_PENDING, "[]")
-        json.decodeFromString(pendingSerializer, raw)
+        val raw = prefs.getString(KEY_PENDING, "[]") ?: "[]"
+        runCatching { json.decodeFromString(pendingSerializer, raw) }.getOrDefault(emptyList())
     }
 
     suspend fun removePendingInstall(context: Context, pluginId: String) = withContext(Dispatchers.IO) {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        val raw = prefs.getString(KEY_PENDING, "[]")
-        val pending = json.decodeFromString(pendingSerializer, raw).filter { it.pluginId != pluginId }
+        val raw = prefs.getString(KEY_PENDING, "[]") ?: "[]"
+        val pending = runCatching { json.decodeFromString(pendingSerializer, raw) }.getOrDefault(emptyList()).filter { it.pluginId != pluginId }
         prefs.edit().putString(KEY_PENDING, json.encodeToString(pendingSerializer, pending)).apply()
     }
 

@@ -4,9 +4,7 @@ import android.content.Context
 import androidx.room.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.SerialName
 
 @Entity(tableName = "labs_store_cache", indices = [Index(value = ["repoFullName"], unique = true)])
 data class CachedStoreEntry(
@@ -134,7 +132,7 @@ object LabsStoreCacheRepository {
                 repoFullName = repoFullName,
                 htmlUrl = htmlUrl,
                 category = category,
-                kind = PluginKind.valueOf(kind),
+                kind = runCatching { PluginKind.valueOf(kind) }.getOrDefault(PluginKind.ADB_MODULE),
                 packageName = packageName,
                 moduleId = moduleId,
                 zipUrl = zipUrl,
@@ -150,44 +148,25 @@ object LabsStoreCacheRepository {
     }
 }
 
-@Serializable
-data class StorePluginRecord(
-    val id: String = "",
-    val name: String = "",
-    val description: String = "",
-    val author: String = "",
-    @SerialName("repo_full_name") val repoFullName: String = "",
-    val category: String = "Plugins",
-    val kind: PluginKind = PluginKind.ADB_MODULE,
-    @SerialName("package_name") val packageName: String? = null,
-    @SerialName("module_id") val moduleId: String? = null,
-    @SerialName("zip_url") val zipUrl: String? = null,
-    @SerialName("apk_url") val apkUrl: String? = null,
-    val license: String = "",
-    @SerialName("requires_shizuku") val requiresShizuku: Boolean = true,
-    @SerialName("verified_by_curator") val verifiedByCurator: Boolean = false,
-    val stars: Int = 0,
-) {
-    fun toStorePluginEntry(): StorePluginEntry = StorePluginEntry(
-        id = id,
-        name = name,
-        description = description,
-        author = author,
-        repoFullName = repoFullName,
-        htmlUrl = if (repoFullName.isNotBlank()) "https://github.com/$repoFullName" else "",
-        category = category,
-        kind = kind,
-        packageName = packageName,
-        moduleId = moduleId,
-        zipUrl = zipUrl,
-        apkUrl = apkUrl,
-        sourceArchiveUrl = zipUrl ?: "https://github.com/$repoFullName/archive/refs/heads/main.zip",
-        license = license,
-        requiresShizuku = requiresShizuku,
-        verifiedByCurator = verifiedByCurator,
-        stars = stars,
-    )
-}
+fun StorePluginRecord.toStorePluginEntry(): StorePluginEntry = StorePluginEntry(
+    id = id,
+    name = name,
+    description = description,
+    author = author,
+    repoFullName = repoFullName,
+    htmlUrl = if (repoFullName.isNotBlank()) "https://github.com/$repoFullName" else "",
+    category = category,
+    kind = kind,
+    packageName = packageName,
+    moduleId = moduleId,
+    zipUrl = zipUrl,
+    apkUrl = apkUrl,
+    sourceArchiveUrl = zipUrl ?: "https://github.com/$repoFullName/archive/refs/heads/main.zip",
+    license = license,
+    requiresShizuku = requiresShizuku,
+    verifiedByCurator = verifiedByCurator,
+    stars = stars,
+)
 
 fun StorePluginEntry.toRecord(): StorePluginRecord = StorePluginRecord(
     id = id,
