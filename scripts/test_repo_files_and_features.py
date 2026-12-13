@@ -140,8 +140,13 @@ class RepoFileAndFeatureIntegrityTest(unittest.TestCase):
             self.assertNotIn("android.intent.category.LAUNCHER", content, rel_manifest)
             self.assertNotIn("android.intent.action.MAIN", content, rel_manifest)
 
+        dolphy_manifest = (ROOT / "dolphy/src/main/AndroidManifest.xml").read_text(encoding="utf-8")
+        self.assertNotIn("moe.shizuku.plugin.ACTION_LAB_PLUGIN", dolphy_manifest)
+        self.assertNotIn("rikka.shizuku.ShizukuProvider", dolphy_manifest)
+        self.assertNotIn("android.intent.category.LAUNCHER", dolphy_manifest)
+        self.assertNotIn("android.intent.action.MAIN", dolphy_manifest)
+
         companion_manifests = [
-            ("dolphy/src/main/AndroidManifest.xml", "plugin.dolphy"),
             ("plugin-wallyou/src/main/AndroidManifest.xml", "plugin.wallyou"),
         ]
         for rel_manifest, expected_id in companion_manifests:
