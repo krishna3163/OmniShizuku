@@ -1,5 +1,5 @@
 plugins {
-    id 'com.android.application'
+    id 'com.android.library'
     id 'org.jetbrains.kotlin.plugin.compose'
     id 'org.jetbrains.kotlin.plugin.serialization'
     id 'com.google.devtools.ksp'
@@ -10,11 +10,7 @@ android {
     namespace = 'com.droid.dolphy'
 
     defaultConfig {
-        applicationId "com.krishna.omnishizuku.plugin.dolphy"
-        versionCode rootProject.ext.versionCode
-        versionName rootProject.ext.versionName
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
-        multiDexEnabled = true
         ndk {
             abiFilters += ["armeabi-v7a", "arm64-v8a", "x86", "x86_64"]
         }
@@ -50,26 +46,11 @@ android {
         }
     }
 
-    dependenciesInfo {
-        includeInApk false
-    }
-
     lint {
         checkReleaseBuilds false
         abortOnError false
     }
-
-    signingConfigs {
-        sign
-    }
-    buildTypes {
-        release {
-            signingConfig = signingConfigs.sign
-        }
-    }
 }
-
-apply from: rootProject.file('signing.gradle')
 
 chaquopy {
     defaultConfig {
