@@ -260,6 +260,10 @@ dependencies {
     implementation project(':tasker')
     implementation project(':database')
     implementation project(':dolphy')
+    // First-party feature APKs are now compiled into the host APK as Android libraries.
+    implementation project(':plugin-debloater')
+    implementation project(':plugin-enforcedoze')
+    implementation project(':plugin-shizutools')
     implementation 'io.coil-kt:coil-compose:2.6.0'
     compileOnly project(':nightdog')
     testImplementation project(':nightdog')
