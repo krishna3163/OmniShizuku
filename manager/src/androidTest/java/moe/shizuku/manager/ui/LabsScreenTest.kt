@@ -2,11 +2,13 @@ package moe.shizuku.manager.ui
 
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.unit.dp
 import moe.shizuku.manager.ui.screen.LabsScreen
@@ -27,11 +29,13 @@ class LabsScreenTest {
         }
 
         composeRule.onNodeWithText("Search tools").performTextReplacement("audio")
-        composeRule.onNodeWithText("Audio Stream Master").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("labs_items_list").performScrollToNode(hasText("Audio Stream Master"))
+        composeRule.onNodeWithText("Audio Stream Master").assertIsDisplayed()
 
         composeRule.onNodeWithContentDescription("Clear search").performClick()
         composeRule.onNodeWithText("Search tools").performTextReplacement("display")
-        composeRule.onNodeWithText("Display").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("labs_items_list").performScrollToNode(hasText("Display"))
+        composeRule.onNodeWithText("Display").assertIsDisplayed()
     }
 
     @Test
@@ -44,7 +48,8 @@ class LabsScreenTest {
         }
 
         composeRule.onNodeWithText("Search tools").performTextReplacement("audio")
-        composeRule.onNodeWithText("Audio Stream Master").performScrollTo().performClick()
+        composeRule.onNodeWithTag("labs_items_list").performScrollToNode(hasText("Audio Stream Master"))
+        composeRule.onNodeWithText("Audio Stream Master").performClick()
 
         assert(selected == Detail.AUDIO_MASTER)
     }

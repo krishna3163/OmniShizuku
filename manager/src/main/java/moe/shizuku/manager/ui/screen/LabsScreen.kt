@@ -90,6 +90,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -166,10 +167,10 @@ private enum class LabCategory(
     @StringRes val titleRes: Int,
     @StringRes val descriptionRes: Int
 ) {
-    PLUGINS(R.string.labs_category_plugins, R.string.labs_category_plugins_desc),
     APP_MANAGEMENT(R.string.labs_category_app_management, R.string.labs_category_app_management_desc),
     SYSTEM_CONTROLS(R.string.labs_category_system_controls, R.string.labs_category_system_controls_desc),
     UTILITIES(R.string.labs_category_utilities, R.string.labs_category_utilities_desc),
+    PLUGINS(R.string.labs_category_plugins, R.string.labs_category_plugins_desc),
     COMPANION_APPS(R.string.labs_category_companion_apps, R.string.labs_category_companion_apps_desc),
     MY_SERVICES(R.string.labs_category_my_services, R.string.labs_category_my_services_desc)
 }
@@ -1099,7 +1100,9 @@ fun LabsScreen(
                     LazyVerticalGrid(
                         columns = GridCells.Adaptive(minSize = 150.dp),
                         state = gridState,
-                        modifier = Modifier.fillMaxSize(),
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .testTag("labs_items_list"),
                         contentPadding = PaddingValues(
                             start = 16.dp,
                             top = 10.dp,
@@ -1186,7 +1189,9 @@ fun LabsScreen(
                 ) {
                     LazyColumn(
                         state = listState,
-                        modifier = Modifier.fillMaxSize(),
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .testTag("labs_items_list"),
                         contentPadding = PaddingValues(
                             start = 16.dp,
                             top = 10.dp,
