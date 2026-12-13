@@ -14,11 +14,6 @@ android {
         compose = true
         buildConfig = true
     }
-
-    dependenciesInfo {
-        includeInApk false
-    }
-
     lint {
         checkReleaseBuilds false
         abortOnError false
