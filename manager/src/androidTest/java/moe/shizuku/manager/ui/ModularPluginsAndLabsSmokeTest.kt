@@ -15,7 +15,7 @@ import moe.shizuku.manager.feature.plugin.ModularPluginSpec
 import moe.shizuku.manager.ui.screen.LabsScreen
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
-import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import org.junit.Rule
 import org.junit.Test
 
@@ -62,7 +62,7 @@ class ModularPluginsAndLabsSmokeTest {
         composeRule.waitUntil(timeoutMillis = 5_000) {
             composeRule.onAllNodesWithText("Search tools").fetchSemanticsNodes().isNotEmpty()
         }
-        composeRule.onNodeWithText("Search tools").performTextInput("debloater")
+        composeRule.onNodeWithText("Search tools").performTextReplacement("debloater")
         composeRule.waitUntil(timeoutMillis = 5_000) {
             composeRule.onAllNodesWithText("Universal Debloater (UAD)").fetchSemanticsNodes().isNotEmpty()
         }
