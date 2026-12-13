@@ -1,5 +1,5 @@
 plugins {
-    id 'com.android.application'
+    id 'com.android.library'
     id 'org.jetbrains.kotlin.plugin.compose'
 }
 
@@ -7,9 +7,6 @@ android {
     namespace = 'moe.shizuku.plugin.debloater'
 
     defaultConfig {
-        applicationId "com.krishna.omnishizuku.plugin.debloater"
-        versionCode rootProject.ext.versionCode
-        versionName rootProject.ext.versionName
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -17,11 +14,6 @@ android {
         compose = true
         buildConfig = true
     }
-
-    dependenciesInfo {
-        includeInApk false
-    }
-
     lint {
         checkReleaseBuilds false
         abortOnError false
@@ -33,18 +25,7 @@ android {
             returnDefaultValues = true
         }
     }
-
-    signingConfigs {
-        sign
-    }
-    buildTypes {
-        release {
-            signingConfig = signingConfigs.sign
-        }
-    }
 }
-
-apply from: rootProject.file('signing.gradle')
 
 dependencies {
     implementation project(':plugin-core')

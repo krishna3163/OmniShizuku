@@ -133,16 +133,15 @@ jobs:
           set -o pipefail
           "$SDKMANAGER" "platforms;android-37.1" "build-tools;37.0.0" "ndk;29.0.14206865" "cmake;3.22.1"
 
-      - name: Build Debug & AndroidTest APKs across Manager & Plugins
+      - name: Build host APK and compile AndroidTest targets for feature libraries
         run: |
           set -euo pipefail
           chmod +x gradlew
           ./gradlew \
             :shell:assembleDebug :stub:assembleDebug \
             :manager:assembleDebug :manager:compileDebugAndroidTestKotlin \
-            :plugin-debloater:assembleDebug :plugin-debloater:compileDebugAndroidTestKotlin \
-            :plugin-enforcedoze:assembleDebug \
-            :plugin-shizutools:assembleDebug :plugin-shizutools:compileDebugAndroidTestKotlin \
+            :plugin-debloater:compileDebugAndroidTestKotlin \
+            :plugin-shizutools:compileDebugAndroidTestKotlin \
             :plugin-wallyou:assembleDebug :plugin-wallyou:compileDebugAndroidTestKotlin \
             :dolphy:compileDebugKotlin \
             --stacktrace --no-daemon

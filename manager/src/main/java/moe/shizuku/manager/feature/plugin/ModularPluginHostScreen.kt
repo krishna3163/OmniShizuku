@@ -32,6 +32,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
@@ -205,10 +206,10 @@ fun ModularPluginHostScreen(
                                     tint = MaterialTheme.colorScheme.onSecondaryContainer
                                 )
                                 val ver = livePlugin.installedVersion?.let { " · v$it" }.orEmpty()
-                                val kindLabel = if (livePlugin.kind == PluginKind.ADB_MODULE) {
-                                    "ADB Module WebUI"
-                                } else {
-                                    "Standalone Plugin APK"
+                                val kindLabel = when {
+                                    livePlugin.definition.componentClassName != null -> "Bundled feature"
+                                    livePlugin.kind == PluginKind.ADB_MODULE -> "ADB Module WebUI"
+                                    else -> "Standalone Plugin APK"
                                 }
                                 Text(
                                     "Installed ($kindLabel$ver)",
@@ -227,6 +228,34 @@ fun ModularPluginHostScreen(
                                 )
                             }
                         }
+                    }
+                }
+            }
+
+            if (pluginState?.definition?.componentClassName != null) {
+                val bundled = requireNotNull(pluginState)
+                ElevatedCard(modifier = Modifier.fillMaxWidth()) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Launch access", style = MaterialTheme.typography.titleSmall)
+                            Text(
+                                if (bundled.enabled) "Opening this feature from OmniShizuku is enabled" else "Opening is disabled; any existing background service may continue running",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Switch(
+                            checked = bundled.enabled,
+                            onCheckedChange = { enabled ->
+                                LabPluginManager.setBundledModuleEnabled(context, bundled.id, enabled)
+                                refreshTick++
+                            },
+                            enabled = !loading
+                        )
                     }
                 }
             }
@@ -273,7 +302,7 @@ fun ModularPluginHostScreen(
                             handleResult(res)
                         }
                     },
-                    enabled = busyMessage == null,
+                    enabled = busyMessage == null && (livePlugin.definition.componentClassName == null || livePlugin.enabled),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Icon(Icons.AutoMirrored.Outlined.OpenInNew, contentDescription = null)

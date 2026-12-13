@@ -24,11 +24,11 @@ OmniShizuku is licensed as a whole under the GNU General Public License v3.0
    https://github.com/legendsayantan/ShizuTools
    Copyright (C) legendsayantan
    Licensed under GNU GPL-3.0; see licenses/ShizuTools-GPL-3.0.txt.
-   Adapted under manager/src/main/java/moe/shizuku/manager/audio/ (AudioMaster,
-   MixedAudio, SoundMaster, PipStarter, SoundProfile), freeze/, debloater/,
-   lookback/LookbackActivity.kt, themepatcher/ThemePatcherService.kt, and
-   receiver/IntentReceiver.kt. Modified for OmniShizuku Compose UI and safety
-   checks; original @author attributions are preserved.
+   Adapted under plugin-shizutools/src/main/java/moe/shizuku/plugin/shizutools/
+   (AudioMaster, MixedAudio, SoundMaster, Freezer, LookBack and ThemePatcher),
+   with related manager integrations under manager/src/main/java/moe/shizuku/manager/.
+   The plugin-shizutools project is now a bundled Android library compiled into
+   the host APK. Original @author attributions are preserved.
 
 4. Universal Android Debloater (UAD / UAD-NG)
    https://github.com/0x192/universal-android-debloater
@@ -36,7 +36,8 @@ OmniShizuku is licensed as a whole under the GNU General Public License v3.0
    Copyright (C) UAD & Universal Debloater Alliance contributors
    Licensed under GNU GPL-3.0; see LICENSE.
    Provides debloat safety classifications and the bundled package database
-   at manager/src/main/assets/uad_lists.json used by manager/.../debloater/.
+   at plugin-debloater/src/main/assets/uad_lists.json, now packaged through the
+   bundled Android library; manager-side integration remains under manager/.
 
 5. EnforceDoze (and ForceDoze)
    https://github.com/Akylas/EnforceDoze
@@ -44,8 +45,9 @@ OmniShizuku is licensed as a whole under the GNU General Public License v3.0
    Copyright (C) Akylas / ForceDoze (Suyash Srijan) contributors
    Licensed under GNU GPL-3.0; see LICENSE.
    Adapted with Compose UI and atomic state-machine supervision under
-   manager/src/main/java/moe/shizuku/manager/doze/ and
-   manager/src/main/java/moe/shizuku/manager/tile/EnforceDozeTileService.kt.
+   plugin-enforcedoze/src/main/java/moe/shizuku/plugin/enforcedoze/ and
+   manager/src/main/java/moe/shizuku/manager/doze/. The plugin-enforcedoze
+   project is now a bundled Android library compiled into the host APK.
 
 6. Quick-Tile-Settings
    https://github.com/RBN-Apps/Quick-Tile-Settings

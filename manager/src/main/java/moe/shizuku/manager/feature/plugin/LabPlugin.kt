@@ -26,6 +26,8 @@ data class LabPluginDefinition(
     val description: String,
     val kind: PluginKind,
     val packageName: String? = null,
+    /** Host-package Activity entry point for a build-time bundled feature. */
+    val componentClassName: String? = null,
     val moduleId: String? = null,
     val githubRepo: String? = null,
     val apkUrl: String? = null,
@@ -59,8 +61,8 @@ data class LabPlugin(
 }
 
 /**
- * Built-in directory of popular external plugins that work alongside OmniShizuku without
- * incorporating their source code into this repository.
+ * Curated first-party bundled features and external companion plugins. Bundled entries use
+ * componentClassName and are compiled into the host APK; external entries remain separate apps.
  */
 object BuiltInPluginCatalog {
 
@@ -80,9 +82,10 @@ object BuiltInPluginCatalog {
         LabPluginDefinition(
             id = "plugin.debloater",
             name = "Universal Debloater (UAD)",
-            description = "Standalone OmniPluginContract Debloater APK with bundled 1.6 MB UAD-NG database.",
+            description = "Bundled UAD-NG safety-ranked package debloater and restore feature.",
             kind = PluginKind.COMPANION_APK,
-            packageName = "com.krishna.omnishizuku.plugin.debloater",
+            packageName = null,
+            componentClassName = "moe.shizuku.plugin.debloater.DebloaterActivity",
             githubRepo = "krishna3163/OmniShizuku",
             releaseUrl = "https://github.com/krishna3163/OmniShizuku/releases",
             category = "App Management",
@@ -92,9 +95,10 @@ object BuiltInPluginCatalog {
         LabPluginDefinition(
             id = "plugin.dolphy",
             name = "Dolphy Hardware Lab",
-            description = "Standalone OmniPluginContract Dolphy APK (IR remotes, BLE tools, NFC/RFID & Flipper assets).",
+            description = "Bundled Dolphy Hardware Lab with IR, BLE, NFC/RFID and Flipper tools.",
             kind = PluginKind.COMPANION_APK,
-            packageName = "com.krishna.omnishizuku.plugin.dolphy",
+            packageName = null,
+            componentClassName = "com.droid.dolphy.MainActivity",
             githubRepo = "krishna3163/OmniShizuku",
             releaseUrl = "https://github.com/krishna3163/OmniShizuku/releases",
             category = "Utilities",
@@ -118,9 +122,10 @@ object BuiltInPluginCatalog {
         LabPluginDefinition(
             id = "plugin.enforcedoze",
             name = "EnforceDoze (Deep Sleep)",
-            description = "Standalone OmniPluginContract EnforceDoze APK (aggressive Doze service, motion sensor killing & tunables).",
+            description = "Bundled EnforceDoze feature with deep-idle controls and scheduled monitoring.",
             kind = PluginKind.COMPANION_APK,
-            packageName = "com.krishna.omnishizuku.plugin.enforcedoze",
+            packageName = null,
+            componentClassName = "moe.shizuku.plugin.enforcedoze.EnforceDozeActivity",
             githubRepo = "krishna3163/OmniShizuku",
             releaseUrl = "https://github.com/krishna3163/OmniShizuku/releases",
             category = "System Controls",
@@ -130,9 +135,10 @@ object BuiltInPluginCatalog {
         LabPluginDefinition(
             id = "plugin.shizutools",
             name = "ShizuTools Suite",
-            description = "Standalone OmniPluginContract ShizuTools APK (AudioMaster, MixedAudio, SoundMaster, ThemePatcher, Freezer & LookBack).",
+            description = "Bundled ShizuTools suite: AudioMaster, MixedAudio, SoundMaster, ThemePatcher, Freezer and LookBack.",
             kind = PluginKind.COMPANION_APK,
-            packageName = "com.krishna.omnishizuku.plugin.shizutools",
+            packageName = null,
+            componentClassName = "moe.shizuku.plugin.shizutools.ShizuToolsActivity",
             githubRepo = "krishna3163/OmniShizuku",
             releaseUrl = "https://github.com/krishna3163/OmniShizuku/releases",
             category = "System Controls",

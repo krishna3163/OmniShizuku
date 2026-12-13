@@ -44,7 +44,12 @@ class ModularPluginCatalogTest {
             assertNotNull("Missing from plugins/store.json: $id", rec)
             assertNotNull("Missing from BuiltInPluginCatalog.curated: $id", curated)
             assertEquals("Kind mismatch for $id", curated?.kind, rec?.kind)
-            assertEquals("Package mismatch for $id", curated?.packageName, rec?.packageName)
+            if (curated?.componentClassName == null) {
+                assertEquals("Package mismatch for $id", curated?.packageName, rec?.packageName)
+            } else {
+                assertNull("Bundled features must not have a companion APK package: $id", curated?.packageName)
+                assertTrue("Bundled feature must declare a host Activity: $id", curated?.componentClassName?.isNotBlank() == true)
+            }
             assertEquals("ModuleId mismatch for $id", curated?.moduleId, rec?.moduleId)
         }
     }
