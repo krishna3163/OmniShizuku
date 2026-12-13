@@ -127,15 +127,24 @@ class RepoFileAndFeatureIntegrityTest(unittest.TestCase):
                         )
         self.assertGreater(src_count, 200, "Expected >200 Kotlin/Java source files across subprojects")
 
-    def test_extracted_plugin_manifests_declare_omni_plugin_contract(self) -> None:
-        plugin_manifests = [
-            ("dolphy/src/main/AndroidManifest.xml", "plugin.dolphy"),
+    def test_bundled_and_companion_plugin_manifests_are_declared_correctly(self) -> None:
+        bundled_manifests = [
             ("plugin-debloater/src/main/AndroidManifest.xml", "plugin.debloater"),
             ("plugin-enforcedoze/src/main/AndroidManifest.xml", "plugin.enforcedoze"),
             ("plugin-shizutools/src/main/AndroidManifest.xml", "plugin.shizutools"),
+        ]
+        for rel_manifest, expected_id in bundled_manifests:
+            content = (ROOT / rel_manifest).read_text(encoding="utf-8")
+            self.assertIn(expected_id, content, rel_manifest)
+            self.assertIn('android:exported="false"', content, rel_manifest)
+            self.assertNotIn("android.intent.category.LAUNCHER", content, rel_manifest)
+            self.assertNotIn("android.intent.action.MAIN", content, rel_manifest)
+
+        companion_manifests = [
+            ("dolphy/src/main/AndroidManifest.xml", "plugin.dolphy"),
             ("plugin-wallyou/src/main/AndroidManifest.xml", "plugin.wallyou"),
         ]
-        for rel_manifest, expected_id in plugin_manifests:
+        for rel_manifest, expected_id in companion_manifests:
             content = (ROOT / rel_manifest).read_text(encoding="utf-8")
             self.assertIn("moe.shizuku.plugin.ACTION_LAB_PLUGIN", content, rel_manifest)
             self.assertIn(expected_id, content, rel_manifest)
