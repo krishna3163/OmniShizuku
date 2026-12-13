@@ -160,10 +160,8 @@ jobs:
           chmod +x ./gradlew
           ./gradlew \
             :common:testDebugUnitTest :database:testDebugUnitTest :server:testDebugUnitTest \
-            :nightdog:testDebugUnitTest :tasker:testDebugUnitTest :plugin-core:testDebugUnitTest \
-            :plugin-debloater:testDebugUnitTest :plugin-enforcedoze:testDebugUnitTest \
-            :plugin-shizutools:testDebugUnitTest :plugin-wallyou:testDebugUnitTest \
-            :dolphy:testDebugUnitTest :manager:testDebugUnitTest \
+            :nightdog:testDebugUnitTest :tasker:testDebugUnitTest \
+            :manager:testDebugUnitTest \
             :shell:assembleRelease :stub:assembleRelease :manager:assembleRelease \
             "-PomniVersionName=${OMNI_VERSION_NAME}" --stacktrace --no-daemon
           ./gradlew :manager:bundleRelease "-PomniVersionName=${OMNI_VERSION_NAME}" --stacktrace --no-daemon

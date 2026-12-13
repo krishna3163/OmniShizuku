@@ -22,9 +22,9 @@ class LabPluginManagerTest {
         val dolphy = byId["plugin.dolphy"]
         val callRecorder = byId["plugin.shizucallrecorder"]
 
-        assertNull(dolphy?.packageName)
-        assertEquals("com.droid.dolphy.MainActivity", dolphy?.componentClassName)
-        assertEquals("krishna3163/OmniShizuku", dolphy?.githubRepo)
+        assertEquals("com.krishna.omnishizuku.plugin.dolphy", dolphy?.packageName)
+        assertNull(dolphy?.componentClassName)
+        assertEquals("krishna3163/OmniShizuku-Labs", dolphy?.githubRepo)
         assertEquals("com.kitsumed.shizucallrecorder", callRecorder?.packageName)
         assertEquals("kitsumed/ShizuCallRecorder", callRecorder?.githubRepo)
     }

@@ -1,30 +1,32 @@
 package moe.shizuku.manager.dolphy
 
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Memory
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.lifecycle.viewmodel.compose.viewModel
-import com.droid.dolphy.DolphyHost
-import moe.shizuku.manager.ui.theme.ShizukuTheme
+import androidx.compose.ui.unit.dp
+import moe.shizuku.manager.feature.plugin.ModularPluginHostScreen
+import moe.shizuku.manager.feature.plugin.ModularPluginSpec
 
 @Composable
-fun DolphyScreen(onBackPress: () -> Unit) {
-    ShizukuTheme {
-        Surface(
-            modifier = Modifier.fillMaxSize(),
-            color = MaterialTheme.colorScheme.background
-        ) {
-            Box(
-                modifier = Modifier.fillMaxSize(),
-                contentAlignment = Alignment.Center
-            ) {
-                DolphyHost()
-            }
-        }
-    }
+fun DolphyScreen(
+    onBackPress: () -> Unit,
+    onOpenLabsStore: () -> Unit = {}
+) {
+    ModularPluginHostScreen(
+        spec = ModularPluginSpec(
+            pluginId = "plugin.dolphy",
+            title = "Dolphy Hardware Lab",
+            subtitle = "Standalone Dolphy companion plugin APK hosted in OmniShizuku-Labs with Dolphy-app-Plugins support.",
+            sizeNote = "Standalone OmniPluginContract APK · Hosted in OmniShizuku-Labs",
+            highlights = listOf(
+                "IR remotes, Flipper-IRDB assets, BLE tools, NFC/RFID & BadUSB lab",
+                "Network diagnostics, QR tools & direct Dolphy-app-Plugins store",
+                "Runs cleanly as an external GPL-3.0 plugin installed from OmniShizuku-Labs"
+            ),
+            icon = Icons.Outlined.Memory
+        ),
+        bottomPadding = 0.dp,
+        onBack = onBackPress,
+        onOpenLabsStore = onOpenLabsStore
+    )
 }

@@ -4,6 +4,7 @@ import android.content.Context
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
+import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
 
@@ -42,15 +43,22 @@ object MagiskModuleStore {
             if (!forceRefresh) {
                 cache[slug]?.let { return@withContext it }
             }
-            val remoteStoreItems = remoteUrlFor(slug)?.let { url ->
-                runCatching { parseRemoteCatalogJson(fetchUrl(url), slug) }
-                    .getOrDefault(emptyList())
+            val remoteRaw = remoteUrlFor(slug)?.let { url ->
+                runCatching { fetchUrl(url) }.getOrNull()
+            }
+            if (!remoteRaw.isNullOrBlank() && context != null) {
+                runCatching {
+                    File(context.filesDir, "store_cache_$slug.json").writeText(remoteRaw, Charsets.UTF_8)
+                }
+            }
+            val remoteStoreItems = remoteRaw?.let { raw ->
+                runCatching { parseRemoteCatalogJson(raw, slug) }.getOrDefault(emptyList())
             }.orEmpty()
-            val assetItems = if (remoteStoreItems.isEmpty() && slug == CAT_AXMANAGER_PLUGIN && context != null) {
-                loadAxManagerAssets(context)
+            val cachedItems = if (remoteStoreItems.isEmpty() && context != null) {
+                loadCachedCatalogJson(context, slug)
             } else emptyList()
             val items = remoteStoreItems
-                .ifEmpty { assetItems }
+                .ifEmpty { cachedItems }
                 .ifEmpty {
                     runCatching {
                         val html = fetchUrl("https://www.magiskmodule.com/category/$slug")
@@ -110,36 +118,10 @@ object MagiskModuleStore {
         }
     }.getOrDefault(emptyList())
 
-    private fun loadAxManagerAssets(context: Context): List<StoreCategoryItem> = runCatching {
-        val raw = context.assets.open("axmanager_plugins.json").bufferedReader().use { it.readText() }
-        val arr = JSONArray(raw)
-        buildList {
-            for (i in 0 until arr.length()) {
-                val obj = arr.getJSONObject(i)
-                val name = obj.optString("name").trim()
-                val author = obj.optString("author").trim()
-                val version = obj.optString("version").trim()
-                val installs = obj.optString("installs").trim()
-                val url = obj.optString("url").trim()
-                if (name.isBlank() || url.isBlank()) continue
-                val summary = listOfNotNull(
-                    author.takeIf { it.isNotBlank() },
-                    version.takeIf { it.isNotBlank() },
-                    installs.takeIf { it.isNotBlank() }?.let { "$it installs" }
-                ).joinToString(" · ")
-                add(
-                    StoreCategoryItem(
-                        id = url.hashCode() + i,
-                        title = name,
-                        summary = summary,
-                        contentHtml = "",
-                        link = url,
-                        imageUrl = null,
-                        categorySlug = CAT_AXMANAGER_PLUGIN
-                    )
-                )
-            }
-        }
+    private fun loadCachedCatalogJson(context: Context, slug: String): List<StoreCategoryItem> = runCatching {
+        val file = File(context.filesDir, "store_cache_$slug.json")
+        if (!file.isFile) return emptyList()
+        parseRemoteCatalogJson(file.readText(Charsets.UTF_8), slug)
     }.getOrDefault(emptyList())
 
     suspend fun fetchPostHtml(link: String): String = withContext(Dispatchers.IO) {

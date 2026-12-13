@@ -1,6 +1,9 @@
 pluginManagement {
     repositories {
         google()
+        maven {
+            url = uri("https://maven-central.storage-download.googleapis.com/maven2")
+        }
         mavenLocal()
         mavenCentral()
         maven { url = uri("https://maven.aliyun.com/repository/public") }
@@ -22,6 +25,9 @@ dependencyResolutionManagement {
     repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
     repositories {
         google()
+        maven {
+            url = uri("https://maven-central.storage-download.googleapis.com/maven2")
+        }
         mavenLocal()
         mavenCentral()
         maven { url = uri("https://maven.aliyun.com/repository/public") }
@@ -56,12 +62,6 @@ include ':nightdog'
 include ':tasker'
 include ':database'
 include ':app-process'
-include ':dolphy'
-include ':plugin-core'
-include ':plugin-debloater'
-include ':plugin-enforcedoze'
-include ':plugin-shizutools'
-include ':plugin-wallyou'
 
 def root = "api"
 

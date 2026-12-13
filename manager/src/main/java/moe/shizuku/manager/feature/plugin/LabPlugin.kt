@@ -61,8 +61,7 @@ data class LabPlugin(
 }
 
 /**
- * Curated first-party bundled features and external companion plugins. Bundled entries use
- * componentClassName and are compiled into the host APK; external entries remain separate apps.
+ * Curated external companion plugins and ADB modules hosted in OmniShizuku-Labs and upstream repos.
  */
 object BuiltInPluginCatalog {
 
@@ -82,12 +81,11 @@ object BuiltInPluginCatalog {
         LabPluginDefinition(
             id = "plugin.debloater",
             name = "Universal Debloater (UAD)",
-            description = "Bundled UAD-NG safety-ranked package debloater and restore feature.",
+            description = "Standalone UAD-NG safety-ranked package debloater and restore plugin APK.",
             kind = PluginKind.COMPANION_APK,
-            packageName = null,
-            componentClassName = "moe.shizuku.plugin.debloater.DebloaterActivity",
-            githubRepo = "krishna3163/OmniShizuku",
-            releaseUrl = "https://github.com/krishna3163/OmniShizuku/releases",
+            packageName = "com.krishna.omnishizuku.plugin.debloater",
+            githubRepo = "krishna3163/OmniShizuku-Labs",
+            releaseUrl = "https://github.com/krishna3163/OmniShizuku-Labs/releases",
             category = "App Management",
             requiresShizuku = true,
             curated = true,
@@ -95,12 +93,11 @@ object BuiltInPluginCatalog {
         LabPluginDefinition(
             id = "plugin.dolphy",
             name = "Dolphy Hardware Lab",
-            description = "Bundled Dolphy Hardware Lab with IR, BLE, NFC/RFID and Flipper tools.",
+            description = "Standalone Dolphy Hardware Lab plugin APK with IR, BLE, NFC/RFID, Flipper & Dolphy-app-Plugins support.",
             kind = PluginKind.COMPANION_APK,
-            packageName = null,
-            componentClassName = "com.droid.dolphy.MainActivity",
-            githubRepo = "krishna3163/OmniShizuku",
-            releaseUrl = "https://github.com/krishna3163/OmniShizuku/releases",
+            packageName = "com.krishna.omnishizuku.plugin.dolphy",
+            githubRepo = "krishna3163/OmniShizuku-Labs",
+            releaseUrl = "https://github.com/krishna3163/OmniShizuku-Labs/releases",
             category = "Utilities",
             requiresShizuku = false,
             curated = true,
@@ -111,9 +108,9 @@ object BuiltInPluginCatalog {
             description = "Offline ADB Module WebUI plugin for status bar icons, clock seconds, immersive bars & animation scales.",
             kind = PluginKind.ADB_MODULE,
             moduleId = "omnishizuku_systemui_tuner",
-            githubRepo = "krishna3163/OmniShizuku",
+            githubRepo = "krishna3163/OmniShizuku-Labs",
             zipUrl = "https://raw.githubusercontent.com/krishna3163/OmniShizuku-Labs/main/zips/omnishizuku-systemui-tuner.zip",
-            releaseUrl = "https://github.com/krishna3163/OmniShizuku/releases",
+            releaseUrl = "https://github.com/krishna3163/OmniShizuku-Labs/releases",
             category = "System Controls",
             requiresShizuku = true,
             curated = true,
@@ -122,12 +119,11 @@ object BuiltInPluginCatalog {
         LabPluginDefinition(
             id = "plugin.enforcedoze",
             name = "EnforceDoze (Deep Sleep)",
-            description = "Bundled EnforceDoze feature with deep-idle controls and scheduled monitoring.",
+            description = "Standalone EnforceDoze plugin APK with deep-idle controls and scheduled monitoring.",
             kind = PluginKind.COMPANION_APK,
-            packageName = null,
-            componentClassName = "moe.shizuku.plugin.enforcedoze.EnforceDozeActivity",
-            githubRepo = "krishna3163/OmniShizuku",
-            releaseUrl = "https://github.com/krishna3163/OmniShizuku/releases",
+            packageName = "com.krishna.omnishizuku.plugin.enforcedoze",
+            githubRepo = "krishna3163/OmniShizuku-Labs",
+            releaseUrl = "https://github.com/krishna3163/OmniShizuku-Labs/releases",
             category = "System Controls",
             requiresShizuku = true,
             curated = true,
@@ -135,12 +131,11 @@ object BuiltInPluginCatalog {
         LabPluginDefinition(
             id = "plugin.shizutools",
             name = "ShizuTools Suite",
-            description = "Bundled ShizuTools suite: AudioMaster, MixedAudio, SoundMaster, ThemePatcher, Freezer and LookBack.",
+            description = "Standalone ShizuTools plugin APK: AudioMaster, MixedAudio, SoundMaster, ThemePatcher, Freezer and LookBack.",
             kind = PluginKind.COMPANION_APK,
-            packageName = null,
-            componentClassName = "moe.shizuku.plugin.shizutools.ShizuToolsActivity",
-            githubRepo = "krishna3163/OmniShizuku",
-            releaseUrl = "https://github.com/krishna3163/OmniShizuku/releases",
+            packageName = "com.krishna.omnishizuku.plugin.shizutools",
+            githubRepo = "krishna3163/OmniShizuku-Labs",
+            releaseUrl = "https://github.com/krishna3163/OmniShizuku-Labs/releases",
             category = "System Controls",
             requiresShizuku = true,
             curated = true,

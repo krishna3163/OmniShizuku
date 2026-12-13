@@ -1,20 +1,16 @@
 #!/usr/bin/env python3
-"""
-Repo-wide file, asset, XML, JSON, license, and modular feature integrity tests.
-Covers every subproject in OmniShizuku so broken manifests, corrupt JSON assets,
-stale references to extracted packages, or missing license notices fail fast.
-"""
+"""Static file, manifest, asset, license, and external-repo wiring integrity tests."""
 
 from pathlib import Path
 import json
 import re
 import unittest
 import xml.etree.ElementTree as ET
-import zipfile
 
 ROOT = Path(__file__).resolve().parent.parent
 
 GRADLE_SUBPROJECTS = [
+    "api",
     "common",
     "database",
     "server",
@@ -24,12 +20,6 @@ GRADLE_SUBPROJECTS = [
     "nightdog",
     "tasker",
     "manager",
-    "dolphy",
-    "plugin-core",
-    "plugin-debloater",
-    "plugin-enforcedoze",
-    "plugin-shizutools",
-    "plugin-wallyou",
 ]
 
 EXTRACTED_MANAGER_PACKAGES = [
@@ -41,6 +31,7 @@ EXTRACTED_MANAGER_PACKAGES = [
     "moe.shizuku.manager.lookback",
     "moe.shizuku.manager.wallyou",
     "net.youapps.wallpaper_apis",
+    "com.droid.dolphy",
 ]
 
 
@@ -53,7 +44,6 @@ class RepoFileAndFeatureIntegrityTest(unittest.TestCase):
             if not src_dir.is_dir():
                 continue
             for xml_path in src_dir.rglob("*.xml"):
-                # Skip generated or third-party build outputs if any
                 if "build" in xml_path.parts:
                     continue
                 xml_count += 1
@@ -65,42 +55,26 @@ class RepoFileAndFeatureIntegrityTest(unittest.TestCase):
 
     def test_all_json_assets_and_plugin_catalog_are_valid(self) -> None:
         json_paths = [
-            ROOT / "plugins" / "store.json",
-            ROOT / "manager" / "src" / "main" / "assets" / "axmanager_plugins.json",
             ROOT / "manager" / "src" / "main" / "assets" / "contributors.json",
             ROOT / "manager" / "src" / "main" / "assets" / "trackers.json",
-            ROOT / "plugin-debloater" / "src" / "main" / "assets" / "uad_lists.json",
         ]
         for path in json_paths:
             self.assertTrue(path.is_file(), f"Missing JSON asset: {path.relative_to(ROOT)}")
             data = json.loads(path.read_text(encoding="utf-8-sig"))
             self.assertTrue(len(data) > 0, f"JSON asset is empty: {path.relative_to(ROOT)}")
 
-        store = json.loads((ROOT / "plugins" / "store.json").read_text(encoding="utf-8"))
-        ids = [entry["id"] for entry in store]
-        self.assertEqual(len(ids), len(set(ids)), "Duplicate plugin IDs in plugins/store.json")
-        self.assertNotIn("plugin.wallyou", ids, "plugin.wallyou must remain hidden from plugins/store.json")
-        for expected in (
-            "plugin.shizucallrecorder",
-            "plugin.debloater",
-            "plugin.dolphy",
-            "module.systemui_tuner",
-            "plugin.enforcedoze",
-            "plugin.shizutools",
+        # Extracted plugin assets must stay outside the core host APK
+        for removed in (
+            ROOT / "manager" / "src" / "main" / "assets" / "uad_lists.json",
+            ROOT / "manager" / "src" / "main" / "assets" / "axmanager_plugins.json",
+            ROOT / "plugins" / "store.json",
         ):
-            self.assertIn(expected, ids, f"Missing expected store entry: {expected}")
-
-        # Verify large UAD asset moved out of core :manager APK
-        self.assertFalse(
-            (ROOT / "manager" / "src" / "main" / "assets" / "uad_lists.json").exists(),
-            "uad_lists.json must not remain bundled inside core :manager assets",
-        )
+            self.assertFalse(removed.exists(), f"Plugin asset should remain external: {removed.relative_to(ROOT)}")
 
     def test_source_files_have_valid_packages_and_no_stale_extracted_imports(self) -> None:
         pkg_re = re.compile(r"^\s*package\s+[a-zA-Z0-9_.]+", re.MULTILINE)
         src_count = 0
         for sub in GRADLE_SUBPROJECTS:
-            # dolphy assets contain unrelated scripts; only check Kotlin/Java dirs
             src_root = ROOT / sub / "src"
             if not src_root.is_dir():
                 continue
@@ -109,15 +83,8 @@ class RepoFileAndFeatureIntegrityTest(unittest.TestCase):
                     continue
                 src_count += 1
                 text = code_path.read_text(encoding="utf-8", errors="replace")
-                self.assertTrue(
-                    len(text.strip()) > 0,
-                    f"Empty source file: {code_path.relative_to(ROOT)}",
-                )
-                self.assertRegex(
-                    text,
-                    pkg_re,
-                    f"Missing package declaration in {code_path.relative_to(ROOT)}",
-                )
+                self.assertTrue(len(text.strip()) > 0, f"Empty source file: {code_path.relative_to(ROOT)}")
+                self.assertRegex(text, pkg_re, f"Missing package declaration in {code_path.relative_to(ROOT)}")
                 if sub == "manager" and code_path.name != "NotificationRegistry.kt":
                     for stale in EXTRACTED_MANAGER_PACKAGES:
                         self.assertNotRegex(
@@ -127,32 +94,21 @@ class RepoFileAndFeatureIntegrityTest(unittest.TestCase):
                         )
         self.assertGreater(src_count, 200, "Expected >200 Kotlin/Java source files across subprojects")
 
-    def test_bundled_and_companion_plugin_manifests_are_declared_correctly(self) -> None:
-        bundled_manifests = [
-            ("plugin-debloater/src/main/AndroidManifest.xml", "plugin.debloater"),
-            ("plugin-enforcedoze/src/main/AndroidManifest.xml", "plugin.enforcedoze"),
-            ("plugin-shizutools/src/main/AndroidManifest.xml", "plugin.shizutools"),
-        ]
-        for rel_manifest, expected_id in bundled_manifests:
-            content = (ROOT / rel_manifest).read_text(encoding="utf-8")
-            self.assertIn(expected_id, content, rel_manifest)
-            self.assertIn('android:exported="false"', content, rel_manifest)
-            self.assertNotIn("android.intent.category.LAUNCHER", content, rel_manifest)
-            self.assertNotIn("android.intent.action.MAIN", content, rel_manifest)
+    def test_external_plugin_repo_wiring_is_declared_correctly(self) -> None:
+        manifest = (ROOT / "manager/src/main/AndroidManifest.xml").read_text(encoding="utf-8")
+        self.assertIn("moe.shizuku.plugin.ACTION_LAB_PLUGIN", manifest)
 
-        dolphy_manifest = (ROOT / "dolphy/src/main/AndroidManifest.xml").read_text(encoding="utf-8")
-        self.assertNotIn("moe.shizuku.plugin.ACTION_LAB_PLUGIN", dolphy_manifest)
-        self.assertNotIn("rikka.shizuku.ShizukuProvider", dolphy_manifest)
-        self.assertNotIn("android.intent.category.LAUNCHER", dolphy_manifest)
-        self.assertNotIn("android.intent.action.MAIN", dolphy_manifest)
+        labs_catalog = (ROOT / "manager/src/main/java/moe/shizuku/manager/feature/plugin/LabsPluginStoreCatalog.kt").read_text(encoding="utf-8")
+        self.assertIn("https://raw.githubusercontent.com/krishna3163/OmniShizuku-Labs/main/store.json", labs_catalog)
 
-        companion_manifests = [
-            ("plugin-wallyou/src/main/AndroidManifest.xml", "plugin.wallyou"),
-        ]
-        for rel_manifest, expected_id in companion_manifests:
-            content = (ROOT / rel_manifest).read_text(encoding="utf-8")
-            self.assertIn("moe.shizuku.plugin.ACTION_LAB_PLUGIN", content, rel_manifest)
-            self.assertIn(expected_id, content, rel_manifest)
+        magisk_store = (ROOT / "manager/src/main/java/moe/shizuku/manager/module/MagiskModuleStore.kt").read_text(encoding="utf-8")
+        self.assertIn("https://raw.githubusercontent.com/krishna3163/OmniShizuku-AxPlugin/main/plugins.json", magisk_store)
+        self.assertIn("https://raw.githubusercontent.com/krishna3163/OmniShizuku-ADB-Magisk/main/root-modules.json", magisk_store)
+        self.assertIn("https://raw.githubusercontent.com/krishna3163/OmniShizuku-ADB-Magisk/main/non-root-modules.json", magisk_store)
+
+        curated_store = (ROOT / "manager/src/main/java/moe/shizuku/manager/module/CuratedAppFeedStore.kt").read_text(encoding="utf-8")
+        self.assertIn("krishna3163/best_shizuku_apps_for_android_no_root", curated_store)
+        self.assertIn("krishna3163/best-root-apps-for-android", curated_store)
 
     def test_required_license_and_notice_files_exist(self) -> None:
         required_files = [
@@ -164,10 +120,7 @@ class RepoFileAndFeatureIntegrityTest(unittest.TestCase):
             "licenses/ODbL-1.0.txt",
             "licenses/ShizuKeeper-MIT.txt",
             "licenses/Shizuku-API-MIT.txt",
-            "licenses/ShizuTools-GPL-3.0.txt",
             "licenses/TRACKER_DATA_LICENSE.md",
-            "dolphy/LICENSE.txt",
-            "plugin-wallyou/LICENSE",
         ]
         for rel in required_files:
             p = ROOT / rel
@@ -180,8 +133,6 @@ class RepoFileAndFeatureIntegrityTest(unittest.TestCase):
             "rushiranpise/Shizuku-Next",
             "HmnDev-Tech/shevery",
             "sameerasw/essentials",
-            "EnforceDoze",
-            "legendsayantan/ShizuTools",
             "RBN-Apps/Quick-Tile-Settings",
             "AhmetCanArslan/ShizuWall",
             "Exodus Privacy",
@@ -191,13 +142,13 @@ class RepoFileAndFeatureIntegrityTest(unittest.TestCase):
         ):
             self.assertIn(upstream, notice, f"Missing upstream attribution in NOTICE: {upstream}")
 
-    def test_module_zips_match_source_directories(self) -> None:
-        mod_dir = ROOT / "plugins" / "modules" / "systemui-tuner"
-        zip_file = ROOT / "plugins" / "zips" / "omnishizuku-systemui-tuner.zip"
-        self.assertTrue(zip_file.is_file(), "Missing generated omnishizuku-systemui-tuner.zip")
-        expected_members = {p.relative_to(mod_dir).as_posix() for p in mod_dir.rglob("*") if p.is_file()}
-        with zipfile.ZipFile(zip_file, "r") as zf:
-            self.assertEqual(set(zf.namelist()), expected_members)
+    def test_extracted_plugin_dirs_removed_from_host_repo(self) -> None:
+        settings = (ROOT / "settings.gradle").read_text(encoding="utf-8")
+        for mod in ("dolphy", "plugin-core", "plugin-debloater", "plugin-enforcedoze", "plugin-shizutools", "plugin-wallyou"):
+            self.assertNotIn(f":{mod}", settings, f"Extracted module :{mod} still in settings.gradle")
+            self.assertFalse((ROOT / mod).exists(), f"Extracted plugin dir still in host repo: {mod}")
+        for extra in ("plugins", "test-modules"):
+            self.assertFalse((ROOT / extra).exists(), f"Extracted folder still in host repo: {extra}")
 
 
 if __name__ == "__main__":

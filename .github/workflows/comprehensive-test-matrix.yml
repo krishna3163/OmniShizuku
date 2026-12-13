@@ -60,12 +60,6 @@ jobs:
           - server
           - nightdog
           - tasker
-          - plugin-core
-          - plugin-debloater
-          - plugin-enforcedoze
-          - plugin-shizutools
-          - plugin-wallyou
-          - dolphy
           - manager
     steps:
       - name: Checkout repository
@@ -140,18 +134,14 @@ jobs:
           ./gradlew \
             :shell:assembleDebug :stub:assembleDebug \
             :manager:assembleDebug :manager:compileDebugAndroidTestKotlin \
-            :plugin-debloater:compileDebugAndroidTestKotlin \
-            :plugin-shizutools:compileDebugAndroidTestKotlin \
-            :plugin-wallyou:assembleDebug :plugin-wallyou:compileDebugAndroidTestKotlin \
-            :dolphy:compileDebugKotlin \
             --stacktrace --no-daemon
 
       - name: Report APK sizes to Job Summary
         if: always()
         run: |
           {
-            echo "## Modular APK Size Report"
-            for apk in manager/build/outputs/apk/debug/*.apk plugin-*/build/outputs/apk/debug/*.apk plugins/zips/*.zip; do
+            echo "## Host APK Size Report"
+            for apk in manager/build/outputs/apk/debug/*.apk; do
               [ -f "$apk" ] && echo "- \`$apk\`: $(du -h "$apk" | cut -f1)"
             done
           } >> "$GITHUB_STEP_SUMMARY"

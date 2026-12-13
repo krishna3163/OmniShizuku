@@ -58,7 +58,6 @@ import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Memory
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.Tune
-import moe.shizuku.manager.dolphy.DolphyScreen
 import moe.shizuku.manager.feature.plugin.ModularPluginHostScreen
 import moe.shizuku.manager.feature.plugin.ModularPluginSpec
 import moe.shizuku.manager.dns.PrivateDnsScreen
@@ -197,7 +196,23 @@ fun DetailHost(
                         onBack = onBack,
                         onOpenLabsStore = { onOpenDetail(Detail.LABS_STORE) }
                     )
-                    Detail.DOLPHY -> DolphyScreen(onBackPress = onBack)
+                    Detail.DOLPHY -> ModularPluginHostScreen(
+                        spec = ModularPluginSpec(
+                            pluginId = "plugin.dolphy",
+                            title = "Dolphy Hardware Lab",
+                            subtitle = "Extracted into the standalone Dolphy companion plugin APK in OmniShizuku-Labs (with Dolphy-app-Plugins catalog support) to keep the core manager lightweight.",
+                            sizeNote = "Standalone OmniPluginContract APK · Hosted in OmniShizuku-Labs",
+                            highlights = listOf(
+                                "IR remotes, Flipper-IRDB assets, BLE tools, NFC/RFID & BadUSB lab",
+                                "Network diagnostics, QR tools & direct Dolphy-app-Plugins store",
+                                "Runs cleanly as an external GPL-3.0 plugin installed from OmniShizuku-Labs"
+                            ),
+                            icon = Icons.Outlined.Memory
+                        ),
+                        bottomPadding = 0.dp,
+                        onBack = onBack,
+                        onOpenLabsStore = { onOpenDetail(Detail.LABS_STORE) }
+                    )
                     Detail.SYSTEMUI_TUNER -> ModularPluginHostScreen(
                         spec = ModularPluginSpec(
                             pluginId = "module.systemui_tuner",

@@ -73,7 +73,8 @@ object LabPluginManager {
     }
 
     private const val TAG = "LabPluginManager"
-    private const val FIRST_PARTY_REPO = "krishna3163/OmniShizuku"
+    private const val FIRST_PARTY_REPO = "krishna3163/OmniShizuku-Labs"
+    private val FIRST_PARTY_REPOS = setOf("krishna3163/omnishizuku-labs", "krishna3163/omnishizuku")
     private const val REMOTE_LABS_CACHE_FILE = "labs_remote_store_cache.json"
     private const val REMOTE_LABS_TTL_MS = 6L * 60L * 60L * 1000L
     private val storeJson = Json { ignoreUnknownKeys = true }
@@ -306,10 +307,14 @@ object LabPluginManager {
                 val downloadUrl = plugin.apkUrl?.takeIf { it.isNotBlank() } ?: run {
                     val repo = plugin.githubRepo?.takeIf { it.isNotBlank() }
                     if (repo != null) {
-                        onStatus("Checking latest release for $repo...")
-                        val release = ModuleCatalog.latestRelease(repo)
+                        onStatus("Checking releases for $repo...")
                         val packageName = if (isFirstPartyPlugin(plugin)) plugin.packageName.orEmpty() else null
-                        selectBestApkAsset(release?.assets.orEmpty(), packageName)?.url
+                        val latestAsset = ModuleCatalog.latestRelease(repo)?.let {
+                            selectBestApkAsset(it.assets, packageName)
+                        }
+                        latestAsset?.url ?: ModuleCatalog.releases(repo).firstNotNullOfOrNull { rel ->
+                            selectBestApkAsset(rel.assets, packageName)?.url
+                        }
                     } else null
                 }
                 if (downloadUrl.isNullOrBlank()) {
@@ -814,8 +819,7 @@ object LabPluginManager {
 
     private fun isFirstPartyPlugin(plugin: LabPluginDefinition): Boolean =
         plugin.githubRepo
-            ?.let { LabPluginStore.normalizeGitHubRepo(it) }
-            .equals(FIRST_PARTY_REPO, ignoreCase = true)
+            ?.let { LabPluginStore.normalizeGitHubRepo(it)?.lowercase(Locale.ROOT) } in FIRST_PARTY_REPOS
 
     internal fun extractGitHubRepo(url: String?): String? =
         url?.let { LabPluginStore.normalizeGitHubRepo(it) }

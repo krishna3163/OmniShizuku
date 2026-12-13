@@ -66,18 +66,18 @@ jobs:
             "build-tools;37.0.0" \
             "ndk;29.0.14206865"
 
-      - name: Build host APK and remaining standalone companion APKs
+      - name: Build host APK
         env:
           OMNI_VERSION_NAME: ${{ steps.version.outputs.version }}
         run: |
           set -e -o pipefail
           chmod +x gradlew 2>/dev/null || true
-          ./gradlew :shell:assembleDebug :stub:assembleDebug :manager:assembleDebug :plugin-wallyou:assembleDebug "-PomniVersionName=${OMNI_VERSION_NAME}" --stacktrace --no-daemon 2>&1 | tee build-debug.log
+          ./gradlew :shell:assembleDebug :stub:assembleDebug :manager:assembleDebug "-PomniVersionName=${OMNI_VERSION_NAME}" --stacktrace --no-daemon 2>&1 | tee build-debug.log
 
-      - name: Run unit tests across host and feature libraries
+      - name: Run unit tests across host modules
         env:
           OMNI_VERSION_NAME: ${{ steps.version.outputs.version }}
-        run: ./gradlew :manager:testDebugUnitTest :dolphy:testDebugUnitTest :plugin-debloater:testDebugUnitTest :plugin-enforcedoze:testDebugUnitTest :plugin-shizutools:testDebugUnitTest :plugin-wallyou:testDebugUnitTest "-PomniVersionName=${OMNI_VERSION_NAME}" --stacktrace --no-daemon
+        run: ./gradlew :manager:testDebugUnitTest "-PomniVersionName=${OMNI_VERSION_NAME}" --stacktrace --no-daemon
 
       - name: Dump build log on failure
         if: failure()
@@ -100,7 +100,7 @@ jobs:
         run: |
           APKSIGNER="$ANDROID_SDK_ROOT/build-tools/37.0.0/apksigner"
           test -x "$APKSIGNER"
-          for APK in manager/build/outputs/apk/debug/*.apk plugin-wallyou/build/outputs/apk/debug/*.apk; do
+          for APK in manager/build/outputs/apk/debug/*.apk; do
             test -f "$APK"
             echo "Verifying $APK"
             "$APKSIGNER" verify --verbose "$APK"
@@ -123,19 +123,3 @@ jobs:
           name: manager-debug-apk
           path: manager/build/outputs/apk/debug/*.apk
           if-no-files-found: error
-
-      - name: Upload Dolphy library build outputs
-        if: always() && hashFiles('dolphy/build/outputs/aar/*.aar') != ''
-        uses: actions/upload-artifact@4cec3d8aa04e39d1a68397de0c4cd6fb9dce8ec1 # v4.6.1
-        with:
-          name: dolphy-library-aar
-          path: dolphy/build/outputs/aar/*.aar
-          if-no-files-found: error
-
-      - name: Upload remaining external companion plugin APKs
-        if: always() && hashFiles('plugin-*/build/outputs/apk/debug/*.apk') != ''
-        uses: actions/upload-artifact@4cec3d8aa04e39d1a68397de0c4cd6fb9dce8ec1 # v4.6.1
-        with:
-          name: plugin-debug-apks
-          path: plugin-*/build/outputs/apk/debug/*.apk
-          if-no-files-found: ignore
