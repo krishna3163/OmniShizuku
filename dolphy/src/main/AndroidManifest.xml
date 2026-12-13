@@ -72,15 +72,8 @@
     <uses-feature android:name="android.hardware.nfc.hce" android:required="false" />
     <uses-feature android:name="android.hardware.usb.host" android:required="false" />
 
-    <application
-        android:name=".DolphyApplication"
-        android:icon="@mipmap/ic_launcher"
-        android:roundIcon="@mipmap/ic_launcher_round"
-        android:label="@string/app_name"
-        android:theme="@style/Theme.Dolphy"
-        android:usesCleartextTraffic="true"
-        android:extractNativeLibs="true"
-        tools:replace="android:extractNativeLibs">
+    <!-- The host OmniShizuku application owns Application-level configuration. -->
+    <application>
 
         <provider
             android:name="rikka.shizuku.ShizukuProvider"
@@ -99,11 +92,6 @@
             android:launchMode="singleTop"
             android:label="Dolphy"
             android:theme="@style/Theme.Dolphy.Splash">
-
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
 
             <intent-filter>
                 <action android:name="moe.shizuku.plugin.ACTION_LAB_PLUGIN" />
