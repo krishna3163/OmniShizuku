@@ -160,7 +160,7 @@ fun ModularPluginHostScreen(
                         }
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = spec.title,
+                                text = "Companion Plugin Module",
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.SemiBold
                             )

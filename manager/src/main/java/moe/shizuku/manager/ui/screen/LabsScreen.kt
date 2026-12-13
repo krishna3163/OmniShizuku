@@ -570,16 +570,31 @@ fun LabsScreen(
         }
     }
 
-    val entries = remember(builtInEntries, plugins, customEntries, cachedStoreEntries) {
-        builtInEntries +
-            LabPluginManager.sortForDisplay(plugins).map { it.asLabEntry() } +
-            customEntries.map { it.asLabEntry() } +
-            cachedStoreEntries
+    val hostedBuiltInPluginIds = remember(disabledBuiltIns) {
+        buildSet {
+            if (Detail.DEBLOATER !in disabledBuiltIns) add("plugin.debloater")
+            if (Detail.ENFORCE_DOZE !in disabledBuiltIns) add("plugin.enforcedoze")
+            if (Detail.DOLPHY !in disabledBuiltIns) add("plugin.dolphy")
+            if (Detail.SYSTEMUI_TUNER !in disabledBuiltIns) add("module.systemui_tuner")
+        }
     }
 
-    val visibleEntries = remember(entries, disabledBuiltIns) {
-        entries.filterNot { it.detail != null && it.detail in disabledBuiltIns }
+    val entries = remember(builtInEntries, plugins, customEntries, cachedStoreEntries, hostedBuiltInPluginIds) {
+        val visibleBuiltIns = builtInEntries.filterNot { it.detail != null && it.detail in disabledBuiltIns }
+        val nonHostedPlugins = LabPluginManager.sortForDisplay(plugins)
+            .filterNot { it.id in hostedBuiltInPluginIds }
+        val knownPluginIds = buildSet {
+            addAll(hostedBuiltInPluginIds)
+            nonHostedPlugins.forEach { add(it.id) }
+            customEntries.forEach { add(it.id) }
+        }
+        visibleBuiltIns +
+            nonHostedPlugins.map { it.asLabEntry() } +
+            customEntries.map { it.asLabEntry() } +
+            cachedStoreEntries.filterNot { it.plugin?.id in knownPluginIds }
     }
+
+    val visibleEntries = entries
     var filterActiveOnly by rememberSaveable { mutableStateOf(false) }
     var filterPluginsOnly by rememberSaveable { mutableStateOf(false) }
     var filterExperimentalOnly by rememberSaveable { mutableStateOf(false) }
