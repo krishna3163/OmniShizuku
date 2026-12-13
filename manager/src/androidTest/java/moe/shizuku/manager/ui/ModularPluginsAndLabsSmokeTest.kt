@@ -3,14 +3,18 @@ package moe.shizuku.manager.ui
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.unit.dp
 import moe.shizuku.manager.feature.plugin.ModularPluginHostScreen
 import moe.shizuku.manager.feature.plugin.ModularPluginSpec
 import moe.shizuku.manager.ui.screen.LabsScreen
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import org.junit.Rule
 import org.junit.Test
@@ -45,6 +49,7 @@ class ModularPluginsAndLabsSmokeTest {
         composeRule.onNodeWithText("Re-check Installed Plugin").assertIsDisplayed()
     }
 
+    @OptIn(ExperimentalTestApi::class)
     @Test
     fun extractedAndBuiltInLabsNavigateToExpectedDetails() {
         var opened: Detail? = null
@@ -54,8 +59,14 @@ class ModularPluginsAndLabsSmokeTest {
             }
         }
 
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithText("Search tools").fetchSemanticsNodes().isNotEmpty()
+        }
         composeRule.onNodeWithText("Search tools").performTextInput("debloater")
-        composeRule.onNodeWithText("Universal Debloater (UAD)").performClick()
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithText("Universal Debloater (UAD)").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithText("Universal Debloater (UAD)").performScrollTo().performClick()
         assert(opened == Detail.DEBLOATER)
     }
 }
