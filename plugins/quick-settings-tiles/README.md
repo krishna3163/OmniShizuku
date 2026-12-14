@@ -46,7 +46,7 @@ The module declares `usesShellBridge=true`. The page checks bridge availability 
 
 - 81 diagnostic checks are initiated only after the user taps **Run check** or **Run all checks**. The five quick controls change settings only after an explicit confirmation.
 - Commands are static, bundled, read-only diagnostic commands; search input is never interpolated into shell commands.
-- No network requests, remote assets, downloads, background service, or persistent settings writes.
+- Diagnostic checks are read-only. The five confirmed quick controls intentionally change only their corresponding settings. No network requests, remote assets, downloads, or background service are used.
 - Some Android properties/services vary by OEM or Android version; unsupported commands may return empty output or an error.
 - Review the command list in `webui/tiles.js` before installing.
 
