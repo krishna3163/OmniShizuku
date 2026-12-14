@@ -187,6 +187,18 @@
         <meta-data
             android:name="firebase_crashlytics_collection_enabled"
             android:value="false" />
+        <meta-data
+            android:name="io.sentry.dsn"
+            android:value="https://cf2db274009e40cca3e305a0b132ff8b@app.glitchtip.com/30542" />
+        <meta-data
+            android:name="io.sentry.traces.sample-rate"
+            android:value="0.01" />
+        <meta-data
+            android:name="io.sentry.release"
+            android:value="${glitchtipRelease}" />
+        <meta-data
+            android:name="io.sentry.environment"
+            android:value="${glitchtipEnvironment}" />
 
         <activity
             android:name=".MainActivity"

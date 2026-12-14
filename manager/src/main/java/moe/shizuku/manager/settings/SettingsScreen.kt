@@ -14,6 +14,7 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material3.Icon
+import io.sentry.Sentry
 import moe.shizuku.manager.about.AboutActivity
 import moe.shizuku.manager.about.ShizukuApp
 import moe.shizuku.manager.about.ShizukuApps
@@ -2522,20 +2523,33 @@ private fun LazyListScope.aboutSectionContent(
                 var draftDsn by remember(bugsinkDsn) { mutableStateOf(bugsinkDsn) }
                 AlertDialog(
                     onDismissRequest = { showDsnDialog = false },
-                    title = { Text("Self-Hosted Bugsink / GlitchTip") },
+                    title = { Text("GlitchTip / Bugsink Diagnostics") },
                     text = {
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text(
-                                "Optional Sentry-compatible DSN (GlitchTip or Bugsink). Leave empty to keep all crash data 100% on-device with manual export only.",
+                                "GlitchTip Sentry SDK (project 30542) is active automatically for crash telemetry. You can also set a custom self-hosted Bugsink/GlitchTip DSN override below.",
                                 style = MaterialTheme.typography.bodySmall
                             )
                             androidx.compose.material3.OutlinedTextField(
                                 value = draftDsn,
                                 onValueChange = { draftDsn = it },
-                                label = { Text("https://<key>@host/<projectId>") },
+                                label = { Text("Optional Custom DSN (https://<key>@host/<id>)") },
                                 singleLine = true,
                                 modifier = Modifier.fillMaxWidth()
                             )
+                            OutlinedButton(
+                                onClick = {
+                                    Sentry.captureException(Exception("Test GlitchTip error!"))
+                                    android.widget.Toast.makeText(
+                                        context,
+                                        "Test GlitchTip exception sent",
+                                        android.widget.Toast.LENGTH_SHORT
+                                    ).show()
+                                },
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text("Send Test GlitchTip Error")
+                            }
                         }
                     },
                     confirmButton = {
@@ -2564,11 +2578,11 @@ private fun LazyListScope.aboutSectionContent(
             }
             SettingsRow(
                 icon = R.drawable.ic_baseline_link_24,
-                title = "Self-Hosted Bugsink / GlitchTip DSN",
+                title = "GlitchTip / Self-Hosted DSN",
                 summary = if (bugsinkDsn.isBlank()) {
-                    "Off (on-device manual log export only)"
+                    "GlitchTip connected (Sentry SDK 8.x • sample rate 0.01)"
                 } else {
-                    "Configured (privacy-first anonymous crash endpoint)"
+                    "GlitchTip connected + custom override DSN configured"
                 },
                 onClick = { showDsnDialog = true }
             )

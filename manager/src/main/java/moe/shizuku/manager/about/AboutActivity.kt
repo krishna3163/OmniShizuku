@@ -152,6 +152,7 @@ class AboutActivity : AppActivity() {
                                 Text("• Android apksig & ARSCLib (APK verification & inspection)", style = MaterialTheme.typography.bodySmall)
                                 Text("• libsu (Root shell management) & Dhizuku-API", style = MaterialTheme.typography.bodySmall)
                                 Text("• OkHttp, Kotlinx Serialization, BouncyCastle & ZXing", style = MaterialTheme.typography.bodySmall)
+                                Text("• Sentry Android SDK (GlitchTip crash & performance diagnostics)", style = MaterialTheme.typography.bodySmall)
                             }
                         }
                     }
@@ -159,12 +160,12 @@ class AboutActivity : AppActivity() {
                     item {
                         ExpandableAboutSection(
                             title = "Privacy, Terms & Support Links",
-                            subtitle = "On-device first • Community & issue tracker",
+                            subtitle = "GlitchTip & Bugsink crash diagnostics • Community & issue tracker",
                             icon = Icons.Outlined.PrivacyTip
                         ) {
                             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Text(
-                                    "Diagnostics and crash logs remain strictly on-device unless you manually export them or opt into a self-hosted Bugsink/GlitchTip DSN.",
+                                    "GlitchTip (Sentry-compatible SDK) is connected with low-overhead tracing (0.01 sample rate), and manual log export or an optional custom Bugsink/GlitchTip DSN remains available.",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
