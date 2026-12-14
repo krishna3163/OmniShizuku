@@ -14,10 +14,13 @@ command -v unzip >/dev/null 2>&1 || {
 }
 
 mkdir -p "$(dirname -- "$OUT")"
-rm -f "$OUT"
+TMP="${OUT}.tmp.$$"
+trap 'rm -f "$TMP"' EXIT HUP INT TERM
 (
   cd "$ROOT"
-  zip -qr "$OUT" module.prop action.sh webui
+  zip -qr "$TMP" module.prop action.sh webui
 )
-unzip -t "$OUT"
+unzip -t "$TMP"
+mv -f "$TMP" "$OUT"
+trap - EXIT HUP INT TERM
 echo "Created: $OUT"
