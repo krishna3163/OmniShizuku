@@ -19,7 +19,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.wear.compose.foundation.lazy.TransformingLazyColumn
-import androidx.wear.compose.foundation.lazy.items
+import androidx.wear.compose.foundation.lazy.itemsIndexed
 import androidx.wear.compose.material3.Icon as WearIcon
 import androidx.wear.compose.material3.MaterialTheme as WearMaterialTheme
 import androidx.wear.compose.material3.Text as WearText
@@ -61,7 +61,7 @@ fun WearApplicationManagementScreen(
                 }
             }
 
-            items(apps, key = { it.packageName }) { app ->
+            itemsIndexed(apps, key = { index, app -> "${app.packageName}#${app.uid}#$index" }) { _, app ->
                 WearSwitchButton(
                     checked = app.granted,
                     onCheckedChange = { onToggle(app) },

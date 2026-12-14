@@ -386,6 +386,7 @@ abstract class HomeActivity : AppActivity() {
                 mutableStateOf(if (isTargetAutomation) SettingsSection.AUTOMATION else null)
             }
             var activeDetail by rememberSaveable { mutableStateOf<moe.shizuku.manager.ui.Detail?>(null) }
+            var pendingDolphySection by rememberSaveable { mutableStateOf<DolphySection?>(null) }
 
             DisposableEffect(Unit) {
                 onNavigateAutomationSettings = {
@@ -555,7 +556,9 @@ abstract class HomeActivity : AppActivity() {
                 CompositionLocalProvider(
                     LocalFloatingNavBarVisible provides floatingNavBarVisible
                 ) {
-                    var showSplashAnimation by rememberSaveable { mutableStateOf(true) }
+                    var showSplashAnimation by rememberSaveable {
+                        mutableStateOf(ShizukuSettings.getStartupAnimation() != StartupAnimationPreset.OFF.id)
+                    }
 
                     Box(
                         Modifier
@@ -591,7 +594,11 @@ abstract class HomeActivity : AppActivity() {
                         if (currentDetail != null) {
                             DetailHost(
                                 detail = currentDetail,
-                                onBack = { activeDetail = null },
+                                dolphySection = pendingDolphySection,
+                                onBack = {
+                                    activeDetail = null
+                                    pendingDolphySection = null
+                                },
                                 onOpenDetail = { activeDetail = it }
                             )
                         }
@@ -857,7 +864,7 @@ abstract class HomeActivity : AppActivity() {
                     if (pinnedIdx >= 0) pinnedIdx
                     else resolvedNavSlots.indexOfFirst {
                         it is NavSlot.CoreTab && it.tabIndex == selectedTab
-                    }.coerceAtLeast(0)
+                    }
                 }
 
                 val onNavIndexSelected: (Int) -> Unit = { idx ->
@@ -920,12 +927,66 @@ abstract class HomeActivity : AppActivity() {
                             )
                         },
                         onOpenDolphySection = { sectionName ->
-                            // Navigate to Dolphy screen and then to the section
+                            pendingDolphySection = runCatching { DolphySection.valueOf(sectionName) }.getOrNull()
                             activeDetail = moe.shizuku.manager.ui.Detail.DOLPHY
-                            // TODO: Pass section to DolphyScreen
                         },
                         onRunShellCommand = { command ->
-                            // TODO: Open console with command
+                            val cm = getSystemService(android.content.Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager
+                            cm?.setPrimaryClip(android.content.ClipData.newPlainText("Shell Command", command))
+                            Toast.makeText(this@HomeActivity, "Copied command: $command", Toast.LENGTH_SHORT).show()
+                            selectedTab = 3
+                        },
+                        onToggleSetting = { key ->
+                            val prefs = ShizukuSettings.getPreferences()
+                            when (key) {
+                                "hide_upgrade_banner" -> {
+                                    val next = !prefs.getBoolean("hide_upgrade_banner", false)
+                                    prefs.edit().putBoolean("hide_upgrade_banner", next).apply()
+                                    if (next) {
+                                        moe.shizuku.manager.module.ModuleSettings.getPendingUpdateVersion()
+                                            ?.takeIf { it.isNotBlank() }
+                                            ?.let { moe.shizuku.manager.module.ModuleSettings.dismissPendingUpdate(it) }
+                                    }
+                                    Toast.makeText(
+                                        this@HomeActivity,
+                                        if (next) "Upgrade banner hidden" else "Upgrade banner visible",
+                                        Toast.LENGTH_SHORT
+                                    ).show()
+                                }
+                                "black_night_theme" -> {
+                                    val next = !prefs.getBoolean("black_night_theme", true)
+                                    prefs.edit().putBoolean("black_night_theme", next).apply()
+                                    recreate()
+                                }
+                                "classic_nav" -> {
+                                    val next = !ShizukuSettings.isClassicNav()
+                                    ShizukuSettings.setClassicNav(next)
+                                    Toast.makeText(
+                                        this@HomeActivity,
+                                        if (next) "Classic navigation enabled" else "Expressive navigation enabled",
+                                        Toast.LENGTH_SHORT
+                                    ).show()
+                                    recreate()
+                                }
+                                "tcp_mode" -> {
+                                    val next = !ShizukuSettings.isTcpMode()
+                                    ShizukuSettings.setTcpMode(next)
+                                    Toast.makeText(
+                                        this@HomeActivity,
+                                        if (next) "ADB TCP mode enabled" else "ADB TCP mode disabled",
+                                        Toast.LENGTH_SHORT
+                                    ).show()
+                                }
+                                "crash_reports" -> {
+                                    val next = !ShizukuSettings.isCrashReportsEnabled()
+                                    ShizukuSettings.setCrashReportsEnabled(next)
+                                    Toast.makeText(
+                                        this@HomeActivity,
+                                        if (next) "Local crash capture enabled" else "Local crash capture disabled",
+                                        Toast.LENGTH_SHORT
+                                    ).show()
+                                }
+                            }
                         },
                         onDismiss = { showContextSearchSheet = false }
                     )
@@ -1215,6 +1276,8 @@ abstract class HomeActivity : AppActivity() {
 
         if (showSplashAnimation) {
             AppOpeningSplashScreen(
+                animationType = ShizukuSettings.getStartupAnimation(),
+                playChime = ShizukuSettings.isStartupAnimationChimeEnabled(),
                 onAnimationEnd = {
                     showSplashAnimation = false
                 }
@@ -1655,8 +1718,9 @@ private fun HomeScreen(
                 }
                 val version = pendingVersion.value
                 val url = pendingUrl.value
+                val upgradeSuppressed = ShizukuSettings.getPreferences().getBoolean("hide_upgrade_banner", false)
                 val showAppUpdateInstall = remember { mutableStateOf(false) }
-                if (!version.isNullOrEmpty() && !url.isNullOrEmpty()) {
+                if (!upgradeSuppressed && !version.isNullOrEmpty() && !url.isNullOrEmpty()) {
                     if (showAppUpdateInstall.value) {
                         SheveryAppUpdateDialog(
                             result = SheveryAppUpdateResult(

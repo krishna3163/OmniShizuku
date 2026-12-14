@@ -13,7 +13,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Share
@@ -196,7 +196,7 @@ fun AppAuditScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-                items(results, key = { it.packageName }) { result ->
+                itemsIndexed(results, key = { index, result -> "${result.packageName}#$index" }) { _, result ->
                     Card(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -285,7 +285,7 @@ fun AppAuditScreen(
                         )
                     }
                 }
-                items(unused, key = { it.packageName }) { app ->
+                itemsIndexed(unused, key = { index, app -> "${app.packageName}#$index" }) { _, app ->
                     Card(
                         modifier = Modifier
                             .fillMaxWidth()

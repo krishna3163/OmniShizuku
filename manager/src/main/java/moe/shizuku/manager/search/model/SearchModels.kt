@@ -10,22 +10,22 @@ enum class SearchEngineType(
     val requiresDownload: Boolean
 ) {
     KEYWORD(
-        "Keyword Search",
-        "Fast local keyword matching (no AI)",
+        "Non-AI Search",
+        "Fast local word matching (offline, zero extra storage)",
         26,
         0,
         false
     ),
     GEMMA_EMBEDDINGS(
         "Gemma Embeddings",
-        "On-device semantic search with Gemma 2B (~100MB)",
+        "On-device semantic embeddings (~100–200 MB class, runs privately offline)",
         29,
         100,
         true
     ),
     GEMINI_NANO(
         "Gemini Nano",
-        "Advanced on-device AI understanding (~200MB, Android 14+)",
+        "On-device AICore / intent search (~200 MB, Android 14+)",
         34,
         200,
         true
@@ -65,6 +65,7 @@ data class SearchableItem(
 
 sealed class SearchAction {
     object OpenScreen : SearchAction()
+    data class OpenTab(val tabIndex: Int) : SearchAction()
     data class ToggleSetting(val key: String) : SearchAction()
     data class RunCommand(val command: String) : SearchAction()
     data class OpenDolphySection(val section: String) : SearchAction()

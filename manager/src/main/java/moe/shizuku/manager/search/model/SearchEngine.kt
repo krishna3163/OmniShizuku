@@ -13,13 +13,19 @@ interface AiSearchEngine {
     suspend fun downloadModel(onProgress: (Float) -> Unit): Boolean
     suspend fun search(query: String, items: List<SearchableItem>, maxResults: Int): List<SearchResult>
     fun cancelDownload()
+    fun deleteModel(): Boolean = false
 }
 
 interface SearchEngineRepository {
     val currentEngine: SearchEngineType
     val engineInfos: Map<SearchEngineType, SearchEngineInfo>
-    
+    val engineInfosFlow: StateFlow<Map<SearchEngineType, SearchEngineInfo>>
+
     suspend fun setCurrentEngine(type: SearchEngineType)
     suspend fun downloadModel(type: SearchEngineType, onProgress: (Float) -> Unit): Boolean
+    fun cancelDownload(type: SearchEngineType)
+    fun deleteModel(type: SearchEngineType): Boolean
     fun getEngine(type: SearchEngineType): AiSearchEngine?
+    fun isAiPromptDismissed(): Boolean
+    fun setAiPromptDismissed(dismissed: Boolean)
 }

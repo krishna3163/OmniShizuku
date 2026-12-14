@@ -982,8 +982,8 @@ private fun ModuleChips(module: AdbModule, trusted: Boolean) {
 private fun ModuleBanner(module: AdbModule) {
     val bannerFile = module.banner
     if (bannerFile != null && bannerFile.exists()) {
-        val bitmap = remember(bannerFile.lastModified()) {
-            BitmapFactory.decodeFile(bannerFile.absolutePath)
+        val bitmap = remember(bannerFile.absolutePath, bannerFile.lastModified()) {
+            moe.shizuku.manager.utils.decodeSampledBitmapFromFile(bannerFile, 1024, 512)
         }
         if (bitmap != null) {
             Image(

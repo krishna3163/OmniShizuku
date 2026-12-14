@@ -159,7 +159,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.boundsInParent
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.IconButtonDefaults
@@ -218,13 +224,11 @@ fun ExpressiveFloatingNavigationBar(
             verticalAlignment = Alignment.CenterVertically
         ) {
         val buttonBounds = remember { mutableStateMapOf<Int, Rect>() }
-        val targetRect = buttonBounds[selectedIndex]
-        val firstRect = buttonBounds[0]
-
-        val pillRelativeX = (targetRect?.left ?: 0f) - (firstRect?.left ?: 0f)
+        val validSelection = selectedIndex in items.indices
+        val targetRect = if (validSelection) buttonBounds[selectedIndex] else null
 
         val pillAnimatedX by animateFloatAsState(
-            targetValue = pillRelativeX,
+            targetValue = targetRect?.left ?: 0f,
             animationSpec = spring(
                 dampingRatio = Spring.DampingRatioNoBouncy,
                 stiffness = Spring.StiffnessMedium
@@ -241,18 +245,34 @@ fun ExpressiveFloatingNavigationBar(
         )
 
         val pillColor = MaterialTheme.colorScheme.primary
+        val rowScrollState = rememberScrollState()
+
+        LaunchedEffect(selectedIndex, items.size) {
+            buttonBounds[selectedIndex]?.let { rect ->
+                val targetScroll = (rect.center.x - 160f).toInt().coerceAtLeast(0)
+                if (rowScrollState.maxValue > 0) {
+                    rowScrollState.animateScrollTo(targetScroll.coerceIn(0, rowScrollState.maxValue))
+                }
+            }
+        }
 
         HorizontalFloatingToolbar(
             expanded = true,
             modifier = Modifier.weight(1f).then(
                 if (onLongPress != null) {
                     Modifier.pointerInput(onLongPress) {
-                        detectTapGestures(
-                            onLongPress = {
+                        awaitEachGesture {
+                            awaitFirstDown(requireUnconsumed = false)
+                            val longPressTimeout = viewConfiguration.longPressTimeoutMillis
+                            val upOrCancel = withTimeoutOrNull(longPressTimeout) {
+                                waitForUpOrCancellation()
+                            }
+                            if (upOrCancel == null) {
                                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                 onLongPress()
+                                waitForUpOrCancellation()
                             }
-                        )
+                        }
                     }
                 } else {
                     Modifier
@@ -264,41 +284,46 @@ fun ExpressiveFloatingNavigationBar(
             )
         ) {
             CompositionLocalProvider(LocalRippleConfiguration provides null) {
+                Row(
+                    modifier = Modifier
+                        .horizontalScroll(rowScrollState)
+                        .drawWithContent {
+                            if (validSelection && pillAnimatedWidth > 0f) {
+                                drawRoundRect(
+                                    color = pillColor,
+                                    topLeft = Offset(pillAnimatedX, 0f),
+                                    size = Size(pillAnimatedWidth, size.height),
+                                    cornerRadius = CornerRadius(size.height / 2f)
+                                )
+                            }
+                            drawContent()
+                        },
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
                 items.forEachIndexed { index, item ->
                     val selected = index == selectedIndex
 
-                    val compactNav = items.size > 5
+                    val compactNav = items.size > 4
                     ToggleButton(
                         checked = selected,
-                        onCheckedChange = { if (!selected) onItemSelected(index) },
+                        onCheckedChange = {
+                            if (!selected) {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                onItemSelected(index)
+                            }
+                        },
                         contentPadding = if (compactNav) {
-                            PaddingValues(horizontal = 8.dp, vertical = 0.dp)
+                            PaddingValues(horizontal = 10.dp, vertical = 0.dp)
                         } else {
                             ButtonDefaults.ContentPadding
                         },
                         modifier = Modifier
-                            .height(56.dp)
+                            .height(52.dp)
+                            .widthIn(min = 48.dp)
                             .semantics { this.selected = selected; role = Role.Tab }
                             .onGloballyPositioned { coords ->
                                 buttonBounds[index] = coords.boundsInParent()
-                            }
-                            .then(
-                                if (index == 0) {
-                                    Modifier.drawWithContent {
-                                        if (pillAnimatedWidth > 0f) {
-                                            drawRoundRect(
-                                                color = pillColor,
-                                                topLeft = Offset(pillAnimatedX, 0f),
-                                                size = Size(pillAnimatedWidth, size.height),
-                                                cornerRadius = CornerRadius(size.height / 2f)
-                                            )
-                                        }
-                                        drawContent()
-                                    }
-                                } else {
-                                    Modifier
-                                }
-                            ),
+                            },
                         colors = ToggleButtonDefaults.colors(
                             checkedContainerColor = Color.Transparent,
                             checkedContentColor = MaterialTheme.colorScheme.onPrimary,
@@ -327,6 +352,8 @@ fun ExpressiveFloatingNavigationBar(
                             ) {
                                 Text(
                                     text = item.title,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
                                     modifier = Modifier.padding(start = ButtonDefaults.IconSpacing),
                                     style = MaterialTheme.typography.titleSmall.copy(
                                         fontWeight = FontWeight.Bold
@@ -335,6 +362,7 @@ fun ExpressiveFloatingNavigationBar(
                             }
                         }
                     }
+                }
                 }
             }
         }

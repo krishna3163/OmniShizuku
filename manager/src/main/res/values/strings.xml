@@ -606,10 +606,12 @@ Wi-Fi is required for the first restart because OmniShizuku must connect to the 
     <string name="settings_motion_blur_strength">Motion blur strength</string>
     <string name="settings_motion_blur_strength_summary">How fast blur ramps up with swipe speed: %1$d%%</string>
     <string name="settings_startup_animation">Startup animation</string>
-    <string name="settings_startup_animation_summary">Choose animation shown when app starts from cold boot</string>
+    <string name="settings_startup_animation_summary">Choose startup splash choreography shown on launch</string>
+    <string name="settings_startup_animation_chime">Startup chime</string>
+    <string name="settings_startup_animation_chime_summary">Play subtle harmonic startup synth chord during launch animation</string>
     <string name="settings_startup_animation_off">Off</string>
-    <string name="settings_startup_animation_default">Default</string>
-    <string name="settings_startup_animation_custom">Custom</string>
+    <string name="settings_startup_animation_default">Morph Glow 1</string>
+    <string name="settings_startup_animation_custom">Custom (Lottie)</string>
     <string name="labs_offline_mode">Offline mode</string>
     <string name="labs_cache_stale">Cache stale (24h+)</string>
 

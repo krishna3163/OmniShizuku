@@ -109,9 +109,13 @@ object ModuleShortcutHelper {
 
     private fun decodeSquareBitmap(context: Context, file: File): Bitmap? {
         return try {
-            val bitmap = BitmapFactory.decodeFile(file.absolutePath) ?: return null
             val am = context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
-            val targetSize = am?.launcherLargeIconSize?.takeIf { it > 0 } ?: 192
+            val targetSize = (am?.launcherLargeIconSize?.takeIf { it > 0 } ?: 192).coerceAtMost(512)
+            val bitmap = moe.shizuku.manager.utils.decodeSampledBitmapFromFile(
+                file,
+                targetSize * 2,
+                targetSize * 2
+            ) ?: return null
             createSquareBitmap(bitmap, targetSize)
         } catch (_: Throwable) {
             null

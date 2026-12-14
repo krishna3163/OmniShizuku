@@ -1,15 +1,14 @@
 package moe.shizuku.manager.home
 
+import android.animation.ValueAnimator
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -21,8 +20,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -35,7 +34,19 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ColorMatrix
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -44,175 +55,339 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import moe.shizuku.manager.R
-import moe.shizuku.manager.ShizukuSettings
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.ui.graphics.Color
-import androidx.compose.runtime.CompositionLocalProvider
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
+
+enum class StartupAnimationPreset(
+    val id: Int,
+    val title: String,
+    val badge: String,
+    val subtitle: String
+) {
+    OFF(0, "Off", "Instant", "Skip startup splash animation"),
+    MORPH_GLOW_1(1, "Morph Glow 1", "Best Pick", "Dual cyan ribbons morph into hexagon + play flare and HD mascot"),
+    COLOR(2, "Color", "Vibrant Brand", "Royal-blue ribbon sweep with snappy overshoot spring entrance"),
+    MONOCHROME(3, "Monochrome", "Editorial", "Minimal high-contrast aperture reveal with grayscale HD icon"),
+    GLOW(4, "Glow", "Neon Aura", "Deep cyber-blue orbital halo with breathing cyan ring"),
+    MORPH_COLOR(5, "Morph Color", "Shape Morph", "Triangle + vertical bar morph smoothly into colored squircle"),
+    MORPH_MONOCHROME(6, "Morph Monochrome", "Vector Morph", "Rotating geometric diamond & circle snap into monochrome HD icon"),
+    MORPH_GLOW_2(7, "Morph Glow 2", "Particle + Shockwave", "Orbiting cyan energy orbs spiral into radial shockwave"),
+    CUSTOM(8, "Custom (Lottie)", "JSON", "Plays external startup_animation.json if configured");
+
+    companion object {
+        fun fromId(id: Int): StartupAnimationPreset =
+            entries.firstOrNull { it.id == id } ?: MORPH_GLOW_1
+    }
+}
 
 /**
- * YouTube-style opening splash animation customized for OmniShizuku's mascot logo.
- * Features an ethereal glowing cosmic halo, gentle spring entrance,
- * animated cyber terminal status, and a smooth fluid zoom-reveal transition into the app.
+ * Startup animation splash rendering all Startup Animation Studio presets with the HD mascot icon.
  */
 @Composable
 fun AppOpeningSplashScreen(
     onAnimationEnd: () -> Unit,
-    animationType: Int = 1 // 1 = default, 2 = custom
+    animationType: Int = 1,
+    playChime: Boolean = false
 ) {
-    when (animationType) {
-        2 -> CustomSplashAnimation(onAnimationEnd = onAnimationEnd)
-        else -> DefaultSplashAnimation(onAnimationEnd = onAnimationEnd)
+    if (!ValueAnimator.areAnimatorsEnabled() || animationType == StartupAnimationPreset.OFF.id) {
+        LaunchedEffect(animationType) { onAnimationEnd() }
+        return
+    }
+
+    LaunchedEffect(playChime, animationType) {
+        if (playChime) {
+            StartupChimePlayer.play()
+        }
+    }
+
+    when (val preset = StartupAnimationPreset.fromId(animationType)) {
+        StartupAnimationPreset.OFF -> LaunchedEffect(Unit) { onAnimationEnd() }
+        StartupAnimationPreset.CUSTOM -> CustomSplashAnimation(onAnimationEnd = onAnimationEnd)
+        else -> StudioPresetSplashAnimation(preset = preset, onAnimationEnd = onAnimationEnd)
     }
 }
 
 @Composable
-private fun DefaultSplashAnimation(
+private fun StudioPresetSplashAnimation(
+    preset: StartupAnimationPreset,
     onAnimationEnd: () -> Unit
 ) {
-    val scale = remember { Animatable(0.72f) }
-    val alpha = remember { Animatable(0f) }
-    val exitScale = remember { Animatable(1f) }
+    val progress = remember { Animatable(0f) }
     val exitAlpha = remember { Animatable(1f) }
-    val textAlpha = remember { Animatable(0f) }
-
-    // Ethereal breathing halo glow
-    val infiniteTransition = rememberInfiniteTransition(label = "halo_glow")
-    val glowScale by infiniteTransition.animateFloat(
-        initialValue = 0.95f,
-        targetValue = 1.25f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(1200, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "glow_scale"
-    )
-    val glowAlpha by infiniteTransition.animateFloat(
-        initialValue = 0.35f,
-        targetValue = 0.85f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(1200, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "glow_alpha"
-    )
-
-    // Blinking terminal cursor
+    val exitScale = remember { Animatable(1f) }
     var cursorVisible by remember { mutableStateOf(true) }
+
     LaunchedEffect(Unit) {
         while (true) {
-            delay(400)
+            delay(360)
             cursorVisible = !cursorVisible
         }
     }
 
-    // YouTube-style sequential animation
-    LaunchedEffect(Unit) {
-        // Step 1: Smooth entrance pop with spring damping
-        launch {
-            alpha.animateTo(1f, animationSpec = tween(350, easing = LinearEasing))
+    LaunchedEffect(preset) {
+        val durationMs = when (preset) {
+            StartupAnimationPreset.COLOR -> 1250
+            StartupAnimationPreset.MONOCHROME -> 1150
+            StartupAnimationPreset.GLOW -> 1400
+            StartupAnimationPreset.MORPH_COLOR -> 1350
+            StartupAnimationPreset.MORPH_MONOCHROME -> 1300
+            StartupAnimationPreset.MORPH_GLOW_2 -> 1500
+            else -> 1450
         }
-        launch {
-            scale.animateTo(
-                1f,
-                animationSpec = spring(
-                    dampingRatio = Spring.DampingRatioMediumBouncy,
-                    stiffness = Spring.StiffnessLow
-                )
-            )
-        }
+        progress.animateTo(1f, tween(durationMillis = durationMs, easing = FastOutSlowInEasing))
         delay(220)
-
-        // Step 2: Fade in title & cyber prompt
-        textAlpha.animateTo(1f, animationSpec = tween(320, easing = FastOutSlowInEasing))
-
-        // Step 3: Hold briefly for brand recognition
-        delay(700)
-
-        // Step 4: YouTube-style smooth zoom-out reveal into main UI
         launch {
-            exitScale.animateTo(
-                1.42f,
-                animationSpec = tween(360, easing = FastOutSlowInEasing)
-            )
+            exitScale.animateTo(1.22f, tween(280, easing = LinearOutSlowInEasing))
         }
-        exitAlpha.animateTo(
-            0f,
-            animationSpec = tween(360, easing = FastOutSlowInEasing)
-        )
-
+        exitAlpha.animateTo(0f, tween(280, easing = FastOutSlowInEasing))
         onAnimationEnd()
     }
 
-    // Tap anywhere to skip instantly
+    val p = progress.value
+    val isMono = preset == StartupAnimationPreset.MONOCHROME || preset == StartupAnimationPreset.MORPH_MONOCHROME
+    val colorMatrix = remember(isMono) {
+        ColorMatrix().apply { setToSaturation(if (isMono) 0f else 1f) }
+    }
+    val bgColor = when (preset) {
+        StartupAnimationPreset.MONOCHROME, StartupAnimationPreset.MORPH_MONOCHROME -> Color.Black
+        StartupAnimationPreset.GLOW -> Color(0xFF020617)
+        else -> Color(0xFF02040A)
+    }
+
+    val iconAlpha = when (preset) {
+        StartupAnimationPreset.COLOR -> ((p - 0.18f) / 0.45f).coerceIn(0f, 1f)
+        StartupAnimationPreset.MONOCHROME -> ((p - 0.25f) / 0.50f).coerceIn(0f, 1f)
+        StartupAnimationPreset.GLOW -> ((p - 0.30f) / 0.50f).coerceIn(0f, 1f)
+        StartupAnimationPreset.MORPH_COLOR, StartupAnimationPreset.MORPH_MONOCHROME ->
+            ((p - 0.38f) / 0.45f).coerceIn(0f, 1f)
+        StartupAnimationPreset.MORPH_GLOW_2 -> ((p - 0.42f) / 0.40f).coerceIn(0f, 1f)
+        else -> ((p - 0.35f) / 0.50f).coerceIn(0f, 1f)
+    }
+    val iconScale = when (preset) {
+        StartupAnimationPreset.COLOR -> 0.55f + 0.45f * FastOutSlowInEasing.transform(p.coerceIn(0f, 1f))
+        StartupAnimationPreset.MORPH_GLOW_2 -> 0.78f + 0.22f * p
+        else -> 0.72f + 0.28f * p
+    }
+    val iconCorner = if (preset == StartupAnimationPreset.MORPH_COLOR || preset == StartupAnimationPreset.MORPH_MONOCHROME) {
+        (68f - 40f * p).coerceAtLeast(28f).dp
+    } else {
+        32.dp
+    }
+    val textAlpha = ((p - 0.55f) / 0.35f).coerceIn(0f, 1f)
+
     Box(
         modifier = Modifier
             .fillMaxSize()
             .alpha(exitAlpha.value)
-            .background(
-                Brush.radialGradient(
-                    colors = listOf(
-                        MaterialTheme.colorScheme.surface.copy(alpha = 0.95f),
-                        MaterialTheme.colorScheme.background.copy(alpha = 0.9f),
-                    )
-                )
-            )
+            .background(bgColor)
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null
-            ) {
-                onAnimationEnd()
-            },
+            ) { onAnimationEnd() },
         contentAlignment = Alignment.Center
     ) {
         Column(
-            modifier = Modifier
-                .scale(scale.value * exitScale.value)
-                .alpha(alpha.value),
+            modifier = Modifier.graphicsLayer {
+                scaleX = exitScale.value
+                scaleY = exitScale.value
+            },
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
             Box(
                 contentAlignment = Alignment.Center,
-                modifier = Modifier.size(240.dp)
+                modifier = Modifier.size(230.dp)
             ) {
-                // Dynamic color cosmic aura glow based on wallpaper
-                Box(
-                    modifier = Modifier
-                        .size(190.dp)
-                        .scale(glowScale)
-                        .alpha(glowAlpha * exitAlpha.value)
-                        .background(
-                            Brush.radialGradient(
-                                colors = listOf(
-                                    MaterialTheme.colorScheme.primary.copy(alpha = 0.6f),
-                                    MaterialTheme.colorScheme.secondary.copy(alpha = 0.3f),
-                                    MaterialTheme.colorScheme.surface.copy(alpha = 0f)
-                                )
-                            ),
-                            shape = CircleShape
-                        )
-                )
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    val cx = size.width / 2f
+                    val cy = size.height / 2f
+                    val radius = size.minDimension * 0.34f
+                    val cyan = Color(0xFF38BDF8)
+                    val indigo = Color(0xFF6366F1)
 
-                // High-resolution mascot logo
+                    when (preset) {
+                        StartupAnimationPreset.MORPH_GLOW_1 -> {
+                            // Converging dual cyan ribbons
+                            if (p < 0.6f) {
+                                val rp = (p / 0.6f).coerceIn(0f, 1f)
+                                val dx = (1f - rp) * size.width * 0.32f
+                                drawRoundRect(
+                                    color = cyan.copy(alpha = (1f - rp * 0.4f)),
+                                    topLeft = Offset(cx - dx - 8.dp.toPx(), cy - radius * 0.85f),
+                                    size = Size(10.dp.toPx(), radius * 1.7f),
+                                    cornerRadius = CornerRadius(5.dp.toPx())
+                                )
+                                drawRoundRect(
+                                    color = indigo.copy(alpha = (1f - rp * 0.4f)),
+                                    topLeft = Offset(cx + dx - 2.dp.toPx(), cy - radius * 0.85f),
+                                    size = Size(10.dp.toPx(), radius * 1.7f),
+                                    cornerRadius = CornerRadius(5.dp.toPx())
+                                )
+                            }
+                            // Hexagon wireframe morph + neon orbital ring
+                            val hexAlpha = (1f - ((p - 0.65f) / 0.35f).coerceIn(0f, 1f)) * (p / 0.35f).coerceIn(0f, 1f)
+                            if (hexAlpha > 0.02f) {
+                                val path = Path()
+                                for (i in 0 until 6) {
+                                    val angle = (i * 60.0 - 30.0 + p * 45.0) * PI / 180.0
+                                    val px = cx + (radius * (0.9f + 0.15f * p) * cos(angle)).toFloat()
+                                    val py = cy + (radius * (0.9f + 0.15f * p) * sin(angle)).toFloat()
+                                    if (i == 0) path.moveTo(px, py) else path.lineTo(px, py)
+                                }
+                                path.close()
+                                drawPath(
+                                    path = path,
+                                    color = cyan.copy(alpha = hexAlpha),
+                                    style = Stroke(width = 3.dp.toPx(), join = StrokeJoin.Round)
+                                )
+                            }
+                            drawCircle(
+                                brush = Brush.radialGradient(
+                                    colors = listOf(cyan.copy(alpha = 0.28f * p), Color.Transparent),
+                                    center = Offset(cx, cy),
+                                    radius = radius * 1.45f
+                                ),
+                                center = Offset(cx, cy),
+                                radius = radius * 1.45f
+                            )
+                        }
+
+                        StartupAnimationPreset.COLOR -> {
+                            val sweep = (p * 1.4f).coerceIn(0f, 1f)
+                            drawRoundRect(
+                                brush = Brush.horizontalGradient(
+                                    colors = listOf(Color(0xFF2563EB), cyan, indigo),
+                                    startX = cx - radius * 1.4f,
+                                    endX = cx + radius * 1.4f
+                                ),
+                                topLeft = Offset(cx - radius * sweep, cy - 6.dp.toPx()),
+                                size = Size(radius * 2f * sweep, 12.dp.toPx()),
+                                cornerRadius = CornerRadius(6.dp.toPx()),
+                                alpha = (1f - p).coerceIn(0f, 0.85f)
+                            )
+                        }
+
+                        StartupAnimationPreset.MONOCHROME -> {
+                            val ap = (p / 0.65f).coerceIn(0f, 1f)
+                            val halfH = radius * ap
+                            drawLine(
+                                color = Color.White.copy(alpha = (1f - p * 0.7f).coerceIn(0.15f, 0.9f)),
+                                start = Offset(cx - radius * 1.15f, cy - halfH),
+                                end = Offset(cx + radius * 1.15f, cy - halfH),
+                                strokeWidth = 2.dp.toPx()
+                            )
+                            drawLine(
+                                color = Color.White.copy(alpha = (1f - p * 0.7f).coerceIn(0.15f, 0.9f)),
+                                start = Offset(cx - radius * 1.15f, cy + halfH),
+                                end = Offset(cx + radius * 1.15f, cy + halfH),
+                                strokeWidth = 2.dp.toPx()
+                            )
+                        }
+
+                        StartupAnimationPreset.GLOW -> {
+                            drawCircle(
+                                brush = Brush.radialGradient(
+                                    colors = listOf(cyan.copy(alpha = 0.45f * p), indigo.copy(alpha = 0.18f), Color.Transparent),
+                                    center = Offset(cx, cy),
+                                    radius = radius * (1.2f + 0.35f * p)
+                                ),
+                                center = Offset(cx, cy),
+                                radius = radius * (1.2f + 0.35f * p)
+                            )
+                            drawCircle(
+                                color = cyan.copy(alpha = 0.55f * (1f - p * 0.35f)),
+                                center = Offset(cx, cy),
+                                radius = radius * (0.95f + 0.25f * p),
+                                style = Stroke(width = 2.dp.toPx())
+                            )
+                        }
+
+                        StartupAnimationPreset.MORPH_COLOR -> {
+                            val frameAlpha = (1f - ((p - 0.55f) / 0.35f)).coerceIn(0f, 1f)
+                            if (frameAlpha > 0.02f) {
+                                rotate(degrees = p * 90f, pivot = Offset(cx, cy)) {
+                                    drawRoundRect(
+                                        brush = Brush.linearGradient(listOf(Color(0xFF2563EB), cyan)),
+                                        topLeft = Offset(cx - radius * 0.8f, cy - radius * 0.8f),
+                                        size = Size(radius * 1.6f, radius * 1.6f),
+                                        cornerRadius = CornerRadius(radius * (0.8f - 0.45f * p)),
+                                        style = Stroke(width = 3.dp.toPx()),
+                                        alpha = frameAlpha
+                                    )
+                                }
+                            }
+                        }
+
+                        StartupAnimationPreset.MORPH_MONOCHROME -> {
+                            val frameAlpha = (1f - ((p - 0.55f) / 0.35f)).coerceIn(0f, 1f)
+                            if (frameAlpha > 0.02f) {
+                                rotate(degrees = 45f + p * 90f, pivot = Offset(cx, cy)) {
+                                    drawRoundRect(
+                                        color = Color.White.copy(alpha = frameAlpha),
+                                        topLeft = Offset(cx - radius * 0.78f, cy - radius * 0.78f),
+                                        size = Size(radius * 1.56f, radius * 1.56f),
+                                        cornerRadius = CornerRadius(radius * (0.1f + 0.35f * p)),
+                                        style = Stroke(width = 2.5.dp.toPx())
+                                    )
+                                }
+                            }
+                        }
+
+                        StartupAnimationPreset.MORPH_GLOW_2 -> {
+                            // 18 orbiting cyan orbs spiraling inward + radial shockwave
+                            val orbCount = 18
+                            val spiralRadius = radius * (1.55f * (1f - p) + 0.1f)
+                            val orbAlpha = (1f - ((p - 0.65f) / 0.35f)).coerceIn(0f, 1f)
+                            if (orbAlpha > 0.02f) {
+                                for (i in 0 until orbCount) {
+                                    val theta = (i.toFloat() / orbCount) * (2.0 * PI) + p * 5.0
+                                    val px = cx + (spiralRadius * cos(theta)).toFloat()
+                                    val py = cy + (spiralRadius * sin(theta)).toFloat()
+                                    drawCircle(
+                                        color = cyan.copy(alpha = orbAlpha * 0.9f),
+                                        radius = (3.5f + 2f * (1f - p)).dp.toPx(),
+                                        center = Offset(px, py)
+                                    )
+                                }
+                            }
+                            if (p > 0.35f) {
+                                val waveP = ((p - 0.35f) / 0.65f).coerceIn(0f, 1f)
+                                drawCircle(
+                                    color = cyan.copy(alpha = (1f - waveP) * 0.75f),
+                                    center = Offset(cx, cy),
+                                    radius = radius * (0.7f + 1.0f * waveP),
+                                    style = Stroke(width = 2.5.dp.toPx(), cap = StrokeCap.Round)
+                                )
+                            }
+                        }
+
+                        else -> Unit
+                    }
+                }
+
                 Image(
-                    painter = painterResource(id = R.mipmap.icon),
+                    painter = painterResource(id = R.drawable.ic_launcher_hd),
                     contentDescription = "OmniShizuku Mascot Logo",
+                    colorFilter = if (isMono) ColorFilter.colorMatrix(colorMatrix) else null,
                     modifier = Modifier
-                        .size(170.dp)
-                        .clip(RoundedCornerShape(36.dp))
+                        .size(148.dp)
+                        .scale(iconScale)
+                        .alpha(iconAlpha)
+                        .clip(RoundedCornerShape(iconCorner))
                 )
             }
 
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(14.dp))
 
             Column(
-                modifier = Modifier.alpha(textAlpha.value),
+                modifier = Modifier.alpha(textAlpha),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Text(
                     text = "OmniShizuku",
-                    color = MaterialTheme.colorScheme.onSurface,
-                    fontSize = 26.sp,
+                    color = Color.White,
+                    fontSize = 25.sp,
                     fontWeight = FontWeight.ExtraBold,
                     letterSpacing = 1.2.sp
                 )
@@ -221,7 +396,7 @@ private fun DefaultSplashAnimation(
 
                 Text(
                     text = ">_ privileged binder engine" + if (cursorVisible) "_" else " ",
-                    color = MaterialTheme.colorScheme.primary,
+                    color = if (isMono) Color.White.copy(alpha = 0.78f) else Color(0xFF38BDF8),
                     fontSize = 13.sp,
                     fontFamily = FontFamily.Monospace,
                     fontWeight = FontWeight.Medium,
@@ -236,16 +411,14 @@ private fun DefaultSplashAnimation(
 private fun CustomSplashAnimation(
     onAnimationEnd: () -> Unit
 ) {
-    // Custom animation - loads Lottie animation from file if available
-    // Falls back to default animation if no custom file found
     val context = androidx.compose.ui.platform.LocalContext.current
-    val customAnimPath = remember { 
-        context.getExternalFilesDir(null)?.absolutePath?.let { "$it/startup_animation.json" } 
+    val customAnimPath = remember {
+        context.getExternalFilesDir(null)?.absolutePath?.let { "$it/startup_animation.json" }
     }
     val hasCustomAnim = remember(customAnimPath) {
         customAnimPath?.let { java.io.File(it).exists() } ?: false
     }
-    
+
     if (hasCustomAnim && customAnimPath != null) {
         val composition by com.airbnb.lottie.compose.rememberLottieComposition(
             com.airbnb.lottie.compose.LottieCompositionSpec.File(customAnimPath)
@@ -269,7 +442,9 @@ private fun CustomSplashAnimation(
                 .background(surfaceColor)
         )
     } else {
-        // Fallback to default
-        DefaultSplashAnimation(onAnimationEnd = onAnimationEnd)
+        StudioPresetSplashAnimation(
+            preset = StartupAnimationPreset.MORPH_GLOW_1,
+            onAnimationEnd = onAnimationEnd
+        )
     }
 }

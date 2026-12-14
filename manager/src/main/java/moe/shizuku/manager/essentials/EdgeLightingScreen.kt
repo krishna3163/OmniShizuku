@@ -13,7 +13,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -600,7 +600,7 @@ fun EdgeLightingScreen(
                 LazyColumn(
                     modifier = Modifier.fillMaxWidth().heightIn(max = 440.dp)
                 ) {
-                    items(installedApps, key = { it.packageName }) { app ->
+                    itemsIndexed(installedApps, key = { index, app -> "${app.packageName}#$index" }) { _, app ->
                         val selected = app.packageName in selectedApps
                         Row(
                             modifier = Modifier

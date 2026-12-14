@@ -27,6 +27,10 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CancellationException
 import moe.shizuku.manager.ui.Detail
+import moe.shizuku.manager.dolphy.DolphyScreen
+import moe.shizuku.manager.dolphy.viewmodel.DolphySection
+import moe.shizuku.manager.ui.screen.ApkAnalyzerScreen
+import moe.shizuku.manager.ui.screen.HiddenApiExplorerScreen
 import moe.shizuku.manager.ui.screen.ActivitiesScreen
 import moe.shizuku.manager.ui.screen.CatalogKind
 import moe.shizuku.manager.ui.screen.CatalogScreen
@@ -65,6 +69,7 @@ import moe.shizuku.manager.dns.PrivateDnsScreen
 @Composable
 fun DetailHost(
     detail: Detail,
+    dolphySection: DolphySection? = null,
     onBack: () -> Unit,
     onOpenDetail: (Detail) -> Unit
 ) {
@@ -196,21 +201,9 @@ fun DetailHost(
                         onBack = onBack,
                         onOpenLabsStore = { onOpenDetail(Detail.LABS_STORE) }
                     )
-                    Detail.DOLPHY -> ModularPluginHostScreen(
-                        spec = ModularPluginSpec(
-                            pluginId = "plugin.dolphy",
-                            title = "Dolphy Hardware Lab",
-                            subtitle = "Extracted into the standalone Dolphy companion plugin APK in OmniShizuku-Labs (with Dolphy-app-Plugins catalog support) to keep the core manager lightweight.",
-                            sizeNote = "Standalone OmniPluginContract APK · Hosted in OmniShizuku-Labs",
-                            highlights = listOf(
-                                "IR remotes, Flipper-IRDB assets, BLE tools, NFC/RFID & BadUSB lab",
-                                "Network diagnostics, QR tools & direct Dolphy-app-Plugins store",
-                                "Runs cleanly as an external GPL-3.0 plugin installed from OmniShizuku-Labs"
-                            ),
-                            icon = Icons.Outlined.Memory
-                        ),
-                        bottomPadding = 0.dp,
-                        onBack = onBack,
+                    Detail.DOLPHY -> DolphyScreen(
+                        onBackPress = onBack,
+                        initialSection = dolphySection,
                         onOpenLabsStore = { onOpenDetail(Detail.LABS_STORE) }
                     )
                     Detail.SYSTEMUI_TUNER -> ModularPluginHostScreen(
@@ -362,6 +355,8 @@ fun DetailHost(
                     Detail.LABS_STORE -> moe.shizuku.manager.ui.screen.LabsStoreScreen(bottomPadding = 0.dp, onBack = onBack)
                     Detail.MULTI_DEVICE_SHIZUKU -> MultiDeviceShizukuScreen(onBackPress = onBack)
                     Detail.THEME_SETTINGS -> ThemeSettingsScreen(onBackPress = onBack)
+                    Detail.APK_ANALYZER -> ApkAnalyzerScreen(onBack = onBack)
+                    Detail.HIDDEN_API -> HiddenApiExplorerScreen(onBack = onBack)
                 }
             }
         }

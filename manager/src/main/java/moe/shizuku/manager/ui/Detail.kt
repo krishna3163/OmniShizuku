@@ -73,7 +73,9 @@ enum class Detail(
     LABS_STORE,
     MORE_APPS,
     MULTI_DEVICE_SHIZUKU,
-    THEME_SETTINGS;
+    THEME_SETTINGS,
+    APK_ANALYZER,
+    HIDDEN_API;
 
     companion object {
         fun of(feature: AppToggleFeature): Detail? = entries.firstOrNull { it.feature == feature }

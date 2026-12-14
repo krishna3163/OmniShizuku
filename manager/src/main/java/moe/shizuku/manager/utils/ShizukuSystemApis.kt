@@ -16,6 +16,18 @@ import rikka.shizuku.Shizuku
 import rikka.shizuku.ShizukuBinderWrapper
 import java.lang.reflect.Method
 
+internal object ShizukuBinderGuard {
+    inline fun <T> executeSafely(fallback: T, block: () -> T): T {
+        return try {
+            block()
+        } catch (_: SecurityException) {
+            fallback
+        } catch (_: Throwable) {
+            fallback
+        }
+    }
+}
+
 object ShizukuSystemApis {
 
     private const val PERSISTENT_DEVICE_ID = "default:0"
@@ -189,56 +201,90 @@ object ShizukuSystemApis {
         )
     }
 
+    private fun isShizukuPermitted(): Boolean {
+        if (!Shizuku.pingBinder()) return false
+        return if (Shizuku.isPreV11()) {
+            true
+        } else {
+            try {
+                Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED
+            } catch (_: Throwable) {
+                false
+            }
+        }
+    }
+
     @Suppress("UNCHECKED_CAST")
     fun getInstalledPackages(flags: Long, userId: Int): List<PackageInfo> {
-        if (!Shizuku.pingBinder()) {
+        if (!isShizukuPermitted()) {
             return ArrayList()
         }
-        try {
-            return InstalledPackagesCompat.getInstalledPackages(flags, userId)
+        return try {
+            InstalledPackagesCompat.getInstalledPackages(flags, userId)
+        } catch (e: SecurityException) {
+            Log.w("ShizukuSystemApis", "getInstalledPackages denied by binder", e)
+            ArrayList()
         } catch (tr: RemoteException) {
             throw RuntimeException(tr.message, tr)
         } catch (tr: ReflectiveOperationException) {
             throw RuntimeException(tr.message, tr)
+        } catch (t: Throwable) {
+            Log.w("ShizukuSystemApis", "getInstalledPackages failed", t)
+            ArrayList()
         }
     }
 
     fun getPackageInfo(packageName: String, flags: Long, userId: Int): PackageInfo? {
-        if (!Shizuku.pingBinder()) return null
-        try {
-            return PackageManagerApis.getPackageInfo(packageName, flags, userId)
+        if (!isShizukuPermitted()) return null
+        return try {
+            PackageManagerApis.getPackageInfo(packageName, flags, userId)
+        } catch (e: SecurityException) {
+            Log.w("ShizukuSystemApis", "getPackageInfo denied by binder for $packageName", e)
+            null
         } catch (e: NoSuchMethodError) {
             try {
                 val pm = getPackageManager()
-                return invokeCompat(getPackageInfoMethod, pm, packageName, flags, userId) as? PackageInfo
+                invokeCompat(getPackageInfoMethod, pm, packageName, flags, userId) as? PackageInfo
             } catch (t: Throwable) {
                 Log.w("ShizukuSystemApis", "getPackageInfo reflection fallback failed", t)
+                null
             }
-            return null
+        } catch (t: Throwable) {
+            Log.w("ShizukuSystemApis", "getPackageInfo failed for $packageName", t)
+            null
         }
     }
 
     fun getApplicationInfo(packageName: String, flags: Long, userId: Int): ApplicationInfo? {
-        if (!Shizuku.pingBinder()) return null
-        try {
-            return PackageManagerApis.getApplicationInfo(packageName, flags, userId)
+        if (!isShizukuPermitted()) return null
+        return try {
+            PackageManagerApis.getApplicationInfo(packageName, flags, userId)
+        } catch (e: SecurityException) {
+            Log.w("ShizukuSystemApis", "getApplicationInfo denied by binder for $packageName", e)
+            null
         } catch (e: NoSuchMethodError) {
             try {
                 val pm = getPackageManager()
-                return invokeCompat(getApplicationInfoMethod, pm, packageName, flags, userId) as? ApplicationInfo
+                invokeCompat(getApplicationInfoMethod, pm, packageName, flags, userId) as? ApplicationInfo
             } catch (t: Throwable) {
                 Log.w("ShizukuSystemApis", "getApplicationInfo reflection fallback failed", t)
+                null
             }
-            return null
+        } catch (t: Throwable) {
+            Log.w("ShizukuSystemApis", "getApplicationInfo failed for $packageName", t)
+            null
         }
     }
 
     fun checkPermission(permName: String, pkgName: String, userId: Int): Int {
-        if (!Shizuku.pingBinder()) {
+        if (!isShizukuPermitted()) {
             return PackageManager.PERMISSION_DENIED
         }
         try {
             return PermissionManagerApis.checkPermission(permName, pkgName, userId)
+        } catch (e: SecurityException) {
+            Log.w("ShizukuSystemApis", "checkPermission denied by binder for $pkgName", e)
+            return PackageManager.PERMISSION_DENIED
         } catch (e: NoSuchMethodError) {
             try {
                 val pm = getPermissionManager()
@@ -260,11 +306,13 @@ object ShizukuSystemApis {
     }
 
     fun grantRuntimePermission(packageName: String, permissionName: String, userId: Int) {
-        if (!Shizuku.pingBinder()) {
+        if (!isShizukuPermitted()) {
             return
         }
         try {
             PermissionManagerApis.grantRuntimePermission(packageName, permissionName, userId)
+        } catch (e: SecurityException) {
+            Log.w("ShizukuSystemApis", "grantRuntimePermission denied by binder for $packageName", e)
         } catch (e: NoSuchMethodError) {
             try {
                 val pm = getPermissionManager()
@@ -277,11 +325,13 @@ object ShizukuSystemApis {
     }
 
     fun revokeRuntimePermission(packageName: String, permissionName: String, userId: Int) {
-        if (!Shizuku.pingBinder()) {
+        if (!isShizukuPermitted()) {
             return
         }
         try {
             PermissionManagerApis.revokeRuntimePermission(packageName, permissionName, userId)
+        } catch (e: SecurityException) {
+            Log.w("ShizukuSystemApis", "revokeRuntimePermission denied by binder for $packageName", e)
         } catch (e: NoSuchMethodError) {
             try {
                 val pm = getPermissionManager()

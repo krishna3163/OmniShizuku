@@ -61,7 +61,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.snapshotFlow
-import moe.shizuku.manager.ui.compose.LocalFloatingNavBarVisible
+import androidx.compose.foundation.clickable
+import androidx.compose.runtime.collectAsState
+import moe.shizuku.manager.home.AppOpeningSplashScreen
+import moe.shizuku.manager.home.StartupAnimationPreset
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
@@ -269,6 +272,10 @@ fun SettingsScreen(
     var wifiReassert by remember {
         mutableStateOf(ModuleSettings.isWifiReassertEnabled())
     }
+    var startupAnimation by remember { mutableIntStateOf(ShizukuSettings.getStartupAnimation()) }
+    var startupChime by remember { mutableStateOf(ShizukuSettings.isStartupAnimationChimeEnabled()) }
+    var showStartupPicker by remember { mutableStateOf(false) }
+    var previewPreset by remember { mutableStateOf<Int?>(null) }
     var autoDisableUsbDebugging by remember {
         mutableStateOf(ShizukuSettings.getAutoDisableUsbDebugging())
     }
@@ -729,56 +736,141 @@ fun SettingsScreen(
                                 }
                             }
                         )
-                        SettingsSection.APPEARANCE -> appearanceSectionContent(
-                            languageSummary = languageSummary,
-                            nightSummary = nightSummary,
-                            nightMode = nightMode,
-                            blackNightTheme = blackNightTheme,
-                            useSystemColor = useSystemColor,
-                            classicNav = classicNav,
-                            onLanguageClick = { showLanguageDialog = true },
-                            onNightClick = { showNightDialog = true },
-                            onBlackNightChange = { enabled ->
-                                prefs.edit().putBoolean(KEY_BLACK_NIGHT_THEME, enabled).apply()
-                                blackNightTheme = enabled
-                                if (ResourceUtils.isNightMode(context.resources.configuration)) {
-                                    recreateTick++
+                        SettingsSection.APPEARANCE -> {
+                            item {
+                                if (showStartupPicker) {
+                                    AlertDialog(
+                                        onDismissRequest = { showStartupPicker = false },
+                                        title = { Text(stringResource(R.string.settings_startup_animation)) },
+                                        text = {
+                                            Column(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .heightIn(max = 380.dp)
+                                                    .verticalScroll(rememberScrollState()),
+                                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                                            ) {
+                                                StartupAnimationPreset.entries.forEach { preset ->
+                                                    val selected = preset.id == startupAnimation
+                                                    Row(
+                                                        modifier = Modifier
+                                                            .fillMaxWidth()
+                                                            .clickable {
+                                                                startupAnimation = preset.id
+                                                                ShizukuSettings.setStartupAnimation(preset.id)
+                                                            }
+                                                            .padding(vertical = 8.dp, horizontal = 4.dp),
+                                                        verticalAlignment = Alignment.CenterVertically
+                                                    ) {
+                                                        RadioButton(
+                                                            selected = selected,
+                                                            onClick = {
+                                                                startupAnimation = preset.id
+                                                                ShizukuSettings.setStartupAnimation(preset.id)
+                                                            }
+                                                        )
+                                                        Column(modifier = Modifier.weight(1f)) {
+                                                            Text(
+                                                                text = "${preset.title} • ${preset.badge}",
+                                                                style = MaterialTheme.typography.bodyMedium,
+                                                                color = MaterialTheme.colorScheme.onSurface
+                                                            )
+                                                            Text(
+                                                                text = preset.subtitle,
+                                                                style = MaterialTheme.typography.bodySmall,
+                                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                            )
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        },
+                                        confirmButton = {
+                                            TextButton(onClick = { showStartupPicker = false }) {
+                                                Text(stringResource(android.R.string.ok))
+                                            }
+                                        },
+                                        dismissButton = {
+                                            if (startupAnimation != StartupAnimationPreset.OFF.id) {
+                                                TextButton(
+                                                    onClick = {
+                                                        showStartupPicker = false
+                                                        previewPreset = startupAnimation
+                                                    }
+                                                ) {
+                                                    Text("Preview")
+                                                }
+                                            }
+                                        }
+                                    )
                                 }
-                            },
-                            onUseSystemColorChange = { enabled ->
-                                prefs.edit().putBoolean(KEY_USE_SYSTEM_COLOR, enabled).apply()
-                                useSystemColor = enabled
-                                recreateTick++
-                            },
-                            onClassicNavChange = { enabled ->
-                                ShizukuSettings.setClassicNav(enabled)
-                                classicNav = enabled
-                            },
-                            swipeBetweenTabs = swipeBetweenTabs,
-                            motionBlur = motionBlur,
-                            motionBlurIntensity = motionBlurIntensity,
-                            motionBlurStrength = motionBlurStrength,
-                            onSwipeBetweenTabsChange = { enabled ->
-                                ShizukuSettings.setSwipeBetweenTabs(enabled)
-                                swipeBetweenTabs = enabled
-                            },
-                            onMotionBlurChange = { enabled ->
-                                ShizukuSettings.setMotionBlurEnabled(enabled)
-                                motionBlur = enabled
-                            },
-                            onMotionBlurIntensityChange = { value ->
-                                ShizukuSettings.setMotionBlurIntensity(value)
-                                motionBlurIntensity = value
-                            },
-                            onMotionBlurStrengthChange = { value ->
-                                ShizukuSettings.setMotionBlurStrength(value)
-                                motionBlurStrength = value
-                            },
-                            startupAnimation = ShizukuSettings.getStartupAnimation(),
-                            onStartupAnimationChange = { value ->
-                                ShizukuSettings.setStartupAnimation(value)
+                                previewPreset?.let { presetId ->
+                                    androidx.compose.ui.window.Dialog(
+                                        onDismissRequest = { previewPreset = null },
+                                        properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
+                                    ) {
+                                        AppOpeningSplashScreen(
+                                            animationType = presetId,
+                                            playChime = startupChime,
+                                            onAnimationEnd = { previewPreset = null }
+                                        )
+                                    }
+                                }
                             }
-                        )
+                            appearanceSectionContent(
+                                languageSummary = languageSummary,
+                                nightSummary = nightSummary,
+                                nightMode = nightMode,
+                                blackNightTheme = blackNightTheme,
+                                useSystemColor = useSystemColor,
+                                classicNav = classicNav,
+                                onLanguageClick = { showLanguageDialog = true },
+                                onNightClick = { showNightDialog = true },
+                                onBlackNightChange = { enabled ->
+                                    prefs.edit().putBoolean(KEY_BLACK_NIGHT_THEME, enabled).apply()
+                                    blackNightTheme = enabled
+                                    if (ResourceUtils.isNightMode(context.resources.configuration)) {
+                                        recreateTick++
+                                    }
+                                },
+                                onUseSystemColorChange = { enabled ->
+                                    prefs.edit().putBoolean(KEY_USE_SYSTEM_COLOR, enabled).apply()
+                                    useSystemColor = enabled
+                                    recreateTick++
+                                },
+                                onClassicNavChange = { enabled ->
+                                    ShizukuSettings.setClassicNav(enabled)
+                                    classicNav = enabled
+                                },
+                                swipeBetweenTabs = swipeBetweenTabs,
+                                motionBlur = motionBlur,
+                                motionBlurIntensity = motionBlurIntensity,
+                                motionBlurStrength = motionBlurStrength,
+                                onSwipeBetweenTabsChange = { enabled ->
+                                    ShizukuSettings.setSwipeBetweenTabs(enabled)
+                                    swipeBetweenTabs = enabled
+                                },
+                                onMotionBlurChange = { enabled ->
+                                    ShizukuSettings.setMotionBlurEnabled(enabled)
+                                    motionBlur = enabled
+                                },
+                                onMotionBlurIntensityChange = { value ->
+                                    ShizukuSettings.setMotionBlurIntensity(value)
+                                    motionBlurIntensity = value
+                                },
+                                onMotionBlurStrengthChange = { value ->
+                                    ShizukuSettings.setMotionBlurStrength(value)
+                                    motionBlurStrength = value
+                                },
+                                startupAnimation = startupAnimation,
+                                onOpenStartupPicker = { showStartupPicker = true },
+                                startupChime = startupChime,
+                                onStartupChimeChange = { enabled ->
+                                    startupChime = enabled
+                                    ShizukuSettings.setStartupAnimationChimeEnabled(enabled)
+                                }
+                            )
+                        }
                         SettingsSection.SECURITY -> {
                             item {
                                 SecuritySettingsContent()
@@ -1522,7 +1614,9 @@ private fun LazyListScope.appearanceSectionContent(
     onMotionBlurIntensityChange: (Int) -> Unit,
     onMotionBlurStrengthChange: (Int) -> Unit,
     startupAnimation: Int,
-    onStartupAnimationChange: (Int) -> Unit
+    onOpenStartupPicker: () -> Unit,
+    startupChime: Boolean,
+    onStartupChimeChange: (Boolean) -> Unit
 ) {
     item {
         SettingsGroup(title = stringResource(R.string.settings_language)) {
@@ -1608,17 +1702,22 @@ private fun LazyListScope.appearanceSectionContent(
                 icon = R.drawable.ic_outline_play_arrow_24,
                 title = stringResource(R.string.settings_startup_animation),
                 summary = stringResource(R.string.settings_startup_animation_summary),
-                onClick = { onStartupAnimationChange((startupAnimation + 1) % 3) }
+                onClick = onOpenStartupPicker
             ) {
                 Text(
-                    text = when (startupAnimation) {
-                        0 -> stringResource(R.string.settings_startup_animation_off)
-                        1 -> stringResource(R.string.settings_startup_animation_default)
-                        2 -> stringResource(R.string.settings_startup_animation_custom)
-                        else -> stringResource(R.string.settings_startup_animation_default)
-                    },
+                    text = StartupAnimationPreset.fromId(startupAnimation).title,
                     style = OmniTokens.labelLarge(),
                     color = OmniTokens.brandPrimary()
+                )
+            }
+            if (startupAnimation != StartupAnimationPreset.OFF.id) {
+                GroupDivider()
+                SwitchSettingsRow(
+                    icon = R.drawable.ic_outline_play_arrow_24,
+                    title = stringResource(R.string.settings_startup_animation_chime),
+                    summary = stringResource(R.string.settings_startup_animation_chime_summary),
+                    checked = startupChime,
+                    onCheckedChange = onStartupChimeChange
                 )
             }
         }
@@ -1820,36 +1919,167 @@ private fun LazyListScope.searchSectionContent(
     searchRepository: moe.shizuku.manager.search.model.SearchEngineRepository
 ) {
     item {
+        val engineInfos by searchRepository.engineInfosFlow.collectAsState()
         var currentEngine by remember { mutableStateOf(searchRepository.currentEngine) }
-        val engineInfos = searchRepository.engineInfos
+        var showEngineDialog by remember { mutableStateOf(false) }
+        var pendingDownloadType by remember { mutableStateOf<SearchEngineType?>(null) }
+        var pendingDeleteType by remember { mutableStateOf<SearchEngineType?>(null) }
         val scope = rememberCoroutineScope()
+        val effectiveInfos = if (engineInfos.isNotEmpty()) engineInfos else searchRepository.engineInfos
+
+        if (showEngineDialog) {
+            AlertDialog(
+                onDismissRequest = { showEngineDialog = false },
+                title = { Text(stringResource(R.string.search_engine_title)) },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        SearchEngineType.entries.forEach { type ->
+                            val info = effectiveInfos[type]
+                            val canSelect = type == SearchEngineType.KEYWORD ||
+                                (info?.isAvailable == true && info.downloadStatus == DownloadStatus.DOWNLOADED)
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable {
+                                        if (canSelect) {
+                                            scope.launch {
+                                                searchRepository.setCurrentEngine(type)
+                                                currentEngine = type
+                                            }
+                                            showEngineDialog = false
+                                        } else if (info?.isAvailable == true) {
+                                            showEngineDialog = false
+                                            pendingDownloadType = type
+                                        }
+                                    }
+                                    .padding(vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                RadioButton(
+                                    selected = currentEngine == type,
+                                    onClick = {
+                                        if (canSelect) {
+                                            scope.launch {
+                                                searchRepository.setCurrentEngine(type)
+                                                currentEngine = type
+                                            }
+                                            showEngineDialog = false
+                                        } else if (info?.isAvailable == true) {
+                                            showEngineDialog = false
+                                            pendingDownloadType = type
+                                        }
+                                    }
+                                )
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(type.displayName, style = MaterialTheme.typography.bodyMedium)
+                                    Text(
+                                        text = if (info?.isAvailable != true && type != SearchEngineType.KEYWORD) {
+                                            "Requires Android ${type.minApiLevel}+ (this device can use Non-AI Search or Gemma Embeddings)"
+                                        } else {
+                                            type.description
+                                        },
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                        }
+                    }
+                },
+                confirmButton = {
+                    TextButton(onClick = { showEngineDialog = false }) {
+                        Text(stringResource(android.R.string.ok))
+                    }
+                }
+            )
+        }
+
+        pendingDownloadType?.let { targetType ->
+            AlertDialog(
+                onDismissRequest = { pendingDownloadType = null },
+                title = { Text("Setup ${targetType.displayName}?") },
+                text = {
+                    Text(
+                        "Prepares on-device semantic search (~${targetType.estimatedSizeMb} MB class, downloads/initializes once locally so everything you type stays private on your phone)."
+                    )
+                },
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            pendingDownloadType = null
+                            scope.launch {
+                                if (searchRepository.downloadModel(targetType) {}) {
+                                    currentEngine = searchRepository.currentEngine
+                                }
+                            }
+                        }
+                    ) {
+                        Text("Download / Enable")
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { pendingDownloadType = null }) {
+                        Text(stringResource(android.R.string.cancel))
+                    }
+                }
+            )
+        }
+
+        pendingDeleteType?.let { targetType ->
+            AlertDialog(
+                onDismissRequest = { pendingDeleteType = null },
+                title = { Text("Remove ${targetType.displayName}?") },
+                text = { Text("Removes local model data and switches back to Non-AI Search.") },
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            searchRepository.deleteModel(targetType)
+                            currentEngine = searchRepository.currentEngine
+                            pendingDeleteType = null
+                        }
+                    ) {
+                        Text("Remove")
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { pendingDeleteType = null }) {
+                        Text(stringResource(android.R.string.cancel))
+                    }
+                }
+            )
+        }
+
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             SettingsGroup(title = stringResource(R.string.search_settings_title)) {
                 SettingsRow(
                     icon = R.drawable.ic_code_24dp,
                     title = stringResource(R.string.search_engine_title),
-                    summary = engineInfos[currentEngine]?.type?.displayName ?: "Keyword Search",
-                    onClick = { /* TODO: Show engine selector dialog */ }
+                    summary = currentEngine.displayName,
+                    onClick = { showEngineDialog = true }
                 )
             }
             SettingsGroup(title = stringResource(R.string.search_engines_title)) {
-                engineInfos.entries.forEach { (type, info) ->
+                effectiveInfos.entries.forEach { (type, info) ->
                     SettingsRow(
-                        icon = when (type) {
-                            SearchEngineType.KEYWORD -> R.drawable.ic_code_24dp
-                            SearchEngineType.GEMMA_EMBEDDINGS -> R.drawable.ic_code_24dp
-                            SearchEngineType.GEMINI_NANO -> R.drawable.ic_code_24dp
+                        icon = R.drawable.ic_code_24dp,
+                        title = if (currentEngine == type) "${type.displayName} (Active)" else type.displayName,
+                        summary = if (!info.isAvailable && type != SearchEngineType.KEYWORD) {
+                            "Unavailable on this Android version (API ${type.minApiLevel}+)"
+                        } else if (type.estimatedSizeMb > 0) {
+                            "${type.description} • ~${type.estimatedSizeMb}MB"
+                        } else {
+                            type.description
                         },
-                        title = type.displayName,
-                        summary = "${type.description} • ${type.estimatedSizeMb}MB",
                         onClick = {
-                            if (info.isAvailable) {
-                                if (info.downloadStatus == DownloadStatus.DOWNLOADED || type == SearchEngineType.KEYWORD) {
-                                    scope.launch {
-                                        searchRepository.setCurrentEngine(type)
-                                        currentEngine = type
-                                    }
+                            if (type == SearchEngineType.KEYWORD ||
+                                (info.isAvailable && info.downloadStatus == DownloadStatus.DOWNLOADED)
+                            ) {
+                                scope.launch {
+                                    searchRepository.setCurrentEngine(type)
+                                    currentEngine = type
                                 }
+                            } else if (info.isAvailable) {
+                                pendingDownloadType = type
                             }
                         }
                     )
@@ -1860,35 +2090,33 @@ private fun LazyListScope.searchSectionContent(
                             DownloadStatus.NOT_DOWNLOADED -> {
                                 SettingsRow(
                                     icon = R.drawable.ic_system_update_24,
-                                    title = "Download Model",
-                                    summary = "Download ${type.estimatedSizeMb}MB model for ${type.displayName}",
-                                    onClick = {
-                                        // TODO: Show download confirmation dialog
-                                    }
+                                    title = "Download & Enable ${type.displayName}",
+                                    summary = "Setup offline model pack (~${type.estimatedSizeMb}MB class)",
+                                    onClick = { pendingDownloadType = type }
                                 )
                             }
                             DownloadStatus.DOWNLOADING -> {
                                 SettingsRow(
                                     icon = R.drawable.ic_system_update_24,
-                                    title = "Downloading... ${(progress * 100).toInt()}%",
-                                    summary = "Please wait while the model downloads",
-                                    onClick = { /* show cancel option */ }
+                                    title = "Preparing... ${(progress * 100).toInt()}%",
+                                    summary = "Tap to cancel",
+                                    onClick = { searchRepository.cancelDownload(type) }
                                 )
                             }
                             DownloadStatus.DOWNLOADED -> {
                                 SettingsRow(
                                     icon = R.drawable.ic_outline_check_circle_24,
-                                    title = "Model Downloaded",
-                                    summary = "${type.displayName} model is ready to use",
-                                    onClick = { /* show delete option */ }
+                                    title = "Model Ready (Tap to remove)",
+                                    summary = "${type.displayName} runs locally on your phone",
+                                    onClick = { pendingDeleteType = type }
                                 )
                             }
                             DownloadStatus.FAILED -> {
                                 SettingsRow(
                                     icon = R.drawable.ic_server_error_24dp,
-                                    title = "Download Failed",
-                                    summary = "Tap to retry downloading the model",
-                                    onClick = { /* retry download */ }
+                                    title = "Setup Failed",
+                                    summary = "Tap to retry",
+                                    onClick = { pendingDownloadType = type }
                                 )
                             }
                         }
