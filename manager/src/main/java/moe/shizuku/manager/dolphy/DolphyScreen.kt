@@ -678,7 +678,7 @@ private fun DolphyCatalogTab(context: Context) {
                                     val res = DolphyPluginsRepository.downloadFileToDir(
                                         plugin.downloadUrl,
                                         DolphyPluginsRepository.packsRoot(context),
-                                        "${plugin.id}.dolphyplugin"
+                                        plugin.packagePath.substringAfterLast('/')
                                     )
                                     installed = DolphyPluginsRepository.listInstalledPacks(context)
                                     Toast.makeText(
