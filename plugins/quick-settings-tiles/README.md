@@ -20,7 +20,7 @@ webui/
   app.js
 ```
 
-## Install and launch
+## Build the installable ZIP\n\nFrom the repository root, run:\n\n```sh\nsh plugins/quick-settings-tiles/package.sh\n```\n\nThe script creates `plugins/quick-settings-tiles/dist/omni-quick-settings-tiles-0.2.0.zip` and verifies the archive with `unzip -t`. The archive root contains `module.prop`, `action.sh`, and `webui/`.\n\n## Install and launch
 
 1. Package the contents of this directory into a ZIP with `module.prop` at the ZIP root.
 2. In OmniShizuku, open **Modules → Install Local ZIP** and install the package.
