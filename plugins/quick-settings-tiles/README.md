@@ -1,0 +1,51 @@
+# OmniShizuku Quick Settings Tiles
+
+Version: 0.2.0
+
+An offline-first ADB Module ZIP WebUI containing 74 on-demand, read-only device checks. It uses the **actual OmniShizuku ADB Module WebUI bridge**, not a mock bridge.
+
+## Important scope
+
+This ADB Module provides an interactive Quick Settings-style dashboard inside OmniShizuku. It does **not** register native Android notification-shade Quick Settings tiles. Android's native tiles require an installed APK component declaring `android.service.quicksettings.TileService`; an ADB Module ZIP cannot add that component to the Android package manager.
+
+## Package layout
+
+```
+module.prop
+action.sh
+webui/
+  index.html
+  style.css
+  tiles.js
+  app.js
+```
+
+## Install and launch
+
+1. Package the contents of this directory into a ZIP with `module.prop` at the ZIP root.
+2. In OmniShizuku, open **Modules → Install Local ZIP** and install the package.
+3. Enable the module.
+4. Open the module's **WebUI** from its module card. Do not open `index.html` directly in Chrome or a file manager.
+5. In module access settings, select **Full access**, or **Custom** with **WebUI shell bridge** enabled. Safe mode blocks shell execution.
+6. If ReCommand is enabled, approve each command when prompted.
+
+## Bridge contract
+
+The WebUI uses only the host-provided APIs documented by OmniShizuku:
+
+- `window.Shizuku.getModuleInfo()`
+- `window.Shizuku.exec(command)`
+
+The module declares `usesShellBridge=true`. The page checks bridge availability and shows a clear host/policy message instead of pretending checks ran.
+
+## Safety
+
+- 74 checks are initiated only after the user taps **Run check** or **Run all checks**.
+- Commands are static, bundled, read-only diagnostic commands; search input is never interpolated into shell commands.
+- No network requests, remote assets, downloads, background service, or persistent settings writes.
+- Some Android properties/services vary by OEM or Android version; unsupported commands may return empty output or an error.
+- Review the command list in `webui/tiles.js` before installing.
+
+## Compatibility
+
+Requires an OmniShizuku build that implements the documented ADB Module WebUI bridge. Shell execution also depends on the module being enabled and the user's access policy. The module does not bypass Android permissions or OEM restrictions.
