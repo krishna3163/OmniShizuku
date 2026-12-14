@@ -2,7 +2,7 @@
 
 Version: 0.2.0
 
-An offline-first ADB Module ZIP WebUI containing 74 on-demand, read-only device checks. It uses the **actual OmniShizuku ADB Module WebUI bridge**, not a mock bridge.
+An offline-first ADB Module ZIP WebUI containing 81 on-demand, read-only device checks. It uses the **actual OmniShizuku ADB Module WebUI bridge**, not a mock bridge.
 
 ## Important scope
 
@@ -40,7 +40,7 @@ The module declares `usesShellBridge=true`. The page checks bridge availability 
 
 ## Safety
 
-- 74 checks are initiated only after the user taps **Run check** or **Run all checks**.
+- 81 checks are initiated only after the user taps **Run check** or **Run all checks**.
 - Commands are static, bundled, read-only diagnostic commands; search input is never interpolated into shell commands.
 - No network requests, remote assets, downloads, background service, or persistent settings writes.
 - Some Android properties/services vary by OEM or Android version; unsupported commands may return empty output or an error.
