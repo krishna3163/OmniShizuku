@@ -653,16 +653,32 @@ private fun DolphyCatalogTab(context: Context) {
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(plugin.name, fontWeight = FontWeight.SemiBold)
-                        Text(plugin.description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(
+                            "v${plugin.version} • ${plugin.author}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                        Text(
+                            plugin.description,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        if (plugin.updatedAt.isNotBlank()) {
+                            Text(
+                                "Updated: ${plugin.updatedAt}",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
                     }
-                    if (plugin.category != "dir" && plugin.downloadUrl.startsWith("http")) {
+                    if (plugin.downloadUrl.startsWith("https://")) {
                         FilledTonalButton(
                             onClick = {
                                 scope.launch {
                                     val res = DolphyPluginsRepository.downloadFileToDir(
                                         plugin.downloadUrl,
                                         DolphyPluginsRepository.packsRoot(context),
-                                        plugin.id
+                                        "${plugin.id}.dolphyplugin"
                                     )
                                     installed = DolphyPluginsRepository.listInstalledPacks(context)
                                     Toast.makeText(

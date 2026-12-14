@@ -3,7 +3,7 @@ package moe.shizuku.manager.dolphy
 import android.content.Context
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import org.json.JSONArray
+import org.json.JSONObject
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
@@ -13,7 +13,12 @@ data class DolphyCatalogPlugin(
     val name: String,
     val description: String,
     val downloadUrl: String,
-    val category: String
+    val category: String,
+    val version: String,
+    val author: String,
+    val updatedAt: String,
+    val sourceUrl: String,
+    val packagePath: String
 )
 
 data class IrRemoteButton(
@@ -35,8 +40,8 @@ data class IrRemotePack(
  */
 object DolphyPluginsRepository {
 
-    private const val DOLPHY_PLUGINS_REPO_API =
-        "https://api.github.com/repos/krishna3163/Dolphy-app-Plugins/contents"
+    private const val DOLPHY_PLUGINS_CATALOG_URL =
+        "https://raw.githubusercontent.com/krishna3163/Dolphy-app-Plugins/main/index.json"
     private const val FLIPPER_IRDB_SAMPLE_BASE =
         "https://raw.githubusercontent.com/logickoder/Flipper-IRDB/main"
 
@@ -72,37 +77,69 @@ object DolphyPluginsRepository {
 
     suspend fun fetchRemotePluginCatalog(): Result<List<DolphyCatalogPlugin>> = withContext(Dispatchers.IO) {
         runCatching {
-            val conn = (URL(DOLPHY_PLUGINS_REPO_API).openConnection() as HttpURLConnection).apply {
-                connectTimeout = 8000
-                readTimeout = 8000
-                setRequestProperty("Accept", "application/vnd.github+json")
+            val conn = (URL(DOLPHY_PLUGINS_CATALOG_URL).openConnection() as HttpURLConnection).apply {
+                connectTimeout = 10000
+                readTimeout = 15000
+                setRequestProperty("Accept", "application/json")
                 setRequestProperty("User-Agent", "OmniShizuku-Dolphy")
             }
             val code = conn.responseCode
             val body = (if (code in 200..299) conn.inputStream else conn.errorStream)
-                ?.bufferedReader()?.readText().orEmpty()
+                ?.bufferedReader()?.use { it.readText() }.orEmpty()
             conn.disconnect()
-            if (code !in 200..299) {
-                error("HTTP $code")
+            if (code !in 200..299) error("Catalog request failed: HTTP $code")
+
+            val root = JSONObject(body)
+            require(root.optString("format") == "dolphy-plugins-v1") {
+                "Unsupported Dolphy catalog format"
             }
-            val arr = JSONArray(body)
-            val result = ArrayList<DolphyCatalogPlugin>()
-            for (i in 0 until arr.length()) {
-                val obj = arr.getJSONObject(i)
-                val name = obj.optString("name")
-                if (name.startsWith(".") || name.equals("README.md", true) || name.equals("LICENSE", true)) {
-                    continue
+            val array = root.optJSONArray("plugins") ?: error("Catalog is missing the plugins array")
+            require(root.optInt("count", -1) == array.length()) {
+                "Catalog count does not match its plugin entries"
+            }
+
+            val result = ArrayList<DolphyCatalogPlugin>(array.length())
+            val seenIds = HashSet<String>()
+            for (i in 0 until array.length()) {
+                val obj = array.getJSONObject(i)
+                val id = obj.opt("id")?.toString().orEmpty()
+                val name = obj.optString("name").trim()
+                val packagePath = obj.optString("file").trim()
+                val downloadUrl = obj.optString("download_url").trim()
+                val url = URL(downloadUrl)
+
+                if (id.isBlank() || name.isBlank() || !seenIds.add(id)) {
+                    error("Invalid or duplicate plugin identity at catalog index $i")
                 }
-                val downloadUrl = obj.optString("download_url")
-                val htmlUrl = obj.optString("html_url")
-                val category = obj.optString("type", "file")
+                if (!packagePath.startsWith("plugins/") || !packagePath.endsWith(".dolphyplugin")) {
+                    error("Invalid package path for $name")
+                }
+                if (url.protocol != "https" ||
+                    url.host != "raw.githubusercontent.com" ||
+                    !url.path.startsWith("/krishna3163/Dolphy-app-Plugins/") ||
+                    !url.path.endsWith(".dolphyplugin")
+                ) {
+                    error("Rejected untrusted package URL for $name")
+                }
+
+                val descriptionValue = obj.opt("description")
+                val description = if (descriptionValue is JSONObject) {
+                    descriptionValue.optString("en").ifBlank { descriptionValue.optString("ru") }
+                } else {
+                    descriptionValue?.toString().orEmpty()
+                }
                 result.add(
                     DolphyCatalogPlugin(
-                        id = name,
-                        name = name.removeSuffix(".json").removeSuffix(".js").removeSuffix(".zip"),
-                        description = if (category == "dir") "Plugin pack directory on GitHub" else "Downloadable Dolphy plugin ($name)",
-                        downloadUrl = downloadUrl.ifBlank { htmlUrl },
-                        category = category
+                        id = id,
+                        name = name,
+                        description = description.ifBlank { "No description provided." },
+                        downloadUrl = downloadUrl,
+                        category = "Dolphy Plugins",
+                        version = obj.optString("version", "Unknown"),
+                        author = obj.optString("author", "Community"),
+                        updatedAt = obj.optString("updated_at"),
+                        sourceUrl = obj.optString("post_url"),
+                        packagePath = packagePath
                     )
                 )
             }
