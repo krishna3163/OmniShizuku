@@ -68,8 +68,7 @@ class ModuleWebViewActivity : AppActivity() {
             val webNetworkAllowed = ModuleSettings.canUseWebNetwork(module)
             val exposeBridge = module.enabled &&
                 ModuleSettings.canExposeWebBridge(module) &&
-                (module.declaresShellBridge || trusted) &&
-                (!webNetworkAllowed || trusted)
+                (module.declaresShellBridge || trusted || ModuleSettings.isAxManagerModule(module))
 
             ShizukuExpressiveTheme {
                 ShizukuScaffold(
@@ -103,6 +102,10 @@ class ModuleWebViewActivity : AppActivity() {
                                     addJavascriptInterface(bridge, "Shizuku")
                                     addJavascriptInterface(bridge, "Nightzuku")
                                     addJavascriptInterface(bridge, "OmniShizuku")
+                                    addJavascriptInterface(bridge, "ksu")
+                                    addJavascriptInterface(bridge, "axmanager")
+                                    addJavascriptInterface(bridge, "AXManager")
+                                    addJavascriptInterface(bridge, "Axeron")
                                 }
                                 loadUrl(LocalModuleWebViewClient.moduleUrl())
                             }.also { webView = it }
@@ -147,6 +150,10 @@ class ModuleWebViewActivity : AppActivity() {
             view.removeJavascriptInterface("Shizuku")
             view.removeJavascriptInterface("Nightzuku")
             view.removeJavascriptInterface("OmniShizuku")
+            view.removeJavascriptInterface("ksu")
+            view.removeJavascriptInterface("axmanager")
+            view.removeJavascriptInterface("AXManager")
+            view.removeJavascriptInterface("Axeron")
             view.stopLoading()
             view.webViewClient = WebViewClient()
             view.destroy()

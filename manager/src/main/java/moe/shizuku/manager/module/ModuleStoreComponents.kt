@@ -256,53 +256,60 @@ fun StoreItemDetailDialog(
         }
     }
 
-    val bgColor = String.format("#%06X", 0xFFFFFF and MaterialTheme.colorScheme.surface.toArgb())
-    val textColor = String.format("#%06X", 0xFFFFFF and MaterialTheme.colorScheme.onSurface.toArgb())
-    val htmlDoc = remember(loadedHtml, bgColor, textColor) {
-        """
-        <html><head><meta name="viewport" content="width=device-width, initial-scale=1.0">
-        <style>
-            body { background-color: $bgColor; color: $textColor; font-family: sans-serif; font-size: 14px; line-height: 1.5; margin: 0; padding: 4px; }
-            img { max-width: 100%; height: auto; border-radius: 10px; margin: 8px 0; }
-            a { color: #8AB4F8; }
-            pre, code { background: rgba(128,128,128,0.15); padding: 4px 6px; border-radius: 6px; overflow-x: auto; }
-        </style></head><body>$loadedHtml</body></html>
-        """.trimIndent()
+    val cleanNotes = remember(loadedHtml, item.summary) {
+        val cleaned = sanitizeStoreDescription(loadedHtml)
+        if (cleaned.isNotBlank()) cleaned else sanitizeStoreDescription(item.summary)
+    }
+    val photos = remember(loadedHtml) {
+        Regex("""<img[^>]+(?:data-src|src)=["'](https?://[^"']+)["']""", RegexOption.IGNORE_CASE)
+            .findAll(loadedHtml)
+            .map { it.groupValues[1].trim() }
+            .filterNot {
+                it.contains("shields.io", true) ||
+                    it.contains("gravatar.com", true) ||
+                    it.contains("badge", true) ||
+                    it.endsWith(".svg", true)
+            }
+            .distinct()
+            .take(6)
+            .toList()
+    }
+    val metaVersion = remember(loadedHtml) {
+        Regex("""(?i)Version\s*\n+\s*([^\n]+)""").find(sanitizeStoreDescription(loadedHtml))?.groupValues?.get(1)?.trim()
+    }
+    val metaSize = remember(loadedHtml) {
+        Regex("""(?i)Size\s*\n+\s*([^\n]+)""").find(sanitizeStoreDescription(loadedHtml))?.groupValues?.get(1)?.trim()
+    }
+    val metaUpdated = remember(loadedHtml) {
+        Regex("""(?i)Updated\s*\n+\s*([^\n]+)""").find(sanitizeStoreDescription(loadedHtml))?.groupValues?.get(1)?.trim()
+    }
+    val metaAuthor = remember(loadedHtml, item.summary) {
+        Regex("""(?i)\bby\s+(@?[A-Za-z0-9_.-]+)""").find(sanitizeStoreDescription(loadedHtml))?.groupValues?.get(1)
+            ?: item.summary.substringBefore(" · ").ifBlank { "Community" }
     }
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(item.title, maxLines = 2, overflow = TextOverflow.Ellipsis) },
-        text = {
-            Box(modifier = Modifier.fillMaxWidth().height(380.dp), contentAlignment = Alignment.Center) {
-                if (loadingDetail) {
-                    CircularProgressIndicator()
-                } else {
-                    AndroidView(
-                        factory = { ctx ->
-                            WebView(ctx).apply {
-                                settings.javaScriptEnabled = false
-                                setBackgroundColor(android.graphics.Color.TRANSPARENT)
-                            }
-                        },
-                        update = { webView ->
-                            webView.loadDataWithBaseURL(item.link, htmlDoc, "text/html", "UTF-8", null)
-                        },
-                        modifier = Modifier.fillMaxSize()
-                    )
-                }
-            }
-        },
-        confirmButton = {
-            Button(onClick = onOpenLink) {
-                Icon(Icons.Outlined.OpenInBrowser, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.size(6.dp))
-                Text("Install / Download")
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Close") }
-        }
+    val unified = UnifiedStoreItem(
+        id = item.id.toString(),
+        title = item.title,
+        developer = metaAuthor,
+        summary = if (loadingDetail && cleanNotes.isBlank()) "Loading module details..." else cleanNotes,
+        category = item.categorySlug.replace('-', ' '),
+        version = metaVersion,
+        sizeLabel = metaSize,
+        updatedAt = metaUpdated,
+        compatibility = if (item.categorySlug == MagiskModuleStore.CAT_ROOT_MODULES) "Root / Magisk / KernelSU" else "Shizuku / AxManager / ADB",
+        iconUrl = item.imageUrl,
+        screenshotUrls = photos,
+        projectUrl = item.link
+    )
+
+    UnifiedStoreDetailSheet(
+        item = unified,
+        onDismiss = onDismiss,
+        onInstallOrUpdate = onOpenLink,
+        onReinstall = onOpenLink,
+        onUninstallConfirmed = onDismiss,
+        onOpenExternal = onOpenLink
     )
 }
 

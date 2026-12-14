@@ -511,6 +511,8 @@ object DolphyPluginsRepository {
                 val dest = File(targetDir, safeName)
                 val digest = if (!expectedSha256.isNullOrBlank()) MessageDigest.getInstance("SHA-256") else null
                 var downloaded = 0L
+                var lastPct = -1
+                var lastEmitMs = 0L
                 val buf = ByteArray(16 * 1024)
                 conn.inputStream.use { input ->
                     partFile.outputStream().use { output ->
@@ -521,7 +523,14 @@ object DolphyPluginsRepository {
                             digest?.update(buf, 0, read)
                             downloaded += read
                             if (totalBytes > 0L) {
-                                onProgress((downloaded.toFloat() / totalBytes.toFloat()).coerceIn(0f, 1f))
+                                val fraction = (downloaded.toFloat() / totalBytes.toFloat()).coerceIn(0f, 1f)
+                                val pct = (fraction * 100f).toInt()
+                                val now = System.currentTimeMillis()
+                                if (pct != lastPct && (now - lastEmitMs >= 100L || pct >= 100)) {
+                                    lastPct = pct
+                                    lastEmitMs = now
+                                    onProgress(fraction)
+                                }
                             }
                         }
                     }

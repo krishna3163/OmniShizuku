@@ -2752,5 +2752,6 @@ Wi-Fi is required for the first restart because OmniShizuku must connect to the 
     <string name="settings_shake_to_report_title">Shake to report bug</string>
     <string name="settings_shake_to_report_summary">Shake your phone to quickly open the bug report and log capture dialog</string>
     <string name="action_back">Back</string>
+    <string name="home_join_telegram">Join Telegram</string>
 </resources>
 

@@ -16,7 +16,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -99,6 +101,7 @@ data class UnifiedStoreItem(
     val releaseNotes: String? = null,
     val bannerUrl: String? = null,
     val iconUrl: String? = null,
+    val screenshotUrls: List<String> = emptyList(),
     val projectUrl: String? = null,
     val downloadUrl: String? = null,
     val channel: StoreChannel = StoreChannel.STABLE,
@@ -107,6 +110,45 @@ data class UnifiedStoreItem(
     val hasUpdate: Boolean = false,
     val popularityScore: Int = 0
 )
+
+/**
+ * Cleans HTML tags, markdown badge clutter, breadcrumb trails ("Home > ..."), and ad labels
+ * from store descriptions and README snippets so store cards render clean readable text.
+ */
+fun sanitizeStoreDescription(raw: String): String {
+    if (raw.isBlank()) return ""
+    var text = raw
+        .replace(Regex("""<script[^>]*>.*?</script>""", setOf(RegexOption.DOT_MATCHES_ALL, RegexOption.IGNORE_CASE)), " ")
+        .replace(Regex("""<style[^>]*>.*?</style>""", setOf(RegexOption.DOT_MATCHES_ALL, RegexOption.IGNORE_CASE)), " ")
+        .replace(Regex("""<br\s*/?>""", RegexOption.IGNORE_CASE), "\n")
+        .replace(Regex("""</(?:p|div|h[1-6]|li|tr|blockquote)>""", RegexOption.IGNORE_CASE), "\n")
+        .replace(Regex("""<[^>]+>"""), " ")
+        .replace(Regex("""\[!\[[^\]]*]\([^)]*\)]\([^)]*\)"""), "")
+        .replace(Regex("""!\[[^\]]*]\([^)]*\)"""), "")
+        .replace(Regex("""\[([^\]]+)]\([^)]+\)"""), "$1")
+        .replace("&amp;", "&")
+        .replace("&lt;", "<")
+        .replace("&gt;", ">")
+        .replace("&quot;", "\"")
+        .replace("&#39;", "'")
+        .replace("&nbsp;", " ")
+        .replace(Regex("""^#{1,6}\s*""", RegexOption.MULTILINE), "")
+        .replace(Regex("""\*\*([^*]+)\*\*"""), "$1")
+        .replace(Regex("""__([^_]+)__"""), "$1")
+        .replace(Regex("""`([^`]+)`"""), "$1")
+
+    val filteredLines = text.lines()
+        .map { it.trim() }
+        .filterNot { line ->
+            line.isBlank() ||
+                line.equals("Advertisement", ignoreCase = true) ||
+                line.startsWith("Home >", ignoreCase = true) ||
+                line.startsWith("|") ||
+                Regex("""^[-:| ]{3,}$""").matches(line) ||
+                Regex("""^[\w.-]+\.md$""", RegexOption.IGNORE_CASE).matches(line)
+        }
+    return filteredLines.joinToString("\n\n").replace(Regex("""[ \t]{2,}"""), " ").trim()
+}
 
 data class StoreInstallHistoryRecord(
     val id: String,
@@ -548,65 +590,59 @@ fun UnifiedStoreDetailSheet(
     onOpenExternal: () -> Unit
 ) {
     var confirmUninstall by remember { mutableStateOf(false) }
+    var expandSummary by remember { mutableStateOf(false) }
+    val cleanSummary = remember(item.summary) { sanitizeStoreDescription(item.summary) }
+    val photos = remember(item.screenshotUrls, item.bannerUrl) {
+        (item.screenshotUrls + listOfNotNull(item.bannerUrl))
+            .map { it.trim() }
+            .filter { it.startsWith("http", ignoreCase = true) && !it.contains("shields.io", ignoreCase = true) }
+            .distinct()
+    }
 
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp)
                 .padding(bottom = 28.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            if (!item.bannerUrl.isNullOrBlank()) {
-                AsyncImage(
-                    model = item.bannerUrl,
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(150.dp)
-                        .clip(RoundedCornerShape(14.dp))
-                )
-            }
-            Text(item.title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-            Text(
-                listOfNotNull(
-                    item.developer,
-                    item.version?.let { "v$it" },
-                    item.sizeLabel,
-                    item.channel.label
-                ).joinToString(" · "),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-
-            HorizontalDivider()
-
-            if (item.summary.isNotBlank()) {
-                Text(item.summary, style = MaterialTheme.typography.bodyMedium)
-            }
-            item.compatibility?.takeIf { it.isNotBlank() }?.let {
-                Text("Compatibility: $it", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
-            }
-            item.releaseNotes?.takeIf { it.isNotBlank() }?.let { notes ->
-                Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainer
-                ) {
-                    Column(Modifier.padding(12.dp)) {
-                        Text("Release Notes", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
-                        Spacer(Modifier.height(4.dp))
-                        Text(notes, style = MaterialTheme.typography.bodySmall)
-                    }
+            // App / Module Header (skip icon box when no photo exists)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                if (!item.iconUrl.isNullOrBlank()) {
+                    AsyncImage(
+                        model = item.iconUrl,
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier
+                            .size(60.dp)
+                            .clip(RoundedCornerShape(16.dp))
+                    )
+                }
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(item.title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                    Text(
+                        listOfNotNull(item.developer.takeIf { it.isNotBlank() }, item.version?.let { "v$it" })
+                            .joinToString(" · "),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
             }
 
+            // Full-width Primary CTA Row
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Button(
                     onClick = onInstallOrUpdate,
+                    shape = RoundedCornerShape(percent = 50),
                     modifier = Modifier.weight(1f)
                 ) {
                     Text(
@@ -619,20 +655,135 @@ fun UnifiedStoreDetailSheet(
                 }
                 if (item.installed) {
                     if (!item.hasUpdate) {
-                        OutlinedButton(onClick = onReinstall) { Text("Reinstall") }
+                        FilledTonalButton(
+                            onClick = onReinstall,
+                            shape = RoundedCornerShape(percent = 50)
+                        ) { Text("Reinstall") }
                     }
                     OutlinedButton(
                         onClick = { confirmUninstall = true },
+                        shape = RoundedCornerShape(percent = 50),
                         colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error)
                     ) { Text("Uninstall") }
                 }
             }
 
+            // Metadata chips row
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                listOfNotNull(
+                    item.category.takeIf { it.isNotBlank() },
+                    item.channel.label,
+                    item.updatedAt?.take(10)?.takeIf { it.isNotBlank() }
+                ).forEach { badge ->
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh
+                    ) {
+                        Text(
+                            text = badge,
+                            style = MaterialTheme.typography.labelMedium,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                        )
+                    }
+                }
+            }
+
+            // 3/4 Column Stats Bar
+            Surface(
+                shape = RoundedCornerShape(14.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                    horizontalArrangement = Arrangement.SpaceEvenly
+                ) {
+                    @Composable
+                    fun StatCol(value: String, label: String) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text(value, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, maxLines = 1)
+                            Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                        }
+                    }
+                    StatCol(item.version?.takeIf { it.isNotBlank() }?.let { "v$it" } ?: "Latest", "Version")
+                    StatCol(item.sizeLabel?.takeIf { it.isNotBlank() } ?: "—", "Size")
+                    StatCol(if (item.installed) "Installed" else "Available", "Status")
+                }
+            }
+
+            if (cleanSummary.isNotBlank()) {
+                Surface(
+                    onClick = { expandSummary = !expandSummary },
+                    shape = RoundedCornerShape(14.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text("About this app", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                        Text(
+                            cleanSummary,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = if (expandSummary) Int.MAX_VALUE else 5,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+            }
+
+            item.compatibility?.takeIf { it.isNotBlank() }?.let {
+                Text("Compatibility: $it", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+            }
+
+            item.releaseNotes?.let { sanitizeStoreDescription(it) }?.takeIf { it.isNotBlank() }?.let { notes ->
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainer,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text("Changelog", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+                        Text(notes, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            }
+
+            // Skip screenshots completely if no photos exist
+            if (photos.isNotEmpty()) {
+                LazyRow(
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    items(photos) { photoUrl ->
+                        AsyncImage(
+                            model = photoUrl,
+                            contentDescription = null,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier
+                                .width(156.dp)
+                                .height(260.dp)
+                                .clip(RoundedCornerShape(14.dp))
+                        )
+                    }
+                }
+            }
+
             if (!item.projectUrl.isNullOrBlank()) {
-                TextButton(onClick = onOpenExternal, modifier = Modifier.align(Alignment.End)) {
+                OutlinedButton(
+                    onClick = onOpenExternal,
+                    shape = RoundedCornerShape(percent = 50),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
                     Icon(Icons.AutoMirrored.outlinedOpenInNewOrFallback(), contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(4.dp))
-                    Text("Open Project Page")
+                    Spacer(Modifier.width(6.dp))
+                    Text("View source & release page")
                 }
             }
         }

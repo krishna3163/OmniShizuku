@@ -664,14 +664,39 @@ object LabPluginManager {
                     .apply { extras.forEach { (k, v) -> putExtra(k, v) } }
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
 
-                val launchIntent = if (pluginIntent.resolveActivity(pm) != null) {
+                var launchIntent = if (pluginIntent.resolveActivity(pm) != null) {
                     pluginIntent
                 } else {
                     pm.getLaunchIntentForPackage(pkg)?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 }
 
+                // If the companion APK was hidden / disabled from the app drawer (e.g. ShizuCallRecorder),
+                // re-enable it cleanly via Shizuku or Root before resolving its launch intent again.
                 if (launchIntent == null) {
-                    return PluginOperationResult.Message("Could not launch $pkg.", false)
+                    withContext(Dispatchers.IO) {
+                        val pkgQuoted = moe.shizuku.manager.utils.shellQuote(pkg)
+                        val cmd = "pm unhide $pkgQuoted >/dev/null 2>&1; pm enable --user 0 $pkgQuoted >/dev/null 2>&1 || pm enable $pkgQuoted >/dev/null 2>&1"
+                        if (ShizukuStateMachine.isRunning()) {
+                            runCatching {
+                                val binder = rikka.shizuku.Shizuku.getBinder()
+                                if (binder != null) {
+                                    val svc = moe.shizuku.server.IShizukuService.Stub.asInterface(binder)
+                                    svc.newProcess(arrayOf("sh", "-c", cmd), null, null)?.waitFor()
+                                }
+                            }
+                        } else if (runCatching { Shell.getShell().isRoot }.getOrDefault(false)) {
+                            runCatching { Shell.cmd(cmd).exec() }
+                        }
+                    }
+                    launchIntent = if (pluginIntent.resolveActivity(pm) != null) {
+                        pluginIntent
+                    } else {
+                        pm.getLaunchIntentForPackage(pkg)?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    }
+                }
+
+                if (launchIntent == null) {
+                    return PluginOperationResult.Message("Could not launch $pkg. Make sure Shizuku is running if the app was hidden from drawer.", false)
                 }
                 val launched = runCatching {
                     context.startActivity(launchIntent)

@@ -27,7 +27,7 @@ public class ThemeHelper {
 
     public static boolean isUsingSystemColor() {
         return Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
-                && ShizukuSettings.getPreferences().getBoolean(KEY_USE_SYSTEM_COLOR, false);
+                && ShizukuSettings.getPreferences().getBoolean(KEY_USE_SYSTEM_COLOR, true);
     }
 
     public static String getTheme(Context context) {

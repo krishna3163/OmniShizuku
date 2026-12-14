@@ -793,10 +793,7 @@ abstract class HomeActivity : AppActivity() {
                                     listState = modulesListState,
                                     modulesState = cachedModules
                                 )
-                                2 -> moe.shizuku.manager.system.SystemToolsScreen(
-                                    bottomPadding = 104.dp
-                                )
-                                3 -> moe.shizuku.manager.ui.screen.LabsScreen(
+                                2 -> moe.shizuku.manager.ui.screen.LabsScreen(
                                     bottomPadding = 104.dp,
                                     listState = labsListState,
                                     gridState = labsGridState,
@@ -807,6 +804,9 @@ abstract class HomeActivity : AppActivity() {
                                                 .putExtra(moe.shizuku.manager.module.ModuleWebViewActivity.EXTRA_MODULE_ID, id)
                                         )
                                     }
+                                )
+                                3 -> moe.shizuku.manager.system.SystemToolsScreen(
+                                    bottomPadding = 104.dp
                                 )
                                 4 -> moe.shizuku.manager.settings.SettingsScreen(
                                     listState = settingsListState,
@@ -1147,8 +1147,8 @@ abstract class HomeActivity : AppActivity() {
         val coreNavTabs = NavBarConfigStore.coreTabs(
             homeTitle = stringResource(R.string.app_name),
             modulesTitle = stringResource(R.string.modules_title),
-            labsTitle = "System",
-            computTitle = "Device",
+            labsTitle = stringResource(R.string.tab_labs),
+            computTitle = "Console",
             settingsTitle = stringResource(R.string.settings_title)
         )
         val resolvedNavSlots = remember(navSlotIds, coreNavTabs) {
@@ -1238,9 +1238,9 @@ abstract class HomeActivity : AppActivity() {
                     val cm = getSystemService(android.content.Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager
                     cm?.setPrimaryClip(android.content.ClipData.newPlainText("Shell Command", command))
                     moe.shizuku.manager.shell.LocalShellManager.setDefaultCommand(this@HomeActivity, command)
-                    Toast.makeText(this@HomeActivity, "Loaded in System Tools: $command", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(this@HomeActivity, "Loaded in Console: $command", Toast.LENGTH_SHORT).show()
                     activeDetail = null
-                    selectedTab = 2
+                    selectedTab = 3
                 },
                 onToggleSetting = { key ->
                     val prefs = ShizukuSettings.getPreferences()
@@ -1877,6 +1877,27 @@ private fun HomeScreen(
 
             item {
                 HomeDeviceInfoCard(onClick = onOpenDeviceInfo)
+            }
+
+            item {
+                HomeCard(
+                    icon = R.drawable.ic_learn_more_24dp,
+                    title = "Join OmniShizuku on Telegram",
+                    body = "Get live release notifications, plugins, testing builds, and community support at @OmniShizuku (https://t.me/OmniShizuku)."
+                ) {
+                    HomeButtons(
+                        listOf(
+                            HomeButtonSpec(
+                                label = R.string.home_join_telegram,
+                                icon = R.drawable.ic_baseline_link_24,
+                                primary = true,
+                                onClick = {
+                                    CustomTabsHelper.launchUrlOrCopy(context, moe.shizuku.manager.utils.TELEGRAM_GROUP_URL)
+                                }
+                            )
+                        )
+                    )
+                }
             }
         }
     }

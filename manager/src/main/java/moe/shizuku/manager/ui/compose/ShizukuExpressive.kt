@@ -541,8 +541,7 @@ fun ShizukuExpressiveTheme(content: @Composable () -> Unit) {
     // one source of truth, so bars and content can never disagree after a switch.
     val dark = ThemeHelper.resolveAppDark(context)
     val amoled = dark && (config.amoled || ThemeHelper.isBlackNightTheme(context))
-    val useDynamic = (config.useSystemColor || ThemeHelper.isUsingSystemColor()) &&
-        Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+    val useDynamic = config.useSystemColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
 
     val baseScheme = when {
         useDynamic && dark -> dynamicDarkColorScheme(context)

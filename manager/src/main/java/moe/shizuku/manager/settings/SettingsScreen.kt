@@ -2487,9 +2487,18 @@ private fun LazyListScope.aboutSectionContent(
             SettingsRow(
                 icon = R.drawable.ic_warning_24,
                 title = stringResource(R.string.settings_report_bug),
-                summary = "Send diagnostic logs via Gmail or open a GitHub issue",
+                summary = "Send diagnostic logs via Gmail, Telegram, or open a GitHub issue",
                 onClick = {
                     context.startActivity(Intent(context, BugReportDialogActivity::class.java))
+                }
+            )
+            GroupDivider()
+            SettingsRow(
+                icon = R.drawable.ic_baseline_link_24,
+                title = "Join Telegram Group (@OmniShizuku)",
+                summary = "Community support, updates, testing & bug discussion (t.me/OmniShizuku)",
+                onClick = {
+                    CustomTabsHelper.launchUrlOrCopy(context, moe.shizuku.manager.utils.TELEGRAM_GROUP_URL)
                 }
             )
             GroupDivider()

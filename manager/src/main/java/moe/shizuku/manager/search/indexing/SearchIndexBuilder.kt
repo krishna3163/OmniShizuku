@@ -51,8 +51,8 @@ object SearchIndexBuilder {
         val targetCat = when (selectedTab) {
             0 -> SearchCategory.HOME
             1 -> SearchCategory.MODULES
-            2 -> SearchCategory.CONSOLE
-            3 -> SearchCategory.LABS
+            2 -> SearchCategory.LABS
+            3 -> SearchCategory.CONSOLE
             4 -> SearchCategory.SETTINGS
             else -> null
         }
@@ -90,23 +90,23 @@ object SearchIndexBuilder {
         ),
         SearchableItem(
             id = "home:system_tab",
-            title = "Open System Tools (Local Shell, Terminal, Shell, Logs)",
-            description = "Switch to top-level System Tools pill navigation",
+            title = "Open Console (Local Shell, Terminal, Shell, Logs)",
+            description = "Switch to top-level Console pill navigation",
             category = SearchCategory.CONSOLE,
-            keywords = listOf("system", "local shell", "terminal", "shell", "logs", "logcat"),
-            naturalLanguageQueries = listOf("open system tools", "open terminal", "view logs", "run command"),
+            keywords = listOf("console", "system", "local shell", "terminal", "shell", "logs", "logcat"),
+            naturalLanguageQueries = listOf("open console", "open system tools", "open terminal", "view logs", "run command"),
             icon = Icons.Rounded.Terminal,
-            action = SearchAction.OpenTab(2)
+            action = SearchAction.OpenTab(3)
         ),
         SearchableItem(
             id = "home:labs_tab",
-            title = "Show Device & Hardware Tools Hub",
+            title = "Show Labs & Hardware Tools Hub",
             description = "Open Hardware Lab, Optimizer, Installer Lab, Private DNS & Utilities",
             category = SearchCategory.LABS,
             keywords = listOf("labs", "device", "plugin", "plugins", "store", "tools", "show plugin"),
             naturalLanguageQueries = listOf("show plugin", "browse plugins", "install plugin", "open labs", "open tools"),
             icon = Icons.Rounded.Science,
-            action = SearchAction.OpenTab(3)
+            action = SearchAction.OpenTab(2)
         )
     )
 

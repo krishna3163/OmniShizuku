@@ -81,7 +81,7 @@ object ThemeState {
  */
 @kotlinx.serialization.Serializable
 data class ThemeConfig(
-    val useSystemColor: Boolean = false,
+    val useSystemColor: Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S,
     val amoled: Boolean = false,
     val seedColor: Int = 0xFFEAB308.toInt(), // OmniShizuku amber-yellow accent
     val paletteStyle: String = "TonalSpot",
@@ -97,17 +97,35 @@ data class ThemeConfig(
 object ThemeStore {
     private const val PREFS_NAME = "theme_config"
     private const val KEY_CONFIG = "theme_config"
+    private const val KEY_DYNAMIC_DEFAULT_MIGRATED = "theme_dynamic_default_v1"
     private val json = kotlinx.serialization.json.Json { ignoreUnknownKeys = true; encodeDefaults = true }
     private val serializer = ThemeConfig.serializer()
 
     fun load(context: Context): ThemeConfig {
-        val raw = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).getString(KEY_CONFIG, null)
-        return raw?.let { json.decodeFromString(serializer, it) } ?: ThemeConfig()
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val raw = prefs.getString(KEY_CONFIG, null)
+        val loaded = raw?.let { runCatching { json.decodeFromString(serializer, it) }.getOrNull() }
+            ?: ThemeConfig(
+                useSystemColor = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+                    ShizukuSettings.getPreferences().getBoolean(moe.shizuku.manager.app.ThemeHelper.KEY_USE_SYSTEM_COLOR, true)
+            )
+        if (!prefs.getBoolean(KEY_DYNAMIC_DEFAULT_MIGRATED, false) && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            prefs.edit().putBoolean(KEY_DYNAMIC_DEFAULT_MIGRATED, true).apply()
+            if (!loaded.useSystemColor && loaded.customPrimary == null && loaded.seedColor == 0xFFEAB308.toInt()) {
+                val upgraded = loaded.copy(useSystemColor = true)
+                save(context, upgraded)
+                return upgraded
+            }
+        }
+        return loaded
     }
 
     fun save(context: Context, config: ThemeConfig) {
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit()
             .putString(KEY_CONFIG, json.encodeToString(serializer, config))
+            .apply()
+        ShizukuSettings.getPreferences().edit()
+            .putBoolean(moe.shizuku.manager.app.ThemeHelper.KEY_USE_SYSTEM_COLOR, config.useSystemColor)
             .apply()
         ThemeState.refresh()
     }

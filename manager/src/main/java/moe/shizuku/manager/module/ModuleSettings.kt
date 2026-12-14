@@ -21,6 +21,7 @@ object ModuleSettings {
     private const val KEY_RECOMMAND_WEBUI = "adb_modules_recommand_webui"
     private const val KEY_RECOMMAND_ACTION = "adb_modules_recommand_action"
     private const val KEY_TRUSTED_MODULES = "adb_modules_trusted_modules"
+    private const val KEY_AXMANAGER_MODULES = "adb_modules_axmanager_ids"
     private const val KEY_CONNECTOR_ENABLED = "shizuku_connector_enabled"
     private const val KEY_TAPI_ENABLED = "shizuku_tapi_enabled"
     private const val KEY_DHIZUKU_ENABLED = "shizuku_dhizuku_enabled"
@@ -200,6 +201,44 @@ object ModuleSettings {
 
     fun clearTrustedModules() {
         ShizukuSettings.getPreferences().edit().remove(KEY_TRUSTED_MODULES).apply()
+    }
+
+    fun markAxManagerModule(moduleId: String) {
+        if (moduleId.isBlank()) return
+        val prefs = ShizukuSettings.getPreferences()
+        val current = prefs.getStringSet(KEY_AXMANAGER_MODULES, emptySet()).orEmpty().toMutableSet()
+        current += moduleId.trim()
+        prefs.edit().putStringSet(KEY_AXMANAGER_MODULES, current).apply()
+    }
+
+    fun isAxManagerModule(module: AdbModule): Boolean {
+        val prefs = ShizukuSettings.getPreferences()
+        val saved = prefs.getStringSet(KEY_AXMANAGER_MODULES, emptySet()).orEmpty()
+        if (module.id in saved) return true
+        val desc = module.description.orEmpty()
+        if (module.id.contains("ax", ignoreCase = true) ||
+            desc.contains("axmanager", ignoreCase = true) ||
+            desc.contains("axplugin", ignoreCase = true) ||
+            desc.contains("axeron", ignoreCase = true)
+        ) return true
+        val indexFile = module.webRoot?.resolve("index.html")
+        if (indexFile?.isFile == true) {
+            val hit = runCatching {
+                val head = indexFile.bufferedReader().use { r ->
+                    val buf = CharArray(8192)
+                    val n = r.read(buf)
+                    if (n > 0) String(buf, 0, n) else ""
+                }
+                head.contains("axmanager", ignoreCase = true) ||
+                    head.contains("axeron", ignoreCase = true) ||
+                    head.contains("ksu.exec", ignoreCase = true)
+            }.getOrDefault(false)
+            if (hit) {
+                markAxManagerModule(module.id)
+                return true
+            }
+        }
+        return false
     }
 
     fun recommandForWebUi(): Boolean {

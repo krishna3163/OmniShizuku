@@ -25,6 +25,7 @@ import java.io.File
 
 private const val SHARED_LOG = "shizuku-log.txt"
 const val BUG_REPORT_EMAIL = "kk3163019@gmail.com"
+const val TELEGRAM_GROUP_URL = "https://t.me/OmniShizuku"
 private val reportScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
 /**
@@ -160,6 +161,91 @@ fun launchBugReportByGmail(context: Context, details: String = "Manual bug repor
     val appContext = context.applicationContext ?: context
     reportScope.launch {
         val ok = shareAppLogByGmail(appContext, details)
+        if (!ok) {
+            Toast.makeText(appContext, R.string.log_share_failed, Toast.LENGTH_LONG).show()
+        }
+    }
+}
+
+/**
+ * Generates diagnostic report [SHARED_LOG], copies the short diagnostic summary to clipboard,
+ * shares directly to Telegram if installed (or opens [TELEGRAM_GROUP_URL]) so users can report bugs
+ * seamlessly on Telegram.
+ */
+suspend fun shareAppLogByTelegram(context: Context, crashDetails: String): Boolean {
+    val summary = withContext(Dispatchers.IO) {
+        buildDiagnosticSummary(
+            appName = "OmniShizuku",
+            packageName = context.packageName,
+            versionName = BuildConfig.VERSION_NAME,
+            versionCode = BuildConfig.VERSION_CODE,
+            manufacturer = Build.MANUFACTURER,
+            model = Build.MODEL,
+            androidRelease = Build.VERSION.RELEASE,
+            sdkInt = Build.VERSION.SDK_INT,
+            shizukuRunning = ShizukuStateMachine.isRunning(),
+            localCrashCaptureEnabled = ShizukuSettings.isCrashReportsEnabled(),
+            extraDetails = crashDetails,
+            pendingCrash = FirebaseTelemetry.readPendingCrashSummary(context),
+        )
+    }
+
+    runCatching {
+        val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager
+        cm?.setPrimaryClip(ClipData.newPlainText("OmniShizuku Bug Report", summary))
+    }
+
+    val file = writeDiagnosticReportFile(context, summary)
+    val uri = file?.let {
+        runCatching {
+            FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", it)
+        }.getOrNull()
+    }
+
+    val pm = context.packageManager
+    val telegramPackages = listOf(
+        "org.telegram.messenger",
+        "org.telegram.messenger.web",
+        "org.telegram.plus",
+        "tw.nekomimi.nekogram",
+        "nekox.messenger"
+    )
+
+    if (uri != null) {
+        for (pkg in telegramPackages) {
+            val tgSend = Intent(Intent.ACTION_SEND).apply {
+                setPackage(pkg)
+                type = "text/plain"
+                putExtra(Intent.EXTRA_TEXT, "$summary\n\nTelegram Group: $TELEGRAM_GROUP_URL")
+                putExtra(Intent.EXTRA_STREAM, uri)
+                clipData = ClipData.newRawUri(SHARED_LOG, uri)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                if (context !is Activity) addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            if (tgSend.resolveActivity(pm) != null && runCatching { context.startActivity(tgSend); true }.getOrDefault(false)) {
+                FirebaseTelemetry.logEvent(context, "bug_report_telegram_opened")
+                return true
+            }
+        }
+    }
+
+    // Fallback: open t.me/OmniShizuku with diagnostic summary copied to clipboard
+    return runCatching {
+        CustomTabsHelper.launchUrlOrCopy(context, TELEGRAM_GROUP_URL)
+        Toast.makeText(
+            context,
+            "Bug summary copied! Paste or share your log inside @OmniShizuku on Telegram.",
+            Toast.LENGTH_LONG
+        ).show()
+        FirebaseTelemetry.logEvent(context, "bug_report_telegram_link_opened")
+        true
+    }.getOrDefault(false)
+}
+
+fun launchBugReportByTelegram(context: Context, details: String = "Bug report from OmniShizuku") {
+    val appContext = context.applicationContext ?: context
+    reportScope.launch {
+        val ok = shareAppLogByTelegram(appContext, details)
         if (!ok) {
             Toast.makeText(appContext, R.string.log_share_failed, Toast.LENGTH_LONG).show()
         }

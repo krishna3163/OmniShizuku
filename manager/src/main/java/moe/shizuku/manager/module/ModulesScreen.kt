@@ -325,10 +325,14 @@ fun ModulesScreen(
         authorizeModuleAction { performModuleService(module) }
     }
 
+    var mainTab by remember { mutableStateOf(0) }
+    var subTab by remember { mutableStateOf(0) }
+
     val zipLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument()
     ) { uri ->
         uri ?: return@rememberLauncherForActivityResult
+        val installedFromAx = mainTab == 2
         authorizeModuleAction {
             liveLogHidden = false
             aiExplanation = null
@@ -339,6 +343,9 @@ fun ModulesScreen(
                 displayName = uri.lastPathSegment?.substringAfterLast('/') ?: "ZIP Module"
             ) { result ->
                 result.onSuccess { module ->
+                    if (installedFromAx || ModuleSettings.isAxManagerModule(module)) {
+                        ModuleSettings.markAxManagerModule(module.id)
+                    }
                     Toast.makeText(
                         context,
                         context.getString(R.string.modules_install_success, module.name),
@@ -364,8 +371,6 @@ fun ModulesScreen(
             }
         )
     } else {
-        var mainTab by remember { mutableStateOf(0) }
-        var subTab by remember { mutableStateOf(0) }
         val mainTabs = listOf("Shizuku Apps", "Root Apps", "AxManager", "ADB / Magisk")
         val subTabs = when (mainTab) {
             0 -> listOf("Authorized", "Curated Shizuku", "Shizuku Store")
@@ -387,18 +392,20 @@ fun ModulesScreen(
                     style = MaterialTheme.typography.headlineSmall,
                     fontWeight = FontWeight.SemiBold
                 )
-                FilledTonalButton(
-                    modifier = Modifier.height(36.dp),
-                    contentPadding = ButtonDefaults.ButtonWithIconContentPadding,
-                    onClick = { authorizeModuleAction { zipLauncher.launch(MODULE_MIME_TYPES) } }
-                ) {
-                    ShizukuIcon(
-                        R.drawable.ic_outline_arrow_upward_24,
-                        modifier = Modifier
-                            .padding(end = 6.dp)
-                            .size(16.dp)
-                    )
-                    Text(stringResource(R.string.modules_install_zip))
+                if (mainTab == 2 || mainTab == 3) {
+                    FilledTonalButton(
+                        modifier = Modifier.height(36.dp),
+                        contentPadding = ButtonDefaults.ButtonWithIconContentPadding,
+                        onClick = { authorizeModuleAction { zipLauncher.launch(MODULE_MIME_TYPES) } }
+                    ) {
+                        ShizukuIcon(
+                            R.drawable.ic_outline_arrow_upward_24,
+                            modifier = Modifier
+                                .padding(end = 6.dp)
+                                .size(16.dp)
+                        )
+                        Text(stringResource(R.string.modules_install_zip))
+                    }
                 }
             }
 
@@ -511,9 +518,8 @@ fun ModulesScreen(
                     modifier = Modifier.weight(1f)
                 )
                 mainTab == 2 && subTab == 0 -> {
-                    val axModules = modules.filter {
-                        it.id.contains("ax", ignoreCase = true) ||
-                            it.description.orEmpty().contains("ax", ignoreCase = true)
+                    val axModules = remember(modules) {
+                        modules.filter { ModuleSettings.isAxManagerModule(it) }
                     }
                     if (axModules.isEmpty()) {
                         Box(
@@ -598,6 +604,7 @@ fun ModulesScreen(
                     contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 112.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
+                    val adbMagiskModules = modules.filterNot { ModuleSettings.isAxManagerModule(it) }
                     item {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -619,7 +626,7 @@ fun ModulesScreen(
                         }
                     }
                     item {
-                        AnimatedContent(targetState = modules.isEmpty(), label = "module-empty-state") { empty ->
+                        AnimatedContent(targetState = adbMagiskModules.isEmpty(), label = "module-empty-state") { empty ->
                             if (empty) {
                                 EmptyModulesCard(onInstall = {
                                     authorizeModuleAction { zipLauncher.launch(MODULE_MIME_TYPES) }
@@ -627,7 +634,7 @@ fun ModulesScreen(
                             }
                         }
                     }
-                    items(modules, key = { it.id }) { module ->
+                    items(adbMagiskModules, key = { it.id }) { module ->
                         ModuleCard(
                             module = module,
                             busy = runningModuleId == module.id,

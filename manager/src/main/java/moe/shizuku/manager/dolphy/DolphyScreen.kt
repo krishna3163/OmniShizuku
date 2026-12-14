@@ -626,56 +626,67 @@ private fun DolphyCatalogTab(context: Context) {
         val versionLabel = targetBuild?.tag ?: "companion-v1.0.0"
 
         scope.launch {
-            companionBusy = true
-            companionProgress = 0f
-            companionMessage = "Downloading Dolphy companion ($versionLabel)..."
-            val apkDir = File(context.cacheDir, "companion_apks").apply { mkdirs() }
-            val dl = DolphyPluginsRepository.downloadFileToDir(
-                url = url,
-                targetDir = apkDir,
-                fileName = "$DOLPHY_COMPANION_PACKAGE.apk",
-                expectedSha256 = sha,
-                onProgress = { p -> companionProgress = p }
-            )
-            dl.onSuccess { apkFile ->
+            try {
+                companionBusy = true
+                companionProgress = 0f
+                companionMessage = "Downloading Dolphy companion ($versionLabel)..."
+                val apkDir = File(context.cacheDir, "companion_apks").apply { mkdirs() }
+                val dl = DolphyPluginsRepository.downloadFileToDir(
+                    url = url,
+                    targetDir = apkDir,
+                    fileName = "$DOLPHY_COMPANION_PACKAGE.apk",
+                    expectedSha256 = sha,
+                    onProgress = { p ->
+                        kotlinx.coroutines.MainScope().launch {
+                            if (companionBusy) companionProgress = p
+                        }
+                    }
+                )
+                dl.onSuccess { apkFile ->
+                    companionProgress = null
+                    companionMessage = "Scanning & installing..."
+                    val def = moe.shizuku.manager.feature.plugin.LabPluginDefinition(
+                        id = "plugin.dolphy",
+                        name = "Dolphy Hardware Lab",
+                        description = "Dolphy companion APK",
+                        kind = moe.shizuku.manager.feature.plugin.PluginKind.COMPANION_APK,
+                        packageName = DOLPHY_COMPANION_PACKAGE,
+                        apkUrl = url
+                    )
+                    val scanReport = moe.shizuku.manager.security.safety.PluginAntivirusScanner.scanFile(context, apkFile)
+                    val scanned = moe.shizuku.manager.feature.plugin.PreparedPluginScan.Scanned(apkFile, def, scanReport)
+                    val opRes = moe.shizuku.manager.feature.plugin.LabPluginManager.installScannedFile(
+                        context = context,
+                        scanned = scanned,
+                        allowUnsafeOverride = false,
+                        onStatus = { statusText ->
+                            kotlinx.coroutines.MainScope().launch { companionMessage = statusText }
+                        }
+                    )
+                    companionStatus = DolphyPluginsRepository.companionStatus(context)
+                    val backendLabel = if (moe.shizuku.manager.utils.ShizukuStateMachine.isRunning()) "Shizuku" else "Android Installer"
+                    val succeeded = opRes is moe.shizuku.manager.feature.plugin.PluginOperationResult.Message && opRes.success
+                    moe.shizuku.manager.module.StoreHistoryStore.record(
+                        context = context,
+                        title = "Dolphy Hardware Lab Companion",
+                        targetId = DOLPHY_COMPANION_PACKAGE,
+                        storeName = "Dolphy Store",
+                        version = versionLabel,
+                        status = if (succeeded) "Installed" else "Pending / Dispatched",
+                        backend = backendLabel
+                    )
+                    moe.shizuku.manager.feature.plugin.LabPluginManager.handleResultInUi(context, opRes) {}
+                }.onFailure { err ->
+                    companionMessage = null
+                    Toast.makeText(context, "Download failed: ${err.message}", Toast.LENGTH_LONG).show()
+                }
+            } catch (t: Throwable) {
+                Toast.makeText(context, "Install error: ${t.message ?: t.javaClass.simpleName}", Toast.LENGTH_LONG).show()
+            } finally {
+                companionBusy = false
                 companionProgress = null
-                companionMessage = "Installing via authorized backend..."
-                val def = moe.shizuku.manager.feature.plugin.LabPluginDefinition(
-                    id = "plugin.dolphy",
-                    name = "Dolphy Hardware Lab",
-                    description = "Dolphy companion APK",
-                    kind = moe.shizuku.manager.feature.plugin.PluginKind.COMPANION_APK,
-                    packageName = DOLPHY_COMPANION_PACKAGE,
-                    apkUrl = url
-                )
-                val scanReport = moe.shizuku.manager.security.safety.PluginAntivirusScanner.scanFile(context, apkFile)
-                val scanned = moe.shizuku.manager.feature.plugin.PreparedPluginScan.Scanned(apkFile, def, scanReport)
-                val opRes = moe.shizuku.manager.feature.plugin.LabPluginManager.installScannedFile(
-                    context = context,
-                    scanned = scanned,
-                    allowUnsafeOverride = false,
-                    onStatus = { companionMessage = it }
-                )
-                companionStatus = DolphyPluginsRepository.companionStatus(context)
-                val backendLabel = if (moe.shizuku.manager.utils.ShizukuStateMachine.isRunning()) "Shizuku" else "Android Installer"
-                val succeeded = opRes is moe.shizuku.manager.feature.plugin.PluginOperationResult.Message && opRes.success
-                moe.shizuku.manager.module.StoreHistoryStore.record(
-                    context = context,
-                    title = "Dolphy Hardware Lab Companion",
-                    targetId = DOLPHY_COMPANION_PACKAGE,
-                    storeName = "Dolphy Store",
-                    version = versionLabel,
-                    status = if (succeeded) "Installed" else "Pending / Dispatched",
-                    backend = backendLabel
-                )
-                moe.shizuku.manager.feature.plugin.LabPluginManager.handleResultInUi(context, opRes) {}
-            }.onFailure { err ->
                 companionMessage = null
-                Toast.makeText(context, "Download failed: ${err.message}", Toast.LENGTH_LONG).show()
             }
-            companionBusy = false
-            companionProgress = null
-            companionMessage = null
         }
     }
 
@@ -763,9 +774,10 @@ private fun DolphyCatalogTab(context: Context) {
                     )
 
                     if (companionBusy) {
+                        val activeProgress = companionProgress
                         companionMessage?.let { Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary) }
-                        if (companionProgress != null) {
-                            LinearProgressIndicator(progress = { companionProgress!! }, modifier = Modifier.fillMaxWidth())
+                        if (activeProgress != null) {
+                            LinearProgressIndicator(progress = { activeProgress }, modifier = Modifier.fillMaxWidth())
                         } else {
                             LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
                         }
