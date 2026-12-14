@@ -82,12 +82,13 @@ async function runAll(){
   const t=tiles[i];try{const r=parse(runCommand(t.command));rows.push("["+t.category+"] "+t.title+": "+(r.stdout||r.stderr||JSON.stringify(r)).trim())}
   catch(e){rows.push("["+t.category+"] "+t.title+": ERROR "+e)}
   output("All device checks",(i+1)+" / "+tiles.length,rows.join("\n\n"));
+  await new Promise(resolve=>window.setTimeout(resolve,25));
  }
  busy=false;setHost();renderTiles();refreshControls();$("lastRun").textContent="Last run: "+new Date().toLocaleTimeString();
 }
 $("search").addEventListener("input",e=>{query=e.target.value.toLowerCase();renderTiles()});
 $("runAll").addEventListener("click",runAll);
-$("refreshInfo").addEventListener("click",()=>{setHost();renderTiles();if(bridge()){try{const info=parse(window.Shizuku.getModuleInfo());output("Module host information",info.id||"Connected",JSON.stringify(info,null,2))}catch(e){output("Module host information","Error",String(e))}}});
+$("refreshInfo").addEventListener("click",()=>{setHost();renderTiles();refreshControls();if(bridge()){try{const info=parse(window.Shizuku.getModuleInfo());output("Module host information",info.id||"Connected",JSON.stringify(info,null,2))}catch(e){output("Module host information","Error",String(e))}}});
 $("clearOutput").addEventListener("click",()=>output("Command output","Cleared","No command has been executed."));
 renderFilters();setHost();renderControls();renderTiles();
 })();
