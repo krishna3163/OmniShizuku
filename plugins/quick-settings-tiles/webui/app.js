@@ -4,6 +4,13 @@ const categories=["all","device","connectivity","display","sound","system","deve
 const labels={all:"All",device:"Device",connectivity:"Connectivity",display:"Display",sound:"Sound",system:"System",developer:"Developer",privacy:"Privacy",omni:"OmniShizuku"};
 let active="all",query="",busy=false;
 const tiles=window.OMNI_TILES||[];
+const controls=[
+ {id:"wifi",name:"Wi-Fi",read:"settings get global wifi_on",on:"svc wifi enable",off:"svc wifi disable"},
+ {id:"mobile",name:"Mobile data",read:"settings get global mobile_data",on:"svc data enable",off:"svc data disable"},
+ {id:"airplane",name:"Airplane mode",read:"settings get global airplane_mode_on",on:"settings put global airplane_mode_on 1 && am broadcast -a android.intent.action.AIRPLANE_MODE --ez state true",off:"settings put global airplane_mode_on 0 && am broadcast -a android.intent.action.AIRPLANE_MODE --ez state false"},
+ {id:"rotation",name:"Auto-rotate",read:"settings get system accelerometer_rotation",on:"settings put system accelerometer_rotation 1",off:"settings put system accelerometer_rotation 0"},
+ {id:"dark",name:"Dark theme",read:"cmd uimode night",on:"cmd uimode night yes",off:"cmd uimode night no"}
+];
 function bridge(){return window.Shizuku&&typeof window.Shizuku.getModuleInfo==="function"&&typeof window.Shizuku.exec==="function"}
 function parse(raw){try{return JSON.parse(raw)}catch(e){return {ok:false,stderr:String(raw)}}}
 function setHost(){
@@ -16,6 +23,33 @@ function setHost(){
 function renderFilters(){
  $("filters").innerHTML=categories.map(c=>'<button class="filter '+(active===c?"active":"")+'" data-category="'+c+'">'+labels[c]+'</button>').join("");
  $("filters").querySelectorAll("button").forEach(b=>b.addEventListener("click",()=>{active=b.dataset.category;renderFilters();renderTiles()}));
+}
+function readControl(c){const r=parse(window.Shizuku.exec(c.read));return (r.stdout||"").trim()}
+function renderControls(){
+ $("quickControls").innerHTML=controls.map(c=>'<article class="control-card"><div><strong>'+c.name+'</strong><div id="state-'+c.id+'" class="control-state">Tap refresh to read</div></div><button data-control="'+c.id+'" disabled>Toggle</button></article>').join("");
+ $("quickControls").querySelectorAll("[data-control]").forEach(b=>b.addEventListener("click",()=>toggleControl(b.dataset.control)));
+ refreshControls();
+}
+function refreshControls(){
+ if(!bridge())return;
+ controls.forEach(c=>{try{const v=readControl(c);const el=$("state-"+c.id);el.textContent="Current: "+(v||"unknown");el.className="control-state "+((v==="1"||/yes|dark/i.test(v))?"on":"off");}catch(e){$("state-"+c.id).textContent="Unavailable"}});
+ $("quickControls").querySelectorAll("button").forEach(b=>b.disabled=!bridge()||busy);
+}
+function toggleControl(id){
+ if(!bridge()||busy)return;
+ const c=controls.find(x=>x.id===id);if(!c)return;
+ let current="";try{current=readControl(c)}catch(e){}
+ const enabled=current==="1"||/yes|dark/i.test(current);
+ const next=enabled?"off":"on";
+ if(!window.confirm("Turn "+(enabled?"off":"on")+" "+c.name+"? This changes a device setting."))return;
+ busy=true;setHost();renderTiles();refreshControls();
+ try{
+  const result=parse(window.Shizuku.exec(c[next]));
+  const outputText=result.stdout||result.stderr||JSON.stringify(result);
+  output("Quick control: "+c.name,result.ok===false?"Command failed":"Command sent",outputText);
+  window.setTimeout(refreshControls,900);
+ }catch(e){output("Quick control: "+c.name,"Bridge error",String(e))}
+ finally{busy=false;setHost();renderTiles();refreshControls()}
 }
 function renderTiles(){
  const filtered=tiles.filter(t=>(active==="all"||t.category===active)&&((t.title+" "+t.description+" "+labels[t.category]).toLowerCase().includes(query)));
@@ -39,7 +73,7 @@ async function runOne(index){
   output(tile.title,info+(result.exitCode!==undefined?" · exit "+result.exitCode:""),result.stdout||result.stderr||JSON.stringify(result,null,2));
   $("lastRun").textContent="Last run: "+new Date().toLocaleTimeString();
  }catch(e){output(tile.title,"Bridge error",String(e))}
- finally{busy=false;setHost();renderTiles()}
+ finally{busy=false;setHost();renderTiles();refreshControls()}
 }
 async function runAll(){
  if(!bridge()||busy)return;
@@ -49,11 +83,11 @@ async function runAll(){
   catch(e){rows.push("["+t.category+"] "+t.title+": ERROR "+e)}
   output("All device checks",(i+1)+" / "+tiles.length,rows.join("\n\n"));
  }
- busy=false;setHost();renderTiles();$("lastRun").textContent="Last run: "+new Date().toLocaleTimeString();
+ busy=false;setHost();renderTiles();refreshControls();$("lastRun").textContent="Last run: "+new Date().toLocaleTimeString();
 }
 $("search").addEventListener("input",e=>{query=e.target.value.toLowerCase();renderTiles()});
 $("runAll").addEventListener("click",runAll);
 $("refreshInfo").addEventListener("click",()=>{setHost();renderTiles();if(bridge()){try{const info=parse(window.Shizuku.getModuleInfo());output("Module host information",info.id||"Connected",JSON.stringify(info,null,2))}catch(e){output("Module host information","Error",String(e))}}});
 $("clearOutput").addEventListener("click",()=>output("Command output","Cleared","No command has been executed."));
-renderFilters();setHost();renderTiles();
+renderFilters();setHost();renderControls();renderTiles();
 })();
