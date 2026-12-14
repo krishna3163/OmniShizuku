@@ -2,7 +2,7 @@
 
 Version: 0.2.0
 
-An offline-first ADB Module ZIP WebUI containing 81 on-demand, read-only device checks. It uses the **actual OmniShizuku ADB Module WebUI bridge**, not a mock bridge.
+An offline-first ADB Module ZIP WebUI containing five confirmed quick controls and 81 on-demand device checks. It uses the **actual OmniShizuku ADB Module WebUI bridge**, not a mock bridge.
 
 ## Important scope
 
@@ -29,6 +29,10 @@ webui/
 5. In module access settings, select **Full access**, or **Custom** with **WebUI shell bridge** enabled. Safe mode blocks shell execution.
 6. If ReCommand is enabled, approve each command when prompted.
 
+## Quick controls
+
+The WebUI exposes five user-confirmed controls: Wi-Fi, mobile data, airplane mode, auto-rotate, and dark theme. Each control reads its current setting first, asks for confirmation, and then sends a fixed command through the OmniShizuku bridge. OEM/Android policy may reject an operation; the UI reports the command result and does not claim success when the bridge returns an error.
+
 ## Bridge contract
 
 The WebUI uses only the host-provided APIs documented by OmniShizuku:
@@ -40,7 +44,7 @@ The module declares `usesShellBridge=true`. The page checks bridge availability 
 
 ## Safety
 
-- 81 checks are initiated only after the user taps **Run check** or **Run all checks**.
+- 81 diagnostic checks are initiated only after the user taps **Run check** or **Run all checks**. The five quick controls change settings only after an explicit confirmation.
 - Commands are static, bundled, read-only diagnostic commands; search input is never interpolated into shell commands.
 - No network requests, remote assets, downloads, background service, or persistent settings writes.
 - Some Android properties/services vary by OEM or Android version; unsupported commands may return empty output or an error.
