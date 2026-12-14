@@ -278,6 +278,12 @@ jobs:
           name: manager-release-artifacts
           path: release-artifacts
 
+      - name: Download debug APK
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: manager-debug-apk
+          path: debug-artifacts
+
       - name: Create release and upload signed artifacts
         env:
           GH_TOKEN: ${{ github.token }}
@@ -286,61 +292,46 @@ jobs:
           NOTES: ${{ inputs.notes }}
           REF: ${{ needs.build.outputs.checked_sha }}
         run: |
-          mkdir -p release-assets
-          mapfile -t APK_FILES < <(find release-artifacts -type f -name '*.apk' -print | sort)
-          mapfile -t AAB_FILES < <(find release-artifacts -type f -name '*.aab' -print | sort)
-          if [ "${#APK_FILES[@]}" -eq 0 ] || [ "${#AAB_FILES[@]}" -eq 0 ]; then
-            echo "::error::Signed release APKs and AAB are required."
-            exit 1
-          fi
-          for APK in "${APK_FILES[@]}"; do
-            cp "$APK" "release-assets/omnishizuku-${TAG}-$(basename "$APK")"
-          done
-          for AAB in "${AAB_FILES[@]}"; do
-            cp "$AAB" "release-assets/omnishizuku-${TAG}-$(basename "$AAB")"
-          done
+          set -euo pipefail
+          python3 scripts/prepare_release_assets.py \
+            --version "$TAG" \
+            --channel "Stable" \
+            --commit "$REF" \
+            --repository "$GITHUB_REPOSITORY" \
+            --release-dir release-artifacts \
+            --debug-dir debug-artifacts \
+            --out-dir release-assets \
+            --notes-out release-notes.md \
+            --latest-dir latest-assets \
+            --latest-label latest \
+            --latest-notes-out latest-notes.md \
+            --extra-notes "$NOTES"
 
-          args=( "$TAG" --target "$REF" )
-          if [ -n "$TITLE" ]; then
-            args+=( --title "$TITLE" )
-          else
-            args+=( --title "$TAG" )
-          fi
-          if [ -n "$NOTES" ]; then
-            args+=( --notes "$NOTES" )
-          else
-            args+=( --generate-notes )
-          fi
-          args+=( --latest )
+          args=( "$TAG" --target "$REF" --title "${TITLE:-$TAG}" --notes-file release-notes.md --latest )
           if gh release view "$TAG" >/dev/null 2>&1; then
             for asset in $(gh release view "$TAG" --json assets -q '.assets[].name' 2>/dev/null || true); do
               if [ ! -f "release-assets/$asset" ]; then
                 gh release delete-asset "$TAG" "$asset" --yes || true
               fi
             done
-            gh release edit "$TAG" --title "${TITLE:-$TAG}" --prerelease=false --latest
+            gh release edit "$TAG" --title "${TITLE:-$TAG}" --notes-file release-notes.md --prerelease=false --latest
             gh release upload "$TAG" release-assets/* --clobber
           else
             gh release create "${args[@]}" release-assets/*
           fi
 
-          # Keep the rolling stable asset current for the app's updater.
-          UNIVERSAL_APK="$(find release-artifacts -type f -name '*universal*.apk' -print -quit)"
-          if [ -z "$UNIVERSAL_APK" ]; then
-            echo "::error::Universal stable APK is required for the rolling update channel."
-            exit 1
-          fi
-          mkdir -p latest-assets
-          cp "$UNIVERSAL_APK" latest-assets/omnishizuku-latest.apk
-          AAB_FILE="$(find release-artifacts -type f -name '*.aab' -print -quit)"
-          if [ -n "$AAB_FILE" ]; then cp "$AAB_FILE" latest-assets/omnishizuku-latest.aab; fi
-          LATEST_NOTES="Stable OmniShizuku build ${TAG}. APK: [omnishizuku-latest.apk](https://github.com/${GITHUB_REPOSITORY}/releases/download/latest/omnishizuku-latest.apk)"
+          # Keep the rolling stable assets current for the app's updater and GitHub Releases main page.
           if gh release view latest --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            for asset in $(gh release view latest --repo "$GITHUB_REPOSITORY" --json assets -q '.assets[].name' 2>/dev/null || true); do
+              if [ ! -f "latest-assets/$asset" ]; then
+                gh release delete-asset latest "$asset" --repo "$GITHUB_REPOSITORY" --yes || true
+              fi
+            done
             gh release edit latest --repo "$GITHUB_REPOSITORY" \
-              --title "OmniShizuku Latest Stable Build (${TAG})" --notes "$LATEST_NOTES" --latest
+              --title "OmniShizuku Latest Stable Build (${TAG})" --notes-file latest-notes.md --prerelease=false --latest
             gh release upload latest latest-assets/* --repo "$GITHUB_REPOSITORY" --clobber
           else
             gh release create latest latest-assets/* --repo "$GITHUB_REPOSITORY" \
-              --title "OmniShizuku Latest Stable Build (${TAG})" --notes "$LATEST_NOTES" \
+              --title "OmniShizuku Latest Stable Build (${TAG})" --notes-file latest-notes.md \
               --target "$REF" --latest
           fi

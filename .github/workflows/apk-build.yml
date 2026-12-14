@@ -219,7 +219,7 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
-          fetch-depth: 1
+          fetch-depth: 0
 
       - name: Download release artifacts
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -239,37 +239,41 @@ jobs:
           VERSION: ${{ needs.build.outputs.version }}
         run: |
           set -euo pipefail
-          mkdir -p release-assets latest-assets
-          mapfile -t APK_FILES < <(find release-artifacts -type f -name '*.apk' ! -name '*-unsigned.apk' -print | sort)
-          mapfile -t AAB_FILES < <(find release-artifacts -type f -name '*.aab' -print | sort)
-          DEBUG_APK="$(find debug-artifacts -type f -name '*.apk' -print -quit)"
-
-          if [ "${#APK_FILES[@]}" -eq 0 ] || [ -z "$DEBUG_APK" ]; then
-            echo "::error::Signed release APKs and debug APK are required before publishing a release."
-            exit 1
+          CHANNEL="Main"
+          LATEST_LABEL="latest"
+          if [[ "$GITHUB_REF" == "refs/heads/dev" ]]; then
+            CHANNEL="Dev"
+            LATEST_LABEL="dev-latest"
+          elif [[ "$GITHUB_REF" == refs/tags/v* ]] && [[ "$VERSION" != *-* ]]; then
+            CHANNEL="Stable"
+          elif [[ "$GITHUB_REF" == refs/tags/* ]]; then
+            CHANNEL="Preview"
           fi
 
-          for APK in "${APK_FILES[@]}"; do
-            cp "$APK" "release-assets/omnishizuku-${VERSION}-$(basename "$APK")"
-          done
-          cp "$DEBUG_APK" "release-assets/omnishizuku-${VERSION}-debug.apk"
-          for AAB in "${AAB_FILES[@]}"; do
-            cp "$AAB" "release-assets/omnishizuku-${VERSION}-$(basename "$AAB")"
-          done
-
-          UNIVERSAL_APK="$(find release-artifacts -type f -name '*universal*.apk' ! -name '*-unsigned.apk' -print -quit)"
-          if [ -z "$UNIVERSAL_APK" ]; then
-            UNIVERSAL_APK="${APK_FILES[0]}"
-          fi
+          python3 scripts/prepare_release_assets.py \
+            --version "$VERSION" \
+            --channel "$CHANNEL" \
+            --commit "$GITHUB_SHA" \
+            --repository "$GITHUB_REPOSITORY" \
+            --release-dir release-artifacts \
+            --debug-dir debug-artifacts \
+            --out-dir release-assets \
+            --notes-out release-notes.md \
+            --latest-dir latest-assets \
+            --latest-label "$LATEST_LABEL" \
+            --latest-notes-out latest-notes.md
 
           if [[ "$GITHUB_REF" == "refs/heads/dev" ]]; then
-            cp "$UNIVERSAL_APK" "latest-assets/omnishizuku-dev-latest.apk"
-            DEV_NOTES="Automated dev build ${VERSION} from commit ${GITHUB_SHA}."
             if gh release view dev-latest >/dev/null 2>&1; then
-              gh release edit dev-latest --title "OmniShizuku Dev Build (${VERSION})" --notes "$DEV_NOTES" --prerelease
-              gh release upload dev-latest latest-assets/* release-assets/* --clobber
+              for asset in $(gh release view dev-latest --json assets -q '.assets[].name' 2>/dev/null || true); do
+                if [ ! -f "latest-assets/$asset" ]; then
+                  gh release delete-asset dev-latest "$asset" --yes || true
+                fi
+              done
+              gh release edit dev-latest --title "OmniShizuku Dev Build (${VERSION})" --notes-file latest-notes.md --prerelease
+              gh release upload dev-latest latest-assets/* --clobber
             else
-              gh release create dev-latest latest-assets/* release-assets/* --title "OmniShizuku Dev Build (${VERSION})" --notes "$DEV_NOTES" --target "$GITHUB_SHA" --prerelease
+              gh release create dev-latest latest-assets/* --title "OmniShizuku Dev Build (${VERSION})" --notes-file latest-notes.md --target "$GITHUB_SHA" --prerelease
             fi
             exit 0
           fi
@@ -279,16 +283,20 @@ jobs:
           if [[ "$GITHUB_REF" == refs/tags/v* ]] && [[ "$VERSION" != *-* ]]; then
             IS_PRERELEASE="false"
           fi
-          TAG_NOTES="Automated OmniShizuku build ${VERSION} from commit ${GITHUB_SHA}."
           if gh release view "$VERSION" >/dev/null 2>&1; then
+            for asset in $(gh release view "$VERSION" --json assets -q '.assets[].name' 2>/dev/null || true); do
+              if [ ! -f "release-assets/$asset" ]; then
+                gh release delete-asset "$VERSION" "$asset" --yes || true
+              fi
+            done
             if [ "$IS_PRERELEASE" = "true" ]; then
-              gh release edit "$VERSION" --title "OmniShizuku ${VERSION}" --notes "$TAG_NOTES" --prerelease
+              gh release edit "$VERSION" --title "OmniShizuku ${VERSION}" --notes-file release-notes.md --prerelease
             else
-              gh release edit "$VERSION" --title "OmniShizuku ${VERSION}" --notes "$TAG_NOTES" --prerelease=false --latest
+              gh release edit "$VERSION" --title "OmniShizuku ${VERSION}" --notes-file release-notes.md --prerelease=false --latest
             fi
             gh release upload "$VERSION" release-assets/* --clobber
           else
-            ARGS=(--title "OmniShizuku ${VERSION}" --notes "$TAG_NOTES" --target "$GITHUB_SHA")
+            ARGS=(--title "OmniShizuku ${VERSION}" --notes-file release-notes.md --target "$GITHUB_SHA")
             if [ "$IS_PRERELEASE" = "true" ]; then
               ARGS+=(--prerelease)
             else
@@ -298,11 +306,6 @@ jobs:
           fi
 
           # Update rolling 'latest' release used by in-app updater and GitHub Releases main page
-          cp "$UNIVERSAL_APK" "latest-assets/omnishizuku-latest.apk"
-          if [ "${#AAB_FILES[@]}" -gt 0 ]; then
-            cp "${AAB_FILES[0]}" "latest-assets/omnishizuku-latest.aab"
-          fi
-          LATEST_NOTES="Automated signed build from commit ${GITHUB_SHA} (${VERSION}). APK: [omnishizuku-latest.apk](https://github.com/${GITHUB_REPOSITORY}/releases/download/latest/omnishizuku-latest.apk)"
           if gh release view latest >/dev/null 2>&1; then
             for asset in $(gh release view latest --json assets -q '.assets[].name' 2>/dev/null || true); do
               if [ ! -f "latest-assets/$asset" ]; then
@@ -311,14 +314,14 @@ jobs:
             done
             gh release edit latest \
               --title "OmniShizuku Latest Build (${VERSION})" \
-              --notes "$LATEST_NOTES" \
+              --notes-file latest-notes.md \
               --prerelease=false \
               --latest
             gh release upload latest latest-assets/* --clobber
           else
             gh release create latest latest-assets/* \
               --title "OmniShizuku Latest Build (${VERSION})" \
-              --notes "$LATEST_NOTES" \
+              --notes-file latest-notes.md \
               --target "$GITHUB_SHA" \
               --latest
           fi
