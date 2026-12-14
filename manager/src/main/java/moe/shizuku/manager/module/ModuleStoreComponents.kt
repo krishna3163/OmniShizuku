@@ -81,7 +81,12 @@ fun StoreCategoryView(
     var items by remember(slugs) { mutableStateOf<List<StoreCategoryItem>>(emptyList()) }
     var loading by remember(slugs) { mutableStateOf(true) }
     var query by remember { mutableStateOf("") }
+    var selectedCategory by remember { mutableStateOf("All") }
+    var selectedChannel by remember { mutableStateOf(StoreChannel.ALL) }
+    var sortOption by remember { mutableStateOf(StoreSortOption.POPULAR) }
     var selectedItem by remember { mutableStateOf<StoreCategoryItem?>(null) }
+    var showHistory by remember { mutableStateOf(false) }
+    var installedModuleIds by remember { mutableStateOf<Set<String>>(emptySet()) }
     var disclaimerDismissed by remember(disclaimerText) {
         val prefs = context.getSharedPreferences("store_prefs", android.content.Context.MODE_PRIVATE)
         mutableStateOf(disclaimerText == null || prefs.getBoolean("ax_disclaimer_seen", false))
@@ -113,6 +118,10 @@ fun StoreCategoryView(
             loading = true
             val merged = slugs.flatMap { MagiskModuleStore.fetchCategory(it, forceRefresh = force, context = context) }
                 .distinctBy { it.id }
+            installedModuleIds = withContext(Dispatchers.IO) {
+                runCatching { AdbModuleManager.listModules(context).map { it.id.lowercase() }.toSet() }
+                    .getOrDefault(emptySet())
+            }
             items = merged
             loading = false
         }
@@ -125,6 +134,15 @@ fun StoreCategoryView(
             item = item,
             onDismiss = { selectedItem = null },
             onOpenLink = {
+                StoreHistoryStore.record(
+                    context = context,
+                    title = item.title,
+                    targetId = item.id.toString(),
+                    storeName = slugs.firstOrNull() ?: "Module Store",
+                    version = "latest",
+                    status = "Opened in browser",
+                    backend = "External Link"
+                )
                 runCatching {
                     context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(item.link)))
                 }
@@ -132,35 +150,48 @@ fun StoreCategoryView(
         )
     }
 
-    Column(modifier = modifier.fillMaxSize()) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            OutlinedTextField(
-                value = query,
-                onValueChange = { query = it },
-                placeholder = { Text("Search store...") },
-                singleLine = true,
-                modifier = Modifier.weight(1f),
-                shape = RoundedCornerShape(24.dp)
-            )
-            if (websiteUrl != null) {
-                IconButton(onClick = {
-                    runCatching {
-                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(websiteUrl)))
-                    }
-                }) {
-                    Icon(Icons.Outlined.OpenInBrowser, contentDescription = "Open Website")
+    if (showHistory) {
+        StoreInstallHistorySheet(onDismiss = { showHistory = false })
+    }
+
+    val categories = remember(items) {
+        listOf("All") + items.map { it.categorySlug.replace('-', ' ').replaceFirstChar { c -> c.uppercase() } }.distinct()
+    }
+    val filtered = remember(items, query, selectedCategory, sortOption, installedModuleIds) {
+        items.filter { item ->
+            val qOk = query.isBlank() || item.title.contains(query, true) || item.summary.contains(query, true)
+            val catLabel = item.categorySlug.replace('-', ' ').replaceFirstChar { c -> c.uppercase() }
+            val catOk = selectedCategory == "All" || catLabel == selectedCategory
+            qOk && catOk
+        }.let { list ->
+            when (sortOption) {
+                StoreSortOption.NAME -> list.sortedBy { it.title.lowercase() }
+                StoreSortOption.INSTALLED -> list.sortedByDescending { item ->
+                    installedModuleIds.any { id -> item.title.contains(id, true) }
                 }
-            }
-            IconButton(onClick = { load(force = true) }) {
-                Icon(Icons.Outlined.Refresh, contentDescription = "Refresh")
+                else -> list
             }
         }
+    }
+
+    Column(modifier = modifier.fillMaxSize()) {
+        UnifiedStoreControlsHeader(
+            storeTitle = if (slugs.contains(MagiskModuleStore.CAT_AXMANAGER_PLUGIN)) "AxManager Plugin Store" else "ADB & Magisk Module Store",
+            subtitle = "${filtered.size} item(s) available",
+            searchQuery = query,
+            onSearchChange = { query = it },
+            categories = categories,
+            selectedCategory = selectedCategory,
+            onSelectCategory = { selectedCategory = it },
+            selectedChannel = selectedChannel,
+            onSelectChannel = { selectedChannel = it },
+            sortOption = sortOption,
+            onSelectSort = { sortOption = it },
+            updatableCount = 0,
+            checkingUpdates = loading,
+            onCheckUpdates = { load(force = true) },
+            onShowHistory = { showHistory = true }
+        )
         if (!disclaimerText.isNullOrBlank()) {
             Text(
                 text = disclaimerText,
@@ -174,125 +205,34 @@ fun StoreCategoryView(
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator()
             }
-        } else {
-            val filtered = remember(items, query) {
-                if (query.isBlank()) items
-                else items.filter {
-                    it.title.contains(query, ignoreCase = true) ||
-                        it.summary.contains(query, ignoreCase = true)
-                }
+        } else if (filtered.isEmpty()) {
+            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Text(emptyMessage, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            if (filtered.isEmpty()) {
-                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Text(emptyMessage, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-            } else {
-                LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    items(filtered, key = { it.id }) { item ->
-                        ElevatedCard(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable { selectedItem = item },
-                            shape = RoundedCornerShape(16.dp)
-                        ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(12.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(12.dp)
-                            ) {
-                                val thumb by produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, item.imageUrl) {
-                                    val url = item.imageUrl ?: return@produceState
-                                    value = withContext(Dispatchers.IO) {
-                                        runCatching {
-                                            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-                                            URL(url).openStream().use {
-                                                BitmapFactory.decodeStream(it, null, bounds)
-                                            }
-                                            if (bounds.outWidth <= 0 || bounds.outHeight <= 0) {
-                                                null
-                                            } else {
-                                                // Store artwork can be uploaded at poster-sized or
-                                                // wallpaper-sized resolutions. Bound thumbnails
-                                                // before Compose hands them to Canvas.
-                                                var sample = 1
-                                                while (
-                                                    (bounds.outWidth / sample > 1024 ||
-                                                        bounds.outHeight / sample > 1024) &&
-                                                    sample < (1 shl 20)
-                                                ) {
-                                                    sample *= 2
-                                                }
-                                                val options = BitmapFactory.Options().apply {
-                                                    inSampleSize = sample
-                                                }
-                                                URL(url).openStream().use {
-                                                    BitmapFactory.decodeStream(it, null, options)?.asImageBitmap()
-                                                }
-                                            }
-                                        }.getOrNull()
-                                    }
-                                }
-                                if (thumb != null) {
-                                    Image(
-                                        bitmap = thumb!!,
-                                        contentDescription = item.title,
-                                        modifier = Modifier
-                                            .size(56.dp)
-                                            .clip(RoundedCornerShape(12.dp)),
-                                        contentScale = ContentScale.Crop
-                                    )
-                                } else {
-                                    Box(
-                                        modifier = Modifier.size(56.dp),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Icon(
-                                            Icons.Outlined.Extension,
-                                            contentDescription = null,
-                                            modifier = Modifier.size(32.dp),
-                                            tint = MaterialTheme.colorScheme.primary
-                                        )
-                                    }
-                                }
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = item.title,
-                                        style = MaterialTheme.typography.titleSmall,
-                                        fontWeight = FontWeight.SemiBold,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                    if (item.summary.isNotBlank()) {
-                                        Text(
-                                            text = item.summary,
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            maxLines = 2,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                    }
-                                }
-                                Button(
-                                    onClick = { selectedItem = item },
-                                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)
-                                ) {
-                                    Icon(
-                                        Icons.Outlined.Download,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(16.dp)
-                                    )
-                                    Spacer(Modifier.size(4.dp))
-                                    Text("Get")
-                                }
-                            }
-                        }
-                    }
+        } else {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 112.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                items(filtered, key = { it.id }) { item ->
+                    val isInstalled = installedModuleIds.any { id -> item.title.contains(id, true) }
+                    val unified = UnifiedStoreItem(
+                        id = item.id.toString(),
+                        title = item.title,
+                        developer = item.summary.substringBefore(" · ").ifBlank { "Community" },
+                        summary = item.summary,
+                        category = item.categorySlug.replace('-', ' '),
+                        compatibility = if (item.categorySlug == MagiskModuleStore.CAT_ROOT_MODULES) "Root / Magisk / KernelSU" else "Shizuku / ADB",
+                        iconUrl = item.imageUrl,
+                        projectUrl = item.link,
+                        installed = isInstalled
+                    )
+                    UnifiedStoreItemCard(
+                        item = unified,
+                        onOpenDetails = { selectedItem = item },
+                        onInstallOrUpdate = { selectedItem = item }
+                    )
                 }
             }
         }
@@ -383,6 +323,7 @@ fun ShizukuAuthorizedAppsView(modifier: Modifier = Modifier) {
             } else {
                 runCatching { AuthorizationManager.getPackages() }
                     .getOrDefault(emptyList())
+                    .filterNot { it.packageName == moe.shizuku.manager.dolphy.DOLPHY_COMPANION_PACKAGE }
                     .distinctBy { it.packageName to it.applicationInfo?.uid }
             }
         }

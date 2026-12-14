@@ -32,6 +32,10 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.withTimeoutOrNull
 import moe.shizuku.manager.ui.component.SegmentedListItem
 import moe.shizuku.manager.ui.theme.OmniTokens
 import moe.shizuku.manager.utils.ShizukuStateMachine
@@ -70,6 +74,7 @@ private val QUICK_PRESETS = listOf(
 @Composable
 fun LocalShellScreen(
     bottomPadding: Dp = 0.dp,
+    embedded: Boolean = false,
     onBack: () -> Unit
 ) {
     val context = LocalContext.current
@@ -88,7 +93,11 @@ fun LocalShellScreen(
     var outputFilter by remember { mutableStateOf("") }
 
     val session = remember { ShellSession() }
-    val shizukuRunning = remember { ShizukuStateMachine.isRunning() }
+    val daemonState by ShizukuStateMachine.asFlow()
+        .collectAsStateWithLifecycle(initialValue = ShizukuStateMachine.get())
+    val shizukuRunning = daemonState == ShizukuStateMachine.State.RUNNING
+    var runningJob by remember { mutableStateOf<Job?>(null) }
+    var timeoutSeconds by remember { mutableStateOf(30L) }
 
     // IntentShell configuration state
     val executionPrefs = remember { context.getSharedPreferences("execution", Context.MODE_PRIVATE) }
@@ -104,6 +113,9 @@ fun LocalShellScreen(
         mutableStateOf(key)
     }
 
+    fun redactCommand(raw: String): String =
+        raw.replace(Regex("""(?i)(token|password|passwd|secret|key|auth)=([^\s]+)"""), "$1=***")
+
     fun executeCommand(cmd: String) {
         val trimmed = cmd.trim()
         if (trimmed.isEmpty() || isRunning) return
@@ -111,21 +123,31 @@ fun LocalShellScreen(
         isRunning = true
         exitCode = null
         executionDurationMs = null
-        outputLines = listOf(ShellLine("$ $trimmed", ShellLine.Kind.COMMAND))
-        commandHistory = (listOf(trimmed) + commandHistory.filterNot { it == trimmed }).take(10)
+        val displayCmd = redactCommand(trimmed)
+        outputLines = listOf(ShellLine("$ $displayCmd", ShellLine.Kind.COMMAND))
+        commandHistory = (listOf(displayCmd) + commandHistory.filterNot { it == displayCmd }).take(20)
 
-        scope.launch {
+        runningJob = scope.launch {
             val startTime = System.currentTimeMillis()
-            val accumulator = mutableListOf(ShellLine("$ $trimmed", ShellLine.Kind.COMMAND))
+            val accumulator = mutableListOf(ShellLine("$ $displayCmd", ShellLine.Kind.COMMAND))
 
             val code = withContext(Dispatchers.IO) {
-                session.run(selectedBackend, trimmed) { line ->
-                    synchronized(accumulator) {
-                        accumulator.add(line)
-                        if (accumulator.size > 800) {
-                            accumulator.removeAt(1) // Keep prompt, drop oldest
+                withTimeoutOrNull(timeoutSeconds * 1000L) {
+                    session.run(selectedBackend, trimmed) { line ->
+                        synchronized(accumulator) {
+                            accumulator.add(line)
+                            if (accumulator.size > 800) {
+                                accumulator.removeAt(1)
+                            }
+                            outputLines = accumulator.toList()
                         }
                     }
+                } ?: run {
+                    synchronized(accumulator) {
+                        accumulator.add(ShellLine("Timed out after ${timeoutSeconds}s", ShellLine.Kind.ERROR))
+                        outputLines = accumulator.toList()
+                    }
+                    -124
                 }
             }
 
@@ -134,46 +156,49 @@ fun LocalShellScreen(
             exitCode = code
             executionDurationMs = elapsed
             isRunning = false
+            runningJob = null
 
             if (accumulator.isNotEmpty()) {
-                terminalListState.scrollToItem(accumulator.size - 1)
+                terminalListState.scrollToItem((accumulator.size - 1).coerceAtLeast(0))
             }
         }
     }
 
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = { Column { Text("LocalShell"); Text("Local ADB/IntentShell bridge where supported.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1) } },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back")
-                    }
-                },
-                actions = {
-                    if (outputLines.isNotEmpty()) {
-                        IconButton(
-                            onClick = {
-                                val text = outputLines.joinToString("\n") { it.text }
-                                val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                                clipboard.setPrimaryClip(ClipData.newPlainText("OmniShizuku Shell Output", text))
-                                Toast.makeText(context, "Output copied to clipboard", Toast.LENGTH_SHORT).show()
-                            }
-                        ) {
-                            Icon(Icons.Outlined.ContentCopy, contentDescription = "Copy Output")
+            if (!embedded) {
+                TopAppBar(
+                    title = { Column { Text("LocalShell"); Text("Local ADB/IntentShell bridge where supported.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1) } },
+                    navigationIcon = {
+                        IconButton(onClick = onBack) {
+                            Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back")
                         }
-                        IconButton(
-                            onClick = {
-                                outputLines = emptyList()
-                                exitCode = null
-                                executionDurationMs = null
+                    },
+                    actions = {
+                        if (outputLines.isNotEmpty()) {
+                            IconButton(
+                                onClick = {
+                                    val text = outputLines.joinToString("\n") { it.text }
+                                    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                    clipboard.setPrimaryClip(ClipData.newPlainText("OmniShizuku Shell Output", text))
+                                    Toast.makeText(context, "Output copied to clipboard", Toast.LENGTH_SHORT).show()
+                                }
+                            ) {
+                                Icon(Icons.Outlined.ContentCopy, contentDescription = "Copy Output")
                             }
-                        ) {
-                            Icon(Icons.Outlined.ClearAll, contentDescription = "Clear Output")
+                            IconButton(
+                                onClick = {
+                                    outputLines = emptyList()
+                                    exitCode = null
+                                    executionDurationMs = null
+                                }
+                            ) {
+                                Icon(Icons.Outlined.ClearAll, contentDescription = "Clear Output")
+                            }
                         }
                     }
-                }
-            )
+                )
+            }
         }
     ) { innerPadding ->
         LazyColumn(
@@ -388,36 +413,82 @@ fun LocalShellScreen(
 
                     Spacer(modifier = Modifier.height(8.dp))
 
-                    if (outputLines.isEmpty()) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        OutlinedTextField(
+                            value = outputFilter,
+                            onValueChange = { outputFilter = it },
+                            placeholder = { Text("Filter output...") },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f)
+                        )
+                        if (isRunning) {
+                            OutlinedButton(onClick = {
+                                runningJob?.cancel()
+                                runningJob = null
+                                isRunning = false
+                                outputLines = outputLines + ShellLine("Cancelled by user", ShellLine.Kind.ERROR)
+                            }) { Text("Cancel") }
+                        } else if (outputLines.isNotEmpty()) {
+                            IconButton(onClick = {
+                                val text = outputLines.joinToString("\n") { it.text }
+                                val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                clipboard.setPrimaryClip(ClipData.newPlainText("OmniShizuku Shell Output", text))
+                                Toast.makeText(context, "Output copied", Toast.LENGTH_SHORT).show()
+                            }) {
+                                Icon(Icons.Outlined.ContentCopy, contentDescription = "Copy Output")
+                            }
+                            IconButton(onClick = {
+                                outputLines = emptyList()
+                                exitCode = null
+                                executionDurationMs = null
+                            }) {
+                                Icon(Icons.Outlined.ClearAll, contentDescription = "Clear Output")
+                            }
+                        }
+                    }
+
+                    val filteredLines = remember(outputLines, outputFilter) {
+                        if (outputFilter.isBlank()) outputLines
+                        else outputLines.filter { it.text.contains(outputFilter, ignoreCase = true) }
+                    }
+
+                    if (filteredLines.isEmpty()) {
                         Text(
-                            text = "> Ready. Tap 'Run' or choose a quick preset below.",
+                            text = if (outputLines.isEmpty()) "> Ready. Tap 'Run' or choose a quick preset below." else "No lines match \"$outputFilter\"",
                             style = MaterialTheme.typography.bodySmall,
                             fontFamily = FontFamily.Monospace,
                             color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
                             modifier = Modifier.padding(vertical = 16.dp)
                         )
                     } else {
-                        LazyColumn(
-                            state = terminalListState,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(min = 100.dp, max = 320.dp)
-                        ) {
-                            items(outputLines) { line ->
-                                val color = when (line.kind) {
-                                    ShellLine.Kind.COMMAND -> OmniTokens.brandPrimary()
-                                    ShellLine.Kind.ERROR -> MaterialTheme.colorScheme.error
-                                    ShellLine.Kind.INFO -> MaterialTheme.colorScheme.tertiary
-                                    ShellLine.Kind.EXIT -> MaterialTheme.colorScheme.outline
-                                    ShellLine.Kind.OUTPUT -> MaterialTheme.colorScheme.onSurface
+                        SelectionContainer {
+                            LazyColumn(
+                                state = terminalListState,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 100.dp, max = 320.dp)
+                            ) {
+                                items(filteredLines.size) { index ->
+                                    val line = filteredLines[index]
+                                    val color = when (line.kind) {
+                                        ShellLine.Kind.COMMAND -> OmniTokens.brandPrimary()
+                                        ShellLine.Kind.ERROR -> MaterialTheme.colorScheme.error
+                                        ShellLine.Kind.INFO -> MaterialTheme.colorScheme.tertiary
+                                        ShellLine.Kind.EXIT -> MaterialTheme.colorScheme.outline
+                                        ShellLine.Kind.OUTPUT -> MaterialTheme.colorScheme.onSurface
+                                    }
+                                    Text(
+                                        text = line.text,
+                                        style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp),
+                                        fontFamily = FontFamily.Monospace,
+                                        color = color,
+                                        modifier = Modifier.fillMaxWidth()
+                                    )
                                 }
-                                Text(
-                                    text = line.text,
-                                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp),
-                                    fontFamily = FontFamily.Monospace,
-                                    color = color,
-                                    modifier = Modifier.fillMaxWidth()
-                                )
                             }
                         }
                     }

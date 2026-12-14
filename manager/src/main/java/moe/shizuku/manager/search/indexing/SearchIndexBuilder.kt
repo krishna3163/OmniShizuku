@@ -34,7 +34,8 @@ object SearchIndexBuilder {
     fun buildIndex(
         context: Context,
         modules: List<AdbModule>,
-        dolphyEnabled: Boolean
+        dolphyEnabled: Boolean,
+        selectedTab: Int? = null
     ): SearchIndex {
         val items = mutableListOf<SearchableItem>()
         items.addAll(buildHomeItems())
@@ -47,8 +48,20 @@ object SearchIndexBuilder {
             items.addAll(buildDolphyItems())
         }
 
+        val targetCat = when (selectedTab) {
+            0 -> SearchCategory.HOME
+            1 -> SearchCategory.MODULES
+            2 -> SearchCategory.CONSOLE
+            3 -> SearchCategory.LABS
+            4 -> SearchCategory.SETTINGS
+            else -> null
+        }
+        val ordered = if (targetCat != null) {
+            items.sortedByDescending { it.category == targetCat }
+        } else items
+
         return SearchIndex(
-            items = items,
+            items = ordered,
             version = INDEX_VERSION,
             lastUpdated = System.currentTimeMillis()
         )
@@ -76,23 +89,23 @@ object SearchIndexBuilder {
             action = SearchAction.OpenTab(1)
         ),
         SearchableItem(
-            id = "home:labs_tab",
-            title = "Show Labs & Companion Store",
-            description = "Open Labs features, Tools & companion Plugin Store",
-            category = SearchCategory.LABS,
-            keywords = listOf("labs", "plugin", "plugins", "store", "tools", "show plugin"),
-            naturalLanguageQueries = listOf("show plugin", "browse plugins", "install plugin", "open labs"),
-            icon = Icons.Rounded.Science,
+            id = "home:system_tab",
+            title = "Open System Tools (Local Shell, Terminal, Shell, Logs)",
+            description = "Switch to top-level System Tools pill navigation",
+            category = SearchCategory.CONSOLE,
+            keywords = listOf("system", "local shell", "terminal", "shell", "logs", "logcat"),
+            naturalLanguageQueries = listOf("open system tools", "open terminal", "view logs", "run command"),
+            icon = Icons.Rounded.Terminal,
             action = SearchAction.OpenTab(2)
         ),
         SearchableItem(
-            id = "home:comput_tab",
-            title = "Open Comput Terminal",
-            description = "Open interactive ADB shell & console",
-            category = SearchCategory.CONSOLE,
-            keywords = listOf("comput", "terminal", "console", "shell", "adb"),
-            naturalLanguageQueries = listOf("open terminal", "run command", "adb console"),
-            icon = Icons.Rounded.Terminal,
+            id = "home:labs_tab",
+            title = "Show Device & Hardware Tools Hub",
+            description = "Open Hardware Lab, Optimizer, Installer Lab, Private DNS & Utilities",
+            category = SearchCategory.LABS,
+            keywords = listOf("labs", "device", "plugin", "plugins", "store", "tools", "show plugin"),
+            naturalLanguageQueries = listOf("show plugin", "browse plugins", "install plugin", "open labs", "open tools"),
+            icon = Icons.Rounded.Science,
             action = SearchAction.OpenTab(3)
         )
     )
@@ -234,8 +247,8 @@ object SearchIndexBuilder {
                 keywords = listOf("module", "plugin", "adb", "webui", mod.id),
                 naturalLanguageQueries = listOf("open ${mod.name}", "run ${mod.name}", "module ${mod.name}", "show plugin ${mod.name}"),
                 icon = Icons.Rounded.Extension,
-                action = SearchAction.OpenScreen,
-                screenRoute = "module_webui",
+                action = if (mod.hasWebUi) SearchAction.OpenScreen else SearchAction.OpenTab(1),
+                screenRoute = if (mod.hasWebUi) "module_webui" else null,
                 settingsKey = mod.id
             )
         }

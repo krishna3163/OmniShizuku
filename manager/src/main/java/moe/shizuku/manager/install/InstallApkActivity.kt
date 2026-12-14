@@ -70,7 +70,19 @@ class InstallApkActivity : Activity() {
         dir.listFiles()?.filter { System.currentTimeMillis() - it.lastModified() > 24 * 60 * 60 * 1000L }
             ?.forEach { runCatching { it.delete() } }
 
-        val target = File(dir, "incoming-${System.currentTimeMillis()}.apk")
+        val rawName = runCatching {
+            contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
+                if (c.moveToFirst()) c.getString(0) else null
+            }
+        }.getOrNull().orEmpty()
+        val ext = when {
+            rawName.endsWith(".apks", true) -> "apks"
+            rawName.endsWith(".xapk", true) -> "xapk"
+            rawName.endsWith(".apkm", true) -> "apkm"
+            rawName.endsWith(".zip", true) -> "zip"
+            else -> "apk"
+        }
+        val target = File(dir, "incoming-${System.currentTimeMillis()}.$ext")
         return runCatching {
             contentResolver.openInputStream(uri)?.use { input ->
                 target.outputStream().use { out ->

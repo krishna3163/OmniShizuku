@@ -36,6 +36,9 @@ fun PrivateDnsScreen(
     var customInput by remember { mutableStateOf("") }
     var loading by remember { mutableStateOf(true) }
     var applying by remember { mutableStateOf(false) }
+    var benchmarking by remember { mutableStateOf(false) }
+    var benchmarkResults by remember { mutableStateOf<List<PrivateDnsManager.DnsBenchmarkResult>>(emptyList()) }
+    var applyStatusBanner by remember { mutableStateOf<String?>(null) }
     var healthReport by remember { mutableStateOf<PrivateDnsManager.HealthReport?>(null) }
 
     fun refresh() {
@@ -48,7 +51,7 @@ fun PrivateDnsScreen(
             report.configuration?.let { configuration ->
                 selectedMode = configuration.mode
                 currentHostname = configuration.hostname.orEmpty()
-                if (configuration.mode == PrivateDnsManager.DnsMode.CUSTOM && customInput.isEmpty()) {
+                if (configuration.mode == PrivateDnsManager.DnsMode.CUSTOM && currentHostname.isNotBlank()) {
                     customInput = currentHostname
                 }
             }
@@ -57,18 +60,21 @@ fun PrivateDnsScreen(
         }
     }
 
-    fun quickApply(hostname: String) {
+    fun quickApply(mode: PrivateDnsManager.DnsMode = PrivateDnsManager.DnsMode.CUSTOM, hostname: String? = null) {
         scope.launch {
             applying = true
-            val success = withContext(Dispatchers.IO) {
-                PrivateDnsManager.applyDns(PrivateDnsManager.DnsMode.CUSTOM, hostname)
+            val res = withContext(Dispatchers.IO) {
+                PrivateDnsManager.applyDnsDetailed(context, mode, hostname)
             }
             applying = false
-            if (success) {
-                Toast.makeText(context, "Private DNS provider applied", Toast.LENGTH_SHORT).show()
+            applyStatusBanner = res.message
+            Toast.makeText(context, res.message, if (res.success) Toast.LENGTH_SHORT else Toast.LENGTH_LONG).show()
+            if (res.success) {
+                selectedMode = mode
+                if (mode == PrivateDnsManager.DnsMode.CUSTOM && !hostname.isNullOrBlank()) {
+                    customInput = hostname
+                }
                 refresh()
-            } else {
-                Toast.makeText(context, "Could not apply or verify this DNS provider", Toast.LENGTH_LONG).show()
             }
         }
     }
@@ -123,6 +129,39 @@ fun PrivateDnsScreen(
 
                 item {
                     DnsHealthCard(report = healthReport)
+                }
+
+                applyStatusBanner?.let { banner ->
+                    item {
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = MaterialTheme.colorScheme.secondaryContainer
+                        ) {
+                            Text(banner, modifier = Modifier.padding(12.dp), style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                }
+
+                item {
+                    DnsBenchmarkSection(
+                        benchmarking = benchmarking,
+                        results = benchmarkResults,
+                        onRunBenchmark = {
+                            scope.launch {
+                                benchmarking = true
+                                benchmarkResults = PrivateDnsManager.benchmarkProviders()
+                                benchmarking = false
+                            }
+                        },
+                        onSelectProvider = { hostname ->
+                            selectedMode = PrivateDnsManager.DnsMode.CUSTOM
+                            customInput = hostname
+                            Toast.makeText(context, "Selected $hostname — tap Apply to confirm", Toast.LENGTH_SHORT).show()
+                        },
+                        onApplyApproved = { hostname ->
+                            quickApply(PrivateDnsManager.DnsMode.CUSTOM, hostname)
+                        }
+                    )
                 }
 
                 // Modes
@@ -227,7 +266,7 @@ fun PrivateDnsScreen(
                             }
                             TextButton(
                                 enabled = !applying,
-                                onClick = { quickApply(preset.hostname) }
+                                onClick = { quickApply(PrivateDnsManager.DnsMode.CUSTOM, preset.hostname) }
                             ) {
                                 Text("Apply")
                             }
@@ -247,19 +286,10 @@ fun PrivateDnsScreen(
                     Spacer(modifier = Modifier.height(8.dp))
                     Button(
                         onClick = {
-                            scope.launch {
-                                applying = true
-                                val success = withContext(Dispatchers.IO) {
-                                    PrivateDnsManager.applyDns(selectedMode, customInput.trim())
-                                }
-                                applying = false
-                                if (success) {
-                                    Toast.makeText(context, "Private DNS configuration applied!", Toast.LENGTH_SHORT).show()
-                                    refresh()
-                                } else {
-                                    Toast.makeText(context, "Failed to apply DNS settings", Toast.LENGTH_LONG).show()
-                                }
-                            }
+                            quickApply(
+                                mode = selectedMode,
+                                hostname = if (selectedMode == PrivateDnsManager.DnsMode.CUSTOM) customInput.trim() else null
+                            )
                         },
                         enabled = !applying && (selectedMode != PrivateDnsManager.DnsMode.CUSTOM || customInput.isNotBlank()),
                         modifier = Modifier
@@ -353,4 +383,86 @@ private fun filterLabel(value: Boolean?): String = when (value) {
     true -> "Yes"
     false -> "No"
     null -> "Not listed"
+}
+
+@Composable
+private fun DnsBenchmarkSection(
+    benchmarking: Boolean,
+    results: List<PrivateDnsManager.DnsBenchmarkResult>,
+    onRunBenchmark: () -> Unit,
+    onSelectProvider: (String) -> Unit,
+    onApplyApproved: (String) -> Unit
+) {
+    Card(
+        shape = MaterialTheme.shapes.extraLarge,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text("Find Best DNS", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Text(
+                        "Real RFC-1035 DNS-over-TLS resolution queries across multiple domains (never ICMP ping).",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                FilledTonalButton(enabled = !benchmarking, onClick = onRunBenchmark) {
+                    Text(if (benchmarking) "Testing..." else if (results.isEmpty()) "Run Benchmark" else "Re-test")
+                }
+            }
+
+            if (benchmarking) {
+                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+            }
+
+            if (results.isNotEmpty()) {
+                results.forEach { res ->
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = if (res.recommended) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainer,
+                        modifier = Modifier.fillMaxWidth().clickable { onSelectProvider(res.provider.hostname) }
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(12.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(Modifier.weight(1f)) {
+                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Text(res.provider.name, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium)
+                                    if (res.recommended) {
+                                        Surface(shape = RoundedCornerShape(6.dp), color = MaterialTheme.colorScheme.primary) {
+                                            Text(
+                                                "Recommended",
+                                                color = MaterialTheme.colorScheme.onPrimary,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                            )
+                                        }
+                                    }
+                                }
+                                Text(res.provider.hostname, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                                Text(
+                                    "Avg: ${res.averageLatencyMs ?: "-"} ms • Median: ${res.medianLatencyMs ?: "-"} ms • Fail: ${"%.0f".format(res.failureRatePercent)}% • Timeout: ${"%.0f".format(res.timeoutRatePercent)}%",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            TextButton(onClick = { onApplyApproved(res.provider.hostname) }) {
+                                Text("Apply")
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
 }

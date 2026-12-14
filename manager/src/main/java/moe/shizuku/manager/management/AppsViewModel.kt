@@ -37,6 +37,9 @@ class AppsViewModel(context: Context) : ViewModel() {
                 val list: MutableList<PackageInfo> = ArrayList()
                 var count = 0
                 for (pi in AuthorizationManager.getPackages()) {
+                    // Dolphy companion has its own dedicated Labs info/management screen rather
+                    // than appearing as an ordinary item in the main Shizuku app list.
+                    if (pi.packageName == moe.shizuku.manager.dolphy.DOLPHY_COMPANION_PACKAGE) continue
                     list.add(pi)
                     val uid = pi.applicationInfo?.uid
                     if (uid != null && AuthorizationManager.granted(pi.packageName, uid)) count++

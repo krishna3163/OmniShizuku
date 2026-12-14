@@ -80,6 +80,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import moe.shizuku.manager.ui.theme.LocalAmoledTheme
@@ -100,7 +101,11 @@ private const val DEX_NAME = "rish_shizuku.dex"
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun TerminalScreen(onBack: () -> Unit) {
+fun TerminalScreen(
+    bottomPadding: Dp = 0.dp,
+    embedded: Boolean = false,
+    onBack: () -> Unit
+) {
     val context = LocalContext.current
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
 
@@ -108,16 +113,33 @@ fun TerminalScreen(onBack: () -> Unit) {
         if (tree != null) writeRish(context, tree)
     }
 
-    Column(modifier = Modifier.fillMaxSize()) {
-        TopAppBar(
-            title = { Column { Text(stringResource(R.string.tools_terminal)); Text("Launch and integrate supported terminal apps.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1) } },
-            windowInsets = WindowInsets(0.dp, 0.dp, 0.dp, 0.dp),
-            navigationIcon = {
-                IconButton(onClick = onBack) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null)
+    val compatibleApps = remember(context) {
+        listOf(
+            Triple("Termux", "com.termux", "Recommended for rish CLI & full UNIX environment"),
+            Triple("Termux:API", "com.termux.api", "Optional addon for hardware/clipboard APIs in Termux"),
+            Triple("MT Manager", "bin.mt.plus", "Dual-pane file manager & embedded terminal"),
+            Triple("FoxMMM / MMRL", "com.dergoogler.mmrl", "Module & shell script integration client")
+        ).map { (name, pkg, desc) ->
+            val installed = runCatching {
+                context.packageManager.getPackageInfo(pkg, 0)
+                true
+            }.getOrDefault(false)
+            arrayOf(name, pkg, desc, installed.toString())
+        }
+    }
+
+    Column(modifier = Modifier.fillMaxSize().padding(bottom = bottomPadding)) {
+        if (!embedded) {
+            TopAppBar(
+                title = { Column { Text(stringResource(R.string.tools_terminal)); Text("Launch and integrate supported terminal apps.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1) } },
+                windowInsets = WindowInsets(0.dp, 0.dp, 0.dp, 0.dp),
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null)
+                    }
                 }
-            }
-        )
+            )
+        }
 
         PrimaryTabRow(selectedTabIndex = selectedTab) {
             Tab(
@@ -129,7 +151,7 @@ fun TerminalScreen(onBack: () -> Unit) {
             Tab(
                 selected = selectedTab == 1,
                 onClick = { selectedTab = 1 },
-                text = { Text("Termux Export (rish)") }
+                text = { Text("Terminal Apps & rish") }
             )
         }
 
@@ -147,6 +169,38 @@ fun TerminalScreen(onBack: () -> Unit) {
                     contentPadding = PaddingValues(16.dp),
                     verticalArrangement = Arrangement.spacedBy(13.dp)
                 ) {
+                    item {
+                        Text(
+                            "Detected Compatible Terminal Apps",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                    item {
+                        SegmentedColumn(modifier = Modifier.fillMaxWidth()) {
+                            compatibleApps.forEach { row ->
+                                val appName = row[0]
+                                val pkg = row[1]
+                                val desc = row[2]
+                                val installed = row[3] == "true"
+                                item {
+                                    SegmentedListItem(
+                                        headlineContent = { Text("$appName · ${if (installed) "Installed" else "Not installed"}") },
+                                        supportingContent = { Text("$pkg — $desc") },
+                                        trailingContent = {
+                                            if (installed) {
+                                                TextButton(onClick = {
+                                                    val intent = context.packageManager.getLaunchIntentForPackage(pkg)
+                                                    if (intent != null) context.startActivity(intent)
+                                                    else Toast.makeText(context, "$appName cannot be launched directly", Toast.LENGTH_SHORT).show()
+                                                }) { Text("Launch") }
+                                            }
+                                        }
+                                    )
+                                }
+                            }
+                        }
+                    }
                     item {
                         SegmentedColumn(modifier = Modifier.fillMaxWidth()) {
                             item {
@@ -307,13 +361,17 @@ private fun EmbeddedAgyTerminal(modifier: Modifier = Modifier) {
             "Esc" -> commandInput = ""
             "Tab" -> commandInput += "  "
             "^C" -> {
-                outputText += "\n^C"
+                isRunning = false
+                outputText += "\n^C (Interrupted)"
                 commandInput = ""
             }
             "^D" -> {
-                outputText += "\n^D"
+                isRunning = false
+                outputText += "\n^D (EOF)"
                 commandInput = ""
             }
+            "←" -> if (commandInput.isNotEmpty()) commandInput = commandInput.dropLast(1)
+            "→" -> commandInput += " "
             "↑" -> {
                 if (commandHistory.isNotEmpty()) {
                     historyIndex = if (historyIndex < 0) commandHistory.lastIndex

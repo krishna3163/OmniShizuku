@@ -48,7 +48,8 @@ fun UniversalSearchSheet(
         SearchIndexBuilder.buildIndex(
             context = context,
             modules = modules,
-            dolphyEnabled = dolphyEnabled
+            dolphyEnabled = dolphyEnabled,
+            selectedTab = selectedTab
         )
     }
 

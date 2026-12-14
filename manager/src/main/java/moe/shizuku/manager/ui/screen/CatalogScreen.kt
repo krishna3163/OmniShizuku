@@ -278,6 +278,7 @@ fun CatalogScreen(
     installedKeys: Set<String>,
     onBack: () -> Unit,
     onInstalled: () -> Unit,
+    embedded: Boolean = false,
 ) {
     if (kind == CatalogKind.MODULES) {
         val context = androidx.compose.ui.platform.LocalContext.current
@@ -489,8 +490,10 @@ fun CatalogScreen(
                 title = { Text(stringResource(R.string.catalog_apps_title)) },
                 windowInsets = WindowInsets(0.dp, 0.dp, 0.dp, 0.dp),
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null)
+                    if (!embedded) {
+                        IconButton(onClick = onBack) {
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null)
+                        }
                     }
                 },
                 actions = {

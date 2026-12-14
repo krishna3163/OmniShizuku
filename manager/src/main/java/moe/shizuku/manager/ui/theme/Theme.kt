@@ -34,8 +34,8 @@ import moe.shizuku.manager.utils.EnvironmentUtils
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-/** Shizuku brand indigo, matching the XML theme's primaryColor. */
-private val BrandColor = Color(0xFF3F51B5)
+/** OmniShizuku amber-yellow signature brand accent (replaces legacy indigo/purple). */
+private val BrandColor = Color(0xFFEAB308)
 
 /**
  * True while the pure black (AMOLED) scheme is in use. Cards and the page are the
@@ -81,9 +81,9 @@ object ThemeState {
  */
 @kotlinx.serialization.Serializable
 data class ThemeConfig(
-    val useSystemColor: Boolean = true,
+    val useSystemColor: Boolean = false,
     val amoled: Boolean = false,
-    val seedColor: Int = 0xFF3F51B5.toInt(), // Brand indigo
+    val seedColor: Int = 0xFFEAB308.toInt(), // OmniShizuku amber-yellow accent
     val paletteStyle: String = "TonalSpot",
     val specVersion: String = "2021",
     val customPrimary: Int? = null,

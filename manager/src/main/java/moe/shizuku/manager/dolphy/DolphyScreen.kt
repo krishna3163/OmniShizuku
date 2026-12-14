@@ -576,109 +576,507 @@ private fun DolphyIrTab(context: Context) {
 private fun DolphyCatalogTab(context: Context) {
     val scope = rememberCoroutineScope()
     var catalog by remember { mutableStateOf<List<DolphyCatalogPlugin>>(emptyList()) }
+    var channels by remember { mutableStateOf<List<DolphyChannelBuild>>(emptyList()) }
+    var companionStatus by remember { mutableStateOf(DolphyPluginsRepository.companionStatus(context)) }
     var loading by remember { mutableStateOf(false) }
     var errorMsg by remember { mutableStateOf<String?>(null) }
+    var warningMsg by remember { mutableStateOf<String?>(null) }
     var installed by remember { mutableStateOf(DolphyPluginsRepository.listInstalledPacks(context)) }
 
-    LaunchedEffect(Unit) {
-        loading = true
-        DolphyPluginsRepository.fetchRemotePluginCatalog()
-            .onSuccess { catalog = it; errorMsg = null }
-            .onFailure { errorMsg = it.message ?: "Unable to fetch Dolphy-app-Plugins catalog" }
-        loading = false
+    var searchQuery by remember { mutableStateOf("") }
+    var selectedCategory by remember { mutableStateOf("All") }
+    var selectedChannel by remember { mutableStateOf(moe.shizuku.manager.module.StoreChannel.ALL) }
+    var sortOption by remember { mutableStateOf(moe.shizuku.manager.module.StoreSortOption.POPULAR) }
+    var showHistory by remember { mutableStateOf(false) }
+    var detailPlugin by remember { mutableStateOf<DolphyCatalogPlugin?>(null) }
+
+    var companionBusy by remember { mutableStateOf(false) }
+    var companionProgress by remember { mutableStateOf<Float?>(null) }
+    var companionMessage by remember { mutableStateOf<String?>(null) }
+    var showCompanionDetails by remember { mutableStateOf(false) }
+    var confirmUninstallCompanion by remember { mutableStateOf(false) }
+
+    var packProgress by remember { mutableStateOf<Map<String, Float>>(emptyMap()) }
+    var packErrors by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
+
+    fun loadAll(force: Boolean = false) {
+        scope.launch {
+            loading = true
+            errorMsg = null
+            companionStatus = DolphyPluginsRepository.companionStatus(context)
+            DolphyPluginsRepository.fetchCatalogWithCache(context, forceRefresh = force)
+                .onSuccess { res ->
+                    catalog = res.plugins
+                    channels = res.channelReleases
+                    warningMsg = if (res.fromCache) res.warningMessage else null
+                }
+                .onFailure { err ->
+                    errorMsg = err.message ?: "Unable to fetch Dolphy-app-Plugins catalog"
+                }
+            loading = false
+        }
+    }
+
+    LaunchedEffect(Unit) { loadAll(force = false) }
+
+    fun installOrUpdateCompanion(build: DolphyChannelBuild? = null) {
+        val targetBuild = build ?: channels.firstOrNull { !it.prerelease } ?: channels.firstOrNull()
+        val url = targetBuild?.apkUrl ?: DOLPHY_COMPANION_APK_URL
+        val sha = targetBuild?.apkSha256 ?: DOLPHY_COMPANION_SHA256
+        val versionLabel = targetBuild?.tag ?: "companion-v1.0.0"
+
+        scope.launch {
+            companionBusy = true
+            companionProgress = 0f
+            companionMessage = "Downloading Dolphy companion ($versionLabel)..."
+            val apkDir = File(context.cacheDir, "companion_apks").apply { mkdirs() }
+            val dl = DolphyPluginsRepository.downloadFileToDir(
+                url = url,
+                targetDir = apkDir,
+                fileName = "$DOLPHY_COMPANION_PACKAGE.apk",
+                expectedSha256 = sha,
+                onProgress = { p -> companionProgress = p }
+            )
+            dl.onSuccess { apkFile ->
+                companionProgress = null
+                companionMessage = "Installing via authorized backend..."
+                val def = moe.shizuku.manager.feature.plugin.LabPluginDefinition(
+                    id = "plugin.dolphy",
+                    name = "Dolphy Hardware Lab",
+                    description = "Dolphy companion APK",
+                    kind = moe.shizuku.manager.feature.plugin.PluginKind.COMPANION_APK,
+                    packageName = DOLPHY_COMPANION_PACKAGE,
+                    apkUrl = url
+                )
+                val scanReport = moe.shizuku.manager.security.safety.PluginAntivirusScanner.scanFile(context, apkFile)
+                val scanned = moe.shizuku.manager.feature.plugin.PreparedPluginScan.Scanned(apkFile, def, scanReport)
+                val opRes = moe.shizuku.manager.feature.plugin.LabPluginManager.installScannedFile(
+                    context = context,
+                    scanned = scanned,
+                    allowUnsafeOverride = false,
+                    onStatus = { companionMessage = it }
+                )
+                companionStatus = DolphyPluginsRepository.companionStatus(context)
+                val backendLabel = if (moe.shizuku.manager.utils.ShizukuStateMachine.isRunning()) "Shizuku" else "Android Installer"
+                val succeeded = opRes is moe.shizuku.manager.feature.plugin.PluginOperationResult.Message && opRes.success
+                moe.shizuku.manager.module.StoreHistoryStore.record(
+                    context = context,
+                    title = "Dolphy Hardware Lab Companion",
+                    targetId = DOLPHY_COMPANION_PACKAGE,
+                    storeName = "Dolphy Store",
+                    version = versionLabel,
+                    status = if (succeeded) "Installed" else "Pending / Dispatched",
+                    backend = backendLabel
+                )
+                moe.shizuku.manager.feature.plugin.LabPluginManager.handleResultInUi(context, opRes) {}
+            }.onFailure { err ->
+                companionMessage = null
+                Toast.makeText(context, "Download failed: ${err.message}", Toast.LENGTH_LONG).show()
+            }
+            companionBusy = false
+            companionProgress = null
+            companionMessage = null
+        }
+    }
+
+    val latestTag = channels.firstOrNull { !it.prerelease }?.tag ?: "v1.0.0"
+    val companionHasUpdate = companionStatus.installed &&
+        !companionStatus.versionName.isNullOrBlank() &&
+        !latestTag.removePrefix("companion-v").removePrefix("v").equals(
+            companionStatus.versionName?.removePrefix("v"),
+            ignoreCase = true
+        ) &&
+        latestTag != "v1.0.0"
+
+    val categories = remember(catalog) {
+        listOf("All") + catalog.map { it.category }.distinct().sorted()
+    }
+    val installedNames = remember(installed) { installed.map { it.name.lowercase() }.toSet() }
+    val filteredPlugins = remember(catalog, searchQuery, selectedCategory, selectedChannel, sortOption, installedNames) {
+        catalog.filter { plugin ->
+            val qOk = searchQuery.isBlank() ||
+                plugin.name.contains(searchQuery, true) ||
+                plugin.description.contains(searchQuery, true) ||
+                plugin.author.contains(searchQuery, true)
+            val catOk = selectedCategory == "All" || plugin.category.equals(selectedCategory, true)
+            val chOk = selectedChannel == moe.shizuku.manager.module.StoreChannel.ALL ||
+                selectedChannel.name == plugin.channel.name
+            qOk && catOk && chOk
+        }.let { list ->
+            when (sortOption) {
+                moe.shizuku.manager.module.StoreSortOption.NAME -> list.sortedBy { it.name.lowercase() }
+                moe.shizuku.manager.module.StoreSortOption.RECENT -> list.sortedByDescending { it.updatedAt }
+                moe.shizuku.manager.module.StoreSortOption.INSTALLED -> list.sortedByDescending {
+                    val fileName = it.downloadUrl.substringAfterLast('/').ifBlank { "${it.id}.dolphyplugin" }
+                    fileName.lowercase() in installedNames
+                }
+                moe.shizuku.manager.module.StoreSortOption.POPULAR -> list
+            }
+        }
     }
 
     LazyColumn(
-        modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
+        modifier = Modifier.fillMaxSize(),
         verticalArrangement = Arrangement.spacedBy(10.dp),
-        contentPadding = PaddingValues(vertical = 12.dp)
+        contentPadding = PaddingValues(bottom = 112.dp)
     ) {
         item {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+            Card(
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
+                shape = RoundedCornerShape(16.dp),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)
             ) {
-                Column {
-                    Text("Dolphy-app-Plugins Store", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                    Text("${installed.size} local pack(s) stored in app", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                TextButton(
-                    enabled = !loading,
-                    onClick = {
-                        scope.launch {
-                            loading = true
-                            DolphyPluginsRepository.fetchRemotePluginCatalog()
-                                .onSuccess { catalog = it; errorMsg = null }
-                                .onFailure { errorMsg = it.message }
-                            loading = false
+                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Dolphy Companion APK", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                            Text(
+                                text = if (companionStatus.installed) {
+                                    "Installed v${companionStatus.versionName ?: "1.0.0"} • ${companionStatus.packageName}"
+                                } else {
+                                    "Not installed • ${companionStatus.packageName}"
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = if (companionStatus.installed) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Surface(
+                            shape = RoundedCornerShape(8.dp),
+                            color = if (companionStatus.installed) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.secondaryContainer
+                        ) {
+                            Text(
+                                if (companionStatus.installed) "Installed" else "Available",
+                                style = MaterialTheme.typography.labelSmall,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                            )
                         }
                     }
-                ) {
-                    Text("Refresh")
+
+                    Text(
+                        "Manage Dolphy cleanly through OmniShizuku without cluttering your main Android app list.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+
+                    if (companionBusy) {
+                        companionMessage?.let { Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary) }
+                        if (companionProgress != null) {
+                            LinearProgressIndicator(progress = { companionProgress!! }, modifier = Modifier.fillMaxWidth())
+                        } else {
+                            LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        OutlinedButton(onClick = { showCompanionDetails = true }) {
+                            Text("Details")
+                        }
+                        if (!companionStatus.installed) {
+                            Button(enabled = !companionBusy, onClick = { installOrUpdateCompanion() }, modifier = Modifier.weight(1f)) {
+                                Text("Install (~91 MB)")
+                            }
+                        } else {
+                            if (companionStatus.canLaunch) {
+                                Button(onClick = { DolphyPluginsRepository.openCompanionApp(context) }, modifier = Modifier.weight(1f)) {
+                                    Text("Open")
+                                }
+                            }
+                            if (companionHasUpdate) {
+                                FilledTonalButton(enabled = !companionBusy, onClick = { installOrUpdateCompanion() }) {
+                                    Text("Update")
+                                }
+                            } else {
+                                OutlinedButton(enabled = !companionBusy, onClick = { installOrUpdateCompanion() }) {
+                                    Text("Reinstall")
+                                }
+                            }
+                            OutlinedButton(
+                                enabled = !companionBusy,
+                                onClick = { confirmUninstallCompanion = true },
+                                colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error)
+                            ) {
+                                Text("Uninstall")
+                            }
+                        }
+                    }
                 }
             }
         }
 
+        item {
+            moe.shizuku.manager.module.UnifiedStoreControlsHeader(
+                storeTitle = "Dolphy Plugin Store",
+                subtitle = "${catalog.size} catalog plugins • ${installed.size} local pack(s)",
+                searchQuery = searchQuery,
+                onSearchChange = { searchQuery = it },
+                categories = categories,
+                selectedCategory = selectedCategory,
+                onSelectCategory = { selectedCategory = it },
+                selectedChannel = selectedChannel,
+                onSelectChannel = { selectedChannel = it },
+                sortOption = sortOption,
+                onSelectSort = { sortOption = it },
+                updatableCount = if (companionHasUpdate) 1 else 0,
+                checkingUpdates = loading,
+                onCheckUpdates = { loadAll(force = true) },
+                onShowHistory = { showHistory = true }
+            )
+        }
+
         if (loading) {
             item {
-                Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
+                Box(Modifier.fillMaxWidth().padding(20.dp), contentAlignment = Alignment.Center) {
                     CircularProgressIndicator()
+                }
+            }
+        }
+
+        warningMsg?.let { msg ->
+            item {
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = MaterialTheme.colorScheme.secondaryContainer,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)
+                ) {
+                    Text(msg, modifier = Modifier.padding(12.dp), style = MaterialTheme.typography.bodySmall)
                 }
             }
         }
 
         errorMsg?.let { msg ->
             item {
-                Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)) {
-                    Text(
-                        "Catalog fetch error: $msg",
-                        modifier = Modifier.padding(14.dp),
-                        color = MaterialTheme.colorScheme.onErrorContainer
-                    )
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = MaterialTheme.colorScheme.errorContainer,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)
+                ) {
+                    Row(
+                        Modifier.fillMaxWidth().padding(12.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            "Catalog fetch error: $msg",
+                            color = MaterialTheme.colorScheme.onErrorContainer,
+                            style = MaterialTheme.typography.bodySmall,
+                            modifier = Modifier.weight(1f)
+                        )
+                        TextButton(onClick = { loadAll(force = true) }) { Text("Retry") }
+                    }
                 }
             }
         }
 
-        itemsIndexed(catalog, key = { idx, item -> "${item.id}#$idx" }) { _, plugin ->
-            Surface(
-                shape = RoundedCornerShape(14.dp),
-                color = MaterialTheme.colorScheme.surfaceContainer,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Row(
-                    modifier = Modifier.padding(14.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(plugin.name, fontWeight = FontWeight.SemiBold)
-                        Text(plugin.description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        itemsIndexed(filteredPlugins, key = { idx, item -> "${item.id}#$idx" }) { _, plugin ->
+            val targetName = plugin.downloadUrl.substringAfterLast('/').ifBlank { "${plugin.id}.dolphyplugin" }
+            val localFile = File(DolphyPluginsRepository.packsRoot(context), targetName.replace(Regex("[^a-zA-Z0-9._-]"), "_"))
+            val isDownloaded = localFile.isFile
+            val mapped = moe.shizuku.manager.module.UnifiedStoreItem(
+                id = plugin.id,
+                title = plugin.name,
+                developer = plugin.author,
+                summary = plugin.description,
+                category = plugin.category,
+                version = plugin.version,
+                updatedAt = plugin.updatedAt,
+                compatibility = "Dolphy Runtime / Companion APK",
+                projectUrl = plugin.postUrl.ifBlank { plugin.downloadUrl },
+                downloadUrl = plugin.downloadUrl,
+                channel = moe.shizuku.manager.module.StoreChannel.valueOf(
+                    when (plugin.channel) {
+                        ReleaseChannel.BETA -> moe.shizuku.manager.module.StoreChannel.BETA.name
+                        ReleaseChannel.DEV -> moe.shizuku.manager.module.StoreChannel.DEV.name
+                        ReleaseChannel.PRE_RELEASE -> moe.shizuku.manager.module.StoreChannel.PRE_RELEASE.name
+                        else -> moe.shizuku.manager.module.StoreChannel.STABLE.name
                     }
-                    if (plugin.category != "dir" && plugin.downloadUrl.startsWith("http")) {
-                        FilledTonalButton(
-                            onClick = {
-                                scope.launch {
-                                    val res = DolphyPluginsRepository.downloadFileToDir(
-                                        plugin.downloadUrl,
-                                        DolphyPluginsRepository.packsRoot(context),
-                                        plugin.id
-                                    )
-                                    installed = DolphyPluginsRepository.listInstalledPacks(context)
-                                    Toast.makeText(
-                                        context,
-                                        if (res.isSuccess) "Saved ${plugin.name}" else "Failed: ${res.exceptionOrNull()?.message}",
-                                        Toast.LENGTH_SHORT
-                                    ).show()
-                                }
-                            }
-                        ) {
-                            Text("Download")
-                        }
+                ),
+                installed = isDownloaded
+            )
+
+            val launchPackDownload: () -> Unit = {
+                scope.launch {
+                    packErrors = packErrors - plugin.id
+                    packProgress = packProgress + (plugin.id to 0f)
+                    val res = DolphyPluginsRepository.downloadFileToDir(
+                        url = plugin.downloadUrl,
+                        targetDir = DolphyPluginsRepository.packsRoot(context),
+                        fileName = targetName,
+                        onProgress = { p -> packProgress = packProgress + (plugin.id to p) }
+                    )
+                    packProgress = packProgress - plugin.id
+                    installed = DolphyPluginsRepository.listInstalledPacks(context)
+                    if (res.isSuccess) {
+                        moe.shizuku.manager.module.StoreHistoryStore.record(
+                            context = context,
+                            title = plugin.name,
+                            targetId = plugin.id,
+                            storeName = "Dolphy Plugins",
+                            version = plugin.version,
+                            status = "Downloaded",
+                            backend = "App Storage"
+                        )
+                        Toast.makeText(context, "Saved ${plugin.name}", Toast.LENGTH_SHORT).show()
+                    } else {
+                        packErrors = packErrors + (plugin.id to (res.exceptionOrNull()?.message ?: "Download failed"))
                     }
                 }
             }
+
+            moe.shizuku.manager.module.UnifiedStoreItemCard(
+                item = mapped,
+                progress = packProgress[plugin.id],
+                errorMessage = packErrors[plugin.id],
+                onOpenDetails = { detailPlugin = plugin },
+                onInstallOrUpdate = launchPackDownload,
+                onUninstall = {
+                    if (localFile.delete()) {
+                        installed = DolphyPluginsRepository.listInstalledPacks(context)
+                        Toast.makeText(context, "Removed ${plugin.name}", Toast.LENGTH_SHORT).show()
+                    }
+                },
+                onRetry = launchPackDownload,
+                modifier = Modifier.padding(horizontal = 16.dp)
+            )
         }
+    }
+
+    detailPlugin?.let { plugin ->
+        val targetName = plugin.downloadUrl.substringAfterLast('/').ifBlank { "${plugin.id}.dolphyplugin" }
+        val localFile = File(DolphyPluginsRepository.packsRoot(context), targetName.replace(Regex("[^a-zA-Z0-9._-]"), "_"))
+        val mapped = moe.shizuku.manager.module.UnifiedStoreItem(
+            id = plugin.id,
+            title = plugin.name,
+            developer = plugin.author,
+            summary = plugin.description,
+            category = plugin.category,
+            version = plugin.version,
+            updatedAt = plugin.updatedAt,
+            compatibility = "Dolphy Companion Plugin Runtime",
+            releaseNotes = if (localFile.isFile) "Cached locally at ${localFile.name} (${localFile.length() / 1024} KB)." else null,
+            projectUrl = plugin.postUrl.ifBlank { plugin.downloadUrl },
+            downloadUrl = plugin.downloadUrl,
+            installed = localFile.isFile
+        )
+        moe.shizuku.manager.module.UnifiedStoreDetailSheet(
+            item = mapped,
+            onDismiss = { detailPlugin = null },
+            onInstallOrUpdate = {
+                detailPlugin = null
+                scope.launch {
+                    DolphyPluginsRepository.downloadFileToDir(plugin.downloadUrl, DolphyPluginsRepository.packsRoot(context), targetName)
+                    installed = DolphyPluginsRepository.listInstalledPacks(context)
+                }
+            },
+            onReinstall = {
+                detailPlugin = null
+                scope.launch {
+                    DolphyPluginsRepository.downloadFileToDir(plugin.downloadUrl, DolphyPluginsRepository.packsRoot(context), targetName)
+                    installed = DolphyPluginsRepository.listInstalledPacks(context)
+                }
+            },
+            onUninstallConfirmed = {
+                localFile.delete()
+                installed = DolphyPluginsRepository.listInstalledPacks(context)
+                detailPlugin = null
+            },
+            onOpenExternal = {
+                moe.shizuku.manager.utils.CustomTabsHelper.launchUrlOrCopy(context, mapped.projectUrl ?: DOLPHY_COMPANION_APK_URL)
+            }
+        )
+    }
+
+    if (showCompanionDetails) {
+        AlertDialog(
+            onDismissRequest = { showCompanionDetails = false },
+            title = { Text("Dolphy Companion Details") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Package: ${companionStatus.packageName}", style = MaterialTheme.typography.bodySmall)
+                    Text(
+                        "Status: " + if (companionStatus.installed) {
+                            "Installed (v${companionStatus.versionName}, code ${companionStatus.versionCode})"
+                        } else {
+                            "Not installed"
+                        },
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    Text("Compatibility: Android ${companionStatus.minSdk}+", style = MaterialTheme.typography.bodySmall)
+                    Text("APK Source: krishna3163/OmniShizuku-Labs (companion-v1.0.0)", style = MaterialTheme.typography.bodySmall)
+                    if (companionStatus.permissions.isNotEmpty()) {
+                        Text(
+                            "Permissions (${companionStatus.permissions.size}): ${companionStatus.permissions.take(6).joinToString { it.substringAfterLast('.') }}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    if (channels.isNotEmpty()) {
+                        Text("Available Channels:", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
+                        channels.take(4).forEach { build ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text("${build.channel.label}: ${build.tag}", style = MaterialTheme.typography.labelSmall)
+                                TextButton(onClick = {
+                                    showCompanionDetails = false
+                                    installOrUpdateCompanion(build)
+                                }) { Text("Install") }
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { loadAll(force = true) }) { Text("Check Updates") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showCompanionDetails = false }) { Text("Close") }
+            }
+        )
+    }
+
+    if (confirmUninstallCompanion) {
+        AlertDialog(
+            onDismissRequest = { confirmUninstallCompanion = false },
+            title = { Text("Uninstall Dolphy Companion?") },
+            text = { Text("Removes ${companionStatus.packageName} via the available authorized backend (Shizuku/Root/System prompt).") },
+            confirmButton = {
+                Button(
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
+                    onClick = {
+                        confirmUninstallCompanion = false
+                        scope.launch {
+                            val def = moe.shizuku.manager.feature.plugin.LabPluginDefinition(
+                                id = "plugin.dolphy",
+                                name = "Dolphy Hardware Lab",
+                                description = "Dolphy companion",
+                                kind = moe.shizuku.manager.feature.plugin.PluginKind.COMPANION_APK,
+                                packageName = DOLPHY_COMPANION_PACKAGE
+                            )
+                            val lp = moe.shizuku.manager.feature.plugin.LabPlugin(def, installed = true)
+                            val res = moe.shizuku.manager.feature.plugin.LabPluginManager.uninstallPlugin(context, lp)
+                            companionStatus = DolphyPluginsRepository.companionStatus(context)
+                            moe.shizuku.manager.feature.plugin.LabPluginManager.handleResultInUi(context, res) {}
+                        }
+                    }
+                ) { Text("Uninstall") }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmUninstallCompanion = false }) { Text("Cancel") }
+            }
+        )
+    }
+
+    if (showHistory) {
+        moe.shizuku.manager.module.StoreInstallHistorySheet(onDismiss = { showHistory = false })
     }
 }
 
@@ -688,6 +1086,7 @@ private fun DolphySettingsTab(
     onOpenLabsStore: () -> Unit
 ) {
     var localPacks by remember { mutableStateOf(DolphyPluginsRepository.listInstalledPacks(context)) }
+    val companionStatus = remember { DolphyPluginsRepository.companionStatus(context) }
     val totalKb = remember(localPacks) { localPacks.sumOf { it.length() } / 1024L }
 
     Column(
@@ -701,6 +1100,11 @@ private fun DolphySettingsTab(
         ) {
             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Storage & Companion Options", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Text(
+                    "Companion App (${companionStatus.packageName}): ${if (companionStatus.installed) "Installed v${companionStatus.versionName}" else "Not installed"}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.primary
+                )
                 Text(
                     "Downloaded IR/plugin assets: ${localPacks.size} file(s) (~$totalKb KB)",
                     style = MaterialTheme.typography.bodySmall,

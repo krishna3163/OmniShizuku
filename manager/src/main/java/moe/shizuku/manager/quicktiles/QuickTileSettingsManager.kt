@@ -139,27 +139,32 @@ object QuickTileSettingsManager {
     }
 
     fun getPrivateDnsMode(context: Context): String {
-        return try {
-            Settings.Global.getString(context.contentResolver, "private_dns_mode") ?: "off"
+        val raw = try {
+            Settings.Global.getString(context.contentResolver, "private_dns_mode")
         } catch (_: Exception) {
-            runShellCommand("settings get global private_dns_mode")?.trim() ?: "off"
+            runShellCommand("settings get global private_dns_mode")?.trim()
+        }
+        return when (raw?.trim()?.lowercase()) {
+            "off" -> "off"
+            "hostname" -> "hostname"
+            else -> "opportunistic"
         }
     }
 
     fun getPrivateDnsSpecifier(context: Context): String {
-        return try {
+        val raw = try {
             Settings.Global.getString(context.contentResolver, "private_dns_specifier").orEmpty()
         } catch (_: Exception) {
             runShellCommand("settings get global private_dns_specifier")?.trim().orEmpty()
         }
+        return if (raw == "null") "" else raw
     }
 
-    fun setPrivateDnsMode(mode: String, specifier: String? = null): Boolean {
-        val ok1 = runShellCommand("settings put global private_dns_mode $mode") != null
-        if (!specifier.isNullOrBlank()) {
-            runShellCommand("settings put global private_dns_specifier $specifier")
+    fun setPrivateDnsMode(mode: String, specifier: String? = null, context: Context? = null): Boolean {
+        val parsed = moe.shizuku.manager.dns.PrivateDnsManager.parseModeString(mode)
+        return kotlinx.coroutines.runBlocking {
+            moe.shizuku.manager.dns.PrivateDnsManager.applyDnsDetailed(context, parsed, specifier).success
         }
-        return ok1
     }
 }
 

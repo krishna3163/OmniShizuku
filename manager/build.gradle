@@ -79,6 +79,17 @@ android {
         applicationId "com.krishna.omnishizuku"
         versionCode rootProject.ext.versionCode
         versionName rootProject.ext.versionName
+        def resolvedCommit = rootProject.ext.has('gitCommitHash') ? rootProject.ext.gitCommitHash.toString() : "dev"
+        def resolvedDate = new java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).with {
+            timeZone = java.util.TimeZone.getTimeZone("UTC")
+            format(new java.util.Date())
+        }
+        def verStr = rootProject.ext.versionName.toString()
+        def resolvedChannel = verStr.contains("beta") ? "Beta" : (verStr.contains("dev") ? "Development" : "Stable")
+        buildConfigField "String", "GIT_COMMIT_HASH", "\"${resolvedCommit}\""
+        buildConfigField "String", "BUILD_DATE_UTC", "\"${resolvedDate}\""
+        buildConfigField "String", "BUILD_CHANNEL", "\"${resolvedChannel}\""
+        buildConfigField "String", "GITHUB_REPO_URL", "\"https://github.com/krishna3163/OmniShizuku\""
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         // Limit packaged resources to English to reduce APK size.
         resConfigs "en", "en-rUS"

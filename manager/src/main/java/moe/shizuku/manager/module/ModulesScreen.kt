@@ -54,6 +54,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -446,40 +447,42 @@ fun ModulesScreen(
 
             Spacer(modifier = Modifier.height(8.dp))
 
-            Surface(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp),
-                shape = CircleShape,
-                color = MaterialTheme.colorScheme.surfaceContainer
-            ) {
-                Row(
+            if (subTabs.size > 1) {
+                Surface(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        .padding(horizontal = 16.dp),
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.surfaceContainer
                 ) {
-                    subTabs.forEachIndexed { index, title ->
-                        val selected = subTab == index
-                        Surface(
-                            modifier = Modifier
-                                .weight(1f)
-                                .clickable { subTab = index },
-                            shape = CircleShape,
-                            color = if (selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent
-                        ) {
-                            Box(
-                                modifier = Modifier.padding(vertical = 7.dp, horizontal = 8.dp),
-                                contentAlignment = Alignment.Center
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        subTabs.forEachIndexed { index, title ->
+                            val selected = subTab == index
+                            Surface(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clickable { subTab = index },
+                                shape = CircleShape,
+                                color = if (selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent
                             ) {
-                                Text(
-                                    text = title,
-                                    style = MaterialTheme.typography.labelMedium,
-                                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                                    color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
+                                Box(
+                                    modifier = Modifier.padding(vertical = 7.dp, horizontal = 8.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = title,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                                        color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
                             }
                         }
                     }
@@ -499,21 +502,84 @@ fun ModulesScreen(
                         kind = moe.shizuku.manager.ui.screen.CatalogKind.APPS,
                         installedKeys = emptySet(),
                         onInstalled = {},
-                        onBack = { subTab = 0 }
+                        onBack = { subTab = 0 },
+                        embedded = true
                     )
                 }
                 mainTab == 1 -> CuratedAppFeedView(
                     kind = CuratedAppFeedKind.ROOT_APPS,
                     modifier = Modifier.weight(1f)
                 )
-                mainTab == 2 && subTab == 0 -> Box(
-                    modifier = Modifier.weight(1f).fillMaxWidth(),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        "No AxManager plugins installed yet. Check AxPlugin Store!",
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                mainTab == 2 && subTab == 0 -> {
+                    val axModules = modules.filter {
+                        it.id.contains("ax", ignoreCase = true) ||
+                            it.description.orEmpty().contains("ax", ignoreCase = true)
+                    }
+                    if (axModules.isEmpty()) {
+                        Box(
+                            modifier = Modifier.weight(1f).fillMaxWidth().padding(24.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Text(
+                                    "No AxManager plugins installed yet.",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                                Text(
+                                    "Browse OmniShizuku-AxPlugin or install a plugin ZIP from the top bar.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                FilledTonalButton(onClick = { subTab = 1 }) {
+                                    Text("Browse AxPlugin Store")
+                                }
+                            }
+                        }
+                    } else {
+                        LazyColumn(
+                            modifier = Modifier.weight(1f).fillMaxWidth(),
+                            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 112.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            items(axModules, key = { it.id }) { module ->
+                                ModuleCard(
+                                    module = module,
+                                    busy = runningModuleId == module.id,
+                                    updating = updatingModuleId == module.id,
+                                    trusted = ModuleSettings.isModuleTrusted(module.id),
+                                    onToggle = {
+                                        authorizeModuleAction {
+                                            scope.launch {
+                                                AdbModuleManager.setEnabled(module, !module.enabled)
+                                                reload()
+                                            }
+                                        }
+                                    },
+                                    onRunAction = { authorizeModuleAction { performModuleAction(module) } },
+                                    onRunService = { authorizeModuleAction { performModuleService(module) } },
+                                    onOpenWebUi = { authorizeModuleAction { onOpenWebUi(module.id) } },
+                                    onCreateShortcut = {
+                                        onCreateShortcut?.invoke(module) ?: ModuleShortcutHelper.addModuleShortcut(context, module)
+                                    },
+                                    onDelete = { authorizeModuleAction { deleteTarget = module } },
+                                    onTrustChange = { trusted ->
+                                        authorizeModuleAction {
+                                            scope.launch {
+                                                ModuleSettings.setModuleTrusted(module.id, trusted)
+                                                AdbModuleManager.setEnabled(module, trusted)
+                                                reload()
+                                            }
+                                        }
+                                    },
+                                    onUpdateModule = { updateModule(module) }
+                                )
+                            }
+                        }
+                    }
                 }
                 mainTab == 2 && subTab == 1 -> StoreCategoryView(
                     slugs = listOf(MagiskModuleStore.CAT_AXMANAGER_PLUGIN),
@@ -526,99 +592,93 @@ fun ModulesScreen(
                     websiteUrl = "https://github.com/krishna3163/OmniShizuku-ADB-Magisk",
                     modifier = Modifier.weight(1f)
                 )
-                else -> Box(modifier = Modifier.weight(1f)) {
-        ShizukuLazyScaffold(
-            title = stringResource(R.string.modules_title),
-            onNavigateUp = null,
-            bottomInset = 112.dp,
-            listState = listState,
-            isRefreshing = checkingUpdates,
-            onRefresh = {
-                view.performHapticFeedback(android.view.HapticFeedbackConstants.CONFIRM)
-                checkAllUpdates()
-            },
-            actions = {
-                ModuleTabsSwitcher(
-                    onCatalog = { authorizeModuleAction { showCatalog = true } }
-                )
-                Spacer(modifier = Modifier.size(8.dp))
-                FilledTonalButton(
-                    modifier = Modifier.height(36.dp),
-                    contentPadding = ButtonDefaults.ButtonWithIconContentPadding,
-                    onClick = { authorizeModuleAction { zipLauncher.launch(MODULE_MIME_TYPES) } }
+                else -> LazyColumn(
+                    state = listState,
+                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 112.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    ShizukuIcon(
-                        R.drawable.ic_outline_arrow_upward_24,
-                        modifier = Modifier
-                            .padding(end = 6.dp)
-                            .size(16.dp)
-                    )
-                    Text(stringResource(R.string.modules_install_zip))
-                }
-            }
-        ) {
-            item {
-                AnimatedContent(targetState = modules.isEmpty(), label = "module-empty-state") { empty ->
-                    if (empty) {
-                        EmptyModulesCard(onInstall = {
-                            authorizeModuleAction { zipLauncher.launch(MODULE_MIME_TYPES) }
-                        })
+                    item {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            OutlinedButton(
+                                onClick = {
+                                    view.performHapticFeedback(android.view.HapticFeedbackConstants.CONFIRM)
+                                    checkAllUpdates()
+                                },
+                                enabled = !checkingUpdates
+                            ) {
+                                Text(if (checkingUpdates) "Checking..." else "Check Updates")
+                            }
+                            ModuleTabsSwitcher(
+                                onCatalog = { authorizeModuleAction { showCatalog = true } }
+                            )
+                        }
+                    }
+                    item {
+                        AnimatedContent(targetState = modules.isEmpty(), label = "module-empty-state") { empty ->
+                            if (empty) {
+                                EmptyModulesCard(onInstall = {
+                                    authorizeModuleAction { zipLauncher.launch(MODULE_MIME_TYPES) }
+                                })
+                            }
+                        }
+                    }
+                    items(modules, key = { it.id }) { module ->
+                        ModuleCard(
+                            module = module,
+                            busy = runningModuleId == module.id,
+                            updating = updatingModuleId == module.id,
+                            trusted = ModuleSettings.isModuleTrusted(module.id),
+                            modifier = Modifier.animateItem(),
+                            onToggle = {
+                                authorizeModuleAction {
+                                    scope.launch {
+                                        AdbModuleManager.setEnabled(module, !module.enabled)
+                                        reload()
+                                    }
+                                }
+                            },
+                            onRunAction = {
+                                authorizeModuleAction {
+                                    if (ModuleSettings.recommandForAction()) {
+                                        pendingCommand = ModuleCommandRequest(
+                                            module = module,
+                                            source = ModuleCommandSource.ACTION,
+                                            command = module.actionCommandPreview()
+                                        )
+                                    } else {
+                                        performModuleAction(module)
+                                    }
+                                }
+                            },
+                            onRunService = {
+                                authorizeModuleAction { performModuleService(module) }
+                            },
+                            onOpenWebUi = {
+                                authorizeModuleAction { onOpenWebUi(module.id) }
+                            },
+                            onCreateShortcut = {
+                                onCreateShortcut?.invoke(module) ?: ModuleShortcutHelper.addModuleShortcut(context, module)
+                            },
+                            onDelete = { authorizeModuleAction { deleteTarget = module } },
+                            onTrustChange = { trusted ->
+                                authorizeModuleAction {
+                                    scope.launch {
+                                        ModuleSettings.setModuleTrusted(module.id, trusted)
+                                        AdbModuleManager.setEnabled(module, trusted)
+                                        reload()
+                                    }
+                                }
+                            },
+                            onUpdateModule = { updateModule(module) }
+                        )
                     }
                 }
             }
-            items(modules, key = { it.id }) { module ->
-                ModuleCard(
-                    module = module,
-                    busy = runningModuleId == module.id,
-                    updating = updatingModuleId == module.id,
-                    trusted = ModuleSettings.isModuleTrusted(module.id),
-                    modifier = Modifier.animateItem(),
-                    onToggle = {
-                        authorizeModuleAction {
-                            scope.launch {
-                                AdbModuleManager.setEnabled(module, !module.enabled)
-                                reload()
-                            }
-                        }
-                    },
-                    onRunAction = {
-                        authorizeModuleAction {
-                            if (ModuleSettings.recommandForAction()) {
-                                pendingCommand = ModuleCommandRequest(
-                                    module = module,
-                                    source = ModuleCommandSource.ACTION,
-                                    command = module.actionCommandPreview()
-                                )
-                            } else {
-                                performModuleAction(module)
-                            }
-                        }
-                    },
-                    onRunService = {
-                        authorizeModuleAction { performModuleService(module) }
-                    },
-                    onOpenWebUi = {
-                        authorizeModuleAction { onOpenWebUi(module.id) }
-                    },
-                    onCreateShortcut = {
-                        onCreateShortcut?.invoke(module) ?: ModuleShortcutHelper.addModuleShortcut(context, module)
-                    },
-                    onDelete = { authorizeModuleAction { deleteTarget = module } },
-                    onTrustChange = { trusted ->
-                        authorizeModuleAction {
-                            scope.launch {
-                                ModuleSettings.setModuleTrusted(module.id, trusted)
-                                AdbModuleManager.setEnabled(module, trusted)
-                                reload()
-                            }
-                        }
-                    },
-                    onUpdateModule = { updateModule(module) }
-                )
-            }
-        }
-            }
-        }
         }
     }
 

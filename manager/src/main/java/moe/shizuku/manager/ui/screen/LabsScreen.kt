@@ -539,6 +539,10 @@ fun LabsScreen(
                 LabCategory.SYSTEM_CONTROLS, "theme patcher customization colors styles"
             ),
             LabEntry(
+                "Dolphy Hardware Lab", Icons.Outlined.Memory, Detail.DOLPHY,
+                LabCategory.UTILITIES, "dolphy hardware lab ble nfc ir flipper plugins companion"
+            ),
+            LabEntry(
                 "Theme Settings", Icons.Outlined.Palette, Detail.THEME_SETTINGS,
                 LabCategory.SYSTEM_CONTROLS, "theme settings material you dynamic color customization"
             ),

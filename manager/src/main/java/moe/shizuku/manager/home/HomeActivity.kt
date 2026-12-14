@@ -793,8 +793,11 @@ abstract class HomeActivity : AppActivity() {
                                     listState = modulesListState,
                                     modulesState = cachedModules
                                 )
-                                2 -> moe.shizuku.manager.ui.screen.LabsScreen(
-                                    bottomPadding = 80.dp,
+                                2 -> moe.shizuku.manager.system.SystemToolsScreen(
+                                    bottomPadding = 104.dp
+                                )
+                                3 -> moe.shizuku.manager.ui.screen.LabsScreen(
+                                    bottomPadding = 104.dp,
                                     listState = labsListState,
                                     gridState = labsGridState,
                                     onOpenDetail = { activeDetail = it },
@@ -805,7 +808,6 @@ abstract class HomeActivity : AppActivity() {
                                         )
                                     }
                                 )
-                                3 -> moe.shizuku.manager.logs.ComputScreen(listState = computListState)
                                 4 -> moe.shizuku.manager.settings.SettingsScreen(
                                     listState = settingsListState,
                                     targetSection = settingsTargetSection,
@@ -857,156 +859,6 @@ abstract class HomeActivity : AppActivity() {
                         }
                     }
                 }
-                var navSlotIds by remember { mutableStateOf(NavBarConfigStore.loadSlotIds()) }
-                var showContextSearchSheet by remember { mutableStateOf(false) }
-
-                val coreNavTabs = NavBarConfigStore.coreTabs(
-                    homeTitle = stringResource(R.string.app_name),
-                    modulesTitle = stringResource(R.string.modules_title),
-                    labsTitle = stringResource(R.string.tab_labs),
-                    computTitle = stringResource(R.string.comput_title),
-                    settingsTitle = stringResource(R.string.settings_title)
-                )
-                val resolvedNavSlots = remember(navSlotIds, coreNavTabs) {
-                    NavBarConfigStore.resolveSlots(navSlotIds, coreNavTabs)
-                }
-                val navItems = remember(resolvedNavSlots) {
-                    resolvedNavSlots.map { NavItem(it.label, it.icon) }
-                }
-                val selectedNavIndex = remember(resolvedNavSlots, selectedTab, activeDetail) {
-                    val pinnedIdx = if (activeDetail != null) {
-                        resolvedNavSlots.indexOfFirst { it is NavSlot.PinnedLab && it.detail == activeDetail }
-                    } else -1
-                    if (pinnedIdx >= 0) pinnedIdx
-                    else resolvedNavSlots.indexOfFirst {
-                        it is NavSlot.CoreTab && it.tabIndex == selectedTab
-                    }
-                }
-
-                val onNavIndexSelected: (Int) -> Unit = { idx ->
-                    when (val slot = resolvedNavSlots.getOrNull(idx)) {
-                        is NavSlot.CoreTab -> {
-                            activeDetail = null
-                            selectedTab = slot.tabIndex
-                        }
-                        is NavSlot.PinnedLab -> activeDetail = slot.detail
-                        null -> Unit
-                    }
-                }
-
-                if (activeDetail != moe.shizuku.manager.ui.Detail.DOLPHY) {
-                    if (useClassicNav) {
-                        RefreshedNavigationBar(
-                            items = navItems,
-                            selectedIndex = selectedNavIndex,
-                            onItemSelected = onNavIndexSelected,
-                            modifier = Modifier.align(Alignment.BottomCenter)
-                        )
-                    } else {
-                        ExpressiveFloatingNavigationBar(
-                            items = navItems,
-                            selectedIndex = selectedNavIndex,
-                            onItemSelected = onNavIndexSelected,
-                            modifier = Modifier.align(Alignment.BottomCenter),
-                            onSearchClick = { showContextSearchSheet = true },
-                            showSearchButton = selectedTab != 2 // Hide search on Labs tab (has own search)
-                        )
-                    }
-                }
-
-                if (showCustomizeNavSheet) {
-                    CustomizeNavBarSheet(
-                        currentSlotIds = navSlotIds,
-                        coreTabs = coreNavTabs,
-                        onApply = { navSlotIds = it },
-                        onDismiss = { showCustomizeNavSheet = false }
-                    )
-                }
-
-                if (showContextSearchSheet) {
-                    UniversalSearchSheet(
-                        selectedTab = selectedTab,
-                        modules = cachedModules.value,
-                        dolphyEnabled = dolphyEnabled,
-                        searchRepository = searchRepository,
-                        onOpenDetail = { activeDetail = it },
-                        onOpenSettingsSection = { section ->
-                            settingsTargetSection = section
-                            selectedTab = 4
-                        },
-                        onOpenTab = { selectedTab = it },
-                        onOpenModuleWebUi = { id ->
-                            startActivity(
-                                Intent(this@HomeActivity, moe.shizuku.manager.module.ModuleWebViewActivity::class.java)
-                                    .putExtra(moe.shizuku.manager.module.ModuleWebViewActivity.EXTRA_MODULE_ID, id)
-                            )
-                        },
-                        onOpenDolphySection = { sectionName ->
-                            pendingDolphySection = runCatching { DolphySection.valueOf(sectionName) }.getOrNull()
-                            activeDetail = moe.shizuku.manager.ui.Detail.DOLPHY
-                        },
-                        onRunShellCommand = { command ->
-                            val cm = getSystemService(android.content.Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager
-                            cm?.setPrimaryClip(android.content.ClipData.newPlainText("Shell Command", command))
-                            Toast.makeText(this@HomeActivity, "Copied command: $command", Toast.LENGTH_SHORT).show()
-                            selectedTab = 3
-                        },
-                        onToggleSetting = { key ->
-                            val prefs = ShizukuSettings.getPreferences()
-                            when (key) {
-                                "hide_upgrade_banner" -> {
-                                    val next = !prefs.getBoolean("hide_upgrade_banner", false)
-                                    prefs.edit().putBoolean("hide_upgrade_banner", next).apply()
-                                    if (next) {
-                                        moe.shizuku.manager.module.ModuleSettings.getPendingUpdateVersion()
-                                            ?.takeIf { it.isNotBlank() }
-                                            ?.let { moe.shizuku.manager.module.ModuleSettings.dismissPendingUpdate(it) }
-                                    }
-                                    Toast.makeText(
-                                        this@HomeActivity,
-                                        if (next) "Upgrade banner hidden" else "Upgrade banner visible",
-                                        Toast.LENGTH_SHORT
-                                    ).show()
-                                }
-                                "black_night_theme" -> {
-                                    val next = !prefs.getBoolean("black_night_theme", true)
-                                    prefs.edit().putBoolean("black_night_theme", next).apply()
-                                    recreate()
-                                }
-                                "classic_nav" -> {
-                                    val next = !ShizukuSettings.isClassicNav()
-                                    ShizukuSettings.setClassicNav(next)
-                                    Toast.makeText(
-                                        this@HomeActivity,
-                                        if (next) "Classic navigation enabled" else "Expressive navigation enabled",
-                                        Toast.LENGTH_SHORT
-                                    ).show()
-                                    recreate()
-                                }
-                                "tcp_mode" -> {
-                                    val next = !ShizukuSettings.isTcpMode()
-                                    ShizukuSettings.setTcpMode(next)
-                                    Toast.makeText(
-                                        this@HomeActivity,
-                                        if (next) "ADB TCP mode enabled" else "ADB TCP mode disabled",
-                                        Toast.LENGTH_SHORT
-                                    ).show()
-                                }
-                                "crash_reports" -> {
-                                    val next = !ShizukuSettings.isCrashReportsEnabled()
-                                    ShizukuSettings.setCrashReportsEnabled(next)
-                                    Toast.makeText(
-                                        this@HomeActivity,
-                                        if (next) "Local crash capture enabled" else "Local crash capture disabled",
-                                        Toast.LENGTH_SHORT
-                                    ).show()
-                                }
-                            }
-                        },
-                        onDismiss = { showContextSearchSheet = false }
-                    )
-                }
-
                 if (showTcpPromptDialog && !ShizukuSettings.isTcpMode()) {
                     AlertDialog(
                         onDismissRequest = {
@@ -1287,6 +1139,163 @@ abstract class HomeActivity : AppActivity() {
                     }
                 }
             }
+        }
+
+        var navSlotIds by remember { mutableStateOf(NavBarConfigStore.loadSlotIds()) }
+        var showContextSearchSheet by remember { mutableStateOf(false) }
+
+        val coreNavTabs = NavBarConfigStore.coreTabs(
+            homeTitle = stringResource(R.string.app_name),
+            modulesTitle = stringResource(R.string.modules_title),
+            labsTitle = "System",
+            computTitle = "Device",
+            settingsTitle = stringResource(R.string.settings_title)
+        )
+        val resolvedNavSlots = remember(navSlotIds, coreNavTabs) {
+            NavBarConfigStore.resolveSlots(navSlotIds, coreNavTabs)
+        }
+        val navItems = remember(resolvedNavSlots) {
+            resolvedNavSlots.map { NavItem(it.label, it.icon) }
+        }
+        val isPinnedDetailActive = activeDetail != null &&
+            resolvedNavSlots.any { it is NavSlot.PinnedLab && it.detail == activeDetail }
+        val selectedNavIndex = remember(resolvedNavSlots, selectedTab, activeDetail) {
+            val pinnedIdx = if (activeDetail != null) {
+                resolvedNavSlots.indexOfFirst { it is NavSlot.PinnedLab && it.detail == activeDetail }
+            } else -1
+            if (pinnedIdx >= 0) pinnedIdx
+            else resolvedNavSlots.indexOfFirst {
+                it is NavSlot.CoreTab && it.tabIndex == selectedTab
+            }
+        }
+        val onNavIndexSelected: (Int) -> Unit = { idx ->
+            when (val slot = resolvedNavSlots.getOrNull(idx)) {
+                is NavSlot.CoreTab -> {
+                    activeDetail = null
+                    selectedTab = slot.tabIndex
+                }
+                is NavSlot.PinnedLab -> activeDetail = slot.detail
+                null -> Unit
+            }
+        }
+
+        if (unlocked && (activeDetail == null || isPinnedDetailActive)) {
+            if (useClassicNav) {
+                RefreshedNavigationBar(
+                    items = navItems,
+                    selectedIndex = selectedNavIndex,
+                    onItemSelected = onNavIndexSelected,
+                    modifier = Modifier.align(Alignment.BottomCenter)
+                )
+            } else {
+                ExpressiveFloatingNavigationBar(
+                    items = navItems,
+                    selectedIndex = selectedNavIndex,
+                    onItemSelected = onNavIndexSelected,
+                    modifier = Modifier.align(Alignment.BottomCenter),
+                    onSearchClick = { showContextSearchSheet = true },
+                    showSearchButton = true
+                )
+            }
+        }
+
+        if (unlocked && showCustomizeNavSheet) {
+            CustomizeNavBarSheet(
+                currentSlotIds = navSlotIds,
+                coreTabs = coreNavTabs,
+                onApply = { navSlotIds = it },
+                onDismiss = { showCustomizeNavSheet = false }
+            )
+        }
+
+        if (unlocked && showContextSearchSheet) {
+            UniversalSearchSheet(
+                selectedTab = selectedTab,
+                modules = cachedModules.value,
+                dolphyEnabled = dolphyEnabled,
+                searchRepository = searchRepository,
+                onOpenDetail = { activeDetail = it },
+                onOpenSettingsSection = { section ->
+                    activeDetail = null
+                    settingsTargetSection = section
+                    selectedTab = 4
+                },
+                onOpenTab = {
+                    activeDetail = null
+                    selectedTab = it
+                },
+                onOpenModuleWebUi = { id ->
+                    startActivity(
+                        Intent(this@HomeActivity, moe.shizuku.manager.module.ModuleWebViewActivity::class.java)
+                            .putExtra(moe.shizuku.manager.module.ModuleWebViewActivity.EXTRA_MODULE_ID, id)
+                    )
+                },
+                onOpenDolphySection = { sectionName ->
+                    pendingDolphySection = runCatching { DolphySection.valueOf(sectionName) }.getOrNull()
+                    activeDetail = moe.shizuku.manager.ui.Detail.DOLPHY
+                },
+                onRunShellCommand = { command ->
+                    val cm = getSystemService(android.content.Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager
+                    cm?.setPrimaryClip(android.content.ClipData.newPlainText("Shell Command", command))
+                    moe.shizuku.manager.shell.LocalShellManager.setDefaultCommand(this@HomeActivity, command)
+                    Toast.makeText(this@HomeActivity, "Loaded in System Tools: $command", Toast.LENGTH_SHORT).show()
+                    activeDetail = null
+                    selectedTab = 2
+                },
+                onToggleSetting = { key ->
+                    val prefs = ShizukuSettings.getPreferences()
+                    when (key) {
+                        "hide_upgrade_banner" -> {
+                            val next = !prefs.getBoolean("hide_upgrade_banner", false)
+                            prefs.edit().putBoolean("hide_upgrade_banner", next).apply()
+                            if (next) {
+                                moe.shizuku.manager.module.ModuleSettings.getPendingUpdateVersion()
+                                    ?.takeIf { it.isNotBlank() }
+                                    ?.let { moe.shizuku.manager.module.ModuleSettings.dismissPendingUpdate(it) }
+                            }
+                            Toast.makeText(
+                                this@HomeActivity,
+                                if (next) "Upgrade banner hidden" else "Upgrade banner visible",
+                                Toast.LENGTH_SHORT
+                            ).show()
+                        }
+                        "black_night_theme" -> {
+                            val next = !moe.shizuku.manager.app.ThemeHelper.isBlackNightTheme(this@HomeActivity)
+                            prefs.edit().putBoolean("black_night_theme", next).apply()
+                            recreate()
+                        }
+                        "classic_nav" -> {
+                            val next = !ShizukuSettings.isClassicNav()
+                            ShizukuSettings.setClassicNav(next)
+                            Toast.makeText(
+                                this@HomeActivity,
+                                if (next) "Classic navigation enabled" else "Expressive navigation enabled",
+                                Toast.LENGTH_SHORT
+                            ).show()
+                            recreate()
+                        }
+                        "tcp_mode" -> {
+                            val next = !ShizukuSettings.isTcpMode()
+                            ShizukuSettings.setTcpMode(next)
+                            Toast.makeText(
+                                this@HomeActivity,
+                                if (next) "ADB TCP mode enabled" else "ADB TCP mode disabled",
+                                Toast.LENGTH_SHORT
+                            ).show()
+                        }
+                        "crash_reports" -> {
+                            val next = !ShizukuSettings.isCrashReportsEnabled()
+                            ShizukuSettings.setCrashReportsEnabled(next)
+                            Toast.makeText(
+                                this@HomeActivity,
+                                if (next) "Local crash capture enabled" else "Local crash capture disabled",
+                                Toast.LENGTH_SHORT
+                            ).show()
+                        }
+                    }
+                },
+                onDismiss = { showContextSearchSheet = false }
+            )
         }
 
         if (showSplashAnimation) {
@@ -1856,7 +1865,7 @@ private fun HomeScreen(
             }
 
             item {
-                HomeCurrentUsageCard(isVisible = isVisible)
+                moe.shizuku.manager.ui.component.LiveDeviceInfoSection()
             }
 
             item {
