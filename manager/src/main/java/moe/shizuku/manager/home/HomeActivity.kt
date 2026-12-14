@@ -231,10 +231,15 @@ abstract class HomeActivity : AppActivity() {
     private var onNavigateAutomationSettings: (() -> Unit)? = null
 
     private val incomingZipPath = mutableStateOf<String?>(null)
+    private val incomingInstallApkPath = mutableStateOf<String?>(null)
 
     private fun consumeZipIntent(intent: Intent?) {
-        val path = intent?.getStringExtra(EXTRA_ZIP_PATH) ?: return
-        incomingZipPath.value = path
+        intent?.getStringExtra(EXTRA_ZIP_PATH)?.let { path ->
+            incomingZipPath.value = path
+        }
+        intent?.getStringExtra(EXTRA_INSTALL_APK_PATH)?.let { apkPath ->
+            incomingInstallApkPath.value = apkPath
+        }
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -387,6 +392,14 @@ abstract class HomeActivity : AppActivity() {
             }
             var activeDetail by rememberSaveable { mutableStateOf<moe.shizuku.manager.ui.Detail?>(null) }
             var pendingDolphySection by rememberSaveable { mutableStateOf<DolphySection?>(null) }
+            var pendingInstallApkPath by rememberSaveable { mutableStateOf<String?>(null) }
+            val latestApkPath by incomingInstallApkPath
+            LaunchedEffect(latestApkPath) {
+                val path = latestApkPath ?: return@LaunchedEffect
+                pendingInstallApkPath = path
+                activeDetail = moe.shizuku.manager.ui.Detail.INSTALL
+                incomingInstallApkPath.value = null
+            }
             var showCustomizeNavSheet by remember { mutableStateOf(false) }
 
             DisposableEffect(Unit) {
@@ -596,9 +609,11 @@ abstract class HomeActivity : AppActivity() {
                             DetailHost(
                                 detail = currentDetail,
                                 dolphySection = pendingDolphySection,
+                                installPath = pendingInstallApkPath,
                                 onBack = {
                                     activeDetail = null
                                     pendingDolphySection = null
+                                    pendingInstallApkPath = null
                                 },
                                 onOpenDetail = { activeDetail = it }
                             )
@@ -1447,6 +1462,7 @@ abstract class HomeActivity : AppActivity() {
         private var hasPromptedTcpDialogThisSession = false
 
         const val EXTRA_ZIP_PATH = "moe.shizuku.manager.extra.ZIP_PATH"
+        const val EXTRA_INSTALL_APK_PATH = "moe.shizuku.manager.extra.INSTALL_APK_PATH"
 
         /** Main-thread only: guards against re-installing the same shared ZIP after a config change. */
         private val consumedZipPaths = mutableSetOf<String>()

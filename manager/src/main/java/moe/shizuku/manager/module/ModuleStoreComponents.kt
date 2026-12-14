@@ -28,11 +28,13 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ElevatedCard
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -370,11 +372,12 @@ fun ShizukuAuthorizedAppsView(modifier: Modifier = Modifier) {
     val pm = context.packageManager
     val scope = rememberCoroutineScope()
     var packages by remember { mutableStateOf<List<android.content.pm.PackageInfo>>(emptyList()) }
+    var updatableByPkg by remember { mutableStateOf<Map<String, moe.shizuku.manager.feature.plugin.LabPlugin>>(emptyMap()) }
     var loading by remember { mutableStateOf(true) }
+    var checkingUpdates by remember { mutableStateOf(false) }
 
-    LaunchedEffect(Unit) {
-        loading = true
-        packages = withContext(Dispatchers.IO) {
+    suspend fun refreshAuthorizedAndUpdates(forceRemote: Boolean) {
+        val pkgs = withContext(Dispatchers.IO) {
             if (!ShizukuStateMachine.isRunning()) {
                 emptyList()
             } else {
@@ -383,6 +386,29 @@ fun ShizukuAuthorizedAppsView(modifier: Modifier = Modifier) {
                     .distinctBy { it.packageName to it.applicationInfo?.uid }
             }
         }
+        val plugins = withContext(Dispatchers.IO) {
+            moe.shizuku.manager.feature.plugin.LabPluginManager.loadPlugins(context)
+        }
+        if (forceRemote) {
+            withContext(Dispatchers.IO) {
+                runCatching {
+                    moe.shizuku.manager.feature.plugin.PluginUpdateStore.checkForUpdates(context, plugins)
+                }
+            }
+        }
+        val updatesMap = plugins.mapNotNull { plugin ->
+            val pkg = plugin.definition.packageName ?: return@mapNotNull null
+            if (moe.shizuku.manager.feature.plugin.PluginUpdateStore.isUpdateAvailable(context, plugin.id)) {
+                pkg to plugin
+            } else null
+        }.toMap()
+        packages = pkgs
+        updatableByPkg = updatesMap
+    }
+
+    LaunchedEffect(Unit) {
+        loading = true
+        refreshAuthorizedAndUpdates(forceRemote = false)
         loading = false
     }
 
@@ -402,6 +428,102 @@ fun ShizukuAuthorizedAppsView(modifier: Modifier = Modifier) {
             modifier = modifier.fillMaxSize(),
             contentPadding = PaddingValues(vertical = 8.dp)
         ) {
+            item(key = "auth_updates_header") {
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 6.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Authorized Apps & Updates",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Text(
+                                text = if (updatableByPkg.isEmpty()) {
+                                    "${packages.size} authorized • Tap check for plugin/app updates"
+                                } else {
+                                    "${updatableByPkg.size} update(s) available"
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = if (updatableByPkg.isNotEmpty()) MaterialTheme.colorScheme.primary
+                                else MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        TextButton(
+                            enabled = !checkingUpdates,
+                            onClick = {
+                                scope.launch {
+                                    checkingUpdates = true
+                                    refreshAuthorizedAndUpdates(forceRemote = true)
+                                    checkingUpdates = false
+                                }
+                            }
+                        ) {
+                            Text(if (checkingUpdates) "Checking..." else "Check Updates")
+                        }
+                    }
+                }
+            }
+
+            if (updatableByPkg.isNotEmpty()) {
+                updatableByPkg.values.forEach { plugin ->
+                    item(key = "update_${plugin.id}") {
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 12.dp, vertical = 4.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(12.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = "${plugin.name} update available",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                    Text(
+                                        text = plugin.definition.packageName.orEmpty(),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                FilledTonalButton(
+                                    onClick = {
+                                        scope.launch {
+                                            val prep = moe.shizuku.manager.feature.plugin.LabPluginManager
+                                                .prepareAndScanPlugin(context, plugin.definition) {}
+                                            if (prep is moe.shizuku.manager.feature.plugin.PreparedPluginScan.Scanned) {
+                                                moe.shizuku.manager.feature.plugin.LabPluginManager
+                                                    .installScannedFile(context, prep, false) {}
+                                                refreshAuthorizedAndUpdates(forceRemote = false)
+                                            } else if (prep is moe.shizuku.manager.feature.plugin.PreparedPluginScan.FallbackBrowser) {
+                                                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(prep.url)))
+                                            }
+                                        }
+                                    }
+                                ) {
+                                    Text("Update")
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
             items(packages, key = { it.rowKey() }) { pi ->
                 val appInfo = pi.applicationInfo
                 val label = appInfo?.loadLabel(pm)?.toString() ?: pi.packageName

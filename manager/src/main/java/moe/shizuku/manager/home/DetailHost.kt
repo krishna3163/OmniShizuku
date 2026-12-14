@@ -70,6 +70,7 @@ import moe.shizuku.manager.dns.PrivateDnsScreen
 fun DetailHost(
     detail: Detail,
     dolphySection: DolphySection? = null,
+    installPath: String? = null,
     onBack: () -> Unit,
     onOpenDetail: (Detail) -> Unit
 ) {
@@ -161,7 +162,7 @@ fun DetailHost(
                         onBack = onBack
                     )
                     Detail.INSTALL -> InstallerScreen(
-                        path = null,
+                        path = installPath,
                         bottomPadding = 0.dp,
                         onBack = onBack
                     )

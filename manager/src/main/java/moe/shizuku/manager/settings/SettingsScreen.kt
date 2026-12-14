@@ -2506,6 +2506,63 @@ private fun LazyListScope.aboutSectionContent(
                     FirebaseTelemetry.setEnabled(context, enabled)
                 }
             )
+            GroupDivider()
+            var bugsinkDsn by remember { mutableStateOf(ShizukuSettings.getBugsinkDsn()) }
+            var showDsnDialog by remember { mutableStateOf(false) }
+            if (showDsnDialog) {
+                var draftDsn by remember(bugsinkDsn) { mutableStateOf(bugsinkDsn) }
+                AlertDialog(
+                    onDismissRequest = { showDsnDialog = false },
+                    title = { Text("Self-Hosted Bugsink / GlitchTip") },
+                    text = {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(
+                                "Optional Sentry-compatible DSN (GlitchTip or Bugsink). Leave empty to keep all crash data 100% on-device with manual export only.",
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                            androidx.compose.material3.OutlinedTextField(
+                                value = draftDsn,
+                                onValueChange = { draftDsn = it },
+                                label = { Text("https://<key>@host/<projectId>") },
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
+                    },
+                    confirmButton = {
+                        TextButton(
+                            onClick = {
+                                ShizukuSettings.setBugsinkDsn(draftDsn)
+                                bugsinkDsn = ShizukuSettings.getBugsinkDsn()
+                                showDsnDialog = false
+                            }
+                        ) {
+                            Text(stringResource(android.R.string.ok))
+                        }
+                    },
+                    dismissButton = {
+                        TextButton(
+                            onClick = {
+                                ShizukuSettings.setBugsinkDsn("")
+                                bugsinkDsn = ""
+                                showDsnDialog = false
+                            }
+                        ) {
+                            Text("Clear")
+                        }
+                    }
+                )
+            }
+            SettingsRow(
+                icon = R.drawable.ic_baseline_link_24,
+                title = "Self-Hosted Bugsink / GlitchTip DSN",
+                summary = if (bugsinkDsn.isBlank()) {
+                    "Off (on-device manual log export only)"
+                } else {
+                    "Configured (privacy-first anonymous crash endpoint)"
+                },
+                onClick = { showDsnDialog = true }
+            )
         }
     }
 }

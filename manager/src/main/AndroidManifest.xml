@@ -281,6 +281,26 @@
             </intent-filter>
         </activity>
         <activity
+            android:name=".install.InstallApkActivity"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:taskAffinity=""
+            android:label="@string/install_action"
+            android:noHistory="true"
+            android:theme="@style/GrantPermissions">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <action android:name="android.intent.action.INSTALL_PACKAGE" />
+
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+
+                <data android:scheme="content" />
+                <data android:scheme="file" />
+                <data android:mimeType="application/vnd.android.package-archive" />
+            </intent-filter>
+        </activity>
+        <activity
             android:name=".starter.StarterActivity"
             android:label="@string/starter" />
         <activity

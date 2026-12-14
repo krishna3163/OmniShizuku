@@ -139,6 +139,8 @@ fun InstallerScreen(path: String?, bottomPadding: Dp, onBack: () -> Unit) {
     // while the result is on screen must not rewrite what that install was told to do.
     var lastOptions by remember { mutableStateOf<AppInstall.Options?>(null) }
     var running by remember { mutableStateOf(false) }
+    var installPercent by remember { mutableIntStateOf(0) }
+    var installStatusLabel by remember { mutableStateOf("") }
     var output by remember { mutableStateOf("") }
     var result by remember { mutableStateOf<AppInstall.Outcome?>(null) }
 
@@ -176,15 +178,33 @@ fun InstallerScreen(path: String?, bottomPadding: Dp, onBack: () -> Unit) {
         unreadable = read == null
     }
 
-    suspend fun perform(file: String) {
+    suspend fun perform(file: String, silent: Boolean = false) {
+        val chosenOptions = if (silent) {
+            options.copy(replace = true, skipVerification = true)
+        } else {
+            options
+        }
         running = true
+        installPercent = 10
+        installStatusLabel = if (silent) "Silent install · staging package..." else "Preparing package install..."
         output = ""
         result = null
-        lastOptions = options
+        lastOptions = chosenOptions
         val (outcome, text) = withContext(Dispatchers.IO) {
             var collected = ""
-            AppInstall.install(file, options) { collected += it } to collected
+            var lines = 0
+            AppInstall.install(file, chosenOptions) { line ->
+                collected += line
+                lines++
+                installPercent = (20 + lines * 15).coerceAtMost(95)
+                installStatusLabel = if (silent) {
+                    "Silent install (${installPercent}%) · committing pm session..."
+                } else {
+                    "Installing (${installPercent}%)..."
+                }
+            } to collected
         }
+        installPercent = 100
         output = text
         result = outcome
         running = false
@@ -555,19 +575,49 @@ fun InstallerScreen(path: String?, bottomPadding: Dp, onBack: () -> Unit) {
             }
 
             item {
-                PillButton(
+                Row(
                     modifier = Modifier.fillMaxWidth(),
-                    enabled = target != null && !running && !batchRunning,
-                    onClick = { target?.let { file -> scope.launch { perform(file) } } }
-                ) { Text(stringResource(R.string.install_action)) }
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    PillButton(
+                        modifier = Modifier.weight(1f),
+                        enabled = target != null && !running && !batchRunning,
+                        onClick = { target?.let { file -> scope.launch { perform(file, silent = false) } } }
+                    ) { Text(stringResource(R.string.install_action)) }
+
+                    androidx.compose.material3.FilledTonalButton(
+                        modifier = Modifier.weight(1f),
+                        enabled = target != null && !running && !batchRunning,
+                        onClick = { target?.let { file -> scope.launch { perform(file, silent = true) } } }
+                    ) { Text("Silent Install") }
+                }
             }
 
             if (running) {
                 item {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        LoadingIndicator()
-                        Spacer(modifier = Modifier.width(12.dp))
-                        Text(stringResource(R.string.install_running))
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = installStatusLabel.ifBlank { stringResource(R.string.install_running) },
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                            Text(
+                                text = "$installPercent%",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = OmniTokens.brandPrimary()
+                            )
+                        }
+                        androidx.compose.material3.LinearProgressIndicator(
+                            progress = { installPercent / 100f },
+                            modifier = Modifier.fillMaxWidth()
+                        )
                     }
                 }
             }

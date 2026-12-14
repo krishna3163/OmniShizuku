@@ -664,6 +664,26 @@ fun ComputScreen(
         }
     }
 
+    var terminalMode by androidx.compose.runtime.saveable.rememberSaveable {
+        androidx.compose.runtime.mutableIntStateOf(0)
+    }
+
+    if (terminalMode == 1) {
+        BackHandler(onBack = { terminalMode = 0 })
+        moe.shizuku.manager.ui.screen.ShellScreen(
+            bottomPadding = 96.dp,
+            onBack = { terminalMode = 0 }
+        )
+        return
+    }
+    if (terminalMode == 2) {
+        BackHandler(onBack = { terminalMode = 0 })
+        moe.shizuku.manager.shell.LocalShellScreen(
+            onBack = { terminalMode = 0 }
+        )
+        return
+    }
+
     ShizukuScaffold(
         title = stringResource(R.string.comput_title),
         onNavigateUp = null
@@ -688,6 +708,30 @@ fun ComputScreen(
                 ),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
+                item(key = "comput_terminal_switcher") {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        FilterChip(
+                            selected = terminalMode == 0,
+                            onClick = { terminalMode = 0 },
+                            label = { Text("Comput Console") }
+                        )
+                        FilterChip(
+                            selected = terminalMode == 1,
+                            onClick = { terminalMode = 1 },
+                            label = { Text("Quick Shell") }
+                        )
+                        FilterChip(
+                            selected = terminalMode == 2,
+                            onClick = { terminalMode = 2 },
+                            label = { Text("Local Shell") }
+                        )
+                    }
+                }
                 item {
                     if (searchActive) {
                         ComputSearchBar(

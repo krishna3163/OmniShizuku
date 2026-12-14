@@ -1578,6 +1578,28 @@ fun LabsScreen(
                                     color = MaterialTheme.colorScheme.primary
                                 )
                             }
+                            val pkgName = plugin.definition.packageName
+                            val hasUpdate = moe.shizuku.manager.feature.plugin.PluginUpdateStore.isUpdateAvailable(context, plugin.id)
+                            val isLauncherHidden = remember(pkgName) {
+                                !pkgName.isNullOrBlank() && runCatching {
+                                    val ai = context.packageManager.getApplicationInfo(pkgName, 0)
+                                    !ai.enabled
+                                }.getOrDefault(false)
+                            }
+                            if (hasUpdate) {
+                                FilledTonalButton(
+                                    onClick = {
+                                        hapticView.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                                        pendingPluginAction = null
+                                        requestInstallPlugin(plugin)
+                                    },
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Icon(Icons.Outlined.SystemUpdate, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Spacer(Modifier.width(6.dp))
+                                    Text("Update Available • Install Update")
+                                }
+                            }
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -1586,7 +1608,21 @@ fun LabsScreen(
                                     onClick = {
                                         hapticView.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
                                         pendingPluginAction = null
-                                        runLaunchPlugin(plugin)
+                                        if (isLauncherHidden && !pkgName.isNullOrBlank()) {
+                                            scope.launch(Dispatchers.IO) {
+                                                runCatching {
+                                                    rikka.shizuku.Shizuku.getBinder()?.let { b ->
+                                                        val svc = moe.shizuku.server.IShizukuService.Stub.asInterface(b)
+                                                        svc.newProcess(arrayOf("sh", "-c", "pm enable $pkgName"), null, null)?.waitFor()
+                                                    }
+                                                }
+                                                withContext(Dispatchers.Main) {
+                                                    runLaunchPlugin(plugin)
+                                                }
+                                            }
+                                        } else {
+                                            runLaunchPlugin(plugin)
+                                        }
                                     },
                                     modifier = Modifier.weight(1f)
                                 ) {
@@ -1609,6 +1645,48 @@ fun LabsScreen(
                                     Icon(Icons.Outlined.Delete, contentDescription = null, modifier = Modifier.size(16.dp))
                                     Spacer(Modifier.width(4.dp))
                                     Text("Uninstall")
+                                }
+                            }
+                            if (!pkgName.isNullOrBlank()) {
+                                OutlinedButton(
+                                    onClick = {
+                                        hapticView.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                                        pendingPluginAction = null
+                                        scope.launch(Dispatchers.IO) {
+                                            val cmd = if (isLauncherHidden) {
+                                                "pm enable $pkgName"
+                                            } else {
+                                                "pm disable-user --user 0 $pkgName"
+                                            }
+                                            val ok = runCatching {
+                                                val b = rikka.shizuku.Shizuku.getBinder() ?: return@runCatching false
+                                                val proc = moe.shizuku.server.IShizukuService.Stub.asInterface(b)
+                                                    .newProcess(arrayOf("sh", "-c", cmd), null, null)
+                                                proc.waitFor() == 0
+                                            }.getOrDefault(false)
+                                            withContext(Dispatchers.Main) {
+                                                Toast.makeText(
+                                                    context,
+                                                    when {
+                                                        !ok -> "Start Shizuku to hide/show apps from drawer"
+                                                        isLauncherHidden -> "${plugin.name} restored to app drawer"
+                                                        else -> "${plugin.name} hidden from app drawer (still accessible from Labs)"
+                                                    },
+                                                    Toast.LENGTH_LONG
+                                                ).show()
+                                                reloadPluginState()
+                                            }
+                                        }
+                                    },
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Icon(
+                                        if (isLauncherHidden) Icons.Outlined.Visibility else Icons.Outlined.VisibilityOff,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                    Spacer(Modifier.width(6.dp))
+                                    Text(if (isLauncherHidden) "Show in App Drawer" else "Hide from App Drawer")
                                 }
                             }
                         }

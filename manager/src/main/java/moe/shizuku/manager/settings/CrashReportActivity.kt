@@ -36,6 +36,14 @@ class CrashReportActivity : AppCompatActivity() {
                         append(BuildConfig.VERSION_CODE)
                         append(')')
                     }
+                    val dsn = moe.shizuku.manager.ShizukuSettings.getBugsinkDsn()
+                    if (dsn.isNotBlank()) {
+                        moe.shizuku.manager.utils.BugsinkReporter.sendAnonymousCrash(
+                            dsn = dsn,
+                            title = details,
+                            stackOrSummary = moe.shizuku.manager.utils.FirebaseTelemetry.readPendingCrashSummary(this@CrashReportActivity).orEmpty()
+                        )
+                    }
                     val opened = shareAppLogByGmail(this@CrashReportActivity, details)
                     if (!opened) {
                         Toast.makeText(

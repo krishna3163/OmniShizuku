@@ -34,6 +34,7 @@ public class ShizukuSettings {
     public static final String SHAKE_TO_REPORT_BUG = "shake_to_report_bug";
     public static final String STARTUP_ANIMATION = "startup_animation";
     public static final String STARTUP_ANIMATION_CHIME = "startup_animation_chime";
+    public static final String BUGSINK_DSN = "bugsink_dsn";
 
 
     private static SharedPreferences sPreferences;
@@ -212,6 +213,14 @@ public class ShizukuSettings {
 
     public static void setStartupAnimationChimeEnabled(boolean enabled) {
         getPreferences().edit().putBoolean(STARTUP_ANIMATION_CHIME, enabled).apply();
+    }
+
+    public static String getBugsinkDsn() {
+        return getPreferences().getString(BUGSINK_DSN, "");
+    }
+
+    public static void setBugsinkDsn(String dsn) {
+        getPreferences().edit().putString(BUGSINK_DSN, dsn == null ? "" : dsn.trim()).apply();
     }
 
     public static final String SWIPE_BETWEEN_TABS = "swipe_between_tabs";

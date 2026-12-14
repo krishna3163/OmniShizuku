@@ -12,8 +12,16 @@ import android.os.StatFs
 import android.os.SystemClock
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -263,6 +271,12 @@ fun LiveDeviceInfoSection(
 
     val collector = remember(context) { LiveMetricsCollector(context) }
     var metrics by remember { mutableStateOf(LiveDeviceMetrics()) }
+    var telemetryMode by remember { mutableStateOf(TelemetryDisplayMode.BOTH) }
+    val cpuHistory = remember { mutableListOf<Float>() }
+    val ramHistory = remember { mutableListOf<Float>() }
+    val tempHistory = remember { mutableListOf<Float>() }
+    val rxHistory = remember { mutableListOf<Float>() }
+    val txHistory = remember { mutableListOf<Float>() }
 
     LaunchedEffect(isStarted, collector) {
         if (!isStarted) {
@@ -273,6 +287,18 @@ fun LiveDeviceInfoSection(
         while (isActive) {
             val sampled = withContext(Dispatchers.IO) { collector.sample() }
             metrics = sampled
+            val cpuPct = sampled.cpuPercent?.toFloat()?.coerceIn(0f, 100f) ?: 0f
+            val ramPct = if (sampled.ramTotalBytes > 0) {
+                (sampled.ramUsedBytes.toFloat() / sampled.ramTotalBytes.toFloat() * 100f).coerceIn(0f, 100f)
+            } else 0f
+            val tempC = sampled.batteryTemperatureC?.toFloat()?.coerceIn(0f, 80f) ?: 28f
+            val rxKb = ((sampled.rxSpeedBps ?: 0.0) / 1024.0).toFloat().coerceAtLeast(0f)
+            val txKb = ((sampled.txSpeedBps ?: 0.0) / 1024.0).toFloat().coerceAtLeast(0f)
+            appendHistorySample(cpuHistory, cpuPct)
+            appendHistorySample(ramHistory, ramPct)
+            appendHistorySample(tempHistory, tempC)
+            appendHistorySample(rxHistory, rxKb)
+            appendHistorySample(txHistory, txKb)
             delay(2000L)
         }
     }
@@ -334,14 +360,14 @@ fun LiveDeviceInfoSection(
                     )
                 }
 
-                // Live Pulse Badge
+                // View Mode Toggle + Live Pulse Badge (Click to switch Both / Graph / Text)
                 Surface(
                     shape = CircleShape,
-                    color = if (metrics.isCharging) MaterialTheme.colorScheme.primary.copy(alpha = 0.15f)
-                    else MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.7f)
+                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f),
+                    modifier = Modifier.clickable { telemetryMode = telemetryMode.next() }
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(5.dp)
                     ) {
@@ -349,17 +375,14 @@ fun LiveDeviceInfoSection(
                             modifier = Modifier
                                 .size(7.dp)
                                 .clip(CircleShape)
-                                .background(
-                                    if (metrics.isCharging) MaterialTheme.colorScheme.primary
-                                    else MaterialTheme.colorScheme.primary.copy(alpha = 0.8f)
-                                )
+                                .background(MaterialTheme.colorScheme.primary)
                         )
                         Text(
-                            text = "LIVE",
+                            text = "LIVE · ${telemetryMode.label}",
                             style = MaterialTheme.typography.labelSmall,
                             fontFamily = FontFamily.Monospace,
                             fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSurface
+                            color = MaterialTheme.colorScheme.onPrimaryContainer
                         )
                     }
                 }
@@ -370,22 +393,34 @@ fun LiveDeviceInfoSection(
                 thickness = 1.dp
             )
 
-            // 1. Core Performance Grid: CPU, RAM, Network
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(
-                    text = "Hardware Resources",
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.primary
-                )
+            // 1. Core Performance Grid: CPU, RAM, Temp, Download, Upload with Graph/Text switching
+            Column(
+                modifier = Modifier.clickable { telemetryMode = telemetryMode.next() },
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Hardware Resources (Tap to switch view)",
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
 
                 // CPU Row
                 MetricProgressRow(
                     icon = Icons.Rounded.Memory,
-                    label = "CPU Load",
+                    label = "CPU / Processes",
                     headline = metrics.cpuPercent?.let { String.format(Locale.US, "%.1f%%", it) } ?: "Sampling...",
                     supporting = "${metrics.cpuCores} active CPU cores",
-                    progress = (metrics.cpuPercent?.toFloat()?.div(100f))?.coerceIn(0f, 1f) ?: 0.05f
+                    progress = (metrics.cpuPercent?.toFloat()?.div(100f))?.coerceIn(0f, 1f) ?: 0.05f,
+                    history = cpuHistory.toList(),
+                    maxScale = 100f,
+                    displayMode = telemetryMode
                 )
 
                 // RAM Row
@@ -397,97 +432,135 @@ fun LiveDeviceInfoSection(
                     label = "RAM Memory",
                     headline = "${formatGigabytes(metrics.ramUsedBytes)} / ${formatGigabytes(metrics.ramTotalBytes)} GB",
                     supporting = "${formatGigabytes(metrics.ramFreeBytes)} GB available (${(ramFraction * 100).toInt()}% used)",
-                    progress = ramFraction
+                    progress = ramFraction,
+                    history = ramHistory.toList(),
+                    maxScale = 100f,
+                    displayMode = telemetryMode
                 )
 
-                // Network Up / Down Row
+                // Temperature Row
+                val tempC = metrics.batteryTemperatureC ?: 0.0
+                MetricProgressRow(
+                    icon = Icons.Rounded.Thermostat,
+                    label = "Thermal",
+                    headline = metrics.batteryTemperatureC?.let { String.format(Locale.US, "%.1f °C", it) } ?: "—",
+                    supporting = if (tempC >= 42.0) "Warm thermal state" else "Normal thermal range",
+                    progress = (tempC.toFloat() / 60f).coerceIn(0.05f, 1f),
+                    history = tempHistory.toList(),
+                    maxScale = 70f,
+                    displayMode = telemetryMode,
+                    tintColor = if (tempC >= 42.0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
+                )
+
+                // Network Up / Down Row with mini graphs
                 Surface(
                     shape = RoundedCornerShape(12.dp),
                     color = MaterialTheme.colorScheme.surfaceContainerLow
                 ) {
-                    Row(
+                    Column(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 14.dp, vertical = 10.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        // Download
                         Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Surface(
-                                shape = CircleShape,
-                                color = MaterialTheme.colorScheme.primaryContainer,
-                                modifier = Modifier.size(28.dp)
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.ArrowDownward,
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                                        modifier = Modifier.size(16.dp)
-                                    )
+                                Surface(
+                                    shape = CircleShape,
+                                    color = MaterialTheme.colorScheme.primaryContainer,
+                                    modifier = Modifier.size(28.dp)
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.ArrowDownward,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                    }
+                                }
+                                Column {
+                                    Text("Download", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    if (telemetryMode != TelemetryDisplayMode.GRAPH) {
+                                        Text(
+                                            text = formatSpeed(metrics.rxSpeedBps),
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            fontFamily = FontFamily.Monospace,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = MaterialTheme.colorScheme.onSurface
+                                        )
+                                        Text(
+                                            text = "Total ${formatDataSize(metrics.totalRxBytes)}",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f)
+                                        )
+                                    }
                                 }
                             }
-                            Column {
-                                Text(
-                                    text = "Download",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                                Text(
-                                    text = formatSpeed(metrics.rxSpeedBps),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    fontFamily = FontFamily.Monospace,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
-                                Text(
-                                    text = "Total ${formatDataSize(metrics.totalRxBytes)}",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f)
-                                )
+
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Surface(
+                                    shape = CircleShape,
+                                    color = MaterialTheme.colorScheme.secondaryContainer,
+                                    modifier = Modifier.size(28.dp)
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.ArrowUpward,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                    }
+                                }
+                                Column {
+                                    Text("Upload", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    if (telemetryMode != TelemetryDisplayMode.GRAPH) {
+                                        Text(
+                                            text = formatSpeed(metrics.txSpeedBps),
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            fontFamily = FontFamily.Monospace,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = MaterialTheme.colorScheme.onSurface
+                                        )
+                                        Text(
+                                            text = "Total ${formatDataSize(metrics.totalTxBytes)}",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f)
+                                        )
+                                    }
+                                }
                             }
                         }
 
-                        // Upload
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Surface(
-                                shape = CircleShape,
-                                color = MaterialTheme.colorScheme.secondaryContainer,
-                                modifier = Modifier.size(28.dp)
+                        if (telemetryMode != TelemetryDisplayMode.TEXT) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.ArrowUpward,
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.onSecondaryContainer,
-                                        modifier = Modifier.size(16.dp)
-                                    )
-                                }
-                            }
-                            Column {
-                                Text(
-                                    text = "Upload",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                SparklineCanvas(
+                                    samples = rxHistory.toList(),
+                                    lineColor = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(if (telemetryMode == TelemetryDisplayMode.GRAPH) 40.dp else 22.dp)
                                 )
-                                Text(
-                                    text = formatSpeed(metrics.txSpeedBps),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    fontFamily = FontFamily.Monospace,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
-                                Text(
-                                    text = "Total ${formatDataSize(metrics.totalTxBytes)}",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f)
+                                SparklineCanvas(
+                                    samples = txHistory.toList(),
+                                    lineColor = MaterialTheme.colorScheme.tertiary,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(if (telemetryMode == TelemetryDisplayMode.GRAPH) 40.dp else 22.dp)
                                 )
                             }
                         }
@@ -694,13 +767,68 @@ fun LiveDeviceInfoSection(
     }
 }
 
+private enum class TelemetryDisplayMode(val label: String) {
+    BOTH("Both"),
+    GRAPH("Graph"),
+    TEXT("Text");
+
+    fun next(): TelemetryDisplayMode = when (this) {
+        BOTH -> GRAPH
+        GRAPH -> TEXT
+        TEXT -> BOTH
+    }
+}
+
+private fun appendHistorySample(target: MutableList<Float>, value: Float, capacity: Int = 24) {
+    target.add(value)
+    while (target.size > capacity) {
+        target.removeAt(0)
+    }
+}
+
+@Composable
+private fun SparklineCanvas(
+    samples: List<Float>,
+    lineColor: Color,
+    maxScale: Float? = null,
+    modifier: Modifier = Modifier
+) {
+    Canvas(modifier = modifier) {
+        if (samples.isEmpty()) return@Canvas
+        val effectiveMax = (maxScale ?: samples.maxOrNull()?.coerceAtLeast(1f) ?: 1f)
+        val count = samples.size
+        val path = Path()
+        samples.forEachIndexed { idx, v ->
+            val x = if (count <= 1) size.width else (idx.toFloat() / (count - 1)) * size.width
+            val norm = (v / effectiveMax).coerceIn(0f, 1f)
+            val y = size.height - (norm * (size.height - 4f)) - 2f
+            if (idx == 0) path.moveTo(x, y) else path.lineTo(x, y)
+        }
+        drawPath(
+            path = path,
+            color = lineColor,
+            style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
+        )
+        val lastNorm = (samples.last() / effectiveMax).coerceIn(0f, 1f)
+        drawCircle(
+            color = lineColor,
+            radius = 3.dp.toPx(),
+            center = Offset(size.width, size.height - (lastNorm * (size.height - 4f)) - 2f)
+        )
+    }
+}
+
 @Composable
 private fun MetricProgressRow(
     icon: ImageVector,
     label: String,
     headline: String,
     supporting: String,
-    progress: Float
+    progress: Float,
+    history: List<Float> = emptyList(),
+    maxScale: Float = 100f,
+    displayMode: TelemetryDisplayMode = TelemetryDisplayMode.BOTH,
+    tintColor: Color = MaterialTheme.colorScheme.primary
 ) {
     val animatedProgress by animateFloatAsState(
         targetValue = progress.coerceIn(0.02f, 1f),
@@ -730,7 +858,7 @@ private fun MetricProgressRow(
                     Icon(
                         imageVector = icon,
                         contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
+                        tint = tintColor,
                         modifier = Modifier.size(18.dp)
                     )
                     Text(
@@ -741,30 +869,45 @@ private fun MetricProgressRow(
                     )
                 }
 
-                Text(
-                    text = headline,
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontFamily = FontFamily.Monospace,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface
+                if (displayMode != TelemetryDisplayMode.GRAPH) {
+                    Text(
+                        text = headline,
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontFamily = FontFamily.Monospace,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                }
+            }
+
+            if (displayMode != TelemetryDisplayMode.TEXT && history.size >= 2) {
+                SparklineCanvas(
+                    samples = history,
+                    lineColor = tintColor,
+                    maxScale = maxScale,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(if (displayMode == TelemetryDisplayMode.GRAPH) 48.dp else 24.dp)
+                )
+            } else if (displayMode != TelemetryDisplayMode.TEXT) {
+                LinearProgressIndicator(
+                    progress = { animatedProgress },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(6.dp)
+                        .clip(RoundedCornerShape(3.dp)),
+                    color = tintColor,
+                    trackColor = MaterialTheme.colorScheme.surfaceContainerHighest
                 )
             }
 
-            LinearProgressIndicator(
-                progress = { animatedProgress },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(6.dp)
-                    .clip(RoundedCornerShape(3.dp)),
-                color = MaterialTheme.colorScheme.primary,
-                trackColor = MaterialTheme.colorScheme.surfaceContainerHighest
-            )
-
-            Text(
-                text = supporting,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+            if (displayMode != TelemetryDisplayMode.GRAPH) {
+                Text(
+                    text = supporting,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
         }
     }
 }
