@@ -718,7 +718,8 @@ private fun SessionRow(
     onShare: () -> Unit,
     onDelete: () -> Unit
 ) {
-    val running = Logcat.isRunning() && Logcat.state.value.file == session.file
+    val logcatState by Logcat.state.collectAsStateWithLifecycle()
+    val running = Logcat.isRunning() && logcatState.file == session.file
 
     ListItem(
         modifier = Modifier.clickable(onClick = onOpen),
