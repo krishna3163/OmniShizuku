@@ -387,6 +387,7 @@ abstract class HomeActivity : AppActivity() {
             }
             var activeDetail by rememberSaveable { mutableStateOf<moe.shizuku.manager.ui.Detail?>(null) }
             var pendingDolphySection by rememberSaveable { mutableStateOf<DolphySection?>(null) }
+            var showCustomizeNavSheet by remember { mutableStateOf(false) }
 
             DisposableEffect(Unit) {
                 onNavigateAutomationSettings = {
@@ -793,7 +794,8 @@ abstract class HomeActivity : AppActivity() {
                                 4 -> moe.shizuku.manager.settings.SettingsScreen(
                                     listState = settingsListState,
                                     targetSection = settingsTargetSection,
-                                    onTargetSectionConsumed = { settingsTargetSection = null }
+                                    onTargetSectionConsumed = { settingsTargetSection = null },
+                                    onCustomizeNavClick = { showCustomizeNavSheet = true }
                                 )
                             }
                                 }
@@ -841,7 +843,6 @@ abstract class HomeActivity : AppActivity() {
                     }
                 }
                 var navSlotIds by remember { mutableStateOf(NavBarConfigStore.loadSlotIds()) }
-                var showCustomizeNavSheet by remember { mutableStateOf(false) }
                 var showContextSearchSheet by remember { mutableStateOf(false) }
 
                 val coreNavTabs = NavBarConfigStore.coreTabs(
@@ -892,7 +893,6 @@ abstract class HomeActivity : AppActivity() {
                             selectedIndex = selectedNavIndex,
                             onItemSelected = onNavIndexSelected,
                             modifier = Modifier.align(Alignment.BottomCenter),
-                            onLongPress = { showCustomizeNavSheet = true },
                             onSearchClick = { showContextSearchSheet = true },
                             showSearchButton = selectedTab != 2 // Hide search on Labs tab (has own search)
                         )

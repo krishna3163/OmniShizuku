@@ -387,6 +387,15 @@ class AboutActivity : AppActivity() {
                     CustomTabsHelper.launchUrlOrCopy(context, "https://github.com/krishna3163/OmniShizuku/releases")
                 }
             )
+            GroupDivider()
+            SettingsRow(
+                icon = R.drawable.ic_baseline_link_24,
+                title = "Join Telegram Community",
+                summary = "t.me/OmniShizuku",
+                onClick = {
+                    CustomTabsHelper.launchUrlOrCopy(context, "https://t.me/OmniShizuku")
+                }
+            )
         }
     }
 

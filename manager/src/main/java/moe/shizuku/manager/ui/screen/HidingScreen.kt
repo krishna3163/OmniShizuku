@@ -17,6 +17,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.Info
@@ -331,7 +333,72 @@ fun HidingScreen(
         AlertDialog(
             onDismissRequest = { showInfoDialog = false },
             title = { Text(stringResource(R.string.tab_hiding)) },
-            text = { Text(stringResource(R.string.labs_hiding_screen_desc)) },
+            text = {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Text(stringResource(R.string.labs_hiding_screen_desc))
+                    Text(
+                        text = stringResource(R.string.hiding_scan_title),
+                        style = MaterialTheme.typography.titleSmall
+                    )
+                    Text(
+                        text = stringResource(
+                            R.string.hiding_scan_overview,
+                            appsWithRules,
+                            rows.count { it.enabled && it.listed > 0 }
+                        ),
+                        style = MaterialTheme.typography.labelMedium
+                    )
+                    environment.forEach { reading ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = stringResource(reading.labelRes),
+                                    style = MaterialTheme.typography.bodySmall
+                                )
+                                Text(
+                                    text = stringResource(reading.sourceRes),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            Text(
+                                text = stringResource(reading.state.labelRes),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                    }
+                    Text(
+                        text = stringResource(R.string.hiding_matrix_title),
+                        style = MaterialTheme.typography.titleSmall
+                    )
+                    compatibilityRows.forEach { matrix ->
+                        Text(
+                            text = "${stringResource(matrix.labelRes)}: " + stringResource(
+                                R.string.hiding_matrix_row,
+                                stringResource(R.string.hiding_matrix_android_api),
+                                stringResource(matrix.androidApiRes),
+                                stringResource(R.string.hiding_matrix_shizuku),
+                                stringResource(matrix.shizukuRes),
+                                stringResource(R.string.hiding_matrix_adb),
+                                stringResource(matrix.adbRes),
+                                stringResource(R.string.hiding_matrix_backend_root),
+                                stringResource(matrix.rootRes)
+                            ),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            },
             confirmButton = {
                 TextButton(onClick = { showInfoDialog = false }) {
                     Text(stringResource(android.R.string.ok))
@@ -373,109 +440,6 @@ fun HidingScreen(
                 ),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-            item(key = "environment_overview") {
-                SegmentedCard {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .alpha(0.6f)
-                            .padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        Text(
-                            text = stringResource(R.string.hiding_scan_title),
-                            style = MaterialTheme.typography.titleMedium
-                        )
-                        Text(
-                            text = stringResource(R.string.hiding_scan_description),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Text(
-                            text = stringResource(
-                                R.string.hiding_scan_overview,
-                                appsWithRules,
-                                rows.count { it.enabled && it.listed > 0 }
-                            ),
-                            style = MaterialTheme.typography.labelLarge
-                        )
-
-                        if (environment.isEmpty()) {
-                            Text(
-                                text = stringResource(R.string.hiding_scan_loading),
-                                style = MaterialTheme.typography.bodyMedium
-                            )
-                        } else {
-                            environment.forEach { reading ->
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(
-                                            text = stringResource(reading.labelRes),
-                                            style = MaterialTheme.typography.bodyMedium
-                                        )
-                                        Text(
-                                            text = stringResource(reading.sourceRes),
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                    }
-                                    Surface(
-                                        shape = MaterialTheme.shapes.small,
-                                        color = MaterialTheme.colorScheme.secondaryContainer
-                                    ) {
-                                        Text(
-                                            text = stringResource(reading.state.labelRes),
-                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                                            style = MaterialTheme.typography.labelMedium,
-                                            color = MaterialTheme.colorScheme.onSecondaryContainer
-                                        )
-                                    }
-                                }
-                            }
-                        }
-
-                        Text(
-                            text = stringResource(R.string.hiding_scan_global_warning),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.error
-                        )
-
-                        Text(
-                            text = stringResource(R.string.hiding_matrix_title),
-                            style = MaterialTheme.typography.titleSmall
-                        )
-                        compatibilityRows.forEach { matrix ->
-                            Text(
-                                text = stringResource(matrix.labelRes),
-                                style = MaterialTheme.typography.labelLarge
-                            )
-                            Text(
-                                text = stringResource(
-                                    R.string.hiding_matrix_row,
-                                    stringResource(R.string.hiding_matrix_android_api),
-                                    stringResource(matrix.androidApiRes),
-                                    stringResource(R.string.hiding_matrix_shizuku),
-                                    stringResource(matrix.shizukuRes),
-                                    stringResource(R.string.hiding_matrix_adb),
-                                    stringResource(matrix.adbRes),
-                                    stringResource(R.string.hiding_matrix_backend_root),
-                                    stringResource(matrix.rootRes)
-                                ),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                        Text(
-                            text = stringResource(R.string.hiding_scan_verification_note),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
-            }
 
             items(rows, key = { it.signal.name }) { row ->
                 // The icon and the route both come from the feature the signal belongs to, which

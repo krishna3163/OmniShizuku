@@ -211,7 +211,8 @@ private sealed interface SettingsNav {
 fun SettingsScreen(
     listState: LazyListState = rememberLazyListState(),
     targetSection: SettingsSection? = null,
-    onTargetSectionConsumed: (() -> Unit)? = null
+    onTargetSectionConsumed: (() -> Unit)? = null,
+    onCustomizeNavClick: (() -> Unit)? = null
 ) {
     val context = LocalContext.current
     val activity = context as? Activity
@@ -737,86 +738,6 @@ fun SettingsScreen(
                             }
                         )
                         SettingsSection.APPEARANCE -> {
-                            item {
-                                if (showStartupPicker) {
-                                    AlertDialog(
-                                        onDismissRequest = { showStartupPicker = false },
-                                        title = { Text(stringResource(R.string.settings_startup_animation)) },
-                                        text = {
-                                            Column(
-                                                modifier = Modifier
-                                                    .fillMaxWidth()
-                                                    .heightIn(max = 380.dp)
-                                                    .verticalScroll(rememberScrollState()),
-                                                verticalArrangement = Arrangement.spacedBy(4.dp)
-                                            ) {
-                                                StartupAnimationPreset.entries.forEach { preset ->
-                                                    val selected = preset.id == startupAnimation
-                                                    Row(
-                                                        modifier = Modifier
-                                                            .fillMaxWidth()
-                                                            .clickable {
-                                                                startupAnimation = preset.id
-                                                                ShizukuSettings.setStartupAnimation(preset.id)
-                                                            }
-                                                            .padding(vertical = 8.dp, horizontal = 4.dp),
-                                                        verticalAlignment = Alignment.CenterVertically
-                                                    ) {
-                                                        RadioButton(
-                                                            selected = selected,
-                                                            onClick = {
-                                                                startupAnimation = preset.id
-                                                                ShizukuSettings.setStartupAnimation(preset.id)
-                                                            }
-                                                        )
-                                                        Column(modifier = Modifier.weight(1f)) {
-                                                            Text(
-                                                                text = "${preset.title} • ${preset.badge}",
-                                                                style = MaterialTheme.typography.bodyMedium,
-                                                                color = MaterialTheme.colorScheme.onSurface
-                                                            )
-                                                            Text(
-                                                                text = preset.subtitle,
-                                                                style = MaterialTheme.typography.bodySmall,
-                                                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                                                            )
-                                                        }
-                                                    }
-                                                }
-                                            }
-                                        },
-                                        confirmButton = {
-                                            TextButton(onClick = { showStartupPicker = false }) {
-                                                Text(stringResource(android.R.string.ok))
-                                            }
-                                        },
-                                        dismissButton = {
-                                            if (startupAnimation != StartupAnimationPreset.OFF.id) {
-                                                TextButton(
-                                                    onClick = {
-                                                        showStartupPicker = false
-                                                        previewPreset = startupAnimation
-                                                    }
-                                                ) {
-                                                    Text("Preview")
-                                                }
-                                            }
-                                        }
-                                    )
-                                }
-                                previewPreset?.let { presetId ->
-                                    androidx.compose.ui.window.Dialog(
-                                        onDismissRequest = { previewPreset = null },
-                                        properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
-                                    ) {
-                                        AppOpeningSplashScreen(
-                                            animationType = presetId,
-                                            playChime = startupChime,
-                                            onAnimationEnd = { previewPreset = null }
-                                        )
-                                    }
-                                }
-                            }
                             appearanceSectionContent(
                                 languageSummary = languageSummary,
                                 nightSummary = nightSummary,
@@ -868,7 +789,8 @@ fun SettingsScreen(
                                 onStartupChimeChange = { enabled ->
                                     startupChime = enabled
                                     ShizukuSettings.setStartupAnimationChimeEnabled(enabled)
-                                }
+                                },
+                                onCustomizeNavClick = onCustomizeNavClick
                             )
                         }
                         SettingsSection.SECURITY -> {
@@ -1098,17 +1020,92 @@ fun SettingsScreen(
             onDismiss = { showLanguageDialog = false },
             onSelect = { index ->
                 val tag = localeOptions[index].tag
-                prefs.edit().putString(LANGUAGE, tag).apply()
+                moe.shizuku.manager.utils.AppLocale.select(context, tag)
                 languageTag = tag
-                LocaleDelegate.defaultLocale = if (tag == "SYSTEM") {
-                    LocaleDelegate.systemLocale
-                } else {
-                    Locale.forLanguageTag(tag)
-                }
                 showLanguageDialog = false
                 activity?.recreate()
             }
         )
+    }
+
+    if (showStartupPicker) {
+        AlertDialog(
+            onDismissRequest = { showStartupPicker = false },
+            title = { Text(stringResource(R.string.settings_startup_animation)) },
+            text = {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 380.dp)
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    StartupAnimationPreset.entries.forEach { preset ->
+                        val selected = preset.id == startupAnimation
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    startupAnimation = preset.id
+                                    ShizukuSettings.setStartupAnimation(preset.id)
+                                }
+                                .padding(vertical = 8.dp, horizontal = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            RadioButton(
+                                selected = selected,
+                                onClick = {
+                                    startupAnimation = preset.id
+                                    ShizukuSettings.setStartupAnimation(preset.id)
+                                }
+                            )
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "${preset.title} • ${preset.badge}",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                Text(
+                                    text = preset.subtitle,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showStartupPicker = false }) {
+                    Text(stringResource(android.R.string.ok))
+                }
+            },
+            dismissButton = {
+                if (startupAnimation != StartupAnimationPreset.OFF.id) {
+                    TextButton(
+                        onClick = {
+                            showStartupPicker = false
+                            previewPreset = startupAnimation
+                        }
+                    ) {
+                        Text("Preview")
+                    }
+                }
+            }
+        )
+    }
+
+    previewPreset?.let { presetId ->
+        androidx.compose.ui.window.Dialog(
+            onDismissRequest = { previewPreset = null },
+            properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
+        ) {
+            AppOpeningSplashScreen(
+                animationType = presetId,
+                playChime = startupChime,
+                onAnimationEnd = { previewPreset = null }
+            )
+        }
     }
 
     if (showNightDialog) {
@@ -1616,7 +1613,8 @@ private fun LazyListScope.appearanceSectionContent(
     startupAnimation: Int,
     onOpenStartupPicker: () -> Unit,
     startupChime: Boolean,
-    onStartupChimeChange: (Boolean) -> Unit
+    onStartupChimeChange: (Boolean) -> Unit,
+    onCustomizeNavClick: (() -> Unit)? = null
 ) {
     item {
         SettingsGroup(title = stringResource(R.string.settings_language)) {
@@ -1663,6 +1661,16 @@ private fun LazyListScope.appearanceSectionContent(
                 checked = classicNav,
                 onCheckedChange = onClassicNavChange
             )
+
+            if (onCustomizeNavClick != null) {
+                GroupDivider()
+                SettingsRow(
+                    icon = R.drawable.ic_system_icon,
+                    title = "Customize Navigation Bar",
+                    summary = "Reorder tabs or pin Labs tools to bottom navigation",
+                    onClick = onCustomizeNavClick
+                )
+            }
             GroupDivider()
             SwitchSettingsRow(
                 icon = R.drawable.ic_outline_play_arrow_24,
@@ -2096,12 +2104,38 @@ private fun LazyListScope.searchSectionContent(
                                 )
                             }
                             DownloadStatus.DOWNLOADING -> {
-                                SettingsRow(
-                                    icon = R.drawable.ic_system_update_24,
-                                    title = "Preparing... ${(progress * 100).toInt()}%",
-                                    summary = "Tap to cancel",
-                                    onClick = { searchRepository.cancelDownload(type) }
-                                )
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable { searchRepository.cancelDownload(type) }
+                                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            text = "Downloading ${type.displayName}...",
+                                            style = MaterialTheme.typography.bodyLarge
+                                        )
+                                        Text(
+                                            text = "${(progress * 100).toInt()}%",
+                                            style = MaterialTheme.typography.labelLarge,
+                                            color = OmniTokens.brandPrimary()
+                                        )
+                                    }
+                                    androidx.compose.material3.LinearProgressIndicator(
+                                        progress = { progress },
+                                        modifier = Modifier.fillMaxWidth()
+                                    )
+                                    Text(
+                                        text = "Tap to cancel",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
                             }
                             DownloadStatus.DOWNLOADED -> {
                                 SettingsRow(

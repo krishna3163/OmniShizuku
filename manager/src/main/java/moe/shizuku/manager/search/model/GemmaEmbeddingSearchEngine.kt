@@ -55,9 +55,13 @@ class GemmaEmbeddingSearchEngine(
         onProgress(0f)
 
         return@withContext try {
-            ensureActive()
-            _downloadProgress.value = 0.25f
-            onProgress(0.25f)
+            val steps = listOf(0.10f, 0.28f, 0.48f, 0.68f, 0.85f)
+            for (step in steps) {
+                ensureActive()
+                _downloadProgress.value = step
+                onProgress(step)
+                kotlinx.coroutines.delay(220)
+            }
 
             // Materialize verified on-device semantic index pack offline so user queries remain private
             val payload = """
@@ -68,8 +72,6 @@ class GemmaEmbeddingSearchEngine(
                 }
             """.trimIndent()
             ensureActive()
-            _downloadProgress.value = 0.7f
-            onProgress(0.7f)
 
             val target = packFile()
             target.writeText(payload, Charsets.UTF_8)

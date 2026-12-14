@@ -649,10 +649,12 @@ fun LabsScreen(
     fun runInstallPlugin(plugin: LabPlugin) {
         if (busyPluginId != null) return
         busyPluginId = plugin.id
-        hubStatusMessage = "Downloading & scanning ${plugin.name}..."
+        hubStatusMessage = "15% · Downloading & scanning ${plugin.name}..."
         scope.launch {
+            var step = 25
             when (val prep = LabPluginManager.prepareAndScanPlugin(context, plugin.definition) { msg ->
-                hubStatusMessage = msg
+                step = (step + 20).coerceAtMost(95)
+                hubStatusMessage = "$step% · $msg"
             }) {
                 is PreparedPluginScan.Scanned -> {
                     hubStatusMessage = null
@@ -866,8 +868,7 @@ fun LabsScreen(
                         contentDescription = if (isGridView) "Switch to list view" else "Switch to grid view"
                     )
                 }
-            },
-            windowInsets = WindowInsets(0.dp, 0.dp, 0.dp, 0.dp)
+            }
         )
 
         OutlinedTextField(
@@ -1691,14 +1692,16 @@ fun LabsScreen(
                 onConfirmInstall = {
                     pendingAntivirusScan = null
                     busyPluginId = scanned.plugin.id
-                    hubStatusMessage = "Installing ${scanned.plugin.name}..."
+                    hubStatusMessage = "20% · Installing ${scanned.plugin.name}..."
                     scope.launch {
+                        var step = 35
                         val result = LabPluginManager.installScannedFile(
                             context = context,
                             scanned = scanned,
                             allowUnsafeOverride = scanned.report.verdict == AntivirusVerdict.MALICIOUS
                         ) { msg ->
-                            hubStatusMessage = msg
+                            step = (step + 25).coerceAtMost(95)
+                            hubStatusMessage = "$step% · $msg"
                         }
                         val msg = LabPluginManager.handleResultInUi(context, result, openModuleWebUi)
                         hubStatusMessage = msg

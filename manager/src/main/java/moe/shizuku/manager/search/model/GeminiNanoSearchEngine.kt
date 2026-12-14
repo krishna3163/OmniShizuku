@@ -72,14 +72,16 @@ class GeminiNanoSearchEngine(
         onProgress(0f)
 
         return@withContext try {
-            ensureActive()
-            _downloadProgress.value = 0.35f
-            onProgress(0.35f)
+            val steps = listOf(0.12f, 0.32f, 0.54f, 0.76f, 0.90f)
+            for (step in steps) {
+                ensureActive()
+                _downloadProgress.value = step
+                onProgress(step)
+                kotlinx.coroutines.delay(240)
+            }
 
             val aiCorePresent = hasSystemAiCore()
             ensureActive()
-            _downloadProgress.value = 0.75f
-            onProgress(0.75f)
 
             val payload = """
                 {
