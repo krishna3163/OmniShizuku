@@ -272,7 +272,6 @@ dependencies {
     implementation project(':common')
     implementation project(':tasker')
     implementation project(':database')
-    implementation 'io.coil-kt:coil-compose:2.6.0'
     compileOnly project(':nightdog')
     testImplementation project(':nightdog')
 
@@ -346,6 +345,10 @@ dependencies {
     implementation 'androidx.security:security-crypto:1.1.0-beta01'
     implementation 'androidx.biometric:biometric:1.4.0-alpha07'
     implementation 'io.coil-kt:coil-compose:2.7.0'
+    implementation 'io.coil-kt:coil-gif:2.7.0'
+    implementation 'io.github.you-apps:wallpaper-apis:17.1'
+    implementation 'androidx.datastore:datastore-preferences:1.1.4'
+    implementation 'androidx.palette:palette-ktx:1.0.0'
 
     implementation "com.android.tools.build:apksig:8.13.2"
     implementation "io.github.reandroid:ARSCLib:1.4.0"
