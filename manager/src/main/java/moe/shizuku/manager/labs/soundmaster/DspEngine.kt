@@ -176,21 +176,21 @@ class BiquadFilter(
 class DynamicRangeCompressor(
     private val sampleRateHz: Int = 48000
 ) {
-    private var envDb = -96.0
+    private var envLinear = 0.0
 
     fun process(sample: Float, config: CompressorConfig): Float {
         if (!config.enabled) return sample
         val absIn = max(1e-7, abs(sample.toDouble()))
-        val inDb = 20.0 * log10(absIn)
 
         val attackCoeff = exp(-1.0 / (max(0.5f, config.attackMs) * 0.001 * sampleRateHz))
         val releaseCoeff = exp(-1.0 / (max(5f, config.releaseMs) * 0.001 * sampleRateHz))
 
-        envDb = if (inDb > envDb) {
-            attackCoeff * envDb + (1.0 - attackCoeff) * inDb
+        envLinear = if (absIn > envLinear) {
+            attackCoeff * envLinear + (1.0 - attackCoeff) * absIn
         } else {
-            releaseCoeff * envDb + (1.0 - releaseCoeff) * inDb
+            releaseCoeff * envLinear + (1.0 - releaseCoeff) * absIn
         }
+        val envDb = 20.0 * log10(max(1e-7, envLinear))
 
         val threshold = config.thresholdDb.toDouble()
         val ratio = max(1.0, config.ratio.toDouble())

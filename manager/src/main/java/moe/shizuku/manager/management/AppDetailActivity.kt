@@ -104,7 +104,7 @@ class AppDetailActivity : AppActivity() {
                 mutableStateOf(
                     try {
                         AuthorizationManager.granted(pkgName, uid)
-                    } catch (_: SecurityException) {
+                    } catch (_: Throwable) {
                         false
                     }
                 )
