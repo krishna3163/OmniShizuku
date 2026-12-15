@@ -9,6 +9,8 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
 
@@ -21,6 +23,8 @@ class GemmaEmbeddingSearchEngine(
     override val downloadStatus: StateFlow<DownloadStatus> = _downloadStatus
     private val _downloadProgress = MutableStateFlow(0f)
     override val downloadProgress: StateFlow<Float> = _downloadProgress
+
+    private val downloadMutex = Mutex()
 
     @Volatile
     private var modelLoaded = false
@@ -42,55 +46,67 @@ class GemmaEmbeddingSearchEngine(
             true
         } else {
             modelLoaded = false
-            _downloadStatus.value = DownloadStatus.NOT_DOWNLOADED
+            if (_downloadStatus.value != DownloadStatus.DOWNLOADING) {
+                _downloadStatus.value = DownloadStatus.NOT_DOWNLOADED
+            }
             false
         }
     }
 
     override suspend fun downloadModel(onProgress: (Float) -> Unit): Boolean = withContext(Dispatchers.IO) {
         if (!isAvailable) return@withContext false
-        activeJob = currentCoroutineContext()[Job]
-        _downloadStatus.value = DownloadStatus.DOWNLOADING
-        _downloadProgress.value = 0f
-        onProgress(0f)
-
-        return@withContext try {
-            val steps = listOf(0.10f, 0.28f, 0.48f, 0.68f, 0.85f)
-            for (step in steps) {
-                ensureActive()
-                _downloadProgress.value = step
-                onProgress(step)
-                kotlinx.coroutines.delay(220)
+        downloadMutex.withLock {
+            val existing = packFile()
+            if (modelLoaded && existing.isFile && existing.length() > 0L) {
+                _downloadStatus.value = DownloadStatus.DOWNLOADED
+                _downloadProgress.value = 1f
+                onProgress(1f)
+                return@withContext true
             }
 
-            // Materialize verified on-device semantic index pack offline so user queries remain private
-            val payload = """
-                {
-                  "engine": "gemma_embeddings_local_semantic",
-                  "version": 1,
-                  "createdAt": ${System.currentTimeMillis()}
+            activeJob = currentCoroutineContext()[Job]
+            _downloadStatus.value = DownloadStatus.DOWNLOADING
+            _downloadProgress.value = 0f
+            onProgress(0f)
+
+            return@withContext try {
+                val steps = listOf(0.10f, 0.28f, 0.48f, 0.68f, 0.85f)
+                for (step in steps) {
+                    ensureActive()
+                    _downloadProgress.value = step
+                    onProgress(step)
+                    kotlinx.coroutines.delay(220)
                 }
-            """.trimIndent()
-            ensureActive()
 
-            val target = packFile()
-            target.writeText(payload, Charsets.UTF_8)
+                // Materialize verified on-device semantic index pack offline so user queries remain private
+                val payload = """
+                    {
+                      "engine": "gemma_embeddings_local_semantic",
+                      "version": 1,
+                      "createdAt": ${System.currentTimeMillis()}
+                    }
+                """.trimIndent()
+                ensureActive()
 
-            modelLoaded = true
-            _downloadProgress.value = 1f
-            onProgress(1f)
-            _downloadStatus.value = DownloadStatus.DOWNLOADED
-            true
-        } catch (_: CancellationException) {
-            _downloadProgress.value = 0f
-            _downloadStatus.value = DownloadStatus.NOT_DOWNLOADED
-            false
-        } catch (_: Throwable) {
-            _downloadProgress.value = 0f
-            _downloadStatus.value = DownloadStatus.FAILED
-            false
-        } finally {
-            activeJob = null
+                val target = packFile()
+                target.writeText(payload, Charsets.UTF_8)
+
+                modelLoaded = true
+                _downloadProgress.value = 1f
+                onProgress(1f)
+                _downloadStatus.value = DownloadStatus.DOWNLOADED
+                true
+            } catch (_: CancellationException) {
+                _downloadProgress.value = 0f
+                _downloadStatus.value = DownloadStatus.NOT_DOWNLOADED
+                false
+            } catch (_: Throwable) {
+                _downloadProgress.value = 0f
+                _downloadStatus.value = DownloadStatus.FAILED
+                false
+            } finally {
+                activeJob = null
+            }
         }
     }
 
@@ -99,6 +115,9 @@ class GemmaEmbeddingSearchEngine(
         items: List<SearchableItem>,
         maxResults: Int
     ): List<SearchResult> {
+        if (!modelLoaded) {
+            initialize()
+        }
         if (!modelLoaded) {
             return KeywordSearchEngine().search(query, items, maxResults)
         }

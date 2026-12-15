@@ -18,6 +18,7 @@ class SearchEngineRepositoryImpl(
     private val _currentEngine = MutableStateFlow(SearchEngineType.KEYWORD)
     override val currentEngine: SearchEngineType
         get() = _currentEngine.value
+    override val currentEngineFlow: StateFlow<SearchEngineType> = _currentEngine
 
     private val keywordEngine = KeywordSearchEngine()
     private val gemmaEngine = GemmaEmbeddingSearchEngine(context)
@@ -86,6 +87,17 @@ class SearchEngineRepositoryImpl(
         refreshInfos()
     }
 
+    override suspend fun ensureEngineReady(type: SearchEngineType): Boolean {
+        if (type == SearchEngineType.KEYWORD) return true
+        val engine = getEngine(type) ?: return false
+        if (!engine.isAvailable) return false
+        if (engine.initialize()) {
+            refreshInfos()
+            return true
+        }
+        return downloadModel(type) {}
+    }
+
     override suspend fun downloadModel(type: SearchEngineType, onProgress: (Float) -> Unit): Boolean {
         val engine = getEngine(type) ?: return false
         refreshInfos()
@@ -148,9 +160,18 @@ class SearchEngineRepositoryImpl(
 
 class SearchEngineRepositoryProvider {
     companion object {
+        @Volatile
+        private var instance: SearchEngineRepository? = null
+
         fun create(context: Context): SearchEngineRepository {
-            val prefs = context.getSharedPreferences("search_engine_prefs", Context.MODE_PRIVATE)
-            return SearchEngineRepositoryImpl(context, prefs)
+            instance?.let { return it }
+            return synchronized(this) {
+                instance ?: run {
+                    val appContext = context.applicationContext ?: context
+                    val prefs = appContext.getSharedPreferences("search_engine_prefs", Context.MODE_PRIVATE)
+                    SearchEngineRepositoryImpl(appContext, prefs).also { instance = it }
+                }
+            }
         }
     }
 }
