@@ -550,6 +550,14 @@ fun LabsScreen(
                 "Labs Store", Icons.Outlined.Storefront, Detail.LABS_STORE,
                 LabCategory.PLUGINS, "labs store plugin market zip apk github audit install"
             ),
+            LabEntry(
+                "Wallpaper Studio", Icons.Outlined.Wallpaper, Detail.WALLPAPER,
+                LabCategory.UTILITIES, "wallpaper studio hd 4k material you editor download collections"
+            ),
+            LabEntry(
+                "Wallpaper Labs", Icons.Outlined.Science, Detail.WALLPAPER_LABS,
+                LabCategory.SYSTEM_CONTROLS, "wallpaper labs experiments palette parallax blur live video api"
+            ),
         )
     }
 
@@ -2251,5 +2259,4 @@ private fun LabGridCard(
         }
     }
 }
-
 
