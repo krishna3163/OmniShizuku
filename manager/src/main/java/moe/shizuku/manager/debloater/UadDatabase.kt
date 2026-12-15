@@ -7,12 +7,19 @@ import moe.shizuku.manager.module.ModuleCatalog
 import org.json.JSONObject
 import java.io.File
 
-enum class UadSafety(val label: String, val rank: Int) {
-    RECOMMENDED("Recommended", 0),
-    ADVANCED("Advanced", 1),
-    EXPERT("Expert", 2),
-    UNSAFE("Unsafe", 3),
-    UNLISTED("Unlisted", 4);
+enum class DebloatRiskLevel(val label: String, val rank: Int) {
+    SAFE("Safe", 0),
+    MODERATE("Moderate", 1),
+    ADVANCED("Advanced", 2),
+    CRITICAL("Critical", 3)
+}
+
+enum class UadSafety(val label: String, val rank: Int, val riskLevel: DebloatRiskLevel) {
+    RECOMMENDED("Recommended", 0, DebloatRiskLevel.SAFE),
+    ADVANCED("Advanced", 1, DebloatRiskLevel.MODERATE),
+    EXPERT("Expert", 2, DebloatRiskLevel.ADVANCED),
+    UNSAFE("Unsafe", 3, DebloatRiskLevel.CRITICAL),
+    UNLISTED("Unlisted", 4, DebloatRiskLevel.MODERATE);
 
     companion object {
         fun fromRaw(raw: String?): UadSafety = when (raw?.trim()?.lowercase()) {
@@ -60,6 +67,49 @@ object UadDatabase {
 
     fun hasSyncedDatabase(context: Context): Boolean =
         File(context.filesDir, CACHE_FILE_NAME).isFile
+
+    private val ESSENTIAL_PROTECTED_PACKAGES = setOf(
+        "android",
+        "com.android.systemui",
+        "com.android.settings",
+        "com.android.phone",
+        "com.android.server.telecom",
+        "com.android.providers.telephony",
+        "com.android.providers.contacts",
+        "com.android.providers.settings",
+        "com.android.packageinstaller",
+        "com.google.android.packageinstaller",
+        "com.android.permissioncontroller",
+        "com.google.android.permissioncontroller",
+        "com.android.inputmethod.latin",
+        "com.krishna.omnishizuku",
+        "moe.shizuku.privileged.api"
+    )
+
+    fun isEssentialProtected(packageName: String, safety: UadSafety = UadSafety.UNLISTED): Boolean =
+        safety == UadSafety.UNSAFE || packageName in ESSENTIAL_PROTECTED_PACKAGES
+
+    fun exportListJson(packages: List<String>, name: String = "OmniShizuku Debloat List"): String {
+        val root = JSONObject()
+        root.put("name", name)
+        root.put("exportedAtMs", System.currentTimeMillis())
+        val arr = org.json.JSONArray()
+        packages.distinct().sorted().forEach { arr.put(it) }
+        root.put("packages", arr)
+        return root.toString(2)
+    }
+
+    fun importListJson(raw: String): List<String> = runCatching {
+        val trimmed = raw.trim()
+        if (trimmed.startsWith("[")) {
+            val arr = org.json.JSONArray(trimmed)
+            (0 until arr.length()).mapNotNull { arr.optString(it).takeIf { p -> p.isNotBlank() } }
+        } else {
+            val obj = JSONObject(trimmed)
+            val arr = obj.optJSONArray("packages") ?: return emptyList()
+            (0 until arr.length()).mapNotNull { arr.optString(it).takeIf { p -> p.isNotBlank() } }
+        }
+    }.getOrDefault(emptyList())
 
     suspend fun syncOnlineDatabase(
         context: Context,

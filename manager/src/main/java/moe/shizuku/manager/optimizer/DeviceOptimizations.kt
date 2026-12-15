@@ -50,6 +50,9 @@ data class OptimizationFeatureSpec(
     val applyCommand: String?,
     val resetCommand: String?,
     val expectedAppliedValue: String? = null,
+    val experimental: Boolean = false,
+    val expectedImpact: String = "Improves responsiveness or resource efficiency.",
+    val potentialDrawbacks: String = "Minimal; reversible via Restore.",
     val checkSupport: (Context) -> Pair<Boolean, String> = { true to "Supported on Android ${Build.VERSION.RELEASE}" }
 )
 
@@ -74,7 +77,11 @@ data class OptimizationScoreReport(
     val categories: List<CategoryScore>,
     val recommendations: List<String>,
     val previousScore: Int?,
-    val evaluatedAtMs: Long
+    val evaluatedAtMs: Long,
+    val statusLabel: String = "Good",
+    val appliedCount: Int = 0,
+    val pendingCount: Int = 0,
+    val healthSummary: String = ""
 )
 
 enum class HardwareAwareProfile(
@@ -92,9 +99,9 @@ enum class HardwareAwareProfile(
         title = "Adaptive Endurance",
         subtitle = "Adaptive battery, Wi-Fi/BLE radio saving, standby & stock-safe animation smoothness."
     ),
-    RYTUNEX_FLUID(
+    OMNISHIZUKU_FLUID(
         id = "rytunex_fluid",
-        title = "RyTuneX Fluid",
+        title = "OmniShizuku Fluid",
         subtitle = "Responsive animation curves (0.5x), pointer boost, predictive back & cached freezer."
     ),
     RESET_STOCK(
@@ -125,6 +132,40 @@ data class FeatureExecResult(
     val message: String,
     val errorDetails: String? = null
 )
+
+data class ProfileApplyResult(
+    val profile: HardwareAwareProfile,
+    val succeeded: List<String>,
+    val failed: List<Pair<String, String>>
+) {
+    val appliedCount: Int get() = succeeded.size
+    val totalAttempted: Int get() = succeeded.size + failed.size
+}
+
+data class ZramCompactionResult(
+    val supported: Boolean,
+    val beforeUsedKb: Long?,
+    val beforeOrigKb: Long?,
+    val afterUsedKb: Long?,
+    val afterOrigKb: Long?,
+    val message: String
+)
+
+data class CleanableStorageReport(
+    val appCacheBytes: Long,
+    val diagnosticBytes: Long,
+    val notes: String
+) {
+    val totalRecoverableBytes: Long get() = appCacheBytes + diagnosticBytes
+}
+
+enum class DnsPresetOption(val label: String, val hostname: String?) {
+    STOCK("Stock / Automatic", null),
+    CLOUDFLARE("Cloudflare (1.1.1.1)", "one.one.one.one"),
+    ADGUARD("AdGuard DNS", "dns.adguard-dns.com"),
+    QUAD9("Quad9", "dns.quad9.net"),
+    GOOGLE("Google DNS", "dns.google")
+}
 
 object DeviceOptimizations {
 
@@ -217,6 +258,7 @@ object DeviceOptimizations {
         ),
         OptimizationFeatureSpec(
             id = "gpu_game_driver",
+            experimental = true,
             category = OptimizationCategory.INPUT_GPU,
             title = "Hardware Game Driver Preference",
             description = "Prefer production updatable game driver where OEM exposes updatable_driver_all_apps.",
@@ -230,6 +272,7 @@ object DeviceOptimizations {
         ),
         OptimizationFeatureSpec(
             id = "gpu_hw2d_vulkan",
+            experimental = true,
             category = OptimizationCategory.INPUT_GPU,
             title = "HWUI 2D / Vulkan Graphics Backend Inspection",
             description = "Read-only probe of active debug.hwui.renderer property (never forced on stock ROMs).",
@@ -242,6 +285,7 @@ object DeviceOptimizations {
         ),
         OptimizationFeatureSpec(
             id = "gpu_comp_force",
+            experimental = true,
             category = OptimizationCategory.INPUT_GPU,
             title = "SurfaceFlinger GPU Compositing Status",
             description = "Read-only verification of active composition mode via SurfaceFlinger state.",
@@ -267,6 +311,7 @@ object DeviceOptimizations {
         ),
         OptimizationFeatureSpec(
             id = "mem_bg_compaction",
+            experimental = true,
             category = OptimizationCategory.INPUT_GPU,
             title = "Background Process Compaction",
             description = "Enables Android ActivityManager ZRAM process compaction via device_config.",
@@ -307,6 +352,7 @@ object DeviceOptimizations {
         ),
         OptimizationFeatureSpec(
             id = "net_wifi_throttle",
+            experimental = true,
             category = OptimizationCategory.NETWORK_LATENCY,
             title = "Wi-Fi Scan Throttle Bypass",
             description = "Controls foreground Wi-Fi scan throttling (0 = bypass throttling).",
@@ -650,12 +696,33 @@ object DeviceOptimizations {
         val overall = cats.map { it.score }.average().toInt()
         prefs.edit().putInt(KEY_LAST_SCORE, overall).apply()
 
+        val statusLabel = when {
+            overall >= 85 -> "Optimal"
+            overall >= 70 -> "Good"
+            overall >= 50 -> "Needs Attention"
+            else -> "Critical"
+        }
+        val appliedCount = listOf(
+            backendUp,
+            anim < 1.0f,
+            phantomDisabled,
+            adaptiveBat == 1,
+            stayAwake == 0,
+            SystemStats.hasZram()
+        ).count { it }
+        val pendingCount = cats.count { it.recommendation != null }
+        val healthSummary = "$statusLabel ($overall/100) · $appliedCount active optimizations · $pendingCount pending"
+
         OptimizationScoreReport(
             overallScore = overall,
             categories = cats,
             recommendations = cats.mapNotNull { it.recommendation },
             previousScore = previous,
-            evaluatedAtMs = System.currentTimeMillis()
+            evaluatedAtMs = System.currentTimeMillis(),
+            statusLabel = statusLabel,
+            appliedCount = appliedCount,
+            pendingCount = pendingCount,
+            healthSummary = healthSummary
         )
     }
 
@@ -668,35 +735,52 @@ object DeviceOptimizations {
             raw?.let { JSONObject(it) }
         }.getOrNull()
 
+        val displayInfo = DeviceHardwareInfo.readDisplayInfo(context)
+        val maxHz = displayInfo.supportedRefreshRatesHz.maxOrNull() ?: 60
+
         val desired = when (profile) {
-            HardwareAwareProfile.EXTREME_GAMING -> listOf(
-                Triple("Window Animation Scale", "global:window_animation_scale", "0.25"),
-                Triple("Transition Scale", "global:transition_animation_scale", "0.25"),
-                Triple("Animator Scale", "global:animator_duration_scale", "0.25"),
-                Triple("Wi-Fi Scan Throttle", "global:wifi_scan_throttle_enabled", "0"),
-                Triple("Game Driver", "global:updatable_driver_all_apps", "1")
-            )
-            HardwareAwareProfile.ADAPTIVE_ENDURANCE -> listOf(
-                Triple("Window Animation Scale", "global:window_animation_scale", "1.0"),
-                Triple("Adaptive Battery", "global:adaptive_battery_management_enabled", "1"),
-                Triple("Background Wi-Fi Scan", "global:wifi_scan_always_enabled", "0"),
-                Triple("Cached Apps Freezer", "global:cached_apps_freezer", "enabled")
-            )
-            HardwareAwareProfile.RYTUNEX_FLUID -> listOf(
-                Triple("Window Animation Scale", "global:window_animation_scale", "0.5"),
-                Triple("Transition Scale", "global:transition_animation_scale", "0.5"),
-                Triple("Animator Scale", "global:animator_duration_scale", "0.5"),
-                Triple("Pointer Speed", "system:pointer_speed", "2"),
-                Triple("Cached Apps Freezer", "global:cached_apps_freezer", "enabled")
-            )
+            HardwareAwareProfile.EXTREME_GAMING -> buildList {
+                if (maxHz > 60) {
+                    add(Triple("Peak Refresh Rate", "system:peak_refresh_rate", "$maxHz.0"))
+                    add(Triple("Min Refresh Rate", "system:min_refresh_rate", "$maxHz.0"))
+                }
+                add(Triple("Window Animation Scale", "global:window_animation_scale", "0.25"))
+                add(Triple("Transition Scale", "global:transition_animation_scale", "0.25"))
+                add(Triple("Animator Scale", "global:animator_duration_scale", "0.25"))
+                add(Triple("Disable GPU Window Blur", "global:disable_window_blurs", "1"))
+                add(Triple("Game Driver", "global:updatable_driver_all_apps", "1"))
+            }
+            HardwareAwareProfile.ADAPTIVE_ENDURANCE -> buildList {
+                if (maxHz > 60) {
+                    add(Triple("Peak Refresh Rate", "system:peak_refresh_rate", "60.0"))
+                }
+                add(Triple("Window Animation Scale", "global:window_animation_scale", "0.5"))
+                add(Triple("Transition Scale", "global:transition_animation_scale", "0.5"))
+                add(Triple("Adaptive Battery", "global:adaptive_battery_management_enabled", "1"))
+                add(Triple("Background Wi-Fi Scan", "global:wifi_scan_always_enabled", "0"))
+                add(Triple("Background BLE Scan", "global:ble_scan_always_enabled", "0"))
+                add(Triple("Cached Apps Freezer", "global:cached_apps_freezer", "enabled"))
+            }
+            HardwareAwareProfile.OMNISHIZUKU_FLUID -> buildList {
+                add(Triple("Window Animation Scale", "global:window_animation_scale", "0.5"))
+                add(Triple("Transition Scale", "global:transition_animation_scale", "0.5"))
+                add(Triple("Animator Scale", "global:animator_duration_scale", "0.5"))
+                add(Triple("Pointer Speed", "system:pointer_speed", "2"))
+                add(Triple("Cached Apps Freezer", "global:cached_apps_freezer", "enabled"))
+            }
             HardwareAwareProfile.RESET_STOCK -> {
                 val keys = listOf(
+                    "system:peak_refresh_rate" to "${maxHz}.0",
+                    "system:min_refresh_rate" to "60.0",
                     "global:window_animation_scale" to "1.0",
                     "global:transition_animation_scale" to "1.0",
                     "global:animator_duration_scale" to "1.0",
+                    "global:disable_window_blurs" to "0",
                     "global:wifi_scan_throttle_enabled" to "1",
                     "global:updatable_driver_all_apps" to "0",
                     "global:wifi_scan_always_enabled" to "1",
+                    "global:ble_scan_always_enabled" to "1",
+                    "global:adaptive_battery_management_enabled" to "1",
                     "global:cached_apps_freezer" to "default",
                     "system:pointer_speed" to "0"
                 )
@@ -713,8 +797,11 @@ object DeviceOptimizations {
             val name = key.substringAfter(':')
             val prev = readFeatureValue(context, "settings get $scope $name")
             val apiOk = when (name) {
-                "wifi_scan_throttle_enabled", "updatable_driver_all_apps", "cached_apps_freezer" ->
+                "wifi_scan_throttle_enabled", "updatable_driver_all_apps", "cached_apps_freezer",
+                "peak_refresh_rate", "min_refresh_rate" ->
                     Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
+                "disable_window_blurs" ->
+                    Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
                 else -> true
             }
             ProfileChangeItem(
@@ -761,5 +848,223 @@ object DeviceOptimizations {
             prefs.edit().putString(KEY_BACKUP_VALUES, backup.toString()).apply()
         }
         appliedCount to totalAttempted
+    }
+
+    suspend fun applyHardwareProfileDetailed(
+        context: Context,
+        preview: ProfilePreviewReport
+    ): ProfileApplyResult = withContext(Dispatchers.IO) {
+        val prefs = context.getSharedPreferences(PREFS_OPT, Context.MODE_PRIVATE)
+        val backup = runCatching {
+            JSONObject(prefs.getString(KEY_BACKUP_VALUES, "{}") ?: "{}")
+        }.getOrDefault(JSONObject())
+
+        val succeeded = mutableListOf<String>()
+        val failed = mutableListOf<Pair<String, String>>()
+
+        preview.changes.forEach { ch ->
+            if (!ch.supported) {
+                failed += ch.featureTitle to ch.note
+                return@forEach
+            }
+            if (preview.profile != HardwareAwareProfile.RESET_STOCK && !backup.has(ch.targetSetting)) {
+                backup.put(ch.targetSetting, ch.previousValue)
+            }
+            val scope = ch.targetSetting.substringBefore(':')
+            val key = ch.targetSetting.substringAfter(':')
+            val (ok, out, err) = executePrivileged("settings put $scope $key ${ch.nextValue}")
+            if (ok) {
+                succeeded += "${ch.featureTitle} (${ch.previousValue} → ${ch.nextValue})"
+            } else {
+                failed += ch.featureTitle to (err.ifBlank { out }.ifBlank { "Device refused change" })
+            }
+        }
+        if (preview.profile == HardwareAwareProfile.RESET_STOCK) {
+            prefs.edit().remove(KEY_BACKUP_VALUES).apply()
+        } else {
+            prefs.edit().putString(KEY_BACKUP_VALUES, backup.toString()).apply()
+        }
+        ProfileApplyResult(preview.profile, succeeded, failed)
+    }
+
+    suspend fun applyRefreshRateHz(hz: Int?): FeatureExecResult = withContext(Dispatchers.IO) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
+            return@withContext FeatureExecResult(false, "Unsupported", "Refresh rate control requires Android 11+ (API 30).")
+        }
+        val cmd = if (hz == null) {
+            "settings delete system peak_refresh_rate && settings delete system min_refresh_rate"
+        } else {
+            "settings put system peak_refresh_rate $hz.0 && settings put system min_refresh_rate $hz.0"
+        }
+        val (ok, out, err) = executePrivileged(cmd)
+        val after = readShellOrSettings("settings get system peak_refresh_rate")
+        FeatureExecResult(
+            success = ok,
+            currentValue = after,
+            message = if (ok) {
+                if (hz == null) "Restored dynamic stock refresh rate." else "Locked refresh rate to $hz Hz."
+            } else "Failed to set refresh rate.",
+            errorDetails = if (ok) null else err.ifBlank { out }
+        )
+    }
+
+    suspend fun applyAllAnimationScales(scale: Float): FeatureExecResult = withContext(Dispatchers.IO) {
+        val v = if (scale == 0f) "0.0" else scale.toString()
+        val cmd = "settings put global window_animation_scale $v && " +
+            "settings put global transition_animation_scale $v && " +
+            "settings put global animator_duration_scale $v"
+        val (ok, out, err) = executePrivileged(cmd)
+        FeatureExecResult(
+            success = ok,
+            currentValue = "${v}x",
+            message = if (ok) "All animation scales set to ${v}x." else "Failed to update animation scales.",
+            errorDetails = if (ok) null else err.ifBlank { out }
+        )
+    }
+
+    suspend fun applyResolutionScale(context: Context, scalePercent: Int): FeatureExecResult = withContext(Dispatchers.IO) {
+        val display = DeviceHardwareInfo.readDisplayInfo(context)
+        val cmd = if (scalePercent >= 100) {
+            "wm size reset"
+        } else {
+            val (w, h) = DeviceHardwareInfo.computeScaledResolution(display.widthPx, display.heightPx, scalePercent)
+            "wm size ${w}x${h}"
+        }
+        val (ok, out, err) = executePrivileged(cmd)
+        val after = readShellOrSettings("wm size")
+        FeatureExecResult(
+            success = ok,
+            currentValue = after,
+            message = if (ok) {
+                if (scalePercent >= 100) "Reset display resolution to native (${display.widthPx}x${display.heightPx})."
+                else "Scaled render resolution to $scalePercent%."
+            } else "Failed to change render resolution.",
+            errorDetails = if (ok) null else err.ifBlank { out }
+        )
+    }
+
+    suspend fun applyDnsPreset(preset: DnsPresetOption): FeatureExecResult = withContext(Dispatchers.IO) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) {
+            return@withContext FeatureExecResult(false, "Unsupported", "Private DNS requires Android 9+ (API 28).")
+        }
+        val cmd = if (preset.hostname == null) {
+            "settings put global private_dns_mode opportunistic"
+        } else {
+            "settings put global private_dns_mode hostname && settings put global private_dns_specifier ${preset.hostname}"
+        }
+        val (ok, out, err) = executePrivileged(cmd)
+        val mode = readShellOrSettings("settings get global private_dns_mode")
+        FeatureExecResult(
+            success = ok,
+            currentValue = mode,
+            message = if (ok) "Private DNS set to ${preset.label}." else "Failed to update Private DNS.",
+            errorDetails = if (ok) null else err.ifBlank { out }
+        )
+    }
+
+    suspend fun applyBatterySaverTrigger(percent: Int): FeatureExecResult = withContext(Dispatchers.IO) {
+        val clamped = percent.coerceIn(0, 75)
+        val (ok, out, err) = executePrivileged("settings put global low_power_trigger_level $clamped")
+        FeatureExecResult(
+            success = ok,
+            currentValue = if (clamped == 0) "Off" else "$clamped%",
+            message = if (ok) {
+                if (clamped == 0) "Automatic Battery Saver trigger disabled." else "Automatic Battery Saver trigger set to $clamped%."
+            } else "Failed to update Battery Saver trigger.",
+            errorDetails = if (ok) null else err.ifBlank { out }
+        )
+    }
+
+    suspend fun runZramCompaction(context: Context): ZramCompactionResult = withContext(Dispatchers.IO) {
+        if (!SystemStats.hasZram()) {
+            return@withContext ZramCompactionResult(false, null, null, null, null, "ZRAM (/sys/block/zram0) is not exposed by this kernel.")
+        }
+        val before = SystemStats.snapshot(context).memory
+        val (ok, _, err) = executePrivileged("echo 1 > /sys/block/zram0/compact 2>/dev/null || am send-trim-memory --user 0 com.android.systemui RUNNING_LOW")
+        val after = SystemStats.snapshot(context).memory
+        ZramCompactionResult(
+            supported = true,
+            beforeUsedKb = before.zramUsedKb,
+            beforeOrigKb = before.zramOriginalKb,
+            afterUsedKb = after.zramUsedKb,
+            afterOrigKb = after.zramOriginalKb,
+            message = if (ok) "ZRAM / memory compaction triggered." else "Compaction limited on non-root shell: ${err.ifBlank { "permission denied" }}"
+        )
+    }
+
+    suspend fun inspectCleanableStorage(context: Context): CleanableStorageReport = withContext(Dispatchers.IO) {
+        val ownCache = dirSizeBytes(context.cacheDir) + (context.externalCacheDir?.let { dirSizeBytes(it) } ?: 0L)
+        var diagBytes = 0L
+        if (hasPrivilegedBackend()) {
+            val duOut = executePrivileged("du -sk /data/anr /data/tombstones 2>/dev/null").second
+            duOut.lineSequence().forEach { line ->
+                val kb = line.trim().split(Regex("\\s+")).firstOrNull()?.toLongOrNull() ?: 0L
+                diagBytes += kb * 1024L
+            }
+        }
+        CleanableStorageReport(
+            appCacheBytes = ownCache,
+            diagnosticBytes = diagBytes,
+            notes = if (hasPrivilegedBackend()) {
+                "Includes OmniShizuku cache + system ANR/tombstone diagnostics (user files untouched)."
+            } else {
+                "App-local cache only; start Shizuku/Root to inspect system caches and tombstones."
+            }
+        )
+    }
+
+    suspend fun cleanCachesAndDiagnostics(context: Context): FeatureExecResult = withContext(Dispatchers.IO) {
+        runCatching { context.cacheDir.deleteRecursively() }
+        runCatching { context.externalCacheDir?.deleteRecursively() }
+        if (!hasPrivilegedBackend()) {
+            return@withContext FeatureExecResult(true, "Local cache cleared", "Cleared OmniShizuku local cache. Grant Shizuku for system-wide `pm trim-caches`.")
+        }
+        val (ok, out, err) = executePrivileged("pm trim-caches 512M")
+        FeatureExecResult(
+            success = ok,
+            currentValue = "Trimmed",
+            message = if (ok) "Cleared app caches (`pm trim-caches 512M`)." else "Cache trim failed.",
+            errorDetails = if (ok) null else err.ifBlank { out }
+        )
+    }
+
+    suspend fun compilePackageArt(packageName: String, mode: String): FeatureExecResult = withContext(Dispatchers.IO) {
+        if (mode == "quicken" && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            return@withContext FeatureExecResult(
+                success = false,
+                currentValue = "Unsupported on Android 12+",
+                message = "`quicken` compiler filter was removed in Android 12 (API 31+); use `speed-profile` or `speed`.",
+                errorDetails = "API restriction"
+            )
+        }
+        val safePkg = packageName.trim()
+        if (!Regex("^[a-zA-Z0-9._]+$").matches(safePkg)) {
+            return@withContext FeatureExecResult(false, "Invalid", "Invalid package name.")
+        }
+        val (ok, out, err) = executePrivileged("cmd package compile -m $mode -f $safePkg")
+        FeatureExecResult(
+            success = ok,
+            currentValue = mode,
+            message = if (ok) "Compiled $safePkg with `$mode`: ${out.ifBlank { "Success" }}" else "ART compilation failed for $safePkg.",
+            errorDetails = if (ok) null else err.ifBlank { out }
+        )
+    }
+
+    fun listThirdPartyPackages(context: Context): List<Pair<String, String>> = runCatching {
+        val pm = context.packageManager
+        pm.getInstalledApplications(0)
+            .filter { (it.flags and ApplicationInfo.FLAG_SYSTEM) == 0 }
+            .map { it.packageName to it.loadLabel(pm).toString() }
+            .sortedBy { it.second.lowercase() }
+    }.getOrDefault(emptyList())
+
+    private fun readShellOrSettings(cmd: String): String {
+        val (ok, out, _) = executePrivileged(cmd)
+        return if (ok) out.lineSequence().firstOrNull()?.trim().orEmpty().ifBlank { "ok" } else "Unavailable"
+    }
+
+    private fun dirSizeBytes(dir: File): Long {
+        if (!dir.exists()) return 0L
+        return dir.walkTopDown().filter { it.isFile }.sumOf { it.length() }
     }
 }

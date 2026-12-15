@@ -58,6 +58,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -101,15 +102,26 @@ private enum class DebloatStateFilter(val label: String) {
     DISABLED("Disabled")
 }
 
+private enum class DebloatOriginFilter(val label: String) {
+    ALL("All Apps"),
+    SYSTEM("System"),
+    USER("User"),
+    PREINSTALLED("Preinstalled")
+}
+
 private data class DebloatAppItem(
     val packageInfo: PackageInfo,
     val label: String,
     val isSystem: Boolean,
+    val isPreinstalled: Boolean,
     val isInstalledForUser: Boolean,
     val isEnabled: Boolean,
+    val installSource: String?,
+    val apkSizeBytes: Long,
     val uadEntry: UadEntry?
 ) {
     val safety: UadSafety get() = uadEntry?.removal ?: UadSafety.UNLISTED
+    val riskLevel: DebloatRiskLevel get() = safety.riskLevel
     val category: String get() = uadEntry?.list ?: if (isSystem) "System" else "User"
     val rowKey: String get() = packageInfo.rowKey()
 }
@@ -121,6 +133,7 @@ private const val KEY_DEBLOATED_HISTORY = "debloated_packages"
 @Composable
 fun DebloaterScreen(
     bottomPadding: androidx.compose.ui.unit.Dp = 0.dp,
+    embedded: Boolean = false,
     onBack: () -> Unit
 ) {
     val context = LocalContext.current
@@ -131,7 +144,10 @@ fun DebloaterScreen(
     var shizukuReady by remember { mutableStateOf(ShizukuStateMachine.isRunning()) }
     var searchQuery by remember { mutableStateOf("") }
     var stateFilter by remember { mutableStateOf(DebloatStateFilter.INSTALLED) }
+    var originFilter by remember { mutableStateOf(DebloatOriginFilter.ALL) }
     var safetyFilter by remember { mutableStateOf<UadSafety?>(null) }
+    var showImportDialog by remember { mutableStateOf(false) }
+    var importJsonText by remember { mutableStateOf("") }
     var categoryFilter by remember { mutableStateOf("All") }
     var selectedPackages by remember { mutableStateOf<Set<String>>(emptySet()) }
     var detailItem by remember { mutableStateOf<DebloatAppItem?>(null) }
@@ -181,13 +197,28 @@ fun DebloaterScreen(
                         val ai = pi.applicationInfo ?: return@mapNotNull null
                         val installedForUser = (ai.flags and ApplicationInfo.FLAG_INSTALLED) != 0
                         val isSystem = (ai.flags and ApplicationInfo.FLAG_SYSTEM) != 0
+                        val isPreinstalled = isSystem || (ai.flags and ApplicationInfo.FLAG_UPDATED_SYSTEM_APP) != 0
                         val label = AppIconCache.getLabel(pm, pi)
+                        val sourcePkg = runCatching {
+                            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
+                                pm.getInstallSourceInfo(pi.packageName).installingPackageName
+                            } else {
+                                @Suppress("DEPRECATION")
+                                pm.getInstallerPackageName(pi.packageName)
+                            }
+                        }.getOrNull()
+                        val apkSize = runCatching {
+                            ai.sourceDir?.let { java.io.File(it).takeIf { f -> f.isFile }?.length() } ?: 0L
+                        }.getOrDefault(0L)
                         DebloatAppItem(
                             packageInfo = pi,
                             label = label,
                             isSystem = isSystem,
+                            isPreinstalled = isPreinstalled,
                             isInstalledForUser = installedForUser,
                             isEnabled = ai.enabled,
+                            installSource = sourcePkg,
+                            apkSizeBytes = apkSize,
                             uadEntry = db[pi.packageName]
                         )
                     }
@@ -204,7 +235,7 @@ fun DebloaterScreen(
         listOf("All") + items.map { it.category }.distinct().sorted()
     }
 
-    val filtered = remember(items, searchQuery, stateFilter, safetyFilter, categoryFilter) {
+    val filtered = remember(items, searchQuery, stateFilter, originFilter, safetyFilter, categoryFilter) {
         val q = searchQuery.trim().lowercase()
         items.filter { item ->
             val stateOk = when (stateFilter) {
@@ -213,13 +244,19 @@ fun DebloaterScreen(
                 DebloatStateFilter.UNINSTALLED -> !item.isInstalledForUser
                 DebloatStateFilter.DISABLED -> item.isInstalledForUser && !item.isEnabled
             }
+            val originOk = when (originFilter) {
+                DebloatOriginFilter.ALL -> true
+                DebloatOriginFilter.SYSTEM -> item.isSystem
+                DebloatOriginFilter.USER -> !item.isSystem
+                DebloatOriginFilter.PREINSTALLED -> item.isPreinstalled
+            }
             val safetyOk = safetyFilter == null || item.safety == safetyFilter
             val catOk = categoryFilter == "All" || item.category == categoryFilter
             val queryOk = q.isEmpty() ||
                 item.label.lowercase().contains(q) ||
                 item.packageInfo.packageName.lowercase().contains(q) ||
                 (item.uadEntry?.description?.lowercase()?.contains(q) == true)
-            stateOk && safetyOk && catOk && queryOk
+            stateOk && originOk && safetyOk && catOk && queryOk
         }
     }
 
@@ -250,6 +287,10 @@ fun DebloaterScreen(
             withContext(Dispatchers.IO) {
                 targets.forEachIndexed { index, item ->
                     val pkg = item.packageInfo.packageName
+                    if ((action == "Uninstall" || action == "Disable") && UadDatabase.isEssentialProtected(pkg, item.safety)) {
+                        batchProgress = (index + 1).toFloat() / total.toFloat()
+                        return@forEachIndexed
+                    }
                     batchStatus = "$action ${item.label} (${index + 1}/$total)"
                     val ok = when (action) {
                         "Uninstall" -> PackageTools.uninstallForUser(context, pkg)
@@ -395,9 +436,39 @@ fun DebloaterScreen(
         )
     }
 
+    if (showImportDialog) {
+        AlertDialog(
+            onDismissRequest = { showImportDialog = false },
+            title = { Text("Import Debloat Package List") },
+            text = {
+                OutlinedTextField(
+                    value = importJsonText,
+                    onValueChange = { importJsonText = it },
+                    label = { Text("Paste JSON array or { \"packages\": [...] }") },
+                    modifier = Modifier.fillMaxWidth().height(160.dp)
+                )
+            },
+            confirmButton = {
+                Button(onClick = {
+                    val imported = UadDatabase.importListJson(importJsonText).toSet()
+                    val matched = items.filter {
+                        it.packageInfo.packageName in imported &&
+                            !UadDatabase.isEssentialProtected(it.packageInfo.packageName, it.safety)
+                    }.map { it.rowKey }.toSet()
+                    selectedPackages = matched
+                    showImportDialog = false
+                    Toast.makeText(context, "Matched ${matched.size} safe packages from list", Toast.LENGTH_SHORT).show()
+                }) { Text("Select Matched") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showImportDialog = false }) { Text("Cancel") }
+            }
+        )
+    }
+
     Scaffold(
         topBar = {
-            TopAppBar(
+            if (!embedded) TopAppBar(
                 title = { Text("Universal Debloater (UAD)") },
                 windowInsets = WindowInsets(0.dp, 0.dp, 0.dp, 0.dp),
                 navigationIcon = {
@@ -581,6 +652,26 @@ fun DebloaterScreen(
                                 unfocusedIndicatorColor = Color.Transparent
                             )
                         )
+
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            DebloatOriginFilter.entries.forEach { origin ->
+                                FilterChip(
+                                    selected = originFilter == origin,
+                                    onClick = { originFilter = origin },
+                                    label = { Text(origin.label) }
+                                )
+                            }
+                            FilterChip(
+                                selected = false,
+                                onClick = { showImportDialog = true },
+                                label = { Text("Import JSON") }
+                            )
+                        }
 
                         Row(
                             modifier = Modifier

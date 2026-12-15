@@ -69,7 +69,15 @@ object AppInstall {
         /** A compiler filter for the install's own dexopt, or null for the platform's choice. */
         val dexoptFilter: String? = null,
         /** The URI the app is told it was referred from, or null for nothing. */
-        val referrer: String? = null
+        val referrer: String? = null,
+        /** PackageManager.INSTALL_REASON_* constant, or null for default. */
+        val installReason: Int? = null,
+        /** PackageInstaller.PACKAGE_SOURCE_* constant (API 33+), or null for default. */
+        val packageSource: Int? = null,
+        /** Request update ownership (API 34+). */
+        val requestUpdateOwnership: Boolean = false,
+        /** Optional subset of split APK filenames to install from a split container. */
+        val selectedSplitNames: Set<String>? = null
     )
 
     sealed interface Outcome {
@@ -116,8 +124,12 @@ object AppInstall {
             // it - each of which is installed in turn, so one broken file does not cost the rest.
             val packages = when {
                 isSplitContainer(target) -> {
-                    val apks = unpackInto(target, work, onOutput)
-                    if (apks.isEmpty()) return@withContext Outcome.Failed("no apk in ${name(target)}")
+                    val allApks = unpackInto(target, work, onOutput)
+                    val selected = options.selectedSplitNames?.takeIf { it.isNotEmpty() }
+                    val apks = if (selected != null) {
+                        allApks.filter { name(it) in selected }
+                    } else allApks
+                    if (apks.isEmpty()) return@withContext Outcome.Failed("no apk selected in ${name(target)}")
                     listOf(Bundle(name(target), apks))
                 }
 
@@ -360,6 +372,21 @@ object AppInstall {
         options.referrer?.trim()?.takeIf { it.isNotEmpty() }?.let {
             add("--referrer")
             add(it)
+        }
+        options.installReason?.let { reason ->
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && reason in 0..4) {
+                add("--install-reason")
+                add(reason.toString())
+            }
+        }
+        options.packageSource?.let { source ->
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && source in 0..4) {
+                add("--package-source")
+                add(source.toString())
+            }
+        }
+        if (options.requestUpdateOwnership && Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            add("--request-update-ownership")
         }
     }
 

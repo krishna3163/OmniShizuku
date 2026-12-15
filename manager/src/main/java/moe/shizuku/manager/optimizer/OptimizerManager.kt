@@ -25,7 +25,7 @@ enum class PerformanceProfile(val id: Int, val title: String, val desc: String) 
     ),
     PERFORMANCE(
         1,
-        "Axeron Gaming Beast",
+        "Extreme Gaming",
         "Zero animation latency (0.0x), performance power mode, hardware acceleration left on."
     ),
     BATTERY_SAVER(
