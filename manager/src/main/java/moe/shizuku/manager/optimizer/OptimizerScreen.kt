@@ -139,7 +139,7 @@ fun OptimizerScreen(
             TopAppBar(
                 title = {
                     Column {
-                        Text("Axeron Gaming & CPU Optimizer")
+                        Text("System Tuning & Optimizer")
                         Text(
                             "Live readings from the kernel. Only controls this phone supports are offered.",
                             style = MaterialTheme.typography.bodySmall,
