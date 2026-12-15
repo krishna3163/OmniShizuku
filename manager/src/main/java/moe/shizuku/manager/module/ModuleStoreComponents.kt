@@ -319,13 +319,14 @@ fun ShizukuAuthorizedAppsView(modifier: Modifier = Modifier) {
     val pm = context.packageManager
     val scope = rememberCoroutineScope()
     var packages by remember { mutableStateOf<List<android.content.pm.PackageInfo>>(emptyList()) }
+    var packageLabels by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     var updatableByPkg by remember { mutableStateOf<Map<String, moe.shizuku.manager.feature.plugin.LabPlugin>>(emptyMap()) }
     var loading by remember { mutableStateOf(true) }
     var serviceRunning by remember { mutableStateOf(false) }
     var checkingUpdates by remember { mutableStateOf(false) }
 
     suspend fun refreshAuthorizedAndUpdates(forceRemote: Boolean) {
-        val (running, pkgs) = withContext(Dispatchers.IO) {
+        val (running, pkgs, labels) = withContext(Dispatchers.IO) {
             val isRunning = ShizukuStateMachine.isRunning()
             val list = if (!isRunning) {
                 emptyList()
@@ -335,7 +336,10 @@ fun ShizukuAuthorizedAppsView(modifier: Modifier = Modifier) {
                     .filterNot { it.packageName == moe.shizuku.manager.dolphy.DOLPHY_COMPANION_PACKAGE }
                     .distinctBy { it.packageName to it.applicationInfo?.uid }
             }
-            isRunning to list
+            val resolvedLabels = list.associate { pi ->
+                pi.rowKey() to moe.shizuku.manager.ui.component.AppIconCache.getLabel(pm, pi)
+            }
+            Triple(isRunning, list, resolvedLabels)
         }
         serviceRunning = running
         val plugins = withContext(Dispatchers.IO) {
@@ -355,6 +359,7 @@ fun ShizukuAuthorizedAppsView(modifier: Modifier = Modifier) {
             } else null
         }.toMap()
         packages = pkgs
+        packageLabels = labels
         updatableByPkg = updatesMap
     }
 
@@ -536,7 +541,9 @@ fun ShizukuAuthorizedAppsView(modifier: Modifier = Modifier) {
 
             items(packages, key = { it.rowKey() }) { pi ->
                 val appInfo = pi.applicationInfo
-                val label = appInfo?.loadLabel(pm)?.toString() ?: pi.packageName
+                val label = packageLabels[pi.rowKey()]
+                    ?: appInfo?.nonLocalizedLabel?.toString()?.takeIf { it.isNotBlank() }
+                    ?: pi.packageName
                 var granted by remember(pi.rowKey()) {
                     mutableStateOf(
                         appInfo != null && AuthorizationManager.granted(pi.packageName, appInfo.uid)
