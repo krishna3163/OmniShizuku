@@ -66,6 +66,8 @@ import androidx.compose.material.icons.outlined.Tune
 import moe.shizuku.manager.feature.plugin.ModularPluginHostScreen
 import moe.shizuku.manager.feature.plugin.ModularPluginSpec
 import moe.shizuku.manager.dns.PrivateDnsScreen
+import moe.shizuku.manager.wallpaper.ui.WallpaperHubScreen
+import moe.shizuku.manager.wallpaper.viewmodel.WallpaperHubTab
 
 @Composable
 fun DetailHost(
@@ -346,6 +348,8 @@ fun DetailHost(
                     Detail.THEME_SETTINGS -> ThemeSettingsScreen(onBackPress = onBack)
                     Detail.APK_ANALYZER -> ApkAnalyzerScreen(onBack = onBack)
                     Detail.HIDDEN_API -> HiddenApiExplorerScreen(onBack = onBack)
+                    Detail.WALLPAPER -> WallpaperHubScreen(initialTab = WallpaperHubTab.DISCOVER, onBack = onBack)
+                    Detail.WALLPAPER_LABS -> WallpaperHubScreen(initialTab = WallpaperHubTab.LABS, onBack = onBack)
                 }
             }
         }
