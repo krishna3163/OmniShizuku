@@ -629,7 +629,16 @@ abstract class HomeActivity : AppActivity() {
                                     pendingDolphySection = null
                                     pendingInstallApkPath = null
                                 },
-                                onOpenDetail = { activeDetail = it }
+                                onOpenDetail = { activeDetail = it },
+                                onOpenSettingsSection = { section ->
+                                    settingsTargetSection = section
+                                    selectedTab = 4
+                                    activeDetail = null
+                                },
+                                onOpenTab = { tab ->
+                                    selectedTab = tab
+                                    activeDetail = null
+                                }
                             )
                         }
                     } else {
