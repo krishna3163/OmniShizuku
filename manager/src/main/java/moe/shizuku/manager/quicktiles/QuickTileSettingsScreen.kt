@@ -447,8 +447,7 @@ fun QuickTileSettingsScreen(
                                 }
                             }
                         }
-                    }
-                } else {
+                    } else {
                     item {
                         Card(
                             modifier = Modifier.fillMaxWidth(),

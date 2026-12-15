@@ -105,7 +105,7 @@ class FreezeAllTileService : BaseLabsTileService() {
                 .map { it.packageName }
             var frozen = 0
             for (pkg in targets) {
-                if (FreezerRepository.freezePackage(this@FreezeAllTileService, pkg).isSuccess) {
+                if (FreezerRepository.freezePackage(this@FreezeAllTileService, pkg) is LabOperationResult.Success) {
                     frozen++
                 }
             }
@@ -146,11 +146,7 @@ class EnforceDozeTileService : BaseLabsTileService() {
         val cfg = EnforceDozeManager.loadConfig(this)
         val next = !cfg.enabled
         EnforceDozeManager.saveConfig(this, cfg.copy(enabled = next))
-        if (next) {
-            EnforceDozeService.start(this)
-        } else {
-            EnforceDozeService.stop(this)
-        }
+        EnforceDozeService.sync(this, next)
         onStartListening()
     }
 }

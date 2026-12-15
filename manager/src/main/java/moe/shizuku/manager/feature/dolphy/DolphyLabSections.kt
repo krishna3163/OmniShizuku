@@ -271,7 +271,7 @@ fun DolphyPluginStoreAndInstalledSection(
     fun refreshCatalog(force: Boolean) {
         scope.launch {
             loadingCatalog = true
-            val res = DolphyPluginsRepository.fetchCatalog(context, forceRefresh = force)
+            val res = DolphyPluginsRepository.fetchCatalogWithCache(context, forceRefresh = force)
             catalog = res.plugins
             catalogWarning = res.warningMessage
             loadingCatalog = false
