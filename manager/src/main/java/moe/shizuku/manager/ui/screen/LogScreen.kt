@@ -124,34 +124,40 @@ private enum class LogFilter(val level: Char? = null) {
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun LogScreen(bottomPadding: Dp, onBack: () -> Unit) {
+fun LogScreen(
+    bottomPadding: Dp,
+    embedded: Boolean = false,
+    onBack: () -> Unit
+) {
     var tab by remember { mutableIntStateOf(0) }
 
     Column(modifier = Modifier.fillMaxSize()) {
-        TopAppBar(
-            title = {
-                Column {
-                    Text(stringResource(R.string.tab_log))
-                    Text(
-                        text = stringResource(
-                            when (tab) {
-                                0 -> R.string.log_tab_app
-                                1 -> R.string.log_tab_capture
-                                else -> R.string.log_tab_saved
-                            }
-                        ),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+        if (!embedded) {
+            TopAppBar(
+                title = {
+                    Column {
+                        Text(stringResource(R.string.tab_log))
+                        Text(
+                            text = stringResource(
+                                when (tab) {
+                                    0 -> R.string.log_tab_app
+                                    1 -> R.string.log_tab_capture
+                                    else -> R.string.log_tab_saved
+                                }
+                            ),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                },
+                windowInsets = WindowInsets(0.dp, 0.dp, 0.dp, 0.dp),
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null)
+                    }
                 }
-            },
-            windowInsets = WindowInsets(0.dp, 0.dp, 0.dp, 0.dp),
-            navigationIcon = {
-                IconButton(onClick = onBack) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null)
-                }
-            }
-        )
+            )
+        }
 
         PrimaryTabRow(selectedTabIndex = tab) {
             Tab(
@@ -169,12 +175,18 @@ fun LogScreen(bottomPadding: Dp, onBack: () -> Unit) {
                 onClick = { tab = 2 },
                 text = { Text(stringResource(R.string.log_tab_saved)) }
             )
+            Tab(
+                selected = tab == 3,
+                onClick = { tab = 3 },
+                text = { Text("Audit & DNS") }
+            )
         }
 
         when (tab) {
             0 -> AppLogTab(bottomPadding)
             1 -> CaptureTab(bottomPadding)
-            else -> SavedTab(bottomPadding)
+            2 -> SavedTab(bottomPadding)
+            else -> SystemAuditTab(bottomPadding)
         }
     }
 }
@@ -245,6 +257,8 @@ private fun AppLogTab(bottomPadding: Dp) {
             if (added > 0) {
                 Toast.makeText(context, context.getString(R.string.log_pulled, added), Toast.LENGTH_SHORT)
                     .show()
+            } else if (!ShizukuStateMachine.isRunning()) {
+                Toast.makeText(context, "Start Shizuku to pull privileged system logs", Toast.LENGTH_SHORT).show()
             }
         }
     }
@@ -470,6 +484,8 @@ private fun CaptureTab(bottomPadding: Dp) {
                 .padding(horizontal = 16.dp, vertical = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
+            val shizukuLive by ShizukuStateMachine.asFlow()
+                .collectAsStateWithLifecycle(initialValue = ShizukuStateMachine.get())
             Button(
                 onClick = {
                     if (Logcat.isRunning()) {
@@ -485,7 +501,7 @@ private fun CaptureTab(bottomPadding: Dp) {
                         }
                     }
                 },
-                enabled = ShizukuStateMachine.isRunning() || Logcat.isRunning()
+                enabled = shizukuLive == ShizukuStateMachine.State.RUNNING || Logcat.isRunning()
             ) {
                 Icon(
                     if (state.running) Icons.Outlined.Stop else Icons.Outlined.PlayArrow,
@@ -702,7 +718,8 @@ private fun SessionRow(
     onShare: () -> Unit,
     onDelete: () -> Unit
 ) {
-    val running = Logcat.isRunning() && Logcat.state.value.file == session.file
+    val logcatState by Logcat.state.collectAsStateWithLifecycle()
+    val running = Logcat.isRunning() && logcatState.file == session.file
 
     ListItem(
         modifier = Modifier.clickable(onClick = onOpen),
@@ -989,6 +1006,77 @@ private fun pulledUpTo(): Long =
 
 private fun setPulledUpTo(at: Long) {
     ShizukuSettings.getPreferences().edit().putLong(PREF_PULLED_UP_TO, at).apply()
+}
+
+@Composable
+private fun SystemAuditTab(bottomPadding: Dp) {
+    val context = LocalContext.current
+    var installerLogs by remember { mutableStateOf(moe.shizuku.manager.install.engine.InstallHistoryStore.load(context)) }
+    var commandLogs by remember { mutableStateOf(moe.shizuku.manager.shell.ShellHistory.load(context)) }
+    var dnsConfig by remember { mutableStateOf<moe.shizuku.manager.dns.PrivateDnsManager.Configuration?>(null) }
+    var filterQuery by remember { mutableStateOf("") }
+
+    LaunchedEffect(Unit) {
+        dnsConfig = moe.shizuku.manager.dns.PrivateDnsManager.getCurrentConfiguration(context)
+    }
+
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 10.dp, bottom = bottomPadding + 16.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        item {
+            SearchField(filterQuery) { filterQuery = it }
+        }
+        item {
+            Text(
+                "DNS Diagnostics & Config",
+                style = MaterialTheme.typography.titleSmall
+            )
+            Text(
+                dnsConfig?.let { "Mode: ${it.mode.title}${it.hostname?.let { h -> " ($h)" }.orEmpty()}" }
+                    ?: "Checking system Private DNS settings...",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        item {
+            Text(
+                "Installer Lab Logs (${installerLogs.size})",
+                style = MaterialTheme.typography.titleSmall
+            )
+        }
+        val filteredInstalls = installerLogs.filter {
+            filterQuery.isBlank() || it.label.contains(filterQuery, true) || it.packageName.contains(filterQuery, true)
+        }.take(20)
+        items(filteredInstalls.size) { idx ->
+            val entry = filteredInstalls[idx]
+            Text(
+                "${entry.label} (${entry.packageName}) — ${entry.reason.label} [${entry.backend}]",
+                style = MaterialTheme.typography.bodySmall
+            )
+        }
+        item {
+            Text(
+                "Command Execution Audit (${commandLogs.size})",
+                style = MaterialTheme.typography.titleSmall
+            )
+        }
+        val filteredCmds = commandLogs.filter {
+            filterQuery.isBlank() || it.command.contains(filterQuery, true)
+        }.take(25)
+        items(filteredCmds.size) { idx ->
+            val cmd = filteredCmds[idx].command.replace(
+                Regex("""(?i)(token|password|passwd|secret|key|auth)=([^\s]+)"""),
+                "$1=***"
+            )
+            Text(
+                "$ $cmd",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
 }
 
 private fun pullLogcat(): Int {

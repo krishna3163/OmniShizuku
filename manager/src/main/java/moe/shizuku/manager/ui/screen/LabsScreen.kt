@@ -395,7 +395,7 @@ fun LabsScreen(
                 LabCategory.UTILITIES, "device details phone hardware"
             ),
             LabEntry(
-                R.string.tab_force_dark, Icons.Outlined.DarkMode, Detail.FORCE_DARK,
+                R.string.tab_force_dark, Icons.Outlined.Contrast, Detail.FORCE_DARK,
                 LabCategory.APP_MANAGEMENT, "dark mode applications"
             ),
             LabEntry(
@@ -407,11 +407,11 @@ fun LabsScreen(
                 LabCategory.SYSTEM_CONTROLS, "power menu reboot"
             ),
             LabEntry(
-                R.string.tab_display, Icons.Outlined.AspectRatio, Detail.DISPLAY,
+                R.string.tab_display, Icons.Outlined.DisplaySettings, Detail.DISPLAY,
                 LabCategory.SYSTEM_CONTROLS, "screen resolution density"
             ),
             LabEntry(
-                R.string.tab_wifi_passwords, Icons.Outlined.Wifi, Detail.WIFI_PASSWORDS,
+                R.string.tab_wifi_passwords, Icons.Outlined.Password, Detail.WIFI_PASSWORDS,
                 LabCategory.SYSTEM_CONTROLS, "wireless network credentials"
             ),
             LabEntry(
@@ -419,12 +419,12 @@ fun LabsScreen(
                 LabCategory.UTILITIES, "file manager browse"
             ),
             LabEntry(
-                R.string.tab_install, Icons.Outlined.Android, Detail.INSTALL,
+                R.string.tab_install, Icons.Outlined.InstallMobile, Detail.INSTALL,
                 LabCategory.UTILITIES,
                 "install apk package apks apkm xapk split bundle bulk zip shizuku"
             ),
             LabEntry(
-                R.string.tab_debloater, Icons.Outlined.Delete, Detail.DEBLOATER,
+                R.string.tab_debloater, Icons.Outlined.CleaningServices, Detail.DEBLOATER,
                 LabCategory.APP_MANAGEMENT, "debloat remove uninstall apps"
             ),
             LabEntry(
@@ -432,15 +432,15 @@ fun LabsScreen(
                 LabCategory.APP_MANAGEMENT, "freeze suspend applications"
             ),
             LabEntry(
-                R.string.tab_systemui_tuner, Icons.Outlined.Settings, Detail.SYSTEMUI_TUNER,
+                R.string.tab_systemui_tuner, Icons.Outlined.Tune, Detail.SYSTEMUI_TUNER,
                 LabCategory.SYSTEM_CONTROLS, "system ui settings status bar"
             ),
             LabEntry(
-                R.string.tab_enforce_doze, Icons.Outlined.DarkMode, Detail.ENFORCE_DOZE,
+                R.string.tab_enforce_doze, Icons.Outlined.Bedtime, Detail.ENFORCE_DOZE,
                 LabCategory.SYSTEM_CONTROLS, "doze battery idle"
             ),
             LabEntry(
-                R.string.tab_private_dns, Icons.Outlined.Wifi, Detail.PRIVATE_DNS,
+                R.string.tab_private_dns, Icons.Outlined.Dns, Detail.PRIVATE_DNS,
                 LabCategory.SYSTEM_CONTROLS, "dns domain name server"
             ),
             LabEntry(
@@ -456,15 +456,15 @@ fun LabsScreen(
                 LabCategory.SYSTEM_CONTROLS, "mixed audio appops focus multiple stream volume"
             ),
             LabEntry(
-                R.string.lab_sound_master, Icons.Outlined.Tune, Detail.SOUND_MASTER,
+                R.string.lab_sound_master, Icons.Outlined.Equalizer, Detail.SOUND_MASTER,
                 LabCategory.SYSTEM_CONTROLS, "per app volume soundmaster routing mixer equalizer"
             ),
             LabEntry(
-                R.string.universalpip, Icons.Outlined.PictureInPicture, Detail.UNIVERSAL_PIP,
+                R.string.universalpip, Icons.Outlined.PictureInPictureAlt, Detail.UNIVERSAL_PIP,
                 LabCategory.SYSTEM_CONTROLS, "force pip picture in picture virtual display floating window"
             ),
             LabEntry(
-                R.string.tab_screen_security, Icons.Outlined.Security, Detail.SECURITY,
+                R.string.tab_screen_security, Icons.Outlined.ScreenshotMonitor, Detail.SECURITY,
                 LabCategory.SYSTEM_CONTROLS, "screen capture protection secure record screenshot drm restriction"
             ),
             LabEntry(
@@ -488,7 +488,7 @@ fun LabsScreen(
                 LabCategory.UTILITIES, "intent activity broadcast fire component"
             ),
             LabEntry(
-                R.string.tools_stealth, Icons.Outlined.VisibilityOff, Detail.STEALTH,
+                R.string.tools_stealth, Icons.Outlined.HideSource, Detail.STEALTH,
                 LabCategory.UTILITIES, "hide shizuku root detection bypass detection"
             ),
             LabEntry(
@@ -501,28 +501,28 @@ fun LabsScreen(
             ),
             LabEntry(
                 R.string.lab_dfroot,
-                Icons.Outlined.Security,
+                Icons.Outlined.DeveloperMode,
                 Detail.DFROOT,
                 LabCategory.SYSTEM_CONTROLS,
                 "root privilege check su shizuku uid environment"
             ),
             LabEntry(
                 R.string.lab_quick_tiles,
-                Icons.Outlined.Widgets,
+                Icons.Outlined.DashboardCustomize,
                 Detail.QUICK_TILES,
                 LabCategory.SYSTEM_CONTROLS,
                 "quick settings tiles private dns usb debugging auto revert toggle qs panel shortcut"
             ),
             LabEntry(
                 R.string.lab_multi_device_shizuku,
-                Icons.Outlined.Link,
+                Icons.Outlined.Devices,
                 Detail.MULTI_DEVICE_SHIZUKU,
                 LabCategory.SYSTEM_CONTROLS,
                 "multi device shizuku remote adb wireless pairing management"
             ),
             LabEntry(
                 R.string.lab_shizuwall,
-                Icons.Outlined.Security,
+                Icons.Outlined.Shield,
                 Detail.SHIZUWALL,
                 LabCategory.SYSTEM_CONTROLS,
                 "shizuwall firewall network block internet security socket trackers iptables"
@@ -537,6 +537,10 @@ fun LabsScreen(
             LabEntry(
                 R.string.lab_theme_patcher, Icons.Outlined.ColorLens, Detail.THEME_PATCHER,
                 LabCategory.SYSTEM_CONTROLS, "theme patcher customization colors styles"
+            ),
+            LabEntry(
+                "Dolphy Hardware Lab", Icons.Outlined.Memory, Detail.DOLPHY,
+                LabCategory.UTILITIES, "dolphy hardware lab ble nfc ir flipper plugins companion"
             ),
             LabEntry(
                 "Theme Settings", Icons.Outlined.Palette, Detail.THEME_SETTINGS,
@@ -649,10 +653,12 @@ fun LabsScreen(
     fun runInstallPlugin(plugin: LabPlugin) {
         if (busyPluginId != null) return
         busyPluginId = plugin.id
-        hubStatusMessage = "Downloading & scanning ${plugin.name}..."
+        hubStatusMessage = "15% · Downloading & scanning ${plugin.name}..."
         scope.launch {
+            var step = 25
             when (val prep = LabPluginManager.prepareAndScanPlugin(context, plugin.definition) { msg ->
-                hubStatusMessage = msg
+                step = (step + 20).coerceAtMost(95)
+                hubStatusMessage = "$step% · $msg"
             }) {
                 is PreparedPluginScan.Scanned -> {
                     hubStatusMessage = null
@@ -866,8 +872,7 @@ fun LabsScreen(
                         contentDescription = if (isGridView) "Switch to list view" else "Switch to grid view"
                     )
                 }
-            },
-            windowInsets = WindowInsets(0.dp, 0.dp, 0.dp, 0.dp)
+            }
         )
 
         OutlinedTextField(
@@ -1577,6 +1582,28 @@ fun LabsScreen(
                                     color = MaterialTheme.colorScheme.primary
                                 )
                             }
+                            val pkgName = plugin.definition.packageName
+                            val hasUpdate = moe.shizuku.manager.feature.plugin.PluginUpdateStore.isUpdateAvailable(context, plugin.id)
+                            val isLauncherHidden = remember(pkgName) {
+                                !pkgName.isNullOrBlank() && runCatching {
+                                    val ai = context.packageManager.getApplicationInfo(pkgName, 0)
+                                    !ai.enabled
+                                }.getOrDefault(false)
+                            }
+                            if (hasUpdate) {
+                                FilledTonalButton(
+                                    onClick = {
+                                        hapticView.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                                        pendingPluginAction = null
+                                        requestInstallPlugin(plugin)
+                                    },
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Icon(Icons.Outlined.SystemUpdate, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Spacer(Modifier.width(6.dp))
+                                    Text("Update Available • Install Update")
+                                }
+                            }
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -1585,7 +1612,21 @@ fun LabsScreen(
                                     onClick = {
                                         hapticView.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
                                         pendingPluginAction = null
-                                        runLaunchPlugin(plugin)
+                                        if (isLauncherHidden && !pkgName.isNullOrBlank()) {
+                                            scope.launch(Dispatchers.IO) {
+                                                runCatching {
+                                                    rikka.shizuku.Shizuku.getBinder()?.let { b ->
+                                                        val svc = moe.shizuku.server.IShizukuService.Stub.asInterface(b)
+                                                        svc.newProcess(arrayOf("sh", "-c", "pm enable $pkgName"), null, null)?.waitFor()
+                                                    }
+                                                }
+                                                withContext(Dispatchers.Main) {
+                                                    runLaunchPlugin(plugin)
+                                                }
+                                            }
+                                        } else {
+                                            runLaunchPlugin(plugin)
+                                        }
                                     },
                                     modifier = Modifier.weight(1f)
                                 ) {
@@ -1608,6 +1649,48 @@ fun LabsScreen(
                                     Icon(Icons.Outlined.Delete, contentDescription = null, modifier = Modifier.size(16.dp))
                                     Spacer(Modifier.width(4.dp))
                                     Text("Uninstall")
+                                }
+                            }
+                            if (!pkgName.isNullOrBlank()) {
+                                OutlinedButton(
+                                    onClick = {
+                                        hapticView.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                                        pendingPluginAction = null
+                                        scope.launch(Dispatchers.IO) {
+                                            val cmd = if (isLauncherHidden) {
+                                                "pm enable $pkgName"
+                                            } else {
+                                                "pm disable-user --user 0 $pkgName"
+                                            }
+                                            val ok = runCatching {
+                                                val b = rikka.shizuku.Shizuku.getBinder() ?: return@runCatching false
+                                                val proc = moe.shizuku.server.IShizukuService.Stub.asInterface(b)
+                                                    .newProcess(arrayOf("sh", "-c", cmd), null, null)
+                                                proc.waitFor() == 0
+                                            }.getOrDefault(false)
+                                            withContext(Dispatchers.Main) {
+                                                Toast.makeText(
+                                                    context,
+                                                    when {
+                                                        !ok -> "Start Shizuku to hide/show apps from drawer"
+                                                        isLauncherHidden -> "${plugin.name} restored to app drawer"
+                                                        else -> "${plugin.name} hidden from app drawer (still accessible from Labs)"
+                                                    },
+                                                    Toast.LENGTH_LONG
+                                                ).show()
+                                                reloadPluginState()
+                                            }
+                                        }
+                                    },
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Icon(
+                                        if (isLauncherHidden) Icons.Outlined.Visibility else Icons.Outlined.VisibilityOff,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                    Spacer(Modifier.width(6.dp))
+                                    Text(if (isLauncherHidden) "Show in App Drawer" else "Hide from App Drawer")
                                 }
                             }
                         }
@@ -1691,14 +1774,16 @@ fun LabsScreen(
                 onConfirmInstall = {
                     pendingAntivirusScan = null
                     busyPluginId = scanned.plugin.id
-                    hubStatusMessage = "Installing ${scanned.plugin.name}..."
+                    hubStatusMessage = "20% · Installing ${scanned.plugin.name}..."
                     scope.launch {
+                        var step = 35
                         val result = LabPluginManager.installScannedFile(
                             context = context,
                             scanned = scanned,
                             allowUnsafeOverride = scanned.report.verdict == AntivirusVerdict.MALICIOUS
                         ) { msg ->
-                            hubStatusMessage = msg
+                            step = (step + 25).coerceAtMost(95)
+                            hubStatusMessage = "$step% · $msg"
                         }
                         val msg = LabPluginManager.handleResultInUi(context, result, openModuleWebUi)
                         hubStatusMessage = msg
@@ -1918,17 +2003,31 @@ private data class LabEntry(
     )
 }
 
-private fun LabPlugin.asLabEntry(): LabEntry = LabEntry(
-    icon = when {
-        kind == PluginKind.ADB_MODULE -> Icons.Outlined.Extension
-        id == "plugin.shizucallrecorder" -> Icons.Outlined.Call
+private fun LabPlugin.asLabEntry(): LabEntry {
+    val keyLower = "$id $name ${definition.category}".lowercase()
+    val resolvedIcon = when {
+        id == "plugin.shizucallrecorder" || "callrecorder" in keyLower || "call recorder" in keyLower -> Icons.Outlined.Call
+        id == "plugin.debloater" || "debloat" in keyLower -> Icons.Outlined.CleaningServices
+        id == "plugin.enforcedoze" || "doze" in keyLower -> Icons.Outlined.Bedtime
+        id == "plugin.shizutools" || "shizutools" in keyLower -> Icons.Outlined.Handyman
+        id == "plugin.wallyou" || "wallpaper" in keyLower || "wallyou" in keyLower -> Icons.Outlined.Wallpaper
+        id == "plugin.dolphy" || "dolphy" in keyLower -> Icons.Outlined.Memory
+        "systemui" in keyLower || "tuner" in keyLower -> Icons.Outlined.Tune
+        "audio" in keyLower || "sound" in keyLower -> Icons.Outlined.GraphicEq
+        "battery" in keyLower || "power" in keyLower -> Icons.Outlined.BatterySaver
+        "firewall" in keyLower || "security" in keyLower || "privacy" in keyLower -> Icons.Outlined.Shield
+        "network" in keyLower || "dns" in keyLower || "wifi" in keyLower -> Icons.Outlined.Public
+        kind == PluginKind.ADB_MODULE -> Icons.Outlined.Layers
         else -> Icons.Outlined.Extension
-    },
-    category = LabCategory.PLUGINS,
-    searchTerms = "$name $description ${definition.packageName.orEmpty()} ${definition.category} plugin ${if (installed) "installed" else "installable"}",
-    labelString = name,
-    plugin = this
-)
+    }
+    return LabEntry(
+        icon = resolvedIcon,
+        category = LabCategory.PLUGINS,
+        searchTerms = "$name $description ${definition.packageName.orEmpty()} ${definition.category} plugin ${if (installed) "installed" else "installable"}",
+        labelString = name,
+        plugin = this
+    )
+}
 
 private fun CustomLabEntry.asLabEntry(): LabEntry = LabEntry(
     icon = when (action) {

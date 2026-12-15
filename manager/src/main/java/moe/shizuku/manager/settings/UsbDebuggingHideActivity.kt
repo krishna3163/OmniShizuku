@@ -5,7 +5,7 @@ import android.os.Bundle
 import android.provider.Settings
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.Text
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -114,7 +114,7 @@ class UsbDebuggingHideActivity : AppActivity() {
                     item {
                         SettingsGroup(title = stringResource(R.string.usb_debugging_hide_apps)) {}
                     }
-                    items(apps, key = { it.packageName }) { app ->
+                    itemsIndexed(apps, key = { index, app -> "${app.packageName}#$index" }) { _, app ->
                         SwitchSettingsRow(
                             icon = R.drawable.ic_system_icon,
                             title = app.label,

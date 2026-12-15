@@ -23,7 +23,6 @@ GRADLE_SUBPROJECTS = [
 ]
 
 EXTRACTED_MANAGER_PACKAGES = [
-    "moe.shizuku.manager.debloater",
     "moe.shizuku.manager.doze",
     "moe.shizuku.manager.audio",
     "moe.shizuku.manager.themepatcher",

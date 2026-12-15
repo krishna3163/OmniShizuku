@@ -43,6 +43,7 @@ import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.LibraryBooks
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -111,6 +112,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.fragment.app.FragmentActivity
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.launch
@@ -194,7 +196,11 @@ private val BARE_SU = Regex("""^su(?:\s+-\s*)?$""")
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ShellScreen(bottomPadding: Dp = 0.dp, onBack: (() -> Unit)? = null) {
+fun ShellScreen(
+    bottomPadding: Dp = 0.dp,
+    embedded: Boolean = false,
+    onBack: (() -> Unit)? = null
+) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val clipboard = LocalClipboardManager.current
@@ -300,7 +306,9 @@ fun ShellScreen(bottomPadding: Dp = 0.dp, onBack: (() -> Unit)? = null) {
     var history by remember { mutableStateOf(ShellHistory.load(context)) }
     var historyIndex by remember { mutableIntStateOf(-1) }
 
-    val shizukuRunning = ShizukuStateMachine.isRunning()
+    val daemonState by ShizukuStateMachine.asFlow()
+        .collectAsStateWithLifecycle(initialValue = ShizukuStateMachine.get())
+    val shizukuRunning = daemonState == ShizukuStateMachine.State.RUNNING
 
     fun feed(line: ShellLine) {
         incoming.trySend(line)
@@ -400,7 +408,6 @@ fun ShellScreen(bottomPadding: Dp = 0.dp, onBack: (() -> Unit)? = null) {
             feed(ShellLine(context.getString(R.string.shell_adb_prefix_dropped), ShellLine.Kind.INFO))
         }
         feed(ShellLine("$cwd $ $command", ShellLine.Kind.COMMAND))
-        history = ShellHistory.record(context, command)
         historyIndex = -1
 
         if (session.isPlainCd(command)) {
@@ -551,6 +558,7 @@ fun ShellScreen(bottomPadding: Dp = 0.dp, onBack: (() -> Unit)? = null) {
             // cannot do without.
             .padding(bottom = bottomPadding)
     ) {
+        if (!embedded) {
         if (searching) {
             // The search takes the bar rather than a row of its own: the title says nothing
             // while you are looking for a line, and the space is worth more to the query.
@@ -710,6 +718,7 @@ fun ShellScreen(bottomPadding: Dp = 0.dp, onBack: (() -> Unit)? = null) {
                 }
             )
         }
+        }
 
         Row(
             modifier = Modifier
@@ -747,9 +756,13 @@ fun ShellScreen(bottomPadding: Dp = 0.dp, onBack: (() -> Unit)? = null) {
                 },
                 label = { Text(stringResource(R.string.shell_backend_root)) }
             )
-            Text(
-                // The tail is the part that says where you are, so a long path keeps its
-                // end and loses its beginning rather than the other way round.
+                TextButton(
+                    onClick = { backend = ShellBackend.LOCAL },
+                    enabled = true
+                ) {
+                    Text(if (backend == ShellBackend.LOCAL) "Local • Active" else "Local")
+                }
+                Text(
                 text = if (cwd.length > 24) "…" + cwd.takeLast(23) else cwd,
                 style = MaterialTheme.typography.bodySmall,
                 fontFamily = FontFamily.Monospace,

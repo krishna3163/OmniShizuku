@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.pm.PackageInfo
 import android.content.pm.PackageManager
 import android.content.Intent
+import moe.shizuku.manager.ui.component.AppIconCache
 import moe.shizuku.manager.utils.Diag
 import moe.shizuku.manager.utils.ShizukuSystemApis
 import moe.shizuku.manager.utils.ShizukuStateMachine
@@ -41,13 +42,18 @@ object InstalledPackages {
         val fromShell = ShizukuSystemApis.getInstalledPackages(
             flags.toLong(), UserHandleCompat.myUserId()
         )
-        if (fromShell.isNotEmpty()) return fromShell
+        if (fromShell.isNotEmpty()) {
+            AppIconCache.preloadLabels(context.packageManager, fromShell)
+            return fromShell
+        }
 
         Diag.info(TAG, "no shell to list the packages, asking this app's own")
 
-        return runCatching { context.packageManager.getInstalledPackages(flags) }
+        val local = runCatching { context.packageManager.getInstalledPackages(flags) }
             .onFailure { Diag.warn(TAG, "this app could not list the packages either") }
             .getOrDefault(emptyList())
+        AppIconCache.preloadLabels(context.packageManager, local)
+        return local
     }
 
     /**

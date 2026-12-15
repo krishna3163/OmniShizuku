@@ -297,7 +297,8 @@ object LabPluginManager {
     suspend fun prepareAndScanPlugin(
         context: Context,
         plugin: LabPluginDefinition,
-        onStatus: (String) -> Unit = {}
+        onStatus: (String) -> Unit = {},
+        onProgress: (Float?) -> Unit = {}
     ): PreparedPluginScan = withContext(Dispatchers.IO) {
         val safeBase = plugin.id.replace(Regex("[^A-Za-z0-9._-]"), "_")
         val scanDir = File(context.cacheDir, "av_scan").apply { mkdirs() }
@@ -326,10 +327,17 @@ object LabPluginManager {
 
                 val stagedFile = File(scanDir, "$safeBase.apk")
                 return@withContext runCatching {
-                    onStatus("Downloading ${plugin.name} APK for antivirus scan...")
-                    ModuleCatalog.stream(downloadUrl) { input ->
-                        stagedFile.outputStream().use { out -> input.copyTo(out) }
+                    onStatus("Downloading ${plugin.name} APK...")
+                    onProgress(null)
+                    ModuleCatalog.streamWithProgress(
+                        url = downloadUrl,
+                        onProgress = { read, total ->
+                            onProgress(if (total > 0) (read.toFloat() / total).coerceIn(0f, 1f) else null)
+                        }
+                    ) { input, _ ->
+                        stagedFile.outputStream().use { out -> input.copyTo(out, bufferSize = 32768) }
                     }
+                    onProgress(null)
                     onStatus("Scanning ${plugin.name} with Antivirus...")
                     val report = PluginAntivirusScanner.scanFile(context, stagedFile)
                     PreparedPluginScan.Scanned(stagedFile, plugin, report)
@@ -354,10 +362,17 @@ object LabPluginManager {
                 if (!zipUrl.isNullOrBlank()) {
                     val stagedFile = File(scanDir, "$safeBase.zip")
                     return@withContext runCatching {
-                        onStatus("Downloading ${plugin.name} ZIP for antivirus scan...")
-                        ModuleCatalog.stream(zipUrl) { input ->
-                            stagedFile.outputStream().use { out -> input.copyTo(out) }
+                        onStatus("Downloading ${plugin.name} ZIP...")
+                        onProgress(null)
+                        ModuleCatalog.streamWithProgress(
+                            url = zipUrl,
+                            onProgress = { read, total ->
+                                onProgress(if (total > 0) (read.toFloat() / total).coerceIn(0f, 1f) else null)
+                            }
+                        ) { input, _ ->
+                            stagedFile.outputStream().use { out -> input.copyTo(out, bufferSize = 32768) }
                         }
+                        onProgress(null)
                         onStatus("Scanning ${plugin.name} with Antivirus...")
                         val report = PluginAntivirusScanner.scanFile(context, stagedFile)
                         PreparedPluginScan.Scanned(stagedFile, plugin, report)
@@ -664,14 +679,39 @@ object LabPluginManager {
                     .apply { extras.forEach { (k, v) -> putExtra(k, v) } }
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
 
-                val launchIntent = if (pluginIntent.resolveActivity(pm) != null) {
+                var launchIntent = if (pluginIntent.resolveActivity(pm) != null) {
                     pluginIntent
                 } else {
                     pm.getLaunchIntentForPackage(pkg)?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 }
 
+                // If the companion APK was hidden / disabled from the app drawer (e.g. ShizuCallRecorder),
+                // re-enable it cleanly via Shizuku or Root before resolving its launch intent again.
                 if (launchIntent == null) {
-                    return PluginOperationResult.Message("Could not launch $pkg.", false)
+                    withContext(Dispatchers.IO) {
+                        val pkgQuoted = moe.shizuku.manager.utils.shellQuote(pkg)
+                        val cmd = "pm unhide $pkgQuoted >/dev/null 2>&1; pm enable --user 0 $pkgQuoted >/dev/null 2>&1 || pm enable $pkgQuoted >/dev/null 2>&1"
+                        if (ShizukuStateMachine.isRunning()) {
+                            runCatching {
+                                val binder = rikka.shizuku.Shizuku.getBinder()
+                                if (binder != null) {
+                                    val svc = moe.shizuku.server.IShizukuService.Stub.asInterface(binder)
+                                    svc.newProcess(arrayOf("sh", "-c", cmd), null, null)?.waitFor()
+                                }
+                            }
+                        } else if (runCatching { Shell.getShell().isRoot }.getOrDefault(false)) {
+                            runCatching { Shell.cmd(cmd).exec() }
+                        }
+                    }
+                    launchIntent = if (pluginIntent.resolveActivity(pm) != null) {
+                        pluginIntent
+                    } else {
+                        pm.getLaunchIntentForPackage(pkg)?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    }
+                }
+
+                if (launchIntent == null) {
+                    return PluginOperationResult.Message("Could not launch $pkg. Make sure Shizuku is running if the app was hidden from drawer.", false)
                 }
                 val launched = runCatching {
                     context.startActivity(launchIntent)

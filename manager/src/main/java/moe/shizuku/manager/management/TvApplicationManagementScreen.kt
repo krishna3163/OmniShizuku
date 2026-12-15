@@ -18,11 +18,15 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -160,17 +164,24 @@ private fun TvAppCard(
         AuthorizationManager.granted(packageName, uid)
     }
     val userId = UserHandleCompat.getUserId(uid)
-    val title = remember(packageName, userId) {
-        val label = applicationInfo.loadLabel(pm).toString()
-        if (userId != UserHandleCompat.myUserId()) {
-            val userInfo = ShizukuSystemApis.getUserInfo(userId)
-            "$label - ${userInfo.name} ($userId)"
-        } else {
-            label
+    val initialTitle = applicationInfo.nonLocalizedLabel?.toString()?.takeIf { it.isNotBlank() } ?: packageName
+    val title by produceState(initialValue = initialTitle, packageName, userId) {
+        value = withContext(Dispatchers.IO) {
+            val label = moe.shizuku.manager.ui.component.AppIconCache.getLabel(pm, packageInfo)
+            if (userId != UserHandleCompat.myUserId()) {
+                val userInfo = ShizukuSystemApis.getUserInfo(userId)
+                "$label - ${userInfo.name} ($userId)"
+            } else {
+                label
+            }
         }
     }
-    val icon = remember(packageName) {
-        applicationInfo.loadIcon(pm).toBitmap(width = 96, height = 96).asImageBitmap()
+    val icon by produceState<ImageBitmap?>(initialValue = null, packageName) {
+        value = withContext(Dispatchers.IO) {
+            runCatching {
+                applicationInfo.loadIcon(pm).toBitmap(width = 96, height = 96).asImageBitmap()
+            }.getOrNull()
+        }
     }
 
     val alpha = if (isSystemInDarkTheme()) 0.3f else 0.12f
@@ -201,11 +212,13 @@ private fun TvAppCard(
                 shape = CircleShape,
                 colors = TvSurfaceDefaults.colors(containerColor = TvMaterialTheme.colorScheme.surfaceVariant)
             ) {
-                Image(
-                    bitmap = icon,
-                    contentDescription = null,
-                    modifier = Modifier.fillMaxSize()
-                )
+                icon?.let {
+                    Image(
+                        bitmap = it,
+                        contentDescription = null,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                }
             }
             Column(modifier = Modifier.weight(1f)) {
                 TvText(

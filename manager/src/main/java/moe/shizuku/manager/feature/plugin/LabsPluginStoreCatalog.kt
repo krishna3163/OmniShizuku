@@ -158,27 +158,43 @@ object LabsPluginStoreCatalog {
             )
     }
 
-    private suspend fun enrichCuratedStars(entries: List<StorePluginEntry>): List<StorePluginEntry> =
-        entries.map { entry ->
-            if (!entry.verifiedByCurator || entry.repoFullName.isBlank()) {
-                entry
+    private val repoStatsCache = mutableMapOf<String, Pair<Long, GitHubRepoStats>>()
+    private const val REPO_STATS_TTL_MS = 6L * 60L * 60L * 1000L
+
+    private suspend fun enrichCuratedStars(entries: List<StorePluginEntry>): List<StorePluginEntry> {
+        val uniqueRepos = entries
+            .filter { it.verifiedByCurator && it.repoFullName.isNotBlank() }
+            .map { it.repoFullName }
+            .distinct()
+        val now = System.currentTimeMillis()
+        for (repo in uniqueRepos) {
+            val cached = repoStatsCache[repo]
+            if (cached != null && now - cached.first < REPO_STATS_TTL_MS) continue
+            val live = runCatching {
+                val body = ModuleCatalog.download("https://api.github.com/repos/$repo")
+                    .toString(Charsets.UTF_8)
+                json.decodeFromString<GitHubRepoStats>(body)
+            }.getOrNull()
+            if (live != null) {
+                repoStatsCache[repo] = now to live
             } else {
-                val live = runCatching {
-                    val body = ModuleCatalog.download("https://api.github.com/repos/${entry.repoFullName}")
-                        .toString(Charsets.UTF_8)
-                    json.decodeFromString<GitHubRepoStats>(body)
-                }.getOrNull()
-                if (live != null) {
-                    entry.copy(
-                        stars = live.stars,
-                        sourceArchiveUrl = "https://github.com/${entry.repoFullName}/archive/refs/heads/${live.defaultBranch.ifBlank { "main" }}.zip",
-                        updatedAt = live.updatedAt,
-                    )
-                } else {
-                    entry
-                }
+                // Stop issuing further unauthenticated GitHub REST calls once rate-limited/offline.
+                break
             }
         }
+        return entries.map { entry ->
+            val live = repoStatsCache[entry.repoFullName]?.second
+            if (live != null && entry.verifiedByCurator) {
+                entry.copy(
+                    stars = maxOf(entry.stars, live.stars),
+                    sourceArchiveUrl = "https://github.com/${entry.repoFullName}/archive/refs/heads/${live.defaultBranch.ifBlank { "main" }}.zip",
+                    updatedAt = entry.updatedAt.ifBlank { live.updatedAt },
+                )
+            } else {
+                entry
+            }
+        }
+    }
 
     internal fun mergeStoreEntries(
         curated: List<StorePluginEntry>,

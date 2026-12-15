@@ -162,6 +162,7 @@ jobs:
             :common:testDebugUnitTest :database:testDebugUnitTest :server:testDebugUnitTest \
             :nightdog:testDebugUnitTest :tasker:testDebugUnitTest \
             :manager:testDebugUnitTest \
+            :shell:assembleDebug :stub:assembleDebug :manager:assembleDebug \
             :shell:assembleRelease :stub:assembleRelease :manager:assembleRelease \
             "-PomniVersionName=${OMNI_VERSION_NAME}" --stacktrace --no-daemon
           ./gradlew :manager:bundleRelease "-PomniVersionName=${OMNI_VERSION_NAME}" --stacktrace --no-daemon
@@ -170,7 +171,7 @@ jobs:
         run: |
           set -euo pipefail
           APKSIGNER="$ANDROID_SDK_ROOT/build-tools/37.0.0/apksigner"
-          for APK in manager/build/outputs/apk/release/*.apk; do
+          for APK in manager/build/outputs/apk/release/*.apk manager/build/outputs/apk/debug/*.apk; do
             test -f "$APK"
             "$APKSIGNER" verify --verbose "$APK"
           done
@@ -182,6 +183,7 @@ jobs:
           name: omnishizuku-${{ needs.readiness.outputs.tag }}
           path: |
             manager/build/outputs/apk/release/*.apk
+            manager/build/outputs/apk/debug/*.apk
             manager/build/outputs/bundle/release/*.aab
           if-no-files-found: error
           retention-days: 30
@@ -194,11 +196,18 @@ jobs:
           SHA: ${{ needs.readiness.outputs.sha }}
         run: |
           set -euo pipefail
-          mkdir -p beta-assets
-          find manager/build/outputs/apk/release -type f -name '*.apk' -exec cp '{}' beta-assets/ \;
-          cp manager/build/outputs/bundle/release/manager-release.aab beta-assets/
+          python3 scripts/prepare_release_assets.py \
+            --version "$TAG" \
+            --channel "Beta" \
+            --commit "$SHA" \
+            --repository "$REPO" \
+            --release-dir manager/build/outputs/apk/release \
+            --release-dir manager/build/outputs/bundle/release \
+            --debug-dir manager/build/outputs/apk/debug \
+            --out-dir beta-assets \
+            --notes-out beta-notes.md
           gh release create "$TAG" beta-assets/* --repo "$REPO" --target "$SHA" \
-            --title "OmniShizuku $TAG" --generate-notes --prerelease
+            --title "OmniShizuku $TAG" --notes-file beta-notes.md --prerelease
 
       - name: Remove temporary signing key
         if: always()

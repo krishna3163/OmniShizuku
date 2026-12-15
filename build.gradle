@@ -79,4 +79,5 @@ def baseVersionName = providers.gradleProperty("omniVersionName").getOrElse(defa
 ext {
     versionCode = gitCommitCount
     versionName = "${baseVersionName}"
+    gitCommitHash = gitCommitId.toString()
 }

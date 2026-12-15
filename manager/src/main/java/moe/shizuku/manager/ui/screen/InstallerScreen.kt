@@ -61,6 +61,27 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import android.widget.Toast
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.material.icons.outlined.History
+import androidx.compose.material.icons.outlined.Save
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
+import androidx.compose.material3.TextButton
+import moe.shizuku.manager.install.engine.AdbVerificationStatus
+import moe.shizuku.manager.install.engine.ApkValidationReport
+import moe.shizuku.manager.install.engine.ApkValidator
+import moe.shizuku.manager.install.engine.InstallBackendMode
+import moe.shizuku.manager.install.engine.InstallExecutionEngine
+import moe.shizuku.manager.install.engine.InstallExecutionResult
+import moe.shizuku.manager.install.engine.InstallHistoryStore
+import moe.shizuku.manager.install.engine.InstallProfileStore
+import moe.shizuku.manager.install.engine.InstallUiMode
 import moe.shizuku.manager.ui.component.televisionTextInput
 import moe.shizuku.manager.ui.theme.OmniTokens
 import moe.shizuku.manager.R
@@ -129,18 +150,43 @@ fun InstallerScreen(path: String?, bottomPadding: Dp, onBack: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
+    var activeProfile by remember { mutableStateOf(InstallProfileStore.getActive(context)) }
+    var allProfiles by remember { mutableStateOf(InstallProfileStore.loadAll(context)) }
+    var backends by remember { mutableStateOf(InstallExecutionEngine.probeBackends(context)) }
+    var adbVerifyStatus by remember { mutableStateOf<AdbVerificationStatus?>(null) }
+    var validationReport by remember { mutableStateOf<ApkValidationReport?>(null) }
+    var lastExecutionResult by remember { mutableStateOf<InstallExecutionResult?>(null) }
+    var showProfileEditor by remember { mutableStateOf(false) }
+    var showHistorySheet by remember { mutableStateOf(false) }
+    var showAdvancedSettings by remember { mutableStateOf(false) }
     var target by remember(path) { mutableStateOf(path) }
-    // A picked file has no path of its own, so a copy of it is made here and it is this screen's
-    // to remove. The copy outlives the install - installing it again with different flags is a
-    // thing somebody does - and goes when the screen does.
     var staged by remember { mutableStateOf<String?>(null) }
-    var options by remember { mutableStateOf(AppInstall.Options()) }
-    // The options as they were when the install was started, not as they are now: a switch moved
-    // while the result is on screen must not rewrite what that install was told to do.
+    var options by remember(activeProfile.id) {
+        mutableStateOf(
+            AppInstall.Options(
+                replace = true,
+                downgrade = activeProfile.allowDowngrade,
+                grantAll = activeProfile.grantAllPermissions,
+                allowTest = activeProfile.allowTest,
+                skipVerification = activeProfile.autoApproveSession,
+                bypassLowTargetSdk = activeProfile.bypassLowTargetSdk,
+                user = activeProfile.userId,
+                installerPackage = activeProfile.installSource.takeIf { it.isNotBlank() },
+                dexoptFilter = activeProfile.dexoptFilter.takeIf { it.isNotBlank() }
+            )
+        )
+    }
     var lastOptions by remember { mutableStateOf<AppInstall.Options?>(null) }
     var running by remember { mutableStateOf(false) }
+    var installPercent by remember { mutableIntStateOf(0) }
+    var installStatusLabel by remember { mutableStateOf("") }
     var output by remember { mutableStateOf("") }
     var result by remember { mutableStateOf<AppInstall.Outcome?>(null) }
+
+    LaunchedEffect(Unit) {
+        backends = withContext(Dispatchers.IO) { InstallExecutionEngine.probeBackends(context) }
+        adbVerifyStatus = InstallExecutionEngine.probeAdbVerification(context)
+    }
 
     // What the package says about itself, read as soon as one is chosen: this is the screen's
     // only chance to be told before it is installed rather than after.
@@ -159,34 +205,84 @@ fun InstallerScreen(path: String?, bottomPadding: Dp, onBack: () -> Unit) {
         val file = target
         details = null
         installed = null
+        validationReport = null
+        lastExecutionResult = null
         unreadable = false
         if (file == null) return@LaunchedEffect
-        // A bundle is not a package, and there is nothing about an app to show until one has been
-        // unpacked: reading the archive as a package would be a copy of all of it into the cache
-        // for an answer already known - that it is not one.
-        if (isArchive(file)) return@LaunchedEffect
+        if (isArchive(file)) {
+            val localFile = java.io.File(file)
+            if (localFile.isFile) {
+                validationReport = ApkValidator.inspect(context, localFile, null, null, null, null)
+            }
+            return@LaunchedEffect
+        }
         reading = true
         val read = withContext(Dispatchers.IO) { PackageInspect.read(context, file) }
-        // Only once the package has a name is there anything to look up, and a package that cannot
-        // be read at all has nothing to look up.
         val there = read?.let { withContext(Dispatchers.IO) { PackageInspect.installed(it.packageName) } }
+        val localFile = java.io.File(file)
+        val report = if (localFile.isFile) {
+            ApkValidator.inspect(
+                context = context,
+                localFile = localFile,
+                packageName = read?.packageName,
+                apkVersionCode = read?.versionCode,
+                minSdk = read?.minSdk,
+                targetSdk = read?.targetSdk
+            )
+        } else null
         reading = false
         details = read
         installed = there
+        validationReport = report
         unreadable = read == null
     }
 
-    suspend fun perform(file: String) {
+    suspend fun perform(file: String, silent: Boolean = false) {
+        val chosenOptions = if (silent) {
+            options.copy(replace = true, skipVerification = true)
+        } else {
+            options
+        }
+        val effectiveProfile = if (silent && activeProfile.backend == InstallBackendMode.NO_PRIVILEGE) {
+            activeProfile
+        } else {
+            activeProfile.copy(autoApproveSession = silent || activeProfile.autoApproveSession)
+        }
         running = true
+        installPercent = 10
+        installStatusLabel = if (silent) "Silent install · validating signature & backend..." else "Validating package & backend..."
         output = ""
         result = null
-        lastOptions = options
-        val (outcome, text) = withContext(Dispatchers.IO) {
-            var collected = ""
-            AppInstall.install(file, options) { collected += it } to collected
+        lastExecutionResult = null
+        lastOptions = chosenOptions
+
+        val execRes = InstallExecutionEngine.execute(
+            context = context,
+            stagedTarget = file,
+            localFile = java.io.File(file).takeIf { it.isFile },
+            packageName = details?.packageName,
+            label = details?.let { PackageInspect.title(it, "") } ?: file.substringAfterLast('/'),
+            version = details?.versionName ?: "1.0",
+            profile = effectiveProfile,
+            options = chosenOptions,
+            validation = validationReport,
+            onProgressLog = { line ->
+                output += "$line\n"
+                installPercent = (installPercent + 15).coerceAtMost(95)
+                installStatusLabel = "Executing via ${effectiveProfile.backend.title} ($installPercent%)..."
+            }
+        )
+        installPercent = 100
+        output = execRes.logs.ifBlank { execRes.message }
+        lastExecutionResult = execRes
+        result = if (execRes.success) {
+            AppInstall.Outcome.Done(execRes.message, emptyList())
+        } else {
+            AppInstall.Outcome.Failed("${execRes.reason.label}: ${execRes.message}")
         }
-        output = text
-        result = outcome
+        if (activeProfile.showToast) {
+            Toast.makeText(context, execRes.message, Toast.LENGTH_SHORT).show()
+        }
         running = false
     }
 
@@ -285,11 +381,19 @@ fun InstallerScreen(path: String?, bottomPadding: Dp, onBack: () -> Unit) {
 
     Column(modifier = Modifier.fillMaxSize()) {
         TopAppBar(
-            title = { Text(stringResource(R.string.tab_install)) },
+            title = { Text("APK Installer Lab") },
             windowInsets = WindowInsets(0.dp, 0.dp, 0.dp, 0.dp),
             navigationIcon = {
                 IconButton(onClick = onBack) {
                     Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null)
+                }
+            },
+            actions = {
+                IconButton(onClick = { showHistorySheet = true }) {
+                    Icon(Icons.Outlined.History, contentDescription = "Install History")
+                }
+                IconButton(onClick = { showProfileEditor = true }) {
+                    Icon(Icons.Outlined.Save, contentDescription = "Edit Install Profile")
                 }
             }
         )
@@ -311,6 +415,80 @@ fun InstallerScreen(path: String?, bottomPadding: Dp, onBack: () -> Unit) {
                 ),
                 verticalArrangement = Arrangement.spacedBy(13.dp)
             ) {
+            item {
+                val activeBackendInfo = backends.firstOrNull { it.backend == activeProfile.backend }
+                SegmentedCard {
+                    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(Modifier.weight(1f)) {
+                                Text("Profile: ${activeProfile.name}", style = MaterialTheme.typography.titleSmall)
+                                Text(activeProfile.description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            TextButton(onClick = { showProfileEditor = true }) { Text("Save / Edit") }
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            allProfiles.forEach { prof ->
+                                FilterChip(
+                                    selected = prof.id == activeProfile.id,
+                                    onClick = {
+                                        activeProfile = prof
+                                        InstallProfileStore.setActive(context, prof.id)
+                                    },
+                                    label = { Text(prof.name) }
+                                )
+                            }
+                        }
+                        Text("Authorization Backend", style = MaterialTheme.typography.labelMedium)
+                        Row(
+                            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            InstallBackendMode.entries.forEach { mode ->
+                                val avail = backends.firstOrNull { it.backend == mode }
+                                FilterChip(
+                                    selected = activeProfile.backend == mode,
+                                    onClick = {
+                                        activeProfile = activeProfile.copy(backend = mode)
+                                        InstallProfileStore.saveProfile(context, activeProfile)
+                                    },
+                                    label = { Text(if (avail?.available == true) mode.title else "${mode.title} (Unavailable)") }
+                                )
+                            }
+                        }
+                        if (activeBackendInfo != null && !activeBackendInfo.available) {
+                            Surface(
+                                shape = androidx.compose.foundation.shape.RoundedCornerShape(10.dp),
+                                color = MaterialTheme.colorScheme.errorContainer
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().padding(10.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        activeBackendInfo.reason,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onErrorContainer,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    if (activeProfile.backend == InstallBackendMode.STANDARD && !InstallExecutionEngine.canInstallUnknownApps(context)) {
+                                        TextButton(onClick = { InstallExecutionEngine.openUnknownSourcesSettings(context) }) {
+                                            Text("Grant")
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
             item {
                 SegmentedCard {
                     SegmentedListItem(
@@ -352,8 +530,14 @@ fun InstallerScreen(path: String?, bottomPadding: Dp, onBack: () -> Unit) {
                 // everything inside goes, which is the thing the details below cannot say.
                 if (isArchive(chosen)) {
                     item { BundleNoteCard(isZip = chosen.endsWith(".zip", ignoreCase = true)) }
+                    validationReport?.let { rep ->
+                        item { ValidationInspectionCard(report = rep, minSdk = null) }
+                    }
                 } else {
                     item { PackageDetailsCard(details, installed, reading, unreadable) }
+                    validationReport?.let { rep ->
+                        item { ValidationInspectionCard(report = rep, minSdk = details?.minSdk) }
+                    }
                 }
             }
 
@@ -520,6 +704,97 @@ fun InstallerScreen(path: String?, bottomPadding: Dp, onBack: () -> Unit) {
 
             item {
                 SegmentedCard {
+                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text("Installer Settings & Policies", style = MaterialTheme.typography.titleSmall)
+                            TextButton(onClick = { showAdvancedSettings = !showAdvancedSettings }) {
+                                Text(if (showAdvancedSettings) "Hide" else "Expand")
+                            }
+                        }
+                        if (showAdvancedSettings) {
+                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                SegmentedColumn {
+                                    Toggle(
+                                        R.string.install_downgrade,
+                                        R.string.install_downgrade_desc,
+                                        activeProfile.blockSignatureMismatch
+                                    ) {
+                                        activeProfile = activeProfile.copy(blockSignatureMismatch = it)
+                                        InstallProfileStore.saveProfile(context, activeProfile)
+                                    }
+                                    Toggle(
+                                        R.string.install_skip_verification,
+                                        R.string.install_skip_verification_desc,
+                                        activeProfile.blockUnknownSignature
+                                    ) {
+                                        activeProfile = activeProfile.copy(blockUnknownSignature = it)
+                                        InstallProfileStore.saveProfile(context, activeProfile)
+                                    }
+                                }
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    FilterChip(
+                                        selected = activeProfile.installMode == InstallUiMode.SESSION,
+                                        onClick = {
+                                            activeProfile = activeProfile.copy(installMode = InstallUiMode.SESSION)
+                                            InstallProfileStore.saveProfile(context, activeProfile)
+                                        },
+                                        label = { Text("Session Mode") }
+                                    )
+                                    FilterChip(
+                                        selected = activeProfile.installMode == InstallUiMode.DIALOG,
+                                        onClick = {
+                                            activeProfile = activeProfile.copy(installMode = InstallUiMode.DIALOG)
+                                            InstallProfileStore.saveProfile(context, activeProfile)
+                                        },
+                                        label = { Text("Dialog Mode") }
+                                    )
+                                    FilterChip(
+                                        selected = activeProfile.autoDeleteSource,
+                                        onClick = {
+                                            activeProfile = activeProfile.copy(autoDeleteSource = !activeProfile.autoDeleteSource)
+                                            InstallProfileStore.saveProfile(context, activeProfile)
+                                        },
+                                        label = { Text("Auto-Delete APK") }
+                                    )
+                                }
+                                adbVerifyStatus?.let { adbSt ->
+                                    Surface(
+                                        shape = androidx.compose.foundation.shape.RoundedCornerShape(10.dp),
+                                        color = MaterialTheme.colorScheme.surfaceContainerHigh
+                                    ) {
+                                        Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                            Text("Advanced: ADB Install Verification", style = MaterialTheme.typography.labelLarge)
+                                            Text(
+                                                "${adbSt.capabilityNote} Changing `verifier_verify_adb_installs` does NOT disable Play Protect or system package installer warnings.",
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                            if (adbSt.supported) {
+                                                OutlinedButton(onClick = {
+                                                    scope.launch {
+                                                        val next = !(adbSt.enabled ?: true)
+                                                        InstallExecutionEngine.setAdbVerification(context, next)
+                                                        adbVerifyStatus = InstallExecutionEngine.probeAdbVerification(context)
+                                                    }
+                                                }) {
+                                                    Text(if (adbSt.enabled == false) "Enable ADB Verify" else "Disable ADB Verify (Global)")
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            item {
+                SegmentedCard {
                     Column(modifier = Modifier.padding(16.dp)) {
                         OutlinedTextField(
                             value = options.installerPackage.orEmpty(),
@@ -555,19 +830,49 @@ fun InstallerScreen(path: String?, bottomPadding: Dp, onBack: () -> Unit) {
             }
 
             item {
-                PillButton(
+                Row(
                     modifier = Modifier.fillMaxWidth(),
-                    enabled = target != null && !running && !batchRunning,
-                    onClick = { target?.let { file -> scope.launch { perform(file) } } }
-                ) { Text(stringResource(R.string.install_action)) }
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    PillButton(
+                        modifier = Modifier.weight(1f),
+                        enabled = target != null && !running && !batchRunning,
+                        onClick = { target?.let { file -> scope.launch { perform(file, silent = false) } } }
+                    ) { Text(stringResource(R.string.install_action)) }
+
+                    androidx.compose.material3.FilledTonalButton(
+                        modifier = Modifier.weight(1f),
+                        enabled = target != null && !running && !batchRunning,
+                        onClick = { target?.let { file -> scope.launch { perform(file, silent = true) } } }
+                    ) { Text("Silent Install") }
+                }
             }
 
             if (running) {
                 item {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        LoadingIndicator()
-                        Spacer(modifier = Modifier.width(12.dp))
-                        Text(stringResource(R.string.install_running))
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = installStatusLabel.ifBlank { stringResource(R.string.install_running) },
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                            Text(
+                                text = "$installPercent%",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = OmniTokens.brandPrimary()
+                            )
+                        }
+                        androidx.compose.material3.LinearProgressIndicator(
+                            progress = { installPercent / 100f },
+                            modifier = Modifier.fillMaxWidth()
+                        )
                     }
                 }
             }
@@ -666,6 +971,118 @@ fun InstallerScreen(path: String?, bottomPadding: Dp, onBack: () -> Unit) {
                 bottomPadding = bottomPadding,
                 modifier = Modifier.align(Alignment.BottomEnd)
             )
+        }
+    }
+
+    if (showProfileEditor) {
+        var profName by remember(activeProfile.id) { mutableStateOf(activeProfile.name) }
+        var profDesc by remember(activeProfile.id) { mutableStateOf(activeProfile.description) }
+        var profCustomCmd by remember(activeProfile.id) { mutableStateOf(activeProfile.customCommandTemplate) }
+        AlertDialog(
+            onDismissRequest = { showProfileEditor = false },
+            title = { Text("Save Install Profile") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(value = profName, onValueChange = { profName = it }, label = { Text("Profile Name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(value = profDesc, onValueChange = { profDesc = it }, label = { Text("Description") }, modifier = Modifier.fillMaxWidth())
+                    if (activeProfile.backend == InstallBackendMode.CUSTOM) {
+                        OutlinedTextField(value = profCustomCmd, onValueChange = { profCustomCmd = it }, label = { Text("Custom Shell Template") }, modifier = Modifier.fillMaxWidth())
+                    }
+                }
+            },
+            confirmButton = {
+                Button(onClick = {
+                    val saved = activeProfile.copy(
+                        id = if (profName == activeProfile.name) activeProfile.id else "prof_${System.currentTimeMillis()}",
+                        name = profName.ifBlank { "Custom Profile" },
+                        description = profDesc,
+                        customCommandTemplate = profCustomCmd,
+                        allowDowngrade = options.downgrade,
+                        grantAllPermissions = options.grantAll,
+                        allowTest = options.allowTest,
+                        bypassLowTargetSdk = options.bypassLowTargetSdk,
+                        userId = options.user,
+                        installSource = options.installerPackage.orEmpty(),
+                        dexoptFilter = options.dexoptFilter.orEmpty()
+                    )
+                    InstallProfileStore.saveProfile(context, saved)
+                    allProfiles = InstallProfileStore.loadAll(context)
+                    activeProfile = saved
+                    showProfileEditor = false
+                }) { Text("Save") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showProfileEditor = false }) { Text("Cancel") }
+            }
+        )
+    }
+
+    if (showHistorySheet) {
+        val entries = remember { InstallHistoryStore.load(context) }
+        ModalBottomSheet(onDismissRequest = { showHistorySheet = false }) {
+            Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Installer History & Diagnostics", style = MaterialTheme.typography.titleLarge)
+                if (entries.isEmpty()) {
+                    Text("No installation records yet.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                } else {
+                    entries.take(25).forEach { entry ->
+                        Surface(
+                            shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainer,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(Modifier.padding(10.dp)) {
+                                Text("${entry.label} (${entry.packageName})", style = MaterialTheme.typography.titleSmall)
+                                Text(
+                                    "${entry.reason.label} · ${entry.backend} · ${entry.durationMs}ms",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = if (entry.reason.name == "SUCCESS") MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
+                                )
+                                if (entry.diagnostic.isNotBlank()) {
+                                    Text(entry.diagnostic, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ValidationInspectionCard(
+    report: ApkValidationReport,
+    minSdk: Int?
+) {
+    val sizeMb = String.format(java.util.Locale.US, "%.2f MB", report.fileSizeBytes / (1024f * 1024f))
+    SegmentedCard {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text("Pre-Flight Validation & Security", style = MaterialTheme.typography.titleSmall)
+            Text(
+                "Size: $sizeMb • Schemes: ${report.signatureSchemes.ifEmpty { listOf("none") }.joinToString(", ")} • Min SDK: ${minSdk ?: "?"}",
+                style = MaterialTheme.typography.bodySmall
+            )
+            Text(
+                "ABIs: ${report.abis.ifEmpty { listOf("Universal / Pure DEX") }.joinToString(", ")} (${if (report.abiCompatible) "Compatible" else "Incompatible"})",
+                style = MaterialTheme.typography.bodySmall,
+                color = if (report.abiCompatible) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
+            )
+            report.signerSha256?.let { sha ->
+                Text("Signer SHA-256: ${sha.take(24)}…", style = MaterialTheme.typography.labelSmall, fontFamily = FontFamily.Monospace)
+            }
+            if (report.warnings.isNotEmpty()) {
+                Surface(
+                    shape = androidx.compose.foundation.shape.RoundedCornerShape(10.dp),
+                    color = MaterialTheme.colorScheme.errorContainer
+                ) {
+                    Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        report.warnings.forEach { warn ->
+                            Text("• $warn", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onErrorContainer)
+                        }
+                    }
+                }
+            }
         }
     }
 }

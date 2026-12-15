@@ -242,7 +242,7 @@ fun EssentialsScreen(
                 items = listOf(
                     EssentialItem(
                         title = "Universal Android Debloater (UAD)",
-                        summary = "1.6MB community safety-ranked package removal & 1-tap restore",
+                        summary = "Built-in UAD-NG safety-ranked package removal, batch disable & 1-tap restore",
                         icon = Icons.Outlined.Delete,
                         detail = Detail.DEBLOATER
                     ),

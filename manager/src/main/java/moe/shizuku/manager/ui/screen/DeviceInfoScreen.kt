@@ -206,6 +206,9 @@ fun DeviceInfoScreen(bottomPadding: Dp, onBack: () -> Unit) {
                 verticalArrangement = Arrangement.spacedBy(13.dp)
             ) {
             battery?.let { now ->
+                item {
+                    moe.shizuku.manager.ui.component.LiveDeviceInfoSection()
+                }
                 item { SectionTitle(stringResource(R.string.device_battery)) }
                 item { BatteryHeadline(now) }
                 item {

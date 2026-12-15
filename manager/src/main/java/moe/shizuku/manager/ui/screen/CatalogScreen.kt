@@ -10,6 +10,7 @@ import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -17,13 +18,18 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
@@ -43,7 +49,13 @@ import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.ui.draw.clip
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -54,6 +66,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.TopAppBar
@@ -89,6 +102,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import coil.compose.AsyncImage
+import moe.shizuku.manager.module.sanitizeStoreDescription
 import moe.shizuku.manager.R
 import moe.shizuku.manager.files.PrivilegedFiles
 import moe.shizuku.manager.install.AppInstall
@@ -227,8 +242,8 @@ private fun <T> CatalogFilter(
             onClick = { open = true },
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min = 56.dp),
-            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                .heightIn(min = 48.dp),
+            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
         ) {
             Column(horizontalAlignment = Alignment.Start) {
                 Text(
@@ -278,6 +293,7 @@ fun CatalogScreen(
     installedKeys: Set<String>,
     onBack: () -> Unit,
     onInstalled: () -> Unit,
+    embedded: Boolean = false,
 ) {
     if (kind == CatalogKind.MODULES) {
         val context = androidx.compose.ui.platform.LocalContext.current
@@ -310,6 +326,7 @@ fun CatalogScreen(
     var detailInitialPage by remember { mutableIntStateOf(0) }
     var installing by remember { mutableStateOf<String?>(null) }
     var downloading by remember { mutableStateOf<String?>(null) }
+    var transferProgress by remember { mutableStateOf<Float?>(null) }
     var downloadPrompt by remember { mutableStateOf<ModuleRepo?>(null) }
     var installOutcome by remember { mutableStateOf<String?>(null) }
     var refreshing by remember { mutableStateOf(false) }
@@ -394,6 +411,7 @@ fun CatalogScreen(
     fun installApk(repo: ModuleRepo, url: String) {
         if (installing != null) return
         installing = repo.fullName
+        transferProgress = null
 
         scope.launch {
             var staged: String? = null
@@ -401,7 +419,12 @@ fun CatalogScreen(
             var failure: String? = null
             var cleanupFailure: String? = null
             try {
-                val path = ModuleCatalog.stream(url) { body ->
+                val path = ModuleCatalog.streamWithProgress(
+                    url = url,
+                    onProgress = { read, total ->
+                        transferProgress = if (total > 0) (read.toFloat() / total).coerceIn(0f, 1f) else null
+                    }
+                ) { body, _ ->
                     AppInstall.stage(body, apkFileName(repo))
                 }
                     ?: throw ModuleCatalogException(context.getString(R.string.catalog_install_failed))
@@ -420,6 +443,7 @@ fun CatalogScreen(
                     }
                 }
                 installing = null
+                transferProgress = null
             }
 
             val result = outcome
@@ -446,6 +470,7 @@ fun CatalogScreen(
     fun downloadApk(repo: ModuleRepo, url: String) {
         if (downloading != null) return
         downloading = repo.fullName
+        transferProgress = null
 
         scope.launch {
             try {
@@ -457,7 +482,9 @@ fun CatalogScreen(
                     .setMimeType("application/vnd.android.package-archive")
                     .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
                 val downloadId = withContext(Dispatchers.IO) { manager.enqueue(request) }
-                awaitDownload(context, manager, downloadId)
+                awaitDownload(context, manager, downloadId) { prog ->
+                    transferProgress = prog
+                }
                 view.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
                 installOutcome = context.getString(R.string.catalog_apk_saved, repo.name)
             } catch (e: CancellationException) {
@@ -466,6 +493,7 @@ fun CatalogScreen(
                 installOutcome = e.message ?: context.getString(R.string.catalog_download_failed, "unknown")
             } finally {
                 downloading = null
+                transferProgress = null
             }
         }
     }
@@ -476,6 +504,7 @@ fun CatalogScreen(
             initialPage = detailInitialPage,
             installing = installing,
             downloading = downloading,
+            transferProgress = transferProgress,
             onBack = { detailRepos = emptyList() },
             onInstall = { repo -> repo.release?.apkUrl?.takeIf { it.isNotBlank() }?.let { installApk(repo, it) } },
             onDownload = { repo -> downloadPrompt = repo },
@@ -489,8 +518,10 @@ fun CatalogScreen(
                 title = { Text(stringResource(R.string.catalog_apps_title)) },
                 windowInsets = WindowInsets(0.dp, 0.dp, 0.dp, 0.dp),
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null)
+                    if (!embedded) {
+                        IconButton(onClick = onBack) {
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null)
+                        }
                     }
                 },
                 actions = {
@@ -563,6 +594,7 @@ fun CatalogScreen(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
                     .padding(horizontal = 16.dp, vertical = 4.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
@@ -595,7 +627,12 @@ fun CatalogScreen(
                 val listState = rememberLazyListState()
                 LazyColumn(
                     state = listState,
-                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+                    contentPadding = PaddingValues(
+                        start = 16.dp,
+                        top = 12.dp,
+                        end = 16.dp,
+                        bottom = 120.dp
+                    ),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     error?.let { message ->
@@ -608,7 +645,22 @@ fun CatalogScreen(
                         }
                     }
 
-                    if (shown.isEmpty()) {
+                    if (repos == null && error == null) {
+                        item(key = "catalog_loading") {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 36.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = "Loading Shizuku Store catalog…",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    } else if (shown.isEmpty()) {
                         item(key = "catalog_empty") {
                             Column(
                                 modifier = Modifier
@@ -695,6 +747,7 @@ fun CatalogScreen(
                                     Text(
                                         text = repo.description,
                                         style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         maxLines = 3,
                                         overflow = TextOverflow.Ellipsis
                                     )
@@ -945,6 +998,7 @@ private fun CatalogDetailsPager(
     initialPage: Int,
     installing: String?,
     downloading: String?,
+    transferProgress: Float? = null,
     onBack: () -> Unit,
     onInstall: (ModuleRepo) -> Unit,
     onDownload: (ModuleRepo) -> Unit,
@@ -1054,42 +1108,137 @@ private fun CatalogDetailsPager(
                 readmeLoading = false
             }
 
+            val cleanSummary = remember(readme, repo.description) {
+                readme?.let { sanitizeStoreDescription(it) }?.takeIf { it.isNotBlank() }
+                    ?: repo.description.ifBlank { "No short description is provided by this repository." }
+            }
+            val screenshots = remember(readme, repo.fullName, repo.defaultBranch) {
+                extractReadmeScreenshots(readme.orEmpty(), repo.fullName, repo.defaultBranch)
+            }
+
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(start = 16.dp, top = 12.dp, end = 16.dp, bottom = 24.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
+                contentPadding = PaddingValues(start = 16.dp, top = 12.dp, end = 16.dp, bottom = 28.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
+                // Header: Avatar (with active progress ring when installing/downloading) + Title + Owner
                 item {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Avatar(repo.avatarUrl)
-                        Column(Modifier.weight(1f).padding(start = 14.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Box(contentAlignment = Alignment.Center, modifier = Modifier.size(68.dp)) {
+                            if (isInstalling || isDownloading) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(66.dp),
+                                    strokeWidth = 3.dp
+                                )
+                            }
+                            Avatar(repo.avatarUrl)
+                        }
+                        Column(Modifier.weight(1f).padding(start = 14.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Text(repo.name, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-                            Text("@" + owner, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text("@$owner", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            val pct = if ((isInstalling || isDownloading) && transferProgress != null) {
+                                " ${(transferProgress * 100).toInt().coerceIn(0, 100)}%"
+                            } else ""
                             Text(
                                 when {
-                                    isInstalling -> "Waiting for Android installer confirmation"
-                                    isDownloading -> "Preparing APK download"
-                                    else -> "Shizuku community app listing"
+                                    isInstalling -> "Installing via authorized backend…$pct"
+                                    isDownloading -> "Downloading APK…$pct"
+                                    else -> listOfNotNull(release?.tag?.takeIf { it.isNotBlank() }, "GitHub").joinToString(" · ")
                                 },
                                 style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.primary
                             )
                         }
                     }
+                    if (isInstalling || isDownloading) {
+                        val animatedProg by animateFloatAsState(
+                            targetValue = (transferProgress ?: 0f).coerceIn(0f, 1f),
+                            animationSpec = tween(durationMillis = 150),
+                            label = "catalogDetailDownloadProgress"
+                        )
+                        Spacer(Modifier.height(10.dp))
+                        if (transferProgress != null) {
+                            LinearProgressIndicator(
+                                progress = { animatedProg },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(6.dp)
+                                    .clip(RoundedCornerShape(3.dp))
+                            )
+                        } else {
+                            LinearProgressIndicator(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(6.dp)
+                                    .clip(RoundedCornerShape(3.dp))
+                            )
+                        }
+                    }
                 }
+
+                // Full-width pill Install & Download actions (matching Per-App Language screenshot layout)
                 item {
-                    Text(
-                        repo.description.ifBlank { "No short description is provided by this repository." },
-                        style = MaterialTheme.typography.bodyLarge
-                    )
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(
+                            onClick = { onInstall(repo) },
+                            shape = RoundedCornerShape(percent = 50),
+                            modifier = Modifier.fillMaxWidth(),
+                            enabled = !release?.apkUrl.isNullOrBlank() && !isInstalling && !isDownloading
+                        ) {
+                            Icon(Icons.Filled.SystemUpdate, contentDescription = null)
+                            Text(if (isInstalling) "Installing…" else "Install", Modifier.padding(start = 8.dp))
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            FilledTonalButton(
+                                onClick = { onDownload(repo) },
+                                shape = RoundedCornerShape(percent = 50),
+                                modifier = Modifier.weight(1f),
+                                enabled = !release?.apkUrl.isNullOrBlank() && !isInstalling && !isDownloading
+                            ) {
+                                Icon(Icons.Filled.Download, contentDescription = null)
+                                Text("Download APK", Modifier.padding(start = 6.dp))
+                            }
+                            FilledTonalButton(
+                                onClick = { onOpenGitHub(repo) },
+                                shape = RoundedCornerShape(percent = 50),
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Icon(Icons.AutoMirrored.Outlined.OpenInNew, contentDescription = null)
+                                Text("Source code", Modifier.padding(start = 6.dp))
+                            }
+                        }
+                    }
+                    if (isInstalling || isDownloading) {
+                        LinearWavyProgressIndicator(Modifier.fillMaxWidth().padding(top = 10.dp))
+                    } else if (release?.apkUrl.isNullOrBlank()) {
+                        Text(
+                            "No APK release asset is listed. You can still inspect the source repository.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(top = 6.dp)
+                        )
+                    }
                 }
+
+                // Horizontally scrollable metadata pills
                 item {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
                         CatalogMetadataPill(repo.category.ifBlank { "Shizuku app" })
                         if (release?.tag?.isNotBlank() == true) CatalogMetadataPill(release.tag)
                         repo.language?.takeIf { it.isNotBlank() }?.let { CatalogMetadataPill(it) }
+                        if (repo.updatedAt.isNotBlank()) CatalogMetadataPill(repo.updatedAt.take(10))
                     }
                 }
+
+                // Clean Stats card strip
                 item {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         CatalogMetric(repo.stars.toString(), "GitHub stars", Modifier.weight(1f))
@@ -1097,98 +1246,91 @@ private fun CatalogDetailsPager(
                         CatalogMetric(repo.updatedAt.take(10).ifBlank { "—" }, "Last updated", Modifier.weight(1f))
                     }
                 }
+
+                // Clean About / Description card (HTML & markdown badges stripped)
                 item {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(
-                            onClick = { onInstall(repo) },
-                            modifier = Modifier.weight(1f),
-                            enabled = !release?.apkUrl.isNullOrBlank() && !isInstalling && !isDownloading
-                        ) {
-                            Icon(Icons.Filled.SystemUpdate, contentDescription = null)
-                            Text(if (isInstalling) "Waiting…" else "Install", Modifier.padding(start = 6.dp))
+                    Surface(
+                        onClick = { expandedReadme = !expandedReadme },
+                        shape = RoundedCornerShape(16.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerLow,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text("More about this app", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                            when {
+                                readmeLoading -> {
+                                    LinearWavyProgressIndicator(Modifier.fillMaxWidth())
+                                    Text("Loading README details…", style = MaterialTheme.typography.bodySmall)
+                                }
+                                readme != null -> {
+                                    Text(
+                                        text = if (expandedReadme) cleanSummary else cleanSummary.take(420),
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = if (expandedReadme) Int.MAX_VALUE else 6,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    if (cleanSummary.length > 420) {
+                                        Text(
+                                            text = if (expandedReadme) "Show less" else "Read full description",
+                                            style = MaterialTheme.typography.labelLarge,
+                                            color = MaterialTheme.colorScheme.primary
+                                        )
+                                    }
+                                }
+                                else -> Text(
+                                    repo.description.ifBlank { readmeError ?: context.getString(R.string.catalog_readme_unavailable) },
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
                         }
-                        FilledTonalButton(
-                            onClick = { onDownload(repo) },
-                            modifier = Modifier.weight(1f),
-                            enabled = !release?.apkUrl.isNullOrBlank() && !isInstalling && !isDownloading
-                        ) {
-                            Icon(Icons.Filled.Download, contentDescription = null)
-                            Text("Download APK", Modifier.padding(start = 6.dp))
-                        }
-                    }
-                    if (isInstalling || isDownloading) {
-                        LinearWavyProgressIndicator(Modifier.fillMaxWidth().padding(top = 10.dp))
-                        Text(
-                            if (isInstalling) "Continue in Android's package installer to approve the installation."
-                            else "Preparing the APK…",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    } else if (release?.apkUrl.isNullOrBlank()) {
-                        Text(
-                            "No APK release asset is listed. You can still inspect the source repository.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
                     }
                 }
-                item {
-                    FilledTonalButton(onClick = { onOpenGitHub(repo) }, modifier = Modifier.fillMaxWidth()) {
-                        Icon(Icons.AutoMirrored.Outlined.OpenInNew, contentDescription = null)
-                        Text("View source code", Modifier.padding(start = 8.dp))
+
+                // Skip screenshots carousel completely when no screenshots exist in README
+                if (screenshots.isNotEmpty()) {
+                    item {
+                        LazyRow(
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            items(screenshots) { shotUrl ->
+                                AsyncImage(
+                                    model = shotUrl,
+                                    contentDescription = null,
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier
+                                        .width(156.dp)
+                                        .height(276.dp)
+                                        .clip(RoundedCornerShape(14.dp))
+                                )
+                            }
+                        }
                     }
                 }
+
+                // Source code & release card
                 item {
-                    HorizontalDivider()
-                    Text("About this app", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
-                    when {
-                        readmeLoading -> {
-                            LinearWavyProgressIndicator(Modifier.fillMaxWidth())
-                            Text("Loading the repository README…", style = MaterialTheme.typography.bodySmall)
-                        }
-                        readme != null -> {
-                            Text(
-                                if (expandedReadme) readme.orEmpty() else readme.orEmpty().take(2200),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            if (readme.orEmpty().length > 2200) {
-                                FilledTonalButton(onClick = { expandedReadme = !expandedReadme }) {
-                                    Text(if (expandedReadme) "Show less" else "Read full description")
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerLow,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text("Repository details", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                            Text("Repository: ${repo.fullName}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            if (repo.topics.isNotEmpty()) {
+                                Text("Topics: ${repo.topics.take(8).joinToString(", ")}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            if (release != null) {
+                                val title = release.name.ifBlank { release.tag }
+                                if (title.isNotBlank()) {
+                                    Text("Release: $title", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                             }
                         }
-                        else -> Text(
-                            readmeError ?: context.getString(R.string.catalog_readme_unavailable),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
                     }
-                }
-                item {
-                    HorizontalDivider()
-                    Text("Repository details", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                    Text("Repository: " + repo.fullName, style = MaterialTheme.typography.bodyMedium)
-                    Text("Category: " + repo.category.ifBlank { "Not specified" }, style = MaterialTheme.typography.bodyMedium)
-                    Text("Topics: " + (repo.topics.takeIf { it.isNotEmpty() }?.joinToString(", ") ?: "Not provided"), style = MaterialTheme.typography.bodyMedium)
-                    if (release != null) {
-                        Text(
-                            "Latest release: " + release.name.ifBlank { release.tag }.ifBlank { "Not named" },
-                            style = MaterialTheme.typography.bodyMedium
-                        )
-                        if (release.publishedAt.isNotBlank()) {
-                            Text("Published: " + release.publishedAt.take(10), style = MaterialTheme.typography.bodyMedium)
-                        }
-                    } else {
-                        Text("No published release metadata is available.", style = MaterialTheme.typography.bodyMedium)
-                    }
-                }
-                item {
-                    Text(
-                        "Compatibility, permissions, screenshots, APK size and download totals are not supplied by the current catalog record. Check the upstream README and release before installing.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
                 }
             }
         }
@@ -1218,6 +1360,7 @@ private suspend fun awaitDownload(
     context: Context,
     manager: DownloadManager,
     downloadId: Long,
+    onProgress: (Float?) -> Unit = {}
 ) = withContext(Dispatchers.IO) {
     while (true) {
         val query = DownloadManager.Query().setFilterById(downloadId)
@@ -1225,16 +1368,57 @@ private suspend fun awaitDownload(
             if (!cursor.moveToFirst()) {
                 throw IllegalStateException(context.getString(R.string.catalog_download_failed, "not found"))
             }
+            val downloadedIdx = cursor.getColumnIndex(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR)
+            val totalIdx = cursor.getColumnIndex(DownloadManager.COLUMN_TOTAL_SIZE_BYTES)
+            if (downloadedIdx >= 0 && totalIdx >= 0) {
+                val downloaded = cursor.getLong(downloadedIdx)
+                val total = cursor.getLong(totalIdx)
+                if (total > 0L) {
+                    onProgress((downloaded.toFloat() / total.toFloat()).coerceIn(0f, 1f))
+                } else {
+                    onProgress(null)
+                }
+            }
             when (cursor.getInt(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS))) {
-                DownloadManager.STATUS_SUCCESSFUL -> return@withContext
+                DownloadManager.STATUS_SUCCESSFUL -> {
+                    onProgress(1f)
+                    return@withContext
+                }
                 DownloadManager.STATUS_FAILED -> {
                     val reason = cursor.getInt(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_REASON))
                     throw IllegalStateException(context.getString(R.string.catalog_download_failed, reason))
                 }
             }
         }
-        delay(750)
+        delay(200)
     }
+}
+
+private fun extractReadmeScreenshots(readme: String, fullName: String, branch: String): List<String> {
+    if (readme.isBlank()) return emptyList()
+    val rawUrls = buildList {
+        Regex("""<img[^>]+src=["']([^"']+)["']""", RegexOption.IGNORE_CASE).findAll(readme).forEach {
+            add(it.groupValues[1].trim())
+        }
+        Regex("""!\[[^\]]*]\(([^)\s]+)(?:\s+"[^"]*")?\)""").findAll(readme).forEach {
+            add(it.groupValues[1].trim())
+        }
+    }
+    val safeBranch = branch.ifBlank { "main" }
+    return rawUrls.mapNotNull { url ->
+        val resolved = when {
+            url.startsWith("http://", true) || url.startsWith("https://", true) -> url
+            url.startsWith("//") -> "https:$url"
+            else -> "https://raw.githubusercontent.com/$fullName/$safeBranch/${url.trimStart('.', '/')}"
+        }
+        val lower = resolved.lowercase(Locale.ROOT)
+        if ("shields.io" in lower || "badge" in lower || lower.endsWith(".svg") ||
+            "star-history" in lower || "komarev" in lower || "hits.seeyoufarm" in lower ||
+            "logo" in lower || "icon" in lower
+        ) {
+            null
+        } else resolved
+    }.distinct().take(8)
 }
 
 private const val CATALOG_PREFERENCES = "shizuku_store"

@@ -56,6 +56,12 @@ fun OptimizerScreen(
     var lastBenchmark by remember { mutableStateOf<Long?>(null) }
     var previousBenchmark by remember { mutableStateOf<Long?>(null) }
 
+    var featureStates by remember { mutableStateOf<List<OptimizationFeatureState>>(emptyList()) }
+    var scoreReport by remember { mutableStateOf<OptimizationScoreReport?>(null) }
+    var previewHardwareProfile by remember { mutableStateOf<ProfilePreviewReport?>(null) }
+    var selectedCategory by remember { mutableStateOf(OptimizationCategory.DISPLAY_ANIMATIONS) }
+    var featureFeedback by remember { mutableStateOf<Map<String, FeatureExecResult>>(emptyMap()) }
+
     LaunchedEffect(Unit) {
         activeProfile = withContext(Dispatchers.IO) { OptimizerManager.getActiveProfile(context) }
         gameDetection = OptimizerManager.isGameDetectionEnabled(context)
@@ -68,6 +74,8 @@ fun OptimizerScreen(
             currentGovernor = OptimizerManager.currentCpuGovernor()
         }
         gameProfiles = OptimizerManager.getGameProfiles(context)
+        scoreReport = DeviceOptimizations.evaluateOptimizationScore(context)
+        featureStates = DeviceOptimizations.loadStates(context)
     }
 
     // The dashboard is a live reading, not a snapshot from when the screen opened: the numbers
@@ -180,6 +188,149 @@ fun OptimizerScreen(
                 }
             }
             item { DashboardCard(snapshot) }
+
+            item { SectionHeader("OPTIMIZATION SCORE & PROFILES") }
+            scoreReport?.let { rep ->
+                item {
+                    Card(shape = MaterialTheme.shapes.extraLarge) {
+                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column {
+                                    Text(
+                                        "Optimization Score: ${rep.overallScore}/100" +
+                                            (rep.previousScore?.let { prev ->
+                                                val delta = rep.overallScore - prev
+                                                if (delta >= 0) " (+$delta)" else " ($delta)"
+                                            }.orEmpty()),
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                    Text("Measured across System, Bloatware, Battery & Memory", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                                TextButton(onClick = {
+                                    scope.launch {
+                                        scoreReport = DeviceOptimizations.evaluateOptimizationScore(context)
+                                    }
+                                }) { Text("Re-check") }
+                            }
+                            rep.categories.forEach { cat ->
+                                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                        Text("${cat.categoryName} (${cat.score}/100)", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
+                                        Text(cat.detail, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                    LinearProgressIndicator(progress = { cat.score / 100f }, modifier = Modifier.fillMaxWidth())
+                                }
+                            }
+                            if (rep.recommendations.isNotEmpty()) {
+                                rep.recommendations.forEach { rec ->
+                                    Text("• $rec", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            item {
+                Card(shape = MaterialTheme.shapes.extraLarge) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("Hardware-Aware Presets (Inspect Before Applying)", fontWeight = FontWeight.Bold)
+                        Row(
+                            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            HardwareAwareProfile.entries.forEach { hp ->
+                                FilledTonalButton(onClick = {
+                                    scope.launch {
+                                        previewHardwareProfile = DeviceOptimizations.previewHardwareProfile(context, hp)
+                                    }
+                                }) {
+                                    Text(hp.title)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            item { SectionHeader("DEVICE OPTIMIZATION FEATURES") }
+            item {
+                Row(
+                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    OptimizationCategory.entries.forEach { cat ->
+                        FilterChip(
+                            selected = selectedCategory == cat,
+                            onClick = { selectedCategory = cat },
+                            label = { Text(cat.title) }
+                        )
+                    }
+                }
+            }
+            val categoryItems = featureStates.filter { it.spec.category == selectedCategory }
+            items(categoryItems.size) { idx ->
+                val state = categoryItems[idx]
+                val exec = featureFeedback[state.spec.id]
+                Card(shape = MaterialTheme.shapes.extraLarge) {
+                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                            Text(state.spec.title, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                            Text(
+                                "${state.spec.safety.label} • ${state.spec.privilege.label}",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                        Text(state.spec.description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(
+                            "Current: ${exec?.currentValue ?: state.currentValue} · ${state.compatibilityNote}",
+                            style = MaterialTheme.typography.labelSmall
+                        )
+                        exec?.let { res ->
+                            Text(
+                                if (res.success) res.message else "${res.message} (${res.errorDetails ?: ""})",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (res.success) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
+                            )
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            if (state.spec.applyCommand != null) {
+                                Button(
+                                    enabled = state.supported && !busy,
+                                    onClick = {
+                                        scope.launch {
+                                            busy = true
+                                            val r = DeviceOptimizations.executeFeature(context, state.spec, reset = false)
+                                            featureFeedback = featureFeedback + (state.spec.id to r)
+                                            scoreReport = DeviceOptimizations.evaluateOptimizationScore(context)
+                                            busy = false
+                                        }
+                                    }
+                                ) { Text("Apply") }
+                            }
+                            if (state.spec.resetCommand != null) {
+                                OutlinedButton(
+                                    enabled = state.supported && !busy,
+                                    onClick = {
+                                        scope.launch {
+                                            busy = true
+                                            val r = DeviceOptimizations.executeFeature(context, state.spec, reset = true)
+                                            featureFeedback = featureFeedback + (state.spec.id to r)
+                                            scoreReport = DeviceOptimizations.evaluateOptimizationScore(context)
+                                            busy = false
+                                        }
+                                    }
+                                ) { Text("Reset") }
+                            }
+                        }
+                    }
+                }
+            }
 
             item { SectionHeader("PERFORMANCE PROFILES") }
             items(PerformanceProfile.entries.size) { index ->
@@ -316,7 +467,7 @@ fun OptimizerScreen(
                                 modifier = Modifier.horizontalScroll(rememberScrollState()),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                governors.take(4).forEach { governor ->
+                                governors.forEach { governor ->
                                     OutlinedButton(
                                         onClick = { confirmingAction = "governor:$governor" },
                                         enabled = !busy
@@ -574,6 +725,43 @@ fun OptimizerScreen(
                 item { LinearProgressIndicator(modifier = Modifier.fillMaxWidth()) }
             }
         }
+    }
+
+    previewHardwareProfile?.let { preview ->
+        AlertDialog(
+            onDismissRequest = { previewHardwareProfile = null },
+            title = { Text("Preview: ${preview.profile.title}") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(preview.profile.subtitle, style = MaterialTheme.typography.bodySmall)
+                    preview.changes.forEach { ch ->
+                        Text(
+                            "${ch.featureTitle}: ${ch.previousValue} -> ${ch.nextValue}" +
+                                if (!ch.supported) " (${ch.note})" else "",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = if (ch.supported) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.error
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                Button(onClick = {
+                    val target = preview
+                    previewHardwareProfile = null
+                    scope.launch {
+                        busy = true
+                        val (ok, total) = DeviceOptimizations.applyHardwareProfile(context, target)
+                        featureStates = DeviceOptimizations.loadStates(context)
+                        scoreReport = DeviceOptimizations.evaluateOptimizationScore(context)
+                        busy = false
+                        Toast.makeText(context, "Applied $ok/$total supported changes", Toast.LENGTH_SHORT).show()
+                    }
+                }) { Text("Apply Supported") }
+            },
+            dismissButton = {
+                TextButton(onClick = { previewHardwareProfile = null }) { Text("Cancel") }
+            }
+        )
     }
 
     confirmingProfile?.let { profile ->

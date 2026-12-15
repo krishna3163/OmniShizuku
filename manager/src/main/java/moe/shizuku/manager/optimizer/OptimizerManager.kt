@@ -114,7 +114,7 @@ object OptimizerManager {
             val power = when (profile) {
                 PerformanceProfile.PERFORMANCE -> writePowerMode(0)
                 PerformanceProfile.BATTERY_SAVER -> writePowerMode(1)
-                else -> writePowerMode(0)
+                PerformanceProfile.BALANCED, PerformanceProfile.CUSTOM -> writePowerMode(0)
             }
 
             if (animations) {
@@ -303,6 +303,9 @@ object OptimizerManager {
                             "echo ${quote(governor)} > /sys/devices/system/cpu/cpu$index/cpufreq/scaling_governor"
                         )
                     }
+                if (SystemStats.currentCpuGovernor() != governor) {
+                    ok = false
+                }
             }
         }
 

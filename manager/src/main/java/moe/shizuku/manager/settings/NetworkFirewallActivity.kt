@@ -5,7 +5,7 @@ import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.Text
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -81,7 +81,7 @@ class NetworkFirewallActivity : AppActivity() {
                     item {
                         SettingsGroup(title = stringResource(R.string.network_firewall_apps)) {}
                     }
-                    items(apps, key = { it.packageName }) { app ->
+                    itemsIndexed(apps, key = { index, app -> "${app.packageName}#$index" }) { _, app ->
                         SwitchSettingsRow(
                             icon = R.drawable.ic_security_24dp,
                             title = app.label,

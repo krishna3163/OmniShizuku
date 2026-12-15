@@ -78,6 +78,24 @@ fun ThemeSettingsScreen(
     val view = LocalView.current
     var config by remember { mutableStateOf(ThemeStore.load(context)) }
     val scope = rememberCoroutineScope()
+    var activeColorTarget by remember { mutableStateOf<String?>(null) }
+    val importThemeLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
+        contract = androidx.activity.result.contract.ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            runCatching {
+                val raw = context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+                    ?: error("Empty theme file")
+                val json = kotlinx.serialization.json.Json { ignoreUnknownKeys = true; encodeDefaults = true }
+                val imported = json.decodeFromString(ThemeConfig.serializer(), raw)
+                config = imported
+                ThemeStore.save(context, imported)
+                android.widget.Toast.makeText(context, "Theme imported", android.widget.Toast.LENGTH_SHORT).show()
+            }.onFailure { err ->
+                android.widget.Toast.makeText(context, "Import failed: ${err.message}", android.widget.Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
 
     Scaffold(
         topBar = {
@@ -117,7 +135,8 @@ fun ThemeSettingsScreen(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(padding)
-                .verticalScroll(rememberScrollState()),
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             // Preview Card
@@ -255,7 +274,7 @@ fun ThemeSettingsScreen(
                         )
                         OutlinedButton(onClick = {
                             view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
-                            // TODO: Show color picker dialog
+                            activeColorTarget = "seed"
                         }) {
                             Icon(Icons.Outlined.Palette, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(4.dp))
@@ -493,8 +512,7 @@ fun ThemeSettingsScreen(
                 Spacer(Modifier.height(8.dp))
                 OutlinedButton(onClick = {
                     view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
-                    // Import theme config
-                    // TODO: Show file picker
+                    importThemeLauncher.launch(arrayOf("application/json", "text/plain"))
                 }) {
                     Icon(Icons.Outlined.Upload, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(4.dp))
@@ -502,6 +520,19 @@ fun ThemeSettingsScreen(
                 }
             }
         }
+    }
+
+    if (activeColorTarget == "seed") {
+        ColorSwatchesPickerDialog(
+            title = "Select Accent Seed Color",
+            initialColor = config.seedColor,
+            onSelect = { selected ->
+                config = config.copy(seedColor = selected)
+                ThemeStore.save(context, config)
+                activeColorTarget = null
+            },
+            onDismiss = { activeColorTarget = null }
+        )
     }
 }
 
@@ -541,6 +572,7 @@ private fun ColorRoleField(
     onColorChanged: (Int) -> Unit,
     onClear: () -> Unit,
 ) {
+    var showPickerDialog by remember { mutableStateOf(false) }
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -562,13 +594,93 @@ private fun ColorRoleField(
         }
         Spacer(Modifier.weight(1f))
         OutlinedButton(onClick = {
-            // TODO: Show color picker
+            showPickerDialog = true
         }) {
             Icon(Icons.Outlined.FormatColorFill, contentDescription = null, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(4.dp))
             Text(if (currentColor != null) "Change" else "Set")
         }
     }
+
+    if (showPickerDialog) {
+        ColorSwatchesPickerDialog(
+            title = "Select $label Color",
+            initialColor = currentColor ?: 0xFFEAB308.toInt(),
+            onSelect = { selected ->
+                onColorChanged(selected)
+                showPickerDialog = false
+            },
+            onDismiss = { showPickerDialog = false }
+        )
+    }
+}
+
+@Composable
+private fun ColorSwatchesPickerDialog(
+    title: String,
+    initialColor: Int,
+    onSelect: (Int) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val swatches = listOf(
+        0xFFEAB308.toInt() to "Omni Yellow",
+        0xFFFACC15.toInt() to "Bright Amber",
+        0xFFD97706.toInt() to "Warm Gold",
+        0xFF10B981.toInt() to "Emerald",
+        0xFF06B6D4.toInt() to "Cyan",
+        0xFFF97316.toInt() to "Orange",
+        0xFFEF4444.toInt() to "Crimson",
+        0xFF71717A.toInt() to "Graphite"
+    )
+    var hexInput by remember(initialColor) {
+        mutableStateOf("%06X".format(initialColor and 0xFFFFFF))
+    }
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    swatches.forEach { (argb, name) ->
+                        Surface(
+                            onClick = { onSelect(argb) },
+                            shape = androidx.compose.foundation.shape.RoundedCornerShape(10.dp),
+                            color = Color(argb),
+                            modifier = Modifier.size(44.dp)
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Text(
+                                    name.take(2),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = Color.Black
+                                )
+                            }
+                        }
+                    }
+                }
+                androidx.compose.material3.OutlinedTextField(
+                    value = hexInput,
+                    onValueChange = { hexInput = it.uppercase().take(6) },
+                    label = { Text("Hex RRGGBB") },
+                    prefix = { Text("#") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+        },
+        confirmButton = {
+            Button(onClick = {
+                val parsed = hexInput.toIntOrNull(16)?.let { 0xFF000000.toInt() or it } ?: initialColor
+                onSelect(parsed)
+            }) { Text("Apply") }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Cancel") }
+        }
+    )
 }
 
 private fun getCornerDp(radius: String): Int = when (radius) {

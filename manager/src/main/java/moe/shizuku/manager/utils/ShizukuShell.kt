@@ -13,34 +13,33 @@ private val shellOutputExecutor = Executors.newCachedThreadPool { task ->
     Thread(task, "ShizukuShellOutput").apply { isDaemon = true }
 }
 
+data class ShellResult(
+    val exitCode: Int,
+    val stdout: String,
+    val stderr: String
+) {
+    val isSuccess: Boolean get() = exitCode == 0
+    val combinedOutput: String get() = stdout.ifBlank { stderr }
+}
+
 /**
- * Runs [cmd] as shell through Shizuku and returns its output, or null when it couldn't
- * run at all (server down, permission denied, no output).
- *
- * For the few facts an app is not allowed to read itself the SELinux status lives in
- * selinuxfs, which is world-readable on disk but denied to app domains by policy.
+ * Runs [cmd] as shell through Shizuku and returns structured stdout/stderr/exitCode,
+ * or null if Shizuku binder is down / timed out / refused.
  */
-fun runShellCommand(cmd: String): String? {
+fun runShellResult(cmd: String): ShellResult? {
     val process = newShellProcess(cmd) ?: return null
-    val output = shellOutputExecutor.submit<String> {
+    val future = shellOutputExecutor.submit<Pair<String, String>> {
         val out = process.inputStream.bufferedReader().use { it.readText() }
         val err = process.errorStream.bufferedReader().use { it.readText() }
-        if (out.isNotEmpty()) out else err
+        out to err
     }
 
     return try {
-        val res = output.get(SHELL_COMMAND_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+        val (out, err) = future.get(SHELL_COMMAND_TIMEOUT_SECONDS, TimeUnit.SECONDS)
         val exitCode = try {
-            process.waitFor(2, TimeUnit.SECONDS)
-            process.exitValue()
-        } catch (_: Exception) { 0 }
-        
-        // If execution succeeded (exit 0) and produced empty output (typical for settings put), return empty string instead of null
-        if (exitCode == 0 && res.trim().isEmpty()) {
-            ""
-        } else {
-            res.trim().ifEmpty { if (exitCode == 0) "" else null }
-        }
+            if (process.waitFor(2, TimeUnit.SECONDS)) process.exitValue() else -1
+        } catch (_: Exception) { -1 }
+        ShellResult(exitCode = exitCode, stdout = out.trim(), stderr = err.trim())
     } catch (e: TimeoutException) {
         Log.w(TAG, "Timed out waiting for shell command: $cmd")
         null
@@ -52,9 +51,23 @@ fun runShellCommand(cmd: String): String? {
         Log.w(TAG, "Shell command via Shizuku failed: $cmd", e)
         null
     } finally {
-        output.cancel(true)
+        future.cancel(true)
         process.destroy()
         process.destroyForcibly()
+    }
+}
+
+/**
+ * Runs [cmd] as shell through Shizuku and returns stdout on exit code 0, or null when it
+ * failed (non-zero exit, server down, permission denied, or timed out).
+ */
+fun runShellCommand(cmd: String): String? {
+    val result = runShellResult(cmd) ?: return null
+    return if (result.isSuccess) {
+        result.stdout
+    } else {
+        Log.w(TAG, "Shell command exited ${result.exitCode}: $cmd -> ${result.stderr}")
+        null
     }
 }
 

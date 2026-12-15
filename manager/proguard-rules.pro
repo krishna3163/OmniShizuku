@@ -246,11 +246,12 @@
 -dontwarn io.netty.**
 
 # ------------------------------------------------------------------------------
-# ARSCLib / APKSig / Island SDK
+# ARSCLib / APKSig / Island SDK / GlitchTip (Sentry Android)
 # ------------------------------------------------------------------------------
 -dontwarn io.github.reandroid.arsc.**
 -dontwarn com.android.tools.build.apksig.**
 -dontwarn moe.shizuku.manager.install.**
+-dontwarn io.sentry.**
 
 # Allow optional transitive classes from embedded modules
 -ignorewarnings

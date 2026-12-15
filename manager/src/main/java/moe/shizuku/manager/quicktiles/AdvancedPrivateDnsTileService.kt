@@ -6,12 +6,19 @@ import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
 import android.widget.Toast
 import androidx.annotation.RequiresApi
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import moe.shizuku.manager.dns.PrivateDnsManager
 
 @RequiresApi(Build.VERSION_CODES.N)
 class AdvancedPrivateDnsTileService : TileService() {
 
     private var revertTimer: CountDownTimer? = null
+
+    private val scope = kotlinx.coroutines.CoroutineScope(
+        kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Main
+    )
 
     override fun onStartListening() {
         super.onStartListening()
@@ -26,7 +33,6 @@ class AdvancedPrivateDnsTileService : TileService() {
         revertTimer?.cancel()
         revertTimer = null
 
-        // Cycle through user selected presets: Off -> Auto -> Cloudflare -> AdGuard -> Quad9
         val candidates = buildList {
             if (QuickTileSettingsManager.isCycleDnsOff(this@AdvancedPrivateDnsTileService)) add("off" to null)
             if (QuickTileSettingsManager.isCycleDnsAuto(this@AdvancedPrivateDnsTileService)) add("opportunistic" to null)
@@ -46,29 +52,37 @@ class AdvancedPrivateDnsTileService : TileService() {
         val nextIndex = if (currentIndex == -1 || currentIndex == candidates.lastIndex) 0 else currentIndex + 1
         val (nextMode, nextSpec) = candidates[nextIndex]
 
-        val ok = QuickTileSettingsManager.setPrivateDnsMode(nextMode, nextSpec)
-        if (ok) {
-            updateTileState()
-            val label = when (nextMode) {
-                "off" -> "Off"
-                "opportunistic" -> "Automatic"
-                else -> nextSpec?.substringBefore('.') ?: "Custom"
+        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Main).launch {
+            val ok = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                QuickTileSettingsManager.setPrivateDnsMode(nextMode, nextSpec, this@AdvancedPrivateDnsTileService)
             }
-            Toast.makeText(this, "Private DNS: $label", Toast.LENGTH_SHORT).show()
+            if (ok) {
+                updateTileState()
+                val label = when (nextMode) {
+                    "off" -> "Off"
+                    "opportunistic" -> "Automatic"
+                    else -> nextSpec?.substringBefore('.') ?: "Custom"
+                }
+                Toast.makeText(this@AdvancedPrivateDnsTileService, "Private DNS: $label", Toast.LENGTH_SHORT).show()
 
-            if (QuickTileSettingsManager.isDnsAutoRevert(this)) {
-                val delaySec = QuickTileSettingsManager.getDnsRevertDelay(this)
-                revertTimer = object : CountDownTimer(delaySec * 1000L, 1000L) {
-                    override fun onTick(millisUntilFinished: Long) {}
-                    override fun onFinish() {
-                        QuickTileSettingsManager.setPrivateDnsMode(prevMode, prevSpec)
-                        updateTileState()
-                        Toast.makeText(applicationContext, "Private DNS auto-reverted", Toast.LENGTH_SHORT).show()
-                    }
-                }.start()
+                if (QuickTileSettingsManager.isDnsAutoRevert(this@AdvancedPrivateDnsTileService)) {
+                    val delaySec = QuickTileSettingsManager.getDnsRevertDelay(this@AdvancedPrivateDnsTileService)
+                    revertTimer = object : CountDownTimer(delaySec * 1000L, 1000L) {
+                        override fun onTick(millisUntilFinished: Long) {}
+                        override fun onFinish() {
+                            scope.launch {
+                                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                    QuickTileSettingsManager.setPrivateDnsMode(prevMode, prevSpec, applicationContext)
+                                }
+                                updateTileState()
+                                Toast.makeText(applicationContext, "Private DNS auto-reverted", Toast.LENGTH_SHORT).show()
+                            }
+                        }
+                    }.start()
+                }
+            } else {
+                Toast.makeText(this@AdvancedPrivateDnsTileService, "Failed to change Private DNS (start Shizuku or grant Root/WRITE_SECURE_SETTINGS)", Toast.LENGTH_LONG).show()
             }
-        } else {
-            Toast.makeText(this, "Failed to change Private DNS", Toast.LENGTH_SHORT).show()
         }
     }
 

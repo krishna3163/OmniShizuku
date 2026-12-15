@@ -47,7 +47,10 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.runtime.collectAsState
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -727,7 +730,38 @@ private fun CatalogModuleCard(
                 if (installed) DetailChip(text = "Installed", color = MaterialTheme.colorScheme.primaryContainer, onColor = MaterialTheme.colorScheme.onPrimaryContainer)
             }
             module.repoDescription?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis) }
-            AnimatedVisibility(visible = installing, enter = fadeIn(), exit = fadeOut()) { LinearProgressIndicator(modifier = Modifier.fillMaxWidth()) }
+            AnimatedVisibility(visible = installing, enter = fadeIn(), exit = fadeOut()) {
+                val live by AdbModuleManager.liveOutput.collectAsState()
+                val rawProgress = live?.progress
+                val animatedProg by animateFloatAsState(
+                    targetValue = (rawProgress ?: 0f).coerceIn(0f, 1f),
+                    animationSpec = tween(durationMillis = 150),
+                    label = "moduleCatalogProgress"
+                )
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    if (rawProgress != null) {
+                        LinearProgressIndicator(
+                            progress = { animatedProg },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(6.dp)
+                                .clip(RoundedCornerShape(3.dp))
+                        )
+                        Text(
+                            text = "Downloading & installing... ${(rawProgress * 100).toInt().coerceIn(0, 100)}%",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    } else {
+                        LinearProgressIndicator(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(6.dp)
+                                .clip(RoundedCornerShape(3.dp))
+                        )
+                    }
+                }
+            }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FilledTonalButton(modifier = Modifier.height(40.dp), enabled = !installing, onClick = onInstall) {
                     ShizukuIcon(R.drawable.ic_outline_arrow_upward_24, modifier = Modifier.padding(end = 6.dp).size(16.dp))

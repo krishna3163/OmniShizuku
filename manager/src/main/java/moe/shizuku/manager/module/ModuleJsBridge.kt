@@ -104,6 +104,71 @@ class ModuleJsBridge(
     }
 
     @JavascriptInterface
+    fun exec(command: String, optionsOrCallback: String?): String {
+        if (!isOriginValid()) return shellError("Permission denied: Origin mismatch.")
+        val trimmed = optionsOrCallback?.trim().orEmpty()
+        return if (trimmed.startsWith("{")) {
+            execWithOptions(command, trimmed)
+        } else if (trimmed.isNotEmpty()) {
+            execAsyncCallback(command, null, trimmed)
+            ""
+        } else {
+            exec(command)
+        }
+    }
+
+    /** KernelSU / AXManager standard async exec(cmd, optionsJson, callbackName) bridge. */
+    @JavascriptInterface
+    fun exec(command: String, optionsJson: String?, callbackFuncName: String?) {
+        if (!isOriginValid()) {
+            invokeJsCallback(callbackFuncName, EXIT_ERROR, "", "Permission denied: Origin mismatch.")
+            return
+        }
+        execAsyncCallback(command, optionsJson, callbackFuncName)
+    }
+
+    private fun execAsyncCallback(command: String, optionsJson: String?, callbackFuncName: String?) {
+        Thread {
+            val raw = runCatching {
+                val opts = optionsJson?.takeIf { it.isNotBlank() }?.let { parseExecOptions(it) } ?: ExecOptions()
+                execInternal(command, opts)
+            }.getOrElse { shellError(it.message ?: "Exec error") }
+            val json = runCatching { JSONObject(raw) }.getOrNull()
+            val code = json?.optInt("exitCode", EXIT_ERROR) ?: EXIT_ERROR
+            val out = json?.optString("stdout", "") ?: ""
+            val err = json?.optString("stderr", "") ?: ""
+            invokeJsCallback(callbackFuncName, code, out, err)
+        }.start()
+    }
+
+    private fun invokeJsCallback(callbackFuncName: String?, exitCode: Int, stdout: String, stderr: String) {
+        val cb = callbackFuncName?.trim().orEmpty()
+        if (cb.isBlank() || !Regex("""^[A-Za-z_$][A-Za-z0-9_$.]{0,80}$""").matches(cb)) return
+        val qOut = JSONObject.quote(stdout)
+        val qErr = JSONObject.quote(stderr)
+        val js = "if (typeof window.$cb === 'function') { window.$cb($exitCode, $qOut, $qErr); } else if (typeof $cb === 'function') { $cb($exitCode, $qOut, $qErr); }"
+        webView.post {
+            runCatching { webView.evaluateJavascript(js, null) }
+        }
+    }
+
+    @JavascriptInterface
+    fun moduleInfo(): String = getModuleInfo()
+
+    @JavascriptInterface
+    fun fullScreen(@Suppress("UNUSED_PARAMETER") enable: Boolean) {
+        // Supported gracefully as a no-op inside OmniShizuku Scaffold.
+    }
+
+    @JavascriptInterface
+    fun toast(msg: String?) {
+        if (msg.isNullOrBlank()) return
+        webView.post {
+            runCatching { android.widget.Toast.makeText(webView.context, msg, android.widget.Toast.LENGTH_SHORT).show() }
+        }
+    }
+
+    @JavascriptInterface
     fun execWithOptions(command: String, optionsJson: String): String {
         if (!isOriginValid()) return shellError("Permission denied: Origin mismatch.")
         return try {

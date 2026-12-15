@@ -15,7 +15,9 @@ import moe.shizuku.manager.databinding.BugReportDialogBinding
 import moe.shizuku.manager.ktx.asLink
 import moe.shizuku.manager.ktx.applyTemplateArgs
 import moe.shizuku.manager.utils.CustomTabsHelper
+import moe.shizuku.manager.utils.TELEGRAM_GROUP_URL
 import moe.shizuku.manager.utils.launchBugReportByGmail
+import moe.shizuku.manager.utils.launchBugReportByTelegram
 import moe.shizuku.manager.utils.shareAppLog
 import moe.shizuku.manager.receiver.ShizukuReceiverStarter
 import moe.shizuku.manager.worker.AdbStartWorker
@@ -43,8 +45,17 @@ class BugReportDialog : DialogFragment() {
             updateText.applyTemplateArgs(updateLink)
             wikiText.applyTemplateArgs(wikiLink)
             issuesText.applyTemplateArgs(issuesLink)
-            methodText.applyTemplateArgs("GitHub")
+            methodText.applyTemplateArgs("GitHub, Gmail, or Telegram")
             shareLog.setOnClickListener { shareLog() }
+            reportTelegram.setOnClickListener {
+                launchBugReportByTelegram(
+                    context = context,
+                    details = "Bug report sent from OmniShizuku BugReportDialog"
+                )
+            }
+            joinTelegram.setOnClickListener {
+                CustomTabsHelper.launchUrlOrCopy(context, TELEGRAM_GROUP_URL)
+            }
         }
 
         return MaterialAlertDialogBuilder(context)

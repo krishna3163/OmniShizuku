@@ -29,8 +29,11 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.width
@@ -159,7 +162,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.boundsInParent
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.IconButtonDefaults
@@ -209,22 +218,26 @@ fun ExpressiveFloatingNavigationBar(
         enter = fadeIn(),
         exit = fadeOut()
     ) {
+        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+        val compactLayout = maxWidth < 400.dp || items.size >= 5
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom))
-                .padding(bottom = 16.dp, start = 12.dp, end = 12.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
+                .windowInsetsPadding(
+                    WindowInsets.navigationBars
+                        .union(WindowInsets.displayCutout)
+                        .only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal)
+                )
+                .padding(bottom = 14.dp, start = 10.dp, end = 10.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
             verticalAlignment = Alignment.CenterVertically
         ) {
         val buttonBounds = remember { mutableStateMapOf<Int, Rect>() }
-        val targetRect = buttonBounds[selectedIndex]
-        val firstRect = buttonBounds[0]
-
-        val pillRelativeX = (targetRect?.left ?: 0f) - (firstRect?.left ?: 0f)
+        val validSelection = selectedIndex in items.indices
+        val targetRect = if (validSelection) buttonBounds[selectedIndex] else null
 
         val pillAnimatedX by animateFloatAsState(
-            targetValue = pillRelativeX,
+            targetValue = targetRect?.left ?: 0f,
             animationSpec = spring(
                 dampingRatio = Spring.DampingRatioNoBouncy,
                 stiffness = Spring.StiffnessMedium
@@ -241,18 +254,34 @@ fun ExpressiveFloatingNavigationBar(
         )
 
         val pillColor = MaterialTheme.colorScheme.primary
+        val rowScrollState = rememberScrollState()
+
+        LaunchedEffect(selectedIndex, items.size) {
+            buttonBounds[selectedIndex]?.let { rect ->
+                val targetScroll = (rect.center.x - 160f).toInt().coerceAtLeast(0)
+                if (rowScrollState.maxValue > 0) {
+                    rowScrollState.animateScrollTo(targetScroll.coerceIn(0, rowScrollState.maxValue))
+                }
+            }
+        }
 
         HorizontalFloatingToolbar(
             expanded = true,
             modifier = Modifier.weight(1f).then(
                 if (onLongPress != null) {
                     Modifier.pointerInput(onLongPress) {
-                        detectTapGestures(
-                            onLongPress = {
+                        awaitEachGesture {
+                            awaitFirstDown(requireUnconsumed = false)
+                            val longPressTimeout = viewConfiguration.longPressTimeoutMillis
+                            val upOrCancel = withTimeoutOrNull(longPressTimeout) {
+                                waitForUpOrCancellation()
+                            }
+                            if (upOrCancel == null) {
                                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                 onLongPress()
+                                waitForUpOrCancellation()
                             }
-                        )
+                        }
                     }
                 } else {
                     Modifier
@@ -264,41 +293,46 @@ fun ExpressiveFloatingNavigationBar(
             )
         ) {
             CompositionLocalProvider(LocalRippleConfiguration provides null) {
+                Row(
+                    modifier = Modifier
+                        .horizontalScroll(rowScrollState)
+                        .drawWithContent {
+                            if (validSelection && pillAnimatedWidth > 0f) {
+                                drawRoundRect(
+                                    color = pillColor,
+                                    topLeft = Offset(pillAnimatedX, 0f),
+                                    size = Size(pillAnimatedWidth, size.height),
+                                    cornerRadius = CornerRadius(size.height / 2f)
+                                )
+                            }
+                            drawContent()
+                        },
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
                 items.forEachIndexed { index, item ->
                     val selected = index == selectedIndex
 
-                    val compactNav = items.size > 5
+                    val compactNav = items.size > 4
                     ToggleButton(
                         checked = selected,
-                        onCheckedChange = { if (!selected) onItemSelected(index) },
-                        contentPadding = if (compactNav) {
+                        onCheckedChange = {
+                            if (!selected) {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                onItemSelected(index)
+                            }
+                        },
+                        contentPadding = if (compactNav || compactLayout) {
                             PaddingValues(horizontal = 8.dp, vertical = 0.dp)
                         } else {
                             ButtonDefaults.ContentPadding
                         },
                         modifier = Modifier
-                            .height(56.dp)
+                            .height(50.dp)
+                            .widthIn(min = 42.dp, max = if (compactLayout) 136.dp else 180.dp)
                             .semantics { this.selected = selected; role = Role.Tab }
                             .onGloballyPositioned { coords ->
                                 buttonBounds[index] = coords.boundsInParent()
-                            }
-                            .then(
-                                if (index == 0) {
-                                    Modifier.drawWithContent {
-                                        if (pillAnimatedWidth > 0f) {
-                                            drawRoundRect(
-                                                color = pillColor,
-                                                topLeft = Offset(pillAnimatedX, 0f),
-                                                size = Size(pillAnimatedWidth, size.height),
-                                                cornerRadius = CornerRadius(size.height / 2f)
-                                            )
-                                        }
-                                        drawContent()
-                                    }
-                                } else {
-                                    Modifier
-                                }
-                            ),
+                            },
                         colors = ToggleButtonDefaults.colors(
                             checkedContainerColor = Color.Transparent,
                             checkedContentColor = MaterialTheme.colorScheme.onPrimary,
@@ -327,6 +361,8 @@ fun ExpressiveFloatingNavigationBar(
                             ) {
                                 Text(
                                     text = item.title,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
                                     modifier = Modifier.padding(start = ButtonDefaults.IconSpacing),
                                     style = MaterialTheme.typography.titleSmall.copy(
                                         fontWeight = FontWeight.Bold
@@ -336,12 +372,13 @@ fun ExpressiveFloatingNavigationBar(
                         }
                     }
                 }
+                }
             }
         }
         if (showSearchButton && onSearchClick != null) {
             FilledTonalIconButton(
                 onClick = onSearchClick,
-                modifier = Modifier.size(56.dp),
+                modifier = Modifier.size(52.dp),
                 shape = CircleShape,
                 colors = IconButtonDefaults.filledTonalIconButtonColors(
                     containerColor = MaterialTheme.colorScheme.primaryContainer,
@@ -353,6 +390,7 @@ fun ExpressiveFloatingNavigationBar(
                     contentDescription = "Search"
                 )
             }
+        }
         }
         }
     }
@@ -494,38 +532,118 @@ fun RefreshedNavigationBar(
 
 @Composable
 fun ShizukuExpressiveTheme(content: @Composable () -> Unit) {
+    // React live whenever ThemeSettingsScreen saves new theme config.
+    moe.shizuku.manager.ui.theme.ThemeState.version
+
     val context = LocalContext.current
+    val config = moe.shizuku.manager.ui.theme.ThemeStore.load(context)
     // Same detector as the activity system bars (ThemeHelper.resolveAppDark):
     // one source of truth, so bars and content can never disagree after a switch.
-    val dark = remember { ThemeHelper.resolveAppDark(context) }
+    val dark = ThemeHelper.resolveAppDark(context)
+    val amoled = dark && (config.amoled || ThemeHelper.isBlackNightTheme(context))
+    val useDynamic = config.useSystemColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+
     val baseScheme = when {
-        ThemeHelper.isUsingSystemColor() && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && dark ->
-            dynamicDarkColorScheme(context)
-        ThemeHelper.isUsingSystemColor() && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S ->
-            dynamicLightColorScheme(context)
+        useDynamic && dark -> dynamicDarkColorScheme(context)
+        useDynamic -> dynamicLightColorScheme(context)
+        config.seedColor != 0xFFEAB308.toInt() -> {
+            com.materialkolor.rememberDynamicColorScheme(
+                seedColor = Color(config.seedColor),
+                isDark = dark,
+                isAmoled = amoled
+            )
+        }
         dark -> darkColorScheme(
-            primary = Color(0xFFB1B8DF),
-            secondary = Color(0xFFB9C7E8),
-            tertiary = Color(0xFFE2B8C8)
+            primary = Color(0xFFFACC15),
+            onPrimary = Color(0xFF281E00),
+            primaryContainer = Color(0xFF4D3B00),
+            onPrimaryContainer = Color(0xFFFEF08A),
+            secondary = Color(0xFFFBBF24),
+            onSecondary = Color(0xFF2B1F00),
+            secondaryContainer = Color(0xFF3C2F04),
+            onSecondaryContainer = Color(0xFFFDE68A),
+            tertiary = Color(0xFFF59E0B),
+            onTertiary = Color(0xFF2A1800),
+            tertiaryContainer = Color(0xFF4A2E00),
+            onTertiaryContainer = Color(0xFFFED7AA),
+            background = Color(0xFF101113),
+            onBackground = Color(0xFFF3F4F6),
+            surface = Color(0xFF141518),
+            onSurface = Color(0xFFF3F4F6),
+            surfaceVariant = Color(0xFF26272B),
+            onSurfaceVariant = Color(0xFFC4C6CC),
+            surfaceContainerLowest = Color(0xFF0C0D0F),
+            surfaceContainerLow = Color(0xFF191B1F),
+            surfaceContainer = Color(0xFF1F2126),
+            surfaceContainerHigh = Color(0xFF282A30),
+            surfaceContainerHighest = Color(0xFF32353C),
+            outline = Color(0xFF4E5159),
+            outlineVariant = Color(0xFF2F3238)
         )
         else -> lightColorScheme(
-            primary = Color(0xFF3F51B5),
-            secondary = Color(0xFF52669B),
-            tertiary = Color(0xFF8C4A62)
+            primary = Color(0xFFC27803),
+            onPrimary = Color.White,
+            primaryContainer = Color(0xFFFEF08A),
+            onPrimaryContainer = Color(0xFF3B2A00),
+            secondary = Color(0xFFA16207),
+            onSecondary = Color.White,
+            secondaryContainer = Color(0xFFFEF3C7),
+            onSecondaryContainer = Color(0xFF382400),
+            tertiary = Color(0xFFD97706),
+            onTertiary = Color.White,
+            tertiaryContainer = Color(0xFFFFEDD5),
+            onTertiaryContainer = Color(0xFF3F1D00),
+            background = Color(0xFFFFFFFF),
+            onBackground = Color(0xFF18181B),
+            surface = Color(0xFFFFFFFF),
+            onSurface = Color(0xFF18181B),
+            surfaceVariant = Color(0xFFF4F3EF),
+            onSurfaceVariant = Color(0xFF52525B),
+            surfaceContainerLowest = Color(0xFFFFFFFF),
+            surfaceContainerLow = Color(0xFFF9F9F7),
+            surfaceContainer = Color(0xFFF4F3EE),
+            surfaceContainerHigh = Color(0xFFECEAE3),
+            surfaceContainerHighest = Color(0xFFE4E2DA),
+            outline = Color(0xFFD4D4D8),
+            outlineVariant = Color(0xFFE4E4E7)
         )
     }
-    val colorScheme = if (dark && ThemeHelper.isBlackNightTheme(context)) {
+    val customPatched = if (config.customPrimary != null || config.customSecondary != null || config.customTertiary != null) {
         baseScheme.copy(
+            primary = config.customPrimary?.let { Color(it) } ?: baseScheme.primary,
+            secondary = config.customSecondary?.let { Color(it) } ?: baseScheme.secondary,
+            tertiary = config.customTertiary?.let { Color(it) } ?: baseScheme.tertiary
+        )
+    } else baseScheme
+
+    val colorScheme = if (amoled) {
+        customPatched.copy(
             background = Color.Black,
             surface = Color.Black,
-            surfaceContainer = Color(0xFF0B0B0B)
+            surfaceDim = Color.Black,
+            surfaceBright = Color.Black,
+            surfaceContainerLowest = Color.Black,
+            surfaceContainerLow = Color(0xFF070707),
+            surfaceContainer = Color(0xFF0E0E0F),
+            surfaceContainerHigh = Color(0xFF151517),
+            surfaceContainerHighest = Color(0xFF1C1C1F)
         )
     } else {
-        baseScheme
+        customPatched
+    }
+
+    val typography = MaterialTheme.typography.let { base ->
+        if (config.fontScale == 1.0f) base
+        else base.copy(
+            bodyLarge = base.bodyLarge.copy(fontSize = base.bodyLarge.fontSize * config.fontScale),
+            bodyMedium = base.bodyMedium.copy(fontSize = base.bodyMedium.fontSize * config.fontScale),
+            bodySmall = base.bodySmall.copy(fontSize = base.bodySmall.fontSize * config.fontScale)
+        )
     }
 
     MaterialExpressiveTheme(
         colorScheme = colorScheme,
+        typography = typography,
         motionScheme = MotionScheme.expressive(),
         content = content
     )

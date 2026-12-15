@@ -79,7 +79,9 @@ object FeatureRegistry {
         definition(Detail.LABS_STORE, FeatureCategory.COMPANION_APPS, "Labs Store", "plugins store zip apk modules catalog"),
         definition(Detail.MORE_APPS, FeatureCategory.COMPANION_APPS, "Shizuku Store", "catalog applications"),
         definition(Detail.MULTI_DEVICE_SHIZUKU, FeatureCategory.UTILITIES, "Multi-Device Shizuku", "multi device remote adb wireless"),
-        definition(Detail.THEME_SETTINGS, FeatureCategory.UTILITIES, "Theme settings", "theme color material dynamic palette")
+        definition(Detail.THEME_SETTINGS, FeatureCategory.UTILITIES, "Theme settings", "theme color material dynamic palette"),
+        definition(Detail.APK_ANALYZER, FeatureCategory.UTILITIES, "APK Analyzer", "apk inspect manifest permissions dex abi compare"),
+        definition(Detail.HIDDEN_API, FeatureCategory.UTILITIES, "Hidden API Explorer", "hidden api reflection bypass system method")
     )
 
     private val byDetail = all.associateBy { it.detail }

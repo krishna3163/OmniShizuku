@@ -343,10 +343,13 @@ object PluginRatingStore {
 
     fun getAllRatings(context: Context): Map<String, Rating> {
         val allKeys = prefs(context).all.keys.filter { it.startsWith(KEY_RATINGS) }
-        return allKeys.associateWith { key ->
-            val raw = prefs(context).getString(key, null)
-            json.decodeFromString(ratingSerializer, raw!!)
+        val result = linkedMapOf<String, Rating>()
+        for (key in allKeys) {
+            val raw = prefs(context).getString(key, null) ?: continue
+            runCatching { json.decodeFromString(ratingSerializer, raw) }
+                .onSuccess { result[key] = it }
         }
+        return result
     }
 
     fun getAverageRating(context: Context, pluginId: String): Float {

@@ -59,7 +59,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.livedata.observeAsState
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -169,25 +172,27 @@ class ApplicationManagementActivity : AppActivity() {
             var selectedFilter by rememberSaveable { mutableStateOf(AppFilter.ALL) }
             var whitelistMode by remember { mutableStateOf(ShizukuSettings.isShizukuWhitelistEnabled()) }
 
-            val appEntries = remember(packages, tick) {
-                packages.mapNotNull { pkg ->
-                    val appInfo = pkg.applicationInfo ?: return@mapNotNull null
-                    val uid = appInfo.uid
-                    val userId = UserHandleCompat.getUserId(uid)
-                    val label = appInfo.loadLabel(pm).toString()
-                    val title = if (userId != UserHandleCompat.myUserId()) {
-                        val userInfo = ShizukuSystemApis.getUserInfo(userId)
-                        "$label - ${userInfo.name} ($userId)"
-                    } else {
-                        label
+            val appEntries by produceState(initialValue = emptyList<AppEntry>(), packages, tick) {
+                value = withContext(Dispatchers.IO) {
+                    packages.mapNotNull { pkg ->
+                        val appInfo = pkg.applicationInfo ?: return@mapNotNull null
+                        val uid = appInfo.uid
+                        val userId = UserHandleCompat.getUserId(uid)
+                        val label = moe.shizuku.manager.ui.component.AppIconCache.getLabel(pm, pkg)
+                        val title = if (userId != UserHandleCompat.myUserId()) {
+                            val userInfo = ShizukuSystemApis.getUserInfo(userId)
+                            "$label - ${userInfo.name} ($userId)"
+                        } else {
+                            label
+                        }
+                        val granted = try {
+                            AuthorizationManager.granted(pkg.packageName, uid)
+                        } catch (_: SecurityException) {
+                            false
+                        }
+                        val isOneTime = AuthorizationManager.isOneTime(uid)
+                        AppEntry(pkg, title, granted, isOneTime)
                     }
-                    val granted = try {
-                        AuthorizationManager.granted(pkg.packageName, uid)
-                    } catch (_: SecurityException) {
-                        false
-                    }
-                    val isOneTime = AuthorizationManager.isOneTime(uid)
-                    AppEntry(pkg, title, granted, isOneTime)
                 }
             }
 

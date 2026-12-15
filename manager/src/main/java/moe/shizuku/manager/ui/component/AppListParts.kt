@@ -88,7 +88,7 @@ object AppIconCache {
         override fun sizeOf(key: String, value: ImageBitmap): Int =
             value.width * value.height * 4
     }
-    private val labelCache = android.util.LruCache<String, String>(300)
+    private val labelCache = android.util.LruCache<String, String>(2000)
 
     private fun iconKey(packageName: String, sizePx: Int): String = "$packageName@$sizePx"
 
@@ -101,6 +101,14 @@ object AppIconCache {
             ?: pi.packageName
         labelCache.put(pi.packageName, label)
         return label
+    }
+
+    fun preloadLabels(pm: PackageManager, packages: Collection<PackageInfo>) {
+        packages.forEach { pi ->
+            if (labelCache.get(pi.packageName) == null) {
+                getLabel(pm, pi)
+            }
+        }
     }
 
     fun getIcon(packageName: String, sizePx: Int = DEFAULT_ICON_SIZE_PX): ImageBitmap? =

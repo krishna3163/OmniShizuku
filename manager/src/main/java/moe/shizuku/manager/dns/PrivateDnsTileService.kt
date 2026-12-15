@@ -20,8 +20,17 @@ class PrivateDnsTileService : TileService() {
     override fun onClick() {
         super.onClick()
         scope.launch {
-            val nextName = PrivateDnsManager.cycleNextDns()
-            updateTileState(nextName)
+            val (ok, label) = PrivateDnsManager.cycleNextDns(this@PrivateDnsTileService)
+            if (ok) {
+                updateTileState(label)
+            } else {
+                android.widget.Toast.makeText(
+                    this@PrivateDnsTileService,
+                    label,
+                    android.widget.Toast.LENGTH_SHORT
+                ).show()
+                updateTileState()
+            }
         }
     }
 

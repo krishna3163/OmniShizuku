@@ -69,6 +69,20 @@
             android:layout_height="wrap_content"
             android:text="@string/bug_report_dialog_share_log" />
 
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/reportTelegram"
+            style="@style/Widget.Material3.Button.TonalButton"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Report via Telegram (@OmniShizuku)" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/joinTelegram"
+            style="@style/Widget.Material3.Button.OutlinedButton"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Join Telegram Community (t.me/OmniShizuku)" />
+
     </LinearLayout>
 
 </androidx.core.widget.NestedScrollView>

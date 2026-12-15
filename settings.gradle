@@ -24,13 +24,31 @@ pluginManagement {
 dependencyResolutionManagement {
     repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
     repositories {
-        google()
+        google {
+            content {
+                includeGroupByRegex("com\\.android.*")
+                includeGroupByRegex("com\\.google.*")
+                includeGroupByRegex("androidx.*")
+            }
+        }
         maven {
             url = uri("https://maven-central.storage-download.googleapis.com/maven2")
+            content {
+                excludeGroup("com.github.topjohnwu.libsu")
+            }
         }
         mavenLocal()
-        mavenCentral()
-        maven { url = uri("https://maven.aliyun.com/repository/public") }
+        mavenCentral {
+            content {
+                excludeGroup("com.github.topjohnwu.libsu")
+            }
+        }
+        maven {
+            url = uri("https://maven.aliyun.com/repository/public")
+            content {
+                excludeGroup("com.github.topjohnwu.libsu")
+            }
+        }
         maven {
             url = uri("https://jitpack.io")
             content {
