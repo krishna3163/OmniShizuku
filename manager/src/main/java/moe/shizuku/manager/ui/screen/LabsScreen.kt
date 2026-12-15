@@ -104,6 +104,11 @@ import moe.shizuku.manager.manage.PackageTools
 import moe.shizuku.manager.settings.DeveloperFeatures
 import moe.shizuku.manager.ui.theme.LocalAmoledTheme
 import moe.shizuku.manager.ui.theme.OmniTokens
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import moe.shizuku.manager.labs.common.LabCapabilityDetector
+import moe.shizuku.manager.labs.common.EnvironmentSnapshot
+import moe.shizuku.manager.labs.common.LabOperationHistoryStore
 import moe.shizuku.manager.ui.Detail
 import moe.shizuku.manager.ui.component.FeaturePlateIcon
 import moe.shizuku.manager.ui.component.ScrollToTopButton
@@ -1125,6 +1130,14 @@ fun LabsScreen(
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
+                        if (searchQuery.isBlank() && !filterActiveOnly && !filterPluginsOnly && !filterExperimentalOnly) {
+                            item(span = { GridItemSpan(maxLineSpan) }, key = "labs-suite-overview-grid") {
+                                LabsSuiteOverviewCard(
+                                    activeCount = active.size,
+                                    onOpenDetail = onOpenDetail
+                                )
+                            }
+                        }
                         if (groupedEntries.isEmpty()) {
                             item(span = { GridItemSpan(maxLineSpan) }, key = "empty-search-grid") {
                                 Column(
@@ -1213,6 +1226,14 @@ fun LabsScreen(
                         ),
                         verticalArrangement = Arrangement.spacedBy(13.dp)
                     ) {
+                        if (searchQuery.isBlank() && !filterActiveOnly && !filterPluginsOnly && !filterExperimentalOnly) {
+                            item(key = "labs-suite-overview-list") {
+                                LabsSuiteOverviewCard(
+                                    activeCount = active.size,
+                                    onOpenDetail = onOpenDetail
+                                )
+                            }
+                        }
                         if (groupedEntries.isEmpty()) {
                             item(key = "empty-search-list") {
                                 Column(
@@ -2260,3 +2281,88 @@ private fun LabGridCard(
     }
 }
 
+
+
+@Composable
+private fun LabsSuiteOverviewCard(
+    activeCount: Int,
+    onOpenDetail: (Detail) -> Unit
+) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var snapshot by remember { mutableStateOf<EnvironmentSnapshot?>(null) }
+    LaunchedEffect(Unit) {
+        snapshot = LabCapabilityDetector.snapshot(context)
+        LabOperationHistoryStore.ensureLoaded(context)
+    }
+    val recentOpsCount = LabOperationHistoryStore.entries.value.size
+    val suiteItems = remember {
+        listOf(
+            "App Freezer" to Detail.FREEZER,
+            "System UI Tuner" to Detail.SYSTEMUI_TUNER,
+            "EnforceDoze" to Detail.ENFORCE_DOZE,
+            "Tethering" to Detail.TETHER,
+            "Mixed Audio" to Detail.MIXED_AUDIO,
+            "SoundMaster" to Detail.SOUND_MASTER,
+            "Quick Tiles" to Detail.QUICK_TILES
+        )
+    }
+
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+        )
+    ) {
+        Column(
+            modifier = Modifier.padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column {
+                    Text(
+                        "OmniShizuku Labs Suite",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        "Modes: ${snapshot?.availableModes?.joinToString { it.displayName } ?: "Detecting..."}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                Surface(
+                    shape = RoundedCornerShape(999.dp),
+                    color = MaterialTheme.colorScheme.primaryContainer
+                ) {
+                    Text(
+                        "$activeCount active • $recentOpsCount ops",
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer
+                    )
+                }
+            }
+
+            Row(
+                modifier = Modifier.horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                suiteItems.forEach { (label, detail) ->
+                    FilterChip(
+                        selected = false,
+                        onClick = { onOpenDetail(detail) },
+                        label = { Text(label, fontSize = 12.sp) }
+                    )
+                }
+            }
+        }
+    }
+}

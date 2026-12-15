@@ -197,55 +197,18 @@ fun DetailHost(
                         initialSection = dolphySection,
                         onOpenLabsStore = { onOpenDetail(Detail.LABS_STORE) }
                     )
-                    Detail.SYSTEMUI_TUNER -> ModularPluginHostScreen(
-                        spec = ModularPluginSpec(
-                            pluginId = "module.systemui_tuner",
-                            title = "SystemUI Tuner",
-                            subtitle = "Packaged as a lightweight offline ADB Module WebUI plugin to shrink the core APK while preserving full status bar, immersive policy & animation controls.",
-                            sizeNote = "ADB Module ZIP (< 20 KB) · Uses window.Shizuku WebUI bridge",
-                            highlights = listOf(
-                                "Status bar icon blacklist toggles plus Minimal & Show All presets",
-                                "Clock seconds, clock alignment, and battery percentage controls",
-                                "Global Immersive Mode & 0.0x–1.5x window/transition/animator scales"
-                            ),
-                            icon = Icons.Outlined.Tune
-                        ),
+                    Detail.SYSTEMUI_TUNER -> moe.shizuku.manager.labs.systemuituner.SystemUiTunerScreen(
                         bottomPadding = 0.dp,
-                        onBack = onBack,
-                        onOpenLabsStore = { onOpenDetail(Detail.LABS_STORE) }
+                        onBack = onBack
                     )
-                    Detail.ENFORCE_DOZE -> ModularPluginHostScreen(
-                        spec = ModularPluginSpec(
-                            pluginId = "plugin.enforcedoze",
-                            title = "EnforceDoze (Deep Sleep)",
-                            subtitle = "Extracted into the standalone OmniShizuku EnforceDoze plugin APK to keep background Doze receivers and services modular.",
-                            sizeNote = "Standalone OmniPluginContract APK · Saves 129 KB + 6 Doze components",
-                            highlights = listOf(
-                                "Immediate deep Doze entry on screen-off & motion sensor disabling",
-                                "device_idle tunables editor, app blocklists & custom Doze schedules",
-                                "Dedicated Deep Sleep & EnforceDoze Quick Settings tiles"
-                            ),
-                            icon = Icons.Outlined.DarkMode
-                        ),
+                    Detail.ENFORCE_DOZE -> moe.shizuku.manager.labs.enforcedoze.EnforceDozeScreen(
                         bottomPadding = 0.dp,
-                        onBack = onBack,
-                        onOpenLabsStore = { onOpenDetail(Detail.LABS_STORE) }
+                        onBack = onBack
                     )
                     Detail.PRIVATE_DNS -> PrivateDnsScreen(bottomPadding = 0.dp, onBack = onBack)
-                    Detail.FREEZER -> ModularPluginHostScreen(
-                        spec = shizuToolsSpec(
-                            title = "App Freezer",
-                            featureKey = "freezer",
-                            subtitle = "Suspend or unfreeze apps via the standalone ShizuTools plugin APK.",
-                            icon = Icons.Outlined.AcUnit,
-                            highlights = listOf(
-                                "Per-app & tag-batch suspension via pm suspend",
-                                "Custom tags & emergency unfreeze recovery"
-                            )
-                        ),
+                    Detail.FREEZER -> moe.shizuku.manager.labs.freezer.FreezerScreen(
                         bottomPadding = 0.dp,
-                        onBack = onBack,
-                        onOpenLabsStore = { onOpenDetail(Detail.LABS_STORE) }
+                        onBack = onBack
                     )
                     Detail.AUDIO_MASTER -> ModularPluginHostScreen(
                         spec = shizuToolsSpec(
@@ -293,35 +256,13 @@ fun DetailHost(
                         onBack = onBack,
                         onOpenLabsStore = { onOpenDetail(Detail.LABS_STORE) }
                     )
-                    Detail.MIXED_AUDIO -> ModularPluginHostScreen(
-                        spec = shizuToolsSpec(
-                            title = "Mixed Audio & Focus",
-                            featureKey = "mixed_audio",
-                            subtitle = "Per-app AppOps audio focus & concurrent playback via ShizuTools plugin APK.",
-                            icon = Icons.Outlined.GraphicEq,
-                            highlights = listOf(
-                                "Allow concurrent multi-app audio focus",
-                                "Per-app AppOps audio focus & mute overrides"
-                            )
-                        ),
+                    Detail.MIXED_AUDIO -> moe.shizuku.manager.labs.audiofocus.MixedAudioFocusScreen(
                         bottomPadding = 0.dp,
-                        onBack = onBack,
-                        onOpenLabsStore = { onOpenDetail(Detail.LABS_STORE) }
+                        onBack = onBack
                     )
-                    Detail.SOUND_MASTER -> ModularPluginHostScreen(
-                        spec = shizuToolsSpec(
-                            title = "SoundMaster Mixer",
-                            featureKey = "sound_master",
-                            subtitle = "Per-app volume sliders, stereo balance & output routing via ShizuTools plugin APK.",
-                            icon = Icons.Outlined.Tune,
-                            highlights = listOf(
-                                "Independent app volume sliders, EQ bands & balance",
-                                "Per-app audio output routing & MediaProjection mixer"
-                            )
-                        ),
+                    Detail.SOUND_MASTER -> moe.shizuku.manager.labs.soundmaster.SoundMasterScreen(
                         bottomPadding = 0.dp,
-                        onBack = onBack,
-                        onOpenLabsStore = { onOpenDetail(Detail.LABS_STORE) }
+                        onBack = onBack
                     )
                     Detail.LOOKBACK -> ModularPluginHostScreen(
                         spec = shizuToolsSpec(
