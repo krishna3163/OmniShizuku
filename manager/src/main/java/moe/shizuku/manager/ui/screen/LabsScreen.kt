@@ -2328,7 +2328,11 @@ private fun LabsSuiteOverviewCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Column {
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(end = 8.dp)
+                ) {
                     Text(
                         "OmniShizuku Labs Suite",
                         style = MaterialTheme.typography.titleSmall,
@@ -2351,6 +2355,8 @@ private fun LabsSuiteOverviewCard(
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        softWrap = false,
                         color = MaterialTheme.colorScheme.onPrimaryContainer
                     )
                 }
