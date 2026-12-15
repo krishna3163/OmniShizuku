@@ -165,3 +165,13 @@ OmniShizuku is licensed as a whole under the GNU General Public License v3.0
     Licensed under Apache License 2.0 (see licenses/Apache-2.0.txt).
     Blur view components under manager/src/main/java/moe/shizuku/blurview/ and
     manager/src/main/res/values/attrs_blurview.xml.
+
+Dolphy Enhanced & Dolphy-app-Plugins Integration
+- Dolphy Enhanced (https://github.com/cameleonnbss/dolphy-enhanced)
+  Licensed under GNU GPL-3.0; reference architecture, NFC/RFID card catalog
+  (assets/dolphy/nfc/cards.json), OUI vendor database (assets/dolphy/oui/manufacturers.json),
+  bundled wordlists (assets/dolphy/wordlists/), and .dolphyplugin compatibility layer
+  adapted under GPL-3.0 into moe.shizuku.manager.feature.dolphy.
+- Dolphy-app-Plugins (https://github.com/krishna3163/Dolphy-app-Plugins)
+  Official remote plugin catalog (dolphy-plugins-v1). Individual plugins retain
+  their respective author attributions and licenses declared in their manifests.

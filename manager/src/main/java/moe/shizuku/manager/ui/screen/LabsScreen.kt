@@ -544,8 +544,8 @@ fun LabsScreen(
                 LabCategory.SYSTEM_CONTROLS, "theme patcher customization colors styles"
             ),
             LabEntry(
-                "Dolphy Hardware Lab", Icons.Outlined.Memory, Detail.DOLPHY,
-                LabCategory.UTILITIES, "dolphy hardware lab ble nfc ir flipper plugins companion"
+                "Dolphy Lab", Icons.Outlined.Memory, Detail.DOLPHY,
+                LabCategory.UTILITIES, "dolphy lab ble bluetooth wifi network nfc rfid ir infrared oui wordlists plugins ai generator"
             ),
             LabEntry(
                 "Theme Settings", Icons.Outlined.Palette, Detail.THEME_SETTINGS,
