@@ -25,6 +25,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -37,7 +38,6 @@ import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.width
-
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -98,7 +98,6 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-
 import androidx.compose.material3.FloatingToolbarDefaults
 import androidx.compose.material3.HorizontalFloatingToolbar
 import androidx.compose.material3.Icon
@@ -117,7 +116,6 @@ import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
-
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
@@ -313,6 +311,7 @@ fun ExpressiveFloatingNavigationBar(
                     val selected = index == selectedIndex
 
                     val compactNav = items.size > 4
+                    val tabInteraction = remember { MutableInteractionSource() }
                     ToggleButton(
                         checked = selected,
                         onCheckedChange = {
@@ -326,7 +325,9 @@ fun ExpressiveFloatingNavigationBar(
                         } else {
                             ButtonDefaults.ContentPadding
                         },
+                        interactionSource = tabInteraction,
                         modifier = Modifier
+                            .bounceScale(tabInteraction, pressedScale = BounceDefaults.PillPressedScale)
                             .height(50.dp)
                             .widthIn(min = 42.dp, max = if (compactLayout) 136.dp else 180.dp)
                             .semantics { this.selected = selected; role = Role.Tab }
@@ -376,9 +377,13 @@ fun ExpressiveFloatingNavigationBar(
             }
         }
         if (showSearchButton && onSearchClick != null) {
+            val searchInteraction = remember { MutableInteractionSource() }
             FilledTonalIconButton(
                 onClick = onSearchClick,
-                modifier = Modifier.size(52.dp),
+                interactionSource = searchInteraction,
+                modifier = Modifier
+                    .size(52.dp)
+                    .bounceScale(searchInteraction, pressedScale = BounceDefaults.IconPressedScale),
                 shape = CircleShape,
                 colors = IconButtonDefaults.filledTonalIconButtonColors(
                     containerColor = MaterialTheme.colorScheme.primaryContainer,
