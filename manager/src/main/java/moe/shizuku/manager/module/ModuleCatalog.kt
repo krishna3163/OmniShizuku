@@ -261,6 +261,57 @@ object ModuleCatalog {
             }
         }
 
+    suspend fun <T> streamWithProgress(
+        url: String,
+        onProgress: (bytesRead: Long, totalBytes: Long) -> Unit,
+        consume: suspend (InputStream, Long) -> T
+    ): T =
+        withContext(Dispatchers.IO) {
+            val request = Request.Builder().url(url).header("User-Agent", USER_AGENT).build()
+
+            client.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) throw ModuleCatalogException(httpMessage(response.code))
+
+                val body = response.body ?: throw ModuleCatalogException("The download came back empty.")
+                val totalBytes = body.contentLength()
+                val rawStream = body.byteStream()
+                val countingStream = object : java.io.FilterInputStream(rawStream) {
+                    private var readTotal = 0L
+                    private var lastReportedBytes = -1L
+
+                    private fun emitIfNeeded(force: Boolean = false) {
+                        if (force || readTotal - lastReportedBytes >= 32768L) {
+                            lastReportedBytes = readTotal
+                            onProgress(readTotal, totalBytes)
+                        }
+                    }
+
+                    override fun read(): Int {
+                        val b = super.read()
+                        if (b >= 0) {
+                            readTotal++
+                            emitIfNeeded()
+                        } else {
+                            emitIfNeeded(force = true)
+                        }
+                        return b
+                    }
+
+                    override fun read(b: ByteArray, off: Int, len: Int): Int {
+                        val n = super.read(b, off, len)
+                        if (n > 0) {
+                            readTotal += n
+                            emitIfNeeded()
+                        } else if (n < 0) {
+                            emitIfNeeded(force = true)
+                        }
+                        return n
+                    }
+                }
+                countingStream.use { stream -> consume(stream, totalBytes) }
+            }
+        }
+
     /** The bytes of an asset. A module is a few hundred kilobytes at most, so it is held whole. */
     suspend fun download(url: String): ByteArray =
         withContext(Dispatchers.IO) {

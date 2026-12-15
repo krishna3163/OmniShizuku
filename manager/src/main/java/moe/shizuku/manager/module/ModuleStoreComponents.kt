@@ -319,13 +319,16 @@ fun ShizukuAuthorizedAppsView(modifier: Modifier = Modifier) {
     val pm = context.packageManager
     val scope = rememberCoroutineScope()
     var packages by remember { mutableStateOf<List<android.content.pm.PackageInfo>>(emptyList()) }
+    var packageLabels by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     var updatableByPkg by remember { mutableStateOf<Map<String, moe.shizuku.manager.feature.plugin.LabPlugin>>(emptyMap()) }
     var loading by remember { mutableStateOf(true) }
+    var serviceRunning by remember { mutableStateOf(false) }
     var checkingUpdates by remember { mutableStateOf(false) }
 
     suspend fun refreshAuthorizedAndUpdates(forceRemote: Boolean) {
-        val pkgs = withContext(Dispatchers.IO) {
-            if (!ShizukuStateMachine.isRunning()) {
+        val (running, pkgs, labels) = withContext(Dispatchers.IO) {
+            val isRunning = ShizukuStateMachine.isRunning()
+            val list = if (!isRunning) {
                 emptyList()
             } else {
                 runCatching { AuthorizationManager.getPackages() }
@@ -333,7 +336,12 @@ fun ShizukuAuthorizedAppsView(modifier: Modifier = Modifier) {
                     .filterNot { it.packageName == moe.shizuku.manager.dolphy.DOLPHY_COMPANION_PACKAGE }
                     .distinctBy { it.packageName to it.applicationInfo?.uid }
             }
+            val resolvedLabels = list.associate { pi ->
+                pi.rowKey() to moe.shizuku.manager.ui.component.AppIconCache.getLabel(pm, pi)
+            }
+            Triple(isRunning, list, resolvedLabels)
         }
+        serviceRunning = running
         val plugins = withContext(Dispatchers.IO) {
             moe.shizuku.manager.feature.plugin.LabPluginManager.loadPlugins(context)
         }
@@ -351,6 +359,7 @@ fun ShizukuAuthorizedAppsView(modifier: Modifier = Modifier) {
             } else null
         }.toMap()
         packages = pkgs
+        packageLabels = labels
         updatableByPkg = updatesMap
     }
 
@@ -365,11 +374,69 @@ fun ShizukuAuthorizedAppsView(modifier: Modifier = Modifier) {
             CircularProgressIndicator()
         }
     } else if (packages.isEmpty()) {
-        Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Text(
-                "No Shizuku apps found (or Shizuku is not running).",
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+        Column(
+            modifier = modifier
+                .fillMaxSize()
+                .padding(24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Top
+        ) {
+            Spacer(Modifier.height(48.dp))
+
+            ElevatedCard(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(28.dp)
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(24.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Extension,
+                        contentDescription = null,
+                        modifier = Modifier.size(48.dp),
+                        tint = MaterialTheme.colorScheme.primary
+                    )
+
+                    Text(
+                        text = if (serviceRunning)
+                            "No authorized apps yet"
+                        else
+                            "Shizuku isn't running",
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.SemiBold
+                    )
+
+                    Text(
+                        text = if (serviceRunning)
+                            "Apps that request Shizuku permission will appear here."
+                        else
+                            "Start the Shizuku service from the Home screen to manage authorized apps.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+
+                    FilledTonalButton(
+                        onClick = {
+                            scope.launch {
+                                loading = true
+                                refreshAuthorizedAndUpdates(forceRemote = false)
+                                loading = false
+                            }
+                        }
+                    ) {
+                        Icon(
+                            Icons.Outlined.Refresh,
+                            contentDescription = null
+                        )
+                        Spacer(Modifier.size(8.dp))
+                        Text("Refresh")
+                    }
+                }
+            }
         }
     } else {
         LazyColumn(
@@ -474,7 +541,9 @@ fun ShizukuAuthorizedAppsView(modifier: Modifier = Modifier) {
 
             items(packages, key = { it.rowKey() }) { pi ->
                 val appInfo = pi.applicationInfo
-                val label = appInfo?.loadLabel(pm)?.toString() ?: pi.packageName
+                val label = packageLabels[pi.rowKey()]
+                    ?: appInfo?.nonLocalizedLabel?.toString()?.takeIf { it.isNotBlank() }
+                    ?: pi.packageName
                 var granted by remember(pi.rowKey()) {
                     mutableStateOf(
                         appInfo != null && AuthorizationManager.granted(pi.packageName, appInfo.uid)

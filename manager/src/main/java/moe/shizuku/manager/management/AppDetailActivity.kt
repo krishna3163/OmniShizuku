@@ -25,12 +25,16 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -108,9 +112,18 @@ class AppDetailActivity : AppActivity() {
             val isOneTime = remember(tick) { AuthorizationManager.isOneTime(uid) }
             var showAdbLimitedDialog by remember { mutableStateOf(false) }
 
-            val label = remember(applicationInfo) { applicationInfo.loadLabel(packageManager).toString() }
-            val icon = remember(applicationInfo) {
-                applicationInfo.loadIcon(packageManager).toBitmap(192, 192).asImageBitmap()
+            val initialLabel = applicationInfo.nonLocalizedLabel?.toString()?.takeIf { it.isNotBlank() } ?: pkgName
+            val label by produceState(initialValue = initialLabel, applicationInfo) {
+                value = withContext(Dispatchers.IO) {
+                    moe.shizuku.manager.ui.component.AppIconCache.getLabel(packageManager, packageInfo)
+                }
+            }
+            val icon by produceState<ImageBitmap?>(initialValue = null, applicationInfo) {
+                value = withContext(Dispatchers.IO) {
+                    runCatching {
+                        applicationInfo.loadIcon(packageManager).toBitmap(192, 192).asImageBitmap()
+                    }.getOrNull()
+                }
             }
             val versionName = packageInfo.versionName.orEmpty()
             val requiresRoot = remember(applicationInfo) {
@@ -119,17 +132,19 @@ class AppDetailActivity : AppActivity() {
 
             // Dangerous (runtime) permissions declared by the app: these are the
             // actual privileges that can be granted or revoked through Shizuku.
-            val runtimePermissions = remember(packageInfo) {
-                packageInfo.requestedPermissions.orEmpty().mapNotNull { permission ->
-                    val info = try {
-                        packageManager.getPermissionInfo(permission, 0)
-                    } catch (_: Exception) {
-                        null
-                    } ?: return@mapNotNull null
-                    // protectionLevel & 0xf == the base type; PROTECTION_MASK_BASE is not public API.
-                    val base = info.protectionLevel and 0xf
-                    if (base != PermissionInfo.PROTECTION_DANGEROUS) return@mapNotNull null
-                    permission to info.loadLabel(packageManager).toString()
+            val runtimePermissions by produceState(initialValue = emptyList<Pair<String, String>>(), packageInfo) {
+                value = withContext(Dispatchers.IO) {
+                    packageInfo.requestedPermissions.orEmpty().mapNotNull { permission ->
+                        val info = try {
+                            packageManager.getPermissionInfo(permission, 0)
+                        } catch (_: Exception) {
+                            null
+                        } ?: return@mapNotNull null
+                        // protectionLevel & 0xf == the base type; PROTECTION_MASK_BASE is not public API.
+                        val base = info.protectionLevel and 0xf
+                        if (base != PermissionInfo.PROTECTION_DANGEROUS) return@mapNotNull null
+                        permission to info.loadLabel(packageManager).toString()
+                    }
                 }
             }
             val runtimePermissionStates = remember(tick, runtimePermissions) {
@@ -231,11 +246,13 @@ class AppDetailActivity : AppActivity() {
                                     shape = RoundedCornerShape(18.dp),
                                     color = MaterialTheme.colorScheme.surfaceContainerHighest
                                 ) {
-                                    Image(
-                                        bitmap = icon,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(64.dp)
-                                    )
+                                    icon?.let {
+                                        Image(
+                                            bitmap = it,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(64.dp)
+                                        )
+                                    }
                                 }
                                 Column(
                                     modifier = Modifier.weight(1f),

@@ -51,7 +51,11 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.ui.draw.clip
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -238,8 +242,8 @@ private fun <T> CatalogFilter(
             onClick = { open = true },
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min = 56.dp),
-            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                .heightIn(min = 48.dp),
+            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
         ) {
             Column(horizontalAlignment = Alignment.Start) {
                 Text(
@@ -322,6 +326,7 @@ fun CatalogScreen(
     var detailInitialPage by remember { mutableIntStateOf(0) }
     var installing by remember { mutableStateOf<String?>(null) }
     var downloading by remember { mutableStateOf<String?>(null) }
+    var transferProgress by remember { mutableStateOf<Float?>(null) }
     var downloadPrompt by remember { mutableStateOf<ModuleRepo?>(null) }
     var installOutcome by remember { mutableStateOf<String?>(null) }
     var refreshing by remember { mutableStateOf(false) }
@@ -406,6 +411,7 @@ fun CatalogScreen(
     fun installApk(repo: ModuleRepo, url: String) {
         if (installing != null) return
         installing = repo.fullName
+        transferProgress = null
 
         scope.launch {
             var staged: String? = null
@@ -413,7 +419,12 @@ fun CatalogScreen(
             var failure: String? = null
             var cleanupFailure: String? = null
             try {
-                val path = ModuleCatalog.stream(url) { body ->
+                val path = ModuleCatalog.streamWithProgress(
+                    url = url,
+                    onProgress = { read, total ->
+                        transferProgress = if (total > 0) (read.toFloat() / total).coerceIn(0f, 1f) else null
+                    }
+                ) { body, _ ->
                     AppInstall.stage(body, apkFileName(repo))
                 }
                     ?: throw ModuleCatalogException(context.getString(R.string.catalog_install_failed))
@@ -432,6 +443,7 @@ fun CatalogScreen(
                     }
                 }
                 installing = null
+                transferProgress = null
             }
 
             val result = outcome
@@ -458,6 +470,7 @@ fun CatalogScreen(
     fun downloadApk(repo: ModuleRepo, url: String) {
         if (downloading != null) return
         downloading = repo.fullName
+        transferProgress = null
 
         scope.launch {
             try {
@@ -469,7 +482,9 @@ fun CatalogScreen(
                     .setMimeType("application/vnd.android.package-archive")
                     .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
                 val downloadId = withContext(Dispatchers.IO) { manager.enqueue(request) }
-                awaitDownload(context, manager, downloadId)
+                awaitDownload(context, manager, downloadId) { prog ->
+                    transferProgress = prog
+                }
                 view.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
                 installOutcome = context.getString(R.string.catalog_apk_saved, repo.name)
             } catch (e: CancellationException) {
@@ -478,6 +493,7 @@ fun CatalogScreen(
                 installOutcome = e.message ?: context.getString(R.string.catalog_download_failed, "unknown")
             } finally {
                 downloading = null
+                transferProgress = null
             }
         }
     }
@@ -488,6 +504,7 @@ fun CatalogScreen(
             initialPage = detailInitialPage,
             installing = installing,
             downloading = downloading,
+            transferProgress = transferProgress,
             onBack = { detailRepos = emptyList() },
             onInstall = { repo -> repo.release?.apkUrl?.takeIf { it.isNotBlank() }?.let { installApk(repo, it) } },
             onDownload = { repo -> downloadPrompt = repo },
@@ -577,6 +594,7 @@ fun CatalogScreen(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
                     .padding(horizontal = 16.dp, vertical = 4.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
@@ -609,7 +627,12 @@ fun CatalogScreen(
                 val listState = rememberLazyListState()
                 LazyColumn(
                     state = listState,
-                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+                    contentPadding = PaddingValues(
+                        start = 16.dp,
+                        top = 12.dp,
+                        end = 16.dp,
+                        bottom = 120.dp
+                    ),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     error?.let { message ->
@@ -724,6 +747,7 @@ fun CatalogScreen(
                                     Text(
                                         text = repo.description,
                                         style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         maxLines = 3,
                                         overflow = TextOverflow.Ellipsis
                                     )
@@ -974,6 +998,7 @@ private fun CatalogDetailsPager(
     initialPage: Int,
     installing: String?,
     downloading: String?,
+    transferProgress: Float? = null,
     onBack: () -> Unit,
     onInstall: (ModuleRepo) -> Unit,
     onDownload: (ModuleRepo) -> Unit,
@@ -1111,14 +1136,41 @@ private fun CatalogDetailsPager(
                         Column(Modifier.weight(1f).padding(start = 14.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Text(repo.name, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                             Text("@$owner", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            val pct = if ((isInstalling || isDownloading) && transferProgress != null) {
+                                " ${(transferProgress * 100).toInt().coerceIn(0, 100)}%"
+                            } else ""
                             Text(
                                 when {
-                                    isInstalling -> "Installing via authorized backend…"
-                                    isDownloading -> "Downloading APK…"
+                                    isInstalling -> "Installing via authorized backend…$pct"
+                                    isDownloading -> "Downloading APK…$pct"
                                     else -> listOfNotNull(release?.tag?.takeIf { it.isNotBlank() }, "GitHub").joinToString(" · ")
                                 },
                                 style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                    }
+                    if (isInstalling || isDownloading) {
+                        val animatedProg by animateFloatAsState(
+                            targetValue = (transferProgress ?: 0f).coerceIn(0f, 1f),
+                            animationSpec = tween(durationMillis = 150),
+                            label = "catalogDetailDownloadProgress"
+                        )
+                        Spacer(Modifier.height(10.dp))
+                        if (transferProgress != null) {
+                            LinearProgressIndicator(
+                                progress = { animatedProg },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(6.dp)
+                                    .clip(RoundedCornerShape(3.dp))
+                            )
+                        } else {
+                            LinearProgressIndicator(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(6.dp)
+                                    .clip(RoundedCornerShape(3.dp))
                             )
                         }
                     }
@@ -1308,6 +1360,7 @@ private suspend fun awaitDownload(
     context: Context,
     manager: DownloadManager,
     downloadId: Long,
+    onProgress: (Float?) -> Unit = {}
 ) = withContext(Dispatchers.IO) {
     while (true) {
         val query = DownloadManager.Query().setFilterById(downloadId)
@@ -1315,15 +1368,29 @@ private suspend fun awaitDownload(
             if (!cursor.moveToFirst()) {
                 throw IllegalStateException(context.getString(R.string.catalog_download_failed, "not found"))
             }
+            val downloadedIdx = cursor.getColumnIndex(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR)
+            val totalIdx = cursor.getColumnIndex(DownloadManager.COLUMN_TOTAL_SIZE_BYTES)
+            if (downloadedIdx >= 0 && totalIdx >= 0) {
+                val downloaded = cursor.getLong(downloadedIdx)
+                val total = cursor.getLong(totalIdx)
+                if (total > 0L) {
+                    onProgress((downloaded.toFloat() / total.toFloat()).coerceIn(0f, 1f))
+                } else {
+                    onProgress(null)
+                }
+            }
             when (cursor.getInt(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS))) {
-                DownloadManager.STATUS_SUCCESSFUL -> return@withContext
+                DownloadManager.STATUS_SUCCESSFUL -> {
+                    onProgress(1f)
+                    return@withContext
+                }
                 DownloadManager.STATUS_FAILED -> {
                     val reason = cursor.getInt(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_REASON))
                     throw IllegalStateException(context.getString(R.string.catalog_download_failed, reason))
                 }
             }
         }
-        delay(750)
+        delay(200)
     }
 }
 

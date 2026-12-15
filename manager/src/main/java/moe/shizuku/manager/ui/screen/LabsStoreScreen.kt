@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -41,7 +42,11 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.ui.draw.clip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -118,6 +123,8 @@ fun LabsStoreScreen(
     var query by rememberSaveable { mutableStateOf("") }
     var selectedFilter by remember { mutableStateOf(StoreFilter.ALL) }
     var busyEntryId by remember { mutableStateOf<String?>(null) }
+    var busyProgress by remember { mutableStateOf<Float?>(null) }
+    var busyStatus by remember { mutableStateOf<String?>(null) }
     var statusBanner by remember { mutableStateOf<String?>(null) }
 
     var pendingAuditEntry by remember { mutableStateOf<StorePluginEntry?>(null) }
@@ -219,14 +226,24 @@ fun LabsStoreScreen(
     fun executeInstall(entry: StorePluginEntry) {
         if (busyEntryId != null) return
         busyEntryId = entry.id
+        busyProgress = null
+        busyStatus = "Downloading ${entry.name}..."
         statusBanner = "Downloading & scanning ${entry.name}..."
         scope.launch {
             val def = entry.toLabPluginDefinition()
             LabPluginStore.upsertCustom(context, def)
-            val prep = LabPluginManager.prepareAndScanPlugin(context, def) { msg ->
-                statusBanner = msg
-            }
+            val prep = LabPluginManager.prepareAndScanPlugin(
+                context = context,
+                plugin = def,
+                onProgress = { busyProgress = it },
+                onStatus = { msg ->
+                    busyStatus = msg
+                    statusBanner = msg
+                }
+            )
             busyEntryId = null
+            busyProgress = null
+            busyStatus = null
             when (prep) {
                 is PreparedPluginScan.Scanned -> {
                     statusBanner = null
@@ -489,6 +506,8 @@ fun LabsStoreScreen(
                                     entry = entry,
                                     installedMatch = installedMatch,
                                     isBusy = isBusy,
+                    busyProgress = if (isBusy) busyProgress else null,
+                    busyStatus = if (isBusy) busyStatus else null,
                                     onInstall = { pendingAuditEntry = entry },
                                     onLaunch = {
                                         scope.launch {
@@ -519,6 +538,8 @@ fun LabsStoreScreen(
                             entry = entry,
                             installedMatch = installedMatch,
                             isBusy = isBusy,
+                    busyProgress = if (isBusy) busyProgress else null,
+                    busyStatus = if (isBusy) busyStatus else null,
                             onInstall = { pendingAuditEntry = entry },
                             onLaunch = {
                                 scope.launch {
@@ -624,6 +645,8 @@ private fun PluginCardContent(
     entry: StorePluginEntry,
     installedMatch: LabPlugin?,
     isBusy: Boolean,
+    busyProgress: Float? = null,
+    busyStatus: String? = null,
     onInstall: () -> Unit,
     onLaunch: () -> Unit,
     onUninstall: () -> Unit,
@@ -709,8 +732,52 @@ private fun PluginCardContent(
             verticalAlignment = Alignment.CenterVertically
         ) {
             if (isBusy) {
-                CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
-                Text("Installing...", style = MaterialTheme.typography.bodySmall)
+                val animatedProg by animateFloatAsState(
+                    targetValue = (busyProgress ?: 0f).coerceIn(0f, 1f),
+                    animationSpec = tween(durationMillis = 150),
+                    label = "storeEntryDownloadProgress"
+                )
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = busyStatus ?: "Downloading...",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.weight(1f)
+                        )
+                        busyProgress?.let { prog ->
+                            Text(
+                                text = "${(prog * 100).toInt().coerceIn(0, 100)}%",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                    }
+                    if (busyProgress != null) {
+                        LinearProgressIndicator(
+                            progress = { animatedProg },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(6.dp)
+                                .clip(RoundedCornerShape(3.dp))
+                        )
+                    } else {
+                        LinearProgressIndicator(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(6.dp)
+                                .clip(RoundedCornerShape(3.dp))
+                        )
+                    }
+                }
             } else if (installedMatch != null) {
                 FilledTonalButton(onClick = {
                     hapticView.performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP)

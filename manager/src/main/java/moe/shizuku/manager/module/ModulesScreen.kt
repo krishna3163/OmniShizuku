@@ -413,40 +413,33 @@ fun ModulesScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp),
-                shape = CircleShape,
+                shape = RoundedCornerShape(24.dp),
                 color = MaterialTheme.colorScheme.surfaceContainerHigh
             ) {
                 Row(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        .horizontalScroll(rememberScrollState())
+                        .padding(5.dp),
+                    horizontalArrangement = Arrangement.spacedBy(5.dp)
                 ) {
                     mainTabs.forEachIndexed { index, title ->
                         val selected = mainTab == index
                         Surface(
-                            modifier = Modifier
-                                .weight(1f)
-                                .clickable {
-                                    mainTab = index
-                                    subTab = 0
-                                },
-                            shape = CircleShape,
+                            modifier = Modifier.clickable {
+                                mainTab = index
+                                subTab = 0
+                            },
+                            shape = RoundedCornerShape(20.dp),
                             color = if (selected) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent
                         ) {
-                            Box(
-                                modifier = Modifier.padding(vertical = 8.dp, horizontal = 6.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(
-                                    text = title,
-                                    style = MaterialTheme.typography.labelMedium,
-                                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                                    color = if (selected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
+                            Text(
+                                text = title,
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 11.dp),
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                                color = if (selected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1
+                            )
                         }
                     }
                 }
