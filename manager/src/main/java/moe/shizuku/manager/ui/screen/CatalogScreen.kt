@@ -1072,7 +1072,7 @@ private fun CatalogDetailsPager(
         )
 
         HorizontalPager(state = pagerState, modifier = Modifier.weight(1f)) { page ->
-            val repo = repos[page]
+            val repo = repos.getOrNull(page) ?: return@HorizontalPager
             var readme by remember(repo.fullName) { mutableStateOf<String?>(null) }
             var readmeError by remember(repo.fullName) { mutableStateOf<String?>(null) }
             var readmeLoading by remember(repo.fullName) { mutableStateOf(true) }
