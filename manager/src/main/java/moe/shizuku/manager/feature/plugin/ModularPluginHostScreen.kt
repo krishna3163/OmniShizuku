@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -22,7 +23,12 @@ import androidx.compose.material.icons.outlined.Extension
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Storefront
 import androidx.compose.material3.Button
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
@@ -85,6 +91,7 @@ fun ModularPluginHostScreen(
     var loading by remember(spec.pluginId) { mutableStateOf(true) }
     var refreshTick by remember { mutableIntStateOf(0) }
     var busyMessage by remember { mutableStateOf<String?>(null) }
+    var busyProgress by remember { mutableStateOf<Float?>(null) }
     var pendingScan by remember { mutableStateOf<PreparedPluginScan.Scanned?>(null) }
 
     LaunchedEffect(spec.pluginId, refreshTick) {
@@ -277,18 +284,53 @@ fun ModularPluginHostScreen(
             }
 
             busyMessage?.let { status ->
+                val animatedProgress by animateFloatAsState(
+                    targetValue = (busyProgress ?: 0f).coerceIn(0f, 1f),
+                    animationSpec = tween(durationMillis = 150),
+                    label = "pluginDownloadProgress"
+                )
                 Surface(
                     color = MaterialTheme.colorScheme.tertiaryContainer,
                     shape = MaterialTheme.shapes.medium,
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Row(
-                        modifier = Modifier.padding(12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    Column(
+                        modifier = Modifier.padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
-                        Text(status, style = MaterialTheme.typography.bodySmall)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text(
+                                text = status,
+                                style = MaterialTheme.typography.bodySmall,
+                                modifier = Modifier.weight(1f)
+                            )
+                            busyProgress?.let { prog ->
+                                Text(
+                                    text = "${(prog * 100).toInt().coerceIn(0, 100)}%",
+                                    style = MaterialTheme.typography.labelMedium
+                                )
+                            }
+                        }
+                        if (busyProgress != null) {
+                            LinearProgressIndicator(
+                                progress = { animatedProgress },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(6.dp)
+                                    .clip(RoundedCornerShape(3.dp))
+                            )
+                        } else {
+                            LinearProgressIndicator(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(6.dp)
+                                    .clip(RoundedCornerShape(3.dp))
+                            )
+                        }
                     }
                 }
             }
@@ -318,23 +360,24 @@ fun ModularPluginHostScreen(
                                 val prep = LabPluginManager.prepareAndScanPlugin(
                                     context = context,
                                     plugin = livePlugin.definition,
+                                    onProgress = { busyProgress = it },
                                     onStatus = { busyMessage = it }
                                 )
                             ) {
                                 is PreparedPluginScan.Scanned -> {
-                                    busyMessage = null
+                                    busyMessage = null; busyProgress = null
                                     pendingScan = prep
                                 }
                                 is PreparedPluginScan.FallbackBrowser -> {
-                                    busyMessage = null
+                                    busyMessage = null; busyProgress = null
                                     handleResult(PluginOperationResult.OpenedBrowser(prep.url))
                                 }
                                 is PreparedPluginScan.InstalledDirectly -> {
-                                    busyMessage = null
+                                    busyMessage = null; busyProgress = null
                                     handleResult(PluginOperationResult.Message(prep.message, prep.success))
                                 }
                                 is PreparedPluginScan.Error -> {
-                                    busyMessage = null
+                                    busyMessage = null; busyProgress = null
                                     Toast.makeText(context, prep.message, Toast.LENGTH_LONG).show()
                                 }
                             }
@@ -386,7 +429,7 @@ fun ModularPluginHostScreen(
                         allowUnsafeOverride = scanned.report.verdict == AntivirusVerdict.MALICIOUS,
                         onStatus = { busyMessage = it }
                     )
-                    busyMessage = null
+                    busyMessage = null; busyProgress = null
                     handleResult(res)
                 }
             }
