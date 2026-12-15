@@ -374,7 +374,10 @@ fun DolphyPluginStoreAndInstalledSection(
                                 fontFamily = FontFamily.Monospace,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Row(
+                                modifier = Modifier.horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
                                 Button(
                                     onClick = { activeRuntimePlugin = plugin },
                                     enabled = plugin.enabled && !plugin.quarantined && plugin.compatibility.canRun
