@@ -352,6 +352,10 @@ fun LabsScreen(
     val builtInEntries = remember {
         listOf(
             LabEntry(
+                "AI Settings Assistant", Icons.Outlined.AutoAwesome, Detail.SETTINGS_ASSISTANT,
+                LabCategory.UTILITIES, "ai assistant settings search gemini nano embedding natural language help"
+            ),
+            LabEntry(
                 R.string.tab_manage, Icons.Outlined.AdminPanelSettings, Detail.APP_OPS,
                 LabCategory.APP_MANAGEMENT, "app permissions app ops"
             ),
@@ -544,8 +548,8 @@ fun LabsScreen(
                 LabCategory.SYSTEM_CONTROLS, "theme patcher customization colors styles"
             ),
             LabEntry(
-                "Dolphy Lab", Icons.Outlined.Memory, Detail.DOLPHY,
-                LabCategory.UTILITIES, "dolphy lab ble bluetooth wifi network nfc rfid ir infrared oui wordlists plugins ai generator"
+                "Dolphy Hardware Lab", Icons.Outlined.Memory, Detail.DOLPHY,
+                LabCategory.UTILITIES, "dolphy hardware lab ble nfc ir flipper plugins companion"
             ),
             LabEntry(
                 "Theme Settings", Icons.Outlined.Palette, Detail.THEME_SETTINGS,
@@ -2297,6 +2301,7 @@ private fun LabsSuiteOverviewCard(
     val recentOpsCount = LabOperationHistoryStore.entries.value.size
     val suiteItems = remember {
         listOf(
+            "AI Settings Assistant" to Detail.SETTINGS_ASSISTANT,
             "App Freezer" to Detail.FREEZER,
             "System UI Tuner" to Detail.SYSTEMUI_TUNER,
             "EnforceDoze" to Detail.ENFORCE_DOZE,
