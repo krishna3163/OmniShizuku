@@ -41,6 +41,7 @@ import moe.shizuku.manager.ui.screen.ForceDarkScreen
 import moe.shizuku.manager.ui.screen.HidingScreen
 import moe.shizuku.manager.ui.screen.InstallerScreen
 import moe.shizuku.manager.ui.screen.IntentsScreen
+import moe.shizuku.manager.debloater.DebloaterScreen
 import moe.shizuku.manager.ui.screen.LabsToggleScreen
 import moe.shizuku.manager.ui.screen.LogScreen
 import moe.shizuku.manager.ui.screen.ManageScreen
@@ -185,22 +186,9 @@ fun DetailHost(
                         onInstalled = {}
                     )
                     Detail.STEALTH -> StealthScreen(onBack = onBack)
-                    Detail.DEBLOATER -> ModularPluginHostScreen(
-                        spec = ModularPluginSpec(
-                            pluginId = "plugin.debloater",
-                            title = "Universal Debloater (UAD)",
-                            subtitle = "Extracted into the standalone OmniShizuku Debloater plugin APK (including the 1.6 MB UAD-NG database) to keep the core manager lightweight.",
-                            sizeNote = "Standalone OmniPluginContract APK · Saves ~1.65 MB from core APK",
-                            highlights = listOf(
-                                "Full UAD-NG Recommended / Advanced / Expert / Unsafe safety classifications",
-                                "Per-user uninstall, disable, clear data, force-stop & 1-tap restore",
-                                "Dependencies & impact analyzer + offline database auto-refresh"
-                            ),
-                            icon = Icons.Outlined.Delete
-                        ),
+                    Detail.DEBLOATER -> DebloaterScreen(
                         bottomPadding = 0.dp,
-                        onBack = onBack,
-                        onOpenLabsStore = { onOpenDetail(Detail.LABS_STORE) }
+                        onBack = onBack
                     )
                     Detail.DOLPHY -> DolphyScreen(
                         onBackPress = onBack,
