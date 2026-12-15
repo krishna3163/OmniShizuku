@@ -13,6 +13,12 @@ import moe.shizuku.manager.security.ScreenSecurityManager
 import moe.shizuku.manager.shizuwall.ShizuWallManager
 import moe.shizuku.manager.ui.Detail
 import moe.shizuku.manager.ui.screen.AppToggleFeature
+import moe.shizuku.manager.labs.audiofocus.AudioFocusProfile
+import moe.shizuku.manager.labs.audiofocus.MixedAudioFocusManager
+import moe.shizuku.manager.labs.enforcedoze.EnforceDozeManager
+import moe.shizuku.manager.labs.freezer.FreezerRepository
+import moe.shizuku.manager.labs.soundmaster.SoundMasterEngine
+import moe.shizuku.manager.labs.tethering.CarrierTetheringController
 
 /**
  * Unified lightweight active-state and status summary registry for Labs features.
@@ -42,11 +48,8 @@ object ActiveFeaturesRegistry {
             activeSet.add(Detail.FORCE_DARK)
         }
 
-        // 3. Enforce Doze & Deep Sleep (modular plugin APK)
-        if (runCatching {
-                @Suppress("DEPRECATION")
-                context.packageManager.getPackageInfo("com.krishna.omnishizuku.plugin.enforcedoze", 0)
-            }.isSuccess) {
+        // 3. Enforce Doze & Deep Sleep
+        if (EnforceDozeManager.loadConfig(context).enabled) {
             activeSet.add(Detail.ENFORCE_DOZE)
         }
 
@@ -81,12 +84,21 @@ object ActiveFeaturesRegistry {
             }
         }
 
-        // 9. App Freezer (modular ShizuTools plugin APK)
-        if (runCatching {
-                @Suppress("DEPRECATION")
-                context.packageManager.getPackageInfo("com.krishna.omnishizuku.plugin.shizutools", 0)
-            }.isSuccess) {
+        // 9. App Freezer
+        if (FreezerRepository.loadState(context).autoConfig.enabled) {
             activeSet.add(Detail.FREEZER)
+        }
+
+        // 9b. SoundMaster DSP & Mixed Audio Focus
+        SoundMasterEngine.init(context)
+        if (SoundMasterEngine.config.value.masterEnabled) {
+            activeSet.add(Detail.SOUND_MASTER)
+        }
+        if (MixedAudioFocusManager.loadStore(context).activeProfile != AudioFocusProfile.NORMAL) {
+            activeSet.add(Detail.MIXED_AUDIO)
+        }
+        if (CarrierTetheringController.loadDashboard(context).wifiHotspotActive) {
+            activeSet.add(Detail.TETHER)
         }
 
         // 10. ShizuWall Firewall
@@ -133,11 +145,21 @@ object ActiveFeaturesRegistry {
                 if (count > 0) "$count apps" else null
             }
             Detail.ENFORCE_DOZE -> {
-                val installed = runCatching {
-                    @Suppress("DEPRECATION")
-                    context.packageManager.getPackageInfo("com.krishna.omnishizuku.plugin.enforcedoze", 0)
-                }.isSuccess
-                if (installed) "Plugin installed" else null
+                val cfg = EnforceDozeManager.loadConfig(context)
+                if (cfg.enabled) "Active (${cfg.screenOffDelaySeconds}s delay)" else null
+            }
+            Detail.FREEZER -> {
+                val auto = FreezerRepository.loadState(context).autoConfig
+                if (auto.enabled) "Auto-freeze active" else null
+            }
+            Detail.SOUND_MASTER -> {
+                SoundMasterEngine.init(context)
+                val cfg = SoundMasterEngine.config.value
+                if (cfg.masterEnabled) "${cfg.eqBandMode.label} • ${cfg.mode.label}" else null
+            }
+            Detail.MIXED_AUDIO -> {
+                val st = MixedAudioFocusManager.loadStore(context)
+                if (st.activeProfile != AudioFocusProfile.NORMAL) st.activeProfile.label else null
             }
             Detail.PRIVATE_DNS -> {
                 val mode = PrivateDnsManager.getCurrentMode()
