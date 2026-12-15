@@ -16,6 +16,7 @@ import moe.shizuku.manager.labs.audiofocus.AudioFocusProfile
 import moe.shizuku.manager.labs.audiofocus.MixedAudioFocusManager
 import moe.shizuku.manager.labs.common.ExecutionMode
 import moe.shizuku.manager.labs.common.LabCapabilityDetector
+import moe.shizuku.manager.labs.common.LabOperationResult
 import moe.shizuku.manager.labs.enforcedoze.EnforceDozeManager
 import moe.shizuku.manager.labs.enforcedoze.EnforceDozeService
 import moe.shizuku.manager.labs.freezer.FreezerRepository
@@ -105,6 +106,7 @@ class FreezeAllTileService : BaseLabsTileService() {
                 .map { it.packageName }
             var frozen = 0
             for (pkg in targets) {
+                if (FreezerRepository.freezePackage(this@FreezeAllTileService, pkg) is LabOperationResult.Success) {
                 if (FreezerRepository.freezePackage(this@FreezeAllTileService, pkg) is moe.shizuku.manager.labs.common.LabOperationResult.Success) {
                     frozen++
                 }

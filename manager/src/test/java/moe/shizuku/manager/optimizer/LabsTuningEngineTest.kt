@@ -110,38 +110,61 @@ class LabsTuningEngineTest {
         val connected = EnvironmentSnapshot(
             sdkInt = 34,
             shizukuRunning = true,
-            shizukuPermissionGranted = true,
             shizukuUid = 2000,
+            shizukuPermissionGranted = true,
             rootAvailable = false,
-            manufacturer = "Google",
-            model = "Pixel"
+            adbPort = -1,
+            wirelessAdbEnabled = false,
+            oemGuidance = OemCompatibilityGuidance(
+                manufacturer = "Google",
+                model = "Pixel",
+                notes = emptyList()
+            )
         )
-        assertEquals(
-            LabAvailability.Available,
-            LabCapabilityDetector.evaluate(LabRequirement(minSdk = 30, requiresShizuku = true), connected)
+        assertTrue(
+            LabCapabilityDetector.evaluate(
+                toolId = LabToolId.FREEZER,
+                env = connected,
+                minSdk = 30,
+                preferredModes = listOf(ExecutionMode.SHIZUKU, ExecutionMode.ROOT)
+            ).isAvailable
         )
 
         val disconnected = connected.copy(shizukuRunning = false, shizukuPermissionGranted = false)
-        assertEquals(
-            LabAvailability.RequiresShizuku,
-            LabCapabilityDetector.evaluate(LabRequirement(requiresShizuku = true), disconnected)
+        assertFalse(
+            LabCapabilityDetector.evaluate(
+                toolId = LabToolId.FREEZER,
+                env = disconnected,
+                preferredModes = listOf(ExecutionMode.SHIZUKU)
+            ).isAvailable
         )
 
         val denied = connected.copy(shizukuPermissionGranted = false)
-        assertEquals(
-            LabAvailability.RequiresShizukuPermission,
-            LabCapabilityDetector.evaluate(LabRequirement(requiresShizuku = true), denied)
+        assertFalse(
+            LabCapabilityDetector.evaluate(
+                toolId = LabToolId.FREEZER,
+                env = denied,
+                preferredModes = listOf(ExecutionMode.SHIZUKU)
+            ).isAvailable
         )
 
         val rootFallback = disconnected.copy(rootAvailable = true)
-        assertEquals(
-            LabAvailability.Available,
-            LabCapabilityDetector.evaluate(LabRequirement(requiresShizuku = true), rootFallback)
+        assertTrue(
+            LabCapabilityDetector.evaluate(
+                toolId = LabToolId.FREEZER,
+                env = rootFallback,
+                preferredModes = listOf(ExecutionMode.SHIZUKU, ExecutionMode.ROOT)
+            ).isAvailable
         )
 
         val lowApi = connected.copy(sdkInt = 28)
-        assertTrue(
-            LabCapabilityDetector.evaluate(LabRequirement(minSdk = 30), lowApi) is LabAvailability.UnsupportedApi
+        assertFalse(
+            LabCapabilityDetector.evaluate(
+                toolId = LabToolId.FREEZER,
+                env = lowApi,
+                minSdk = 30,
+                preferredModes = listOf(ExecutionMode.SHIZUKU)
+            ).isAvailable
         )
     }
 }

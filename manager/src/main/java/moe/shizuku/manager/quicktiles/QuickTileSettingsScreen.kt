@@ -222,7 +222,8 @@ fun QuickTileSettingsScreen(
                                             }
                                             if (ok) {
                                                 usbDebuggingEnabled = target
-                                            } else {
+                                            }
+                if (selectedTab != 0) {
                                                 Toast.makeText(context, "Failed to toggle USB debugging", Toast.LENGTH_SHORT).show()
                                             }
                                         }
@@ -283,6 +284,8 @@ fun QuickTileSettingsScreen(
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
+                }
+                if (selectedTab != 0) {
                 } else if (selectedTab == 1) {
                     // Private DNS section
                     item {
@@ -448,7 +451,8 @@ fun QuickTileSettingsScreen(
                             }
                         }
                     }
-                } else {
+                }
+                if (selectedTab != 0) {
                     item {
                         Card(
                             modifier = Modifier.fillMaxWidth(),
