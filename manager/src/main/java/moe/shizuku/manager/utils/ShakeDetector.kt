@@ -22,15 +22,19 @@ class ShakeDetector(
     private var lastShakeTime = 0L
     private var lastTriggerTime = 0L
     private var shakeCount = 0
+    private var isListening = false
 
     fun start() {
-        accelerometer?.let {
-            sensorManager?.registerListener(this, it, SensorManager.SENSOR_DELAY_UI)
-        }
+        if (isListening) return
+        val manager = sensorManager ?: return
+        val sensor = accelerometer ?: return
+        isListening = manager.registerListener(this, sensor, SensorManager.SENSOR_DELAY_UI)
     }
 
     fun stop() {
+        if (!isListening) return
         sensorManager?.unregisterListener(this)
+        isListening = false
     }
 
     override fun onSensorChanged(event: SensorEvent) {
