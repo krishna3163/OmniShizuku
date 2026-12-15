@@ -53,22 +53,22 @@ class InstallModelsAndValidatorTest {
     }
 
     @Test
-    fun `compareVersions distinguishes upgrade, same, downgrade, and fresh install`() {
+    fun `compareVersions distinguishes upgrade, same, downgrade, and new install`() {
         assertEquals(
-            VersionComparison.Status.FRESH_INSTALL,
-            ApkValidator.compareVersions(100L, "1.0.0", null, null).status
+            VersionComparison.NEW_INSTALL,
+            ApkValidator.compareVersions(100L, null)
         )
         assertEquals(
-            VersionComparison.Status.UPGRADE,
-            ApkValidator.compareVersions(200L, "2.0.0", 100L, "1.0.0").status
+            VersionComparison.UPGRADE,
+            ApkValidator.compareVersions(200L, 100L)
         )
         assertEquals(
-            VersionComparison.Status.SAME_VERSION,
-            ApkValidator.compareVersions(100L, "1.0.0", 100L, "1.0.0").status
+            VersionComparison.REINSTALL,
+            ApkValidator.compareVersions(100L, 100L)
         )
         assertEquals(
-            VersionComparison.Status.DOWNGRADE,
-            ApkValidator.compareVersions(90L, "0.9.0", 100L, "1.0.0").status
+            VersionComparison.DOWNGRADE,
+            ApkValidator.compareVersions(90L, 100L)
         )
     }
 
@@ -83,10 +83,10 @@ class InstallModelsAndValidatorTest {
     }
 
     @Test
-    fun `installer profile defaults include expected presets`() {
-        val defaults = InstallerProfileStore.defaultProfiles()
+    fun `installer profile presets include expected defaults`() {
+        val defaults = InstallProfileStore.builtInPresets
         assertTrue(defaults.isNotEmpty())
-        assertNotNull(defaults.firstOrNull { it.id == "default_global" })
+        assertNotNull(defaults.firstOrNull { it.id == "default_shizuku" })
         assertTrue(defaults.all { it.name.isNotBlank() })
     }
 }
