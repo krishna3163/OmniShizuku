@@ -83,7 +83,8 @@ object FeatureRegistry {
         definition(Detail.APK_ANALYZER, FeatureCategory.UTILITIES, "APK Analyzer", "apk inspect manifest permissions dex abi compare"),
         definition(Detail.HIDDEN_API, FeatureCategory.UTILITIES, "Hidden API Explorer", "hidden api reflection bypass system method"),
         definition(Detail.WALLPAPER, FeatureCategory.UTILITIES, "Wallpaper Studio", "wallpaper hd 4k material you editor download collections"),
-        definition(Detail.WALLPAPER_LABS, FeatureCategory.UTILITIES, "Wallpaper Labs", "wallpaper labs experiments palette parallax blur live video api", experimental = true)
+        definition(Detail.WALLPAPER_LABS, FeatureCategory.UTILITIES, "Wallpaper Labs", "wallpaper labs experiments palette parallax blur live video api", experimental = true),
+        definition(Detail.SETTINGS_ASSISTANT, FeatureCategory.UTILITIES, "AI Settings Assistant", "ai assistant settings search gemini nano embedding natural language help")
     )
 
     private val byDetail = all.associateBy { it.detail }

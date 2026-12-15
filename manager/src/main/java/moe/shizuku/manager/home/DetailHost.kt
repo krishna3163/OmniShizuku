@@ -26,6 +26,15 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CancellationException
+import android.content.Intent
+import androidx.compose.ui.platform.LocalContext
+import moe.shizuku.manager.about.AboutActivity
+import moe.shizuku.manager.accessibility.AccessibilityManagerActivity
+import moe.shizuku.manager.labs.assistant.AssistantDestination
+import moe.shizuku.manager.labs.assistant.SettingsAssistantScreen
+import moe.shizuku.manager.management.ApplicationManagementActivity
+import moe.shizuku.manager.settings.SettingsSection
+import moe.shizuku.manager.starter.StarterActivity
 import moe.shizuku.manager.ui.Detail
 import moe.shizuku.manager.dolphy.DolphyScreen
 import moe.shizuku.manager.dolphy.viewmodel.DolphySection
@@ -75,10 +84,13 @@ fun DetailHost(
     dolphySection: DolphySection? = null,
     installPath: String? = null,
     onBack: () -> Unit,
-    onOpenDetail: (Detail) -> Unit
+    onOpenDetail: (Detail) -> Unit,
+    onOpenSettingsSection: (SettingsSection) -> Unit = {},
+    onOpenTab: (Int) -> Unit = {}
 ) {
     var backProgress by remember(detail) { mutableFloatStateOf(0f) }
     val view = LocalView.current
+    val context = LocalContext.current
 
     PredictiveBackHandler { progress ->
         try {
@@ -228,7 +240,7 @@ fun DetailHost(
                     Detail.TETHER -> moe.shizuku.manager.tether.TetherScreen(bottomPadding = 0.dp, onBack = onBack)
                     Detail.SECURITY -> moe.shizuku.manager.security.ScreenSecurityScreen(bottomPadding = 0.dp, onBack = onBack)
                     Detail.AUTODND -> moe.shizuku.manager.dnd.AutoDndScreen(bottomPadding = 0.dp, onBack = onBack)
-                    Detail.OPTIMIZER -> moe.shizuku.manager.optimizer.LabsTuningHubScreen(bottomPadding = 0.dp, onBack = onBack, onOpenDetail = onOpenDetail)
+                    Detail.OPTIMIZER -> moe.shizuku.manager.optimizer.OptimizerScreen(bottomPadding = 0.dp, onBack = onBack)
                     Detail.EDGE_LIGHTING -> moe.shizuku.manager.essentials.EdgeLightingScreen(bottomPadding = 0.dp, onBack = onBack)
                     Detail.CAFFEINATE -> moe.shizuku.manager.essentials.CaffeinateScreen(bottomPadding = 0.dp, onBack = onBack)
                     Detail.MEDIA_KEYS -> moe.shizuku.manager.essentials.MediaKeyScreen(bottomPadding = 0.dp, onBack = onBack)
@@ -291,6 +303,25 @@ fun DetailHost(
                     Detail.HIDDEN_API -> HiddenApiExplorerScreen(onBack = onBack)
                     Detail.WALLPAPER -> WallpaperHubScreen(initialTab = WallpaperHubTab.DISCOVER, onBack = onBack)
                     Detail.WALLPAPER_LABS -> WallpaperHubScreen(initialTab = WallpaperHubTab.LABS, onBack = onBack)
+                    Detail.SETTINGS_ASSISTANT -> SettingsAssistantScreen(
+                        bottomPadding = 0.dp,
+                        onBack = onBack,
+                        onNavigate = { dest ->
+                            when (dest) {
+                                is AssistantDestination.OpenTab -> onOpenTab(dest.tabIndex)
+                                is AssistantDestination.OpenSettingsSection -> onOpenSettingsSection(dest.section)
+                                is AssistantDestination.OpenDetail -> onOpenDetail(dest.detail)
+                                AssistantDestination.OpenAbout ->
+                                    context.startActivity(Intent(context, AboutActivity::class.java))
+                                AssistantDestination.OpenAccessibilityManager ->
+                                    context.startActivity(Intent(context, AccessibilityManagerActivity::class.java))
+                                AssistantDestination.OpenAppManagement ->
+                                    context.startActivity(Intent(context, ApplicationManagementActivity::class.java))
+                                AssistantDestination.OpenStarter ->
+                                    context.startActivity(Intent(context, StarterActivity::class.java))
+                            }
+                        }
+                    )
                 }
             }
         }

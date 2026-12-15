@@ -107,6 +107,7 @@ class FreezeAllTileService : BaseLabsTileService() {
             var frozen = 0
             for (pkg in targets) {
                 if (FreezerRepository.freezePackage(this@FreezeAllTileService, pkg) is LabOperationResult.Success) {
+                if (FreezerRepository.freezePackage(this@FreezeAllTileService, pkg) is moe.shizuku.manager.labs.common.LabOperationResult.Success) {
                     frozen++
                 }
             }

@@ -286,6 +286,7 @@ fun QuickTileSettingsScreen(
                     }
                 }
                 if (selectedTab != 0) {
+                } else if (selectedTab == 1) {
                     // Private DNS section
                     item {
                         Card(
@@ -526,4 +527,3 @@ fun QuickTileSettingsScreen(
         }
     }
 }
-

@@ -352,6 +352,10 @@ fun LabsScreen(
     val builtInEntries = remember {
         listOf(
             LabEntry(
+                "AI Settings Assistant", Icons.Outlined.AutoAwesome, Detail.SETTINGS_ASSISTANT,
+                LabCategory.UTILITIES, "ai assistant settings search gemini nano embedding natural language help"
+            ),
+            LabEntry(
                 R.string.tab_manage, Icons.Outlined.AdminPanelSettings, Detail.APP_OPS,
                 LabCategory.APP_MANAGEMENT, "app permissions app ops"
             ),
@@ -2297,6 +2301,7 @@ private fun LabsSuiteOverviewCard(
     val recentOpsCount = LabOperationHistoryStore.entries.value.size
     val suiteItems = remember {
         listOf(
+            "AI Settings Assistant" to Detail.SETTINGS_ASSISTANT,
             "App Freezer" to Detail.FREEZER,
             "System UI Tuner" to Detail.SYSTEMUI_TUNER,
             "EnforceDoze" to Detail.ENFORCE_DOZE,

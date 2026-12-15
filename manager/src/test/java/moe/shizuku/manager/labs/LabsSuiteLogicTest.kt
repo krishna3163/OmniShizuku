@@ -23,7 +23,7 @@ class LabsSuiteLogicTest {
         val parsed = EnforceDozeManager.parseDeviceIdleDump(sample)
         assertEquals("IDLE", parsed.deepState)
         assertEquals("OVERRIDE", parsed.lightState)
-        assertTrue(parsed.nextMaintenanceWindow.contains("300000"))
+        assertTrue(parsed.nextMaintenanceWindow?.contains("300000") == true)
     }
 
     @Test
