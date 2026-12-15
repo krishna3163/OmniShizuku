@@ -1130,7 +1130,7 @@ fun LabsScreen(
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        if (searchQuery.isBlank() && !filterActiveOnly && !filterPluginsOnly && !filterExperimentalOnly) {
+                        if (query.isBlank() && !filterActiveOnly && !filterPluginsOnly && !filterExperimentalOnly) {
                             item(span = { GridItemSpan(maxLineSpan) }, key = "labs-suite-overview-grid") {
                                 LabsSuiteOverviewCard(
                                     activeCount = active.size,
@@ -1226,7 +1226,7 @@ fun LabsScreen(
                         ),
                         verticalArrangement = Arrangement.spacedBy(13.dp)
                     ) {
-                        if (searchQuery.isBlank() && !filterActiveOnly && !filterPluginsOnly && !filterExperimentalOnly) {
+                        if (query.isBlank() && !filterActiveOnly && !filterPluginsOnly && !filterExperimentalOnly) {
                             item(key = "labs-suite-overview-list") {
                                 LabsSuiteOverviewCard(
                                     activeCount = active.size,

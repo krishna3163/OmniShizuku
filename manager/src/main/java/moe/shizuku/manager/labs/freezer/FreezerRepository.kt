@@ -382,7 +382,7 @@ object FreezerRepository {
                 if (iconBitmap != null) setIcon(IconCompat.createWithBitmap(iconBitmap))
             }
             .build()
-        return ShortcutManagerCompat.requestPinShortcut(context, shortcut, null as PendingIntent?)
+        return ShortcutManagerCompat.requestPinShortcut(context, shortcut, null)
     }
 
     fun pinFreezeGroupShortcut(context: Context, group: FreezerCustomGroup): Boolean {
@@ -397,7 +397,7 @@ object FreezerRepository {
             .setLongLabel("Freeze ${group.name} (${group.packages.size} apps)")
             .setIntent(freezeIntent)
             .build()
-        return ShortcutManagerCompat.requestPinShortcut(context, shortcut, null as PendingIntent?)
+        return ShortcutManagerCompat.requestPinShortcut(context, shortcut, null)
     }
 
     private fun drawableToBitmap(drawable: Drawable?): Bitmap? {
