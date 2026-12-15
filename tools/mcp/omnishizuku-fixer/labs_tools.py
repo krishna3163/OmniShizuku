@@ -447,8 +447,8 @@ def tool_scaffold_lab(repo_root: Path, args: dict) -> dict:
     # 3. LabsScreen.kt
     labs_anchor_head = (
         '            LabEntry(\n'
-        '                "Labs Store", Icons.Outlined.Storefront, Detail.LABS_STORE,\n'
-        '                LabCategory.PLUGINS, "labs store plugin market zip apk github audit install"\n'
+        '                "Wallpaper Labs", Icons.Outlined.Science, Detail.WALLPAPER_LABS,\n'
+        '                LabCategory.SYSTEM_CONTROLS, "wallpaper labs experiments palette parallax blur live video api"\n'
         '            ),'
     )
     labs_anchor = f"{labs_anchor_head}\n        )"
