@@ -566,13 +566,15 @@ private fun DolphyIrTab(context: Context) {
                 Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("${pack.name} (${pack.category})", fontWeight = FontWeight.Bold)
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        pack.buttons.take(4).forEach { btn ->
+                        pack.buttons.forEach { btn ->
                             FilledTonalButton(
-                                modifier = Modifier.weight(1f),
                                 enabled = hasIr,
+                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
                                 onClick = {
                                     runCatching { irManager?.transmit(btn.frequencyHz, btn.pattern) }
                                         .onSuccess {
@@ -583,7 +585,7 @@ private fun DolphyIrTab(context: Context) {
                                         }
                                 }
                             ) {
-                                Text(btn.name, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(btn.name, maxLines = 1, softWrap = false)
                             }
                         }
                     }
