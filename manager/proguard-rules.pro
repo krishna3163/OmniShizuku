@@ -255,3 +255,14 @@
 
 # Allow optional transitive classes from embedded modules
 -ignorewarnings
+
+# ------------------------------------------------------------------------------
+# Wallpaper APIs (io.github.you-apps:wallpaper-apis) & Retrofit/Ksoup
+# ------------------------------------------------------------------------------
+-keep class net.youapps.wallpaper_apis.** { *; }
+-keepattributes Signature,InnerClasses,EnclosingMethod
+-keepclassmembers,allowshrinking,allowobfuscation interface * {
+    @retrofit2.http.* <methods>;
+}
+-dontwarn com.fleeksoft.ksoup.**
+-dontwarn org.slf4j.**
