@@ -74,7 +74,7 @@ object FeatureRegistry {
         definition(Detail.PERMISSIONS, FeatureCategory.UTILITIES, "Permission manager", "runtime permissions access"),
         definition(Detail.STEALTH, FeatureCategory.UTILITIES, "Stealth controls", "visibility detection"),
         definition(Detail.LOOKBACK, FeatureCategory.UTILITIES, "Screen recording", "screen capture playback"),
-        definition(Detail.DOLPHY, FeatureCategory.UTILITIES, "Dolphy Lab", "dolphy lab infrared ir ble bluetooth wifi network nfc rfid oui wordlists plugins ai generator"),
+        definition(Detail.DOLPHY, FeatureCategory.UTILITIES, "Dolphy Hardware Lab", "dolphy infrared ir ble nfc rfid badusb flipper"),
         definition(Detail.DFROOT, FeatureCategory.SYSTEM_CONTROLS, "Root & Privilege Check", "root su shizuku environment check"),
         definition(Detail.LABS_STORE, FeatureCategory.COMPANION_APPS, "Labs Store", "plugins store zip apk modules catalog"),
         definition(Detail.MORE_APPS, FeatureCategory.COMPANION_APPS, "Shizuku Store", "catalog applications"),
@@ -83,7 +83,8 @@ object FeatureRegistry {
         definition(Detail.APK_ANALYZER, FeatureCategory.UTILITIES, "APK Analyzer", "apk inspect manifest permissions dex abi compare"),
         definition(Detail.HIDDEN_API, FeatureCategory.UTILITIES, "Hidden API Explorer", "hidden api reflection bypass system method"),
         definition(Detail.WALLPAPER, FeatureCategory.UTILITIES, "Wallpaper Studio", "wallpaper hd 4k material you editor download collections"),
-        definition(Detail.WALLPAPER_LABS, FeatureCategory.UTILITIES, "Wallpaper Labs", "wallpaper labs experiments palette parallax blur live video api", experimental = true)
+        definition(Detail.WALLPAPER_LABS, FeatureCategory.UTILITIES, "Wallpaper Labs", "wallpaper labs experiments palette parallax blur live video api", experimental = true),
+        definition(Detail.SETTINGS_ASSISTANT, FeatureCategory.UTILITIES, "AI Settings Assistant", "ai assistant settings search gemini nano embedding natural language help")
     )
 
     private val byDetail = all.associateBy { it.detail }
