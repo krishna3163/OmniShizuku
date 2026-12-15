@@ -3,9 +3,10 @@ package moe.shizuku.manager.optimizer
 import moe.shizuku.manager.debloater.DebloatRiskLevel
 import moe.shizuku.manager.debloater.UadDatabase
 import moe.shizuku.manager.labs.common.EnvironmentSnapshot
-import moe.shizuku.manager.labs.common.LabAvailability
+import moe.shizuku.manager.labs.common.ExecutionMode
 import moe.shizuku.manager.labs.common.LabCapabilityDetector
-import moe.shizuku.manager.labs.common.LabRequirement
+import moe.shizuku.manager.labs.common.LabToolId
+import moe.shizuku.manager.labs.common.OemCompatibilityGuidance
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -89,7 +90,7 @@ class LabsTuningEngineTest {
         assertEquals("dns.adguard-dns.com", DnsPresetOption.ADGUARD.hostname)
         assertEquals("dns.quad9.net", DnsPresetOption.QUAD9.hostname)
         assertEquals("dns.google", DnsPresetOption.GOOGLE.hostname)
-        assertEquals(null, DnsPresetOption.AUTOMATIC.hostname)
+        assertEquals(null, DnsPresetOption.STOCK.hostname)
     }
 
     @Test
