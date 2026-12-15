@@ -30,6 +30,9 @@ class DolphyPluginSession(
     private val prefs = context.getSharedPreferences("dolphy_runtime_${plugin.manifest.id}", Context.MODE_PRIVATE)
     private val state = mutableMapOf<String, String>()
     private var closed = false
+    private val pythonInterpreter by lazy {
+        DolphyPythonInterpreter(context, plugin, bridge, prefs)
+    }
 
     val trustBoundaryNotice: String =
         "In-process interpreter (not an OS sandbox). Granted permissions: " +
@@ -102,6 +105,9 @@ class DolphyPluginSession(
         if (actionId == "toggle_refresh") {
             state["refresh_count"] = ((state["refresh_count"]?.toIntOrNull() ?: 0) + 1).toString()
         }
+        if (plugin.manifest.runtime != DolphyRuntimeKind.JAVASCRIPT && actionId != "toggle_refresh") {
+            runCatching { pythonInterpreter.invokeAction(actionId, value) }
+        }
         DolphyAuditLogStore.log(context, plugin.manifest.id, "ACTION", "Triggered '$actionId'")
     }
 
@@ -111,6 +117,23 @@ class DolphyPluginSession(
     }
 
     private fun evaluatePluginUi(sourceCode: String): DolphyExecutionResult {
+        if (plugin.manifest.runtime != DolphyRuntimeKind.JAVASCRIPT &&
+            (sourceCode.contains("def screen_main") || sourceCode.contains("class "))
+        ) {
+            val interpreted = runCatching { pythonInterpreter.render(sourceCode) }
+            val result = interpreted.getOrNull()
+            if (result != null && result.error == null) {
+                return DolphyExecutionResult(
+                    uiRoot = DolphyUiNode.ColumnNode(
+                        listOf(
+                            result.uiRoot,
+                            DolphyUiNode.ButtonNode("toggle_refresh", "Refresh Plugin State")
+                        )
+                    ),
+                    statusNote = result.statusNote
+                )
+            }
+        }
         val id = plugin.manifest.id.lowercase()
         val children = mutableListOf<DolphyUiNode>()
 

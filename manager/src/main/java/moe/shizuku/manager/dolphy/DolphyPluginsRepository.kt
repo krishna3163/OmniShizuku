@@ -571,6 +571,15 @@ object DolphyPluginsRepository {
                 if (timings.isNotEmpty()) {
                     buttons.add(IrRemoteButton(name, freq, timings))
                 }
+            } else {
+                val proto = lines.firstOrNull { it.startsWith("protocol:") }?.substringAfter("protocol:")?.trim()
+                val addr = lines.firstOrNull { it.startsWith("address:") }?.substringAfter("address:")?.trim()
+                val cmd = lines.firstOrNull { it.startsWith("command:") }?.substringAfter("command:")?.trim()
+                if (!proto.isNullOrBlank() && !addr.isNullOrBlank() && !cmd.isNullOrBlank()) {
+                    moe.shizuku.manager.dolphy.ir.IrBackend.encodeFlipperParsed(proto, addr, cmd)?.let { (f, t) ->
+                        buttons.add(IrRemoteButton(name, f, t))
+                    }
+                }
             }
         }
         return if (buttons.isEmpty()) null else IrRemotePack(file.nameWithoutExtension, "Flipper .ir", buttons, file)
