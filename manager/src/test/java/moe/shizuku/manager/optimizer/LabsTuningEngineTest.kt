@@ -1,12 +1,12 @@
 package moe.shizuku.manager.optimizer
 
+import moe.shizuku.manager.compat.DeviceCompatibilityHelper
 import moe.shizuku.manager.debloater.DebloatRiskLevel
 import moe.shizuku.manager.debloater.UadDatabase
 import moe.shizuku.manager.labs.common.EnvironmentSnapshot
 import moe.shizuku.manager.labs.common.ExecutionMode
 import moe.shizuku.manager.labs.common.LabCapabilityDetector
 import moe.shizuku.manager.labs.common.LabToolId
-import moe.shizuku.manager.labs.common.OemCompatibilityGuidance
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -116,11 +116,7 @@ class LabsTuningEngineTest {
             rootAvailable = false,
             adbPort = -1,
             wirelessAdbEnabled = false,
-            oemGuidance = OemCompatibilityGuidance(
-                manufacturer = "Google",
-                model = "Pixel",
-                notes = emptyList()
-            )
+            oemGuidance = DeviceCompatibilityHelper.inspectCurrentDevice()
         )
         assertTrue(
             LabCapabilityDetector.evaluate(
