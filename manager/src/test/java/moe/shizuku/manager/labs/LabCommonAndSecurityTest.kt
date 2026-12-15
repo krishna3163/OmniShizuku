@@ -1,7 +1,7 @@
 package moe.shizuku.manager.labs
 
 import moe.shizuku.manager.labs.common.LabOperationEngine
-import moe.shizuku.manager.labs.freezer.FreezerProtectedPackages
+import moe.shizuku.manager.labs.freezer.ProtectedSystemPackages
 import moe.shizuku.manager.utils.LogRedactor
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -36,10 +36,10 @@ class LabCommonAndSecurityTest {
 
     @Test
     fun freezerProtectedPackages_flagsCriticalSystemComponents() {
-        assertTrue(FreezerProtectedPackages.isCritical("com.android.systemui"))
-        assertTrue(FreezerProtectedPackages.isCritical("com.android.settings"))
-        assertTrue(FreezerProtectedPackages.isCritical("com.google.android.gms"))
-        assertTrue(FreezerProtectedPackages.isCritical("com.android.phone"))
-        assertFalse(FreezerProtectedPackages.isCritical("com.example.usergame"))
+        assertTrue(ProtectedSystemPackages.isCritical("com.android.systemui"))
+        assertTrue(ProtectedSystemPackages.isCritical("com.android.settings"))
+        assertTrue(ProtectedSystemPackages.isCritical("com.google.android.gms"))
+        assertTrue(ProtectedSystemPackages.isCritical("com.android.phone"))
+        assertFalse(ProtectedSystemPackages.isCritical("com.example.usergame"))
     }
 }
