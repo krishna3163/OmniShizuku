@@ -113,6 +113,7 @@ class AdbPairingAccessibilityService : AccessibilityService() {
     private val readAgain = object : Runnable {
         override fun run() {
             if (pairing) return
+            val self = this
 
             readExecutor.execute {
                 if (pairing) return@execute
@@ -129,7 +130,7 @@ class AdbPairingAccessibilityService : AccessibilityService() {
                         return@post
                     }
 
-                    if (readsLeft-- > 0) handler.postDelayed(this@Runnable, READ_INTERVAL_MS)
+                    if (readsLeft-- > 0) handler.postDelayed(self, READ_INTERVAL_MS)
                 }
             }
         }
