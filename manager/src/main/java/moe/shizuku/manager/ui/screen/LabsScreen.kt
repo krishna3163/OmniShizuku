@@ -544,8 +544,8 @@ fun LabsScreen(
                 LabCategory.SYSTEM_CONTROLS, "theme patcher customization colors styles"
             ),
             LabEntry(
-                "Dolphy Hardware Lab", Icons.Outlined.Memory, Detail.DOLPHY,
-                LabCategory.UTILITIES, "dolphy hardware lab ble nfc ir flipper plugins companion"
+                "Dolphy Lab", Icons.Outlined.Memory, Detail.DOLPHY,
+                LabCategory.UTILITIES, "dolphy lab ble bluetooth wifi network nfc rfid ir infrared oui wordlists plugins ai generator"
             ),
             LabEntry(
                 "Theme Settings", Icons.Outlined.Palette, Detail.THEME_SETTINGS,
@@ -1130,7 +1130,7 @@ fun LabsScreen(
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        if (searchQuery.isBlank() && !filterActiveOnly && !filterPluginsOnly && !filterExperimentalOnly) {
+                        if (query.isBlank() && !filterActiveOnly && !filterPluginsOnly && !filterExperimentalOnly) {
                             item(span = { GridItemSpan(maxLineSpan) }, key = "labs-suite-overview-grid") {
                                 LabsSuiteOverviewCard(
                                     activeCount = active.size,
@@ -1226,7 +1226,7 @@ fun LabsScreen(
                         ),
                         verticalArrangement = Arrangement.spacedBy(13.dp)
                     ) {
-                        if (searchQuery.isBlank() && !filterActiveOnly && !filterPluginsOnly && !filterExperimentalOnly) {
+                        if (query.isBlank() && !filterActiveOnly && !filterPluginsOnly && !filterExperimentalOnly) {
                             item(key = "labs-suite-overview-list") {
                                 LabsSuiteOverviewCard(
                                     activeCount = active.size,
