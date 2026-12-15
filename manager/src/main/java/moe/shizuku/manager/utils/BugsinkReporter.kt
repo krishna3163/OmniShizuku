@@ -54,7 +54,7 @@ object BugsinkReporter {
                 put("platform", "java")
                 put("level", "error")
                 put("release", "${BuildConfig.VERSION_NAME}+${BuildConfig.VERSION_CODE}")
-                put("message", title.take(240))
+                put("message", LogRedactor.redact(title).take(240))
                 put("contexts", JSONObject().apply {
                     put("device", JSONObject().apply {
                         put("model", Build.MODEL)
@@ -66,7 +66,7 @@ object BugsinkReporter {
                     })
                 })
                 put("extra", JSONObject().apply {
-                    put("summary", stackOrSummary.take(4096))
+                    put("summary", LogRedactor.redact(stackOrSummary).take(4096))
                 })
             }.toString()
 

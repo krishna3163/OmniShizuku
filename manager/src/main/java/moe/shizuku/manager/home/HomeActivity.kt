@@ -519,7 +519,22 @@ abstract class HomeActivity : AppActivity() {
                 } else {
                     val detector = moe.shizuku.manager.utils.ShakeDetector(this@HomeActivity) {
                         runOnUiThread {
-                            startActivity(Intent(this@HomeActivity, moe.shizuku.manager.settings.BugReportDialogActivity::class.java))
+                            // Sensor callbacks can already be queued when ON_PAUSE unregisters
+                            // the listener. Never launch a new Activity from a stale callback.
+                            if (
+                                lifecycleOwner.lifecycle.currentState.isAtLeast(
+                                    androidx.lifecycle.Lifecycle.State.RESUMED
+                                ) &&
+                                !isFinishing &&
+                                !isDestroyed
+                            ) {
+                                startActivity(
+                                    Intent(
+                                        this@HomeActivity,
+                                        moe.shizuku.manager.settings.BugReportDialogActivity::class.java
+                                    )
+                                )
+                            }
                         }
                     }
                     val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
@@ -529,9 +544,8 @@ abstract class HomeActivity : AppActivity() {
                             else -> Unit
                         }
                     }
-                    if (lifecycleOwner.lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)) {
-                        detector.start()
-                    }
+                    // Adding an observer synchronizes it with the owner's current state and
+                    // dispatches ON_RESUME when already resumed. Do not start it separately.
                     lifecycleOwner.lifecycle.addObserver(observer)
                     onDispose {
                         lifecycleOwner.lifecycle.removeObserver(observer)

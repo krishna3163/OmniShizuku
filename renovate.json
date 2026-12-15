@@ -1,0 +1,52 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": [
+    "config:recommended"
+  ],
+  "schedule": [
+    "before 6am on monday"
+  ],
+  "prConcurrentLimit": 3,
+  "prHourlyLimit": 2,
+  "labels": [
+    "dependencies"
+  ],
+  "packageRules": [
+    {
+      "groupName": "AndroidX & Jetpack Compose",
+      "matchPackagePrefixes": [
+        "androidx.",
+        "com.google.android.material"
+      ]
+    },
+    {
+      "groupName": "Kotlin & KSP",
+      "matchPackagePrefixes": [
+        "org.jetbrains.kotlin",
+        "com.google.devtools.ksp"
+      ]
+    },
+    {
+      "groupName": "Android Gradle Plugin & Gradle Wrapper",
+      "matchPackageNames": [
+        "com.android.application",
+        "com.android.library"
+      ],
+      "matchManagers": [
+        "gradle-wrapper"
+      ]
+    },
+    {
+      "groupName": "GitHub Actions",
+      "matchManagers": [
+        "github-actions"
+      ]
+    },
+    {
+      "matchCategories": [
+        "security"
+      ],
+      "prPriority": 10
+    }
+  ]
+}

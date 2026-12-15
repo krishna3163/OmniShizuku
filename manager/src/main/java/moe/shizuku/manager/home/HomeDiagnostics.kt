@@ -5,6 +5,7 @@ import android.os.Build
 import moe.shizuku.manager.BuildConfig
 import moe.shizuku.manager.R
 import moe.shizuku.manager.ShizukuSettings
+import moe.shizuku.manager.compat.DeviceCompatibilityHelper
 import moe.shizuku.manager.model.ServiceStatus
 
 internal fun buildDiagnostics(
@@ -37,6 +38,8 @@ internal fun buildDiagnostics(
         else -> context.getString(R.string.diagnostics_unknown)
     }
 
+    val compat = DeviceCompatibilityHelper.inspectCurrentDevice()
+
     return buildString {
         appendLine("${context.getString(R.string.diagnostics_app)}: ${context.getString(R.string.app_name)} $versionName (${BuildConfig.VERSION_CODE})")
         appendLine("${context.getString(R.string.diagnostics_android)}: ${Build.VERSION.RELEASE} / SDK ${Build.VERSION.SDK_INT} / ${Build.VERSION.CODENAME}")
@@ -53,5 +56,7 @@ internal fun buildDiagnostics(
         appendLine("${context.getString(R.string.diagnostics_tcp_mode)}: ${onOff(tcpMode)}")
         appendLine("${context.getString(R.string.diagnostics_launch_mode)}: $lastLaunch")
         appendLine("${context.getString(R.string.diagnostics_root)}: ${if (isRooted) context.getString(R.string.diagnostics_available) else context.getString(R.string.diagnostics_unavailable)}")
+        appendLine("OEM Profile: ${compat.oemFamily.displayName} (Background risk: ${compat.backgroundRestrictionRisk})")
+        appendLine("Wireless ADB: ${if (compat.wirelessAdbSupported) "Supported (API 30+)" else "USB ADB / Root required (< API 30)"}")
     }.trim()
 }

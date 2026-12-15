@@ -29,7 +29,6 @@ EXTRACTED_MANAGER_PACKAGES = [
     "moe.shizuku.manager.freeze",
     "moe.shizuku.manager.lookback",
     "moe.shizuku.manager.wallyou",
-    "net.youapps.wallpaper_apis",
     "com.droid.dolphy",
 ]
 

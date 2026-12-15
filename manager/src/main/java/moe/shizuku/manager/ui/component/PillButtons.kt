@@ -1,17 +1,20 @@
 package moe.shizuku.manager.ui.component
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonColors
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import moe.shizuku.manager.ui.compose.BounceDefaults
+import moe.shizuku.manager.ui.compose.bounceScale
 import moe.shizuku.manager.ui.theme.LocalAmoledTheme
 
 /*
@@ -36,9 +39,14 @@ fun PillButton(
     enabled: Boolean = true,
     content: @Composable RowScope.() -> Unit
 ) {
+    val interactionSource = remember { MutableInteractionSource() }
     Button(
         onClick = onClick,
-        modifier = modifier,
+        modifier = modifier.bounceScale(
+            interactionSource = interactionSource,
+            enabled = enabled,
+            pressedScale = BounceDefaults.PillPressedScale
+        ),
         enabled = enabled,
         shape = CircleShape,
         contentPadding = PillPadding,
@@ -46,6 +54,7 @@ fun PillButton(
             containerColor = MaterialTheme.colorScheme.primary,
             contentColor = MaterialTheme.colorScheme.onPrimary
         ),
+        interactionSource = interactionSource,
         content = content
     )
 }
@@ -71,9 +80,14 @@ fun PillButtonQuiet(
     ),
     content: @Composable RowScope.() -> Unit
 ) {
+    val interactionSource = remember { MutableInteractionSource() }
     Button(
         onClick = onClick,
-        modifier = modifier,
+        modifier = modifier.bounceScale(
+            interactionSource = interactionSource,
+            enabled = enabled,
+            pressedScale = BounceDefaults.PillPressedScale
+        ),
         enabled = enabled,
         shape = CircleShape,
         colors = colors,
@@ -83,6 +97,7 @@ fun PillButtonQuiet(
             null
         },
         contentPadding = PillPadding,
+        interactionSource = interactionSource,
         content = content
     )
 }

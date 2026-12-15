@@ -1,6 +1,10 @@
 package moe.shizuku.manager.settings
 
+import android.content.Context
 import android.widget.Toast
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
+import java.io.File
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -20,6 +24,12 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.fragment.app.FragmentActivity
 import moe.shizuku.manager.R
+import moe.shizuku.manager.ShizukuSettings
+import moe.shizuku.manager.authorization.AuthorizationManager
+import moe.shizuku.manager.compat.DeviceCompatibilityHelper
+import moe.shizuku.manager.utils.Diag
+import moe.shizuku.manager.utils.FirebaseTelemetry
+import moe.shizuku.manager.utils.launchBugReportByGmail
 import moe.shizuku.manager.security.AuthManager
 import moe.shizuku.manager.security.SecuritySettings
 import moe.shizuku.manager.ui.compose.GroupDivider
@@ -43,6 +53,17 @@ fun SecuritySettingsContent() {
     var authModules by remember { mutableStateOf(SecuritySettings.authOnModules) }
     var clipboardAutoClearSec by remember { mutableIntStateOf(SecuritySettings.clipboardAutoClearSeconds) }
     var restrictUsbLockscreen by remember { mutableStateOf(SecuritySettings.restrictUsbAdbOnLockscreen) }
+    var localCrashCapture by remember { mutableStateOf(ShizukuSettings.isCrashReportsEnabled()) }
+    var showOemTipsDialog by remember { mutableStateOf(false) }
+    val compat = remember { DeviceCompatibilityHelper.inspectCurrentDevice() }
+    val authorizedAppsCount = remember {
+        runCatching {
+            AuthorizationManager.getPackages().count { pi ->
+                val uid = pi.applicationInfo?.uid ?: return@count false
+                AuthorizationManager.granted(pi.packageName, uid)
+            }
+        }.getOrDefault(0)
+    }
 
     Column(modifier = Modifier.fillMaxWidth()) {
         SettingsGroup(title = stringResource(R.string.settings_security_title)) {
@@ -234,5 +255,86 @@ fun SecuritySettingsContent() {
                 }
             )
         }
+
+        Spacer(modifier = Modifier.height(16.dp))
+        SettingsGroup(title = "Privacy & Telemetry Dashboard") {
+            SwitchSettingsRow(
+                icon = R.drawable.ic_outline_info_24,
+                title = "Local-Only Crash Capture",
+                summary = "Stores crash summaries on-device only (zero analytics SDKs; logs scrubbed by LogRedactor before export)",
+                checked = localCrashCapture,
+                onCheckedChange = { enabled ->
+                    localCrashCapture = enabled
+                    FirebaseTelemetry.setEnabled(context, enabled)
+                }
+            )
+            GroupDivider()
+            SettingsRow(
+                icon = R.drawable.ic_security_24dp,
+                title = "Permissions & Data Footprint",
+                summary = "$authorizedAppsCount Shizuku-authorized apps • Storage: filesDir & cacheDir only",
+                onClick = {
+                    Toast.makeText(
+                        context,
+                        "All settings, logs, and modules are stored locally on-device.",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
+            )
+            GroupDivider()
+            SettingsRow(
+                icon = R.drawable.ic_outline_dark_mode_24,
+                title = "Export Redacted Diagnostic Log",
+                summary = "Scrubs tokens, DSNs, Wi-Fi PSKs, serials, and emails before sharing",
+                onClick = { launchBugReportByGmail(context, "Privacy Dashboard diagnostic export") }
+            )
+            GroupDivider()
+            SettingsRow(
+                icon = R.drawable.ic_warning_24,
+                title = "Clear Cached Logs & Crash Data",
+                summary = "Deletes cached logcat exports and local crash summaries",
+                onClick = {
+                    Diag.clear()
+                    runCatching { File(context.cacheDir, "shizuku-log.txt").delete() }
+                    runCatching {
+                        context.getSharedPreferences("crash_reporter", Context.MODE_PRIVATE)
+                            .edit()
+                            .clear()
+                            .apply()
+                    }
+                    Toast.makeText(context, "Diagnostic logs and crash data cleared", Toast.LENGTH_SHORT).show()
+                }
+            )
+        }
+
+        Spacer(modifier = Modifier.height(16.dp))
+        SettingsGroup(title = "OEM & Android Compatibility") {
+            SettingsRow(
+                icon = R.drawable.ic_system_icon,
+                title = "${compat.oemFamily.displayName} (API ${compat.sdkInt})",
+                summary = "Background restriction risk: ${compat.backgroundRestrictionRisk} • " +
+                    if (compat.wirelessAdbSupported) "Wireless ADB supported" else "USB ADB / Root required",
+                onClick = { showOemTipsDialog = true }
+            )
+        }
+    }
+
+    if (showOemTipsDialog) {
+        AlertDialog(
+            onDismissRequest = { showOemTipsDialog = false },
+            title = { Text("${compat.oemFamily.displayName} Compatibility") },
+            text = {
+                Text(
+                    "Device: ${compat.manufacturer} ${compat.model} (API ${compat.sdkInt})\n" +
+                        "Background Risk: ${compat.backgroundRestrictionRisk}\n\n" +
+                        compat.recommendations.joinToString("\n• ", prefix = "• ")
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = { showOemTipsDialog = false }) {
+                    Text(stringResource(android.R.string.ok))
+                }
+            }
+        )
     }
 }

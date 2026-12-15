@@ -271,13 +271,14 @@ private suspend fun writeDiagnosticReportFile(context: Context, header: String? 
             extraDetails = "Crash dialog log export",
             pendingCrash = FirebaseTelemetry.readPendingCrashSummary(context),
         )
-        val appLogs = file.readText()
-        val recentLogcat = captureRecentLogcat()
+        val appLogs = LogRedactor.redact(file.readText())
+        val recentLogcat = LogRedactor.redact(captureRecentLogcat())
+        val redactedSummary = LogRedactor.redact(summary)
         file.writeText(
-            "$summary\n\n" +
-                "--- Recent logcat (up to the last 1000 lines) ---\n" +
+            "$redactedSummary\n\n" +
+                "--- Recent logcat (up to the last 1000 lines, redacted) ---\n" +
                 "$recentLogcat\n\n" +
-                "--- OmniShizuku diagnostic log ---\n" +
+                "--- OmniShizuku diagnostic log (redacted) ---\n" +
                 appLogs
         )
         file
@@ -355,12 +356,12 @@ internal fun buildDiagnosticSummary(
     appendLine("Local crash capture enabled: $localCrashCaptureEnabled")
     if (extraDetails.isNotBlank()) {
         appendLine()
-        appendLine(extraDetails.trim())
+        appendLine(LogRedactor.redact(extraDetails.trim()))
     }
     if (!pendingCrash.isNullOrBlank()) {
         appendLine()
         appendLine("Last captured crash:")
-        appendLine(pendingCrash.trim())
+        appendLine(LogRedactor.redact(pendingCrash.trim()))
     }
     appendLine()
     appendLine("Describe what happened (steps to reproduce):")

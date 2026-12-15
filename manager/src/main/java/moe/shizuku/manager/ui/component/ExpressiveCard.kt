@@ -1,7 +1,8 @@
 package moe.shizuku.manager.ui.component
 
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
+import moe.shizuku.manager.ui.compose.BounceDefaults
+import moe.shizuku.manager.ui.compose.bounceClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -53,7 +54,7 @@ fun ExpressiveCard(
             .fillMaxWidth()
             .then(
                 if (onClick != null) {
-                    Modifier.clickable(enabled = enabled, onClick = onClick)
+                    Modifier.bounceClickable(enabled = enabled, pressedScale = BounceDefaults.CardPressedScale, onClick = onClick)
                 } else {
                     Modifier
                 }
