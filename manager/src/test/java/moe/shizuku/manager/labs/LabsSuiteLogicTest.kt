@@ -32,19 +32,19 @@ class LabsSuiteLogicTest {
             id = "test_profile",
             name = "Test Profile",
             description = "Minimal test",
-            iconBlacklist = setOf("bluetooth", "alarm_clock"),
-            clockSeconds = false,
-            batteryPercent = true,
-            windowScale = 0.5f,
-            transitionScale = 0.5f,
-            animatorScale = 0.5f
+            hiddenIcons = setOf("bluetooth", "alarm_clock"),
+            showClockSeconds = false,
+            showBatteryPercent = true,
+            windowAnimationScale = 0.5f,
+            transitionAnimationScale = 0.5f,
+            animatorDurationScale = 0.5f
         )
         val json = SystemUiTunerManager.exportProfileJson(profile)
         val imported = SystemUiTunerManager.importProfileJson(json)
         assertNotNull(imported)
         assertEquals(profile.name, imported!!.name)
-        assertEquals(profile.iconBlacklist, imported.iconBlacklist)
-        assertEquals(0.5f, imported.windowScale, 0.01f)
+        assertEquals(profile.hiddenIcons, imported.hiddenIcons)
+        assertEquals(0.5f, imported.windowAnimationScale, 0.01f)
     }
 
     @Test
