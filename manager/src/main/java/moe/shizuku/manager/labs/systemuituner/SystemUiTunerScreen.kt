@@ -5,6 +5,7 @@ import android.provider.Settings
 import android.widget.Toast
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -413,9 +414,50 @@ private fun QuickSettingsGuidanceTab(
             shape = RoundedCornerShape(14.dp),
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
         ) {
-            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("Current `sysui_qs_tiles`", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                Text(qsTilesRaw, style = MaterialTheme.typography.bodySmall)
+            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                val tiles = remember(qsTilesRaw) {
+                    qsTilesRaw.split(',').map { it.trim() }.filter { it.isNotBlank() }
+                }
+                Text(
+                    "Current Quick Settings Tiles (${tiles.size})",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold
+                )
+                if (tiles.isEmpty()) {
+                    Text(
+                        "No custom sysui_qs_tiles value set (using system default).",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                } else {
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        tiles.forEach { rawTile ->
+                            val displayLabel = remember(rawTile) {
+                                if (rawTile.startsWith("custom(") && rawTile.endsWith(")")) {
+                                    val inner = rawTile.removePrefix("custom(").removeSuffix(")")
+                                    val cls = inner.substringAfterLast('/').substringAfterLast('.')
+                                    cls.removeSuffix("TileService").removeSuffix("Service").ifBlank { inner }
+                                } else {
+                                    rawTile
+                                }
+                            }
+                            androidx.compose.material3.Surface(
+                                shape = RoundedCornerShape(8.dp),
+                                color = MaterialTheme.colorScheme.surfaceContainerHigh
+                            ) {
+                                Text(
+                                    text = displayLabel,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    maxLines = 1
+                                )
+                            }
+                        }
+                    }
+                }
                 Text(
                     "Note: Android 13+ and many OEMs require arranging or adding tiles manually via Quick Settings Edit mode.",
                     style = MaterialTheme.typography.labelSmall,
@@ -447,12 +489,21 @@ private fun ProfilesTab(
             .verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
             if (hasPrevious) {
-                OutlinedButton(onClick = onResetPrevious) { Text("Reset to Previous") }
+                OutlinedButton(onClick = onResetPrevious) {
+                    Text("Reset to Previous", maxLines = 1, softWrap = false)
+                }
             }
-            OutlinedButton(onClick = onRestoreStock) { Text("Restore Stock") }
-            OutlinedButton(onClick = onOpenImport) { Text("Import JSON") }
+            OutlinedButton(onClick = onRestoreStock) {
+                Text("Restore Stock", maxLines = 1, softWrap = false)
+            }
+            OutlinedButton(onClick = onOpenImport) {
+                Text("Import JSON", maxLines = 1, softWrap = false)
+            }
         }
 
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
