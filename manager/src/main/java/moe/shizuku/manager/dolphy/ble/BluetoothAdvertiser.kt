@@ -1,0 +1,147 @@
+package moe.shizuku.manager.dolphy.ble
+
+import android.Manifest
+import android.bluetooth.BluetoothDevice
+import android.bluetooth.le.AdvertiseCallback
+import android.bluetooth.le.AdvertiseData
+import android.bluetooth.le.AdvertiseSettings
+import android.bluetooth.le.AdvertisingSetCallback
+import android.bluetooth.le.AdvertisingSetParameters
+import android.os.Build
+import android.util.Log
+import androidx.annotation.RequiresPermission
+
+class BluetoothAdvertiser {
+
+    private val bluetoothAdapter = BluetoothHelper.bluetoothAdapter
+    private val advertiser get() = bluetoothAdapter?.bluetoothLeAdvertiser
+
+    private val advertiseCallback = object : AdvertiseCallback() {
+        override fun onStartSuccess(settingsInEffect: AdvertiseSettings) {
+            Helper.log("Advertising started")
+        }
+
+        override fun onStartFailure(errorCode: Int) {
+            Helper.log("Advertising failed: $errorCode")
+        }
+    }
+
+    private var extCallback: AdvertisingSetCallback? = null
+    private var legacyCallbackActive: Boolean = false
+    private var extendedCallbackActive: Boolean = false
+
+    @RequiresPermission(Manifest.permission.BLUETOOTH_ADVERTISE)
+    fun advertise(
+        advertiseData: AdvertiseData,
+        scanResponse: AdvertiseData? = null,
+        forceLegacy: Boolean = false,
+        connectable: Boolean = false
+    ) {
+        if (!forceLegacy && Helper.canUseExtendedAdvertising()) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                advertiseExtended(advertiseData, connectable)
+                return
+            }
+        }
+        advertiseLegacy(advertiseData, scanResponse, connectable)
+    }
+
+    @RequiresPermission(Manifest.permission.BLUETOOTH_ADVERTISE)
+    private fun advertiseLegacy(advertiseData: AdvertiseData, scanResponse: AdvertiseData?, connectable: Boolean = false) {
+        val adv = advertiser ?: run {
+            Helper.log("BluetoothLeAdvertiser is null")
+            return
+        }
+        val settings = AdvertiseSettings.Builder()
+            .setAdvertiseMode(AdvertiseSettings.ADVERTISE_MODE_LOW_LATENCY)
+            .setTxPowerLevel(AdvertiseSettings.ADVERTISE_TX_POWER_HIGH)
+            .setConnectable(connectable)
+            .setTimeout(0)
+            .build()
+        try {
+            adv.startAdvertising(settings, advertiseData, scanResponse, advertiseCallback)
+            legacyCallbackActive = true
+            trackBlePackets(1)
+        } catch (e: Exception) {
+            Helper.log("startAdvertising error: ${e.message}")
+            legacyCallbackActive = false
+        }
+    }
+
+    @androidx.annotation.RequiresApi(Build.VERSION_CODES.O)
+    @RequiresPermission(Manifest.permission.BLUETOOTH_ADVERTISE)
+    private fun advertiseExtended(advertiseData: AdvertiseData, connectable: Boolean = false) {
+        val adv = advertiser ?: run {
+            Helper.log("BluetoothLeAdvertiser is null (extended)")
+            return
+        }
+
+        val params = AdvertisingSetParameters.Builder()
+            .setLegacyMode(false)
+            .setInterval(AdvertisingSetParameters.INTERVAL_MIN)
+            .setTxPowerLevel(AdvertisingSetParameters.TX_POWER_HIGH)
+            .setConnectable(connectable)
+            .setScannable(false)
+            .setPrimaryPhy(BluetoothDevice.PHY_LE_1M)
+            .setSecondaryPhy(BluetoothDevice.PHY_LE_1M)
+            .build()
+
+        extCallback = object : AdvertisingSetCallback() {
+            override fun onAdvertisingSetStarted(
+                advertisingSet: android.bluetooth.le.AdvertisingSet?,
+                txPower: Int,
+                status: Int
+            ) {
+                if (status == ADVERTISE_SUCCESS) {
+                    Helper.log("Extended advertising started (tx=$txPower dBm)")
+                } else {
+                    Helper.log("Extended advertising failed: $status")
+                    if (status == 2) {
+                        Helper.log("Data too large for extended advertising - falling back to legacy")
+                        Helper.hardwareExtendedBroken = true
+                    }
+                    extendedCallbackActive = false
+                    advertiseLegacy(advertiseData, null)
+                }
+            }
+        }
+
+        try {
+            adv.startAdvertisingSet(params, advertiseData, null, null, null, extCallback)
+            extendedCallbackActive = true
+            trackBlePackets(1)
+        } catch (e: Exception) {
+            Helper.log("startAdvertisingSet error: ${e.message}")
+            extendedCallbackActive = false
+            advertiseLegacy(advertiseData, null)
+        }
+    }
+
+    @RequiresPermission(Manifest.permission.BLUETOOTH_ADVERTISE)
+    fun stopAdvertising() {
+        if (extendedCallbackActive) {
+            extCallback?.let {
+                try {
+                    val adv = advertiser
+                    adv?.stopAdvertisingSet(it)
+
+
+                    Helper.log("Extended advertising stopped")
+                } catch (e: Exception) {
+                    Log.e("BLESpam", "Error stopping extended advertising: ${e.message}")
+                }
+            }
+            extendedCallbackActive = false
+            extCallback = null
+        }
+        if (legacyCallbackActive) {
+            try {
+                advertiser?.stopAdvertising(advertiseCallback)
+                Helper.log("Legacy advertising stopped")
+            } catch (e: Exception) {
+                Log.e("BLESpam", "Error stopping legacy advertising: ${e.message}")
+            }
+            legacyCallbackActive = false
+        }
+    }
+}
