@@ -146,8 +146,13 @@ class RepoFileAndFeatureIntegrityTest(unittest.TestCase):
         for mod in ("dolphy", "plugin-core", "plugin-debloater", "plugin-enforcedoze", "plugin-shizutools", "plugin-wallyou"):
             self.assertNotIn(f":{mod}", settings, f"Extracted module :{mod} still in settings.gradle")
             self.assertFalse((ROOT / mod).exists(), f"Extracted plugin dir still in host repo: {mod}")
-        for extra in ("plugins", "test-modules"):
-            self.assertFalse((ROOT / extra).exists(), f"Extracted folder still in host repo: {extra}")
+        # The top-level plugins/ directory is now the supported source location
+        # for first-party ADB Module ZIP projects (for example, Quick Settings Tiles).
+        # Only the legacy test-modules/ fixture directory must remain external.
+        self.assertFalse(
+            (ROOT / "test-modules").exists(),
+            "Legacy extracted folder still in host repo: test-modules",
+        )
 
 
 if __name__ == "__main__":
