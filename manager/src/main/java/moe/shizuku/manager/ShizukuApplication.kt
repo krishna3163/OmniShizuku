@@ -70,6 +70,10 @@ class ShizukuApplication : Application() {
         val previousHandler = Thread.getDefaultUncaughtExceptionHandler()
 
         Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
+            if (thread.name == "MLHandler" && throwable is NullPointerException) {
+                Log.w("ShizukuCrash", "Suppressed non-fatal MLHandler NPE", throwable)
+                return@setDefaultUncaughtExceptionHandler
+            }
             Log.e("ShizukuCrash", "Uncaught exception", throwable)
             runCatching { FirebaseTelemetry.recordFatalCrash(this, thread, throwable) }
             runCatching {
@@ -124,5 +128,3 @@ class ShizukuApplication : Application() {
     }
 
 }
-
-

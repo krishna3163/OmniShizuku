@@ -222,20 +222,9 @@ fun DetailHost(
                         bottomPadding = 0.dp,
                         onBack = onBack
                     )
-                    Detail.AUDIO_MASTER -> ModularPluginHostScreen(
-                        spec = shizuToolsSpec(
-                            title = "Audio Stream Master",
-                            featureKey = "audio_master",
-                            subtitle = "Audio volume stream controls and custom profiles via ShizuTools plugin APK.",
-                            icon = Icons.AutoMirrored.Outlined.VolumeUp,
-                            highlights = listOf(
-                                "Per-stream volume control (media, ring, alarm, call)",
-                                "Save & restore custom sound profiles"
-                            )
-                        ),
+                    Detail.AUDIO_MASTER -> moe.shizuku.manager.labs.audiomaster.AudioStreamMasterScreen(
                         bottomPadding = 0.dp,
-                        onBack = onBack,
-                        onOpenLabsStore = { onOpenDetail(Detail.LABS_STORE) }
+                        onBack = onBack
                     )
                     Detail.TETHER -> moe.shizuku.manager.tether.TetherScreen(bottomPadding = 0.dp, onBack = onBack)
                     Detail.SECURITY -> moe.shizuku.manager.security.ScreenSecurityScreen(bottomPadding = 0.dp, onBack = onBack)
