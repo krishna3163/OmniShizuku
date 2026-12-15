@@ -105,7 +105,7 @@ class DolphyPluginSession(
         if (actionId == "toggle_refresh") {
             state["refresh_count"] = ((state["refresh_count"]?.toIntOrNull() ?: 0) + 1).toString()
         }
-        if (plugin.manifest.runtime != DolphyRuntimeKind.JAVASCRIPT && actionId != "toggle_refresh") {
+        if (plugin.manifest.runtime != DolphyPluginRuntimeType.JAVASCRIPT && actionId != "toggle_refresh") {
             runCatching { pythonInterpreter.invokeAction(actionId, value) }
         }
         DolphyAuditLogStore.log(context, plugin.manifest.id, "ACTION", "Triggered '$actionId'")
@@ -117,7 +117,7 @@ class DolphyPluginSession(
     }
 
     private fun evaluatePluginUi(sourceCode: String): DolphyExecutionResult {
-        if (plugin.manifest.runtime != DolphyRuntimeKind.JAVASCRIPT &&
+        if (plugin.manifest.runtime != DolphyPluginRuntimeType.JAVASCRIPT &&
             (sourceCode.contains("def screen_main") || sourceCode.contains("class "))
         ) {
             val interpreted = runCatching { pythonInterpreter.render(sourceCode) }

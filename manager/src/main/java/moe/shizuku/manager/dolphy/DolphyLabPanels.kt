@@ -106,7 +106,7 @@ internal fun DolphyBlePanel(context: Context) {
     var jammerTarget by remember { mutableStateOf("") }
 
     // Spam state
-    val packetsSent by DolphyBleTelemetry.blePacketsSent.collectAsState()
+    val packetsSent by dolphyBlePacketsSent.collectAsState()
     var activeSpamKey by remember { mutableStateOf<String?>(null) }
     val activeSpammers = remember { mutableStateListOf<Spammer>() }
     var selectedDelay by remember { mutableIntStateOf(Helper.delay) }
@@ -120,7 +120,7 @@ internal fun DolphyBlePanel(context: Context) {
     // Smart Lights state
     val lightController = remember { ElkBledomController(context) }
     val lightConnected by lightController.connected.collectAsState()
-    val lightDeviceName by lightController.deviceName.collectAsState()
+    val lightStatus by lightController.status.collectAsState()
     var lightBrightness by remember { mutableFloatStateOf(80f) }
 
     val scanCallback = remember {
@@ -130,7 +130,7 @@ internal fun DolphyBlePanel(context: Context) {
                 val addr = dev.address ?: return
                 val name = runCatching { dev.name }.getOrNull().orEmpty().ifBlank { "Unnamed BLE Device" }
                 val svcCount = result.scanRecord?.serviceUuids?.size ?: 0
-                val vendor = DolphyOuiLookup.lookup(context, addr)?.organization
+                val vendor = DolphyOuiLookup.lookup(context, addr)
                 devices[addr] = BleScanEntry(addr, name, result.rssi, svcCount, vendor)
             }
         }
@@ -481,7 +481,7 @@ internal fun DolphyBlePanel(context: Context) {
                     Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Text("ELK-BLEDOM Smart RGB Controller", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                         Text(
-                            if (lightConnected) "Connected to ${lightDeviceName ?: "LED Strip"}"
+                            if (lightConnected) lightStatus.ifBlank { "Connected to LED Strip" }
                             else "Scan in Scanner tab and tap 'RGB' on an ELK-BLEDOM / MELK LED controller to connect.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -818,8 +818,8 @@ internal fun DolphyIrTab(context: Context) {
 
     val hasBuiltInIr = remember { IrBackend.hasBuiltInIr(context) }
     val usbReady by UsbIrManager.isConnected.collectAsState()
-    val usbName by UsbIrManager.connectedDongleName.collectAsState()
-    val usbStatus by UsbIrManager.statusMessage.collectAsState()
+    val usbName by UsbIrManager.connectedDeviceName.collectAsState()
+    val usbStatus = if (usbReady) "Connected" else "None detected"
     val anyIrReady = hasBuiltInIr || usbReady
 
     val scope = rememberCoroutineScope()
