@@ -212,6 +212,7 @@ object ModuleSettings {
     }
 
     fun isAxManagerModule(module: AdbModule): Boolean {
+        if (module.axeronPlugin != null) return true
         val prefs = ShizukuSettings.getPreferences()
         val saved = prefs.getStringSet(KEY_AXMANAGER_MODULES, emptySet()).orEmpty()
         if (module.id in saved) return true
@@ -221,22 +222,34 @@ object ModuleSettings {
             desc.contains("axplugin", ignoreCase = true) ||
             desc.contains("axeron", ignoreCase = true)
         ) return true
-        val indexFile = module.webRoot?.resolve("index.html")
-        if (indexFile?.isFile == true) {
-            val hit = runCatching {
-                val head = indexFile.bufferedReader().use { r ->
-                    val buf = CharArray(8192)
+        val webRoot = module.webRoot ?: return false
+        val candidates = buildList {
+            webRoot.resolve("index.html").takeIf { it.isFile }?.let(::add)
+            webRoot.resolve("assets").listFiles { f ->
+                f.isFile && (f.extension.equals("js", ignoreCase = true) || f.extension.equals("mjs", ignoreCase = true))
+            }?.take(4)?.let(::addAll)
+            webRoot.listFiles { f ->
+                f.isFile && (f.extension.equals("js", ignoreCase = true) || f.extension.equals("mjs", ignoreCase = true))
+            }?.take(4)?.let(::addAll)
+        }
+        val hit = candidates.any { file ->
+            runCatching {
+                val head = file.bufferedReader().use { r ->
+                    val buf = CharArray(32768)
                     val n = r.read(buf)
                     if (n > 0) String(buf, 0, n) else ""
                 }
                 head.contains("axmanager", ignoreCase = true) ||
                     head.contains("axeron", ignoreCase = true) ||
-                    head.contains("ksu.exec", ignoreCase = true)
+                    head.contains("ksu.exec", ignoreCase = true) ||
+                    head.contains("ksu.spawn", ignoreCase = true) ||
+                    head.contains("ax://", ignoreCase = true) ||
+                    head.contains("kernelsu", ignoreCase = true)
             }.getOrDefault(false)
-            if (hit) {
-                markAxManagerModule(module.id)
-                return true
-            }
+        }
+        if (hit) {
+            markAxManagerModule(module.id)
+            return true
         }
         return false
     }
