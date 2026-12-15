@@ -27,6 +27,7 @@ import moe.shizuku.manager.start.StartFailureKind
 import moe.shizuku.manager.start.StartStatusReporter
 import moe.shizuku.manager.utils.EnvironmentUtils
 import java.net.ConnectException
+import java.util.concurrent.Executors
 
 /**
  * Pairs wireless debugging without any typing, by reading the code straight out of
@@ -56,6 +57,8 @@ class AdbPairingAccessibilityService : AccessibilityService() {
     private data class PairingDialog(val code: String, val host: String?, val port: Int?)
 
     private val handler = Handler(Looper.getMainLooper())
+
+    private val readExecutor = Executors.newSingleThreadExecutor()
 
     private var pairing = false
 
@@ -111,18 +114,24 @@ class AdbPairingAccessibilityService : AccessibilityService() {
         override fun run() {
             if (pairing) return
 
-            val dialog = readPairingDialog()
-            if (dialog != null) {
-                val signature = listOfNotNull(dialog.code, dialog.host, dialog.port?.toString())
-                    .joinToString(":")
-                if (signature != lastAttempt) {
-                    lastAttempt = signature
-                    pair(dialog)
-                }
-                return
-            }
+            readExecutor.execute {
+                if (pairing) return@execute
+                val dialog = runCatching { readPairingDialog() }.getOrNull()
+                handler.post {
+                    if (pairing) return@post
+                    if (dialog != null) {
+                        val signature = listOfNotNull(dialog.code, dialog.host, dialog.port?.toString())
+                            .joinToString(":")
+                        if (signature != lastAttempt) {
+                            lastAttempt = signature
+                            pair(dialog)
+                        }
+                        return@post
+                    }
 
-            if (readsLeft-- > 0) handler.postDelayed(this, READ_INTERVAL_MS)
+                    if (readsLeft-- > 0) handler.postDelayed(this@Runnable, READ_INTERVAL_MS)
+                }
+            }
         }
     }
 
