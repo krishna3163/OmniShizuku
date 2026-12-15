@@ -212,12 +212,17 @@ object WakelockDrainAnalyzer {
 
     internal fun parseAlarmWakeups(dump: String): List<WakeupAlarmEntry> {
         val counts = linkedMapOf<String, Int>()
-        // Matches lines like: u0a123:com.example.app +1m23s running, 42 wakeups:
-        val regex = Regex("""\bu\d+a\d+:([a-zA-Z0-9._]+)\s+.*?(\d+)\s+wakeups?""")
+        var currentPkg: String? = null
+        val pkgRegex = Regex("""\bu\d+a\d+:([a-zA-Z0-9._]+)""")
+        val wakeupRegex = Regex("""(\d+)\s+wakeups?""")
         for (line in dump.lineSequence()) {
-            val match = regex.find(line) ?: continue
-            val pkg = match.groupValues[1]
-            val wakeups = match.groupValues[2].toIntOrNull() ?: continue
+            val pkgMatch = pkgRegex.find(line)
+            if (pkgMatch != null) {
+                currentPkg = pkgMatch.groupValues[1]
+            }
+            val pkg = currentPkg ?: continue
+            val wakeupMatch = wakeupRegex.find(line) ?: continue
+            val wakeups = wakeupMatch.groupValues[1].toIntOrNull() ?: continue
             if (wakeups > 0) {
                 counts[pkg] = maxOf(counts[pkg] ?: 0, wakeups)
             }
