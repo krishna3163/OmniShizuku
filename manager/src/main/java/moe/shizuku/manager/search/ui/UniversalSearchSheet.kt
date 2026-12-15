@@ -18,7 +18,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
 import moe.shizuku.manager.module.AdbModule
 import moe.shizuku.manager.search.indexing.SearchIndexBuilder
@@ -54,28 +53,62 @@ fun UniversalSearchSheet(
     }
 
     val infosMap by searchRepository.engineInfosFlow.collectAsState()
-    var currentEngine by remember { mutableStateOf(searchRepository.currentEngine) }
-    val engine = searchRepository.getEngine(currentEngine)
-
-    val hasAnyAiDownloaded = remember(infosMap) {
-        infosMap[SearchEngineType.GEMINI_NANO]?.downloadStatus == DownloadStatus.DOWNLOADED ||
-            infosMap[SearchEngineType.GEMMA_EMBEDDINGS]?.downloadStatus == DownloadStatus.DOWNLOADED
-    }
+    val currentEngine by searchRepository.currentEngineFlow.collectAsState()
     var dismissAiPrompt by remember { mutableStateOf(searchRepository.isAiPromptDismissed()) }
 
-    val filteredResults by produceState<List<SearchResult>>(
-        initialValue = emptyList(),
-        key1 = query,
-        key2 = searchIndex,
-        key3 = currentEngine
-    ) {
-        val q = query.trim().lowercase()
-        value = if (q.isEmpty()) {
-            searchIndex.items.take(20).map { SearchResult(it, 1f, emptyList()) }
-        } else if (engine != null) {
-            engine.search(q, searchIndex.items, 30)
+    val preferredAiEngine = remember(currentEngine, infosMap) {
+        when {
+            currentEngine != SearchEngineType.KEYWORD && infosMap[currentEngine]?.isAvailable == true ->
+                currentEngine
+            infosMap[SearchEngineType.GEMINI_NANO]?.downloadStatus == DownloadStatus.DOWNLOADED ->
+                SearchEngineType.GEMINI_NANO
+            infosMap[SearchEngineType.GEMMA_EMBEDDINGS]?.downloadStatus == DownloadStatus.DOWNLOADED ->
+                SearchEngineType.GEMMA_EMBEDDINGS
+            infosMap[SearchEngineType.GEMINI_NANO]?.isAvailable == true ->
+                SearchEngineType.GEMINI_NANO
+            infosMap[SearchEngineType.GEMMA_EMBEDDINGS]?.isAvailable == true ->
+                SearchEngineType.GEMMA_EMBEDDINGS
+            else -> null
+        }
+    }
+    val preferredAiInfo = preferredAiEngine?.let { infosMap[it] }
+    val preferredAiStatus = preferredAiInfo?.downloadStatus ?: DownloadStatus.NOT_DOWNLOADED
+
+    // If an AI engine is selected but not yet installed on this device, install it automatically.
+    LaunchedEffect(currentEngine, infosMap[currentEngine]?.downloadStatus) {
+        if (currentEngine != SearchEngineType.KEYWORD) {
+            val info = infosMap[currentEngine]
+            if (info?.isAvailable == true && info.downloadStatus == DownloadStatus.NOT_DOWNLOADED) {
+                searchRepository.ensureEngineReady(currentEngine)
+            }
+        }
+    }
+
+    var aiResults by remember { mutableStateOf<List<SearchResult>>(emptyList()) }
+    var keywordResults by remember { mutableStateOf<List<SearchResult>>(emptyList()) }
+
+    LaunchedEffect(query, searchIndex, preferredAiEngine, preferredAiStatus) {
+        val q = query.trim()
+        if (q.isEmpty()) {
+            aiResults = emptyList()
+            keywordResults = searchIndex.items.take(20).map { SearchResult(it, 1f, emptyList()) }
         } else {
-            KeywordSearchEngine().search(q, searchIndex.items, 30)
+            val aiEngine = preferredAiEngine?.let { searchRepository.getEngine(it) }
+            aiResults = if (aiEngine != null && preferredAiStatus == DownloadStatus.DOWNLOADED) {
+                aiEngine.search(q, searchIndex.items, 8)
+            } else {
+                emptyList()
+            }
+            keywordResults = KeywordSearchEngine().search(q, searchIndex.items, 30)
+        }
+    }
+
+    val standardResults = remember(aiResults, keywordResults) {
+        if (aiResults.isEmpty()) {
+            keywordResults
+        } else {
+            val aiIds = aiResults.mapTo(HashSet(aiResults.size)) { it.item.id }
+            keywordResults.filterNot { it.item.id in aiIds }
         }
     }
 
@@ -150,7 +183,11 @@ fun UniversalSearchSheet(
                     onEngineSelected = { selected ->
                         scope.launch {
                             searchRepository.setCurrentEngine(selected)
-                            currentEngine = selected
+                            if (selected != SearchEngineType.KEYWORD) {
+                                dismissAiPrompt = false
+                                searchRepository.setAiPromptDismissed(false)
+                                searchRepository.ensureEngineReady(selected)
+                            }
                         }
                     }
                 )
@@ -174,95 +211,114 @@ fun UniversalSearchSheet(
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search)
             )
 
-            val selectedInfo = infosMap[currentEngine]
-            val showDownloadCard = !dismissAiPrompt && (
-                (currentEngine == SearchEngineType.KEYWORD && !hasAnyAiDownloaded) ||
-                    (selectedInfo != null && selectedInfo.downloadStatus == DownloadStatus.NOT_DOWNLOADED)
-                )
-
-            if (showDownloadCard) {
-                Card(
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.secondaryContainer
-                    ),
-                    shape = RoundedCornerShape(16.dp),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(
-                        modifier = Modifier.padding(12.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = "Download AI search?",
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                            IconButton(
-                                onClick = {
-                                    dismissAiPrompt = true
-                                    searchRepository.setAiPromptDismissed(true)
-                                },
-                                modifier = Modifier.size(28.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Close,
-                                    contentDescription = "Dismiss",
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            }
-                        }
-                        Text(
-                            text = "~200 MB class · Choose Gemini Nano, Gemma Embeddings, or keep Non-AI Search. Runs on your phone so what you type never leaves it.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSecondaryContainer
-                        )
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            FilledTonalButton(
-                                onClick = {
-                                    onOpenSettingsSection(SettingsSection.SEARCH)
-                                    onDismiss()
-                                }
-                            ) {
-                                Text("Setup AI Search")
-                            }
-                            TextButton(
-                                onClick = {
-                                    scope.launch {
-                                        searchRepository.setCurrentEngine(SearchEngineType.KEYWORD)
-                                        currentEngine = SearchEngineType.KEYWORD
-                                        dismissAiPrompt = true
-                                        searchRepository.setAiPromptDismissed(true)
-                                    }
-                                }
-                            ) {
-                                Text("Keep Word Search")
-                            }
-                        }
-                    }
-                }
-            } else if (engine != null && currentEngine != SearchEngineType.KEYWORD) {
-                EngineStatusIndicator(engine)
-            }
+            val trimmedQuery = query.trim()
 
             LazyColumn(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(max = 380.dp),
+                    .heightIn(max = 420.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                itemsIndexed(filteredResults, key = { idx, res -> "${res.item.id}#$idx" }) { _, result ->
-                    SearchResultItem(
-                        result = result,
-                        onClick = { handleResultClick(result) }
-                    )
+                if (preferredAiEngine != null) {
+                    when {
+                        preferredAiStatus == DownloadStatus.DOWNLOADING -> {
+                            item(key = "ai_downloading") {
+                                AiInstallingCard(
+                                    engineType = preferredAiEngine,
+                                    progress = preferredAiInfo?.downloadProgress ?: 0f,
+                                    onCancel = { searchRepository.cancelDownload(preferredAiEngine) }
+                                )
+                            }
+                        }
+                        preferredAiStatus != DownloadStatus.DOWNLOADED &&
+                            (!dismissAiPrompt || currentEngine != SearchEngineType.KEYWORD) -> {
+                            item(key = "ai_install_prompt") {
+                                AiInstallCard(
+                                    engineType = preferredAiEngine,
+                                    failed = preferredAiStatus == DownloadStatus.FAILED,
+                                    onInstallClick = {
+                                        scope.launch {
+                                            dismissAiPrompt = false
+                                            searchRepository.setAiPromptDismissed(false)
+                                            searchRepository.setCurrentEngine(preferredAiEngine)
+                                            searchRepository.ensureEngineReady(preferredAiEngine)
+                                        }
+                                    },
+                                    onDismissClick = {
+                                        scope.launch {
+                                            searchRepository.setCurrentEngine(SearchEngineType.KEYWORD)
+                                            dismissAiPrompt = true
+                                            searchRepository.setAiPromptDismissed(true)
+                                        }
+                                    }
+                                )
+                            }
+                        }
+                        preferredAiStatus == DownloadStatus.DOWNLOADED -> {
+                            item(key = "ai_header") {
+                                SearchSectionHeader(
+                                    icon = Icons.Rounded.AutoAwesome,
+                                    title = if (trimmedQuery.isEmpty()) {
+                                        "AI Search Ready · ${preferredAiEngine.displayName}"
+                                    } else {
+                                        "AI Search · ${preferredAiEngine.displayName}"
+                                    },
+                                    tint = MaterialTheme.colorScheme.primary
+                                )
+                            }
+                            if (trimmedQuery.isNotEmpty()) {
+                                if (aiResults.isNotEmpty()) {
+                                    itemsIndexed(
+                                        items = aiResults,
+                                        key = { idx, res -> "ai:${res.item.id}#$idx" }
+                                    ) { _, result ->
+                                        SearchResultItem(
+                                            result = result,
+                                            onClick = { handleResultClick(result) }
+                                        )
+                                    }
+                                } else {
+                                    item(key = "ai_empty") {
+                                        Text(
+                                            text = "No AI semantic matches for \"$trimmedQuery\"",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                if (standardResults.isNotEmpty()) {
+                    item(key = "standard_header") {
+                        SearchSectionHeader(
+                            icon = Icons.Rounded.Search,
+                            title = if (trimmedQuery.isEmpty()) "Quick Access" else "Search Results",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(top = if (preferredAiEngine != null) 4.dp else 0.dp)
+                        )
+                    }
+                    itemsIndexed(
+                        items = standardResults,
+                        key = { idx, res -> "std:${res.item.id}#$idx" }
+                    ) { _, result ->
+                        SearchResultItem(
+                            result = result,
+                            onClick = { handleResultClick(result) }
+                        )
+                    }
+                } else if (trimmedQuery.isNotEmpty() && aiResults.isEmpty()) {
+                    item(key = "no_results") {
+                        Text(
+                            text = "No results found for \"$trimmedQuery\"",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(vertical = 8.dp)
+                        )
+                    }
                 }
             }
 
@@ -273,6 +329,144 @@ fun UniversalSearchSheet(
                     color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f)
                 )
             }
+        }
+    }
+}
+
+@Composable
+private fun SearchSectionHeader(
+    icon: ImageVector,
+    title: String,
+    tint: Color,
+    modifier: Modifier = Modifier
+) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(vertical = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = tint,
+            modifier = Modifier.size(16.dp)
+        )
+        Text(
+            text = title,
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.SemiBold,
+            color = tint
+        )
+    }
+}
+
+@Composable
+private fun AiInstallCard(
+    engineType: SearchEngineType,
+    failed: Boolean,
+    onInstallClick: () -> Unit,
+    onDismissClick: () -> Unit
+) {
+    Card(
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.secondaryContainer
+        ),
+        shape = RoundedCornerShape(16.dp),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(
+            modifier = Modifier.padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.AutoAwesome,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Text(
+                        text = if (failed) "Retry ${engineType.displayName} setup?" else "AI Search (${engineType.displayName})",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+                IconButton(
+                    onClick = onDismissClick,
+                    modifier = Modifier.size(28.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Close,
+                        contentDescription = "Dismiss",
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+            }
+            Text(
+                text = "Model is not installed on this device yet (~${engineType.estimatedSizeMb} MB class). Install once locally so AI search works offline at the top of Universal Search.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSecondaryContainer
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                FilledTonalButton(onClick = onInstallClick) {
+                    Text(if (failed) "Retry Install" else "Install & Enable")
+                }
+                TextButton(onClick = onDismissClick) {
+                    Text("Keep Word Search")
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AiInstallingCard(
+    engineType: SearchEngineType,
+    progress: Float,
+    onCancel: () -> Unit
+) {
+    Card(
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.secondaryContainer
+        ),
+        shape = RoundedCornerShape(16.dp),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(
+            modifier = Modifier.padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Installing ${engineType.displayName}... ${(progress * 100).toInt()}%",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold
+                )
+                TextButton(onClick = onCancel) {
+                    Text("Cancel")
+                }
+            }
+            LinearProgressIndicator(
+                progress = { progress },
+                modifier = Modifier.fillMaxWidth()
+            )
         }
     }
 }
@@ -321,15 +515,17 @@ fun EngineSelectorMenu(
         ) {
             SearchEngineType.entries.forEach { type ->
                 val typeInfo = infosMap[type] ?: repository.engineInfos[type]
+                val isAvailable = type == SearchEngineType.KEYWORD || typeInfo?.isAvailable == true
                 val statusText = when {
                     type == SearchEngineType.KEYWORD -> "Ready"
-                    typeInfo?.isAvailable != true -> "Android ${type.minApiLevel}+"
-                    typeInfo.downloadStatus == DownloadStatus.DOWNLOADED -> "Downloaded"
-                    typeInfo.downloadStatus == DownloadStatus.DOWNLOADING -> "Downloading..."
-                    else -> "Download ~${type.estimatedSizeMb}MB"
+                    !isAvailable -> "Android ${type.minApiLevel}+"
+                    typeInfo?.downloadStatus == DownloadStatus.DOWNLOADED -> "Installed"
+                    typeInfo?.downloadStatus == DownloadStatus.DOWNLOADING -> "Installing..."
+                    else -> "Install ~${type.estimatedSizeMb}MB"
                 }
 
                 DropdownMenuItem(
+                    enabled = isAvailable,
                     text = {
                         Column {
                             Text(
@@ -354,26 +550,6 @@ fun EngineSelectorMenu(
                     }
                 )
             }
-        }
-    }
-}
-
-@Composable
-fun EngineStatusIndicator(engine: AiSearchEngine) {
-    val status by engine.downloadStatus.collectAsState()
-    val progress by engine.downloadProgress.collectAsState(initial = 0f)
-
-    if (status == DownloadStatus.DOWNLOADING) {
-        Column(modifier = Modifier.fillMaxWidth()) {
-            LinearProgressIndicator(
-                progress = { progress },
-                modifier = Modifier.fillMaxWidth()
-            )
-            Text(
-                text = "Preparing ${engine.engineType.displayName}... ${(progress * 100).toInt()}%",
-                style = MaterialTheme.typography.bodySmall,
-                modifier = Modifier.padding(top = 4.dp)
-            )
         }
     }
 }

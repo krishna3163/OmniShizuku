@@ -18,10 +18,12 @@ interface AiSearchEngine {
 
 interface SearchEngineRepository {
     val currentEngine: SearchEngineType
+    val currentEngineFlow: StateFlow<SearchEngineType>
     val engineInfos: Map<SearchEngineType, SearchEngineInfo>
     val engineInfosFlow: StateFlow<Map<SearchEngineType, SearchEngineInfo>>
 
     suspend fun setCurrentEngine(type: SearchEngineType)
+    suspend fun ensureEngineReady(type: SearchEngineType): Boolean
     suspend fun downloadModel(type: SearchEngineType, onProgress: (Float) -> Unit): Boolean
     fun cancelDownload(type: SearchEngineType)
     fun deleteModel(type: SearchEngineType): Boolean
