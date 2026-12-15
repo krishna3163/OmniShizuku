@@ -118,7 +118,7 @@ object LabOperationEngine {
     private val SAFE_SHELL_TOKEN = Regex("^[A-Za-z0-9_.:/+-]{1,128}$")
 
     fun validatePackageName(packageName: String): Boolean =
-        PackageNameValidator.isValid(packageName)
+        packageName.contains('.') && PackageNameValidator.isValid(packageName)
 
     fun isSafeShellToken(token: String): Boolean =
         SAFE_SHELL_TOKEN.matches(token)

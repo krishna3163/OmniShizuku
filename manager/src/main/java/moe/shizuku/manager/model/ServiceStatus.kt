@@ -10,5 +10,5 @@ data class ServiceStatus(
         val permission: Boolean = false
 ) {
     val isRunning: Boolean
-        get() = uid != -1 && Shizuku.pingBinder()
+        get() = uid != -1 && runCatching { Shizuku.pingBinder() }.getOrDefault(false)
 }

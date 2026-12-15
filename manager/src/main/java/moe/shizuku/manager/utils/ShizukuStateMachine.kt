@@ -231,8 +231,10 @@ object ShizukuStateMachine {
      * expected to be unreachable then, and calling it STOPPED announced a stop that had not
      * happened. A start that really failed says so itself, through [markStartFailed].
      */
+    private fun safePingBinder(): Boolean = runCatching { Shizuku.pingBinder() }.getOrDefault(false)
+
     fun update(): State {
-        val alive = Shizuku.pingBinder()
+        val alive = safePingBinder()
         val state = resolvePolledState(get(), alive, startingAgeMs(), STARTING_GRACE_MS)
         if (state != get()) set(state)
         // Also covers a server that was already running when this process started, or a
@@ -253,7 +255,7 @@ object ShizukuStateMachine {
      * start took over the work.
      */
     fun markStartFailed(): State {
-        if (Shizuku.pingBinder()) {
+        if (safePingBinder()) {
             set(State.RUNNING)
             return State.RUNNING
         }
@@ -306,23 +308,23 @@ object ShizukuStateMachine {
     }
 
     suspend fun awaitRunning(timeoutMs: Long = 10_000L): Boolean {
-        if (isRunning() || Shizuku.pingBinder()) {
+        if (isRunning() || safePingBinder()) {
             if (!isRunning()) set(State.RUNNING)
             return true
         }
         return withTimeoutOrNull(timeoutMs) {
             asFlow().first { it == State.RUNNING }
             true
-        } ?: (isRunning() || Shizuku.pingBinder())
+        } ?: (isRunning() || safePingBinder())
     }
 
     suspend fun awaitStopped(timeoutMs: Long = 5_000L): Boolean {
-        if (isDead() && !Shizuku.pingBinder()) {
+        if (isDead() && !safePingBinder()) {
             return true
         }
         return withTimeoutOrNull(timeoutMs) {
             asFlow().first { it == State.STOPPED || it == State.CRASHED }
             true
-        } ?: (isDead() || !Shizuku.pingBinder())
+        } ?: (isDead() || !safePingBinder())
     }
 }

@@ -129,6 +129,8 @@ object EnforceDozeManager {
                 line.startsWith("mDeepEnabled=") -> deepEnabled = line.substringAfter("mDeepEnabled=").toBooleanStrictOrNull() ?: true
                 line.startsWith("mLightEnabled=") -> lightEnabled = line.substringAfter("mLightEnabled=").toBooleanStrictOrNull() ?: true
                 line.startsWith("mNextAlarmTime=") -> nextWindow = line.substringAfter("mNextAlarmTime=").trim()
+                nextWindow == null && line.startsWith("mNextIdlePendingDelay=") -> nextWindow = line.substringAfter("mNextIdlePendingDelay=").trim()
+                nextWindow == null && line.startsWith("mNextIdleDelay=") -> nextWindow = line.substringAfter("mNextIdleDelay=").trim()
                 line.startsWith("Whitelist user apps:") || line.startsWith("Whitelist (except idle) system apps:") -> {
                     inWhitelist = true
                 }

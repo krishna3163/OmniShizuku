@@ -74,7 +74,8 @@ class RequestPermissionActivity : AppActivity() {
         if (DeviceOwnerManager.isOwner(this)) {
             return true
         }
-        if (!Shizuku.isPreV11()) {
+        val isPreV11 = runCatching { Shizuku.isPreV11() }.getOrDefault(false)
+        if (!isPreV11) {
             return true
         }
 

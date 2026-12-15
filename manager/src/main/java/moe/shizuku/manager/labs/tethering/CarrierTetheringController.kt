@@ -125,6 +125,9 @@ object CarrierTetheringController {
                 val iface = if (devIdx >= 0 && devIdx + 1 < parts.size) parts[devIdx + 1] else "unknown"
                 val mac = if (llIdx >= 0 && llIdx + 1 < parts.size) parts[llIdx + 1] else null
                 val state = parts.last()
+                if (mac == null || state.equals("FAILED", ignoreCase = true) || state.equals("INCOMPLETE", ignoreCase = true)) {
+                    return@mapNotNull null
+                }
                 if (!iface.startsWith("ap") && !iface.startsWith("wlan") && !iface.startsWith("rndis") && !iface.startsWith("bt-pan")) {
                     return@mapNotNull null
                 }

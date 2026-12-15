@@ -26,7 +26,7 @@ import java.io.File
 private const val SHARED_LOG = "shizuku-log.txt"
 const val BUG_REPORT_EMAIL = "kk3163019@gmail.com"
 const val TELEGRAM_GROUP_URL = "https://t.me/OmniShizuku"
-private val reportScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+private val reportScope by lazy { CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate) }
 
 /**
  * Hands [file] to whatever the user picks from the Android share sheet via [FileProvider].
