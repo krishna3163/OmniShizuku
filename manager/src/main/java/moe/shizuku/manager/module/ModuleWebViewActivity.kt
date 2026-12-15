@@ -1,8 +1,13 @@
 package moe.shizuku.manager.module
 
 import android.annotation.SuppressLint
+import android.content.pm.PackageManager
+import android.content.res.Configuration
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.drawable.BitmapDrawable
+import android.os.Build
 import android.os.Bundle
-import android.widget.Toast
 import android.webkit.CookieManager
 import android.webkit.MimeTypeMap
 import android.webkit.WebResourceRequest
@@ -10,33 +15,88 @@ import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.widget.Toast
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
+import kotlinx.coroutines.CancellableContinuation
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.suspendCancellableCoroutine
 import moe.shizuku.manager.R
 import moe.shizuku.manager.app.AppActivity
 import moe.shizuku.manager.ui.compose.ShizukuExpressiveTheme
 import moe.shizuku.manager.ui.compose.ShizukuScaffold
+import rikka.shizuku.Shizuku
+import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
 import java.io.File
 import kotlin.coroutines.resume
-import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.suspendCancellableCoroutine
 
 private data class PendingCommand(
     val request: ModuleCommandRequest,
-    val continuation: kotlinx.coroutines.CancellableContinuation<Boolean>
+    val continuation: CancellableContinuation<Boolean>
 )
 
 class ModuleWebViewActivity : AppActivity() {
 
-    private val pendingCommands = androidx.compose.runtime.mutableStateListOf<PendingCommand>()
+    private val pendingCommands = mutableStateListOf<PendingCommand>()
 
-    /**
-     * The page's WebView, so it can be torn down. A WebView holds its activity through its
-     * context and its JavaScript bridge, and one that is only dropped from the view tree at
-     * finish keeps that whole screen - and the module's page with it - in memory.
-     */
     private var webView: WebView? = null
+    private var bridge: ModuleJsBridge? = null
+    private var reloadGeneration by mutableIntStateOf(0)
+    private var bridgeExposedState by mutableStateOf(false)
+    private var connectionState by mutableStateOf(AxPluginConnectionState.CONNECTING)
+
+    private val binderReceivedListener = Shizuku.OnBinderReceivedListener {
+        runOnUiThread {
+            val state = bridge?.refreshConnectionState() ?: computeConnectionState()
+            connectionState = state
+            if (state == AxPluginConnectionState.CONNECTED) {
+                webView?.reload()
+            }
+        }
+    }
+
+    private val binderDeadListener = Shizuku.OnBinderDeadListener {
+        runOnUiThread {
+            connectionState = AxPluginConnectionState.DISCONNECTED
+            bridge?.refreshConnectionState()
+        }
+    }
+
+    private val permissionResultListener = Shizuku.OnRequestPermissionResultListener { _, grantResult ->
+        runOnUiThread {
+            val state = bridge?.refreshConnectionState() ?: computeConnectionState()
+            connectionState = state
+            if (grantResult == PackageManager.PERMISSION_GRANTED) {
+                webView?.reload()
+            }
+        }
+    }
+
+    private var activeModule: AdbModule? = null
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -58,10 +118,32 @@ class ModuleWebViewActivity : AppActivity() {
         val module = moduleDir?.let { AdbModuleManager.readModule(it) }
         val index = module?.webRoot?.resolve("index.html")
         if (module == null || index?.isFile != true) {
+            AxPluginDiagnostics.record(
+                moduleId.ifBlank { "unknown" },
+                "openWebUi",
+                AxPluginErrorCategory.MISSING_PLUGIN_COMPONENT,
+                "WebUI index.html not found for module"
+            )
             Toast.makeText(this, R.string.modules_webui_not_found, Toast.LENGTH_SHORT).show()
             finish()
             return
         }
+        activeModule = module
+
+        if (module.minSdk != null && Build.VERSION.SDK_INT < module.minSdk) {
+            AxPluginDiagnostics.record(
+                module.id,
+                "openWebUi",
+                AxPluginErrorCategory.INCOMPATIBLE_ANDROID_VERSION,
+                "Plugin requires Android API ${module.minSdk} (current: ${Build.VERSION.SDK_INT})"
+            )
+        }
+
+        Shizuku.addBinderReceivedListener(binderReceivedListener)
+        Shizuku.addBinderDeadListener(binderDeadListener)
+        Shizuku.addRequestPermissionResultListener(permissionResultListener)
+
+        connectionState = computeConnectionState()
 
         setContent {
             val trusted = ModuleSettings.isModuleTrusted(module.id)
@@ -69,50 +151,113 @@ class ModuleWebViewActivity : AppActivity() {
             val exposeBridge = module.enabled &&
                 ModuleSettings.canExposeWebBridge(module) &&
                 (module.declaresShellBridge || trusted || ModuleSettings.isAxManagerModule(module))
+            bridgeExposedState = exposeBridge
+
+            val liveBridgeState = bridge?.connectionState?.collectAsState()?.value ?: connectionState
+            val effectiveState = if (!exposeBridge) {
+                AxPluginConnectionState.BRIDGE_DISABLED
+            } else {
+                liveBridgeState
+            }
 
             ShizukuExpressiveTheme {
                 ShizukuScaffold(
                     title = module.name,
                     onNavigateUp = { finish() }
                 ) { padding ->
-                    AndroidView(
-                        factory = { context ->
-                            WebView(context).apply {
-                                settings.javaScriptEnabled = true
-                                settings.domStorageEnabled = true
-                                settings.allowFileAccess = false
-                                settings.allowContentAccess = false
-                                settings.allowFileAccessFromFileURLs = false
-                                settings.allowUniversalAccessFromFileURLs = false
-                                settings.blockNetworkLoads = false
-                                settings.cacheMode = WebSettings.LOAD_DEFAULT
-                                settings.mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
-                                CookieManager.getInstance().setAcceptThirdPartyCookies(this, false)
-                                webViewClient = LocalModuleWebViewClient(module, webNetworkAllowed)
-                                if (exposeBridge) {
-                                    val bridge = ModuleJsBridge(
-                                        module,
-                                        webView = this,
-                                        commandReviewer = { request ->
-                                            runBlocking {
-                                                confirmCommand(request)
-                                            }
-                                        }
-                                    )
-                                    addJavascriptInterface(bridge, "Shizuku")
-                                    addJavascriptInterface(bridge, "Nightzuku")
-                                    addJavascriptInterface(bridge, "OmniShizuku")
-                                    addJavascriptInterface(bridge, "ksu")
-                                    addJavascriptInterface(bridge, "axmanager")
-                                    addJavascriptInterface(bridge, "AXManager")
-                                    addJavascriptInterface(bridge, "Axeron")
-                                }
-                                loadUrl(LocalModuleWebViewClient.moduleUrl())
-                            }.also { webView = it }
-                        },
-                        modifier = androidx.compose.ui.Modifier
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
                             .padding(padding)
-                    )
+                    ) {
+                        if (effectiveState != AxPluginConnectionState.CONNECTED) {
+                            ConnectionStatusBanner(
+                                state = effectiveState,
+                                module = module,
+                                onTrustAndEnable = {
+                                    ModuleSettings.setModuleTrusted(module.id, true)
+                                    if (!module.enabled) {
+                                        runBlocking { AdbModuleManager.setEnabled(module, true) }
+                                    }
+                                    reloadGeneration++
+                                    recreate()
+                                },
+                                onRequestShizukuPermission = {
+                                    runCatching {
+                                        if (Shizuku.pingBinder()) {
+                                            Shizuku.requestPermission(SHIZUKU_PERMISSION_REQUEST_CODE)
+                                        }
+                                    }
+                                },
+                                onRetry = {
+                                    connectionState = bridge?.refreshConnectionState() ?: computeConnectionState()
+                                    webView?.reload()
+                                }
+                            )
+                        }
+
+                        val isDark = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
+                            Configuration.UI_MODE_NIGHT_YES
+
+                        AndroidView(
+                            factory = { context ->
+                                WebView(context).apply {
+                                    settings.javaScriptEnabled = true
+                                    settings.domStorageEnabled = true
+                                    settings.allowFileAccess = false
+                                    settings.allowContentAccess = false
+                                    settings.allowFileAccessFromFileURLs = false
+                                    settings.allowUniversalAccessFromFileURLs = false
+                                    settings.blockNetworkLoads = false
+                                    settings.cacheMode = WebSettings.LOAD_DEFAULT
+                                    settings.mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
+                                    CookieManager.getInstance().setAcceptThirdPartyCookies(this, false)
+
+                                    val jsBridge = if (exposeBridge) {
+                                        ModuleJsBridge(
+                                            module = module,
+                                            webView = this,
+                                            commandReviewer = { request ->
+                                                runBlocking { confirmCommand(request) }
+                                            },
+                                            onRequestFullScreen = { enable -> applyFullScreen(enable) },
+                                            onRequestInsets = { enable ->
+                                                WindowCompat.setDecorFitsSystemWindows(window, !enable)
+                                            },
+                                            onRequestExit = { finish() },
+                                            onRequestShortcut = {
+                                                ModuleShortcutHelper.addModuleShortcut(this@ModuleWebViewActivity, module)
+                                            }
+                                        ).also { created ->
+                                            bridge = created
+                                            connectionState = created.refreshConnectionState()
+                                            addJavascriptInterface(created, "Shizuku")
+                                            addJavascriptInterface(created, "Nightzuku")
+                                            addJavascriptInterface(created, "OmniShizuku")
+                                            addJavascriptInterface(created.ksuAdapter, "ksu")
+                                            addJavascriptInterface(created, "axmanager")
+                                            addJavascriptInterface(created, "AXManager")
+                                            addJavascriptInterface(created, "Axeron")
+                                        }
+                                    } else {
+                                        null
+                                    }
+
+                                    webViewClient = LocalModuleWebViewClient(
+                                        module = module,
+                                        webNetworkAllowed = webNetworkAllowed,
+                                        isDarkTheme = isDark,
+                                        onUrlActive = { url -> jsBridge?.updateCurrentUrl(url) }
+                                    )
+
+                                    val startUrl = LocalModuleWebViewClient.moduleUrl()
+                                    jsBridge?.updateCurrentUrl(startUrl)
+                                    loadUrl(startUrl)
+                                }.also { webView = it }
+                            },
+                            modifier = Modifier.weight(1f).fillMaxWidth()
+                        )
+                    }
                 }
 
                 val currentPending = pendingCommands.firstOrNull()
@@ -132,6 +277,7 @@ class ModuleWebViewActivity : AppActivity() {
                             pendingCommands.remove(pending)
                         },
                         onApprove = {
+                            bridge?.approveSessionCommands()
                             if (pending.continuation.isActive) {
                                 pending.continuation.resume(true)
                             }
@@ -143,10 +289,44 @@ class ModuleWebViewActivity : AppActivity() {
         }
     }
 
+    private fun computeConnectionState(): AxPluginConnectionState {
+        val mod = activeModule ?: return AxPluginConnectionState.ERROR
+        if (!mod.enabled || !ModuleSettings.canExposeWebBridge(mod)) {
+            return AxPluginConnectionState.BRIDGE_DISABLED
+        }
+        if (mod.minSdk != null && Build.VERSION.SDK_INT < mod.minSdk) {
+            return AxPluginConnectionState.ERROR
+        }
+        val binder = Shizuku.getBinder()
+        if (binder == null || !Shizuku.pingBinder()) {
+            return AxPluginConnectionState.SHIZUKU_UNAVAILABLE
+        }
+        if (Shizuku.checkSelfPermission() != PackageManager.PERMISSION_GRANTED) {
+            return AxPluginConnectionState.PERMISSION_DENIED
+        }
+        return AxPluginConnectionState.CONNECTED
+    }
+
+    private fun applyFullScreen(enable: Boolean) {
+        val controller = WindowCompat.getInsetsController(window, window.decorView)
+        if (enable) {
+            controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            controller.hide(WindowInsetsCompat.Type.systemBars())
+        } else {
+            controller.show(WindowInsetsCompat.Type.systemBars())
+        }
+    }
+
     override fun onDestroy() {
+        Shizuku.removeBinderReceivedListener(binderReceivedListener)
+        Shizuku.removeBinderDeadListener(binderDeadListener)
+        Shizuku.removeRequestPermissionResultListener(permissionResultListener)
+
+        bridge?.release()
+        bridge = null
+
         webView?.let { view ->
             (view.parent as? android.view.ViewGroup)?.removeView(view)
-            // The bridges name the activity's inner class; drop them before the view goes.
             view.removeJavascriptInterface("Shizuku")
             view.removeJavascriptInterface("Nightzuku")
             view.removeJavascriptInterface("OmniShizuku")
@@ -182,26 +362,63 @@ class ModuleWebViewActivity : AppActivity() {
 
     private class LocalModuleWebViewClient(
         private val module: AdbModule,
-        private val webNetworkAllowed: Boolean
+        private val webNetworkAllowed: Boolean,
+        private val isDarkTheme: Boolean,
+        private val onUrlActive: (String?) -> Unit
     ) : WebViewClient() {
+
+        override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
+            super.onPageStarted(view, url, favicon)
+            onUrlActive(url)
+        }
 
         override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
             val uri = request.url
-            if (uri.scheme?.lowercase() == MODULE_SCHEME && uri.host == MODULE_HOST) {
-                val file = resolveModuleFile(uri.path.orEmpty())
+            val scheme = uri.scheme?.lowercase().orEmpty()
+            val host = uri.host?.lowercase().orEmpty()
+            val path = uri.path.orEmpty()
+
+            // Virtual ES modules for AxManager / KernelSU WebUIs
+            if ((scheme == "ax" && (host == "kernelsu.js" || host == "axeron.js")) ||
+                (isVirtualHost(scheme, host) && (path == "/internal/kernelsu.js" || path == "/internal/axeron.js"))
+            ) {
+                val js = AxBridgeProtocol.buildKernelsuEsModule().toByteArray(Charsets.UTF_8)
+                return WebResourceResponse("application/javascript", "UTF-8", ByteArrayInputStream(js))
+            }
+
+            // Virtual package icon endpoints: ax://package.icon/<pkg> and ksu://icon/<pkg>
+            if ((scheme == "ax" && host == "package.icon") || (scheme == "ksu" && host == "icon")) {
+                val pkg = path.trim('/').substringBefore('/')
+                if (pkg.isNotBlank()) {
+                    val pngBytes = renderPackageIconPng(view.context.packageManager, pkg)
+                    if (pngBytes != null) {
+                        return WebResourceResponse("image/png", null, ByteArrayInputStream(pngBytes))
+                    }
+                }
+                return WebResourceResponse("text/plain", "UTF-8", 404, "Not Found", null, null)
+            }
+
+            if (isVirtualHost(scheme, host)) {
+                if (path == "/internal/insets.css") {
+                    val css = AxBridgeProtocol.buildInsetsCss().toByteArray(Charsets.UTF_8)
+                    return WebResourceResponse("text/css", "UTF-8", ByteArrayInputStream(css))
+                }
+                if (path == "/internal/colors.css") {
+                    val css = AxBridgeProtocol.buildColorsCss(isDarkTheme).toByteArray(Charsets.UTF_8)
+                    return WebResourceResponse("text/css", "UTF-8", ByteArrayInputStream(css))
+                }
+
+                val file = AxBridgeProtocol.resolveModuleFile(module.webRoot, path)
                     ?: return WebResourceResponse("text/plain", "UTF-8", 404, "Not Found", null, null)
                 return try {
-                    WebResourceResponse(
-                        MimeTypeMap.getSingleton().getMimeTypeFromExtension(file.extension)
-                            ?: "application/octet-stream",
-                        null,
-                        file.inputStream()
-                    )
+                    val mime = mimeTypeFor(file)
+                    WebResourceResponse(mime, null, file.inputStream())
                 } catch (_: Exception) {
                     WebResourceResponse("text/plain", "UTF-8", 404, "Not Found", null, null)
                 }
             }
-            if (!webNetworkAllowed && (uri.scheme == "http" || uri.scheme == "https")) {
+
+            if (!webNetworkAllowed && (scheme == "http" || scheme == "https")) {
                 return WebResourceResponse("text/plain", "UTF-8", 403, "Forbidden", null, null)
             }
             return super.shouldInterceptRequest(view, request)
@@ -209,8 +426,10 @@ class ModuleWebViewActivity : AppActivity() {
 
         override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
             val uri = request.url
-            val scheme = uri.scheme?.lowercase()
-            if (scheme == MODULE_SCHEME && uri.host == MODULE_HOST) {
+            val scheme = uri.scheme?.lowercase().orEmpty()
+            val host = uri.host?.lowercase().orEmpty()
+            if (isVirtualHost(scheme, host)) {
+                onUrlActive(uri.toString())
                 return false
             }
             if (scheme == "http" || scheme == "https") {
@@ -219,24 +438,51 @@ class ModuleWebViewActivity : AppActivity() {
                         addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
                     }
                     view.context.startActivity(intent)
-                } catch (e: Exception) {
-                    // Ignore
+                } catch (_: Exception) {
                 }
                 return true
             }
             return true
         }
 
-        private fun resolveModuleFile(path: String): File? {
-            val root = module.webRoot ?: return null
+        private fun isVirtualHost(scheme: String, host: String): Boolean {
+            return (scheme == MODULE_SCHEME && host == MODULE_HOST) ||
+                (scheme == "ax" && host == "plugin.local") ||
+                (scheme == "https" && host == "mui.kernelsu.org")
+        }
+
+        private fun mimeTypeFor(file: File): String {
+            return when (file.extension.lowercase()) {
+                "html", "htm" -> "text/html"
+                "js", "mjs" -> "application/javascript"
+                "css" -> "text/css"
+                "json" -> "application/json"
+                "svg" -> "image/svg+xml"
+                "png" -> "image/png"
+                "jpg", "jpeg" -> "image/jpeg"
+                "webp" -> "image/webp"
+                "woff2" -> "font/woff2"
+                else -> MimeTypeMap.getSingleton().getMimeTypeFromExtension(file.extension)
+                    ?: "application/octet-stream"
+            }
+        }
+
+        private fun renderPackageIconPng(pm: PackageManager, packageName: String): ByteArray? {
             return runCatching {
-                val rootPath = root.canonicalPath
-                val target = File(root, java.net.URLDecoder.decode(path.removePrefix("/"), "UTF-8"))
-                val targetPath = target.canonicalPath
-                if (targetPath == rootPath || targetPath.startsWith(rootPath + File.separator)) {
-                    target.takeIf { it.isFile }
+                val drawable = pm.getApplicationIcon(packageName)
+                val size = 96
+                val bmp = if (drawable is BitmapDrawable && drawable.bitmap != null) {
+                    Bitmap.createScaledBitmap(drawable.bitmap, size, size, true)
                 } else {
-                    null
+                    Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888).also {
+                        val c = Canvas(it)
+                        drawable.setBounds(0, 0, c.width, c.height)
+                        drawable.draw(c)
+                    }
+                }
+                ByteArrayOutputStream().use { out ->
+                    bmp.compress(Bitmap.CompressFormat.PNG, 90, out)
+                    out.toByteArray()
                 }
             }.getOrNull()
         }
@@ -245,12 +491,82 @@ class ModuleWebViewActivity : AppActivity() {
             private const val MODULE_SCHEME = "https"
             private const val MODULE_HOST = "module.local"
 
-            fun moduleUrl(): String =
-                "$MODULE_SCHEME://$MODULE_HOST/index.html"
+            fun moduleUrl(): String = "$MODULE_SCHEME://$MODULE_HOST/index.html"
         }
     }
 
     companion object {
         const val EXTRA_MODULE_ID = "module_id"
+        private const val SHIZUKU_PERMISSION_REQUEST_CODE = 4201
+    }
+}
+
+@androidx.compose.runtime.Composable
+private fun ConnectionStatusBanner(
+    state: AxPluginConnectionState,
+    module: AdbModule,
+    onTrustAndEnable: () -> Unit,
+    onRequestShizukuPermission: () -> Unit,
+    onRetry: () -> Unit
+) {
+    val (message, actionLabel, action) = when (state) {
+        AxPluginConnectionState.BRIDGE_DISABLED -> Triple(
+            "Plugin bridge disabled (Safe Mode). Trust this plugin to enable shell & device APIs.",
+            "Trust & Connect",
+            onTrustAndEnable
+        )
+        AxPluginConnectionState.SHIZUKU_UNAVAILABLE -> Triple(
+            "Shizuku service is not running. Start Shizuku to connect ${module.name}.",
+            "Retry",
+            onRetry
+        )
+        AxPluginConnectionState.PERMISSION_DENIED -> Triple(
+            "Shizuku permission is required for ${module.name}.",
+            "Grant",
+            onRequestShizukuPermission
+        )
+        AxPluginConnectionState.DISCONNECTED -> Triple(
+            "Shizuku binder disconnected. Waiting to reconnect…",
+            "Retry",
+            onRetry
+        )
+        AxPluginConnectionState.ERROR -> Triple(
+            if (module.minSdk != null && Build.VERSION.SDK_INT < module.minSdk) {
+                "${module.name} requires Android API ${module.minSdk} (current: ${Build.VERSION.SDK_INT})."
+            } else {
+                "Plugin runtime error for ${module.name}."
+            },
+            "Retry",
+            onRetry
+        )
+        else -> return
+    }
+
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        color = MaterialTheme.colorScheme.errorContainer
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text(
+                text = message,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onErrorContainer,
+                modifier = Modifier.weight(1f).padding(end = 8.dp)
+            )
+            TextButton(
+                onClick = action,
+                colors = ButtonDefaults.textButtonColors(
+                    contentColor = MaterialTheme.colorScheme.onErrorContainer
+                )
+            ) {
+                Text(actionLabel)
+            }
+        }
     }
 }

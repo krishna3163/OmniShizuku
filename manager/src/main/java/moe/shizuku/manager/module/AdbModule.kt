@@ -31,7 +31,9 @@ data class AdbModule(
     val enabled: Boolean,
     val url: String? = null,
     val updateJson: String? = null,
-    val updateInfo: ModuleUpdateInfo? = null
+    val updateInfo: ModuleUpdateInfo? = null,
+    val axeronPlugin: Long? = null,
+    val minSdk: Int? = null
 ) {
     val hasWebUi: Boolean
         get() = webRoot?.resolve("index.html")?.isFile == true
@@ -41,6 +43,9 @@ data class AdbModule(
 
     val hasService: Boolean
         get() = serviceScript?.isFile == true
+
+    val isAxManagerDeclared: Boolean
+        get() = axeronPlugin != null
 
     val formattedSize: String
         get() {
