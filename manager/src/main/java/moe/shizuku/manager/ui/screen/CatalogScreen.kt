@@ -238,8 +238,8 @@ private fun <T> CatalogFilter(
             onClick = { open = true },
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min = 56.dp),
-            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                .heightIn(min = 48.dp),
+            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
         ) {
             Column(horizontalAlignment = Alignment.Start) {
                 Text(
@@ -577,6 +577,7 @@ fun CatalogScreen(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
                     .padding(horizontal = 16.dp, vertical = 4.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
@@ -609,7 +610,12 @@ fun CatalogScreen(
                 val listState = rememberLazyListState()
                 LazyColumn(
                     state = listState,
-                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+                    contentPadding = PaddingValues(
+                        start = 16.dp,
+                        top = 12.dp,
+                        end = 16.dp,
+                        bottom = 120.dp
+                    ),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     error?.let { message ->
@@ -724,6 +730,7 @@ fun CatalogScreen(
                                     Text(
                                         text = repo.description,
                                         style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         maxLines = 3,
                                         overflow = TextOverflow.Ellipsis
                                     )
