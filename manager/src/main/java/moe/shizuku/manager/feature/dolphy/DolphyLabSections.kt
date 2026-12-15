@@ -272,8 +272,12 @@ fun DolphyPluginStoreAndInstalledSection(
         scope.launch {
             loadingCatalog = true
             val res = DolphyPluginsRepository.fetchCatalogWithCache(context, forceRefresh = force)
-            catalog = res.plugins
-            catalogWarning = res.warningMessage
+            res.onSuccess { data ->
+                catalog = data.plugins
+                catalogWarning = data.warningMessage
+            }.onFailure { err ->
+                catalogWarning = err.message ?: "Failed to load catalog"
+            }
             loadingCatalog = false
         }
     }
