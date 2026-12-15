@@ -145,8 +145,8 @@ fun EssentialsScreen(
                         detail = Detail.SYSTEMUI_TUNER
                     ),
                     EssentialItem(
-                        title = "Axeron Gaming & CPU Optimizer",
-                        summary = "Axeron performance profiles, zero animation latency & cache trim",
+                        title = "OmniShizuku Performance Optimizer",
+                        summary = "Hardware-aware optimization profiles, display tuning & cache trim",
                         icon = Icons.Outlined.RocketLaunch,
                         detail = Detail.OPTIMIZER
                     ),
