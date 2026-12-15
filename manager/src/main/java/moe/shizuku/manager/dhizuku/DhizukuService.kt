@@ -12,12 +12,13 @@ class DhizukuService(private val context: Context) : IDhizukuService.Stub() {
 
     companion object {
         private const val TAG = "DhizukuService"
+        private const val COMMAND_TIMEOUT_SECONDS = 15L
     }
 
     override fun runCommand(command: String?) {
-        val cmd = command ?: return
+        val cmd = command?.trim()?.takeIf { it.isNotEmpty() && '\u0000' !in it } ?: return
         try {
-            Log.d(TAG, "Executing command: $cmd")
+            Log.d(TAG, "Executing privileged Dhizuku command (length=${cmd.length})")
             execShellAndDrain(cmd, joinTimeoutMs = 5000L)
         } catch (e: Exception) {
             Log.e(TAG, "Failed to execute command", e)
@@ -28,16 +29,22 @@ class DhizukuService(private val context: Context) : IDhizukuService.Stub() {
         val process = Runtime.getRuntime().exec(arrayOf("sh", "-c", cmd))
         try {
             runCatching { process.outputStream.close() }
-            val stdoutThread = Thread { runCatching { process.inputStream.use { it.readBytes() } } }
-            val stderrThread = Thread { runCatching { process.errorStream.use { it.readBytes() } } }
+            val stdoutThread = Thread { runCatching { process.inputStream.use { it.readBytes() } } }.apply { isDaemon = true }
+            val stderrThread = Thread { runCatching { process.errorStream.use { it.readBytes() } } }.apply { isDaemon = true }
             stdoutThread.start()
             stderrThread.start()
-            val exitCode = process.waitFor()
+            val finished = process.waitFor(COMMAND_TIMEOUT_SECONDS, java.util.concurrent.TimeUnit.SECONDS)
+            if (!finished) {
+                Log.w(TAG, "Command timed out after ${COMMAND_TIMEOUT_SECONDS}s")
+                process.destroyForcibly()
+                return -1
+            }
             stdoutThread.join(joinTimeoutMs)
             stderrThread.join(joinTimeoutMs)
-            return exitCode
+            return process.exitValue()
         } finally {
             runCatching { process.destroy() }
+            runCatching { process.destroyForcibly() }
         }
     }
 
@@ -109,7 +116,7 @@ class DhizukuService(private val context: Context) : IDhizukuService.Stub() {
 
     override fun bindAdbTcp(port: Int): Boolean {
         return try {
-            val targetPort = if (port > 0) port else 5555
+            val targetPort = if (port in 1024..65535) port else 5555
             Log.d(TAG, "Binding ADB TCP on port $targetPort")
             val exitCode = runAdbTcpBindCommand(targetPort)
             val live = waitForAdbTcpPort(targetPort)
