@@ -29,8 +29,13 @@ class PrivilegedFilesService() : IPrivilegedFiles.Stub() {
     @Suppress("UNUSED_PARAMETER")
     constructor(context: Context) : this()
 
+    private fun requireSafePath(path: String): File {
+        require(path.isNotBlank() && '\u0000' !in path) { "Invalid path" }
+        return File(path)
+    }
+
     override fun open(path: String, mode: Int): ParcelFileDescriptor =
-        ParcelFileDescriptor.open(File(path), mode)
+        ParcelFileDescriptor.open(requireSafePath(path), mode)
 
     /**
      * `sh -c`, with the two streams merged.
@@ -41,18 +46,50 @@ class PrivilegedFilesService() : IPrivilegedFiles.Stub() {
      * own output as the message, so the app does not show a failure as an empty success.
      */
     override fun exec(command: String): String {
+        require(command.isNotBlank() && '\u0000' !in command) { "Invalid command" }
         val process = ProcessBuilder("sh", "-c", command)
             .redirectErrorStream(true)
             .start()
-
-        val output = process.inputStream.use { it.readBytes().toString(Charsets.UTF_8) }
-        val code = process.waitFor()
-        if (code != 0) {
-            throw IllegalStateException(
-                output.trim().ifEmpty { "the command exited with $code" }.take(MAX_MESSAGE)
-            )
+        try {
+            runCatching { process.outputStream.close() }
+            val outputBytes = java.io.ByteArrayOutputStream()
+            val readerThread = Thread {
+                runCatching {
+                    process.inputStream.use { input ->
+                        val buf = ByteArray(4096)
+                        var total = 0
+                        while (true) {
+                            val read = input.read(buf)
+                            if (read <= 0) break
+                            if (total < MAX_OUTPUT_BYTES) {
+                                val toWrite = minOf(read, MAX_OUTPUT_BYTES - total)
+                                outputBytes.write(buf, 0, toWrite)
+                            }
+                            total += read
+                        }
+                    }
+                }
+            }.apply { isDaemon = true }
+            readerThread.start()
+            val finished = process.waitFor(EXEC_TIMEOUT_SECONDS, java.util.concurrent.TimeUnit.SECONDS)
+            if (!finished) {
+                process.destroyForcibly()
+                readerThread.join(1000)
+                throw IllegalStateException("Command timed out after ${EXEC_TIMEOUT_SECONDS}s")
+            }
+            readerThread.join(2000)
+            val output = outputBytes.toString(Charsets.UTF_8.name())
+            val code = process.exitValue()
+            if (code != 0) {
+                throw IllegalStateException(
+                    output.trim().ifEmpty { "the command exited with $code" }.take(MAX_MESSAGE)
+                )
+            }
+            return output
+        } finally {
+            runCatching { process.destroy() }
+            runCatching { process.destroyForcibly() }
         }
-        return output
     }
 
     /**
@@ -123,6 +160,8 @@ class PrivilegedFilesService() : IPrivilegedFiles.Stub() {
     private companion object {
         /** Well under the binder's reply limit, so a long error cannot fail the call itself. */
         const val MAX_MESSAGE = 16 * 1024
+        const val MAX_OUTPUT_BYTES = 1024 * 1024
+        const val EXEC_TIMEOUT_SECONDS = 30L
 
         /**
          * Backslash first, or the escapes added for tab and newline would be escaped again.
