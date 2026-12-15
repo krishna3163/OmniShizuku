@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#11120f">
+  <title>Quick Settings Tiles · OmniShizuku</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand"><span class="brand-mark">O</span><div><strong>Quick Settings Tiles</strong><small>OmniShizuku module</small></div></div>
+    <span id="hostState" class="state state-warn">Checking host…</span>
+  </header>
+  <main>
+    <section class="hero">
+      <div class="eyebrow">DEVICE CONTROL CENTER</div>
+      <h1>Your device.<br><span>One dashboard.</span></h1>
+      <p>Run on-demand checks through OmniShizuku. Every check is started by you; nothing runs in the background.</p>
+      <div class="hero-actions"><button id="runAll" class="primary" disabled>Run all checks</button><button id="refreshInfo" class="secondary">Refresh host</button></div>
+    </section>
+    <section id="bridgeNotice" class="notice" role="status">
+      <strong>Waiting for OmniShizuku WebUI host</strong>
+      <p>Open this page from Modules → OmniShizuku Quick Settings Tiles → WebUI. Enable the module and allow its WebUI shell bridge in the module access settings.</p>
+    </section>
+    <section class="controls-section"><div class="section-heading"><div><div class="eyebrow">LIVE CONTROLS</div><h2>Quick controls</h2><p>Changes are applied only after you confirm.</p></div></div><div id="quickControls" class="controls-grid"></div></section>
+    <section class="toolbar">
+      <label class="search"><span>⌕</span><input id="search" type="search" placeholder="Search 81 checks…" autocomplete="off"></label>
+      <div id="filters" class="filters"></div>
+    </section>
+    <section class="summary"><span id="resultCount">74 checks</span><span id="lastRun">Not run yet</span></section>
+    <section id="tileGrid" class="tile-grid" aria-live="polite"></section>
+    <section class="output-panel">
+      <div class="output-head"><div><strong id="outputTitle">Command output</strong><small id="outputMeta">Select any check above</small></div><button id="clearOutput" class="icon-button" aria-label="Clear output">×</button></div>
+      <pre id="output">No command has been executed.</pre>
+    </section>
+    <footer>Offline-first · No telemetry · No network requests · Read-only checks</footer>
+  </main>
+  <script src="tiles.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
