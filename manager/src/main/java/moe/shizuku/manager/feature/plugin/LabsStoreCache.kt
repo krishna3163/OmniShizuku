@@ -121,30 +121,26 @@ object LabsStoreCacheRepository {
     }
 
     internal fun CachedStoreEntry.toStorePluginEntry(): StorePluginEntry {
-        return try {
-            json.decodeFromString(StorePluginRecord.serializer(), rawJson).toStorePluginEntry()
-        } catch (e: Exception) {
-            StorePluginEntry(
-                id = id,
-                name = name,
-                description = description,
-                author = author,
-                repoFullName = repoFullName,
-                htmlUrl = htmlUrl,
-                category = category,
-                kind = runCatching { PluginKind.valueOf(kind) }.getOrDefault(PluginKind.ADB_MODULE),
-                packageName = packageName,
-                moduleId = moduleId,
-                zipUrl = zipUrl,
-                apkUrl = apkUrl,
-                sourceArchiveUrl = sourceArchiveUrl,
-                license = license,
-                requiresShizuku = requiresShizuku,
-                verifiedByCurator = verifiedByCurator,
-                stars = stars,
-                updatedAt = updatedAt,
-            )
-        }
+        return StorePluginEntry(
+            id = id,
+            name = name,
+            description = description,
+            author = author,
+            repoFullName = repoFullName,
+            htmlUrl = htmlUrl,
+            category = category,
+            kind = runCatching { PluginKind.valueOf(kind) }.getOrDefault(PluginKind.ADB_MODULE),
+            packageName = packageName,
+            moduleId = moduleId,
+            zipUrl = zipUrl,
+            apkUrl = apkUrl,
+            sourceArchiveUrl = sourceArchiveUrl,
+            license = license,
+            requiresShizuku = requiresShizuku,
+            verifiedByCurator = verifiedByCurator,
+            stars = stars,
+            updatedAt = updatedAt,
+        )
     }
 }
 

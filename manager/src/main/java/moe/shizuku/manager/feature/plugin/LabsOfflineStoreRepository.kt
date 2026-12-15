@@ -12,6 +12,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.Serializable
 import moe.shizuku.manager.feature.plugin.LabsStoreCacheRepository.toStorePluginEntry
@@ -26,6 +27,7 @@ object LabsOfflineStoreRepository {
                 cachedEntries.map { it.toStorePluginEntry() }
             }
             .distinctUntilChanged()
+            .flowOn(Dispatchers.Default)
 
     fun getStoreEntriesLiveData(context: Context): LiveData<List<StorePluginEntry>> =
         getStoreEntriesFlow(context).asLiveData()
