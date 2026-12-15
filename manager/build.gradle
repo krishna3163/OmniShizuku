@@ -340,7 +340,7 @@ dependencies {
     implementation 'io.github.iamr0s:Dhizuku-API:2.7.0'
 
     implementation 'com.squareup.okhttp3:okhttp:5.5.1'
-    implementation 'io.sentry:sentry-android:8.+'
+    implementation 'io.sentry:sentry-android:8.3.0'
     implementation 'org.jetbrains.kotlinx:kotlinx-serialization-json:1.11.0'
     implementation 'androidx.security:security-crypto:1.1.0-beta01'
     implementation 'androidx.biometric:biometric:1.4.0-alpha07'
