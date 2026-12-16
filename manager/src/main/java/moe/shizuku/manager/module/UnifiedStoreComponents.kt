@@ -22,8 +22,15 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.OpenInNew
+import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.FavoriteBorder
+import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Download
@@ -32,11 +39,20 @@ import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.SystemUpdate
+import androidx.compose.material.icons.rounded.Category
+import androidx.compose.material.icons.rounded.Code
+import androidx.compose.material.icons.rounded.DateRange
+import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.vector.ImageVector
+import moe.shizuku.manager.ui.component.cardOutline
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ElevatedCard
@@ -234,6 +250,82 @@ object StoreHistoryStore {
     }
 }
 
+data class StorePillPalette(
+    val categoryBg: Color,
+    val categoryFg: Color,
+    val langBg: Color,
+    val langFg: Color,
+    val starBg: Color,
+    val starFg: Color,
+    val dateBg: Color,
+    val dateFg: Color
+)
+
+@Composable
+fun rememberStorePillPalette(): StorePillPalette {
+    val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+    return if (isDark) {
+        StorePillPalette(
+            categoryBg = Color(0xFF1F2B3D),
+            categoryFg = Color(0xFF90B8F8),
+            langBg = Color(0xFF332645),
+            langFg = Color(0xFFCBB2F8),
+            starBg = Color(0xFF3D311E),
+            starFg = Color(0xFFF2C879),
+            dateBg = Color(0xFF1E373D),
+            dateFg = Color(0xFF83D0DF)
+        )
+    } else {
+        StorePillPalette(
+            categoryBg = Color(0xFFE3ECFA),
+            categoryFg = Color(0xFF1E4A8A),
+            langBg = Color(0xFFEDE4FA),
+            langFg = Color(0xFF563291),
+            starBg = Color(0xFFFAEFD8),
+            starFg = Color(0xFF7D5308),
+            dateBg = Color(0xFFDDF3F7),
+            dateFg = Color(0xFF105D6B)
+        )
+    }
+}
+
+@Composable
+fun StoreMetadataPill(
+    text: String,
+    icon: ImageVector? = null,
+    containerColor: Color = MaterialTheme.colorScheme.surfaceVariant,
+    contentColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(50),
+        color = containerColor
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            if (icon != null) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = contentColor,
+                    modifier = Modifier.size(14.dp)
+                )
+            }
+            Text(
+                text = text,
+                style = MaterialTheme.typography.labelMedium,
+                color = contentColor,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}
+
 @Composable
 fun UnifiedStoreControlsHeader(
     storeTitle: String,
@@ -259,34 +351,17 @@ fun UnifiedStoreControlsHeader(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+        verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(storeTitle, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            IconButton(onClick = onShowHistory) {
-                Icon(Icons.Outlined.History, contentDescription = "Installation History")
-            }
-            IconButton(enabled = !checkingUpdates, onClick = onCheckUpdates) {
-                Icon(Icons.Outlined.Refresh, contentDescription = "Check for Updates")
-            }
-        }
-
         if (updatableCount > 0 && onUpdateAll != null) {
             Surface(
-                shape = RoundedCornerShape(12.dp),
+                shape = RoundedCornerShape(16.dp),
                 color = MaterialTheme.colorScheme.primaryContainer
             ) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                        .padding(horizontal = 14.dp, vertical = 8.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -298,8 +373,9 @@ fun UnifiedStoreControlsHeader(
                     )
                     Button(
                         onClick = onUpdateAll,
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
-                        modifier = Modifier.height(32.dp)
+                        shape = RoundedCornerShape(50),
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 4.dp),
+                        modifier = Modifier.height(34.dp)
                     ) {
                         Text("Update All")
                     }
@@ -307,15 +383,52 @@ fun UnifiedStoreControlsHeader(
             }
         }
 
-        OutlinedTextField(
-            value = searchQuery,
-            onValueChange = onSearchChange,
-            leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
-            placeholder = { Text("Search $storeTitle...") },
-            singleLine = true,
-            shape = RoundedCornerShape(14.dp),
-            modifier = Modifier.fillMaxWidth()
-        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            OutlinedTextField(
+                value = searchQuery,
+                onValueChange = onSearchChange,
+                leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
+                placeholder = {
+                    Text(
+                        "Search $storeTitle...",
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                },
+                singleLine = true,
+                shape = RoundedCornerShape(50),
+                modifier = Modifier.weight(1f)
+            )
+            Surface(
+                shape = RoundedCornerShape(14.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+            ) {
+                IconButton(
+                    onClick = onShowHistory,
+                    modifier = Modifier.size(46.dp)
+                ) {
+                    Icon(Icons.Outlined.History, contentDescription = "Installation History")
+                }
+            }
+            Surface(
+                shape = RoundedCornerShape(14.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+            ) {
+                IconButton(
+                    enabled = !checkingUpdates,
+                    onClick = onCheckUpdates,
+                    modifier = Modifier.size(46.dp)
+                ) {
+                    Icon(Icons.Outlined.Refresh, contentDescription = "Check for Updates")
+                }
+            }
+        }
 
         Row(
             modifier = Modifier
@@ -327,7 +440,8 @@ fun UnifiedStoreControlsHeader(
             Box {
                 AssistChip(
                     onClick = { sortMenuExpanded = true },
-                    label = { Text("Sort: ${sortOption.label}") }
+                    shape = RoundedCornerShape(50),
+                    label = { Text(sortOption.label) }
                 )
                 DropdownMenu(
                     expanded = sortMenuExpanded,
@@ -349,6 +463,7 @@ fun UnifiedStoreControlsHeader(
                 FilterChip(
                     selected = selectedChannel == ch,
                     onClick = { onSelectChannel(ch) },
+                    shape = RoundedCornerShape(50),
                     label = { Text(ch.label) }
                 )
             }
@@ -365,6 +480,7 @@ fun UnifiedStoreControlsHeader(
                     FilterChip(
                         selected = selectedCategory == cat,
                         onClick = { onSelectCategory(cat) },
+                        shape = RoundedCornerShape(50),
                         label = { Text(cat) }
                     )
                 }
@@ -385,21 +501,27 @@ fun UnifiedStoreItemCard(
     onRetry: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
-    ElevatedCard(
+    val palette = rememberStorePillPalette()
+    var isFavorite by remember(item.id) { mutableStateOf(false) }
+
+    Card(
         onClick = onOpenDetails,
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.elevatedCardColors(
+        shape = MaterialTheme.shapes.large,
+        colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainerLow
         ),
-        modifier = modifier.fillMaxWidth()
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(MaterialTheme.shapes.large)
+            .cardOutline()
     ) {
         Column(
-            modifier = Modifier.padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
             ) {
                 if (!item.iconUrl.isNullOrBlank()) {
                     AsyncImage(
@@ -408,17 +530,36 @@ fun UnifiedStoreItemCard(
                         contentScale = ContentScale.Crop,
                         modifier = Modifier
                             .size(44.dp)
-                            .clip(RoundedCornerShape(10.dp))
+                            .clip(RoundedCornerShape(12.dp))
                     )
+                } else {
+                    Surface(
+                        modifier = Modifier.size(44.dp),
+                        shape = RoundedCornerShape(12.dp),
+                        color = MaterialTheme.colorScheme.primaryContainer
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Text(
+                                text = item.title.trim().firstOrNull()?.uppercase() ?: "M",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer
+                            )
+                        }
+                    }
                 }
-                Column(modifier = Modifier.weight(1f)) {
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(start = 12.dp)
+                ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         Text(
                             item.title,
-                            style = MaterialTheme.typography.titleSmall,
+                            style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.SemiBold,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
@@ -433,32 +574,19 @@ fun UnifiedStoreItemCard(
                             )
                         }
                     }
-                    val meta = buildList {
-                        add(item.developer)
-                        item.version?.takeIf { it.isNotBlank() }?.let { add("v$it") }
-                        item.sizeLabel?.takeIf { it.isNotBlank() }?.let { add(it) }
-                        if (item.channel != StoreChannel.STABLE && item.channel != StoreChannel.ALL) {
-                            add(item.channel.label)
-                        }
-                    }.joinToString(" · ")
                     Text(
-                        meta,
-                        style = MaterialTheme.typography.labelSmall,
+                        item.developer,
+                        style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
                 }
-                Surface(
-                    shape = RoundedCornerShape(8.dp),
-                    color = MaterialTheme.colorScheme.secondaryContainer
-                ) {
-                    Text(
-                        item.category,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSecondaryContainer,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-                        maxLines = 1
+                IconButton(onClick = { isFavorite = !isFavorite }) {
+                    Icon(
+                        imageVector = if (isFavorite) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
+                        contentDescription = null,
+                        tint = if (isFavorite) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }
@@ -466,22 +594,72 @@ fun UnifiedStoreItemCard(
             if (item.summary.isNotBlank()) {
                 Text(
                     item.summary,
-                    style = MaterialTheme.typography.bodySmall,
+                    style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 2,
+                    maxLines = 3,
                     overflow = TextOverflow.Ellipsis
                 )
             }
 
-            val badges = buildList {
-                item.compatibility?.takeIf { it.isNotBlank() }?.let { add(it) }
-                item.updatedAt?.takeIf { it.isNotBlank() }?.let { add("Updated ${it.take(10)}") }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                StoreMetadataPill(
+                    text = item.category.ifBlank { "Module" },
+                    icon = Icons.Rounded.Category,
+                    containerColor = palette.categoryBg,
+                    contentColor = palette.categoryFg,
+                    modifier = Modifier.weight(1f)
+                )
+                StoreMetadataPill(
+                    text = item.compatibility?.takeIf { it.isNotBlank() } ?: item.channel.label,
+                    icon = Icons.Rounded.Code,
+                    containerColor = palette.langBg,
+                    contentColor = palette.langFg,
+                    modifier = Modifier.weight(1f)
+                )
             }
-            if (badges.isNotEmpty()) {
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                val versionOrScore = item.version?.takeIf { it.isNotBlank() }?.let { "v$it" }
+                    ?: "${item.popularityScore} score"
+                StoreMetadataPill(
+                    text = versionOrScore,
+                    icon = Icons.Rounded.Star,
+                    containerColor = palette.starBg,
+                    contentColor = palette.starFg,
+                    modifier = Modifier.weight(1f)
+                )
+                val dateOrSize = item.updatedAt?.take(10)?.takeIf { it.isNotBlank() }?.let { "Updated $it" }
+                    ?: item.sizeLabel?.takeIf { it.isNotBlank() }
+                    ?: "Verified"
+                StoreMetadataPill(
+                    text = dateOrSize,
+                    icon = Icons.Rounded.DateRange,
+                    containerColor = palette.dateBg,
+                    contentColor = palette.dateFg,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+
+            val releaseLine = buildList {
+                item.version?.takeIf { it.isNotBlank() }?.let { add("Release v$it") }
+                item.downloadUrl?.substringAfterLast('/')?.takeIf { it.isNotBlank() }?.let { add(it) }
+                    ?: item.sizeLabel?.takeIf { it.isNotBlank() }?.let { add(it) }
+            }.joinToString(" · ")
+            if (releaseLine.isNotBlank()) {
                 Text(
-                    badges.joinToString(" • "),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.primary
+                    text = releaseLine,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
 
@@ -532,48 +710,67 @@ fun UnifiedStoreItemCard(
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                OutlinedButton(
-                    onClick = onOpenDetails,
-                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                    modifier = Modifier.height(34.dp)
-                ) {
-                    Icon(Icons.Outlined.Info, contentDescription = null, modifier = Modifier.size(15.dp))
-                    Spacer(Modifier.width(4.dp))
-                    Text("Details")
-                }
-
-                if (item.installed && onUninstall != null) {
+                if (!item.installed || item.hasUpdate) {
+                    Button(
+                        onClick = onInstallOrUpdate,
+                        shape = RoundedCornerShape(50),
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
+                        modifier = Modifier
+                            .weight(1f)
+                            .heightIn(min = 48.dp)
+                    ) {
+                        Icon(
+                            if (item.hasUpdate) Icons.Filled.SystemUpdate else Icons.Filled.Download,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Text(
+                            text = if (item.hasUpdate) "Update" else "Install",
+                            modifier = Modifier.padding(start = 6.dp),
+                            maxLines = 1,
+                            style = MaterialTheme.typography.labelLarge
+                        )
+                    }
+                } else if (onUninstall != null) {
                     OutlinedButton(
                         onClick = onUninstall,
+                        shape = RoundedCornerShape(50),
                         colors = ButtonDefaults.outlinedButtonColors(
                             contentColor = MaterialTheme.colorScheme.error
                         ),
-                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                        modifier = Modifier.height(34.dp)
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
+                        modifier = Modifier
+                            .weight(1f)
+                            .heightIn(min = 48.dp)
                     ) {
-                        Icon(Icons.Outlined.DeleteOutline, contentDescription = null, modifier = Modifier.size(15.dp))
-                        Spacer(Modifier.width(4.dp))
-                        Text("Uninstall")
+                        Icon(Icons.Outlined.DeleteOutline, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Text(
+                            text = "Uninstall",
+                            modifier = Modifier.padding(start = 6.dp),
+                            maxLines = 1,
+                            style = MaterialTheme.typography.labelLarge
+                        )
                     }
                 }
 
-                if (!item.installed || item.hasUpdate) {
-                    FilledTonalButton(
-                        onClick = onInstallOrUpdate,
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
-                        modifier = Modifier.height(34.dp)
-                    ) {
-                        Icon(
-                            if (item.hasUpdate) Icons.Outlined.SystemUpdate else Icons.Outlined.Download,
-                            contentDescription = null,
-                            modifier = Modifier.size(15.dp)
-                        )
-                        Spacer(Modifier.width(4.dp))
-                        Text(if (item.hasUpdate) "Update" else "Install")
-                    }
+                FilledTonalButton(
+                    onClick = onOpenDetails,
+                    shape = RoundedCornerShape(50),
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = 48.dp)
+                ) {
+                    Icon(Icons.Outlined.Info, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Text(
+                        text = "Details",
+                        modifier = Modifier.padding(start = 6.dp),
+                        maxLines = 1,
+                        style = MaterialTheme.typography.labelLarge
+                    )
                 }
             }
         }

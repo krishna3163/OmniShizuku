@@ -5,6 +5,7 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.widget.Toast
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -21,17 +22,34 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.OpenInNew
+import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.FavoriteBorder
+import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.VerifiedUser
+import androidx.compose.material.icons.rounded.Category
+import androidx.compose.material.icons.rounded.Code
+import androidx.compose.material.icons.rounded.DateRange
+import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ElevatedCard
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
+import androidx.compose.ui.draw.clip
+import moe.shizuku.manager.ui.component.CollapsingScrollHeader
+import moe.shizuku.manager.ui.component.cardOutline
+import moe.shizuku.manager.ui.component.rememberScrollHeaderExpanded
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -573,38 +591,106 @@ fun CuratedAppFeedView(
         )
     }
 
+    var favoritesOnly by remember(kind) { mutableStateOf(false) }
+    var favoriteIds by remember(kind) { mutableStateOf<Set<String>>(emptySet()) }
+    val palette = rememberStorePillPalette()
+
+    fun triggerInstall(target: CuratedAppEntry) {
+        scope.launch {
+            statusMessage = "Preparing ${target.name}..."
+            when (val prep = CuratedAppFeedStore.prepareDownloadAndScan(context, target) { statusMessage = it }) {
+                is PreparedPluginScan.Scanned -> {
+                    statusMessage = null
+                    pendingScan = prep
+                }
+                is PreparedPluginScan.FallbackBrowser -> {
+                    statusMessage = null
+                    CustomTabsHelper.launchUrlOrCopy(context, prep.url)
+                }
+                is PreparedPluginScan.InstalledDirectly -> {
+                    statusMessage = null
+                    Toast.makeText(context, prep.message, Toast.LENGTH_SHORT).show()
+                }
+                is PreparedPluginScan.Error -> {
+                    statusMessage = null
+                    Toast.makeText(context, prep.message, Toast.LENGTH_LONG).show()
+                }
+            }
+        }
+    }
+
+    val listState = rememberLazyListState()
+    val headerExpanded = rememberScrollHeaderExpanded(
+        listState = listState,
+        forceExpanded = query.isNotBlank()
+    )
+
     Column(modifier = modifier.fillMaxSize()) {
+        CollapsingScrollHeader(visible = headerExpanded) {
+            Column {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 6.dp),
+                .padding(horizontal = 16.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             OutlinedTextField(
                 value = query,
                 onValueChange = { query = it },
-                placeholder = { Text("Search ${kind.title}...") },
+                leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
+                placeholder = {
+                    Text(
+                        "Search ${kind.title}...",
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                },
                 singleLine = true,
                 modifier = Modifier.weight(1f),
-                shape = RoundedCornerShape(24.dp)
+                shape = RoundedCornerShape(50)
             )
-            IconButton(onClick = {
-                CustomTabsHelper.launchUrlOrCopy(context, "https://github.com/${kind.repoFullName}")
-            }) {
-                Icon(Icons.AutoMirrored.Outlined.OpenInNew, contentDescription = "Open GitHub Repository")
+            Surface(
+                shape = RoundedCornerShape(14.dp),
+                color = if (favoritesOnly) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerLow,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+            ) {
+                IconButton(
+                    onClick = { favoritesOnly = !favoritesOnly },
+                    modifier = Modifier.size(46.dp)
+                ) {
+                    Icon(
+                        if (favoritesOnly) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
+                        contentDescription = "Favorites",
+                        tint = if (favoritesOnly) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
             }
-            IconButton(onClick = { load(force = true) }) {
-                Icon(Icons.Outlined.Refresh, contentDescription = "Refresh")
+            Surface(
+                shape = RoundedCornerShape(14.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+            ) {
+                IconButton(
+                    onClick = { CustomTabsHelper.launchUrlOrCopy(context, "https://github.com/${kind.repoFullName}") },
+                    modifier = Modifier.size(46.dp)
+                ) {
+                    Icon(Icons.AutoMirrored.Outlined.OpenInNew, contentDescription = "Open GitHub Repository")
+                }
+            }
+            Surface(
+                shape = RoundedCornerShape(14.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+            ) {
+                IconButton(
+                    onClick = { load(force = true) },
+                    modifier = Modifier.size(46.dp)
+                ) {
+                    Icon(Icons.Outlined.Refresh, contentDescription = "Refresh")
+                }
             }
         }
-
-        Text(
-            text = kind.licenseNote,
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp)
-        )
 
         statusMessage?.let { status ->
             Surface(
@@ -635,25 +721,31 @@ fun CuratedAppFeedView(
             ) {
                 item {
                     FilterChip(
-                        selected = onlyDirectApk,
-                        onClick = { onlyDirectApk = !onlyDirectApk },
-                        label = { Text("Direct APK") }
+                        selected = selectedCategory == null,
+                        onClick = { selectedCategory = null },
+                        shape = RoundedCornerShape(50),
+                        label = { Text("All") }
                     )
                 }
                 item {
                     FilterChip(
-                        selected = selectedCategory == null,
-                        onClick = { selectedCategory = null },
-                        label = { Text("All") }
+                        selected = onlyDirectApk,
+                        onClick = { onlyDirectApk = !onlyDirectApk },
+                        shape = RoundedCornerShape(50),
+                        label = { Text("Direct APK") }
                     )
                 }
                 items(categories) { cat ->
                     FilterChip(
                         selected = selectedCategory == cat,
                         onClick = { selectedCategory = if (selectedCategory == cat) null else cat },
+                        shape = RoundedCornerShape(50),
                         label = { Text(cat, maxLines = 1, overflow = TextOverflow.Ellipsis) }
                     )
                 }
+            }
+        }
+
             }
         }
 
@@ -662,9 +754,10 @@ fun CuratedAppFeedView(
                 CircularProgressIndicator()
             }
         } else {
-            val filtered = remember(entries, query, selectedCategory, onlyDirectApk) {
+            val filtered = remember(entries, query, selectedCategory, onlyDirectApk, favoritesOnly, favoriteIds) {
                 entries.filter { entry ->
-                    (!onlyDirectApk || !entry.apkDownloadUrl.isNullOrBlank()) &&
+                    (!favoritesOnly || favoriteIds.contains(entry.id)) &&
+                        (!onlyDirectApk || !entry.apkDownloadUrl.isNullOrBlank()) &&
                         (selectedCategory == null || entry.category == selectedCategory) &&
                         (query.isBlank() ||
                             entry.name.contains(query, ignoreCase = true) ||
@@ -680,91 +773,191 @@ fun CuratedAppFeedView(
                 }
             } else {
                 LazyColumn(
+                    state = listState,
                     modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 112.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     items(filtered, key = { it.id }) { entry ->
-                        ElevatedCard(
+                        val isFav = favoriteIds.contains(entry.id)
+                        val ownerOrSource = entry.sourceRepository?.substringBefore('/')
+                            ?: entry.category
+                        val hasDirectInstall = entry.apkDownloadUrl != null || entry.sourceRepository != null
+
+                        Card(
+                            onClick = { selectedEntry = entry },
+                            shape = MaterialTheme.shapes.large,
+                            colors = CardDefaults.cardColors(
+                                containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+                            ),
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clickable { selectedEntry = entry },
-                            shape = RoundedCornerShape(16.dp)
+                                .clip(MaterialTheme.shapes.large)
+                                .cardOutline()
                         ) {
                             Column(
-                                modifier = Modifier.padding(14.dp),
-                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                                modifier = Modifier.padding(16.dp),
+                                verticalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Text(
-                                        text = entry.name,
-                                        style = MaterialTheme.typography.titleMedium,
-                                        fontWeight = FontWeight.SemiBold,
-                                        modifier = Modifier.weight(1f),
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                    if (!entry.version.isNullOrBlank()) {
+                                    Surface(
+                                        modifier = Modifier.size(44.dp),
+                                        shape = RoundedCornerShape(12.dp),
+                                        color = MaterialTheme.colorScheme.primaryContainer
+                                    ) {
+                                        Box(contentAlignment = Alignment.Center) {
+                                            Text(
+                                                text = entry.name.trim().firstOrNull()?.uppercase() ?: "A",
+                                                style = MaterialTheme.typography.titleMedium,
+                                                fontWeight = FontWeight.Bold,
+                                                color = MaterialTheme.colorScheme.onPrimaryContainer
+                                            )
+                                        }
+                                    }
+                                    Column(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .padding(start = 12.dp)
+                                    ) {
                                         Text(
-                                            text = entry.version,
-                                            style = MaterialTheme.typography.labelMedium,
-                                            color = MaterialTheme.colorScheme.primary
+                                            text = entry.name,
+                                            style = MaterialTheme.typography.titleMedium,
+                                            fontWeight = FontWeight.SemiBold,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        Text(
+                                            text = ownerOrSource,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                    IconButton(
+                                        onClick = {
+                                            favoriteIds = if (isFav) favoriteIds - entry.id else favoriteIds + entry.id
+                                        }
+                                    ) {
+                                        Icon(
+                                            imageVector = if (isFav) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
+                                            contentDescription = null,
+                                            tint = if (isFav) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
                                         )
                                     }
                                 }
+
                                 if (entry.description.isNotBlank()) {
                                     Text(
                                         text = entry.description,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 3,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    StoreMetadataPill(
+                                        text = entry.category.ifBlank { "Curated" },
+                                        icon = Icons.Rounded.Category,
+                                        containerColor = palette.categoryBg,
+                                        contentColor = palette.categoryFg,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    StoreMetadataPill(
+                                        text = entry.license.ifBlank { "Open Source" },
+                                        icon = Icons.Rounded.Code,
+                                        containerColor = palette.langBg,
+                                        contentColor = palette.langFg,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                }
+
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    StoreMetadataPill(
+                                        text = entry.version?.takeIf { it.isNotBlank() } ?: "Latest",
+                                        icon = Icons.Rounded.Star,
+                                        containerColor = palette.starBg,
+                                        contentColor = palette.starFg,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    StoreMetadataPill(
+                                        text = if (!entry.apkDownloadUrl.isNullOrBlank()) "Direct APK" else "GitHub Repo",
+                                        icon = Icons.Rounded.DateRange,
+                                        containerColor = palette.dateBg,
+                                        contentColor = palette.dateFg,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                }
+
+                                val releaseSummary = buildList {
+                                    entry.version?.takeIf { it.isNotBlank() }?.let { add("Release $it") }
+                                    entry.apkDownloadUrl?.substringAfterLast('/')?.takeIf { it.isNotBlank() }?.let { add(it) }
+                                        ?: entry.sourceRepository?.let { add(it) }
+                                }.joinToString(" · ")
+                                if (releaseSummary.isNotBlank()) {
+                                    Text(
+                                        text = releaseSummary,
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         maxLines = 2,
                                         overflow = TextOverflow.Ellipsis
                                     )
                                 }
+
                                 Row(
-                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
-                                    Surface(
-                                        color = MaterialTheme.colorScheme.secondaryContainer,
-                                        shape = RoundedCornerShape(6.dp)
+                                    Button(
+                                        onClick = { triggerInstall(entry) },
+                                        shape = RoundedCornerShape(50),
+                                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .heightIn(min = 48.dp)
                                     ) {
+                                        Icon(Icons.Filled.SystemUpdate, contentDescription = null, modifier = Modifier.size(18.dp))
                                         Text(
-                                            text = entry.license,
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.onSecondaryContainer,
-                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                            text = if (hasDirectInstall) "Install" else "Open",
+                                            modifier = Modifier.padding(start = 6.dp),
                                             maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
+                                            style = MaterialTheme.typography.labelLarge
                                         )
                                     }
-                                    if (!entry.apkDownloadUrl.isNullOrBlank()) {
-                                        Row(verticalAlignment = Alignment.CenterVertically) {
-                                            Icon(
-                                                Icons.Outlined.VerifiedUser,
-                                                contentDescription = null,
-                                                modifier = Modifier.size(14.dp),
-                                                tint = MaterialTheme.colorScheme.primary
-                                            )
-                                            Spacer(Modifier.width(3.dp))
-                                            Text(
-                                                "Direct APK",
-                                                style = MaterialTheme.typography.labelSmall,
-                                                color = MaterialTheme.colorScheme.primary
-                                            )
-                                        }
-                                    }
-                                    entry.sourceRepository?.let { repo ->
+                                    FilledTonalButton(
+                                        onClick = {
+                                            val url = entry.apkDownloadUrl ?: entry.projectUrl
+                                            CustomTabsHelper.launchUrlOrCopy(context, url)
+                                        },
+                                        shape = RoundedCornerShape(50),
+                                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .heightIn(min = 48.dp)
+                                    ) {
+                                        Icon(
+                                            if (entry.apkDownloadUrl != null) Icons.Filled.Download else Icons.AutoMirrored.Outlined.OpenInNew,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(18.dp)
+                                        )
                                         Text(
-                                            text = repo,
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            text = if (entry.apkDownloadUrl != null) "Download APK" else "Source",
+                                            modifier = Modifier.padding(start = 6.dp),
                                             maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
+                                            style = MaterialTheme.typography.labelLarge
                                         )
                                     }
                                 }

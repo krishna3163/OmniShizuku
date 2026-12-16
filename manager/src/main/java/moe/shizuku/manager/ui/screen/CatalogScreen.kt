@@ -45,6 +45,14 @@ import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.SystemUpdate
+import androidx.compose.material.icons.rounded.Category
+import androidx.compose.material.icons.rounded.Code
+import androidx.compose.material.icons.rounded.DateRange
+import androidx.compose.material.icons.rounded.Star
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import moe.shizuku.manager.module.StoreMetadataPill
+import moe.shizuku.manager.module.rememberStorePillPalette
 import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -112,7 +120,9 @@ import moe.shizuku.manager.module.ModuleCatalogException
 import moe.shizuku.manager.module.ModuleRepo
 import moe.shizuku.manager.ui.component.televisionTextInput
 import moe.shizuku.manager.ui.component.PillButton
+import moe.shizuku.manager.ui.component.CollapsingScrollHeader
 import moe.shizuku.manager.ui.component.ScrollToTopButton
+import moe.shizuku.manager.ui.component.rememberScrollHeaderExpanded
 import moe.shizuku.manager.ui.component.PillButtonQuiet
 import moe.shizuku.manager.ui.component.cardOutline
 import moe.shizuku.manager.ui.theme.OmniTokens
@@ -513,6 +523,11 @@ fun CatalogScreen(
             onOpenGitHub = { repo -> CustomTabsHelper.launchUrlOrCopy(context, repo.htmlUrl) }
         )
     } else {
+        val listState = rememberLazyListState()
+        val headerExpanded = rememberScrollHeaderExpanded(
+            listState = listState,
+            forceExpanded = query.isNotBlank()
+        )
         Column(modifier = Modifier.fillMaxSize()) {
             TopAppBar(
                 title = { Text(stringResource(R.string.catalog_apps_title)) },
@@ -539,6 +554,8 @@ fun CatalogScreen(
                 }
             )
 
+            CollapsingScrollHeader(visible = headerExpanded) {
+                Column {
             OutlinedTextField(
                 value = query,
                 onValueChange = { query = it },
@@ -615,6 +632,9 @@ fun CatalogScreen(
                 )
             }
 
+                }
+            }
+
             if ((repos == null && error == null) || refreshing) {
                 LinearWavyProgressIndicator(modifier = Modifier.fillMaxWidth())
             }
@@ -624,7 +644,6 @@ fun CatalogScreen(
                     .fillMaxWidth()
                     .weight(1f)
             ) {
-                val listState = rememberLazyListState()
                 LazyColumn(
                     state = listState,
                     contentPadding = PaddingValues(
@@ -753,17 +772,27 @@ fun CatalogScreen(
                                     )
                                 }
 
+                                val pillPalette = rememberStorePillPalette()
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    CatalogMetadataPill(
+                                    StoreMetadataPill(
                                         text = repo.category.ifBlank { stringResource(R.string.catalog_uncategorized) },
+                                        icon = Icons.Rounded.Category,
+                                        containerColor = pillPalette.categoryBg,
+                                        contentColor = pillPalette.categoryFg,
                                         modifier = Modifier.weight(1f)
                                     )
                                     repo.language?.takeIf { it.isNotBlank() }?.let {
-                                        CatalogMetadataPill(text = it, modifier = Modifier.weight(1f))
+                                        StoreMetadataPill(
+                                            text = it,
+                                            icon = Icons.Rounded.Code,
+                                            containerColor = pillPalette.langBg,
+                                            contentColor = pillPalette.langFg,
+                                            modifier = Modifier.weight(1f)
+                                        )
                                     }
                                 }
                                 Row(
@@ -771,13 +800,19 @@ fun CatalogScreen(
                                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    CatalogMetadataPill(
+                                    StoreMetadataPill(
                                         text = stringResource(R.string.catalog_stars, repo.stars),
+                                        icon = Icons.Rounded.Star,
+                                        containerColor = pillPalette.starBg,
+                                        contentColor = pillPalette.starFg,
                                         modifier = Modifier.weight(1f)
                                     )
                                     repo.updatedAt.take(10).takeIf { it.isNotEmpty() }?.let {
-                                        CatalogMetadataPill(
+                                        StoreMetadataPill(
                                             text = stringResource(R.string.catalog_updated_date, it),
+                                            icon = Icons.Rounded.DateRange,
+                                            containerColor = pillPalette.dateBg,
+                                            contentColor = pillPalette.dateFg,
                                             modifier = Modifier.weight(1f)
                                         )
                                     }
