@@ -2,16 +2,19 @@ package moe.shizuku.manager.labs.quicksettings
 
 import android.app.PendingIntent
 import android.content.Intent
+import android.graphics.drawable.Icon
 import android.os.Build
 import android.provider.Settings
 import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
+import androidx.annotation.DrawableRes
 import com.topjohnwu.superuser.Shell
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
+import moe.shizuku.manager.R
 import moe.shizuku.manager.labs.audiofocus.AudioFocusProfile
 import moe.shizuku.manager.labs.audiofocus.MixedAudioFocusManager
 import moe.shizuku.manager.labs.common.ExecutionMode
@@ -22,6 +25,7 @@ import moe.shizuku.manager.labs.freezer.FreezerRepository
 import moe.shizuku.manager.labs.soundmaster.SoundMasterEngine
 import moe.shizuku.manager.labs.soundmaster.SoundMasterPresets
 import moe.shizuku.manager.labs.systemuituner.SystemUiTunerManager
+import moe.shizuku.manager.tile.SettingsTileUtils
 import moe.shizuku.manager.utils.ShizukuStateMachine
 import rikka.shizuku.Shizuku
 
@@ -33,10 +37,18 @@ abstract class BaseLabsTileService : TileService() {
         tileScope.cancel()
     }
 
-    protected fun updateTileState(state: Int, label: String? = null, subtitle: String? = null) {
+    protected fun updateTileState(
+        state: Int,
+        label: String? = null,
+        subtitle: String? = null,
+        @DrawableRes iconRes: Int? = null
+    ) {
         val tile = qsTile ?: return
         tile.state = state
         if (label != null) tile.label = label
+        if (iconRes != null) {
+            tile.icon = Icon.createWithResource(this, iconRes)
+        }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && subtitle != null) {
             tile.subtitle = subtitle
         }
@@ -46,9 +58,10 @@ abstract class BaseLabsTileService : TileService() {
     protected fun launchAppIntent(intent: Intent) {
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            val requestCode = (intent.action?.hashCode() ?: 0) xor (intent.component?.hashCode() ?: 0)
             val pi = PendingIntent.getActivity(
                 this,
-                0,
+                requestCode,
                 intent,
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
@@ -78,7 +91,8 @@ class AppFreezerTileService : BaseLabsTileService() {
             updateTileState(
                 state = if (frozenCount > 0) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE,
                 label = "App Freezer",
-                subtitle = "$frozenCount frozen"
+                subtitle = "$frozenCount frozen",
+                iconRes = R.drawable.ic_tile_app_freezer
             )
         }
     }
@@ -94,7 +108,8 @@ class FreezeAllTileService : BaseLabsTileService() {
         updateTileState(
             state = if (ready) Tile.STATE_INACTIVE else Tile.STATE_UNAVAILABLE,
             label = "Freeze Group",
-            subtitle = if (ready) "Tap to freeze favorites" else "Needs Shizuku/Root"
+            subtitle = if (ready) "Tap to freeze favorites" else "Needs Shizuku/Root",
+            iconRes = R.drawable.ic_tile_freeze_group
         )
     }
 
@@ -103,13 +118,27 @@ class FreezeAllTileService : BaseLabsTileService() {
             val apps = FreezerRepository.loadInstalledApps(this@FreezeAllTileService)
             val targets = apps.filter { !it.isSystemApp && !it.isFrozen && it.isFavorite }
                 .map { it.packageName }
+            if (targets.isEmpty()) {
+                updateTileState(
+                    state = Tile.STATE_INACTIVE,
+                    label = "Freeze Group",
+                    subtitle = "No favorites",
+                    iconRes = R.drawable.ic_tile_freeze_group
+                )
+                return@launch
+            }
             var frozen = 0
             for (pkg in targets) {
                 if (FreezerRepository.freezePackage(this@FreezeAllTileService, pkg) is moe.shizuku.manager.labs.common.LabOperationResult.Success) {
                     frozen++
                 }
             }
-            updateTileState(Tile.STATE_ACTIVE, "Freeze Group", "$frozen frozen")
+            updateTileState(
+                state = if (frozen > 0) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE,
+                label = "Freeze Group",
+                subtitle = "$frozen frozen",
+                iconRes = R.drawable.ic_tile_freeze_group
+            )
         }
     }
 }
@@ -120,14 +149,20 @@ class DefrostAllTileService : BaseLabsTileService() {
         updateTileState(
             state = if (ready) Tile.STATE_INACTIVE else Tile.STATE_UNAVAILABLE,
             label = "Defrost All",
-            subtitle = if (ready) "Re-enable frozen" else "Needs Shizuku/Root"
+            subtitle = if (ready) "Re-enable frozen" else "Needs Shizuku/Root",
+            iconRes = R.drawable.ic_tile_defrost_all
         )
     }
 
     override fun onClick() {
         tileScope.launch {
             val (defrosted, _) = FreezerRepository.defrostAllManaged(this@DefrostAllTileService)
-            updateTileState(Tile.STATE_INACTIVE, "Defrost All", "Defrosted $defrosted")
+            updateTileState(
+                state = Tile.STATE_INACTIVE,
+                label = "Defrost All",
+                subtitle = "Defrosted $defrosted",
+                iconRes = R.drawable.ic_tile_defrost_all
+            )
         }
     }
 }
@@ -138,7 +173,8 @@ class EnforceDozeTileService : BaseLabsTileService() {
         updateTileState(
             state = if (cfg.enabled) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE,
             label = "EnforceDoze",
-            subtitle = if (cfg.enabled) "Active (${cfg.screenOffDelaySeconds}s)" else "Off"
+            subtitle = if (cfg.enabled) "Active (${cfg.screenOffDelaySeconds}s)" else "Off",
+            iconRes = R.drawable.ic_tile_enforce_doze
         )
     }
 
@@ -158,7 +194,8 @@ class SoundMasterTileService : BaseLabsTileService() {
         updateTileState(
             state = if (cfg.masterEnabled) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE,
             label = "SoundMaster",
-            subtitle = if (cfg.masterEnabled) cfg.mode.label else "Bypassed"
+            subtitle = if (cfg.masterEnabled) cfg.mode.label else "Bypassed",
+            iconRes = R.drawable.ic_tile_soundmaster
         )
     }
 
@@ -179,7 +216,8 @@ class EqualizerTileService : BaseLabsTileService() {
         updateTileState(
             state = if (cfg.masterEnabled) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE,
             label = "EQ Preset",
-            subtitle = presetName
+            subtitle = presetName,
+            iconRes = R.drawable.ic_tile_equalizer
         )
     }
 
@@ -200,7 +238,8 @@ class BassBoostTileService : BaseLabsTileService() {
         updateTileState(
             state = if (bb.enabled) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE,
             label = "Bass Boost",
-            subtitle = if (bb.enabled) "${bb.strengthPercent}%" else "Off"
+            subtitle = if (bb.enabled) "${bb.strengthPercent}%" else "Off",
+            iconRes = R.drawable.ic_tile_bass_boost
         )
     }
 
@@ -226,7 +265,8 @@ class AudioFocusTileService : BaseLabsTileService() {
         updateTileState(
             state = if (state.activeProfile != AudioFocusProfile.NORMAL) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE,
             label = "Audio Focus",
-            subtitle = state.activeProfile.label
+            subtitle = state.activeProfile.label,
+            iconRes = R.drawable.ic_tile_audio_focus
         )
     }
 
@@ -243,27 +283,40 @@ class HotspotControllerTileService : BaseLabsTileService() {
         updateTileState(
             state = Tile.STATE_INACTIVE,
             label = "Hotspot & Tether",
-            subtitle = "Open Tether settings"
+            subtitle = "Open Tether settings",
+            iconRes = R.drawable.ic_tile_hotspot
         )
     }
 
     override fun onClick() {
-        val tetherIntent = Intent("android.settings.TETHER_SETTINGS")
-        if (tetherIntent.resolveActivity(packageManager) != null) {
-            launchAppIntent(tetherIntent)
-        } else {
-            launchAppIntent(Intent(Settings.ACTION_WIRELESS_SETTINGS))
-        }
+        SettingsTileUtils.open(
+            this,
+            { Intent("android.settings.TETHER_SETTINGS") },
+            { Intent().setClassName("com.android.settings", "com.android.settings.TetherSettings") },
+            { Intent(Settings.ACTION_WIRELESS_SETTINGS) }
+        )
     }
 }
 
 class SystemUiTunerTileService : BaseLabsTileService() {
     override fun onStartListening() {
         val canWrite = SystemUiTunerManager.hasWriteSecureSettings(this) || hasPrivilegedBridge()
+        val currentBlacklist = runCatching {
+            Settings.Secure.getString(contentResolver, "icon_blacklist").orEmpty()
+        }.getOrDefault("")
         updateTileState(
-            state = if (canWrite) Tile.STATE_INACTIVE else Tile.STATE_UNAVAILABLE,
+            state = when {
+                !canWrite -> Tile.STATE_UNAVAILABLE
+                currentBlacklist.isNotBlank() -> Tile.STATE_ACTIVE
+                else -> Tile.STATE_INACTIVE
+            },
             label = "Clean Status Bar",
-            subtitle = if (canWrite) "Tap to toggle" else "Needs Shizuku"
+            subtitle = when {
+                !canWrite -> "Needs Shizuku"
+                currentBlacklist.isNotBlank() -> "Clean Active"
+                else -> "Stock"
+            },
+            iconRes = R.drawable.ic_tile_statusbar
         )
     }
 
@@ -281,7 +334,8 @@ class SystemUiTunerTileService : BaseLabsTileService() {
             updateTileState(
                 state = if (targetProfile.id == "clean_statusbar") Tile.STATE_ACTIVE else Tile.STATE_INACTIVE,
                 label = "Clean Status Bar",
-                subtitle = targetProfile.name
+                subtitle = targetProfile.name,
+                iconRes = R.drawable.ic_tile_statusbar
             )
         }
     }
@@ -289,7 +343,12 @@ class SystemUiTunerTileService : BaseLabsTileService() {
 
 class DiagnosticsTileService : BaseLabsTileService() {
     override fun onStartListening() {
-        updateTileState(Tile.STATE_INACTIVE, "Diagnostics", "Open OmniShizuku")
+        updateTileState(
+            state = Tile.STATE_INACTIVE,
+            label = "Diagnostics",
+            subtitle = "Open OmniShizuku",
+            iconRes = R.drawable.ic_tile_diagnostics
+        )
     }
 
     override fun onClick() {
@@ -311,7 +370,8 @@ class ShizukuStatusTileService : BaseLabsTileService() {
             updateTileState(
                 state = if (active) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE,
                 label = "Shizuku Status",
-                subtitle = subtitle
+                subtitle = subtitle,
+                iconRes = R.drawable.ic_tile_shizuku_status
             )
         }
     }
