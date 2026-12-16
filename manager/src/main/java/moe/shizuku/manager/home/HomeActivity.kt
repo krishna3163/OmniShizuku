@@ -724,7 +724,21 @@ abstract class HomeActivity : AppActivity() {
                             Box(
                                 modifier = Modifier
                                     .fillMaxSize()
-                                    .then(verticalMotionModifier)
+                                    .then(
+                                        if (targetTab == 0 || targetTab == 3) {
+                                            verticalMotionModifier.then(
+                                                Modifier.scrollMotionBlur(
+                                                    listState = when (targetTab) {
+                                                        0 -> homeListState
+                                                        else -> computListState
+                                                    },
+                                                    enabled = false
+                                                )
+                                            )
+                                        } else {
+                                            Modifier
+                                        }
+                                    )
                             ) {
                             when (targetTab) {
                                 0 -> HomeScreen(

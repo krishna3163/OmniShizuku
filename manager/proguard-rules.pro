@@ -266,3 +266,8 @@
 }
 -dontwarn com.fleeksoft.ksoup.**
 -dontwarn org.slf4j.**
+
+# ------------------------------------------------------------------------------
+# LiteRT-LM (JNI FindClass lookups in liblitertlm_jni.so)
+# ------------------------------------------------------------------------------
+-keep class com.google.ai.edge.litertlm.** { *; }
