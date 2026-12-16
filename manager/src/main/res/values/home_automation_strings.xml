@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="home_automation_connectors_disabled_hint">Connectors are currently disabled. Enable them in Settings → Automation to allow incoming broadcast intents.</string>
+    <string name="home_automation_enable_connectors_button">Open Automation Settings</string>
+    <string name="home_automation_connectors_enabled_status">Connectors Active</string>
+    <string name="automation_action_label">Action</string>
+    <string name="automation_extra_auth_label">Extras (Auth Token)</string>
+    <string name="home_automation_shell_command_label">Shell / Termux command</string>
+    <string name="home_automation_copy_shell">Copy shell command</string>
+</resources>
