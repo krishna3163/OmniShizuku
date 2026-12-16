@@ -114,8 +114,10 @@ class ShizukuApplication : Application() {
         moe.shizuku.manager.receiver.UserUnlockedStarter.registerIfLocked(this)
         moe.shizuku.manager.receiver.WatchdogAlarmReceiver.schedule(this)
 
-        runCatching { moe.shizuku.manager.legacy.LegacyRishCompatibilityManager.init(this) }
-            .onFailure { Log.w("ShizukuApplication", "Legacy Rish compatibility init failed", it) }
+        kotlin.concurrent.thread(name = "legacy-rish-init") {
+            runCatching { moe.shizuku.manager.legacy.LegacyRishCompatibilityManager.init(this) }
+                .onFailure { Log.w("ShizukuApplication", "Legacy Rish compatibility init failed", it) }
+        }
 
         if (moe.shizuku.manager.manage.Hiding.isActive() || moe.shizuku.manager.manage.ForceDark.hasWorkToDo()) {
             kotlin.concurrent.thread(name = "hiding-watch-restart") {

@@ -271,13 +271,15 @@ class SystemUiTunerTileService : BaseLabsTileService() {
         tileScope.launch {
             val currentBlacklist = Settings.Secure.getString(contentResolver, "icon_blacklist").orEmpty()
             val targetProfile = if (currentBlacklist.isBlank()) {
-                SystemUiTunerManager.BUILT_IN_PROFILES.first { it.id == "clean_status" }
+                SystemUiTunerManager.BUILT_IN_PROFILES.firstOrNull { it.id == "clean_statusbar" }
+                    ?: SystemUiTunerManager.BUILT_IN_PROFILES.first()
             } else {
-                SystemUiTunerManager.BUILT_IN_PROFILES.first { it.id == "stock" }
+                SystemUiTunerManager.BUILT_IN_PROFILES.firstOrNull { it.id == "stock" }
+                    ?: SystemUiTunerManager.BUILT_IN_PROFILES.first()
             }
             SystemUiTunerManager.applyProfile(this@SystemUiTunerTileService, targetProfile)
             updateTileState(
-                state = if (targetProfile.id == "clean_status") Tile.STATE_ACTIVE else Tile.STATE_INACTIVE,
+                state = if (targetProfile.id == "clean_statusbar") Tile.STATE_ACTIVE else Tile.STATE_INACTIVE,
                 label = "Clean Status Bar",
                 subtitle = targetProfile.name
             )
