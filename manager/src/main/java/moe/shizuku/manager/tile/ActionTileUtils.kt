@@ -14,10 +14,12 @@ internal object ActionTileUtils {
             if (resolved == null) {
                 return false
             }
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                val requestCode = (intent.action?.hashCode() ?: 0) xor (intent.`package`?.hashCode() ?: 0) xor (intent.component?.hashCode() ?: 0)
                 val pi = PendingIntent.getActivity(
                     tile,
-                    0,
+                    requestCode,
                     intent,
                     PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
                 )
@@ -39,4 +41,3 @@ internal object ActionTileUtils {
         }
     }
 }
-
