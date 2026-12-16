@@ -228,10 +228,11 @@ object AxBridgeProtocol {
         isAxManager: Boolean,
         connectionState: AxPluginConnectionState = AxPluginConnectionState.CONNECTED
     ): String {
+        val effectiveTrusted = trusted || isAxManager
         val bridgeAllowed = module.enabled &&
-            (trusted || mode == ModuleSettings.AccessMode.FULL ||
+            (effectiveTrusted || mode == ModuleSettings.AccessMode.FULL ||
                 (mode == ModuleSettings.AccessMode.CUSTOM && ModuleSettings.getCustomPermissionsSafe())) &&
-            (module.declaresShellBridge || trusted || isAxManager)
+            (module.declaresShellBridge || effectiveTrusted)
 
         return buildModuleInfoJsonExplicit(
             module = module,
@@ -240,6 +241,8 @@ object AxBridgeProtocol {
             backgroundAllowed = backgroundAllowed,
             isAxManager = isAxManager,
             webBridgeAllowed = bridgeAllowed,
+            webNetworkAllowed = effectiveTrusted || mode == ModuleSettings.AccessMode.FULL,
+            webDownloadAllowed = effectiveTrusted || mode == ModuleSettings.AccessMode.FULL,
             connectionState = connectionState
         )
     }
@@ -273,8 +276,8 @@ object AxBridgeProtocol {
             put("axeronPlugin", module.axeronPlugin ?: 0L)
             put("connectionState", connectionState.name)
             put("permissions", JSONObject().apply {
-                put("action", module.enabled && (trusted || mode == ModuleSettings.AccessMode.FULL))
-                put("service", module.enabled && (trusted || mode == ModuleSettings.AccessMode.FULL) && backgroundAllowed)
+                put("action", module.enabled && (trusted || isAxManager || mode == ModuleSettings.AccessMode.FULL))
+                put("service", module.enabled && (trusted || isAxManager || (mode == ModuleSettings.AccessMode.FULL && backgroundAllowed)))
                 put("webBridge", webBridgeAllowed)
                 put("webNetwork", webNetworkAllowed)
                 put("webDownload", webDownloadAllowed)
@@ -294,7 +297,7 @@ object AxBridgeProtocol {
             return '__' + prefix + '_' + Date.now() + '_' + callbackSeq;
         }
         function getBridge() {
-            return window.ksu || window.Axeron || window.axmanager || window.Shizuku || null;
+            return window.ksu || window.Axeron || window.AxManager || window.AXManager || window.axmanager || window.OmniShizuku || window.Nightzuku || window.Shizuku || null;
         }
         export function exec(command, options = {}) {
             return new Promise((resolve) => {
