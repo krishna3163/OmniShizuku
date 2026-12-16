@@ -27,6 +27,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
@@ -53,6 +54,14 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Apps
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material.icons.rounded.Error
+import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.RestartAlt
+import androidx.compose.material.icons.rounded.StopCircle
+import androidx.compose.material.icons.rounded.SystemUpdate
+import androidx.compose.material.icons.rounded.WifiTethering
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.NearMe
@@ -70,6 +79,7 @@ import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
@@ -117,7 +127,11 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import moe.shizuku.manager.ui.compose.scrollMotionBlur
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
@@ -688,20 +702,38 @@ abstract class HomeActivity : AppActivity() {
                             // internally; pages 0 (Home) and 2 (Comput) use raw
                             // LazyColumns, so the blur is applied here instead.
                             // This keeps exactly one blur layer per page.
-                            val needsOuterBlur = targetTab == 0 || targetTab == 3
-                            val verticalListState = when (targetTab) {
-                                0 -> homeListState
-                                else -> computListState
+                            val verticalMotionModifier = if (motionBlurEnabled) {
+                                val listStateForBlur = when (targetTab) {
+                                    0 -> homeListState
+                                    3 -> computListState
+                                    else -> null
+                                }
+                                if (listStateForBlur != null) {
+                                    Modifier.scrollMotionBlur(
+                                        listState = listStateForBlur,
+                                        enabled = true,
+                                        intensity = motionBlurIntensity,
+                                        strength = motionBlurStrength
+                                    )
+                                } else {
+                                    Modifier
+                                }
+                            } else {
+                                Modifier
                             }
                             Box(
-                                modifier = Modifier.fillMaxSize()
+                                modifier = Modifier
+                                    .fillMaxSize()
                                     .then(
-                                        if (needsOuterBlur) {
-                                            Modifier.scrollMotionBlur(
-                                                listState = verticalListState,
-                                                enabled = motionBlurEnabled,
-                                                intensity = motionBlurIntensity,
-                                                strength = motionBlurStrength
+                                        if (targetTab == 0 || targetTab == 3) {
+                                            verticalMotionModifier.then(
+                                                Modifier.scrollMotionBlur(
+                                                    listState = when (targetTab) {
+                                                        0 -> homeListState
+                                                        else -> computListState
+                                                    },
+                                                    enabled = false
+                                                )
                                             )
                                         } else {
                                             Modifier
@@ -804,6 +836,9 @@ abstract class HomeActivity : AppActivity() {
                                     isVisible = targetTab == 0 && selectedTab == 0,
                                     onOpenDeviceInfo = {
                                         activeDetail = moe.shizuku.manager.ui.Detail.DEVICE_INFO
+                                    },
+                                    onOpenAppearance = {
+                                        activeDetail = moe.shizuku.manager.ui.Detail.THEME_SETTINGS
                                     },
                                     listState = homeListState
                                 )
@@ -1522,17 +1557,15 @@ private fun pagerOffsetBlur(
     strength: Int
 ): androidx.compose.ui.unit.Dp {
     if (!enabled) return 0.dp
-    val offset = kotlin.math.abs(offsetFraction).coerceIn(0f, 1f)
-    if (offset <= 0.001f) return 0.dp
-    val maxRadius = (intensity.coerceIn(0, 100) / 100f) * 24f
-    if (maxRadius <= 0.01f) return 0.dp
-    val sensitivity = 0.5f + (strength.coerceIn(0, 100) / 100f)
-    return (offset * maxRadius * sensitivity).dp
+    val absFraction = kotlin.math.abs(offsetFraction).coerceIn(0f, 1f)
+    if (absFraction < 0.01f) return 0.dp
+    val maxBlur = (intensity / 100f) * (strength / 100f) * 14f
+    return (absFraction * maxBlur).dp
 }
 
 internal data class HomeButtonSpec(
-    @param:StringRes val label: Int,
-    @param:DrawableRes val icon: Int = 0,
+    @StringRes val label: Int,
+    @DrawableRes val icon: Int = 0,
     val imageVector: androidx.compose.ui.graphics.vector.ImageVector? = null,
     val primary: Boolean = false,
     val enabled: Boolean = true,
@@ -1568,6 +1601,7 @@ private fun HomeScreen(
     dhizukuEnabled: Boolean,
     isVisible: Boolean,
     onOpenDeviceInfo: () -> Unit,
+    onOpenAppearance: () -> Unit = {},
     onOpenAutomationSettings: () -> Unit = {},
     listState: LazyListState = rememberLazyListState()
 ) {
@@ -1648,24 +1682,108 @@ private fun HomeScreen(
     val scope = rememberCoroutineScope()
     var isRefreshing by remember { mutableStateOf(false) }
     var showAutomationSheet by remember { mutableStateOf(false) }
+    var isCheckingUpdate by remember { mutableStateOf(false) }
+    var manualUpdateResult by remember { mutableStateOf<SheveryAppUpdateResult?>(null) }
     val pullToRefreshState = rememberPullToRefreshState()
+
+    manualUpdateResult?.let { updateResult ->
+        SheveryAppUpdateDialog(
+            result = updateResult,
+            onDismiss = { manualUpdateResult = null }
+        )
+    }
 
     Scaffold(
         contentWindowInsets = WindowInsets(0.dp),
         topBar = {
-            TopAppBar(
-                title = {
-                    Text(
-                        text = stringResource(R.string.app_name),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+            Column {
+                TopAppBar(
+                    title = {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Image(
+                                painter = painterResource(R.drawable.ic_launcher_hd),
+                                contentDescription = stringResource(R.string.app_name),
+                                modifier = Modifier
+                                    .size(36.dp)
+                                    .clip(RoundedCornerShape(10.dp))
+                            )
+                            Text(
+                                text = stringResource(R.string.app_name),
+                                style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.SemiBold),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    },
+                    actions = {
+                        Surface(
+                            onClick = {
+                                if (!isCheckingUpdate) {
+                                    isCheckingUpdate = true
+                                    scope.launch {
+                                        val res = runCatching {
+                                            SheveryUpdateChecker.getInstance().checkAppUpdate(context)
+                                        }.getOrNull()
+                                        isCheckingUpdate = false
+                                        val latest = res?.latestVersion
+                                        val url = res?.downloadUrl
+                                        if (res != null && res.error == null && res.hasUpdate &&
+                                            !latest.isNullOrBlank() && !url.isNullOrBlank() &&
+                                            SheveryUpdateChecker.isTagNewerThanInstalled(latest)
+                                        ) {
+                                            manualUpdateResult = res
+                                        } else if (res?.error != null) {
+                                            Toast.makeText(context, res.error, Toast.LENGTH_SHORT).show()
+                                        } else {
+                                            Toast.makeText(context, "OmniShizuku is up to date", Toast.LENGTH_SHORT).show()
+                                        }
+                                    }
+                                }
+                            },
+                            shape = CircleShape,
+                            color = MaterialTheme.colorScheme.surfaceContainer,
+                            modifier = Modifier.size(40.dp)
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = if (isCheckingUpdate) Icons.Rounded.CheckCircle else Icons.Rounded.SystemUpdate,
+                                    contentDescription = "Check for updates",
+                                    tint = MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                        }
+                        Spacer(Modifier.width(6.dp))
+                        Surface(
+                            onClick = onOpenAppearance,
+                            shape = CircleShape,
+                            color = MaterialTheme.colorScheme.surfaceContainer,
+                            modifier = Modifier.size(40.dp)
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Palette,
+                                    contentDescription = "Appearance",
+                                    tint = MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                        }
+                        Spacer(Modifier.width(8.dp))
+                    },
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.95f),
+                        scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer
                     )
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surface,
-                    scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer
                 )
-            )
+                HorizontalDivider(
+                    thickness = 1.dp,
+                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f)
+                )
+            }
         }
     ) { innerPadding ->
         Box(
@@ -1888,12 +2006,19 @@ private fun HomeScreen(
             }
 
             item {
-                moe.shizuku.manager.ui.component.LiveDeviceInfoSection()
+                HomeLiveDeviceInfoSection()
             }
 
             item {
-                DiagnosticsCard(
-                    diagnostics = diagnostics,
+                HomeDiagnosticsCard(
+                    status = status,
+                    grantedCount = grantedCount,
+                    isRooted = isRooted,
+                    watchdogEnabled = watchdogEnabled,
+                    dhizukuEnabled = dhizukuEnabled,
+                    tcpMode = tcpMode,
+                    launchMode = launchMode,
+                    diagnosticsText = diagnostics,
                     onCopyDiagnostics = onCopyDiagnostics
                 )
             }
@@ -1973,75 +2098,71 @@ private fun StatusHero(
         buildServiceSummary(context, status)
     }
 
+    val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+    val badgeBg = if (running) {
+        if (isDark) Color(0xFF064E3B) else Color(0xFFD1FAE5)
+    } else {
+        if (isDark) Color(0xFF451A03) else Color(0xFFFEF3C7)
+    }
+    val badgeTint = if (running) {
+        if (isDark) Color(0xFFA7F3D0) else Color(0xFF065F46)
+    } else {
+        if (isDark) Color(0xFFFDE68A) else Color(0xFF92400E)
+    }
+
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(28.dp),
-        color = if (running) {
-            MaterialTheme.colorScheme.primaryContainer
-        } else {
-            MaterialTheme.colorScheme.surfaceContainerHigh
-        }
+        shape = RoundedCornerShape(24.dp),
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
     ) {
         Column(
-            modifier = Modifier.padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
                 Surface(
-                    modifier = Modifier.size(56.dp),
+                    modifier = Modifier.size(44.dp),
                     shape = CircleShape,
-                    color = if (running) {
-                        MaterialTheme.colorScheme.primary
-                    } else {
-                        MaterialTheme.colorScheme.surfaceContainerHighest
-                    }
+                    color = badgeBg
                 ) {
                     Box(contentAlignment = Alignment.Center) {
-                        ShizukuIcon(
-                            icon = if (running) R.drawable.ic_server_ok_24dp else R.drawable.ic_server_error_24dp,
+                        Icon(
+                            imageVector = if (running) Icons.Rounded.CheckCircle else Icons.Rounded.Error,
                             contentDescription = null,
-                            tint = if (running) {
-                                MaterialTheme.colorScheme.onPrimary
-                            } else {
-                                MaterialTheme.colorScheme.onSurfaceVariant
-                            },
-                            modifier = Modifier.size(28.dp)
+                            tint = badgeTint,
+                            modifier = Modifier.size(24.dp)
                         )
                     }
                 }
-                Spacer(Modifier.width(16.dp))
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
                     Text(
                         text = title,
-                        style = MaterialTheme.typography.titleLargeEmphasized,
+                        style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
-                        color = if (running) {
-                            MaterialTheme.colorScheme.onPrimaryContainer
-                        } else {
-                            MaterialTheme.colorScheme.onSurface
-                        }
+                        color = MaterialTheme.colorScheme.onSurface
                     )
                     if (summary.isNotBlank()) {
                         Text(
                             text = summary,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = if (running) {
-                                MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.75f)
-                            } else {
-                                MaterialTheme.colorScheme.onSurfaceVariant
-                            }
+                            style = MaterialTheme.typography.bodySmall,
+                            fontFamily = FontFamily.Monospace,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                     if (!uptime.isNullOrEmpty()) {
                         Text(
                             text = stringResource(R.string.home_status_uptime, uptime),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = if (running) {
-                                MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.75f)
-                            } else {
-                                MaterialTheme.colorScheme.onSurfaceVariant
-                            }
+                            style = MaterialTheme.typography.bodySmall,
+                            fontFamily = FontFamily.Monospace,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                 }
@@ -2053,42 +2174,119 @@ private fun StatusHero(
                 }
             }
 
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                if (running) {
+            if (running) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
                     if (adbPermission) {
-                        Button(onClick = onManageApps) {
-                            ButtonIcon(R.drawable.ic_system_icon)
-                            Text(stringResource(R.string.home_manage_apps_button))
+                        Button(
+                            onClick = onManageApps,
+                            modifier = Modifier.weight(1f),
+                            shape = CircleShape,
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Apps,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            Text(
+                                text = stringResource(R.string.home_manage_apps_button),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
                         }
                     }
                     if (status.uid == 0) {
-                        FilledTonalButton(onClick = onStartRoot) {
-                            ButtonIcon(R.drawable.ic_server_restart)
-                            Text(stringResource(R.string.home_root_button_restart))
+                        FilledTonalButton(
+                            onClick = onStartRoot,
+                            modifier = Modifier.weight(1f),
+                            shape = CircleShape,
+                            colors = ButtonDefaults.filledTonalButtonColors(
+                                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                contentColor = MaterialTheme.colorScheme.onSurface
+                            ),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.RestartAlt,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            Text(
+                                text = stringResource(R.string.home_root_button_restart),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
                         }
                     }
-                    FilledTonalButton(onClick = onStop) {
-                        ButtonIcon(R.drawable.ic_close_24)
-                        Text(stringResource(R.string.action_stop))
+                    FilledTonalButton(
+                        onClick = onStop,
+                        modifier = Modifier.weight(1f),
+                        shape = CircleShape,
+                        colors = ButtonDefaults.filledTonalButtonColors(
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            contentColor = MaterialTheme.colorScheme.onSurface
+                        ),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.StopCircle,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            text = stringResource(R.string.action_stop),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
                     }
-                } else if (isPrimaryUser) {
+                }
+            } else if (isPrimaryUser) {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
                     if (isRooted) {
-                        Button(onClick = onStartRoot) {
+                        Button(
+                            onClick = onStartRoot,
+                            shape = CircleShape
+                        ) {
                             ButtonIcon(R.drawable.ic_server_start_24dp)
                             Text(stringResource(R.string.home_root_button_start))
                         }
                     }
                     if (canUseWirelessAdb) {
-                        FilledTonalButton(onClick = onStartWirelessAdb) {
-                            ButtonIcon(R.drawable.ic_wadb_24)
+                        FilledTonalButton(
+                            onClick = onStartWirelessAdb,
+                            shape = CircleShape,
+                            colors = ButtonDefaults.filledTonalButtonColors(
+                                containerColor = MaterialTheme.colorScheme.primaryContainer,
+                                contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                            )
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.WifiTethering,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(Modifier.width(6.dp))
                             Text(stringResource(R.string.home_wireless_adb_title))
                         }
                     }
                     if (dhizukuEnabled) {
-                        FilledTonalButton(onClick = onStartDhizuku) {
+                        FilledTonalButton(
+                            onClick = onStartDhizuku,
+                            shape = CircleShape,
+                            colors = ButtonDefaults.filledTonalButtonColors(
+                                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                contentColor = MaterialTheme.colorScheme.onSurface
+                            )
+                        ) {
                             ButtonIcon(R.drawable.ic_system_icon)
                             Text(stringResource(R.string.home_dhizuku_title))
                         }
@@ -2122,13 +2320,57 @@ private fun ManageAppsCard(
         stringResource(R.string.home_status_service_not_running, stringResource(R.string.app_name))
     }
 
-    SimpleActionCard(
-        icon = R.drawable.ic_system_icon,
-        title = title,
-        body = body,
-        enabled = running,
-        onClick = onClick
-    )
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(enabled = running, onClick = onClick)
+            .alpha(if (running) 1f else 0.56f),
+        shape = RoundedCornerShape(24.dp),
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
+    ) {
+        Row(
+            modifier = Modifier.padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Surface(
+                modifier = Modifier.size(40.dp),
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.secondaryContainer
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = Icons.Rounded.Apps,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(22.dp)
+                    )
+                }
+            }
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Text(
+                    text = body,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            Icon(
+                imageVector = Icons.Rounded.ChevronRight,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
 }
 
 @Composable
@@ -2140,10 +2382,10 @@ private fun QuickActionsPills(
     onPairWirelessAdb: () -> Unit,
     onOpenWirelessGuide: () -> Unit
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             QuickActionPill(
                 icon = Icons.Rounded.Terminal,
@@ -2153,7 +2395,7 @@ private fun QuickActionsPills(
             )
             if (isPrimaryUser) {
                 QuickActionPill(
-                    icon = Icons.Rounded.Wifi,
+                    icon = Icons.Rounded.WifiTethering,
                     label = stringResource(R.string.home_quick_wireless),
                     onClick = onStartWirelessAdb
                 )
@@ -2165,9 +2407,15 @@ private fun QuickActionsPills(
             }
         }
         if (isPrimaryUser) {
-            TextButton(onClick = onOpenWirelessGuide) {
-                Text(stringResource(R.string.home_wireless_adb_view_guide_button))
-            }
+            Text(
+                text = stringResource(R.string.home_wireless_adb_view_guide_button),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(6.dp))
+                    .clickable(onClick = onOpenWirelessGuide)
+                    .padding(horizontal = 4.dp, vertical = 2.dp)
+            )
         }
     }
 }
@@ -2182,33 +2430,31 @@ private fun QuickActionPill(
     Surface(
         onClick = onClick,
         enabled = enabled,
-        shape = RoundedCornerShape(percent = 50),
-        color = if (enabled) {
-            MaterialTheme.colorScheme.secondaryContainer
-        } else {
-            MaterialTheme.colorScheme.surfaceContainerHigh
-        }
+        shape = CircleShape,
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)),
+        modifier = Modifier.alpha(if (enabled) 1f else 0.56f)
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 18.dp, vertical = 12.dp),
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             Icon(
                 imageVector = icon,
                 contentDescription = null,
                 tint = if (enabled) {
-                    MaterialTheme.colorScheme.onSecondaryContainer
+                    MaterialTheme.colorScheme.primary
                 } else {
                     MaterialTheme.colorScheme.onSurfaceVariant
                 },
-                modifier = Modifier.size(20.dp)
+                modifier = Modifier.size(16.dp)
             )
             Text(
                 text = label,
-                style = MaterialTheme.typography.labelLarge,
+                style = MaterialTheme.typography.labelMedium,
                 color = if (enabled) {
-                    MaterialTheme.colorScheme.onSecondaryContainer
+                    MaterialTheme.colorScheme.onSurface
                 } else {
                     MaterialTheme.colorScheme.onSurfaceVariant
                 }
@@ -2391,75 +2637,46 @@ private fun AutomationBottomSheet(
                             )
                         }
                         Text(
-                            text = stringResource(R.string.home_automation_connectors_disabled_warning),
+                            text = stringResource(R.string.home_automation_connectors_disabled_hint),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onErrorContainer
                         )
                         Button(
                             onClick = onOpenAutomationSettings,
+                            modifier = Modifier.fillMaxWidth(),
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = MaterialTheme.colorScheme.error,
                                 contentColor = MaterialTheme.colorScheme.onError
-                            ),
-                            shape = RoundedCornerShape(10.dp),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            ShizukuIcon(
-                                icon = R.drawable.ic_settings_outline_24dp,
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp),
-                                tint = MaterialTheme.colorScheme.onError
                             )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(stringResource(R.string.home_automation_open_settings))
+                        ) {
+                            Text(stringResource(R.string.home_automation_enable_connectors_button))
                         }
                     }
                 }
             } else {
                 Surface(
                     shape = RoundedCornerShape(16.dp),
-                    color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f)
+                    color = MaterialTheme.colorScheme.primaryContainer
                 ) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(14.dp),
+                            .padding(horizontal = 14.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Box(
                             modifier = Modifier
                                 .size(10.dp)
                                 .background(MaterialTheme.colorScheme.primary, CircleShape)
                         )
-                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text(
-                                text = stringResource(R.string.home_automation_connectors_active),
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.onSecondaryContainer
-                            )
-                            Text(
-                                text = stringResource(R.string.home_automation_connectors_active_desc),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.8f)
-                            )
-                        }
+                        Text(
+                            text = stringResource(R.string.home_automation_connectors_enabled_status),
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer
+                        )
                     }
-                }
-            }
-
-            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R && !EnvironmentUtils.isTelevision() && !EnvironmentUtils.isRooted()) {
-                Surface(
-                    shape = RoundedCornerShape(14.dp),
-                    color = MaterialTheme.colorScheme.tertiaryContainer
-                ) {
-                    Text(
-                        text = stringResource(R.string.home_automation_device_restriction, "adb tcpip 5555"),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onTertiaryContainer,
-                        modifier = Modifier.padding(12.dp)
-                    )
                 }
             }
 
@@ -2469,50 +2686,41 @@ private fun AutomationBottomSheet(
                     .horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                listOf(
-                    Command.START to stringResource(R.string.automation_action_start),
-                    Command.STOP to stringResource(R.string.automation_action_stop),
-                    Command.RESTART to stringResource(R.string.automation_action_restart),
-                    Command.TOGGLE to stringResource(R.string.automation_action_toggle)
-                ).forEach { (cmd, label) ->
+                Command.entries.forEach { command ->
+                    val label = when (command) {
+                        Command.START -> stringResource(R.string.automation_action_start)
+                        Command.STOP -> stringResource(R.string.automation_action_stop)
+                        Command.RESTART -> stringResource(R.string.automation_action_restart)
+                        Command.TOGGLE -> stringResource(R.string.automation_action_toggle)
+                    }
                     FilterChip(
-                        selected = selectedCommand == cmd,
-                        onClick = { selectedCommand = cmd },
+                        selected = selectedCommand == command,
+                        onClick = { selectedCommand = command },
                         label = { Text(label) }
                     )
                 }
             }
 
             AutomationFieldRow(
-                label = stringResource(R.string.home_automation_label_action),
+                label = stringResource(R.string.automation_action_label),
                 value = action,
                 onCopy = { copy(action) }
             )
 
             AutomationFieldRow(
-                label = stringResource(R.string.home_automation_label_package),
+                label = stringResource(R.string.automation_package_label),
                 value = context.packageName,
                 onCopy = { copy(context.packageName) }
             )
 
             AutomationFieldRow(
-                label = stringResource(R.string.home_automation_label_target),
-                value = "${context.packageName}/${PluginContract.MANAGER_PACKAGE}.tasker.PluginReceiver",
-                onCopy = { copy("${context.packageName}/com.hamondev.shevery.tasker.PluginReceiver") }
-            )
-
-            AutomationFieldRow(
-                label = stringResource(R.string.home_automation_label_extras),
-                value = "auth: $authToken",
-                onCopy = { copy(authToken) },
+                label = stringResource(R.string.automation_extra_auth_label),
+                value = authToken,
+                onCopy = { copy("auth=$authToken") },
                 trailing = {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        IconButton(onClick = { showRegenerateDialog = true }) {
-                            ShizukuIcon(
-                                icon = R.drawable.ic_server_restart,
-                                contentDescription = stringResource(R.string.home_automation_regenerate_token),
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        TextButton(onClick = { showRegenerateDialog = true }) {
+                            Text(stringResource(R.string.home_automation_regenerate_token))
                         }
                         IconButton(onClick = { copy(authToken) }) {
                             ShizukuIcon(
@@ -2526,23 +2734,27 @@ private fun AutomationBottomSheet(
             )
 
             AutomationFieldRow(
-                label = stringResource(R.string.home_automation_label_shell),
+                label = stringResource(R.string.home_automation_shell_command_label),
                 value = shellCommand,
                 onCopy = { copy(shellCommand) }
             )
 
-            FilledTonalButton(
-                onClick = onOpenAutomationSettings,
+            Row(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(14.dp)
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                ShizukuIcon(
-                    icon = R.drawable.ic_settings_outline_24dp,
-                    contentDescription = null,
-                    modifier = Modifier.size(18.dp)
-                )
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(stringResource(R.string.home_automation_open_settings))
+                OutlinedButton(
+                    onClick = onOpenAutomationSettings,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text(stringResource(R.string.home_automation_open_settings))
+                }
+                Button(
+                    onClick = { copy(shellCommand) },
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text(stringResource(R.string.home_automation_copy_shell))
+                }
             }
         }
     }
@@ -2661,59 +2873,64 @@ internal fun HomeCard(
             .fillMaxWidth()
             .then(clickableModifier)
             .alpha(if (enabled) 1f else 0.56f),
-        shape = MaterialTheme.shapes.extraLarge,
+        shape = RoundedCornerShape(24.dp),
         color = MaterialTheme.colorScheme.surfaceContainer,
-        border = BorderStroke(OmniTokens.hairlineWidth, OmniTokens.hairlineColor())
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
     ) {
-        Row(
-            modifier = Modifier.padding(18.dp),
-            horizontalArrangement = Arrangement.spacedBy(16.dp)
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Surface(
-                modifier = Modifier.size(44.dp),
-                shape = CircleShape,
-                color = MaterialTheme.colorScheme.primaryContainer
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.Top
             ) {
-                Box(contentAlignment = Alignment.Center) {
-                    if (imageVector != null) {
-                        ShizukuIcon(
-                            imageVector = imageVector,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                            modifier = Modifier.size(24.dp)
-                        )
-                    } else if (icon != 0) {
-                        ShizukuIcon(
-                            icon = icon,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                            modifier = Modifier.size(24.dp)
+                Surface(
+                    modifier = Modifier.size(40.dp),
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.secondaryContainer
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        if (imageVector != null) {
+                            ShizukuIcon(
+                                imageVector = imageVector,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(22.dp)
+                            )
+                        } else if (icon != 0) {
+                            ShizukuIcon(
+                                icon = icon,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(22.dp)
+                            )
+                        }
+                    }
+                }
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    if (body.isNotBlank()) {
+                        Text(
+                            text = body,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                 }
-            }
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                if (body.isNotBlank()) {
-                    Text(
-                        text = body,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                if (trailing != null) {
+                    trailing()
                 }
-                content()
             }
-            if (trailing != null) {
-                trailing()
-            }
+            content()
         }
     }
 }
@@ -2722,37 +2939,56 @@ internal fun HomeCard(
 internal fun HomeButtons(buttons: List<HomeButtonSpec>) {
     if (buttons.isEmpty()) return
 
-    Spacer(Modifier.height(8.dp))
     FlowRow(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         buttons.forEach { button ->
             if (button.primary) {
-                Button(
+                FilledTonalButton(
                     enabled = button.enabled,
                     onClick = button.onClick,
-                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp)
+                    shape = CircleShape,
+                    colors = ButtonDefaults.filledTonalButtonColors(
+                        containerColor = MaterialTheme.colorScheme.primaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                    ),
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
                 ) {
                     ButtonIcon(button.icon, button.imageVector)
-                    Text(stringResource(button.label))
+                    Text(
+                        text = stringResource(button.label),
+                        style = MaterialTheme.typography.labelMedium
+                    )
                 }
             } else if (button.enabled) {
                 FilledTonalButton(
                     onClick = button.onClick,
-                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp)
+                    shape = CircleShape,
+                    colors = ButtonDefaults.filledTonalButtonColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        contentColor = MaterialTheme.colorScheme.onSurface
+                    ),
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
                 ) {
                     ButtonIcon(button.icon, button.imageVector)
-                    Text(stringResource(button.label))
+                    Text(
+                        text = stringResource(button.label),
+                        style = MaterialTheme.typography.labelMedium
+                    )
                 }
             } else {
                 OutlinedButton(
                     enabled = false,
                     onClick = button.onClick,
-                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp)
+                    shape = CircleShape,
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
                 ) {
                     ButtonIcon(button.icon, button.imageVector)
-                    Text(stringResource(button.label))
+                    Text(
+                        text = stringResource(button.label),
+                        style = MaterialTheme.typography.labelMedium
+                    )
                 }
             }
         }
