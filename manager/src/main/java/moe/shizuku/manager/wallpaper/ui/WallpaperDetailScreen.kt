@@ -170,7 +170,7 @@ fun WallpaperDetailScreen(
             state = pagerState,
             modifier = Modifier.fillMaxSize()
         ) { page ->
-            val pageItem = items[page]
+            val pageItem = items.getOrNull(page) ?: return@HorizontalPager
             var scale by remember(pageItem.id) { mutableFloatStateOf(1f) }
             var offset by remember(pageItem.id) { mutableStateOf(Offset.Zero) }
             val transformState = rememberTransformableState { zoomChange, panChange, _ ->

@@ -81,7 +81,10 @@ import moe.shizuku.manager.install.engine.InstallExecutionEngine
 import moe.shizuku.manager.install.engine.InstallExecutionResult
 import moe.shizuku.manager.install.engine.InstallHistoryStore
 import moe.shizuku.manager.install.engine.InstallProfileStore
+import moe.shizuku.manager.install.engine.InstallReasonOption
 import moe.shizuku.manager.install.engine.InstallUiMode
+import moe.shizuku.manager.install.engine.PackageSourceOption
+import moe.shizuku.manager.install.engine.ToastPreference
 import moe.shizuku.manager.ui.component.televisionTextInput
 import moe.shizuku.manager.ui.theme.OmniTokens
 import moe.shizuku.manager.R
@@ -154,7 +157,9 @@ fun InstallerScreen(path: String?, bottomPadding: Dp, onBack: () -> Unit) {
     var allProfiles by remember { mutableStateOf(InstallProfileStore.loadAll(context)) }
     var backends by remember { mutableStateOf(InstallExecutionEngine.probeBackends(context)) }
     var adbVerifyStatus by remember { mutableStateOf<AdbVerificationStatus?>(null) }
+    var deviceUsers by remember { mutableStateOf(listOf("current" to "Current User", "all" to "All Users")) }
     var validationReport by remember { mutableStateOf<ApkValidationReport?>(null) }
+    var selectedSplits by remember { mutableStateOf<Set<String>>(emptySet()) }
     var lastExecutionResult by remember { mutableStateOf<InstallExecutionResult?>(null) }
     var showProfileEditor by remember { mutableStateOf(false) }
     var showHistorySheet by remember { mutableStateOf(false) }
@@ -172,7 +177,10 @@ fun InstallerScreen(path: String?, bottomPadding: Dp, onBack: () -> Unit) {
                 bypassLowTargetSdk = activeProfile.bypassLowTargetSdk,
                 user = activeProfile.userId,
                 installerPackage = activeProfile.installSource.takeIf { it.isNotBlank() },
-                dexoptFilter = activeProfile.dexoptFilter.takeIf { it.isNotBlank() }
+                dexoptFilter = activeProfile.dexoptFilter.takeIf { it.isNotBlank() },
+                installReason = activeProfile.installReason,
+                packageSource = activeProfile.packageSource,
+                requestUpdateOwnership = activeProfile.requestUpdateOwnership
             )
         )
     }
@@ -186,6 +194,7 @@ fun InstallerScreen(path: String?, bottomPadding: Dp, onBack: () -> Unit) {
     LaunchedEffect(Unit) {
         backends = withContext(Dispatchers.IO) { InstallExecutionEngine.probeBackends(context) }
         adbVerifyStatus = InstallExecutionEngine.probeAdbVerification(context)
+        deviceUsers = InstallExecutionEngine.probeDeviceUsers()
     }
 
     // What the package says about itself, read as soon as one is chosen: this is the screen's
@@ -196,6 +205,7 @@ fun InstallerScreen(path: String?, bottomPadding: Dp, onBack: () -> Unit) {
     var unreadable by remember { mutableStateOf(false) }
     var batchQueue by remember { mutableStateOf<List<Uri>>(emptyList()) }
     var batchNames by remember { mutableStateOf<List<String>>(emptyList()) }
+    var batchSelected by remember { mutableStateOf<Set<Int>>(emptySet()) }
     var batchResults by remember { mutableStateOf<List<BatchInstallResult>>(emptyList()) }
     var batchRunning by remember { mutableStateOf(false) }
     var batchCurrent by remember { mutableIntStateOf(0) }
@@ -212,7 +222,13 @@ fun InstallerScreen(path: String?, bottomPadding: Dp, onBack: () -> Unit) {
         if (isArchive(file)) {
             val localFile = java.io.File(file)
             if (localFile.isFile) {
-                validationReport = ApkValidator.inspect(context, localFile, null, null, null, null)
+                val rep = ApkValidator.inspect(context, localFile, null, null, null, null)
+                validationReport = rep
+                selectedSplits = if (activeProfile.selectAllSplitsDefault) {
+                    rep.splitEntries.filter { it.compatible || it.isBase }.map { it.displayName }.toSet()
+                } else {
+                    rep.splitEntries.filter { it.isBase }.map { it.displayName }.toSet()
+                }
             }
             return@LaunchedEffect
         }
@@ -227,7 +243,8 @@ fun InstallerScreen(path: String?, bottomPadding: Dp, onBack: () -> Unit) {
                 packageName = read?.packageName,
                 apkVersionCode = read?.versionCode,
                 minSdk = read?.minSdk,
-                targetSdk = read?.targetSdk
+                targetSdk = read?.targetSdk,
+                requestedPermissions = read?.permissions.orEmpty()
             )
         } else null
         reading = false
@@ -238,10 +255,13 @@ fun InstallerScreen(path: String?, bottomPadding: Dp, onBack: () -> Unit) {
     }
 
     suspend fun perform(file: String, silent: Boolean = false) {
+        val baseOptions = options.copy(
+            selectedSplitNames = selectedSplits.takeIf { it.isNotEmpty() }
+        )
         val chosenOptions = if (silent) {
-            options.copy(replace = true, skipVerification = true)
+            baseOptions.copy(replace = true, skipVerification = true)
         } else {
-            options
+            baseOptions
         }
         val effectiveProfile = if (silent && activeProfile.backend == InstallBackendMode.NO_PRIVILEGE) {
             activeProfile
@@ -280,7 +300,13 @@ fun InstallerScreen(path: String?, bottomPadding: Dp, onBack: () -> Unit) {
         } else {
             AppInstall.Outcome.Failed("${execRes.reason.label}: ${execRes.message}")
         }
-        if (activeProfile.showToast) {
+        val toastPref = activeProfile.effectiveToastPreference()
+        val shouldToast = when (toastPref) {
+            ToastPreference.NEVER -> false
+            ToastPreference.ALWAYS -> true
+            ToastPreference.IMPORTANT_ONLY -> !execRes.success || silent
+        }
+        if (shouldToast) {
             Toast.makeText(context, execRes.message, Toast.LENGTH_SHORT).show()
         }
         running = false
@@ -325,14 +351,16 @@ fun InstallerScreen(path: String?, bottomPadding: Dp, onBack: () -> Unit) {
         batchNames = batchQueue.mapIndexed { index, uri ->
             displayName(context, uri) ?: context.getString(R.string.install_bulk_file, index + 1)
         }
+        batchSelected = if (activeProfile.selectAllApksBatchDefault) batchQueue.indices.toSet() else emptySet()
         batchSelectionWarning = selected.size > MAX_BATCH_INSTALLS
         batchResults = emptyList()
         batchCurrent = 0
     }
 
     fun installBatch() {
-        if (batchRunning || batchQueue.isEmpty()) return
-        val queue = batchQueue
+        val selectedIndices = batchSelected.sorted().filter { it in batchQueue.indices }
+        if (batchRunning || selectedIndices.isEmpty()) return
+        val queue = selectedIndices.map { batchQueue[it] }
         val selectedOptions = options
         batchResults = emptyList()
         batchRunning = true
@@ -531,12 +559,30 @@ fun InstallerScreen(path: String?, bottomPadding: Dp, onBack: () -> Unit) {
                 if (isArchive(chosen)) {
                     item { BundleNoteCard(isZip = chosen.endsWith(".zip", ignoreCase = true)) }
                     validationReport?.let { rep ->
-                        item { ValidationInspectionCard(report = rep, minSdk = null) }
+                        item { ValidationInspectionCard(report = rep, minSdk = null, targetSdk = null) }
+                        if (rep.splitEntries.isNotEmpty()) {
+                            item {
+                                SplitSelectorCard(
+                                    splits = rep.splitEntries,
+                                    selectedSplits = selectedSplits,
+                                    onToggleSplit = { name ->
+                                        selectedSplits = if (name in selectedSplits) {
+                                            selectedSplits - name
+                                        } else {
+                                            selectedSplits + name
+                                        }
+                                    },
+                                    onSelectAll = {
+                                        selectedSplits = rep.splitEntries.map { it.displayName }.toSet()
+                                    }
+                                )
+                            }
+                        }
                     }
                 } else {
                     item { PackageDetailsCard(details, installed, reading, unreadable) }
                     validationReport?.let { rep ->
-                        item { ValidationInspectionCard(report = rep, minSdk = details?.minSdk) }
+                        item { ValidationInspectionCard(report = rep, minSdk = details?.minSdk, targetSdk = details?.targetSdk) }
                     }
                 }
             }
@@ -559,18 +605,35 @@ fun InstallerScreen(path: String?, bottomPadding: Dp, onBack: () -> Unit) {
                                     color = MaterialTheme.colorScheme.error
                                 )
                             }
-                            batchQueue.forEachIndexed { index, uri ->
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                TextButton(onClick = { batchSelected = batchQueue.indices.toSet() }) { Text("Select all") }
+                                TextButton(onClick = { batchSelected = emptySet() }) { Text("Clear") }
+                            }
+                            batchQueue.forEachIndexed { index, _ ->
                                 val name = batchNames.getOrNull(index)
                                     ?: stringResource(R.string.install_bulk_file, index + 1)
-                                Text(
-                                    text = if (batchRunning && batchCurrent == index + 1) {
-                                        stringResource(R.string.install_bulk_current, name)
-                                    } else {
-                                        name
-                                    },
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
+                                val checked = index in batchSelected
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    androidx.compose.material3.Checkbox(
+                                        checked = checked,
+                                        enabled = !batchRunning,
+                                        onCheckedChange = {
+                                            batchSelected = if (checked) batchSelected - index else batchSelected + index
+                                        }
+                                    )
+                                    Text(
+                                        text = if (batchRunning && batchCurrent == index + 1) {
+                                            stringResource(R.string.install_bulk_current, name)
+                                        } else {
+                                            name
+                                        },
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
                             }
                             PillButton(
                                 modifier = Modifier.fillMaxWidth(),
@@ -681,8 +744,8 @@ fun InstallerScreen(path: String?, bottomPadding: Dp, onBack: () -> Unit) {
                     SegmentedColumn {
                         Choice(
                             R.string.install_user,
-                            stringResource(Users.first { it.first == options.user }.second),
-                            Users.map { (value, label) -> stringResource(label) to value }
+                            deviceUsers.firstOrNull { it.first == options.user }?.second ?: "Current User",
+                            deviceUsers.map { (value, label) -> label to value }
                         ) { options = options.copy(user = it) }
                         Choice(
                             R.string.install_location,
@@ -735,7 +798,10 @@ fun InstallerScreen(path: String?, bottomPadding: Dp, onBack: () -> Unit) {
                                         InstallProfileStore.saveProfile(context, activeProfile)
                                     }
                                 }
-                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
                                     FilterChip(
                                         selected = activeProfile.installMode == InstallUiMode.SESSION,
                                         onClick = {
@@ -760,6 +826,94 @@ fun InstallerScreen(path: String?, bottomPadding: Dp, onBack: () -> Unit) {
                                         },
                                         label = { Text("Auto-Delete APK") }
                                     )
+                                    FilterChip(
+                                        selected = activeProfile.manualDexOpt,
+                                        onClick = {
+                                            activeProfile = activeProfile.copy(manualDexOpt = !activeProfile.manualDexOpt)
+                                            InstallProfileStore.saveProfile(context, activeProfile)
+                                        },
+                                        label = { Text("Manual DexOpt") }
+                                    )
+                                    FilterChip(
+                                        selected = activeProfile.selectAllSplitsDefault,
+                                        onClick = {
+                                            activeProfile = activeProfile.copy(selectAllSplitsDefault = !activeProfile.selectAllSplitsDefault)
+                                            InstallProfileStore.saveProfile(context, activeProfile)
+                                        },
+                                        label = { Text("Select All Splits") }
+                                    )
+                                    FilterChip(
+                                        selected = activeProfile.selectAllApksBatchDefault,
+                                        onClick = {
+                                            activeProfile = activeProfile.copy(selectAllApksBatchDefault = !activeProfile.selectAllApksBatchDefault)
+                                            InstallProfileStore.saveProfile(context, activeProfile)
+                                        },
+                                        label = { Text("Select All Batch") }
+                                    )
+                                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                                        FilterChip(
+                                            selected = options.requestUpdateOwnership,
+                                            onClick = {
+                                                options = options.copy(requestUpdateOwnership = !options.requestUpdateOwnership)
+                                            },
+                                            label = { Text("Update Ownership") }
+                                        )
+                                    }
+                                }
+                                Text("Toast Notifications", style = MaterialTheme.typography.labelMedium)
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    ToastPreference.entries.forEach { pref ->
+                                        FilterChip(
+                                            selected = activeProfile.effectiveToastPreference() == pref,
+                                            onClick = {
+                                                activeProfile = activeProfile.copy(
+                                                    toastPreference = pref,
+                                                    showToast = pref != ToastPreference.NEVER
+                                                )
+                                                InstallProfileStore.saveProfile(context, activeProfile)
+                                            },
+                                            label = { Text(pref.label) }
+                                        )
+                                    }
+                                }
+                                Text("Installation Reason", style = MaterialTheme.typography.labelMedium)
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    InstallReasonOption.entries.forEach { reason ->
+                                        FilterChip(
+                                            selected = options.installReason == reason.code,
+                                            onClick = {
+                                                options = options.copy(installReason = reason.code)
+                                                activeProfile = activeProfile.copy(installReason = reason.code)
+                                                InstallProfileStore.saveProfile(context, activeProfile)
+                                            },
+                                            label = { Text(reason.label) }
+                                        )
+                                    }
+                                }
+                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                    Text("Package Source (Android 13+)", style = MaterialTheme.typography.labelMedium)
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        PackageSourceOption.entries.forEach { srcOpt ->
+                                            FilterChip(
+                                                selected = options.packageSource == srcOpt.code,
+                                                onClick = {
+                                                    options = options.copy(packageSource = srcOpt.code)
+                                                    activeProfile = activeProfile.copy(packageSource = srcOpt.code)
+                                                    InstallProfileStore.saveProfile(context, activeProfile)
+                                                },
+                                                label = { Text(srcOpt.label) }
+                                            )
+                                        }
+                                    }
                                 }
                                 adbVerifyStatus?.let { adbSt ->
                                     Surface(
@@ -1012,7 +1166,21 @@ fun InstallerScreen(path: String?, bottomPadding: Dp, onBack: () -> Unit) {
                 }) { Text("Save") }
             },
             dismissButton = {
-                TextButton(onClick = { showProfileEditor = false }) { Text("Cancel") }
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    TextButton(onClick = {
+                        InstallProfileStore.duplicateProfile(context, activeProfile.id)?.let { dup ->
+                            allProfiles = InstallProfileStore.loadAll(context)
+                            activeProfile = dup
+                        }
+                        showProfileEditor = false
+                    }) { Text("Duplicate") }
+                    TextButton(onClick = {
+                        allProfiles = InstallProfileStore.resetToDefaults(context)
+                        activeProfile = allProfiles.first()
+                        showProfileEditor = false
+                    }) { Text("Reset") }
+                    TextButton(onClick = { showProfileEditor = false }) { Text("Cancel") }
+                }
             }
         )
     }
@@ -1053,15 +1221,21 @@ fun InstallerScreen(path: String?, bottomPadding: Dp, onBack: () -> Unit) {
 @Composable
 private fun ValidationInspectionCard(
     report: ApkValidationReport,
-    minSdk: Int?
+    minSdk: Int?,
+    targetSdk: Int?
 ) {
     val sizeMb = String.format(java.util.Locale.US, "%.2f MB", report.fileSizeBytes / (1024f * 1024f))
     SegmentedCard {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text("Pre-Flight Validation & Security", style = MaterialTheme.typography.titleSmall)
             Text(
-                "Size: $sizeMb • Schemes: ${report.signatureSchemes.ifEmpty { listOf("none") }.joinToString(", ")} • Min SDK: ${minSdk ?: "?"}",
+                "Size: $sizeMb • Schemes: ${report.signatureSchemes.ifEmpty { listOf("none") }.joinToString(", ")} • Min SDK: ${minSdk ?: "?"} • Target SDK: ${targetSdk ?: "?"}",
                 style = MaterialTheme.typography.bodySmall
+            )
+            Text(
+                "Version Check: ${report.versionComparison.label}",
+                style = MaterialTheme.typography.bodySmall,
+                color = if (report.isDowngrade) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
             )
             Text(
                 "ABIs: ${report.abis.ifEmpty { listOf("Universal / Pure DEX") }.joinToString(", ")} (${if (report.abiCompatible) "Compatible" else "Incompatible"})",
@@ -1070,6 +1244,26 @@ private fun ValidationInspectionCard(
             )
             report.signerSha256?.let { sha ->
                 Text("Signer SHA-256: ${sha.take(24)}…", style = MaterialTheme.typography.labelSmall, fontFamily = FontFamily.Monospace)
+            }
+            if (report.specialPermissions.isNotEmpty()) {
+                Surface(
+                    shape = androidx.compose.foundation.shape.RoundedCornerShape(10.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh
+                ) {
+                    Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(
+                            "Special Permissions (Manual User Approval Required)",
+                            style = MaterialTheme.typography.labelMedium
+                        )
+                        report.specialPermissions.forEach { sp ->
+                            Text(
+                                "• ${sp.title}: ${sp.explanation}",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
             }
             if (report.warnings.isNotEmpty()) {
                 Surface(
@@ -1080,6 +1274,54 @@ private fun ValidationInspectionCard(
                         report.warnings.forEach { warn ->
                             Text("• $warn", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onErrorContainer)
                         }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SplitSelectorCard(
+    splits: List<moe.shizuku.manager.install.engine.SplitApkEntry>,
+    selectedSplits: Set<String>,
+    onToggleSplit: (String) -> Unit,
+    onSelectAll: () -> Unit
+) {
+    SegmentedCard {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("Split APKs (${selectedSplits.size}/${splits.size})", style = MaterialTheme.typography.titleSmall)
+                TextButton(onClick = onSelectAll) { Text("Select All") }
+            }
+            splits.forEach { split ->
+                val checked = split.displayName in selectedSplits
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    androidx.compose.material3.Checkbox(
+                        checked = checked,
+                        onCheckedChange = { onToggleSplit(split.displayName) }
+                    )
+                    Column(Modifier.weight(1f)) {
+                        Text(split.displayName, style = MaterialTheme.typography.bodySmall)
+                        val sizeKb = split.sizeBytes / 1024
+                        val tag = buildString {
+                            if (split.isBase) append("Base • ")
+                            split.abiHint?.let { append("$it • ") }
+                            append("${sizeKb} KB")
+                            if (!split.compatible) append(" • Incompatible ABI")
+                        }
+                        Text(
+                            tag,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = if (split.compatible) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error
+                        )
                     }
                 }
             }

@@ -32,6 +32,9 @@ import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Usb
 import androidx.compose.material.icons.outlined.Widgets
+import androidx.compose.material3.OutlinedButton
+import moe.shizuku.manager.labs.quicksettings.QuickSettingsCatalog
+import moe.shizuku.manager.labs.quicksettings.TileCategory
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
@@ -152,6 +155,12 @@ fun QuickTileSettingsScreen(
                     onClick = { selectedTab = 1 },
                     text = { Text("Private DNS") },
                     icon = { Icon(Icons.Outlined.Dns, contentDescription = null) }
+                )
+                Tab(
+                    selected = selectedTab == 2,
+                    onClick = { selectedTab = 2 },
+                    text = { Text("Labs Tiles") },
+                    icon = { Icon(Icons.Outlined.Widgets, contentDescription = null) }
                 )
             }
 
@@ -274,7 +283,7 @@ fun QuickTileSettingsScreen(
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
-                } else {
+                } else if (selectedTab == 1) {
                     // Private DNS section
                     item {
                         Card(
@@ -435,6 +444,76 @@ fun QuickTileSettingsScreen(
                                         singleLine = true,
                                         modifier = Modifier.fillMaxWidth()
                                     )
+                                }
+                            }
+                        }
+                    }
+                } else {
+                    item {
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+                            shape = RoundedCornerShape(16.dp)
+                        ) {
+                            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Text("Native OmniShizuku Labs Tiles", fontWeight = FontWeight.Bold)
+                                Text(
+                                    if (QuickSettingsCatalog.canRequestAddTile())
+                                        "Tap 'Add Tile' to pin any tile directly to your Android Quick Settings panel."
+                                    else
+                                        "Pull down Quick Settings, tap Edit (pencil), and drag any OmniShizuku Labs tile into your active grid.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
+
+                    TileCategory.entries.forEach { category ->
+                        val tiles = QuickSettingsCatalog.ALL_LABS_TILES.filter { it.category == category }
+                        item {
+                            Text(
+                                category.label,
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                        items(tiles.size) { index ->
+                            val spec = tiles[index]
+                            Card(
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(14.dp),
+                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(14.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Column(Modifier.weight(1f)) {
+                                        Text(spec.title, fontWeight = FontWeight.SemiBold)
+                                        Text(
+                                            spec.subtitle,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                        Text(
+                                            "Requires: ${spec.privilegeNote}",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.primary
+                                        )
+                                    }
+                                    Spacer(Modifier.width(8.dp))
+                                    OutlinedButton(onClick = {
+                                        QuickSettingsCatalog.requestAddTile(context, spec) { msg ->
+                                            Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
+                                        }
+                                    }) {
+                                        Text(if (QuickSettingsCatalog.canRequestAddTile()) "Add Tile" else "Guide")
+                                    }
                                 }
                             }
                         }

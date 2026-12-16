@@ -849,7 +849,46 @@
         <service android:name=".tile.LockScreenTileService" android:icon="@drawable/ic_system_icon" android:label="@string/tile_lock_screen" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE" android:exported="true"><intent-filter><action android:name="android.service.quicksettings.action.QS_TILE"/></intent-filter></service>
         <service android:name=".tile.RefreshRateTileService" android:icon="@drawable/ic_tile_display" android:label="@string/tile_refresh_rate" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE" android:exported="true"><intent-filter><action android:name="android.service.quicksettings.action.QS_TILE"/></intent-filter></service>
         <service android:name=".tile.ShutUpTileService" android:icon="@drawable/ic_system_icon" android:label="@string/tile_shut_up" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE" android:exported="true"><intent-filter><action android:name="android.service.quicksettings.action.QS_TILE"/></intent-filter></service>
+
+        <!-- OmniShizuku Labs Native Components -->
+        <activity
+            android:name=".labs.freezer.FreezerShortcutActivity"
+            android:exported="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+
+        <service
+            android:name=".labs.freezer.FreezerAutoService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse" />
+
+        <service
+            android:name=".labs.enforcedoze.EnforceDozeService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse" />
+
+        <receiver
+            android:name=".labs.enforcedoze.EnforceDozeAutomationReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="com.krishna.omnishizuku.ACTION_ENFORCE_DOZE" />
+            </intent-filter>
+        </receiver>
+
+        <!-- OmniShizuku Labs Quick Settings Tiles -->
+        <service android:name=".labs.quicksettings.AppFreezerTileService" android:icon="@drawable/ic_system_icon" android:label="App Freezer" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE" android:exported="true"><intent-filter><action android:name="android.service.quicksettings.action.QS_TILE"/></intent-filter></service>
+        <service android:name=".labs.quicksettings.FreezeAllTileService" android:icon="@drawable/ic_system_icon" android:label="Freeze Group" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE" android:exported="true"><intent-filter><action android:name="android.service.quicksettings.action.QS_TILE"/></intent-filter></service>
+        <service android:name=".labs.quicksettings.DefrostAllTileService" android:icon="@drawable/ic_system_icon" android:label="Defrost All" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE" android:exported="true"><intent-filter><action android:name="android.service.quicksettings.action.QS_TILE"/></intent-filter></service>
+        <service android:name=".labs.quicksettings.EnforceDozeTileService" android:icon="@drawable/ic_system_icon" android:label="EnforceDoze" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE" android:exported="true"><intent-filter><action android:name="android.service.quicksettings.action.QS_TILE"/></intent-filter></service>
+        <service android:name=".labs.quicksettings.SoundMasterTileService" android:icon="@drawable/ic_system_icon" android:label="SoundMaster" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE" android:exported="true"><intent-filter><action android:name="android.service.quicksettings.action.QS_TILE"/></intent-filter></service>
+        <service android:name=".labs.quicksettings.EqualizerTileService" android:icon="@drawable/ic_system_icon" android:label="EQ Preset" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE" android:exported="true"><intent-filter><action android:name="android.service.quicksettings.action.QS_TILE"/></intent-filter></service>
+        <service android:name=".labs.quicksettings.BassBoostTileService" android:icon="@drawable/ic_system_icon" android:label="Bass Boost" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE" android:exported="true"><intent-filter><action android:name="android.service.quicksettings.action.QS_TILE"/></intent-filter></service>
+        <service android:name=".labs.quicksettings.AudioFocusTileService" android:icon="@drawable/ic_system_icon" android:label="Audio Focus" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE" android:exported="true"><intent-filter><action android:name="android.service.quicksettings.action.QS_TILE"/></intent-filter></service>
+        <service android:name=".labs.quicksettings.HotspotControllerTileService" android:icon="@drawable/ic_system_icon" android:label="Hotspot &amp; Tether" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE" android:exported="true"><intent-filter><action android:name="android.service.quicksettings.action.QS_TILE"/></intent-filter></service>
+        <service android:name=".labs.quicksettings.SystemUiTunerTileService" android:icon="@drawable/ic_system_icon" android:label="Clean Status Bar" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE" android:exported="true"><intent-filter><action android:name="android.service.quicksettings.action.QS_TILE"/></intent-filter></service>
+        <service android:name=".labs.quicksettings.DiagnosticsTileService" android:icon="@drawable/ic_system_icon" android:label="Diagnostics" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE" android:exported="true"><intent-filter><action android:name="android.service.quicksettings.action.QS_TILE"/></intent-filter></service>
+        <service android:name=".labs.quicksettings.ShizukuStatusTileService" android:icon="@drawable/ic_system_icon" android:label="Shizuku Status" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE" android:exported="true"><intent-filter><action android:name="android.service.quicksettings.action.QS_TILE"/></intent-filter></service>
     </application>
+
 
 </manifest>
 

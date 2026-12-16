@@ -1,6 +1,9 @@
 package moe.shizuku.manager.install.engine
 
 import android.content.Context
+import android.content.pm.PackageInstaller
+import android.content.pm.PackageManager
+import android.os.Build
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -57,6 +60,59 @@ enum class InstallUiMode(val label: String) {
     DIALOG("System Confirmation Dialog")
 }
 
+@Serializable
+enum class ToastPreference(val label: String) {
+    NEVER("Never"),
+    ALWAYS("Always"),
+    IMPORTANT_ONLY("Important events only")
+}
+
+enum class InstallReasonOption(
+    val code: Int,
+    val label: String,
+    val minApi: Int = Build.VERSION_CODES.O
+) {
+    UNKNOWN(PackageManager.INSTALL_REASON_UNKNOWN, "Unknown / Unspecified"),
+    POLICY(PackageManager.INSTALL_REASON_POLICY, "Policy"),
+    DEVICE_RESTORE(PackageManager.INSTALL_REASON_DEVICE_RESTORE, "Device Restore"),
+    DEVICE_SETUP(PackageManager.INSTALL_REASON_DEVICE_SETUP, "Device Setup"),
+    USER(PackageManager.INSTALL_REASON_USER, "User");
+
+    companion object {
+        fun fromCode(code: Int): InstallReasonOption =
+            entries.firstOrNull { it.code == code } ?: USER
+    }
+}
+
+enum class PackageSourceOption(
+    val code: Int,
+    val label: String,
+    val minApi: Int = Build.VERSION_CODES.TIRAMISU
+) {
+    UNSPECIFIED(0, "Unspecified"),
+    OTHER(1, "Other"),
+    STORE(2, "App Store"),
+    LOCAL_FILE(3, "Local File"),
+    DOWNLOADED_FILE(4, "Downloaded File");
+
+    fun isSupported(sdkInt: Int = Build.VERSION.SDK_INT): Boolean = sdkInt >= minApi
+
+    fun toPlatformCode(): Int = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        when (this) {
+            UNSPECIFIED -> PackageInstaller.PACKAGE_SOURCE_UNSPECIFIED
+            OTHER -> PackageInstaller.PACKAGE_SOURCE_OTHER
+            STORE -> PackageInstaller.PACKAGE_SOURCE_STORE
+            LOCAL_FILE -> PackageInstaller.PACKAGE_SOURCE_LOCAL_FILE
+            DOWNLOADED_FILE -> PackageInstaller.PACKAGE_SOURCE_DOWNLOADED_FILE
+        }
+    } else code
+
+    companion object {
+        fun fromCode(code: Int): PackageSourceOption =
+            entries.firstOrNull { it.code == code } ?: LOCAL_FILE
+    }
+}
+
 enum class InstallFailureReason(val label: String) {
     SUCCESS("Success"),
     USER_CANCELLED("User cancelled"),
@@ -79,10 +135,11 @@ data class InstallProfile(
     val installMode: InstallUiMode = InstallUiMode.SESSION,
     val autoApproveSession: Boolean = false,
     val showToast: Boolean = true,
+    val toastPreference: ToastPreference = ToastPreference.IMPORTANT_ONLY,
     // Installer Settings
     val userId: String = "current",
-    val installReason: Int = 2, // PackageManager.INSTALL_REASON_USER
-    val packageSource: Int = 0, // STORE / LOCAL_FILE / DOWNLOADED_FILE / OTHER
+    val installReason: Int = PackageManager.INSTALL_REASON_USER,
+    val packageSource: Int = PackageSourceOption.LOCAL_FILE.code,
     val installRequester: String = "",
     val installSource: String = "com.android.vending",
     val manualDexOpt: Boolean = false,
@@ -104,7 +161,10 @@ data class InstallProfile(
     val blockUnknownSignature: Boolean = false,
     // Custom backend template
     val customCommandTemplate: String = "pm install -r {apk}"
-)
+) {
+    fun effectiveToastPreference(): ToastPreference =
+        if (!showToast && toastPreference == ToastPreference.IMPORTANT_ONLY) ToastPreference.NEVER else toastPreference
+}
 
 data class InstallHistoryEntry(
     val id: String,
@@ -129,14 +189,16 @@ object InstallProfileStore {
             id = "default_shizuku",
             name = "Shizuku Balanced",
             description = "Inspect APK, block mismatched signatures, install with Shizuku.",
-            backend = InstallBackendMode.SHIZUKU
+            backend = InstallBackendMode.SHIZUKU,
+            toastPreference = ToastPreference.IMPORTANT_ONLY
         ),
         InstallProfile(
             id = "standard_safe",
             name = "Standard Session",
             description = "Android PackageInstaller session requiring user approval.",
             backend = InstallBackendMode.STANDARD,
-            installMode = InstallUiMode.DIALOG
+            installMode = InstallUiMode.DIALOG,
+            toastPreference = ToastPreference.IMPORTANT_ONLY
         ),
         InstallProfile(
             id = "root_power",
@@ -144,7 +206,8 @@ object InstallProfileStore {
             description = "Root pm install with optional downgrade & all-permissions flags.",
             backend = InstallBackendMode.ROOT,
             autoApproveSession = true,
-            grantAllPermissions = true
+            grantAllPermissions = true,
+            toastPreference = ToastPreference.ALWAYS
         ),
         InstallProfile(
             id = "no_privilege",
@@ -152,7 +215,8 @@ object InstallProfileStore {
             description = "Never requests or uses elevated backends.",
             backend = InstallBackendMode.NO_PRIVILEGE,
             installMode = InstallUiMode.DIALOG,
-            blockUnknownSignature = true
+            blockUnknownSignature = true,
+            toastPreference = ToastPreference.IMPORTANT_ONLY
         )
     )
 
@@ -186,6 +250,16 @@ object InstallProfileStore {
             .apply()
     }
 
+    fun duplicateProfile(context: Context? = null, profileId: String): InstallProfile? {
+        val source = loadAll(context).firstOrNull { it.id == profileId } ?: return null
+        val copy = source.copy(
+            id = "profile_${System.currentTimeMillis()}",
+            name = "${source.name} (Copy)"
+        )
+        saveProfile(context, copy)
+        return copy
+    }
+
     fun setActive(context: Context? = null, profileId: String) {
         val prefs = context?.getSharedPreferences("installer_lab", Context.MODE_PRIVATE)
             ?: ShizukuSettings.getPreferences()
@@ -200,6 +274,16 @@ object InstallProfileStore {
             .putString(KEY_PROFILES, json.encodeToString(filtered))
             .putString(KEY_ACTIVE_ID, filtered.first().id)
             .apply()
+    }
+
+    fun resetToDefaults(context: Context? = null): List<InstallProfile> {
+        val prefs = context?.getSharedPreferences("installer_lab", Context.MODE_PRIVATE)
+            ?: ShizukuSettings.getPreferences()
+        prefs.edit()
+            .putString(KEY_PROFILES, json.encodeToString(builtInPresets))
+            .putString(KEY_ACTIVE_ID, builtInPresets.first().id)
+            .apply()
+        return builtInPresets
     }
 }
 

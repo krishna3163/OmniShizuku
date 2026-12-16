@@ -658,16 +658,14 @@ object AdbModuleManager {
 
         val binder = Shizuku.getBinder() ?: error("OmniShizuku service is not running.")
         val service = IShizukuService.Stub.asInterface(binder)
-        val env = arrayOf(
-            "MODDIR=${module.directory.absolutePath}",
-            "MODPATH=${module.directory.absolutePath}",
-            "ASH_STANDALONE=1",
-            "SHIZUKU_MODULE_ID=${module.id}",
-            "SHIZUKU_MODULE_MODE=${ModuleSettings.getAccessMode().value}",
-            "SHIZUKU_MODULE_TRUSTED=${if (ModuleSettings.isModuleTrusted(module.id)) "1" else "0"}",
-            "SHIZUKU_MODULE_BACKGROUND=${if (ModuleSettings.canRunBackground(module)) "1" else "0"}",
-            "ARCH=$arch"
-        )
+        val env = AxBridgeProtocol.buildEnvironmentMap(
+            moduleId = module.id,
+            moduleDir = module.directory.absolutePath,
+            accessMode = ModuleSettings.getAccessMode(),
+            trusted = ModuleSettings.isModuleTrusted(module.id),
+            backgroundAllowed = ModuleSettings.canRunBackground(module),
+            arch = arch
+        ).map { (k, v) -> "$k=$v" }.toTypedArray()
         val wrappedScript = buildString {
             appendLine("ui_print() { echo \"\$@\"; }")
             appendLine("cd \"\$MODDIR\" 2>/dev/null || true")
@@ -1006,7 +1004,10 @@ object AdbModuleManager {
                 .sumOf { it.length() },
             enabled = !directory.resolve(DISABLE_FILE).exists(),
             url = props["url"]?.takeIf { it.isNotBlank() } ?: props["github"]?.takeIf { it.isNotBlank() },
-            updateJson = props["updateJson"]?.takeIf { it.isNotBlank() }
+            updateJson = props["updateJson"]?.takeIf { it.isNotBlank() },
+            axeronPlugin = props["axeronPlugin"]?.trim()?.toLongOrNull(),
+            minSdk = props["minSdk"]?.trim()?.toIntOrNull()
+                ?: props["minAndroid"]?.trim()?.toIntOrNull()
         )
     }
 
@@ -1042,9 +1043,12 @@ object AdbModuleManager {
         val declared = customAction?.trim()?.trim('/')
         directory.walkTopDown().forEach { file ->
             file.setReadable(true, false)
+            val rel = file.toRelativeString(directory).replace('\\', '/')
+            val inBinDir = rel.startsWith("system/bin/") || rel.startsWith("system/xbin/") || rel.startsWith("bin/")
             if (file.isDirectory ||
                 file.extension.equals("sh", ignoreCase = true) ||
-                (declared != null && file.isFile && file.toRelativeString(directory) == declared)
+                inBinDir ||
+                (declared != null && file.isFile && rel == declared)
             ) {
                 file.setExecutable(true, false)
             }

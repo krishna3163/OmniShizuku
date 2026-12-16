@@ -94,6 +94,20 @@ object InstallExecutionEngine {
         listOf("/data/adb/lspd", "/data/adb/modules/zygisk_lsposed", "/data/adb/modules/riru_lsposed")
             .any { File(it).exists() }
 
+    suspend fun probeDeviceUsers(): List<Pair<String, String>> = withContext(Dispatchers.IO) {
+        val base = mutableListOf("current" to "Current User", "all" to "All Users")
+        val raw = runShellCommand("pm list users") ?: return@withContext base
+        val regex = Regex("UserInfo\\{(\\d+):([^:}]+):")
+        regex.findAll(raw).forEach { match ->
+            val id = match.groupValues[1]
+            val name = match.groupValues[2].trim()
+            if (base.none { it.first == id }) {
+                base += id to "$name (User $id)"
+            }
+        }
+        base
+    }
+
     fun canInstallUnknownApps(context: Context): Boolean =
         Build.VERSION.SDK_INT < Build.VERSION_CODES.O || context.packageManager.canRequestPackageInstalls()
 
@@ -446,6 +460,19 @@ object InstallExecutionEngine {
         if (options.skipVerification) parts += "-S"
         if (Build.VERSION.SDK_INT >= 34 && options.bypassLowTargetSdk) {
             parts += "--bypass-low-target-sdk-block"
+        }
+        if (Build.VERSION.SDK_INT >= 34 && options.requestUpdateOwnership) {
+            parts += "--request-update-ownership"
+        }
+        options.installReason?.let { r ->
+            if (Build.VERSION.SDK_INT >= 26 && r in 0..4) {
+                parts += listOf("--install-reason", r.toString())
+            }
+        }
+        options.packageSource?.let { s ->
+            if (Build.VERSION.SDK_INT >= 33 && s in 0..4) {
+                parts += listOf("--package-source", s.toString())
+            }
         }
         if (options.user.isNotBlank() && options.user != "current") {
             parts += listOf("--user", options.user)

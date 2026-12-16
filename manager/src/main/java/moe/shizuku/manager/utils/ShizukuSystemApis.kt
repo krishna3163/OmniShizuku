@@ -202,15 +202,15 @@ object ShizukuSystemApis {
     }
 
     private fun isShizukuPermitted(): Boolean {
-        if (!Shizuku.pingBinder()) return false
-        return if (Shizuku.isPreV11()) {
-            true
-        } else {
-            try {
+        return try {
+            if (!Shizuku.pingBinder()) return false
+            if (Shizuku.isPreV11()) {
+                true
+            } else {
                 Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED
-            } catch (_: Throwable) {
-                false
             }
+        } catch (_: Throwable) {
+            false
         }
     }
 
@@ -225,9 +225,11 @@ object ShizukuSystemApis {
             Log.w("ShizukuSystemApis", "getInstalledPackages denied by binder", e)
             ArrayList()
         } catch (tr: RemoteException) {
-            throw RuntimeException(tr.message, tr)
+            Log.w("ShizukuSystemApis", "getInstalledPackages remote failure", tr)
+            ArrayList()
         } catch (tr: ReflectiveOperationException) {
-            throw RuntimeException(tr.message, tr)
+            Log.w("ShizukuSystemApis", "getInstalledPackages reflection failure", tr)
+            ArrayList()
         } catch (t: Throwable) {
             Log.w("ShizukuSystemApis", "getInstalledPackages failed", t)
             ArrayList()
@@ -301,7 +303,8 @@ object ShizukuSystemApis {
             }
             return PackageManager.PERMISSION_DENIED
         } catch (tr: RemoteException) {
-            throw RuntimeException(tr.message, tr)
+            Log.w("ShizukuSystemApis", "checkPermission remote failure for $pkgName", tr)
+            return PackageManager.PERMISSION_DENIED
         }
     }
 
@@ -320,7 +323,7 @@ object ShizukuSystemApis {
             } catch (ex: Throwable) {
             }
         } catch (tr: RemoteException) {
-            throw RuntimeException(tr.message, tr)
+            Log.w("ShizukuSystemApis", "grantRuntimePermission remote failure for $packageName", tr)
         }
     }
 
@@ -339,7 +342,7 @@ object ShizukuSystemApis {
             } catch (ex: Throwable) {
             }
         } catch (tr: RemoteException) {
-            throw RuntimeException(tr.message, tr)
+            Log.w("ShizukuSystemApis", "revokeRuntimePermission remote failure for $packageName", tr)
         }
     }
 }

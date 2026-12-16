@@ -26,6 +26,15 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CancellationException
+import android.content.Intent
+import androidx.compose.ui.platform.LocalContext
+import moe.shizuku.manager.about.AboutActivity
+import moe.shizuku.manager.accessibility.AccessibilityManagerActivity
+import moe.shizuku.manager.labs.assistant.AssistantDestination
+import moe.shizuku.manager.labs.assistant.SettingsAssistantScreen
+import moe.shizuku.manager.management.ApplicationManagementActivity
+import moe.shizuku.manager.settings.SettingsSection
+import moe.shizuku.manager.starter.StarterActivity
 import moe.shizuku.manager.ui.Detail
 import moe.shizuku.manager.dolphy.DolphyScreen
 import moe.shizuku.manager.dolphy.viewmodel.DolphySection
@@ -75,10 +84,13 @@ fun DetailHost(
     dolphySection: DolphySection? = null,
     installPath: String? = null,
     onBack: () -> Unit,
-    onOpenDetail: (Detail) -> Unit
+    onOpenDetail: (Detail) -> Unit,
+    onOpenSettingsSection: (SettingsSection) -> Unit = {},
+    onOpenTab: (Int) -> Unit = {}
 ) {
     var backProgress by remember(detail) { mutableFloatStateOf(0f) }
     val view = LocalView.current
+    val context = LocalContext.current
 
     PredictiveBackHandler { progress ->
         try {
@@ -197,70 +209,22 @@ fun DetailHost(
                         initialSection = dolphySection,
                         onOpenLabsStore = { onOpenDetail(Detail.LABS_STORE) }
                     )
-                    Detail.SYSTEMUI_TUNER -> ModularPluginHostScreen(
-                        spec = ModularPluginSpec(
-                            pluginId = "module.systemui_tuner",
-                            title = "SystemUI Tuner",
-                            subtitle = "Packaged as a lightweight offline ADB Module WebUI plugin to shrink the core APK while preserving full status bar, immersive policy & animation controls.",
-                            sizeNote = "ADB Module ZIP (< 20 KB) · Uses window.Shizuku WebUI bridge",
-                            highlights = listOf(
-                                "Status bar icon blacklist toggles plus Minimal & Show All presets",
-                                "Clock seconds, clock alignment, and battery percentage controls",
-                                "Global Immersive Mode & 0.0x–1.5x window/transition/animator scales"
-                            ),
-                            icon = Icons.Outlined.Tune
-                        ),
+                    Detail.SYSTEMUI_TUNER -> moe.shizuku.manager.labs.systemuituner.SystemUiTunerScreen(
                         bottomPadding = 0.dp,
-                        onBack = onBack,
-                        onOpenLabsStore = { onOpenDetail(Detail.LABS_STORE) }
+                        onBack = onBack
                     )
-                    Detail.ENFORCE_DOZE -> ModularPluginHostScreen(
-                        spec = ModularPluginSpec(
-                            pluginId = "plugin.enforcedoze",
-                            title = "EnforceDoze (Deep Sleep)",
-                            subtitle = "Extracted into the standalone OmniShizuku EnforceDoze plugin APK to keep background Doze receivers and services modular.",
-                            sizeNote = "Standalone OmniPluginContract APK · Saves 129 KB + 6 Doze components",
-                            highlights = listOf(
-                                "Immediate deep Doze entry on screen-off & motion sensor disabling",
-                                "device_idle tunables editor, app blocklists & custom Doze schedules",
-                                "Dedicated Deep Sleep & EnforceDoze Quick Settings tiles"
-                            ),
-                            icon = Icons.Outlined.DarkMode
-                        ),
+                    Detail.ENFORCE_DOZE -> moe.shizuku.manager.labs.enforcedoze.EnforceDozeScreen(
                         bottomPadding = 0.dp,
-                        onBack = onBack,
-                        onOpenLabsStore = { onOpenDetail(Detail.LABS_STORE) }
+                        onBack = onBack
                     )
                     Detail.PRIVATE_DNS -> PrivateDnsScreen(bottomPadding = 0.dp, onBack = onBack)
-                    Detail.FREEZER -> ModularPluginHostScreen(
-                        spec = shizuToolsSpec(
-                            title = "App Freezer",
-                            featureKey = "freezer",
-                            subtitle = "Suspend or unfreeze apps via the standalone ShizuTools plugin APK.",
-                            icon = Icons.Outlined.AcUnit,
-                            highlights = listOf(
-                                "Per-app & tag-batch suspension via pm suspend",
-                                "Custom tags & emergency unfreeze recovery"
-                            )
-                        ),
+                    Detail.FREEZER -> moe.shizuku.manager.labs.freezer.FreezerScreen(
                         bottomPadding = 0.dp,
-                        onBack = onBack,
-                        onOpenLabsStore = { onOpenDetail(Detail.LABS_STORE) }
+                        onBack = onBack
                     )
-                    Detail.AUDIO_MASTER -> ModularPluginHostScreen(
-                        spec = shizuToolsSpec(
-                            title = "Audio Stream Master",
-                            featureKey = "audio_master",
-                            subtitle = "Audio volume stream controls and custom profiles via ShizuTools plugin APK.",
-                            icon = Icons.AutoMirrored.Outlined.VolumeUp,
-                            highlights = listOf(
-                                "Per-stream volume control (media, ring, alarm, call)",
-                                "Save & restore custom sound profiles"
-                            )
-                        ),
+                    Detail.AUDIO_MASTER -> moe.shizuku.manager.labs.audiomaster.AudioStreamMasterScreen(
                         bottomPadding = 0.dp,
-                        onBack = onBack,
-                        onOpenLabsStore = { onOpenDetail(Detail.LABS_STORE) }
+                        onBack = onBack
                     )
                     Detail.TETHER -> moe.shizuku.manager.tether.TetherScreen(bottomPadding = 0.dp, onBack = onBack)
                     Detail.SECURITY -> moe.shizuku.manager.security.ScreenSecurityScreen(bottomPadding = 0.dp, onBack = onBack)
@@ -293,35 +257,13 @@ fun DetailHost(
                         onBack = onBack,
                         onOpenLabsStore = { onOpenDetail(Detail.LABS_STORE) }
                     )
-                    Detail.MIXED_AUDIO -> ModularPluginHostScreen(
-                        spec = shizuToolsSpec(
-                            title = "Mixed Audio & Focus",
-                            featureKey = "mixed_audio",
-                            subtitle = "Per-app AppOps audio focus & concurrent playback via ShizuTools plugin APK.",
-                            icon = Icons.Outlined.GraphicEq,
-                            highlights = listOf(
-                                "Allow concurrent multi-app audio focus",
-                                "Per-app AppOps audio focus & mute overrides"
-                            )
-                        ),
+                    Detail.MIXED_AUDIO -> moe.shizuku.manager.labs.audiofocus.MixedAudioFocusScreen(
                         bottomPadding = 0.dp,
-                        onBack = onBack,
-                        onOpenLabsStore = { onOpenDetail(Detail.LABS_STORE) }
+                        onBack = onBack
                     )
-                    Detail.SOUND_MASTER -> ModularPluginHostScreen(
-                        spec = shizuToolsSpec(
-                            title = "SoundMaster Mixer",
-                            featureKey = "sound_master",
-                            subtitle = "Per-app volume sliders, stereo balance & output routing via ShizuTools plugin APK.",
-                            icon = Icons.Outlined.Tune,
-                            highlights = listOf(
-                                "Independent app volume sliders, EQ bands & balance",
-                                "Per-app audio output routing & MediaProjection mixer"
-                            )
-                        ),
+                    Detail.SOUND_MASTER -> moe.shizuku.manager.labs.soundmaster.SoundMasterScreen(
                         bottomPadding = 0.dp,
-                        onBack = onBack,
-                        onOpenLabsStore = { onOpenDetail(Detail.LABS_STORE) }
+                        onBack = onBack
                     )
                     Detail.LOOKBACK -> ModularPluginHostScreen(
                         spec = shizuToolsSpec(
@@ -350,6 +292,25 @@ fun DetailHost(
                     Detail.HIDDEN_API -> HiddenApiExplorerScreen(onBack = onBack)
                     Detail.WALLPAPER -> WallpaperHubScreen(initialTab = WallpaperHubTab.DISCOVER, onBack = onBack)
                     Detail.WALLPAPER_LABS -> WallpaperHubScreen(initialTab = WallpaperHubTab.LABS, onBack = onBack)
+                    Detail.SETTINGS_ASSISTANT -> SettingsAssistantScreen(
+                        bottomPadding = 0.dp,
+                        onBack = onBack,
+                        onNavigate = { dest ->
+                            when (dest) {
+                                is AssistantDestination.OpenTab -> onOpenTab(dest.tabIndex)
+                                is AssistantDestination.OpenSettingsSection -> onOpenSettingsSection(dest.section)
+                                is AssistantDestination.OpenDetail -> onOpenDetail(dest.detail)
+                                AssistantDestination.OpenAbout ->
+                                    context.startActivity(Intent(context, AboutActivity::class.java))
+                                AssistantDestination.OpenAccessibilityManager ->
+                                    context.startActivity(Intent(context, AccessibilityManagerActivity::class.java))
+                                AssistantDestination.OpenAppManagement ->
+                                    context.startActivity(Intent(context, ApplicationManagementActivity::class.java))
+                                AssistantDestination.OpenStarter ->
+                                    context.startActivity(Intent(context, StarterActivity::class.java))
+                            }
+                        }
+                    )
                 }
             }
         }

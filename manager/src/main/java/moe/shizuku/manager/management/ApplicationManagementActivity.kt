@@ -187,7 +187,7 @@ class ApplicationManagementActivity : AppActivity() {
                         }
                         val granted = try {
                             AuthorizationManager.granted(pkg.packageName, uid)
-                        } catch (_: SecurityException) {
+                        } catch (_: Throwable) {
                             false
                         }
                         val isOneTime = AuthorizationManager.isOneTime(uid)

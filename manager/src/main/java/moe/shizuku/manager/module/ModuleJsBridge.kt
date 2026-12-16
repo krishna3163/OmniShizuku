@@ -1,111 +1,255 @@
 package moe.shizuku.manager.module
 
+import android.content.pm.ApplicationInfo
+import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.drawable.BitmapDrawable
+import android.graphics.drawable.Drawable
+import android.os.Build
+import android.os.DeadObjectException
 import android.os.ParcelFileDescriptor
+import android.os.RemoteException
+import android.util.Base64
 import android.webkit.JavascriptInterface
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import moe.shizuku.server.IShizukuService
+import org.json.JSONArray
 import org.json.JSONObject
 import rikka.shizuku.Shizuku
+import moe.shizuku.server.IRemoteProcess
 import java.io.BufferedInputStream
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 import javax.net.ssl.HttpsURLConnection
 
 class ModuleJsBridge(
     private val module: AdbModule,
     private val webView: android.webkit.WebView,
-    private val commandReviewer: ModuleCommandReviewer? = null
+    private val commandReviewer: ModuleCommandReviewer? = null,
+    private val onRequestFullScreen: ((Boolean) -> Unit)? = null,
+    private val onRequestInsets: ((Boolean) -> Unit)? = null,
+    private val onRequestExit: (() -> Unit)? = null,
+    private val onRequestShortcut: (() -> Unit)? = null
 ) {
 
-    private fun isOriginValid(): Boolean {
-        val latch = java.util.concurrent.CountDownLatch(1)
-        var url: String? = null
-        webView.post {
-            url = webView.url ?: webView.originalUrl
-            latch.countDown()
-        }
-        try {
-            latch.await(500, java.util.concurrent.TimeUnit.MILLISECONDS)
-        } catch (e: Exception) {
-            return false
-        }
-        val currentUrl = url ?: return false
-        val uri = android.net.Uri.parse(currentUrl)
-        val scheme = uri.scheme?.lowercase()
-        val host = uri.host?.lowercase()
+    @Volatile
+    private var currentPageUrl: String? = null
 
-        // Handle secure module scheme https://module.local/*
-        if (scheme == "https" && host == "module.local") {
-            val root = module.webRoot ?: return false
-            val path = uri.path.orEmpty()
-            return try {
-                val rootPath = root.canonicalPath
-                val decodedPath = java.net.URLDecoder.decode(path.removePrefix("/"), "UTF-8")
-                val target = if (decodedPath.isEmpty()) root else File(root, decodedPath)
-                val targetPath = target.canonicalPath
-                targetPath == rootPath || targetPath.startsWith(rootPath + File.separator)
-            } catch (e: Exception) {
-                false
-            }
-        }
+    @Volatile
+    private var sessionApproved: Boolean = false
 
-        // Direct file:// scheme support
-        if (scheme == "file") {
-            val cleanUrl = uri.path ?: return false
-            val root = module.webRoot ?: return false
-            return try {
-                val rootPath = root.canonicalPath
-                val filePath = File(cleanUrl).canonicalPath
-                filePath == rootPath || filePath.startsWith(rootPath + File.separator)
-            } catch (e: Exception) {
-                false
-            }
-        }
+    private val released = AtomicBoolean(false)
+    private val activeProcesses = ConcurrentHashMap.newKeySet<IRemoteProcess>()
+    private val iconCache = ConcurrentHashMap<String, String>()
 
-        return false
+    private val _connectionState = MutableStateFlow(computeInitialConnectionState())
+    val connectionState: StateFlow<AxPluginConnectionState> = _connectionState.asStateFlow()
+
+    fun updateCurrentUrl(url: String?) {
+        if (!url.isNullOrBlank()) {
+            currentPageUrl = url
+        }
     }
+
+    fun approveSessionCommands() {
+        sessionApproved = true
+    }
+
+    fun refreshConnectionState(): AxPluginConnectionState {
+        val state = computeInitialConnectionState()
+        _connectionState.value = state
+        return state
+    }
+
+    private fun computeInitialConnectionState(): AxPluginConnectionState {
+        if (!module.enabled || !ModuleSettings.canExposeWebBridge(module)) {
+            return AxPluginConnectionState.BRIDGE_DISABLED
+        }
+        if (module.minSdk != null && Build.VERSION.SDK_INT < module.minSdk) {
+            return AxPluginConnectionState.ERROR
+        }
+        val binder = Shizuku.getBinder()
+        if (binder == null || !Shizuku.pingBinder()) {
+            return AxPluginConnectionState.SHIZUKU_UNAVAILABLE
+        }
+        if (Shizuku.checkSelfPermission() != PackageManager.PERMISSION_GRANTED) {
+            return AxPluginConnectionState.PERMISSION_DENIED
+        }
+        return AxPluginConnectionState.CONNECTED
+    }
+
+    fun release() {
+        if (!released.compareAndSet(false, true)) return
+        activeProcesses.forEach { proc ->
+            runCatching { proc.destroy() }
+        }
+        activeProcesses.clear()
+        iconCache.clear()
+        _connectionState.value = AxPluginConnectionState.DISCONNECTED
+    }
+
+    private fun isOriginValid(): Boolean {
+        val url = currentPageUrl ?: return false
+        return AxBridgeProtocol.isOriginAllowed(url, module.webRoot)
+    }
+
+    /**
+     * Adapter exposed as `window.ksu` so KernelSU-style calls (`ksu.exec(cmd)` returning stdout
+     * directly, `ksu.spawn(...)`, `ksu.listPackages(...)`, etc.) follow KernelSU / AxManager spec
+     * while `window.Axeron` / `window.Shizuku` return JSON objects with `errno` and `exitCode`.
+     */
+    inner class KsuAdapter {
+        @JavascriptInterface
+        fun getModuleInfo(): String = this@ModuleJsBridge.getModuleInfo()
+
+        @JavascriptInterface
+        fun moduleInfo(): String = this@ModuleJsBridge.getModuleInfo()
+
+        @JavascriptInterface
+        fun exec(command: String): String {
+            if (!isOriginValid()) {
+                AxPluginDiagnostics.record(
+                    module.id, "ksu.exec", AxPluginErrorCategory.WEBUI_BRIDGE_UNAVAILABLE,
+                    "Origin mismatch on ksu.exec"
+                )
+                return ""
+            }
+            val raw = execInternal(command, AxBridgeProtocol.ExecOptions())
+            val json = runCatching { JSONObject(raw) }.getOrNull() ?: return ""
+            return AxBridgeProtocol.formatKsuExecOutput(
+                json.optString("stdout", ""),
+                json.optString("stderr", "")
+            )
+        }
+
+        @JavascriptInterface
+        fun exec(command: String, optionsOrCallback: String?): String {
+            if (!isOriginValid()) return ""
+            val trimmed = optionsOrCallback?.trim().orEmpty()
+            return if (trimmed.startsWith("{")) {
+                val raw = execWithOptions(command, trimmed)
+                val json = runCatching { JSONObject(raw) }.getOrNull() ?: return ""
+                AxBridgeProtocol.formatKsuExecOutput(
+                    json.optString("stdout", ""),
+                    json.optString("stderr", "")
+                )
+            } else if (trimmed.isNotEmpty()) {
+                execAsyncCallback(command, null, trimmed)
+                ""
+            } else {
+                exec(command)
+            }
+        }
+
+        @JavascriptInterface
+        fun exec(command: String, optionsJson: String?, callbackFuncName: String?) {
+            this@ModuleJsBridge.exec(command, optionsJson, callbackFuncName)
+        }
+
+        @JavascriptInterface
+        fun spawn(command: String, argsJson: String?, callbackName: String?) {
+            this@ModuleJsBridge.spawn(command, argsJson, null, callbackName)
+        }
+
+        @JavascriptInterface
+        fun spawn(command: String, argsJson: String?, optionsJson: String?, callbackName: String?) {
+            this@ModuleJsBridge.spawn(command, argsJson, optionsJson, callbackName)
+        }
+
+        @JavascriptInterface
+        fun toast(msg: String?) = this@ModuleJsBridge.toast(msg)
+
+        @JavascriptInterface
+        fun fullScreen(enable: Boolean) = this@ModuleJsBridge.fullScreen(enable)
+
+        @JavascriptInterface
+        fun enableInsets(enable: Boolean) = this@ModuleJsBridge.enableInsets(enable)
+
+        @JavascriptInterface
+        fun exit() = this@ModuleJsBridge.exit()
+
+        @JavascriptInterface
+        fun createShortcut() = this@ModuleJsBridge.createShortcut()
+
+        @JavascriptInterface
+        fun listPackages(type: String?): String = this@ModuleJsBridge.listPackages(type)
+
+        @JavascriptInterface
+        fun getPackagesInfo(packagesJson: String?): String = this@ModuleJsBridge.getPackagesInfo(packagesJson)
+
+        @JavascriptInterface
+        fun getPackagesIcons(packagesJson: String?, size: Int): String =
+            this@ModuleJsBridge.getPackagesIcons(packagesJson, size)
+
+        @JavascriptInterface
+        fun cacheAllPackageIcons(size: Int) = this@ModuleJsBridge.cacheAllPackageIcons(size)
+
+        @JavascriptInterface
+        fun readFile(path: String?): String = this@ModuleJsBridge.readFile(path)
+
+        @JavascriptInterface
+        fun writeFile(path: String?, content: String?): Boolean = this@ModuleJsBridge.writeFile(path, content)
+
+        @JavascriptInterface
+        fun listFile(path: String?): String = this@ModuleJsBridge.listFile(path)
+
+        @JavascriptInterface
+        fun copyFile(src: String?, dest: String?): Boolean = this@ModuleJsBridge.copyFile(src, dest)
+
+        @JavascriptInterface
+        fun moveFile(src: String?, dest: String?): Boolean = this@ModuleJsBridge.moveFile(src, dest)
+
+        @JavascriptInterface
+        fun removeFile(path: String?): Boolean = this@ModuleJsBridge.removeFile(path)
+    }
+
+    val ksuAdapter: KsuAdapter by lazy { KsuAdapter() }
 
     @JavascriptInterface
     fun getModuleInfo(): String {
         if (!isOriginValid()) return "{}"
-        return JSONObject().apply {
-            put("ok", true)
-            put("id", module.id)
-            put("name", module.name)
-            put("version", module.version ?: "")
-            put("versionCode", module.versionCode ?: 0)
-            put("author", module.author ?: "")
-            put("enabled", module.enabled)
-            put("webRoot", module.webRoot?.absolutePath ?: "")
-            put("moduleDir", module.directory.absolutePath)
-            put("accessMode", ModuleSettings.getAccessMode().value)
-            put("trusted", ModuleSettings.isModuleTrusted(module.id))
-            put("background", ModuleSettings.canRunBackground(module))
-            put("permissions", JSONObject().apply {
-                put("action", ModuleSettings.canRunAction(module))
-                put("service", ModuleSettings.canRunService(module))
-                put(
-                    "webBridge",
-                    ModuleSettings.canExposeWebBridge(module) &&
-                        (module.declaresShellBridge || ModuleSettings.isModuleTrusted(module.id))
-                )
-                put("webNetwork", ModuleSettings.canUseWebNetwork(module))
-                put("webDownload", ModuleSettings.canDownloadWebFiles(module))
-                put("declaresShellBridge", module.declaresShellBridge)
-            })
-        }.toString()
+        val trusted = ModuleSettings.isModuleTrusted(module.id)
+        val isAx = ModuleSettings.isAxManagerModule(module)
+        val webBridgeAllowed = module.enabled &&
+            ModuleSettings.canExposeWebBridge(module) &&
+            (module.declaresShellBridge || trusted || isAx)
+        return AxBridgeProtocol.buildModuleInfoJsonExplicit(
+            module = module,
+            mode = ModuleSettings.getAccessMode(),
+            trusted = trusted,
+            backgroundAllowed = ModuleSettings.canRunBackground(module),
+            isAxManager = isAx,
+            webBridgeAllowed = webBridgeAllowed,
+            webNetworkAllowed = ModuleSettings.canUseWebNetwork(module),
+            webDownloadAllowed = ModuleSettings.canDownloadWebFiles(module),
+            connectionState = refreshConnectionState()
+        )
     }
 
     @JavascriptInterface
+    fun moduleInfo(): String = getModuleInfo()
+
+    @JavascriptInterface
     fun exec(command: String): String {
-        if (!isOriginValid()) return shellError("Permission denied: Origin mismatch.")
-        return execInternal(command, ExecOptions())
+        if (!isOriginValid()) {
+            return shellError("Permission denied: Origin mismatch.", AxPluginErrorCategory.WEBUI_BRIDGE_UNAVAILABLE)
+        }
+        return execInternal(command, AxBridgeProtocol.ExecOptions())
     }
 
     @JavascriptInterface
     fun exec(command: String, optionsOrCallback: String?): String {
-        if (!isOriginValid()) return shellError("Permission denied: Origin mismatch.")
+        if (!isOriginValid()) {
+            return shellError("Permission denied: Origin mismatch.", AxPluginErrorCategory.WEBUI_BRIDGE_UNAVAILABLE)
+        }
         val trimmed = optionsOrCallback?.trim().orEmpty()
         return if (trimmed.startsWith("{")) {
             execWithOptions(command, trimmed)
@@ -121,20 +265,169 @@ class ModuleJsBridge(
     @JavascriptInterface
     fun exec(command: String, optionsJson: String?, callbackFuncName: String?) {
         if (!isOriginValid()) {
-            invokeJsCallback(callbackFuncName, EXIT_ERROR, "", "Permission denied: Origin mismatch.")
+            invokeJsCallback(callbackFuncName, AxBridgeProtocol.EXIT_ERROR, "", "Permission denied: Origin mismatch.")
             return
         }
         execAsyncCallback(command, optionsJson, callbackFuncName)
     }
 
+    @JavascriptInterface
+    fun spawn(command: String, argsJson: String?, callbackName: String?) {
+        spawn(command, argsJson, null, callbackName)
+    }
+
+    @JavascriptInterface
+    fun spawn(command: String, argsJson: String?, optionsJson: String?, callbackName: String?) {
+        if (!isOriginValid()) {
+            emitSpawnErrorAndExit(callbackName, AxBridgeProtocol.EXIT_ERROR, "Permission denied: Origin mismatch.")
+            return
+        }
+        val cb = callbackName?.trim().orEmpty()
+        if (cb.isBlank() || !CALLBACK_NAME_REGEX.matches(cb)) return
+
+        Thread {
+            if (released.get()) {
+                emitSpawnErrorAndExit(cb, AxBridgeProtocol.EXIT_ERROR, "WebUI session closed.")
+                return@Thread
+            }
+            val opts = runCatching { AxBridgeProtocol.parseExecOptions(optionsJson) }.getOrElse {
+                emitSpawnErrorAndExit(cb, AxBridgeProtocol.EXIT_ERROR, it.message ?: "Invalid spawn options.")
+                return@Thread
+            }
+            val args = runCatching { AxBridgeProtocol.parseArgsJson(argsJson) }.getOrElse {
+                emitSpawnErrorAndExit(cb, AxBridgeProtocol.EXIT_ERROR, "Invalid spawn args.")
+                return@Thread
+            }
+            val fullCommand = AxBridgeProtocol.buildSpawnShellCommand(command, args)
+            val precheckError = precheckCommand(fullCommand)
+            if (precheckError != null) {
+                emitSpawnErrorAndExit(cb, AxBridgeProtocol.EXIT_ERROR, precheckError)
+                return@Thread
+            }
+
+            val binder = Shizuku.getBinder()
+            if (binder == null || !Shizuku.pingBinder()) {
+                _connectionState.value = AxPluginConnectionState.SHIZUKU_UNAVAILABLE
+                AxPluginDiagnostics.record(
+                    module.id, "spawn", AxPluginErrorCategory.SHIZUKU_UNAVAILABLE,
+                    "Shizuku service is not running."
+                )
+                emitSpawnErrorAndExit(cb, AxBridgeProtocol.EXIT_ERROR, "Shizuku service is not running.")
+                return@Thread
+            }
+
+            var remote: IRemoteProcess? = null
+            try {
+                val service = IShizukuService.Stub.asInterface(binder)
+                val env = buildEnvironment(ModuleSettings.getAccessMode(), opts.extraEnv)
+                val cwd = resolveModuleDirectory(opts.cwd)
+                val wrapped = service.newProcess(
+                    arrayOf("sh", "-c", fullCommand),
+                    env,
+                    cwd.absolutePath
+                )
+                remote = wrapped
+                activeProcesses.add(wrapped)
+                _connectionState.value = AxPluginConnectionState.CONNECTED
+
+                val stdoutPfd = wrapped.inputStream
+                val stderrPfd = wrapped.errorStream
+                val stderrCollected = StringBuilder()
+
+                val stdoutThread = Thread {
+                    runCatching {
+                        ParcelFileDescriptor.AutoCloseInputStream(stdoutPfd).bufferedReader(Charsets.UTF_8).use { r ->
+                            val buf = CharArray(1024)
+                            while (!released.get()) {
+                                val read = r.read(buf)
+                                if (read <= 0) break
+                                emitSpawnStream(cb, "stdout", String(buf, 0, read))
+                            }
+                        }
+                    }
+                }
+                val stderrThread = Thread {
+                    runCatching {
+                        ParcelFileDescriptor.AutoCloseInputStream(stderrPfd).bufferedReader(Charsets.UTF_8).use { r ->
+                            val buf = CharArray(1024)
+                            while (!released.get()) {
+                                val read = r.read(buf)
+                                if (read <= 0) break
+                                val chunk = String(buf, 0, read)
+                                synchronized(stderrCollected) {
+                                    if (stderrCollected.length < 16384) stderrCollected.append(chunk)
+                                }
+                                emitSpawnStream(cb, "stderr", chunk)
+                            }
+                        }
+                    }
+                }
+                stdoutThread.start()
+                stderrThread.start()
+
+                val finished = wrapped.waitForTimeout(opts.timeoutSeconds, TimeUnit.SECONDS.name)
+                val exitCode = if (finished) {
+                    wrapped.exitValue()
+                } else {
+                    wrapped.destroy()
+                    runCatching { stdoutPfd.close() }
+                    runCatching { stderrPfd.close() }
+                    AxPluginDiagnostics.record(
+                        module.id, "spawn", AxPluginErrorCategory.SERVICE_TIMEOUT,
+                        "Spawned process timed out after ${opts.timeoutSeconds}s"
+                    )
+                    AxBridgeProtocol.EXIT_TIMEOUT
+                }
+                stdoutThread.join(1000)
+                stderrThread.join(1000)
+
+                if (exitCode != 0) {
+                    val errMsg = synchronized(stderrCollected) { stderrCollected.toString().trim() }
+                        .ifBlank { "Process exited with code $exitCode" }
+                    emitSpawnErrorOnly(cb, exitCode, errMsg)
+                }
+                emitSpawnExit(cb, exitCode)
+            } catch (e: DeadObjectException) {
+                _connectionState.value = AxPluginConnectionState.DISCONNECTED
+                AxPluginDiagnostics.record(
+                    module.id, "spawn", AxPluginErrorCategory.BINDER_CONNECTION_FAILURE,
+                    "Shizuku binder died during spawn", e
+                )
+                emitSpawnErrorAndExit(cb, AxBridgeProtocol.EXIT_ERROR, "Shizuku connection lost.")
+            } catch (e: RemoteException) {
+                _connectionState.value = AxPluginConnectionState.DISCONNECTED
+                AxPluginDiagnostics.record(
+                    module.id, "spawn", AxPluginErrorCategory.BINDER_CONNECTION_FAILURE,
+                    "Shizuku remote error during spawn", e
+                )
+                emitSpawnErrorAndExit(cb, AxBridgeProtocol.EXIT_ERROR, e.message ?: "Shizuku IPC error.")
+            } catch (e: Exception) {
+                AxPluginDiagnostics.record(
+                    module.id, "spawn", AxPluginErrorCategory.PLUGIN_PROCESS_CRASH,
+                    "Spawn execution failed: ${e.message}", e
+                )
+                emitSpawnErrorAndExit(cb, AxBridgeProtocol.EXIT_ERROR, e.message ?: "Spawn failed.")
+            } finally {
+                remote?.let { activeProcesses.remove(it) }
+            }
+        }.start()
+    }
+
     private fun execAsyncCallback(command: String, optionsJson: String?, callbackFuncName: String?) {
         Thread {
+            if (released.get()) {
+                invokeJsCallback(callbackFuncName, AxBridgeProtocol.EXIT_ERROR, "", "WebUI session closed.")
+                return@Thread
+            }
             val raw = runCatching {
-                val opts = optionsJson?.takeIf { it.isNotBlank() }?.let { parseExecOptions(it) } ?: ExecOptions()
+                val opts = AxBridgeProtocol.parseExecOptions(optionsJson)
                 execInternal(command, opts)
-            }.getOrElse { shellError(it.message ?: "Exec error") }
+            }.getOrElse {
+                shellError(it.message ?: "Exec error", AxPluginErrorCategory.PLUGIN_PROCESS_CRASH)
+            }
             val json = runCatching { JSONObject(raw) }.getOrNull()
-            val code = json?.optInt("exitCode", EXIT_ERROR) ?: EXIT_ERROR
+            val code = json?.optInt("errno", json.optInt("exitCode", AxBridgeProtocol.EXIT_ERROR))
+                ?: AxBridgeProtocol.EXIT_ERROR
             val out = json?.optString("stdout", "") ?: ""
             val err = json?.optString("stderr", "") ?: ""
             invokeJsCallback(callbackFuncName, code, out, err)
@@ -143,7 +436,7 @@ class ModuleJsBridge(
 
     private fun invokeJsCallback(callbackFuncName: String?, exitCode: Int, stdout: String, stderr: String) {
         val cb = callbackFuncName?.trim().orEmpty()
-        if (cb.isBlank() || !Regex("""^[A-Za-z_$][A-Za-z0-9_$.]{0,80}$""").matches(cb)) return
+        if (cb.isBlank() || !CALLBACK_NAME_REGEX.matches(cb)) return
         val qOut = JSONObject.quote(stdout)
         val qErr = JSONObject.quote(stderr)
         val js = "if (typeof window.$cb === 'function') { window.$cb($exitCode, $qOut, $qErr); } else if (typeof $cb === 'function') { $cb($exitCode, $qOut, $qErr); }"
@@ -152,12 +445,48 @@ class ModuleJsBridge(
         }
     }
 
-    @JavascriptInterface
-    fun moduleInfo(): String = getModuleInfo()
+    private fun emitSpawnStream(cb: String, stream: String, chunk: String) {
+        val qChunk = JSONObject.quote(chunk)
+        val js = "try { if (window.$cb && window.$cb.$stream && typeof window.$cb.$stream.emit === 'function') { window.$cb.$stream.emit('data', $qChunk); } } catch (_) {}"
+        webView.post { runCatching { webView.evaluateJavascript(js, null) } }
+    }
+
+    private fun emitSpawnErrorOnly(cb: String, exitCode: Int, message: String) {
+        val qMsg = JSONObject.quote(message)
+        val js = "try { if (window.$cb && typeof window.$cb.emit === 'function') { window.$cb.emit('error', { exitCode: $exitCode, message: $qMsg }); } } catch (_) {}"
+        webView.post { runCatching { webView.evaluateJavascript(js, null) } }
+    }
+
+    private fun emitSpawnExit(cb: String, exitCode: Int) {
+        val js = "try { if (window.$cb && typeof window.$cb.emit === 'function') { window.$cb.emit('exit', $exitCode); } } catch (_) {}"
+        webView.post { runCatching { webView.evaluateJavascript(js, null) } }
+    }
+
+    private fun emitSpawnErrorAndExit(cb: String?, exitCode: Int, message: String) {
+        val safeCb = cb?.trim().orEmpty()
+        if (safeCb.isBlank() || !CALLBACK_NAME_REGEX.matches(safeCb)) return
+        emitSpawnErrorOnly(safeCb, exitCode, message)
+        emitSpawnExit(safeCb, exitCode)
+    }
 
     @JavascriptInterface
-    fun fullScreen(@Suppress("UNUSED_PARAMETER") enable: Boolean) {
-        // Supported gracefully as a no-op inside OmniShizuku Scaffold.
+    fun fullScreen(enable: Boolean) {
+        webView.post { runCatching { onRequestFullScreen?.invoke(enable) } }
+    }
+
+    @JavascriptInterface
+    fun enableInsets(enable: Boolean) {
+        webView.post { runCatching { onRequestInsets?.invoke(enable) } }
+    }
+
+    @JavascriptInterface
+    fun exit() {
+        webView.post { runCatching { onRequestExit?.invoke() } }
+    }
+
+    @JavascriptInterface
+    fun createShortcut() {
+        webView.post { runCatching { onRequestShortcut?.invoke() } }
     }
 
     @JavascriptInterface
@@ -169,12 +498,192 @@ class ModuleJsBridge(
     }
 
     @JavascriptInterface
+    fun listPackages(type: String?): String {
+        if (!isOriginValid()) return "[]"
+        return runCatching {
+            val pm = webView.context.packageManager
+            val apps = pm.getInstalledApplications(PackageManager.GET_META_DATA)
+            val filter = type?.trim()?.lowercase().orEmpty()
+            val arr = JSONArray()
+            apps.asSequence()
+                .filter { app ->
+                    val isSystem = (app.flags and ApplicationInfo.FLAG_SYSTEM) != 0
+                    when (filter) {
+                        "user" -> !isSystem
+                        "system" -> isSystem
+                        else -> true
+                    }
+                }
+                .map { it.packageName }
+                .sorted()
+                .forEach { arr.put(it) }
+            arr.toString()
+        }.getOrElse {
+            AxPluginDiagnostics.record(
+                module.id, "listPackages", AxPluginErrorCategory.PLUGIN_INIT_FAILURE,
+                "Failed to list installed packages", it
+            )
+            "[]"
+        }
+    }
+
+    @JavascriptInterface
+    fun getPackagesInfo(packagesJson: String?): String {
+        if (!isOriginValid()) return "[]"
+        val requested = runCatching { AxBridgeProtocol.parseArgsJson(packagesJson) }.getOrDefault(emptyList())
+        val pm = webView.context.packageManager
+        val arr = JSONArray()
+        for (pkg in requested) {
+            val obj = JSONObject()
+            obj.put("packageName", pkg)
+            try {
+                val pi = pm.getPackageInfo(pkg, 0)
+                val ai = pi.applicationInfo
+                val label = ai?.let { pm.getApplicationLabel(it)?.toString() } ?: pkg
+                val isSystem = ai != null && (ai.flags and ApplicationInfo.FLAG_SYSTEM) != 0
+                val versionCode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                    pi.longVersionCode
+                } else {
+                    @Suppress("DEPRECATION")
+                    pi.versionCode.toLong()
+                }
+                obj.put("versionName", pi.versionName ?: "")
+                obj.put("versionCode", versionCode)
+                obj.put("appLabel", label)
+                obj.put("isSystem", isSystem)
+                obj.put("uid", ai?.uid ?: -1)
+            } catch (e: Exception) {
+                obj.put("error", e.message ?: "Package not found")
+            }
+            arr.put(obj)
+        }
+        return arr.toString()
+    }
+
+    @JavascriptInterface
+    fun getPackagesIcons(packagesJson: String?, size: Int): String {
+        if (!isOriginValid()) return "[]"
+        val requested = runCatching { AxBridgeProtocol.parseArgsJson(packagesJson) }.getOrDefault(emptyList())
+        val targetSize = size.coerceIn(24, 256)
+        val arr = JSONArray()
+        for (pkg in requested) {
+            val iconData = getOrEncodePackageIcon(pkg, targetSize)
+            arr.put(JSONObject().apply {
+                put("packageName", pkg)
+                put("icon", iconData)
+            })
+        }
+        return arr.toString()
+    }
+
+    @JavascriptInterface
+    fun cacheAllPackageIcons(size: Int) {
+        if (!isOriginValid()) return
+        val targetSize = size.coerceIn(24, 256)
+        Thread {
+            runCatching {
+                val pm = webView.context.packageManager
+                pm.getInstalledApplications(0).forEach { app ->
+                    if (released.get()) return@Thread
+                    getOrEncodePackageIcon(app.packageName, targetSize)
+                }
+            }
+        }.start()
+    }
+
+    fun getOrEncodePackageIcon(packageName: String, sizePx: Int = 96): String {
+        val key = "$packageName:$sizePx"
+        iconCache[key]?.let { return it }
+        val encoded = runCatching {
+            val pm = webView.context.packageManager
+            val drawable = pm.getApplicationIcon(packageName)
+            val bmp = drawableToBitmap(drawable, sizePx)
+            val out = ByteArrayOutputStream()
+            bmp.compress(Bitmap.CompressFormat.PNG, 90, out)
+            "data:image/png;base64," + Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP)
+        }.getOrDefault("")
+        if (encoded.isNotEmpty() && iconCache.size < 400) {
+            iconCache[key] = encoded
+        }
+        return encoded
+    }
+
+    @JavascriptInterface
+    fun readFile(path: String?): String {
+        if (!isOriginValid() || path.isNullOrBlank()) return ""
+        val raw = execInternal("cat ${AxBridgeProtocol.shellQuote(path)}", AxBridgeProtocol.ExecOptions())
+        val json = runCatching { JSONObject(raw) }.getOrNull() ?: return ""
+        return if (json.optBoolean("ok", false)) json.optString("stdout", "") else ""
+    }
+
+    @JavascriptInterface
+    fun writeFile(path: String?, content: String?): Boolean {
+        if (!isOriginValid() || path.isNullOrBlank()) return false
+        val raw = execInternal(
+            "cat > ${AxBridgeProtocol.shellQuote(path)}",
+            AxBridgeProtocol.ExecOptions(stdin = content.orEmpty())
+        )
+        return runCatching { JSONObject(raw).optBoolean("ok", false) }.getOrDefault(false)
+    }
+
+    @JavascriptInterface
+    fun listFile(path: String?): String {
+        if (!isOriginValid() || path.isNullOrBlank()) return "[]"
+        val raw = execInternal("ls -1A ${AxBridgeProtocol.shellQuote(path)}", AxBridgeProtocol.ExecOptions())
+        val json = runCatching { JSONObject(raw) }.getOrNull() ?: return "[]"
+        if (!json.optBoolean("ok", false)) return "[]"
+        val arr = JSONArray()
+        json.optString("stdout", "")
+            .lineSequence()
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
+            .forEach { arr.put(it) }
+        return arr.toString()
+    }
+
+    @JavascriptInterface
+    fun copyFile(src: String?, dest: String?): Boolean {
+        if (!isOriginValid() || src.isNullOrBlank() || dest.isNullOrBlank()) return false
+        val raw = execInternal(
+            "cp -a ${AxBridgeProtocol.shellQuote(src)} ${AxBridgeProtocol.shellQuote(dest)}",
+            AxBridgeProtocol.ExecOptions()
+        )
+        return runCatching { JSONObject(raw).optBoolean("ok", false) }.getOrDefault(false)
+    }
+
+    @JavascriptInterface
+    fun moveFile(src: String?, dest: String?): Boolean {
+        if (!isOriginValid() || src.isNullOrBlank() || dest.isNullOrBlank()) return false
+        val raw = execInternal(
+            "mv ${AxBridgeProtocol.shellQuote(src)} ${AxBridgeProtocol.shellQuote(dest)}",
+            AxBridgeProtocol.ExecOptions()
+        )
+        return runCatching { JSONObject(raw).optBoolean("ok", false) }.getOrDefault(false)
+    }
+
+    @JavascriptInterface
+    fun removeFile(path: String?): Boolean {
+        if (!isOriginValid() || path.isNullOrBlank()) return false
+        val raw = execInternal(
+            "rm -rf ${AxBridgeProtocol.shellQuote(path)}",
+            AxBridgeProtocol.ExecOptions()
+        )
+        return runCatching { JSONObject(raw).optBoolean("ok", false) }.getOrDefault(false)
+    }
+
+    @JavascriptInterface
     fun execWithOptions(command: String, optionsJson: String): String {
-        if (!isOriginValid()) return shellError("Permission denied: Origin mismatch.")
+        if (!isOriginValid()) {
+            return shellError("Permission denied: Origin mismatch.", AxPluginErrorCategory.WEBUI_BRIDGE_UNAVAILABLE)
+        }
         return try {
-            execInternal(command, parseExecOptions(optionsJson))
+            execInternal(command, AxBridgeProtocol.parseExecOptions(optionsJson))
         } catch (e: Exception) {
-            shellError(e.message ?: "Invalid exec options.")
+            AxPluginDiagnostics.record(
+                module.id, "execWithOptions", AxPluginErrorCategory.UNSUPPORTED_PLUGIN_API,
+                "Invalid exec options: ${e.message}", e
+            )
+            shellError(e.message ?: "Invalid exec options.", AxPluginErrorCategory.UNSUPPORTED_PLUGIN_API)
         }
     }
 
@@ -209,24 +718,49 @@ class ModuleJsBridge(
         }
     }
 
-    private fun execInternal(command: String, options: ExecOptions): String {
-        if (command.isBlank()) {
-            return shellError("Command is blank.")
-        }
-
+    private fun precheckCommand(command: String): String? {
+        if (released.get()) return "WebUI session closed."
+        if (command.isBlank()) return "Command is blank."
         if (!module.enabled) {
-            return shellError("Module is disabled.")
+            AxPluginDiagnostics.record(
+                module.id, "exec", AxPluginErrorCategory.PLUGIN_INIT_FAILURE,
+                "Module is disabled."
+            )
+            return "Module is disabled."
         }
-
+        if (module.minSdk != null && Build.VERSION.SDK_INT < module.minSdk) {
+            AxPluginDiagnostics.record(
+                module.id, "exec", AxPluginErrorCategory.INCOMPATIBLE_ANDROID_VERSION,
+                "Plugin requires Android API ${module.minSdk} (device is ${Build.VERSION.SDK_INT})."
+            )
+            return "Plugin requires Android API ${module.minSdk}."
+        }
         val trusted = ModuleSettings.isModuleTrusted(module.id)
-        val mode = ModuleSettings.getAccessMode()
-        if (!trusted && !module.declaresShellBridge) {
-            return shellError("Permission denied: module.prop must declare usesShellBridge=true.")
+        val isAx = ModuleSettings.isAxManagerModule(module)
+        if (!trusted && !module.declaresShellBridge && !isAx) {
+            AxPluginDiagnostics.record(
+                module.id, "exec", AxPluginErrorCategory.WEBUI_BRIDGE_UNAVAILABLE,
+                "Module does not declare usesShellBridge=true and is not an AxManager plugin."
+            )
+            return "Permission denied: module.prop must declare usesShellBridge=true."
         }
         if (!ModuleSettings.canExposeWebBridge(module)) {
-            return shellError("Permission denied: WebUI shell bridge is blocked by module access policy.")
+            _connectionState.value = AxPluginConnectionState.BRIDGE_DISABLED
+            AxPluginDiagnostics.record(
+                module.id, "exec", AxPluginErrorCategory.WEBUI_BRIDGE_UNAVAILABLE,
+                "WebUI shell bridge is blocked by module access policy."
+            )
+            return "Permission denied: WebUI shell bridge is blocked by module access policy."
         }
-        if (ModuleSettings.recommandForWebUi()) {
+        if (Shizuku.checkSelfPermission() != PackageManager.PERMISSION_GRANTED) {
+            _connectionState.value = AxPluginConnectionState.PERMISSION_DENIED
+            AxPluginDiagnostics.record(
+                module.id, "exec", AxPluginErrorCategory.SHIZUKU_PERMISSION_DENIED,
+                "Shizuku permission is not granted."
+            )
+            return "Shizuku permission denied."
+        }
+        if (ModuleSettings.recommandForWebUi() && !trusted && !sessionApproved) {
             val approved = commandReviewer?.confirmCommand(
                 ModuleCommandRequest(
                     module = module,
@@ -235,43 +769,66 @@ class ModuleJsBridge(
                 )
             ) ?: false
             if (!approved) {
-                return shellError("Command rejected by ReCommand.")
+                AxPluginDiagnostics.record(
+                    module.id, "exec", AxPluginErrorCategory.WEBUI_BRIDGE_UNAVAILABLE,
+                    "Command rejected by ReCommand."
+                )
+                return "Command rejected by ReCommand."
             }
         }
+        return null
+    }
 
-        val binder = Shizuku.getBinder() ?: return shellError("Shizuku service is not running.")
+    private fun execInternal(command: String, options: AxBridgeProtocol.ExecOptions): String {
+        val precheckError = precheckCommand(command)
+        if (precheckError != null) {
+            return shellError(precheckError)
+        }
 
-        val result = JSONObject()
+        val binder = Shizuku.getBinder()
+        if (binder == null || !Shizuku.pingBinder()) {
+            _connectionState.value = AxPluginConnectionState.SHIZUKU_UNAVAILABLE
+            AxPluginDiagnostics.record(
+                module.id, "exec", AxPluginErrorCategory.SHIZUKU_UNAVAILABLE,
+                "Shizuku service is not running."
+            )
+            return shellError("Shizuku service is not running.", AxPluginErrorCategory.SHIZUKU_UNAVAILABLE)
+        }
+
+        var remoteProcess: IRemoteProcess? = null
         return try {
             val service = IShizukuService.Stub.asInterface(binder)
-            val env = buildEnvironment(mode, options.extraEnv)
+            val env = buildEnvironment(ModuleSettings.getAccessMode(), options.extraEnv)
             val cwd = resolveModuleDirectory(options.cwd)
             val remote = service.newProcess(
                 arrayOf("sh", "-c", command),
                 env,
-                "/data/local/tmp"
+                cwd.absolutePath
             )
+            remoteProcess = remote
+            activeProcesses.add(remote)
+            _connectionState.value = AxPluginConnectionState.CONNECTED
 
-            val stdoutPfd = remote.getInputStream()
-            val stderrPfd = remote.getErrorStream()
+            val stdoutPfd = remote.inputStream
+            val stderrPfd = remote.errorStream
             var stdout = ""
             var stderr = ""
             val stdoutThread = Thread {
                 try {
                     stdout = readStreamTail(stdoutPfd)
-                } catch (ignore: Exception) {
+                } catch (_: Exception) {
                 }
             }
             val stderrThread = Thread {
                 try {
                     stderr = readStreamTail(stderrPfd)
-                } catch (ignore: Exception) {
+                } catch (_: Exception) {
                 }
             }
             stdoutThread.start()
             stderrThread.start()
 
-            ParcelFileDescriptor.AutoCloseOutputStream(remote.getOutputStream()).use { output ->
+            ParcelFileDescriptor.AutoCloseOutputStream(remote.outputStream).use { output ->
                 if (options.stdin.isNotEmpty()) {
                     output.write(options.stdin.toByteArray(Charsets.UTF_8))
                     output.flush()
@@ -285,20 +842,44 @@ class ModuleJsBridge(
                 remote.destroy()
                 runCatching { stdoutPfd.close() }
                 runCatching { stderrPfd.close() }
-                EXIT_TIMEOUT
+                AxPluginDiagnostics.record(
+                    module.id, "exec", AxPluginErrorCategory.SERVICE_TIMEOUT,
+                    "Command timed out after ${options.timeoutSeconds}s"
+                )
+                AxBridgeProtocol.EXIT_TIMEOUT
             }
             stdoutThread.join(1000)
             stderrThread.join(1000)
 
-            result.apply {
-                put("ok", finished && exitCode == 0)
-                put("exitCode", exitCode)
-                put("stdout", stdout)
-                put("stderr", stderr)
-                put("timedOut", !finished)
-            }.toString()
+            AxBridgeProtocol.formatAxeronExecResult(
+                ok = finished && exitCode == 0,
+                exitCode = exitCode,
+                stdout = stdout,
+                stderr = stderr,
+                timedOut = !finished
+            )
+        } catch (e: DeadObjectException) {
+            _connectionState.value = AxPluginConnectionState.DISCONNECTED
+            AxPluginDiagnostics.record(
+                module.id, "exec", AxPluginErrorCategory.BINDER_CONNECTION_FAILURE,
+                "Shizuku binder died during command execution", e
+            )
+            shellError("Shizuku binder connection lost.", AxPluginErrorCategory.BINDER_CONNECTION_FAILURE)
+        } catch (e: RemoteException) {
+            _connectionState.value = AxPluginConnectionState.DISCONNECTED
+            AxPluginDiagnostics.record(
+                module.id, "exec", AxPluginErrorCategory.BINDER_CONNECTION_FAILURE,
+                "Shizuku IPC failed during command execution", e
+            )
+            shellError(e.message ?: "Shizuku IPC failure.", AxPluginErrorCategory.BINDER_CONNECTION_FAILURE)
         } catch (e: Exception) {
-            shellError(e.message ?: "Unknown error")
+            AxPluginDiagnostics.record(
+                module.id, "exec", AxPluginErrorCategory.PLUGIN_PROCESS_CRASH,
+                "Command execution failed: ${e.message}", e
+            )
+            shellError(e.message ?: "Unknown error", AxPluginErrorCategory.PLUGIN_PROCESS_CRASH)
+        } finally {
+            remoteProcess?.let { activeProcesses.remove(it) }
         }
     }
 
@@ -306,53 +887,15 @@ class ModuleJsBridge(
         mode: ModuleSettings.AccessMode,
         extraEnv: Map<String, String>
     ): Array<String> {
-        val env = linkedMapOf(
-            "MODDIR" to module.directory.absolutePath,
-            "ASH_STANDALONE" to "1",
-            "SHIZUKU_MODULE_ID" to module.id,
-            "SHIZUKU_MODULE_MODE" to mode.value,
-            "SHIZUKU_MODULE_TRUSTED" to if (ModuleSettings.isModuleTrusted(module.id)) "1" else "0",
-            "SHIZUKU_MODULE_BACKGROUND" to if (ModuleSettings.canRunBackground(module)) "1" else "0",
-            "AXERON" to "true",
-            "AXERONVER" to "1.0.0",
-            "MODPATH" to module.directory.absolutePath,
-            "ARCH" to (android.os.Build.SUPPORTED_ABIS.firstOrNull() ?: "arm64-v8a"),
-            "PATH" to "/product/bin:/apex/com.android.runtime/bin:/apex/com.android.art/bin:/system_ext/bin:/system/bin:/system/xbin:/odm/bin:/vendor/bin:/vendor/xbin:/sbin:/data/adb/apatch:/data/adb/ksu/bin"
-        )
-        extraEnv.forEach { (key, value) -> env[key] = value }
-        return env.map { (key, value) -> "$key=$value" }.toTypedArray()
-    }
-
-    private fun parseExecOptions(raw: String): ExecOptions {
-        if (raw.isBlank()) return ExecOptions()
-
-        val json = JSONObject(raw)
-        val timeout = json.optLong("timeoutSeconds", DEFAULT_SCRIPT_SECONDS)
-            .coerceIn(MIN_SCRIPT_SECONDS, MAX_SCRIPT_SECONDS)
-        val stdin = json.optString("stdin", "")
-        require(stdin.length <= MAX_STDIN_CHARS) { "stdin is too large." }
-
-        val cwd = if (json.has("cwd")) json.optString("cwd", "") else ""
-        val envJson = json.optJSONObject("env")
-        val extraEnv = linkedMapOf<String, String>()
-        if (envJson != null) {
-            val keys = envJson.keys()
-            while (keys.hasNext()) {
-                val key = keys.next()
-                require(ENV_KEY_REGEX.matches(key)) { "Invalid env key: $key" }
-                require(extraEnv.size < MAX_EXTRA_ENV_COUNT) { "Too many env variables." }
-                val value = envJson.optString(key, "")
-                require(value.length <= MAX_ENV_VALUE_CHARS) { "Env value is too large: $key" }
-                extraEnv[key] = value
-            }
-        }
-
-        return ExecOptions(
-            timeoutSeconds = timeout,
-            stdin = stdin,
-            cwd = cwd,
+        return AxBridgeProtocol.buildEnvironmentMap(
+            moduleId = module.id,
+            moduleDir = module.directory.absolutePath,
+            accessMode = mode,
+            trusted = ModuleSettings.isModuleTrusted(module.id),
+            backgroundAllowed = ModuleSettings.canRunBackground(module),
+            arch = Build.SUPPORTED_ABIS.firstOrNull() ?: "arm64-v8a",
             extraEnv = extraEnv
-        )
+        ).map { (key, value) -> "$key=$value" }.toTypedArray()
     }
 
     private fun readStreamTail(fd: ParcelFileDescriptor): String {
@@ -377,6 +920,11 @@ class ModuleJsBridge(
 
     private fun resolveModuleDirectory(relativePath: String): File {
         if (relativePath.isBlank() || relativePath == ".") return module.directory
+        val candidate = File(relativePath)
+        if (candidate.isAbsolute) {
+            if (candidate.isDirectory) return candidate
+            error("cwd is not a directory: $relativePath")
+        }
         val clean = cleanRelativePath(relativePath)
         val directory = File(module.directory, clean)
         ensureInside(module.directory, directory)
@@ -387,7 +935,7 @@ class ModuleJsBridge(
     private fun ensureModuleUsableForWebFiles() {
         require(module.enabled) { "Module is disabled." }
         require(module.webRoot?.isDirectory == true) { "Module has no WebUI root." }
-        require(module.declaresShellBridge || ModuleSettings.isModuleTrusted(module.id)) {
+        require(module.declaresShellBridge || ModuleSettings.isModuleTrusted(module.id) || ModuleSettings.isAxManagerModule(module)) {
             "module.prop must declare usesShellBridge=true."
         }
         require(ModuleSettings.canUseWebNetwork(module) || ModuleSettings.isModuleTrusted(module.id)) {
@@ -485,37 +1033,39 @@ class ModuleJsBridge(
         return url
     }
 
-    private fun shellError(message: String): String {
-        return JSONObject().apply {
-            put("ok", false)
-            put("exitCode", EXIT_ERROR)
-            put("stdout", "")
-            put("stderr", message)
-            put("timedOut", false)
-        }.toString()
+    private fun shellError(
+        message: String,
+        category: AxPluginErrorCategory? = null
+    ): String {
+        return AxBridgeProtocol.formatAxeronExecResult(
+            ok = false,
+            exitCode = AxBridgeProtocol.EXIT_ERROR,
+            stdout = "",
+            stderr = message,
+            timedOut = false,
+            errorCategory = category
+        )
     }
 
-    private data class ExecOptions(
-        val timeoutSeconds: Long = DEFAULT_SCRIPT_SECONDS,
-        val stdin: String = "",
-        val cwd: String = "",
-        val extraEnv: Map<String, String> = emptyMap()
-    )
+    private fun drawableToBitmap(drawable: Drawable, sizePx: Int): Bitmap {
+        if (drawable is BitmapDrawable && drawable.bitmap != null) {
+            val bmp = drawable.bitmap
+            if (bmp.width == sizePx && bmp.height == sizePx) return bmp
+            return Bitmap.createScaledBitmap(bmp, sizePx, sizePx, true)
+        }
+        val bitmap = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        drawable.setBounds(0, 0, canvas.width, canvas.height)
+        drawable.draw(canvas)
+        return bitmap
+    }
 
     companion object {
-        private const val EXIT_ERROR = -1
-        private const val EXIT_TIMEOUT = 124
-        private const val DEFAULT_SCRIPT_SECONDS = 120L
-        private const val MIN_SCRIPT_SECONDS = 1L
-        private const val MAX_SCRIPT_SECONDS = 600L
         private const val MAX_OUTPUT_CHARS = 64 * 1024
-        private const val MAX_STDIN_CHARS = 64 * 1024
-        private const val MAX_EXTRA_ENV_COUNT = 32
-        private const val MAX_ENV_VALUE_CHARS = 4096
         private const val MAX_DOWNLOAD_BYTES = 20L * 1024L * 1024L
         private const val NETWORK_TIMEOUT_MS = 15_000
         private const val MAX_REDIRECTS = 5
-        private val ENV_KEY_REGEX = Regex("[A-Za-z_][A-Za-z0-9_]*")
+        private val CALLBACK_NAME_REGEX = Regex("""^[A-Za-z_$][A-Za-z0-9_$.]{0,80}$""")
         private val REDIRECT_CODES = setOf(
             HttpURLConnection.HTTP_MOVED_PERM,
             HttpURLConnection.HTTP_MOVED_TEMP,

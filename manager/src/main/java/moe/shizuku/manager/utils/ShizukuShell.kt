@@ -52,8 +52,8 @@ fun runShellResult(cmd: String): ShellResult? {
         null
     } finally {
         future.cancel(true)
-        process.destroy()
-        process.destroyForcibly()
+        runCatching { process.destroy() }
+        runCatching { process.destroyForcibly() }
     }
 }
 
