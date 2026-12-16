@@ -80,8 +80,9 @@ fun AdbDiscoveryDialog(
     }
 
     DisposableEffect(Unit) {
+        var disposed = false
         val adbMdns = AdbMdns(context, AdbMdns.TLS_CONNECT) { discoveredPort ->
-            if (discoveredPort in 1..65535 && !startCommitted) {
+            if (!disposed && discoveredPort in 1..65535 && !startCommitted) {
                 startCommitted = true
                 onStartService(discoveredPort)
             }
@@ -89,6 +90,7 @@ fun AdbDiscoveryDialog(
         adbMdns.start()
 
         onDispose {
+            disposed = true
             adbMdns.stop()
         }
     }

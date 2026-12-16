@@ -4,6 +4,8 @@ import android.content.Context
 import android.net.nsd.NsdManager
 import android.net.nsd.NsdServiceInfo
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.util.Log
 import androidx.annotation.RequiresApi
 import androidx.lifecycle.Observer
@@ -34,6 +36,15 @@ class AdbMdns(
     private var pendingResolve: NsdServiceInfo? = null
     private val resolveQueue = ConcurrentLinkedQueue<NsdServiceInfo>()
     private val queueLock = Any()
+    private val mainHandler = Handler(Looper.getMainLooper())
+
+    private fun notifyObserver(port: Int) {
+        mainHandler.post {
+            if (running || port == -1) {
+                observer.onChanged(port)
+            }
+        }
+    }
 
     fun start() {
         if (running) return
@@ -49,6 +60,7 @@ class AdbMdns(
     fun stop() {
         if (!running) return
         running = false
+        mainHandler.removeCallbacksAndMessages(null)
         // Clear any pending resolves so orphaned callbacks don't trigger new ones.
         synchronized(queueLock) {
             resolveQueue.clear()
@@ -62,14 +74,21 @@ class AdbMdns(
     }
 
     private fun onServiceFound(info: NsdServiceInfo) {
+        if (!running) return
         // On API 30-33, NsdManager can only resolve one service at a time.
         // Queue the service and resolve sequentially.
         // Synchronized to prevent TOCTOU race between onServiceFound and
         // drainResolveQueue on different NsdManager binder threads.
         synchronized(queueLock) {
+            if (!running) return
             if (pendingResolve == null) {
                 pendingResolve = info
-                nsdManager.resolveService(info, ResolveListener(this))
+                try {
+                    nsdManager.resolveService(info, ResolveListener(this))
+                } catch (e: Exception) {
+                    Log.w(TAG, "Failed to resolve service ${info.serviceName}: ${e.message}")
+                    pendingResolve = null
+                }
             } else {
                 resolveQueue.add(info)
             }
@@ -77,7 +96,7 @@ class AdbMdns(
     }
 
     private fun onServiceLost(info: NsdServiceInfo) {
-        if (info.serviceName == serviceName) observer.onChanged(-1)
+        if (info.serviceName == serviceName) notifyObserver(-1)
     }
 
     private fun onServiceResolved(resolvedService: NsdServiceInfo) {
@@ -88,7 +107,7 @@ class AdbMdns(
         if (running && isPortInUse(resolvedService.port)) {
             if (host == null || isLocalAddress(host)) {
                 serviceName = resolvedService.serviceName
-                observer.onChanged(resolvedService.port)
+                notifyObserver(resolvedService.port)
             }
         }
         drainResolveQueue()
@@ -101,11 +120,15 @@ class AdbMdns(
     private fun drainResolveQueue() {
         synchronized(queueLock) {
             pendingResolve = null
-            if (running) {
-                val next = resolveQueue.poll()
-                if (next != null) {
-                    pendingResolve = next
+            while (running) {
+                val next = resolveQueue.poll() ?: break
+                pendingResolve = next
+                try {
                     nsdManager.resolveService(next, ResolveListener(this))
+                    break
+                } catch (e: Exception) {
+                    Log.w(TAG, "Failed to resolve queued service ${next.serviceName}: ${e.message}")
+                    pendingResolve = null
                 }
             }
         }
