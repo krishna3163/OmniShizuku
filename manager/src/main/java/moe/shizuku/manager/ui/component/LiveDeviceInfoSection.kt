@@ -122,7 +122,7 @@ data class LiveDeviceMetrics(
 /**
  * Sampling helper to collect current metrics safely without blocking the UI thread.
  */
-private class LiveMetricsCollector(private val context: Context) {
+internal class LiveMetricsCollector(private val context: Context) {
     private var prevCpu: CpuCounters? = null
     private var prevRxBytes: Long? = null
     private var prevTxBytes: Long? = null
@@ -779,7 +779,7 @@ private enum class TelemetryDisplayMode(val label: String) {
     }
 }
 
-private fun appendHistorySample(target: MutableList<Float>, value: Float, capacity: Int = 24) {
+internal fun appendHistorySample(target: MutableList<Float>, value: Float, capacity: Int = 24) {
     target.add(value)
     while (target.size > capacity) {
         target.removeAt(0)
@@ -787,7 +787,7 @@ private fun appendHistorySample(target: MutableList<Float>, value: Float, capaci
 }
 
 @Composable
-private fun SparklineCanvas(
+internal fun SparklineCanvas(
     samples: List<Float>,
     lineColor: Color,
     maxScale: Float? = null,
@@ -976,12 +976,12 @@ private fun InfoSpecRow(label: String, value: String) {
     }
 }
 
-private fun formatGigabytes(bytes: Long): String {
+internal fun formatGigabytes(bytes: Long): String {
     val gb = bytes / (1024.0 * 1024.0 * 1024.0)
     return String.format(Locale.US, "%.1f", gb)
 }
 
-private fun formatDataSize(bytes: Long): String {
+internal fun formatDataSize(bytes: Long): String {
     val mb = bytes / (1024.0 * 1024.0)
     return if (mb >= 1024.0) {
         String.format(Locale.US, "%.2f GB", mb / 1024.0)
@@ -990,7 +990,7 @@ private fun formatDataSize(bytes: Long): String {
     }
 }
 
-private fun formatSpeed(bps: Double?): String {
+internal fun formatSpeed(bps: Double?): String {
     if (bps == null || bps < 0.0) return "0.0 kB/s"
     return if (bps >= 1_000_000.0) {
         String.format(Locale.US, "%.1f MB/s", bps / 1_000_000.0)
@@ -999,7 +999,7 @@ private fun formatSpeed(bps: Double?): String {
     }
 }
 
-private fun formatUptime(millis: Long): String {
+internal fun formatUptime(millis: Long): String {
     val minutes = millis / 60_000
     val days = minutes / (60 * 24)
     val hours = (minutes % (60 * 24)) / 60
