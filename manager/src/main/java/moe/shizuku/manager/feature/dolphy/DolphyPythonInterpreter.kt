@@ -9,7 +9,6 @@ import android.os.Handler
 import android.os.Looper
 import android.util.Base64
 import android.widget.Toast
-import moe.shizuku.manager.utils.ShizukuSystemProperties
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.ByteArrayOutputStream
