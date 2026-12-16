@@ -1,10 +1,10 @@
 package moe.shizuku.manager.settings
 
-import android.content.DialogInterface
-import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.content.res.AppCompatResources
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.test.onNodeWithText
 import androidx.core.content.FileProvider
-import androidx.fragment.app.DialogFragment
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -15,6 +15,7 @@ import moe.shizuku.manager.utils.buildMailtoUri
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.xmlpull.v1.XmlPullParser
@@ -27,6 +28,9 @@ import java.io.File
  */
 @RunWith(AndroidJUnit4::class)
 class BugReportAndRuntimeSmokeTest {
+
+    @get:Rule
+    val composeRule = createEmptyComposeRule()
 
     @Test
     fun fileProviderMintsReadableLogUriWithoutMissingMetaData() {
@@ -53,24 +57,9 @@ class BugReportAndRuntimeSmokeTest {
 
     @Test
     fun bugReportDialogActivityLaunchesAndDisplaysGmailAction() {
-        ActivityScenario.launch(BugReportDialogActivity::class.java).use { scenario ->
-            scenario.onActivity { activity ->
-                activity.supportFragmentManager.executePendingTransactions()
-                val dialogFragment = activity.supportFragmentManager
-                    .findFragmentByTag("BugReportDialog") as? DialogFragment
-                assertNotNull("BugReportDialog fragment should be attached", dialogFragment)
-                val alert = dialogFragment!!.dialog as? AlertDialog
-                assertNotNull("BugReportDialog should host an AlertDialog", alert)
-                assertTrue("BugReportDialog should be showing", alert!!.isShowing)
-                assertEquals(
-                    "Gmail",
-                    alert.getButton(DialogInterface.BUTTON_NEGATIVE).text.toString()
-                )
-                assertEquals(
-                    "GitHub",
-                    alert.getButton(DialogInterface.BUTTON_POSITIVE).text.toString()
-                )
-            }
+        ActivityScenario.launch(BugReportDialogActivity::class.java).use {
+            composeRule.onNodeWithText("Gmail").assertIsDisplayed()
+            composeRule.onNodeWithText("GitHub").assertIsDisplayed()
         }
     }
 

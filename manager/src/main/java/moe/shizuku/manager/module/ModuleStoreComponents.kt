@@ -65,10 +65,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import moe.shizuku.manager.authorization.AuthorizationManager
-import moe.shizuku.manager.ui.component.CollapsingScrollHeader
-import moe.shizuku.manager.ui.component.rememberScrollHeaderExpanded
 import moe.shizuku.manager.ui.component.rowKey
 import moe.shizuku.manager.ui.component.AppIcon
+import moe.shizuku.manager.ui.component.CollapsingScrollHeader
+import moe.shizuku.manager.ui.component.rememberScrollHeaderExpanded
 import moe.shizuku.manager.utils.ShizukuStateMachine
 
 @Composable
