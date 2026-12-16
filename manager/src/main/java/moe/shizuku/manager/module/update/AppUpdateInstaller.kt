@@ -83,13 +83,9 @@ object AppUpdateInstaller {
             }
         }
         val filter = IntentFilter(ACTION_INSTALL_STATUS)
-        val flags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            ContextCompat.RECEIVER_NOT_EXPORTED
-        } else {
-            0
-        }
         // Register BEFORE session.commit() so immediate system callbacks cannot be missed.
-        ContextCompat.registerReceiver(appContext, receiver, filter, flags)
+        // ContextCompat.registerReceiver requires RECEIVER_EXPORTED or RECEIVER_NOT_EXPORTED on all API levels.
+        ContextCompat.registerReceiver(appContext, receiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
 
         try {
             val params = PackageInstaller.SessionParams(

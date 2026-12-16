@@ -7,6 +7,7 @@ import android.os.SystemClock
 import android.provider.Settings
 import android.util.Log
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicReference
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
@@ -60,6 +61,9 @@ object ShizukuStateMachine {
     @Volatile
     private var startingSince = 0L
     private val listeners = CopyOnWriteArrayList<(State) -> Unit>()
+    private val broadcastExecutor = Executors.newSingleThreadExecutor { runnable ->
+        Thread(runnable, "shizuku-state-broadcast").apply { isDaemon = true }
+    }
 
     init {
         Shizuku.addBinderReceivedListenerSticky(
@@ -165,12 +169,13 @@ object ShizukuStateMachine {
                     Intent.FLAG_RECEIVER_FOREGROUND
             )
         }
-        // Written down either way round: whether it went, and what it said. A send that fails is
-        // the one thing an automation author needs to know about, and without this line it looks
-        // exactly like nobody having registered for it.
-        runCatching { appContext.sendBroadcast(intent) }
-            .onSuccess { Diag.info("ShizukuStateMachine", "status broadcast sent: $status") }
-            .onFailure { Diag.warn("ShizukuStateMachine", "Could not send the status broadcast", it) }
+        // Offload Binder IPC off the caller thread (e.g. main thread during Application.onCreate)
+        // to avoid Background ANRs while preserving broadcast order.
+        broadcastExecutor.execute {
+            runCatching { appContext.sendBroadcast(intent) }
+                .onSuccess { Diag.info("ShizukuStateMachine", "status broadcast sent: $status") }
+                .onFailure { Diag.warn("ShizukuStateMachine", "Could not send the status broadcast", it) }
+        }
     }
 
     fun set(newState: State) = transition { newState }
