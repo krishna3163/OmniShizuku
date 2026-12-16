@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Download
@@ -64,6 +65,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import moe.shizuku.manager.authorization.AuthorizationManager
+import moe.shizuku.manager.ui.component.CollapsingScrollHeader
+import moe.shizuku.manager.ui.component.rememberScrollHeaderExpanded
 import moe.shizuku.manager.ui.component.rowKey
 import moe.shizuku.manager.ui.component.AppIcon
 import moe.shizuku.manager.utils.ShizukuStateMachine
@@ -174,7 +177,14 @@ fun StoreCategoryView(
         }
     }
 
+    val listState = rememberLazyListState()
+    val headerExpanded = rememberScrollHeaderExpanded(
+        listState = listState,
+        forceExpanded = query.isNotBlank()
+    )
+
     Column(modifier = modifier.fillMaxSize()) {
+        CollapsingScrollHeader(visible = headerExpanded) {
         UnifiedStoreControlsHeader(
             storeTitle = if (slugs.contains(MagiskModuleStore.CAT_AXMANAGER_PLUGIN)) "AxManager Plugin Store" else "ADB & Magisk Module Store",
             subtitle = "${filtered.size} item(s) available",
@@ -192,6 +202,7 @@ fun StoreCategoryView(
             onCheckUpdates = { load(force = true) },
             onShowHistory = { showHistory = true }
         )
+        }
         if (!disclaimerText.isNullOrBlank()) {
             Text(
                 text = disclaimerText,
@@ -211,6 +222,7 @@ fun StoreCategoryView(
             }
         } else {
             LazyColumn(
+                state = listState,
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 112.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)

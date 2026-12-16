@@ -88,7 +88,9 @@ import moe.shizuku.manager.ui.component.rowKey
 import moe.shizuku.manager.ui.component.AppIcon
 import moe.shizuku.manager.ui.component.AppRowLine
 import moe.shizuku.manager.ui.component.AppStatusChips
+import moe.shizuku.manager.ui.component.CollapsingScrollHeader
 import moe.shizuku.manager.ui.component.ScrollToTopButton
+import moe.shizuku.manager.ui.component.rememberScrollHeaderExpanded
 import moe.shizuku.manager.ui.component.CenteredMessage
 import moe.shizuku.manager.ui.component.ChipEmphasis
 import moe.shizuku.manager.ui.component.SegmentedCard
@@ -419,6 +421,10 @@ fun ManageScreen(
         // sits against one edge, the last against the other, and what is left over is spent
         // between them. It used to scroll, which meant the last filter was half off the screen
         // on a phone and the row looked like it had more in it than it did.
+        val listState = rememberSaveable(saver = LazyListState.Saver) { LazyListState() }
+        val headerExpanded = rememberScrollHeaderExpanded(listState = listState, forceExpanded = query.isNotBlank())
+        CollapsingScrollHeader(visible = headerExpanded) {
+            Column {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -482,6 +488,9 @@ fun ManageScreen(
             )
         )
 
+            }
+        }
+
         if (selectionMode) {
             val visiblePackages = shown.asSequence()
                 .map { it.packageName }
@@ -523,7 +532,7 @@ fun ManageScreen(
                 .fillMaxWidth()
                 .weight(1f)
         ) {
-            val listState = rememberSaveable(saver = LazyListState.Saver) { LazyListState() }
+
             RefreshBox(
                 isRefreshing = refreshing,
                 onRefresh = refresh,

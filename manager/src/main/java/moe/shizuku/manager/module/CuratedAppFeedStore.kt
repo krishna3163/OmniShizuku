@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material.icons.Icons
@@ -46,7 +47,9 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.ui.draw.clip
+import moe.shizuku.manager.ui.component.CollapsingScrollHeader
 import moe.shizuku.manager.ui.component.cardOutline
+import moe.shizuku.manager.ui.component.rememberScrollHeaderExpanded
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -616,7 +619,15 @@ fun CuratedAppFeedView(
         }
     }
 
+    val listState = rememberLazyListState()
+    val headerExpanded = rememberScrollHeaderExpanded(
+        listState = listState,
+        forceExpanded = query.isNotBlank()
+    )
+
     Column(modifier = modifier.fillMaxSize()) {
+        CollapsingScrollHeader(visible = headerExpanded) {
+            Column {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -735,6 +746,9 @@ fun CuratedAppFeedView(
             }
         }
 
+            }
+        }
+
         if (loading) {
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator()
@@ -759,6 +773,7 @@ fun CuratedAppFeedView(
                 }
             } else {
                 LazyColumn(
+                    state = listState,
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 112.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)

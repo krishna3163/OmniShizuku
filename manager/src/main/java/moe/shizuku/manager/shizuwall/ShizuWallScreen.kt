@@ -29,6 +29,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import moe.shizuku.manager.ui.component.CollapsingScrollHeader
+import moe.shizuku.manager.ui.component.rememberScrollHeaderExpanded
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -256,6 +258,9 @@ fun ShizuWallScreen(
                 }
             }
 
+            val headerExpanded = rememberScrollHeaderExpanded(listState = listState, forceExpanded = searchQuery.isNotBlank())
+            CollapsingScrollHeader(visible = headerExpanded) {
+                Column {
             // Search Bar
             OutlinedTextField(
                 value = searchQuery,
@@ -307,6 +312,9 @@ fun ShizuWallScreen(
                     onClick = { activeFilter = ShizuWallFilter.SYSTEM },
                     label = { Text("System") }
                 )
+            }
+
+                }
             }
 
             // App list
@@ -497,4 +505,3 @@ fun ShizuWallScreen(
         )
     }
 }
-

@@ -120,7 +120,9 @@ import moe.shizuku.manager.module.ModuleCatalogException
 import moe.shizuku.manager.module.ModuleRepo
 import moe.shizuku.manager.ui.component.televisionTextInput
 import moe.shizuku.manager.ui.component.PillButton
+import moe.shizuku.manager.ui.component.CollapsingScrollHeader
 import moe.shizuku.manager.ui.component.ScrollToTopButton
+import moe.shizuku.manager.ui.component.rememberScrollHeaderExpanded
 import moe.shizuku.manager.ui.component.PillButtonQuiet
 import moe.shizuku.manager.ui.component.cardOutline
 import moe.shizuku.manager.ui.theme.OmniTokens
@@ -521,6 +523,11 @@ fun CatalogScreen(
             onOpenGitHub = { repo -> CustomTabsHelper.launchUrlOrCopy(context, repo.htmlUrl) }
         )
     } else {
+        val listState = rememberLazyListState()
+        val headerExpanded = rememberScrollHeaderExpanded(
+            listState = listState,
+            forceExpanded = query.isNotBlank()
+        )
         Column(modifier = Modifier.fillMaxSize()) {
             TopAppBar(
                 title = { Text(stringResource(R.string.catalog_apps_title)) },
@@ -547,6 +554,8 @@ fun CatalogScreen(
                 }
             )
 
+            CollapsingScrollHeader(visible = headerExpanded) {
+                Column {
             OutlinedTextField(
                 value = query,
                 onValueChange = { query = it },
@@ -623,6 +632,9 @@ fun CatalogScreen(
                 )
             }
 
+                }
+            }
+
             if ((repos == null && error == null) || refreshing) {
                 LinearWavyProgressIndicator(modifier = Modifier.fillMaxWidth())
             }
@@ -632,7 +644,6 @@ fun CatalogScreen(
                     .fillMaxWidth()
                     .weight(1f)
             ) {
-                val listState = rememberLazyListState()
                 LazyColumn(
                     state = listState,
                     contentPadding = PaddingValues(
