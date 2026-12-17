@@ -1454,8 +1454,7 @@ private fun FreezerInfoDialog(
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text("App Summary", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
                     Text(
-                        "Total: ${dashboard.totalInstalled} · Frozen: ${dashboard.frozenCount} · Active: ${dashboard.activeCount}
-User: ${dashboard.userCount} · System: ${dashboard.systemCount}",
+                        "Total: ${dashboard.totalInstalled} · Frozen: ${dashboard.frozenCount} · Active: ${dashboard.activeCount}\nUser: ${dashboard.userCount} · System: ${dashboard.systemCount}",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
