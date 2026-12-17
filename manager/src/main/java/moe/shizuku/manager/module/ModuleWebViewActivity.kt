@@ -150,7 +150,7 @@ class ModuleWebViewActivity : AppActivity() {
             val webNetworkAllowed = ModuleSettings.canUseWebNetwork(module)
             val exposeBridge = module.enabled &&
                 ModuleSettings.canExposeWebBridge(module) &&
-                (module.declaresShellBridge || trusted || ModuleSettings.isAxManagerModule(module))
+                (module.declaresShellBridge || trusted)
             bridgeExposedState = exposeBridge
 
             val liveBridgeState = bridge?.connectionState?.collectAsState()?.value ?: connectionState
@@ -386,17 +386,25 @@ class ModuleWebViewActivity : AppActivity() {
                 (host == "esm.sh" && path.startsWith("/kernelsu")) ||
                 (host == "unpkg.com" && path.startsWith("/kernelsu"))
             ))
-            if (isKernelsuCdn ||
-                (scheme == "ax" && (host == "kernelsu.js" || host == "axeron.js")) ||
-                (isVirtualHost(scheme, host) && (
-                    path == "/internal/kernelsu.js" ||
-                    path == "/internal/axeron.js" ||
-                    path == "/kernelsu.js" ||
-                    path == "/axeron.js"
-                ))
-            ) {
-                val js = AxBridgeProtocol.buildKernelsuEsModule().toByteArray(Charsets.UTF_8)
-                return WebResourceResponse("application/javascript", "UTF-8", ByteArrayInputStream(js))
+            val isAxeronJs = (scheme == "ax" && host == "axeron.js") ||
+                (isVirtualHost(scheme, host) && (path == "/internal/axeron.js" || path == "/axeron.js"))
+            val isKernelsuJs = isKernelsuCdn ||
+                (scheme == "ax" && host == "kernelsu.js") ||
+                (isVirtualHost(scheme, host) && (path == "/internal/kernelsu.js" || path == "/kernelsu.js"))
+            if (isAxeronJs || isKernelsuJs) {
+                val js = (if (isAxeronJs) {
+                    AxBridgeProtocol.buildAxeronEsModule()
+                } else {
+                    AxBridgeProtocol.buildKernelsuEsModule()
+                }).toByteArray(Charsets.UTF_8)
+                return WebResourceResponse(
+                    "application/javascript",
+                    "UTF-8",
+                    200,
+                    "OK",
+                    mapOf("Content-Security-Policy" to AxBridgeProtocol.CSP_HEADER_VALUE),
+                    ByteArrayInputStream(js)
+                )
             }
 
             // Virtual package icon endpoints: ax://package.icon/<pkg> and ksu://icon/<pkg>
@@ -425,7 +433,12 @@ class ModuleWebViewActivity : AppActivity() {
                     ?: return WebResourceResponse("text/plain", "UTF-8", 404, "Not Found", null, null)
                 return try {
                     val mime = mimeTypeFor(file)
-                    WebResourceResponse(mime, null, file.inputStream())
+                    val headers = if (mime == "text/html") {
+                        mapOf("Content-Security-Policy" to AxBridgeProtocol.CSP_HEADER_VALUE)
+                    } else {
+                        emptyMap()
+                    }
+                    WebResourceResponse(mime, "UTF-8", 200, "OK", headers, file.inputStream())
                 } catch (_: Exception) {
                     WebResourceResponse("text/plain", "UTF-8", 404, "Not Found", null, null)
                 }

@@ -33,7 +33,7 @@ object ModuleWebUi {
         module: AdbModule,
         mode: ModuleAccessMode,
         trusted: Boolean = false,
-    ): Boolean = module.enabled && (module.isAxManagerDeclared || trusted ||
+    ): Boolean = module.enabled && (trusted ||
         (mode == ModuleAccessMode.FULL && module.declaresShellBridge))
 
     /**
@@ -47,7 +47,7 @@ object ModuleWebUi {
         module: AdbModule,
         mode: ModuleAccessMode,
         backgroundAllowed: Boolean,
-    ): Boolean = module.enabled && (module.isAxManagerDeclared || (mode == ModuleAccessMode.FULL && backgroundAllowed))
+    ): Boolean = module.enabled && (mode == ModuleAccessMode.FULL && backgroundAllowed)
 
     /**
      * What an `execWithOptions` page asked for, as far as this bridge is concerned.
@@ -147,8 +147,8 @@ object ModuleWebUi {
             put("action", module.enabled)
             put("service", canRunService(module, mode, backgroundAllowed))
             put("webBridge", canUseShellBridge(module, mode, trusted))
-            put("webNetwork", module.isAxManagerDeclared || trusted || mode == ModuleAccessMode.FULL)
-            put("webDownload", module.isAxManagerDeclared || trusted || mode == ModuleAccessMode.FULL)
+            put("webNetwork", trusted || mode == ModuleAccessMode.FULL)
+            put("webDownload", trusted || mode == ModuleAccessMode.FULL)
             put("declaresShellBridge", module.declaresShellBridge)
         }
     }.toString()
