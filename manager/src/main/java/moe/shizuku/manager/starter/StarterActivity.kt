@@ -3,6 +3,7 @@
 package moe.shizuku.manager.starter
 
 import android.content.Context
+import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import android.util.Log
@@ -15,6 +16,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.livedata.observeAsState
@@ -38,6 +40,8 @@ import moe.shizuku.manager.AppConstants.EXTRA
 import moe.shizuku.manager.R
 import moe.shizuku.manager.ShizukuSettings
 import moe.shizuku.manager.adb.AdbArm
+import moe.shizuku.manager.adb.AdbPairingRequiredException
+import moe.shizuku.manager.adb.AdbPairingTutorialActivity
 import moe.shizuku.manager.adb.AdbStarter
 import moe.shizuku.manager.adb.AdbKeyException
 import moe.shizuku.manager.app.AppActivity
@@ -134,7 +138,8 @@ class StarterActivity : AppActivity() {
                         is AdbKeyException -> R.string.adb_error_key_store
                         is NotRootedException -> R.string.start_with_root_failed
                         is ConnectException -> R.string.cannot_connect_port
-                        is SSLProtocolException -> R.string.adb_pair_required
+                        is AdbPairingRequiredException,
+                        is SSLProtocolException -> R.string.start_failed_pairing_required
                         else -> null
                     }
                     if (msg != null) {
@@ -195,6 +200,8 @@ class StarterActivity : AppActivity() {
                 }
 
                 errorDialogRes?.let { messageRes ->
+                    val isPairingError = messageRes == R.string.start_failed_pairing_required ||
+                        messageRes == R.string.adb_pair_required
                     AlertDialog(
                         onDismissRequest = { errorDialogRes = null },
                         text = {
@@ -205,9 +212,28 @@ class StarterActivity : AppActivity() {
                             )
                         },
                         confirmButton = {
-                            Button(onClick = { errorDialogRes = null }) {
-                                Text(stringResource(android.R.string.ok))
+                            if (isPairingError) {
+                                Button(onClick = {
+                                    errorDialogRes = null
+                                    startActivity(Intent(this@StarterActivity, AdbPairingTutorialActivity::class.java))
+                                    finish()
+                                }) {
+                                    Text(stringResource(R.string.action_pair))
+                                }
+                            } else {
+                                Button(onClick = { errorDialogRes = null }) {
+                                    Text(stringResource(android.R.string.ok))
+                                }
                             }
+                        },
+                        dismissButton = if (isPairingError) {
+                            {
+                                TextButton(onClick = { errorDialogRes = null }) {
+                                    Text(stringResource(android.R.string.cancel))
+                                }
+                            }
+                        } else {
+                            null
                         },
                         containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                         shape = MaterialTheme.shapes.extraLarge
@@ -341,6 +367,11 @@ private class ViewModel(context: Context, root: Boolean, dhizuku: Boolean, host:
                 })
             }.onFailure {
                 ShizukuStateMachine.markStartFailed()
+                if (it is AdbPairingRequiredException || it is SSLProtocolException) {
+                    appendLine("\n${appContext.getString(R.string.start_failed_pairing_required)}")
+                    postResult(it)
+                    return@onFailure
+                }
                 it.printStackTrace()
 
                 if (it is java.security.GeneralSecurityException) {
