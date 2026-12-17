@@ -18,6 +18,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
@@ -57,6 +58,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -77,6 +79,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
 import moe.shizuku.manager.home.CpuCounters
+import com.sameerasw.essentials.utils.ShellUtils
 import moe.shizuku.manager.home.HomeMetricsCalculator
 import moe.shizuku.manager.ui.theme.LocalAmoledTheme
 import java.io.File
@@ -138,10 +141,12 @@ internal class LiveMetricsCollector(private val context: Context) {
     fun sample(): LiveDeviceMetrics {
         val now = SystemClock.elapsedRealtime()
 
-        // 1. CPU
-        val currCpu = runCatching {
-            HomeMetricsCalculator.parseCpuCounters(File("/proc/stat").readText())
-        }.getOrNull()
+        // 1. CPU (fallback to Shizuku shell when Android 8+ SELinux blocks direct /proc/stat reads)
+        val rawStat = runCatching { File("/proc/stat").readText() }.getOrNull()
+            ?: if (ShellUtils.hasPermission(context)) {
+                ShellUtils.runCommandWithOutput(context, "head -n 1 /proc/stat", notifyOnError = false)
+            } else null
+        val currCpu = rawStat?.let { HomeMetricsCalculator.parseCpuCounters(it) }
         val cpuPercent = HomeMetricsCalculator.cpuUtilizationPercent(prevCpu, currCpu)
         prevCpu = currCpu
 
@@ -272,11 +277,11 @@ fun LiveDeviceInfoSection(
     val collector = remember(context) { LiveMetricsCollector(context) }
     var metrics by remember { mutableStateOf(LiveDeviceMetrics()) }
     var telemetryMode by remember { mutableStateOf(TelemetryDisplayMode.BOTH) }
-    val cpuHistory = remember { mutableListOf<Float>() }
-    val ramHistory = remember { mutableListOf<Float>() }
-    val tempHistory = remember { mutableListOf<Float>() }
-    val rxHistory = remember { mutableListOf<Float>() }
-    val txHistory = remember { mutableListOf<Float>() }
+    val cpuHistory = remember { mutableStateListOf<Float>() }
+    val ramHistory = remember { mutableStateListOf<Float>() }
+    val tempHistory = remember { mutableStateListOf<Float>() }
+    val rxHistory = remember { mutableStateListOf<Float>() }
+    val txHistory = remember { mutableStateListOf<Float>() }
 
     LaunchedEffect(isStarted, collector) {
         if (!isStarted) {
@@ -287,18 +292,14 @@ fun LiveDeviceInfoSection(
         while (isActive) {
             val sampled = withContext(Dispatchers.IO) { collector.sample() }
             metrics = sampled
-            val cpuPct = sampled.cpuPercent?.toFloat()?.coerceIn(0f, 100f) ?: 0f
-            val ramPct = if (sampled.ramTotalBytes > 0) {
-                (sampled.ramUsedBytes.toFloat() / sampled.ramTotalBytes.toFloat() * 100f).coerceIn(0f, 100f)
-            } else 0f
-            val tempC = sampled.batteryTemperatureC?.toFloat()?.coerceIn(0f, 80f) ?: 28f
-            val rxKb = ((sampled.rxSpeedBps ?: 0.0) / 1024.0).toFloat().coerceAtLeast(0f)
-            val txKb = ((sampled.txSpeedBps ?: 0.0) / 1024.0).toFloat().coerceAtLeast(0f)
-            appendHistorySample(cpuHistory, cpuPct)
-            appendHistorySample(ramHistory, ramPct)
-            appendHistorySample(tempHistory, tempC)
-            appendHistorySample(rxHistory, rxKb)
-            appendHistorySample(txHistory, txKb)
+            sampled.cpuPercent?.toFloat()?.coerceIn(0f, 100f)?.let { appendHistorySample(cpuHistory, it) }
+            if (sampled.ramTotalBytes > 0) {
+                val ramPct = (sampled.ramUsedBytes.toFloat() / sampled.ramTotalBytes.toFloat() * 100f).coerceIn(0f, 100f)
+                appendHistorySample(ramHistory, ramPct)
+            }
+            sampled.batteryTemperatureC?.toFloat()?.coerceIn(0f, 80f)?.let { appendHistorySample(tempHistory, it) }
+            sampled.rxSpeedBps?.let { appendHistorySample(rxHistory, (it / 1024.0).toFloat().coerceAtLeast(0f)) }
+            sampled.txSpeedBps?.let { appendHistorySample(txHistory, (it / 1024.0).toFloat().coerceAtLeast(0f)) }
             delay(2000L)
         }
     }
@@ -791,29 +792,65 @@ internal fun SparklineCanvas(
     samples: List<Float>,
     lineColor: Color,
     maxScale: Float? = null,
+    autoScale: Boolean = false,
+    minSpan: Float = 1f,
     modifier: Modifier = Modifier
 ) {
     Canvas(modifier = modifier) {
         if (samples.isEmpty()) return@Canvas
-        val effectiveMax = (maxScale ?: samples.maxOrNull()?.coerceAtLeast(1f) ?: 1f)
+        val rawMin = samples.minOrNull() ?: 0f
+        val rawMax = samples.maxOrNull() ?: 1f
+        val (plotMin, plotMax) = if (autoScale) {
+            val span = rawMax - rawMin
+            if (span < minSpan) {
+                val mid = (rawMin + rawMax) / 2f
+                val half = minSpan / 2f
+                (mid - half) to (mid + half)
+            } else {
+                val pad = span * 0.15f
+                (rawMin - pad) to (rawMax + pad)
+            }
+        } else {
+            0f to (maxScale ?: rawMax.coerceAtLeast(1f))
+        }
+        val range = (plotMax - plotMin).coerceAtLeast(0.001f)
+        val verticalPad = 3.dp.toPx()
+        val drawableHeight = (size.height - verticalPad * 2f).coerceAtLeast(1f)
         val count = samples.size
         val path = Path()
+        val fillPath = Path()
+        var lastY = size.height / 2f
         samples.forEachIndexed { idx, v ->
             val x = if (count <= 1) size.width else (idx.toFloat() / (count - 1)) * size.width
-            val norm = (v / effectiveMax).coerceIn(0f, 1f)
-            val y = size.height - (norm * (size.height - 4f)) - 2f
-            if (idx == 0) path.moveTo(x, y) else path.lineTo(x, y)
+            val norm = ((v - plotMin) / range).coerceIn(0f, 1f)
+            val y = size.height - verticalPad - (norm * drawableHeight)
+            if (idx == 0) {
+                path.moveTo(x, y)
+                fillPath.moveTo(x, size.height)
+                fillPath.lineTo(x, y)
+            } else {
+                path.lineTo(x, y)
+                fillPath.lineTo(x, y)
+            }
+            lastY = y
         }
+        fillPath.lineTo(size.width, size.height)
+        fillPath.close()
+        drawPath(
+            path = fillPath,
+            brush = Brush.verticalGradient(
+                colors = listOf(lineColor.copy(alpha = 0.22f), Color.Transparent)
+            )
+        )
         drawPath(
             path = path,
             color = lineColor,
             style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
         )
-        val lastNorm = (samples.last() / effectiveMax).coerceIn(0f, 1f)
         drawCircle(
             color = lineColor,
             radius = 3.dp.toPx(),
-            center = Offset(size.width, size.height - (lastNorm * (size.height - 4f)) - 2f)
+            center = Offset(size.width, lastY)
         )
     }
 }
