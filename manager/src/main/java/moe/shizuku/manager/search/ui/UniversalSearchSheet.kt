@@ -153,6 +153,8 @@ fun UniversalSearchSheet(
         }
     }
 
+    var showOmniAiDialog by remember { mutableStateOf(false) }
+
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
@@ -210,6 +212,16 @@ fun UniversalSearchSheet(
                 modifier = Modifier.fillMaxWidth(),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search)
             )
+
+            androidx.compose.material3.OutlinedButton(
+                onClick = { showOmniAiDialog = true },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(
+                    if (query.isNotBlank()) "Ask OmniShizuku AI: \"${query.trim()}\""
+                    else "Ask OmniShizuku AI (Online Assistant)"
+                )
+            }
 
             val trimmedQuery = query.trim()
 
@@ -330,6 +342,13 @@ fun UniversalSearchSheet(
                 )
             }
         }
+    }
+
+    if (showOmniAiDialog) {
+        moe.shizuku.manager.ui.screen.OmniAiAssistantDialog(
+            initialQuery = query.trim(),
+            onDismiss = { showOmniAiDialog = false }
+        )
     }
 }
 

@@ -2,6 +2,7 @@
 <paths>
     <cache-path name="cache" path="." />
     <files-path name="wallpapers" path="wallpapers/" />
+    <files-path name="call_recordings" path="call_recordings/" />
     <!-- Recorded logs live in the app's own directory on shared storage, so they survive the
          app being cleared and a file manager can reach them. Shared from where they are rather
          than copied somewhere first. -->

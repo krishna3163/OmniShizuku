@@ -278,6 +278,7 @@ fun LabsScreen(
     var hiddenCuratedCount by remember { mutableIntStateOf(LabPluginStore.loadHiddenCuratedIds(context).size) }
     var showPluginHubDialog by rememberSaveable { mutableStateOf(false) }
     var showGuideDialog by rememberSaveable { mutableStateOf(false) }
+    var showAiAssistantDialog by rememberSaveable { mutableStateOf(false) }
     var showUploadDialog by rememberSaveable { mutableStateOf(false) }
     var pendingAuditPlugin by remember { mutableStateOf<Pair<StorePluginEntry, LabPlugin>?>(null) }
     var pendingAntivirusScan by remember { mutableStateOf<PreparedPluginScan.Scanned?>(null) }
@@ -467,6 +468,10 @@ fun LabsScreen(
             LabEntry(
                 R.string.lab_sound_master, Icons.Outlined.Equalizer, Detail.SOUND_MASTER,
                 LabCategory.SYSTEM_CONTROLS, "per app volume soundmaster routing mixer equalizer"
+            ),
+            LabEntry(
+                R.string.lab_call_recorder, Icons.Outlined.Call, Detail.CALL_RECORDER,
+                LabCategory.SYSTEM_CONTROLS, "call recorder voice audio capture history playback privacy"
             ),
             LabEntry(
                 R.string.universalpip, Icons.Outlined.PictureInPictureAlt, Detail.UNIVERSAL_PIP,
@@ -864,6 +869,12 @@ fun LabsScreen(
                     Icon(
                         imageVector = Icons.Outlined.Storefront,
                         contentDescription = "Labs Store"
+                    )
+                }
+                IconButton(onClick = { showAiAssistantDialog = true }) {
+                    Icon(
+                        imageVector = Icons.Outlined.AutoAwesome,
+                        contentDescription = "AI Assistant"
                     )
                 }
                 IconButton(onClick = { showGuideDialog = true }) {
@@ -1839,6 +1850,12 @@ fun LabsScreen(
                         }
                     }
                 }
+            )
+        }
+
+        if (showAiAssistantDialog) {
+            OmniAiAssistantDialog(
+                onDismiss = { showAiAssistantDialog = false }
             )
         }
 
