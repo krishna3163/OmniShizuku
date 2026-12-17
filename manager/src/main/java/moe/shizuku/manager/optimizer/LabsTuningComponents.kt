@@ -15,8 +15,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -31,6 +30,13 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import moe.shizuku.manager.debloater.UadDatabase
+import org.json.JSONArray
+import java.net.HttpURLConnection
+import java.net.URL
 import java.util.Locale
 
 internal enum class HubThemeMode(val id: String, val label: String) {
@@ -113,6 +119,50 @@ internal fun safetyBadgeColor(safety: SafetyLevel, experimental: Boolean, scheme
     safety == SafetyLevel.ADVANCED -> Color(0xFFF59E0B)
     else -> scheme.primary
 }
+
+internal data class GitHubReleaseCheckResult(
+    val tag: String?,
+    val isPreRelease: Boolean,
+    val htmlUrl: String?,
+    val error: String? = null
+)
+
+internal suspend fun checkLatestGitHubRelease(includePreRelease: Boolean): GitHubReleaseCheckResult =
+    withContext(Dispatchers.IO) {
+        var conn: HttpURLConnection? = null
+        try {
+            val url = URL("https://api.github.com/repos/krishna3163/OmniShizuku/releases?per_page=10")
+            conn = (url.openConnection() as HttpURLConnection).apply {
+                requestMethod = "GET"
+                connectTimeout = 8000
+                readTimeout = 8000
+                setRequestProperty("Accept", "application/vnd.github+json")
+                setRequestProperty("User-Agent", "OmniShizuku-Android")
+            }
+            val code = conn.responseCode
+            if (code !in 200..299) {
+                return@withContext GitHubReleaseCheckResult(null, false, null, "HTTP $code")
+            }
+            val body = conn.inputStream.bufferedReader().use { it.readText() }
+            val arr = JSONArray(body)
+            for (i in 0 until arr.length()) {
+                val obj = arr.optJSONObject(i) ?: continue
+                val pre = obj.optBoolean("prerelease", false)
+                if (!pre || includePreRelease) {
+                    return@withContext GitHubReleaseCheckResult(
+                        tag = obj.optString("tag_name").ifBlank { null },
+                        isPreRelease = pre,
+                        htmlUrl = obj.optString("html_url").ifBlank { null }
+                    )
+                }
+            }
+            GitHubReleaseCheckResult(null, false, null, "No matching releases found")
+        } catch (e: Exception) {
+            GitHubReleaseCheckResult(null, false, null, e.message ?: "Network error")
+        } finally {
+            conn?.disconnect()
+        }
+    }
 
 @Composable
 internal fun ExpressiveHubCard(
@@ -318,18 +368,46 @@ internal fun SettingsSwitchRow(
 
 @Composable
 internal fun UadDatabaseActionRow(context: Context) {
+    val scope = rememberCoroutineScope()
+    var syncing by remember { mutableStateOf(false) }
+    var statusText by remember {
+        mutableStateOf(
+            if (UadDatabase.hasSyncedDatabase(context)) "Local database synced from GitHub"
+            else "Update 1,500+ bloatware definitions directly from GitHub"
+        )
+    }
+
     Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         HubIconBadge(icon = Icons.Outlined.CloudDownload)
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text("UAD Next-Gen Database", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-            Text("Update 1,500+ bloatware definitions directly from GitHub", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(statusText, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         FilledTonalButton(
             onClick = {
-                Toast.makeText(context, "Open Debloat Manager to refresh package definitions", Toast.LENGTH_SHORT).show()
+                if (syncing) return@FilledTonalButton
+                syncing = true
+                scope.launch {
+                    val result = UadDatabase.syncOnlineDatabase(context)
+                    syncing = false
+                    result.onSuccess { count ->
+                        statusText = "Synced $count package definitions"
+                        Toast.makeText(context, "UAD database updated ($count entries)", Toast.LENGTH_SHORT).show()
+                    }.onFailure { err ->
+                        statusText = "Sync failed: ${err.message ?: "network error"}"
+                        Toast.makeText(context, "UAD sync failed", Toast.LENGTH_SHORT).show()
+                    }
+                }
             },
+            enabled = !syncing,
             shape = RoundedCornerShape(50)
-        ) { Text("Update") }
+        ) {
+            if (syncing) {
+                CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+            } else {
+                Text("Update")
+            }
+        }
     }
 }
 
@@ -339,21 +417,60 @@ internal fun UpdatesDistributionCard(
     prefs: LabsHubPreferences,
     onUpdatePrefs: (LabsHubPreferences) -> Unit
 ) {
+    val scope = rememberCoroutineScope()
+    var checking by remember { mutableStateOf(false) }
+    var statusText by remember { mutableStateOf("GitHub Releases (OmniShizuku)") }
+    var latestUrl by remember { mutableStateOf<String?>(null) }
+
+    val runCheck: () -> Unit = {
+        if (!checking) {
+            checking = true
+            scope.launch {
+                val res = checkLatestGitHubRelease(prefs.includePreReleaseBuilds)
+                checking = false
+                if (res.tag != null) {
+                    val kind = if (res.isPreRelease) "pre-release" else "stable"
+                    statusText = "Latest $kind: ${res.tag}"
+                    latestUrl = res.htmlUrl
+                } else {
+                    statusText = "Check failed: ${res.error ?: "unknown error"}"
+                }
+            }
+        }
+    }
+
+    LaunchedEffect(prefs.autoCheckUpdatesOnLaunch, prefs.includePreReleaseBuilds) {
+        if (prefs.autoCheckUpdatesOnLaunch) {
+            runCheck()
+        }
+    }
+
     ExpressiveHubCard {
         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             HubIconBadge(icon = Icons.Outlined.SystemUpdate)
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text("Check for Updates", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                Text("GitHub Releases (OmniShizuku)", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(statusText, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             FilledTonalButton(
                 onClick = {
-                    val url = "https://github.com/krishna3163/OmniShizuku/releases"
-                    runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
-                        .onFailure { Toast.makeText(context, "Unable to open browser", Toast.LENGTH_SHORT).show() }
+                    val url = latestUrl
+                    if (url != null) {
+                        runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
+                            .onFailure { Toast.makeText(context, "Unable to open browser", Toast.LENGTH_SHORT).show() }
+                    } else {
+                        runCheck()
+                    }
                 },
+                enabled = !checking,
                 shape = RoundedCornerShape(50)
-            ) { Text("Check") }
+            ) {
+                if (checking) {
+                    CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                } else {
+                    Text(if (latestUrl != null) "Open" else "Check")
+                }
+            }
         }
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
         SettingsSwitchRow(
@@ -361,7 +478,10 @@ internal fun UpdatesDistributionCard(
             title = "Include Pre-Release Builds",
             subtitle = "Check for experimental betas, release candidates, and preview releases",
             checked = prefs.includePreReleaseBuilds,
-            onCheckedChange = { onUpdatePrefs(prefs.copy(includePreReleaseBuilds = it)) }
+            onCheckedChange = {
+                latestUrl = null
+                onUpdatePrefs(prefs.copy(includePreReleaseBuilds = it))
+            }
         )
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
         SettingsSwitchRow(
