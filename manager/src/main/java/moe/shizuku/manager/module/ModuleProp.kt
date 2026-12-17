@@ -23,13 +23,17 @@ data class ModuleProp(
     /** Minimum Android SDK version if declared via `minSdk=...` or `minAndroid=...`. */
     val minSdk: Int? = null,
 ) {
+    /** True only when `axeronPlugin` is a positive integer and `id` matches the official regex. */
+    val isAxManagerPlugin: Boolean
+        get() = axeronPlugin != null && axeronPlugin > 0L && ID_PATTERN.matches(id)
+
     companion object {
         const val FILE_NAME = "module.prop"
 
         const val DEFAULT_ACTION = "action.sh"
         const val SERVICE_SCRIPT = "service.sh"
 
-        val ID_PATTERN = Regex("^[A-Za-z][A-Za-z0-9._-]{1,63}$")
+        val ID_PATTERN = AxBridgeProtocol.AXERON_ID_REGEX
         val BANNER_NAMES = listOf("banner.png", "banner.jpg", "banner.jpeg", "banner.webp")
         val WEB_UI_NAMES = listOf("webroot", "webui", "web")
         val WEB_UI_ENTRY = "index.html"
