@@ -1,6 +1,9 @@
 package moe.shizuku.manager.optimizer
 
 import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.widget.Toast
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
@@ -9,6 +12,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -42,7 +47,9 @@ internal data class LabsHubPreferences(
     val telemetryIntervalMs: Long = 1200L,
     val useCelsius: Boolean = true,
     val defaultDebloatFreeze: Boolean = true,
-    val confirmOptimizations: Boolean = true
+    val confirmOptimizations: Boolean = true,
+    val includePreReleaseBuilds: Boolean = false,
+    val autoCheckUpdatesOnLaunch: Boolean = true
 )
 
 internal object LabsHubPrefsStore {
@@ -59,7 +66,9 @@ internal object LabsHubPrefsStore {
             telemetryIntervalMs = sp.getLong("telemetry_interval_ms", 1200L),
             useCelsius = sp.getBoolean("use_celsius", true),
             defaultDebloatFreeze = sp.getBoolean("debloat_freeze", true),
-            confirmOptimizations = sp.getBoolean("confirm_opt", true)
+            confirmOptimizations = sp.getBoolean("confirm_opt", true),
+            includePreReleaseBuilds = sp.getBoolean("include_prerelease", false),
+            autoCheckUpdatesOnLaunch = sp.getBoolean("auto_check_updates", true)
         )
     }
 
@@ -73,6 +82,8 @@ internal object LabsHubPrefsStore {
             .putBoolean("use_celsius", prefs.useCelsius)
             .putBoolean("debloat_freeze", prefs.defaultDebloatFreeze)
             .putBoolean("confirm_opt", prefs.confirmOptimizations)
+            .putBoolean("include_prerelease", prefs.includePreReleaseBuilds)
+            .putBoolean("auto_check_updates", prefs.autoCheckUpdatesOnLaunch)
             .apply()
     }
 }
@@ -122,11 +133,7 @@ internal fun ExpressiveHubCard(
             border = border,
             elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
         ) {
-            Column(
-                modifier = Modifier.padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-                content = content
-            )
+            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp), content = content)
         }
     } else {
         Card(
@@ -136,24 +143,15 @@ internal fun ExpressiveHubCard(
             border = border,
             elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
         ) {
-            Column(
-                modifier = Modifier.padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-                content = content
-            )
+            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp), content = content)
         }
     }
 }
 
 @Composable
-internal fun HubSectionHeader(
-    title: String,
-    trailing: (@Composable () -> Unit)? = null
-) {
+internal fun HubSectionHeader(title: String, trailing: (@Composable () -> Unit)? = null) {
     Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(top = 6.dp, bottom = 2.dp, start = 4.dp, end = 4.dp),
+        modifier = Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 2.dp, start = 4.dp, end = 4.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -176,26 +174,15 @@ internal fun HubIconBadge(
     size: Dp = 42.dp
 ) {
     Box(
-        modifier = Modifier
-            .size(size)
-            .clip(RoundedCornerShape(14.dp))
-            .background(containerColor),
+        modifier = Modifier.size(size).clip(RoundedCornerShape(14.dp)).background(containerColor),
         contentAlignment = Alignment.Center
     ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = tint,
-            modifier = Modifier.size(22.dp)
-        )
+        Icon(imageVector = icon, contentDescription = null, tint = tint, modifier = Modifier.size(22.dp))
     }
 }
 
 @Composable
-internal fun SafetyPillBadge(
-    safety: SafetyLevel,
-    experimental: Boolean = false
-) {
+internal fun SafetyPillBadge(safety: SafetyLevel, experimental: Boolean = false) {
     val accent = safetyBadgeColor(safety, experimental, MaterialTheme.colorScheme)
     val label = if (experimental) "Experimental" else safety.label
     Surface(
@@ -208,18 +195,8 @@ internal fun SafetyPillBadge(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {
-            Box(
-                modifier = Modifier
-                    .size(5.dp)
-                    .clip(CircleShape)
-                    .background(accent)
-            )
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelSmall,
-                fontWeight = FontWeight.SemiBold,
-                color = accent
-            )
+            Box(Modifier.size(5.dp).clip(CircleShape).background(accent))
+            Text(text = label, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold, color = accent)
         }
     }
 }
@@ -237,12 +214,7 @@ internal fun SegmentedPillBar(
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(4.dp),
-            horizontalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
+        Row(modifier = Modifier.fillMaxWidth().padding(4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             options.forEachIndexed { idx, label ->
                 val selected = idx == selectedIndex
                 Surface(
@@ -251,10 +223,7 @@ internal fun SegmentedPillBar(
                     shape = RoundedCornerShape(50),
                     color = if (selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent
                 ) {
-                    Box(
-                        modifier = Modifier.padding(vertical = 10.dp, horizontal = 8.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
+                    Box(modifier = Modifier.padding(vertical = 10.dp, horizontal = 8.dp), contentAlignment = Alignment.Center) {
                         Text(
                             text = label,
                             style = MaterialTheme.typography.labelMedium,
@@ -282,45 +251,17 @@ internal fun OptimizationScoreGauge(
         animationSpec = tween(durationMillis = 700),
         label = "ScoreGaugeSweep"
     )
-    Box(
-        modifier = modifier.size(104.dp),
-        contentAlignment = Alignment.Center
-    ) {
+    Box(modifier = modifier.size(104.dp), contentAlignment = Alignment.Center) {
         Canvas(modifier = Modifier.fillMaxSize()) {
             val stroke = 10.dp.toPx()
             val inset = stroke / 2f
             val arcSize = Size(size.width - stroke, size.height - stroke)
-            drawArc(
-                color = trackColor,
-                startAngle = 140f,
-                sweepAngle = 260f,
-                useCenter = false,
-                topLeft = Offset(inset, inset),
-                size = arcSize,
-                style = Stroke(width = stroke, cap = StrokeCap.Round)
-            )
-            drawArc(
-                color = accentColor,
-                startAngle = 140f,
-                sweepAngle = animatedSweep,
-                useCenter = false,
-                topLeft = Offset(inset, inset),
-                size = arcSize,
-                style = Stroke(width = stroke, cap = StrokeCap.Round)
-            )
+            drawArc(trackColor, 140f, 260f, false, Offset(inset, inset), arcSize, style = Stroke(stroke, cap = StrokeCap.Round))
+            drawArc(accentColor, 140f, animatedSweep, false, Offset(inset, inset), arcSize, style = Stroke(stroke, cap = StrokeCap.Round))
         }
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(
-                text = score.toString(),
-                style = MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.ExtraBold,
-                color = MaterialTheme.colorScheme.onSurface
-            )
-            Text(
-                text = "/ 100",
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+            Text(score.toString(), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.onSurface)
+            Text("/ 100", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
@@ -341,55 +282,19 @@ internal fun TelemetryMetricCard(
         animationSpec = tween(durationMillis = 450),
         label = "TelemetryBar"
     )
-    ExpressiveHubCard(
-        modifier = modifier,
-        cornerRadius = 18.dp,
-        onClick = onClick
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f)
-            )
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = accentColor,
-                modifier = Modifier.size(18.dp)
-            )
+    ExpressiveHubCard(modifier = modifier, cornerRadius = 18.dp, onClick = onClick) {
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Text(title, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            Icon(icon, contentDescription = null, tint = accentColor, modifier = Modifier.size(18.dp))
         }
-        Text(
-            text = value,
-            style = MaterialTheme.typography.headlineSmall,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.onSurface,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
+        Text(value, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
         LinearProgressIndicator(
             progress = { animatedProgress },
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(6.dp)
-                .clip(RoundedCornerShape(50)),
+            modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(50)),
             color = accentColor,
             trackColor = accentColor.copy(alpha = 0.16f)
         )
-        Text(
-            text = subtitle,
-            style = MaterialTheme.typography.labelSmall,
-            color = accentColor,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
+        Text(subtitle, style = MaterialTheme.typography.labelSmall, color = accentColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -401,16 +306,70 @@ internal fun SettingsSwitchRow(
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit
 ) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
+    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         HubIconBadge(icon = icon)
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
             Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Switch(checked = checked, onCheckedChange = onCheckedChange)
+    }
+}
+
+@Composable
+internal fun UadDatabaseActionRow(context: Context) {
+    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        HubIconBadge(icon = Icons.Outlined.CloudDownload)
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text("UAD Next-Gen Database", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+            Text("Update 1,500+ bloatware definitions directly from GitHub", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        FilledTonalButton(
+            onClick = {
+                Toast.makeText(context, "Open Debloat Manager to refresh package definitions", Toast.LENGTH_SHORT).show()
+            },
+            shape = RoundedCornerShape(50)
+        ) { Text("Update") }
+    }
+}
+
+@Composable
+internal fun UpdatesDistributionCard(
+    context: Context,
+    prefs: LabsHubPreferences,
+    onUpdatePrefs: (LabsHubPreferences) -> Unit
+) {
+    ExpressiveHubCard {
+        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            HubIconBadge(icon = Icons.Outlined.SystemUpdate)
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text("Check for Updates", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                Text("GitHub Releases (OmniShizuku)", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            FilledTonalButton(
+                onClick = {
+                    val url = "https://github.com/krishna3163/OmniShizuku/releases"
+                    runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
+                        .onFailure { Toast.makeText(context, "Unable to open browser", Toast.LENGTH_SHORT).show() }
+                },
+                shape = RoundedCornerShape(50)
+            ) { Text("Check") }
+        }
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
+        SettingsSwitchRow(
+            icon = Icons.Outlined.Science,
+            title = "Include Pre-Release Builds",
+            subtitle = "Check for experimental betas, release candidates, and preview releases",
+            checked = prefs.includePreReleaseBuilds,
+            onCheckedChange = { onUpdatePrefs(prefs.copy(includePreReleaseBuilds = it)) }
+        )
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
+        SettingsSwitchRow(
+            icon = Icons.Outlined.Autorenew,
+            title = "Auto-Check on App Launch",
+            subtitle = "Query GitHub for new releases automatically when it starts",
+            checked = prefs.autoCheckUpdatesOnLaunch,
+            onCheckedChange = { onUpdatePrefs(prefs.copy(autoCheckUpdatesOnLaunch = it)) }
+        )
     }
 }
