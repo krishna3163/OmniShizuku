@@ -163,11 +163,12 @@ object AdbModuleManager {
                 }
 
                 val props = zip.getInputStream(propEntry).use { parseModuleProp(it.bufferedReader().readText()) }
-                val id = props["id"]?.trim().orEmpty()
-                require(idRegex.matches(id)) { "Invalid module id: $id" }
+                val rawId = props["id"]?.trim().orEmpty()
+                val id = sanitizeModuleId(rawId)
+                require(idRegex.matches(id)) { "Invalid module id: $rawId" }
                 val propName = props["name"]?.trim().takeUnless { it.isNullOrEmpty() } ?: id
                 val propVersion = props["version"]?.trim().takeUnless { it.isNullOrEmpty() } ?: "1.0"
-                val propVersionCode = props["versionCode"]?.trim() ?: "1"
+                val propVersionCode = props["versioncode"]?.trim() ?: "1"
                 val propAuthor = props["author"]?.trim().takeUnless { it.isNullOrEmpty() } ?: "Unknown"
 
                 onLog("*********************************************************")
@@ -241,8 +242,18 @@ object AdbModuleManager {
                     target.deleteRecursively()
                     check(staging.renameTo(target)) { "Unable to move module into storage." }
                     markScriptsExecutable(target, props["action"])
+                    val module = readModule(target) ?: error("Installed module is unreadable.")
+                    if (module.axeronPlugin != null || ModuleSettings.isAxManagerModule(module)) {
+                        ModuleSettings.markAxManagerModule(module.id)
+                        ModuleSettings.setModuleTrusted(module.id, true)
+                        onLog("- Granted AxManager plugin permissions (${module.id}).")
+                    }
+                    val customizeScript = target.resolve("customize.sh")
+                    if (customizeScript.isFile) {
+                        runCustomizeScriptIfPossible(module, customizeScript, temp, onLog)
+                    }
                     onProgress(1.0f)
-                    readModule(target) ?: error("Installed module is unreadable.")
+                    readModule(target) ?: module
                 }
                 notifyModulesChanged()
                 installedModule
@@ -596,7 +607,7 @@ object AdbModuleManager {
 
     suspend fun runEnabledServicesIfAllowed(context: Context): List<Pair<AdbModule, ModuleActionResult>> =
         withContext(Dispatchers.IO) {
-            if (!Shizuku.pingBinder() || !ModuleSettings.canRunService() || servicesStartedForBinder) {
+            if (!Shizuku.pingBinder() || servicesStartedForBinder) {
                 return@withContext emptyList()
             }
             servicesStartedForBinder = true
@@ -667,12 +678,12 @@ object AdbModuleManager {
             arch = arch
         ).map { (k, v) -> "$k=$v" }.toTypedArray()
         val wrappedScript = buildString {
-            appendLine("ui_print() { echo \"\$@\"; }")
+            appendLine(SHELL_HELPER_PRELUDE)
             appendLine("cd \"\$MODDIR\" 2>/dev/null || true")
             append(scriptContent)
         }
         val remote = service.newProcess(
-            arrayOf("sh", "-c", wrappedScript),
+            arrayOf("sh", "-c", wrappedScript, script.absolutePath),
             env,
             "/data/local/tmp"
         )
@@ -926,12 +937,13 @@ object AdbModuleManager {
         if (!propFile.isFile) return null
 
         val props = parseModuleProp(propFile.readText())
-        val id = props["id"]?.trim().orEmpty()
+        val rawId = props["id"]?.trim().orEmpty()
+        val id = sanitizeModuleId(rawId).ifBlank { directory.name }
         if (!idRegex.matches(id)) return null
 
         val name = props["name"]?.trim().takeUnless { it.isNullOrEmpty() } ?: id
         val version = props["version"]?.trim().takeUnless { it.isNullOrEmpty() } ?: "1.0"
-        val versionCode = props["versionCode"]?.trim()?.toLongOrNull() ?: 1L
+        val versionCode = props["versioncode"]?.trim()?.toLongOrNull() ?: 1L
 
         return AdbModule(
             id = id,
@@ -979,8 +991,8 @@ object AdbModuleManager {
                 "webui",
                 "web"
             ),
-            declaresShellBridge = props["usesShellBridge"]?.toBooleanStrictOrNull()
-                ?: props["shellBridge"]?.toBooleanStrictOrNull()
+            declaresShellBridge = props["usesshellbridge"]?.toBooleanStrictOrNull()
+                ?: props["shellbridge"]?.toBooleanStrictOrNull()
                 ?: false,
             actionScript = findFirstExistingFile(
                 directory,
@@ -1004,10 +1016,10 @@ object AdbModuleManager {
                 .sumOf { it.length() },
             enabled = !directory.resolve(DISABLE_FILE).exists(),
             url = props["url"]?.takeIf { it.isNotBlank() } ?: props["github"]?.takeIf { it.isNotBlank() },
-            updateJson = props["updateJson"]?.takeIf { it.isNotBlank() },
-            axeronPlugin = props["axeronPlugin"]?.trim()?.toLongOrNull(),
-            minSdk = props["minSdk"]?.trim()?.toIntOrNull()
-                ?: props["minAndroid"]?.trim()?.toIntOrNull()
+            updateJson = props["updatejson"]?.takeIf { it.isNotBlank() },
+            axeronPlugin = props["axeronplugin"]?.trim()?.toLongOrNull(),
+            minSdk = props["minsdk"]?.trim()?.toIntOrNull()
+                ?: props["minandroid"]?.trim()?.toIntOrNull()
         )
     }
 
@@ -1017,9 +1029,108 @@ object AdbModuleManager {
             .filter { it.isNotEmpty() && !it.startsWith("#") && '=' in it }
             .associate {
                 val index = it.indexOf('=')
-                it.substring(0, index).trim() to it.substring(index + 1).trim()
+                it.substring(0, index).trim().lowercase(Locale.ROOT) to it.substring(index + 1).trim()
             }
     }
+
+    internal fun sanitizeModuleId(rawId: String): String {
+        val trimmed = rawId.trim()
+        if (trimmed.isEmpty()) return ""
+        if (idRegex.matches(trimmed)) return trimmed
+        var cleaned = trimmed
+            .replace(Regex("[^A-Za-z0-9._-]"), "_")
+            .replace(Regex("_+"), "_")
+            .trim('.', '_', '-')
+        if (cleaned.isEmpty()) return ""
+        if (!cleaned[0].isLetter()) {
+            cleaned = "ax_$cleaned"
+        }
+        if (cleaned.length < 2) {
+            cleaned = "${cleaned}_mod"
+        }
+        return cleaned.take(64)
+    }
+
+    private fun runCustomizeScriptIfPossible(
+        module: AdbModule,
+        script: File,
+        zipFile: File,
+        onLog: (String) -> Unit
+    ) {
+        val binder = Shizuku.getBinder()
+        if (binder == null || !Shizuku.pingBinder()) {
+            onLog("- Skipping customize.sh (Shizuku service not running).")
+            return
+        }
+        onLog("- Running customize.sh...")
+        runCatching {
+            val service = IShizukuService.Stub.asInterface(binder)
+            val arch = android.os.Build.SUPPORTED_ABIS.firstOrNull() ?: "arm64-v8a"
+            val env = AxBridgeProtocol.buildEnvironmentMap(
+                moduleId = module.id,
+                moduleDir = module.directory.absolutePath,
+                accessMode = ModuleSettings.getAccessMode(),
+                trusted = true,
+                backgroundAllowed = true,
+                arch = arch,
+                extraEnv = mapOf(
+                    "ZIPFILE" to zipFile.absolutePath,
+                    "KSU" to "true"
+                )
+            ).map { (k, v) -> "$k=$v" }.toTypedArray()
+            val scriptText = String(script.readBytes(), Charsets.UTF_8)
+                .removePrefix("\uFEFF")
+                .replace("\r\n", "\n")
+                .replace("\r", "\n")
+            val wrapped = buildString {
+                appendLine(SHELL_HELPER_PRELUDE)
+                appendLine("cd \"\$MODPATH\" 2>/dev/null || true")
+                append(scriptText)
+            }
+            val remote = service.newProcess(
+                arrayOf("sh", "-c", wrapped, script.absolutePath),
+                env,
+                module.directory.absolutePath
+            )
+            runCatching { ParcelFileDescriptor.AutoCloseOutputStream(remote.outputStream).close() }
+            val out = readStreamTail(ParcelFileDescriptor.AutoCloseInputStream(remote.inputStream))
+            val err = readStreamTail(ParcelFileDescriptor.AutoCloseInputStream(remote.errorStream))
+            val finished = remote.waitForTimeout(15L, TimeUnit.SECONDS.name)
+            if (!finished) {
+                remote.destroy()
+                onLog("- customize.sh timed out after 15s (continuing install).")
+            } else {
+                out.lineSequence().filter { it.isNotBlank() }.take(30).forEach { onLog("  $it") }
+                if (err.isNotBlank()) {
+                    err.lineSequence().filter { it.isNotBlank() }.take(10).forEach { onLog("  ! $it") }
+                }
+            }
+        }.onFailure { err ->
+            onLog("- customize.sh skipped: ${err.message ?: err.javaClass.simpleName}")
+        }
+    }
+
+    private val SHELL_HELPER_PRELUDE = """
+        export KSU=true
+        export AXERON=true
+        export MODPATH="${'$'}MODDIR"
+        ui_print() { echo "${'$'}@"; }
+        abort() { echo "${'$'}@" >&2; exit 1; }
+        grep_prop() {
+            local REGEX="s/^${'$'}1=//p"
+            shift
+            local FILES="${'$'}@"
+            [ -z "${'$'}FILES" ] && FILES="${'$'}MODPATH/module.prop"
+            sed -n "${'$'}REGEX" ${'$'}FILES 2>/dev/null | head -n 1
+        }
+        set_perm() {
+            chmod "${'$'}4" "${'$'}1" 2>/dev/null || true
+        }
+        set_perm_recursive() {
+            find "${'$'}1" -type d -exec chmod "${'$'}4" {} + 2>/dev/null || true
+            find "${'$'}1" -type f -exec chmod "${'$'}5" {} + 2>/dev/null || true
+        }
+    """.trimIndent()
 
     private fun cleanZipName(name: String): String {
         val clean = name.replace('\\', '/').trim('/')

@@ -236,6 +236,7 @@ class ModuleWebViewActivity : AppActivity() {
                                             addJavascriptInterface(created, "OmniShizuku")
                                             addJavascriptInterface(created.ksuAdapter, "ksu")
                                             addJavascriptInterface(created, "axmanager")
+                                            addJavascriptInterface(created, "AxManager")
                                             addJavascriptInterface(created, "AXManager")
                                             addJavascriptInterface(created, "Axeron")
                                         }
@@ -332,6 +333,7 @@ class ModuleWebViewActivity : AppActivity() {
             view.removeJavascriptInterface("OmniShizuku")
             view.removeJavascriptInterface("ksu")
             view.removeJavascriptInterface("axmanager")
+            view.removeJavascriptInterface("AxManager")
             view.removeJavascriptInterface("AXManager")
             view.removeJavascriptInterface("Axeron")
             view.stopLoading()
@@ -378,9 +380,20 @@ class ModuleWebViewActivity : AppActivity() {
             val host = uri.host?.lowercase().orEmpty()
             val path = uri.path.orEmpty()
 
-            // Virtual ES modules for AxManager / KernelSU WebUIs
-            if ((scheme == "ax" && (host == "kernelsu.js" || host == "axeron.js")) ||
-                (isVirtualHost(scheme, host) && (path == "/internal/kernelsu.js" || path == "/internal/axeron.js"))
+            // Virtual ES modules for AxManager / KernelSU WebUIs (local + CDN ESM fallback)
+            val isKernelsuCdn = (scheme == "https" && (
+                (host == "cdn.jsdelivr.net" && path.startsWith("/npm/kernelsu")) ||
+                (host == "esm.sh" && path.startsWith("/kernelsu")) ||
+                (host == "unpkg.com" && path.startsWith("/kernelsu"))
+            ))
+            if (isKernelsuCdn ||
+                (scheme == "ax" && (host == "kernelsu.js" || host == "axeron.js")) ||
+                (isVirtualHost(scheme, host) && (
+                    path == "/internal/kernelsu.js" ||
+                    path == "/internal/axeron.js" ||
+                    path == "/kernelsu.js" ||
+                    path == "/axeron.js"
+                ))
             ) {
                 val js = AxBridgeProtocol.buildKernelsuEsModule().toByteArray(Charsets.UTF_8)
                 return WebResourceResponse("application/javascript", "UTF-8", ByteArrayInputStream(js))

@@ -155,6 +155,9 @@ class ModuleJsBridge(
         }
 
         @JavascriptInterface
+        fun executeShellCommand(command: String): String = exec(command)
+
+        @JavascriptInterface
         fun spawn(command: String, argsJson: String?, callbackName: String?) {
             this@ModuleJsBridge.spawn(command, argsJson, null, callbackName)
         }
@@ -243,6 +246,17 @@ class ModuleJsBridge(
             return shellError("Permission denied: Origin mismatch.", AxPluginErrorCategory.WEBUI_BRIDGE_UNAVAILABLE)
         }
         return execInternal(command, AxBridgeProtocol.ExecOptions())
+    }
+
+    @JavascriptInterface
+    fun executeShellCommand(command: String): String {
+        if (!isOriginValid()) return ""
+        val raw = execInternal(command, AxBridgeProtocol.ExecOptions())
+        val json = runCatching { JSONObject(raw) }.getOrNull() ?: return ""
+        return AxBridgeProtocol.formatKsuExecOutput(
+            json.optString("stdout", ""),
+            json.optString("stderr", "")
+        )
     }
 
     @JavascriptInterface
@@ -760,7 +774,7 @@ class ModuleJsBridge(
             )
             return "Shizuku permission denied."
         }
-        if (ModuleSettings.recommandForWebUi() && !trusted && !sessionApproved) {
+        if (ModuleSettings.shouldRequireReCommandForWebUi(module) && !sessionApproved) {
             val approved = commandReviewer?.confirmCommand(
                 ModuleCommandRequest(
                     module = module,

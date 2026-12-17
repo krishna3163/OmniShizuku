@@ -644,7 +644,7 @@ fun ModulesScreen(
                             },
                             onRunAction = {
                                 authorizeModuleAction {
-                                    if (ModuleSettings.recommandForAction()) {
+                                    if (ModuleSettings.shouldRequireReCommandForAction(module)) {
                                         pendingCommand = ModuleCommandRequest(
                                             module = module,
                                             source = ModuleCommandSource.ACTION,
