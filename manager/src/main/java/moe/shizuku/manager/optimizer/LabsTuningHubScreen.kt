@@ -48,6 +48,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import moe.shizuku.manager.debloater.DebloaterScreen
 import moe.shizuku.manager.install.engine.InstallProfileStore
 import moe.shizuku.manager.labs.common.LabOperationEngine
@@ -78,6 +79,7 @@ fun LabsTuningHubScreen(
     onOpenDetail: (Detail) -> Unit = {}
 ) {
     val context = LocalContext.current
+    val hubScope = rememberCoroutineScope()
     val lifecycleOwner = LocalLifecycleOwner.current
     var selectedTab by rememberSaveable { mutableStateOf(LabsHubTab.DASHBOARD) }
     var prefs by remember { mutableStateOf(LabsHubPrefsStore.load(context)) }
@@ -255,7 +257,18 @@ fun LabsTuningHubScreen(
                             onSelectCategory = { optimizeVm.selectCategory(it) },
                             onPreviewProfile = { optimizeVm.previewProfile(context, it) },
                             onDismissPreview = { optimizeVm.dismissPreview() },
-                            onConfirmApplyProfile = { optimizeVm.applyPreviewedProfile(context) },
+                            onConfirmApplyProfile = {
+                                if (optState.previewProfile?.profile == HardwareAwareProfile.RESET_STOCK) {
+                                    hubScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+                                        ExtraPowerOptimizationSpecs.restoreAllBackedUp(context)
+                                        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
+                                            optimizeVm.applyPreviewedProfile(context)
+                                        }
+                                    }
+                                } else {
+                                    optimizeVm.applyPreviewedProfile(context)
+                                }
+                            },
                             onExecuteFeature = { spec, reset -> optimizeVm.executeFeature(context, spec, reset) },
                             onSetRefreshRate = { optimizeVm.setRefreshRate(context, it) },
                             onSetAnimScale = { optimizeVm.setAnimationScale(context, it) },
@@ -270,6 +283,7 @@ fun LabsTuningHubScreen(
                         LabsHubTab.DEBLOAT -> DebloaterScreen(
                             bottomPadding = bottomPadding,
                             embedded = true,
+                            defaultBatchAction = ExtraPowerOptimizationSpecs.resolveDefaultDebloatAction(prefs.defaultDebloatFreeze),
                             onBack = { selectedTab = LabsHubTab.DASHBOARD }
                         )
                         LabsHubTab.TERMINAL -> TerminalTabContent(
@@ -621,6 +635,24 @@ private fun OptimizeTabContent(
         )
     }
 
+    val context = LocalContext.current
+    var liveRefreshOverrideHz by remember { mutableStateOf<Int?>(null) }
+    var liveDnsPreset by remember { mutableStateOf(DnsPresetOption.STOCK) }
+    var liveDnsStatus by remember { mutableStateOf("Stock / Automatic") }
+    var liveBatteryTrigger by remember { mutableStateOf<Int?>(null) }
+    var extraPowerStates by remember { mutableStateOf<Map<String, String?>>(emptyMap()) }
+
+    LaunchedEffect(state.busy, state.supportedRefreshRates) {
+        if (!state.busy) {
+            liveRefreshOverrideHz = ExtraPowerOptimizationSpecs.readRefreshRateOverrideHz(context, state.supportedRefreshRates)
+            val dnsState = ExtraPowerOptimizationSpecs.readPrivateDnsState(context)
+            liveDnsPreset = dnsState.first
+            liveDnsStatus = dnsState.second
+            liveBatteryTrigger = ExtraPowerOptimizationSpecs.readBatterySaverTriggerPercent(context)
+            extraPowerStates = ExtraPowerOptimizationSpecs.preloadStates(context)
+        }
+    }
+
     pendingDnsConfirm?.let { dns ->
         AlertDialog(
             onDismissRequest = { pendingDnsConfirm = null },
@@ -690,7 +722,7 @@ private fun OptimizeTabContent(
                         }
                         Text("Panel modes: ${modes.joinToString(", ") { "${it}Hz" }}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            modes.forEach { hz -> FilterChip(selected = false, onClick = { onSetRefreshRate(hz) }, enabled = !state.busy, shape = RoundedCornerShape(50), label = { Text("$hz Hz") }) }
+                            modes.forEach { hz -> FilterChip(selected = liveRefreshOverrideHz == hz, onClick = { onSetRefreshRate(hz) }, enabled = !state.busy, shape = RoundedCornerShape(50), label = { Text("$hz Hz") }) }
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             FilledTonalButton(onClick = { onSetRefreshRate(60) }, enabled = !state.busy, shape = RoundedCornerShape(50)) { Text("Lock to 60 Hz") }
@@ -751,9 +783,10 @@ private fun OptimizeTabContent(
                                 SafetyPillBadge(SafetyLevel.SAFE)
                             }
                         }
+                        Text("Current: $liveDnsStatus", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             DnsPresetOption.entries.forEach { preset ->
-                                FilterChip(selected = false, onClick = { if (prefs.confirmOptimizations) pendingDnsConfirm = preset else onSetDnsPreset(preset) }, enabled = !state.busy, shape = RoundedCornerShape(50), label = { Text(preset.label) })
+                                FilterChip(selected = liveDnsPreset == preset, onClick = { if (prefs.confirmOptimizations) pendingDnsConfirm = preset else onSetDnsPreset(preset) }, enabled = !state.busy, shape = RoundedCornerShape(50), label = { Text(preset.label) })
                             }
                         }
                     }
@@ -770,9 +803,14 @@ private fun OptimizeTabContent(
                                 SafetyPillBadge(SafetyLevel.SAFE)
                             }
                         }
+                        Text(
+                            text = if (liveBatteryTrigger != null && liveBatteryTrigger!! > 0) "Current threshold: ${liveBatteryTrigger}%" else "Current threshold: Off / OEM default",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             listOf(0 to "Off", 15 to "15%", 30 to "30%", 50 to "50%").forEach { (pct, label) ->
-                                FilterChip(selected = false, onClick = { onSetBatteryTrigger(pct) }, enabled = !state.busy, shape = RoundedCornerShape(50), label = { Text(label) })
+                                FilterChip(selected = liveBatteryTrigger == pct, onClick = { onSetBatteryTrigger(pct) }, enabled = !state.busy, shape = RoundedCornerShape(50), label = { Text(label) })
                             }
                         }
                     }
@@ -890,9 +928,14 @@ private fun OptimizeTabContent(
                             SafetyPillBadge(spec.safety, spec.experimental)
                             Text(spec.description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
+                        val liveRaw = feedback?.takeIf { it.success }?.currentValue ?: extraPowerStates[spec.id]
+                        val isActive = ExtraPowerOptimizationSpecs.isExtraPowerSpecActive(spec, liveRaw)
                         Switch(
-                            checked = feedback?.let { it.success && it.currentValue == spec.expectedAppliedValue } ?: false,
-                            onCheckedChange = { onExecuteFeature(spec, !it) },
+                            checked = isActive,
+                            onCheckedChange = { enable ->
+                                ExtraPowerOptimizationSpecs.backupOriginalIfNeeded(context, spec.id, extraPowerStates[spec.id])
+                                onExecuteFeature(spec, !enable)
+                            },
                             enabled = !state.busy && supported
                         )
                     }
