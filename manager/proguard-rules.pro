@@ -111,7 +111,6 @@
 -keep,allowobfuscation class * implements kotlinx.serialization.KSerializer { *; }
 -keep,allowobfuscation class * implements kotlinx.serialization.DeserializationStrategy { *; }
 -keep,allowobfuscation class * implements kotlinx.serialization.SerializationStrategy { *; }
--keep,allowobfuscation class * implements kotlinx.serialization.KSerializer { *; }
 -keep,allowobfuscation @kotlinx.serialization.Serializable class * { *; }
 -keep,allowobfuscation class * {
     @kotlinx.serialization.Transient <fields>;
@@ -271,3 +270,14 @@
 # LiteRT-LM (JNI FindClass lookups in liblitertlm_jni.so)
 # ------------------------------------------------------------------------------
 -keep class com.google.ai.edge.litertlm.** { *; }
+
+# ------------------------------------------------------------------------------
+# Kotlinx Coroutines Main Dispatcher (ServiceLoader / FastServiceLoader safety)
+# ------------------------------------------------------------------------------
+-keepnames class kotlinx.coroutines.internal.MainDispatcherFactory {}
+-keepnames class kotlinx.coroutines.CoroutineExceptionHandler {}
+-keep class kotlinx.coroutines.android.AndroidDispatcherFactory { *; }
+-keep class kotlinx.coroutines.android.AndroidExceptionPreHandler { *; }
+-keepclassmembers class kotlinx.coroutines.** {
+    volatile <fields>;
+}

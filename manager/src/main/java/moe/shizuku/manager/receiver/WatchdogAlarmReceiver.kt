@@ -10,6 +10,7 @@ import android.os.Build
 import androidx.core.app.NotificationCompat
 import moe.shizuku.manager.MainActivity
 import moe.shizuku.manager.R
+import moe.shizuku.manager.utils.PendingIntentCompatUtils
 import moe.shizuku.manager.ShizukuSettings
 import moe.shizuku.manager.service.WatchdogService
 import moe.shizuku.manager.utils.Diag
@@ -105,7 +106,7 @@ class WatchdogAlarmReceiver : BroadcastReceiver() {
             .setContentText(context.getString(R.string.watchdog_not_running_text))
             .setSmallIcon(R.drawable.ic_system_icon)
             .setContentIntent(
-                PendingIntent.getActivity(
+                PendingIntentCompatUtils.getActivityOrNull(
                     context,
                     0,
                     Intent(context, MainActivity::class.java).addFlags(
