@@ -126,7 +126,7 @@ object ModuleSettings {
     }
 
     fun canRunAction(module: AdbModule): Boolean {
-        return isModuleTrusted(module.id) || canRunAction()
+        return isModuleTrusted(module.id) || isAxManagerModule(module) || canRunAction()
     }
 
     fun canRunService(): Boolean {
@@ -138,7 +138,7 @@ object ModuleSettings {
     }
 
     fun canRunService(module: AdbModule): Boolean {
-        return isModuleTrusted(module.id) || canRunService()
+        return isModuleTrusted(module.id) || isAxManagerModule(module) || canRunService()
     }
 
     fun canExposeWebBridge(): Boolean {
@@ -150,19 +150,19 @@ object ModuleSettings {
     }
 
     fun canExposeWebBridge(module: AdbModule): Boolean {
-        return isModuleTrusted(module.id) || canExposeWebBridge()
+        return isModuleTrusted(module.id) || isAxManagerModule(module) || canExposeWebBridge()
     }
 
     fun canUseWebNetwork(): Boolean {
         return when (getAccessMode()) {
             AccessMode.SAFE -> false
-            AccessMode.FULL -> false
+            AccessMode.FULL -> true
             AccessMode.CUSTOM -> getCustomPermissions().webNetwork
         }
     }
 
     fun canUseWebNetwork(module: AdbModule): Boolean {
-        return isModuleTrusted(module.id) || canUseWebNetwork()
+        return isModuleTrusted(module.id) || isAxManagerModule(module) || canUseWebNetwork()
     }
 
     fun canDownloadWebFiles(): Boolean {
@@ -174,11 +174,19 @@ object ModuleSettings {
     }
 
     fun canDownloadWebFiles(module: AdbModule): Boolean {
-        return isModuleTrusted(module.id) || canDownloadWebFiles()
+        return isModuleTrusted(module.id) || isAxManagerModule(module) || canDownloadWebFiles()
     }
 
     fun canRunBackground(module: AdbModule): Boolean {
-        return isModuleTrusted(module.id) || allowBackgroundActions()
+        return isModuleTrusted(module.id) || isAxManagerModule(module) || allowBackgroundActions()
+    }
+
+    fun shouldRequireReCommandForWebUi(module: AdbModule): Boolean {
+        return recommandForWebUi() && !isModuleTrusted(module.id) && !isAxManagerModule(module)
+    }
+
+    fun shouldRequireReCommandForAction(module: AdbModule): Boolean {
+        return recommandForAction() && !isModuleTrusted(module.id) && !isAxManagerModule(module)
     }
 
     fun isModuleTrusted(moduleId: String): Boolean {
@@ -213,8 +221,14 @@ object ModuleSettings {
 
     fun isAxManagerModule(module: AdbModule): Boolean {
         if (module.axeronPlugin != null) return true
-        val prefs = ShizukuSettings.getPreferences()
-        val saved = prefs.getStringSet(KEY_AXMANAGER_MODULES, emptySet()).orEmpty()
+        if (module.directory.resolve("axeron.prop").isFile ||
+            module.directory.resolve("config/axeron.conf").isFile
+        ) {
+            return true
+        }
+        val saved = runCatching {
+            ShizukuSettings.getPreferences().getStringSet(KEY_AXMANAGER_MODULES, emptySet()).orEmpty()
+        }.getOrDefault(emptySet())
         if (module.id in saved) return true
         val desc = module.description.orEmpty()
         if (module.id.contains("ax", ignoreCase = true) ||

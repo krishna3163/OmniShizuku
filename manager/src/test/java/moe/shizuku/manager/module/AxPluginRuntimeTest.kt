@@ -212,4 +212,79 @@ class AxPluginRuntimeTest {
         assertTrue(js.contains("export function getPackagesInfo("))
         assertTrue(js.contains("export function moduleInfo("))
     }
+
+    @Test
+    fun axManagerPluginGetsFullPermissionsEvenInSafeMode() {
+        val dir = tempFolder.newFolder("ax_plugin_safe")
+        val webRoot = File(dir, "webroot").apply { mkdirs() }
+        val module = AdbModule(
+            id = "ax_hyperboost",
+            name = "AX HyperBoost",
+            version = "2.1",
+            versionCode = 210L,
+            author = "Willy Gailo",
+            description = "AxManager performance plugin",
+            directory = dir,
+            banner = null,
+            webRoot = webRoot,
+            declaresShellBridge = false,
+            actionScript = File(dir, "action.sh"),
+            serviceScript = File(dir, "service.sh"),
+            logsDir = File(dir, "logs"),
+            sizeBytes = 1024L,
+            enabled = true,
+            axeronPlugin = 10400L
+        )
+
+        val info = JSONObject(
+            AxBridgeProtocol.buildModuleInfoJson(
+                module = module,
+                mode = ModuleSettings.AccessMode.SAFE,
+                trusted = false,
+                backgroundAllowed = false,
+                isAxManager = true,
+                connectionState = AxPluginConnectionState.CONNECTED
+            )
+        )
+
+        val perms = info.getJSONObject("permissions")
+        assertTrue(perms.getBoolean("action"))
+        assertTrue(perms.getBoolean("service"))
+        assertTrue(perms.getBoolean("webBridge"))
+        assertTrue(perms.getBoolean("webNetwork"))
+        assertTrue(perms.getBoolean("webDownload"))
+
+        assertTrue(ModuleWebUi.canUseShellBridge(module, ModuleAccessMode.SAFE, trusted = false))
+        assertTrue(ModuleWebUi.canRunService(module, ModuleAccessMode.SAFE, backgroundAllowed = false))
+        val webUiInfo = JSONObject(
+            ModuleWebUi.moduleInfoJson(module, ModuleAccessMode.SAFE, trusted = false, backgroundAllowed = false)
+        )
+        assertTrue(webUiInfo.getJSONObject("permissions").getBoolean("webBridge"))
+        assertTrue(webUiInfo.getJSONObject("permissions").getBoolean("webNetwork"))
+        assertTrue(webUiInfo.getJSONObject("permissions").getBoolean("webDownload"))
+    }
+
+    @Test
+    fun esModuleBridgeDetectsAxManagerGlobal() {
+        val js = AxBridgeProtocol.buildKernelsuEsModule()
+        assertTrue(js.contains("window.AxManager"))
+        assertTrue(js.contains("window.AXManager"))
+        assertTrue(js.contains("window.Axeron"))
+        assertTrue(js.contains("window.ksu"))
+    }
+
+    @Test
+    fun sanitizeModuleIdAndParseModulePropHandleRealAxPluginQuirks() {
+        assertEquals("Akuri_Booster", AdbModuleManager.sanitizeModuleId("Akuri Booster"))
+        assertEquals("Asukaaa_Gaming.Anti_Overheat", AdbModuleManager.sanitizeModuleId("Asukaaa Gaming.Anti Overheat"))
+        assertEquals("Z_GEN_tweaks", AdbModuleManager.sanitizeModuleId("ZØGEN_tweaks"))
+        assertEquals("gamescale", AdbModuleManager.sanitizeModuleId("gamescale"))
+
+        val props = AdbModuleManager.parseModuleProp(
+            "id=TestPlugin\nName=Test\nVersionCode=42\nAxeronPlugin=14500\nWebUI=webroot"
+        )
+        assertEquals("42", props["versioncode"])
+        assertEquals("14500", props["axeronplugin"])
+        assertEquals("webroot", props["webui"])
+    }
 }
