@@ -31,8 +31,9 @@ object AdbModuleManager {
     private const val MODULES_DIR = "adb_modules"
     private const val DISABLE_FILE = "disable"
     private const val MAX_OUTPUT_CHARS = 48 * 1024
-    private const val MAX_EXTRACTED_BYTES = 32L * 1024L * 1024L
-    private const val MAX_ENTRY_COUNT = 512
+    private const val MAX_EXTRACTED_BYTES = ModulePackage.MAX_TOTAL_BYTES
+    private const val MAX_ENTRY_COUNT = ModulePackage.MAX_ENTRIES
+    private const val MAX_SCRIPT_BYTES = ModulePackage.MAX_SCRIPT_BYTES
     private const val SCRIPT_TIMEOUT_SECONDS = 60L
     @Volatile
     private var servicesStartedForBinder = false
@@ -115,7 +116,8 @@ object AdbModuleManager {
         uri: Uri,
         onLog: (String) -> Unit = {},
         onProgress: (Float?) -> Unit = {},
-        allowAntivirusOverride: Boolean = false
+        allowAntivirusOverride: Boolean = false,
+        allowCustomizeScript: Boolean = false
     ): AdbModule = withContext(Dispatchers.IO) {
         cleanupStagingDirs(context)
         val temp = File.createTempFile("adb_module_", ".zip", context.cacheDir)
@@ -167,8 +169,23 @@ object AdbModuleManager {
 
                 val props = zip.getInputStream(propEntry).use { parseModuleProp(it.bufferedReader().readText()) }
                 val rawId = props["id"]?.trim().orEmpty()
-                val id = sanitizeModuleId(rawId)
-                require(idRegex.matches(id)) { "Invalid module id: $rawId" }
+                val hasAxeronDecl = props.containsKey("axeronplugin")
+                val id = if (hasAxeronDecl) {
+                    val axVerRaw = props["axeronplugin"]?.trim().orEmpty()
+                    val axVer = axVerRaw.toLongOrNull()
+                        ?: error("Invalid axeronPlugin version in module.prop: '$axVerRaw' (must be numeric).")
+                    require(AxBridgeProtocol.isValidAxPluginId(rawId)) {
+                        "Invalid AxManager plugin id: '$rawId' (must match ${AxBridgeProtocol.AXERON_ID_REGEX.pattern})."
+                    }
+                    require(axVer > 0L && axVer <= AxBridgeProtocol.AXERON_SERVER_VERSION.toLong()) {
+                        "Unsupported AxManager plugin API version: $axVer (host supports <= ${AxBridgeProtocol.AXERON_SERVER_VERSION})."
+                    }
+                    rawId
+                } else {
+                    val sanitized = sanitizeModuleId(rawId)
+                    require(idRegex.matches(sanitized)) { "Invalid module id: $rawId" }
+                    sanitized
+                }
                 val propName = props["name"]?.trim().takeUnless { it.isNullOrEmpty() } ?: id
                 val propVersion = props["version"]?.trim().takeUnless { it.isNullOrEmpty() } ?: "1.0"
                 val propVersionCode = props["versioncode"]?.trim() ?: "1"
@@ -223,6 +240,9 @@ object AdbModuleManager {
                                         extractedBytes += read.toLong()
                                         fileBytes += read.toLong()
                                         require(extractedBytes <= MAX_EXTRACTED_BYTES) { "Module ZIP is too large." }
+                                        if (ModulePackage.isScript(cleanName)) {
+                                            require(fileBytes <= MAX_SCRIPT_BYTES) { "Module script is too large: $cleanName" }
+                                        }
                                         output.write(buffer, 0, read)
                                     }
                                 }
@@ -241,22 +261,43 @@ object AdbModuleManager {
 
                     onLog("- Setting executable permissions (chmod 0755) on scripts...")
                     markScriptsExecutable(staging, props["action"])
-                    onLog("- Moving module into ${target.absolutePath}...")
-                    target.deleteRecursively()
-                    check(staging.renameTo(target)) { "Unable to move module into storage." }
-                    markScriptsExecutable(target, props["action"])
-                    val module = readModule(target) ?: error("Installed module is unreadable.")
-                    if (module.axeronPlugin != null || ModuleSettings.isAxManagerModule(module)) {
-                        ModuleSettings.markAxManagerModule(module.id)
-                        ModuleSettings.setModuleTrusted(module.id, true)
-                        onLog("- Granted AxManager plugin permissions (${module.id}).")
+                    onLog("- Replacing module transactionally at ${target.absolutePath}...")
+                    val backup = File(modulesDir, ".$id.backup")
+                    backup.deleteRecursively()
+                    val hadExisting = target.exists()
+                    if (hadExisting) {
+                        AxPluginRuntimeStaging.stopPluginProcesses(id)
+                        check(target.renameTo(backup)) { "Unable to back up existing module before update." }
                     }
+                    val swapped = try {
+                        check(staging.renameTo(target)) { "Unable to move module into storage." }
+                        markScriptsExecutable(target, props["action"])
+                        val installed = readModule(target) ?: error("Installed module is unreadable.")
+                        backup.deleteRecursively()
+                        installed
+                    } catch (e: Throwable) {
+                        target.deleteRecursively()
+                        if (hadExisting && backup.exists()) {
+                            backup.renameTo(target)
+                        }
+                        staging.deleteRecursively()
+                        throw e
+                    }
+                    if (ModuleSettings.isAxManagerModule(swapped)) {
+                        ModuleSettings.markAxManagerModule(swapped.id)
+                        onLog("- Registered AxManager plugin (${swapped.id}). Explicit user consent is still required for trust/bridge.")
+                    }
+                    AxPluginRuntimeStaging.stagePluginIfPossible(swapped)
                     val customizeScript = target.resolve("customize.sh")
                     if (customizeScript.isFile) {
-                        runCustomizeScriptIfPossible(module, customizeScript, temp, onLog)
+                        if (allowCustomizeScript) {
+                            runCustomizeScriptIfPossible(swapped, customizeScript, temp, onLog)
+                        } else {
+                            onLog("- Skipping customize.sh (requires explicit user consent).")
+                        }
                     }
                     onProgress(1.0f)
-                    readModule(target) ?: module
+                    readModule(target) ?: swapped
                 }
                 notifyModulesChanged()
                 installedModule
@@ -270,13 +311,21 @@ object AdbModuleManager {
         val disableFile = module.directory.resolve(DISABLE_FILE)
         if (enabled) {
             disableFile.delete()
+            AxPluginRuntimeStaging.stagePluginIfPossible(module)
         } else {
             disableFile.writeText("disabled")
+            AxPluginRuntimeStaging.stopPluginProcesses(module.id)
         }
         notifyModulesChanged()
     }
 
     suspend fun delete(module: AdbModule) = withContext(Dispatchers.IO) {
+        AxPluginRuntimeStaging.stopPluginProcesses(module.id)
+        val uninstallScript = module.directory.resolve("uninstall.sh")
+        if (uninstallScript.isFile && ModuleSettings.isModuleTrusted(module.id)) {
+            runCatching { runModuleScript(module, uninstallScript, module.lastActionLog) }
+        }
+        AxPluginRuntimeStaging.cleanupPluginStaging(module.id)
         ModuleSettings.setModuleTrusted(module.id, false)
         module.directory.deleteRecursively()
         notifyModulesChanged()
@@ -508,7 +557,7 @@ object AdbModuleManager {
                                         val pct = ((downloaded * 100L) / total).toInt().coerceIn(0, 100)
                                         updateConsoleProgress(0.05f + (pct / 100f) * 0.70f)
                                         if (pct >= nextMilestone && nextMilestone <= 100) {
-                                            appendConsoleLine("  ↳ $pct% (${formatBytes(downloaded)} / ${formatBytes(total)})")
+                                             appendConsoleLine("  ↳ $pct% (${formatBytes(downloaded)} / ${formatBytes(total)})")
                                             nextMilestone += 25
                                         }
                                     }
@@ -691,9 +740,11 @@ object AdbModuleManager {
             return ModuleActionResult(exitCode = -1, stdout = "", stderr = message)
         }
         val service = IShizukuService.Stub.asInterface(binder)
+        val stagedDir = AxPluginRuntimeStaging.stagePluginIfPossible(module)
+        val effectiveDir = stagedDir ?: module.directory.absolutePath
         val env = AxBridgeProtocol.buildEnvironmentMap(
             moduleId = module.id,
-            moduleDir = module.directory.absolutePath,
+            moduleDir = effectiveDir,
             accessMode = ModuleSettings.getAccessMode(),
             trusted = ModuleSettings.isModuleTrusted(module.id),
             backgroundAllowed = ModuleSettings.canRunBackground(module),
@@ -701,14 +752,14 @@ object AdbModuleManager {
         ).map { (k, v) -> "$k=$v" }.toTypedArray()
         val wrappedScript = buildString {
             appendLine(SHELL_HELPER_PRELUDE)
-            appendLine("cd \"\$MODDIR\" 2>/dev/null || true")
+            appendLine("cd \"\$MODDIR\" 2>/dev/null || cd \"${AxBridgeProtocol.SAFE_PROCESS_CWD}\" 2>/dev/null || true")
             append(scriptContent)
         }
         val remote = try {
             service.newProcess(
                 arrayOf("sh", "-c", wrappedScript, script.absolutePath),
                 env,
-                "/data/local/tmp"
+                AxBridgeProtocol.SAFE_PROCESS_CWD
             )
         } catch (e: RemoteException) {
             val message = "OmniShizuku service disconnected: ${e.message ?: e::class.java.simpleName}"
@@ -1110,15 +1161,22 @@ object AdbModuleManager {
         runCatching {
             val service = IShizukuService.Stub.asInterface(binder)
             val arch = android.os.Build.SUPPORTED_ABIS.firstOrNull() ?: "arm64-v8a"
+            val is64Bit = android.os.Build.SUPPORTED_64_BIT_ABIS.isNotEmpty()
+            val stagedDir = AxPluginRuntimeStaging.stagePluginIfPossible(module)
+            val effectiveDir = stagedDir ?: module.directory.absolutePath
             val env = AxBridgeProtocol.buildEnvironmentMap(
                 moduleId = module.id,
-                moduleDir = module.directory.absolutePath,
+                moduleDir = effectiveDir,
                 accessMode = ModuleSettings.getAccessMode(),
-                trusted = true,
-                backgroundAllowed = true,
+                trusted = ModuleSettings.isModuleTrusted(module.id),
+                backgroundAllowed = ModuleSettings.canRunBackground(module),
                 arch = arch,
                 extraEnv = mapOf(
                     "ZIPFILE" to zipFile.absolutePath,
+                    "BOOTMODE" to "true",
+                    "IS64BIT" to is64Bit.toString(),
+                    "API" to android.os.Build.VERSION.SDK_INT.toString(),
+                    "MODPATH" to effectiveDir,
                     "KSU" to "true"
                 )
             ).map { (k, v) -> "$k=$v" }.toTypedArray()
@@ -1128,13 +1186,13 @@ object AdbModuleManager {
                 .replace("\r", "\n")
             val wrapped = buildString {
                 appendLine(SHELL_HELPER_PRELUDE)
-                appendLine("cd \"\$MODPATH\" 2>/dev/null || true")
+                appendLine("cd \"\$MODPATH\" 2>/dev/null || cd \"${AxBridgeProtocol.SAFE_PROCESS_CWD}\" 2>/dev/null || true")
                 append(scriptText)
             }
             val remote = service.newProcess(
                 arrayOf("sh", "-c", wrapped, script.absolutePath),
                 env,
-                module.directory.absolutePath
+                AxBridgeProtocol.SAFE_PROCESS_CWD
             )
             runCatching { ParcelFileDescriptor.AutoCloseOutputStream(remote.outputStream).close() }
             val out = readStreamTail(ParcelFileDescriptor.AutoCloseInputStream(remote.inputStream))
