@@ -470,6 +470,10 @@ fun LabsScreen(
                 LabCategory.SYSTEM_CONTROLS, "per app volume soundmaster routing mixer equalizer"
             ),
             LabEntry(
+                R.string.lab_call_recorder, Icons.Outlined.Call, Detail.CALL_RECORDER,
+                LabCategory.SYSTEM_CONTROLS, "call recorder voice audio capture history playback privacy"
+            ),
+            LabEntry(
                 R.string.universalpip, Icons.Outlined.PictureInPictureAlt, Detail.UNIVERSAL_PIP,
                 LabCategory.SYSTEM_CONTROLS, "force pip picture in picture virtual display floating window"
             ),
@@ -1036,63 +1040,6 @@ fun LabsScreen(
             }
         }
 
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 2.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            FilterChip(
-                selected = filterActiveOnly,
-                onClick = { filterActiveOnly = !filterActiveOnly },
-                label = { Text(stringResource(R.string.lab_filter_active_now)) },
-                leadingIcon = {
-                    Box(
-                        modifier = Modifier
-                            .size(8.dp)
-                            .background(ActiveGreen, CircleShape)
-                    )
-                },
-                colors = FilterChipDefaults.filterChipColors(
-                    selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                    selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
-                )
-            )
-            FilterChip(
-                selected = filterPluginsOnly,
-                onClick = { filterPluginsOnly = !filterPluginsOnly },
-                label = { Text(stringResource(R.string.lab_filter_plugins_only)) },
-                leadingIcon = {
-                    Icon(
-                        imageVector = Icons.Outlined.Extension,
-                        contentDescription = null,
-                        modifier = Modifier.size(16.dp)
-                    )
-                },
-                colors = FilterChipDefaults.filterChipColors(
-                    selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
-                    selectedLabelColor = MaterialTheme.colorScheme.onSecondaryContainer
-                )
-            )
-            FilterChip(
-                selected = filterExperimentalOnly,
-                onClick = { filterExperimentalOnly = !filterExperimentalOnly },
-                label = { Text("Experimental features") },
-                leadingIcon = {
-                    Icon(
-                        imageVector = Icons.Outlined.Science,
-                        contentDescription = null,
-                        modifier = Modifier.size(16.dp)
-                    )
-                },
-                colors = FilterChipDefaults.filterChipColors(
-                    selectedContainerColor = MaterialTheme.colorScheme.tertiaryContainer,
-                    selectedLabelColor = MaterialTheme.colorScheme.onTertiaryContainer
-                )
-            )
-        }
-
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -1141,14 +1088,6 @@ fun LabsScreen(
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        if (query.isBlank() && !filterActiveOnly && !filterPluginsOnly && !filterExperimentalOnly) {
-                            item(span = { GridItemSpan(maxLineSpan) }, key = "labs-suite-overview-grid") {
-                                LabsSuiteOverviewCard(
-                                    activeCount = active.size,
-                                    onOpenDetail = onOpenDetail
-                                )
-                            }
-                        }
                         if (groupedEntries.isEmpty()) {
                             item(span = { GridItemSpan(maxLineSpan) }, key = "empty-search-grid") {
                                 Column(
@@ -1237,14 +1176,6 @@ fun LabsScreen(
                         ),
                         verticalArrangement = Arrangement.spacedBy(13.dp)
                     ) {
-                        if (query.isBlank() && !filterActiveOnly && !filterPluginsOnly && !filterExperimentalOnly) {
-                            item(key = "labs-suite-overview-list") {
-                                LabsSuiteOverviewCard(
-                                    activeCount = active.size,
-                                    onOpenDetail = onOpenDetail
-                                )
-                            }
-                        }
                         if (groupedEntries.isEmpty()) {
                             item(key = "empty-search-list") {
                                 Column(
