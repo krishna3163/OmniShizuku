@@ -332,7 +332,7 @@ fun ModulesScreen(
         ActivityResultContracts.OpenDocument()
     ) { uri ->
         uri ?: return@rememberLauncherForActivityResult
-        val installedFromAx = mainTab == 2
+        val installedFromAx = mainTab == 1
         authorizeModuleAction {
             liveLogHidden = false
             aiExplanation = null
@@ -371,11 +371,10 @@ fun ModulesScreen(
             }
         )
     } else {
-        val mainTabs = listOf("Shizuku Apps", "Root Apps", "AxManager", "ADB / Magisk")
+        val mainTabs = listOf("Apps", "AxManager Plugin Store", "Magisk / KernelSU / ADB")
         val subTabs = when (mainTab) {
-            0 -> listOf("Authorized", "Curated Shizuku", "Shizuku Store")
-            1 -> listOf("Root Catalog")
-            2 -> listOf("Installed", "AxPlugin Store")
+            0 -> listOf("Authorized", "Curated Shizuku", "Root Apps", "Shizuku Store")
+            1 -> listOf("Installed", "Store")
             else -> listOf("Installed Modules", "Module Store")
         }
 
@@ -392,7 +391,7 @@ fun ModulesScreen(
                     style = MaterialTheme.typography.headlineSmall,
                     fontWeight = FontWeight.SemiBold
                 )
-                if (mainTab == 2 || mainTab == 3) {
+                if (mainTab == 1 || mainTab == 2) {
                     FilledTonalButton(
                         modifier = Modifier.height(36.dp),
                         contentPadding = ButtonDefaults.ButtonWithIconContentPadding,
@@ -497,7 +496,11 @@ fun ModulesScreen(
                     kind = CuratedAppFeedKind.SHIZUKU_NO_ROOT,
                     modifier = Modifier.weight(1f)
                 )
-                mainTab == 0 && subTab == 2 -> Box(modifier = Modifier.weight(1f)) {
+                mainTab == 0 && subTab == 2 -> CuratedAppFeedView(
+                    kind = CuratedAppFeedKind.ROOT_APPS,
+                    modifier = Modifier.weight(1f)
+                )
+                mainTab == 0 && subTab == 3 -> Box(modifier = Modifier.weight(1f)) {
                     moe.shizuku.manager.ui.screen.CatalogScreen(
                         kind = moe.shizuku.manager.ui.screen.CatalogKind.APPS,
                         installedKeys = emptySet(),
@@ -506,11 +509,7 @@ fun ModulesScreen(
                         embedded = true
                     )
                 }
-                mainTab == 1 -> CuratedAppFeedView(
-                    kind = CuratedAppFeedKind.ROOT_APPS,
-                    modifier = Modifier.weight(1f)
-                )
-                mainTab == 2 && subTab == 0 -> {
+                mainTab == 1 && subTab == 0 -> {
                     val axModules = remember(modules) {
                         modules.filter { ModuleSettings.isAxManagerModule(it) }
                     }
@@ -580,13 +579,13 @@ fun ModulesScreen(
                         }
                     }
                 }
-                mainTab == 2 && subTab == 1 -> StoreCategoryView(
+                mainTab == 1 && subTab == 1 -> StoreCategoryView(
                     slugs = listOf(MagiskModuleStore.CAT_AXMANAGER_PLUGIN),
                     websiteUrl = "https://github.com/krishna3163/OmniShizuku-AxPlugin",
                     disclaimerText = "Fetched live from OmniShizuku-AxPlugin (Apache-2.0 / third-party plugins retain upstream rights).",
                     modifier = Modifier.weight(1f)
                 )
-                mainTab == 3 && subTab == 1 -> StoreCategoryView(
+                mainTab == 2 && subTab == 1 -> StoreCategoryView(
                     slugs = listOf(MagiskModuleStore.CAT_ROOT_MODULES, MagiskModuleStore.CAT_NON_ROOT_MODULES),
                     websiteUrl = "https://github.com/krishna3163/OmniShizuku-ADB-Magisk",
                     modifier = Modifier.weight(1f)
