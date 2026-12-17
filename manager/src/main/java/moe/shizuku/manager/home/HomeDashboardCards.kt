@@ -22,6 +22,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ArrowDownward
 import androidx.compose.material.icons.rounded.ArrowUpward
+import androidx.compose.material.icons.rounded.BatteryChargingFull
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.DonutLarge
 import androidx.compose.material.icons.rounded.Info
@@ -67,6 +68,7 @@ import moe.shizuku.manager.BuildConfig
 import moe.shizuku.manager.R
 import moe.shizuku.manager.ShizukuSettings
 import moe.shizuku.manager.compat.DeviceCompatibilityHelper
+import moe.shizuku.manager.manage.DeviceInfo
 import moe.shizuku.manager.model.ServiceStatus
 import moe.shizuku.manager.ui.component.LiveDeviceMetrics
 import moe.shizuku.manager.ui.component.LiveMetricsCollector
@@ -119,6 +121,17 @@ internal fun HomeLiveDeviceInfoSection(
     val tempHistory = remember { mutableStateListOf<Float>() }
     val rxHistory = remember { mutableStateListOf<Float>() }
     val txHistory = remember { mutableStateListOf<Float>() }
+    var historyLevels by remember { mutableStateOf<List<Float>>(emptyList()) }
+    var historyTemps by remember { mutableStateOf<List<Float>>(emptyList()) }
+
+    LaunchedEffect(isStarted) {
+        if (!isStarted) return@LaunchedEffect
+        val history = withContext(Dispatchers.IO) {
+            runCatching { DeviceInfo.snapshot()?.history.orEmpty() }.getOrDefault(emptyList())
+        }
+        historyLevels = history.mapNotNull { it.level?.toFloat() }
+        historyTemps = history.mapNotNull { it.temperatureC?.toFloat() }
+    }
 
     LaunchedEffect(isStarted, collector) {
         if (!isStarted) {
@@ -286,6 +299,45 @@ internal fun HomeLiveDeviceInfoSection(
                         samples = txHistory.toList(),
                         maxScale = null,
                         footer = "Total ${formatDataSize(metrics.totalTxBytes)}"
+                    )
+                }
+
+                // Row 4: Battery History & Temperature History (from DeviceInfo / dumpsys batterystats)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    TelemetryGridTile(
+                        modifier = Modifier.weight(1f),
+                        icon = Icons.Rounded.BatteryChargingFull,
+                        label = "Battery History",
+                        value = historyLevels.lastOrNull()?.let { "${it.toInt()}%" } ?: "—",
+                        accentColor = MaterialTheme.colorScheme.primary,
+                        samples = historyLevels,
+                        maxScale = 100f,
+                        autoScale = true,
+                        minSpan = 5f,
+                        footer = if (historyLevels.size >= 2) {
+                            "${historyLevels.first().toInt()}% → ${historyLevels.last().toInt()}%"
+                        } else {
+                            "Waiting for stats…"
+                        }
+                    )
+                    TelemetryGridTile(
+                        modifier = Modifier.weight(1f),
+                        icon = Icons.Rounded.Thermostat,
+                        label = "Temp History",
+                        value = historyTemps.lastOrNull()?.let { String.format(Locale.US, "%.1f °C", it) } ?: "—",
+                        accentColor = MaterialTheme.colorScheme.tertiary,
+                        samples = historyTemps,
+                        maxScale = 70f,
+                        autoScale = true,
+                        minSpan = 2f,
+                        footer = if (historyTemps.size >= 2) {
+                            String.format(Locale.US, "%.0f–%.0f °C", historyTemps.min(), historyTemps.max())
+                        } else {
+                            "Waiting for stats…"
+                        }
                     )
                 }
             }
