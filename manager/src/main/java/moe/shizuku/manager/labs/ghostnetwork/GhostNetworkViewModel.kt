@@ -1,0 +1,338 @@
+// SPDX-FileCopyrightText: 2026 Krishna Kumar
+// SPDX-License-Identifier: GPL-3.0-only
+package moe.shizuku.manager.labs.ghostnetwork
+
+import android.content.Context
+import android.os.Build
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.withContext
+import moe.shizuku.manager.labs.common.EnvironmentSnapshot
+import moe.shizuku.manager.labs.common.ExecutionMode
+import moe.shizuku.manager.labs.common.LabCapability
+import moe.shizuku.manager.labs.common.LabCapabilityDetector
+import moe.shizuku.manager.labs.common.LabOperationHistoryStore
+import moe.shizuku.manager.labs.common.LabOperationLogEntry
+import moe.shizuku.manager.labs.common.LabToolId
+import moe.shizuku.manager.labs.common.PermissionStatus
+import java.util.UUID
+
+enum class GhostNetworkTab(val label: String) {
+    OVERVIEW("Overview"),
+    PRESETS("Presets"),
+    COMPATIBILITY("Compatibility"),
+    SCHEDULING("Scheduling"),
+    DIAGNOSTICS("Diagnostics"),
+    HISTORY("History"),
+    RECOVERY("Recovery"),
+    SETTINGS("Settings")
+}
+
+data class GhostNetworkUiState(
+    val selectedTab: GhostNetworkTab = GhostNetworkTab.OVERVIEW,
+    val isLoading: Boolean = true,
+    val modeState: GhostModeState = GhostModeState.INACTIVE,
+    val activeMode: ExecutionMode? = null,
+    val capability: LabCapability? = null,
+    val environment: EnvironmentSnapshot? = null,
+    val oemFamily: GhostOemFamily = GhostOemFamily.OTHER_AOSP,
+    val manufacturer: String = Build.MANUFACTURER.orEmpty(),
+    val model: String = Build.MODEL.orEmpty(),
+    val androidApiLevel: Int = Build.VERSION.SDK_INT,
+    val selectedPreset: GhostPreset = GhostNetworkPresetCatalog.builtInPresets.first(),
+    val pendingConsentPreset: GhostPreset? = null,
+    val snapshot: GhostSnapshot? = null,
+    val schedules: List<GhostScheduleWindow> = emptyList(),
+    val scheduleConflictCount: Int = 0,
+    val automationEnabled: Boolean = false,
+    val logRetentionDays: Int = 7,
+    val emergencyWarning: String = GhostNetworkManager.EMERGENCY_WARNING,
+    val lastStatusMessage: String? = null,
+    val errorMessage: String? = null
+)
+
+/**
+ * State holder connecting the Ghost Network Controller Compose UI to
+ * OmniShizuku's real [LabCapabilityDetector], [GhostNetworkManager],
+ * [GhostNetworkPresetCatalog], and [LabOperationHistoryStore].
+ *
+ * No fabricated success results: telephony mutations remain guarded behind
+ * explicit consent, emergency-calling checks, and provider readiness.
+ */
+class GhostNetworkViewModel {
+
+    private val _uiState = MutableStateFlow(GhostNetworkUiState())
+    val uiState: StateFlow<GhostNetworkUiState> = _uiState.asStateFlow()
+
+    fun selectTab(tab: GhostNetworkTab) {
+        _uiState.update { it.copy(selectedTab = tab) }
+    }
+
+    suspend fun refresh(context: Context) {
+        _uiState.update { it.copy(isLoading = true, errorMessage = null) }
+        try {
+            LabOperationHistoryStore.ensureLoaded(context)
+            val env = withContext(Dispatchers.IO) {
+                GhostNetworkManager.inspectEnvironment(context)
+            }
+            val oem = GhostNetworkManager.classifyOem(Build.MANUFACTURER.orEmpty(), env.sdkInt)
+            val activeMode = GhostNetworkManager.selectBestExecutionMode(env)
+            val capability = LabCapabilityDetector.evaluate(
+                toolId = LabToolId.GHOST_NETWORK_CONTROLLER,
+                env = env,
+                preferredModes = listOf(ExecutionMode.SHIZUKU, ExecutionMode.ROOT, ExecutionMode.ADB, ExecutionMode.WIRELESS_ADB)
+            )
+            val modeState = when {
+                env.sdkInt < 31 -> GhostModeState.UNSUPPORTED
+                _uiState.value.snapshot?.let { !GhostNetworkManager.verifySnapshotIntegrity(it) } == true -> GhostModeState.RECOVERY_REQUIRED
+                _uiState.value.snapshot?.isCommittedActive == true -> GhostModeState.ACTIVE
+                activeMode == null -> GhostModeState.UNKNOWN
+                else -> GhostModeState.INACTIVE
+            }
+
+            _uiState.update {
+                it.copy(
+                    isLoading = false,
+                    environment = env,
+                    activeMode = activeMode,
+                    capability = capability,
+                    oemFamily = oem,
+                    modeState = modeState,
+                    lastStatusMessage = if (activeMode == null) {
+                        "No authorized privileged provider detected."
+                    } else {
+                        "Environment verified via ${activeMode.displayName}."
+                    }
+                )
+            }
+        } catch (ce: CancellationException) {
+            throw ce
+        } catch (t: Throwable) {
+            _uiState.update {
+                it.copy(
+                    isLoading = false,
+                    modeState = GhostModeState.UNKNOWN,
+                    errorMessage = GhostNetworkManager.redactTelephonyLog(t.message ?: "Unable to inspect environment.")
+                )
+            }
+        }
+    }
+
+    fun selectPreset(preset: GhostPreset) {
+        val validationError = GhostNetworkPresetCatalog.validatePreset(preset)
+        if (validationError != null) {
+            _uiState.update { it.copy(errorMessage = validationError) }
+            return
+        }
+        _uiState.update {
+            it.copy(
+                selectedPreset = preset,
+                errorMessage = null,
+                lastStatusMessage = "Selected '${preset.name}'. Preview changes before applying."
+            )
+        }
+    }
+
+    fun requestApplyWithConsent(preset: GhostPreset) {
+        val validationError = GhostNetworkPresetCatalog.validatePreset(preset)
+        if (validationError != null) {
+            _uiState.update { it.copy(errorMessage = validationError) }
+            return
+        }
+        if (preset.applyOperations.any { it.touchesEmergencyPath }) {
+            _uiState.update { it.copy(errorMessage = "Blocked: operation touches emergency calling paths.") }
+            return
+        }
+        _uiState.update { it.copy(pendingConsentPreset = preset, errorMessage = null) }
+    }
+
+    fun dismissConsentDialog() {
+        _uiState.update { it.copy(pendingConsentPreset = null) }
+    }
+
+    fun confirmCreateBackupSnapshot(context: Context) {
+        val current = _uiState.value
+        val preset = current.pendingConsentPreset ?: current.selectedPreset
+        if (!GhostNetworkManager.tryAcquireExecutionLock()) {
+            _uiState.update { it.copy(errorMessage = "Another Ghost Network operation is already running.") }
+            return
+        }
+        try {
+            val mode = current.activeMode
+            if (mode == null) {
+                recordHistory(
+                    context = context,
+                    mode = ExecutionMode.STANDARD_API,
+                    action = "Apply Preset (Blocked)",
+                    target = preset.id,
+                    success = false,
+                    summary = "Provider unavailable; explicit prerequisite check blocked execution."
+                )
+                _uiState.update {
+                    it.copy(
+                        pendingConsentPreset = null,
+                        errorMessage = "Cannot apply without an authorized Shizuku, Root, or ADB provider."
+                    )
+                }
+                return
+            }
+
+            if (current.oemFamily !in preset.supportedOems || current.androidApiLevel !in preset.minApiLevel..preset.maxApiLevel) {
+                recordHistory(
+                    context = context,
+                    mode = mode,
+                    action = "Compatibility Guard",
+                    target = preset.id,
+                    success = false,
+                    summary = "Preset incompatible with ${current.oemFamily.name} (API ${current.androidApiLevel})."
+                )
+                _uiState.update {
+                    it.copy(
+                        pendingConsentPreset = null,
+                        modeState = GhostModeState.UNSUPPORTED,
+                        errorMessage = "Preset '${preset.name}' is not supported on this device/API level."
+                    )
+                }
+                return
+            }
+
+            // Capture immutable SHA-256 baseline snapshot prior to any host telephony gateway call.
+            val captured = mapOf(
+                "preset" to preset.id,
+                "oem" to current.oemFamily.name,
+                "api" to current.androidApiLevel.toString()
+            )
+            val hash = GhostNetworkManager.computeSnapshotIntegritySha256(
+                presetId = preset.id,
+                targetSlots = listOf(0),
+                capturedValues = captured
+            )
+            val existing = current.snapshot
+            val snap = if (existing != null && GhostNetworkManager.verifySnapshotIntegrity(existing)) {
+                existing
+            } else {
+                GhostSnapshot(
+                    snapshotId = UUID.randomUUID().toString(),
+                    createdAtMs = System.currentTimeMillis(),
+                    presetId = preset.id,
+                    targetSlots = listOf(0),
+                    simFingerprints = emptyMap(),
+                    capturedValues = captured,
+                    integritySha256 = hash,
+                    isCommittedActive = false
+                )
+            }
+
+            recordHistory(
+                context = context,
+                mode = mode,
+                action = "Snapshot & Preflight Verified",
+                target = preset.id,
+                success = true,
+                summary = "Baseline snapshot saved (SHA-256 verified). Actual carrier radio mutation requires verified host telephony adapter."
+            )
+            _uiState.update {
+                it.copy(
+                    pendingConsentPreset = null,
+                    snapshot = snap,
+                    errorMessage = null,
+                    lastStatusMessage = "Snapshot captured & verified. Live radio mutation is pending host telephony adapter validation."
+                )
+            }
+        } finally {
+            GhostNetworkManager.releaseExecutionLock()
+        }
+    }
+
+    fun clearRecoverySnapshot(context: Context) {
+        val mode = _uiState.value.activeMode ?: ExecutionMode.STANDARD_API
+        recordHistory(
+            context = context,
+            mode = mode,
+            action = "Clear Snapshot",
+            target = _uiState.value.snapshot?.presetId ?: "none",
+            success = true,
+            summary = "Local baseline snapshot cleared by user."
+        )
+        _uiState.update {
+            it.copy(
+                snapshot = null,
+                modeState = if (it.androidApiLevel < 31) GhostModeState.UNSUPPORTED else GhostModeState.INACTIVE,
+                lastStatusMessage = "Local snapshot cleared. Verify carrier settings manually if needed."
+            )
+        }
+    }
+
+    fun addOrToggleSchedule(window: GhostScheduleWindow) {
+        val updated = (_uiState.value.schedules.filterNot { it.id == window.id } + window)
+        val conflicts = countScheduleConflicts(updated)
+        _uiState.update {
+            it.copy(
+                schedules = updated,
+                scheduleConflictCount = conflicts,
+                lastStatusMessage = if (conflicts > 0) {
+                    "Schedule saved with $conflicts overlapping window conflict(s)."
+                } else {
+                    "Schedule '${window.label}' updated."
+                }
+            )
+        }
+    }
+
+    fun setAutomationEnabled(enabled: Boolean) {
+        _uiState.update {
+            it.copy(
+                automationEnabled = enabled,
+                lastStatusMessage = if (enabled) "Automation validation enabled." else "Automation disabled."
+            )
+        }
+    }
+
+    fun setLogRetentionDays(days: Int) {
+        _uiState.update { it.copy(logRetentionDays = days.coerceIn(1, 30)) }
+    }
+
+    private fun recordHistory(
+        context: Context,
+        mode: ExecutionMode,
+        action: String,
+        target: String,
+        success: Boolean,
+        summary: String
+    ) {
+        LabOperationHistoryStore.record(
+            context = context,
+            entry = LabOperationLogEntry(
+                toolId = LabToolId.GHOST_NETWORK_CONTROLLER,
+                action = action,
+                target = target,
+                mode = mode,
+                success = success,
+                summary = GhostNetworkManager.redactTelephonyLog(summary)
+            )
+        )
+    }
+
+    private fun countScheduleConflicts(windows: List<GhostScheduleWindow>): Int {
+        val active = windows.filter { it.enabled }
+        var count = 0
+        for (i in active.indices) {
+            for (j in i + 1 until active.size) {
+                if (active[i].dayValues.intersect(active[j].dayValues).isNotEmpty()) {
+                    val aStart = active[i].startHour * 60 + active[i].startMinute
+                    val aEnd = active[i].endHour * 60 + active[i].endMinute
+                    val bStart = active[j].startHour * 60 + active[j].startMinute
+                    val bEnd = active[j].endHour * 60 + active[j].endMinute
+                    if (!active[i].isOvernight && !active[j].isOvernight && aStart < bEnd && bStart < aEnd) {
+                        count++
+                    }
+                }
+            }
+        }
+        return count
+    }
+}

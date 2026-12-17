@@ -2,6 +2,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package moe.shizuku.manager.labs.ghostnetwork
 
+import moe.shizuku.manager.feature.registry.FeatureRegistry
+import moe.shizuku.manager.labs.common.LabToolId
+import moe.shizuku.manager.ui.Detail
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -10,6 +13,13 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class GhostNetworkControllerTest {
+
+    @Test
+    fun registeredInLabToolIdDetailAndFeatureRegistry() {
+        assertEquals("ghostnetwork", LabToolId.GHOST_NETWORK_CONTROLLER.shortCode)
+        assertTrue(Detail.entries.contains(Detail.GHOST_NETWORK_CONTROLLER))
+        assertTrue(FeatureRegistry.all.any { it.detail == Detail.GHOST_NETWORK_CONTROLLER })
+    }
 
     @Test
     fun builtInCatalogContainsSevenProfilesAndValidatesCleanly() {
