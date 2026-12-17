@@ -278,6 +278,7 @@ fun LabsScreen(
     var hiddenCuratedCount by remember { mutableIntStateOf(LabPluginStore.loadHiddenCuratedIds(context).size) }
     var showPluginHubDialog by rememberSaveable { mutableStateOf(false) }
     var showGuideDialog by rememberSaveable { mutableStateOf(false) }
+    var showAiAssistantDialog by rememberSaveable { mutableStateOf(false) }
     var showUploadDialog by rememberSaveable { mutableStateOf(false) }
     var pendingAuditPlugin by remember { mutableStateOf<Pair<StorePluginEntry, LabPlugin>?>(null) }
     var pendingAntivirusScan by remember { mutableStateOf<PreparedPluginScan.Scanned?>(null) }
@@ -864,6 +865,12 @@ fun LabsScreen(
                     Icon(
                         imageVector = Icons.Outlined.Storefront,
                         contentDescription = "Labs Store"
+                    )
+                }
+                IconButton(onClick = { showAiAssistantDialog = true }) {
+                    Icon(
+                        imageVector = Icons.Outlined.AutoAwesome,
+                        contentDescription = "AI Assistant"
                     )
                 }
                 IconButton(onClick = { showGuideDialog = true }) {
@@ -1839,6 +1846,12 @@ fun LabsScreen(
                         }
                     }
                 }
+            )
+        }
+
+        if (showAiAssistantDialog) {
+            OmniAiAssistantDialog(
+                onDismiss = { showAiAssistantDialog = false }
             )
         }
 
