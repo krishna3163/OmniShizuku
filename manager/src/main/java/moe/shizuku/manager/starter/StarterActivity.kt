@@ -244,7 +244,9 @@ private class ViewModel(context: Context, root: Boolean, dhizuku: Boolean, host:
     val output = _output as LiveData<Resource<String>>
 
     init {
-        prewarmManagerProvider()
+        viewModelScope.launch(Dispatchers.IO) {
+            prewarmManagerProvider()
+        }
         try {
             when {
                 dhizuku -> startDhizuku(context)
