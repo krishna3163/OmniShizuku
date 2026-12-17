@@ -120,9 +120,13 @@ class RecordingStorageManager(private val context: Context) {
         val target = current.firstOrNull { it.id == id } ?: return false to current
         val file = File(target.filePath)
         val deleted = !file.exists() || runCatching { file.delete() }.getOrDefault(false)
+        if (!deleted) {
+            // Retain index entry so the user can retry deletion if file removal failed.
+            return false to current
+        }
         val updated = current.filterNot { it.id == id }
         persistEntries(updated)
-        return deleted to updated
+        return true to updated
     }
 
     @Synchronized
@@ -130,14 +134,18 @@ class RecordingStorageManager(private val context: Context) {
         val maxAgeDays = policy.maxAgeDays ?: return 0 to loadEntries()
         val cutoffMs = nowMs - TimeUnit.DAYS.toMillis(maxAgeDays.toLong())
         val current = loadEntries()
-        val toRemove = current.filter { it.createdAtMs < cutoffMs }
-        if (toRemove.isEmpty()) return 0 to current
-        toRemove.forEach { entry ->
-            runCatching { File(entry.filePath).delete() }
+        val expired = current.filter { it.createdAtMs < cutoffMs }
+        if (expired.isEmpty()) return 0 to current
+        val removedIds = mutableSetOf<String>()
+        expired.forEach { entry ->
+            val file = File(entry.filePath)
+            val gone = !file.exists() || runCatching { file.delete() }.getOrDefault(false)
+            if (gone) removedIds += entry.id
         }
-        val remaining = current.filterNot { it.createdAtMs < cutoffMs }
+        if (removedIds.isEmpty()) return 0 to current
+        val remaining = current.filterNot { it.id in removedIds }
         persistEntries(remaining)
-        return toRemove.size to remaining
+        return removedIds.size to remaining
     }
 
     @Synchronized
@@ -161,6 +169,9 @@ class RecordingStorageManager(private val context: Context) {
     }
 
     fun exportToMediaStore(entry: CallRecordEntry): Result<Uri> = runCatching {
+        require(Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            "Direct export to Music requires Android 10 or newer (scoped MediaStore). Use Share instead on Android 8–9."
+        }
         val source = File(entry.filePath)
         require(source.exists() && source.isFile && source.length() > 0L) {
             "Recording file is missing or empty."

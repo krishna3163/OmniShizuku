@@ -13,7 +13,9 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import moe.shizuku.manager.labs.callrecorder.detection.CallDetectionManager
 import moe.shizuku.manager.labs.callrecorder.diagnostics.CompatibilityDiagnostics
 import moe.shizuku.manager.labs.callrecorder.domain.model.CallDetectionState
@@ -124,17 +126,22 @@ class CallRecorderViewModel(application: Application) : AndroidViewModel(applica
     fun refreshEnvironment(activity: Activity? = null) {
         _permissions.value = permissionManager.evaluateAll(activity)
         _compatibilityReport.value = CompatibilityDiagnostics.inspect(appContext, permissionManager)
-        _availableStorageBytes.value = repository.availableStorageBytes()
-        _usedStorageBytes.value = repository.totalStorageUsedBytes()
-        repository.refreshRecordings()
+        viewModelScope.launch {
+            val (freeBytes, usedBytes) = withContext(Dispatchers.IO) {
+                repository.refreshRecordings()
+                repository.availableStorageBytes() to repository.totalStorageUsedBytes()
+            }
+            _availableStorageBytes.value = freeBytes
+            _usedStorageBytes.value = usedBytes
 
-        // Revocation safety: stop active recording if RECORD_AUDIO disappeared
-        if (!permissionManager.hasRecordAudio() && recordingState.value is RecordingState.Recording) {
-            viewModelScope.launch {
-                RecordingController.stopRecording(
-                    appContext,
-                    reason = "Recording stopped because Microphone permission was revoked."
-                )
+            // Revocation safety: stop active recording if RECORD_AUDIO disappeared
+            if (!permissionManager.hasRecordAudio() && recordingState.value is RecordingState.Recording) {
+                withContext(Dispatchers.IO) {
+                    RecordingController.stopRecording(
+                        appContext,
+                        reason = "Recording stopped because Microphone permission was revoked."
+                    )
+                }
             }
         }
     }
@@ -199,29 +206,43 @@ class CallRecorderViewModel(application: Application) : AndroidViewModel(applica
     }
 
     fun runCleanupNow() {
-        val removed = repository.applyRetentionCleanup()
-        _usedStorageBytes.value = repository.totalStorageUsedBytes()
-        _availableStorageBytes.value = repository.availableStorageBytes()
-        _snackbarMessage.value = if (removed == 0) {
-            "No expired recordings to remove."
-        } else {
-            "Removed $removed expired recording(s)."
+        viewModelScope.launch {
+            val (removed, used, free) = withContext(Dispatchers.IO) {
+                val count = repository.applyRetentionCleanup()
+                Triple(count, repository.totalStorageUsedBytes(), repository.availableStorageBytes())
+            }
+            _usedStorageBytes.value = used
+            _availableStorageBytes.value = free
+            _snackbarMessage.value = if (removed == 0) {
+                "No expired recordings to remove."
+            } else {
+                "Removed $removed expired recording(s)."
+            }
         }
     }
 
     fun renameRecording(id: String, newTitle: String) {
-        val ok = repository.renameRecording(id, newTitle)
-        _snackbarMessage.value = if (ok) "Recording renamed." else "Invalid title."
+        viewModelScope.launch {
+            val ok = withContext(Dispatchers.IO) {
+                repository.renameRecording(id, newTitle)
+            }
+            _snackbarMessage.value = if (ok) "Recording renamed." else "Invalid title."
+        }
     }
 
     fun deleteRecording(entry: CallRecordEntry) {
         if (playbackState.value.activeRecordingId == entry.id) {
             playerManager.stop()
         }
-        val ok = repository.deleteRecording(entry.id)
-        _usedStorageBytes.value = repository.totalStorageUsedBytes()
-        _availableStorageBytes.value = repository.availableStorageBytes()
-        _snackbarMessage.value = if (ok) "Recording deleted permanently." else "Could not delete file."
+        viewModelScope.launch {
+            val (ok, used, free) = withContext(Dispatchers.IO) {
+                val deleted = repository.deleteRecording(entry.id)
+                Triple(deleted, repository.totalStorageUsedBytes(), repository.availableStorageBytes())
+            }
+            _usedStorageBytes.value = used
+            _availableStorageBytes.value = free
+            _snackbarMessage.value = if (ok) "Recording deleted permanently." else "Could not delete file."
+        }
     }
 
     fun buildShareIntent(entry: CallRecordEntry): Intent? {
@@ -235,11 +256,15 @@ class CallRecorderViewModel(application: Application) : AndroidViewModel(applica
     }
 
     fun exportRecording(entry: CallRecordEntry) {
-        val result = repository.exportToMediaStore(entry)
-        _snackbarMessage.value = result.fold(
-            onSuccess = { "Exported to Music/OmniShizuku Recordings." },
-            onFailure = { "Export failed: ${it.message ?: "unknown error"}." }
-        )
+        viewModelScope.launch {
+            val result = withContext(Dispatchers.IO) {
+                repository.exportToMediaStore(entry)
+            }
+            _snackbarMessage.value = result.fold(
+                onSuccess = { "Exported to Music/OmniShizuku Recordings." },
+                onFailure = { "Export failed: ${it.message ?: "unknown error"}." }
+            )
+        }
     }
 
     fun buildAppSettingsIntent(): Intent =

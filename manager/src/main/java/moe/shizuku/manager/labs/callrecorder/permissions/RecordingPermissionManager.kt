@@ -26,8 +26,6 @@ class RecordingPermissionManager(
 
     fun hasPhoneState(): Boolean = isGranted(Manifest.permission.READ_PHONE_STATE)
 
-    fun hasContacts(): Boolean = isGranted(Manifest.permission.READ_CONTACTS)
-
     fun hasNotifications(): Boolean =
         Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || isGranted(Manifest.permission.POST_NOTIFICATIONS)
 
@@ -74,20 +72,6 @@ class RecordingPermissionManager(
             howToGrant = "Tap Grant below, or allow Phone in System Settings → Apps → OmniShizuku → Permissions.",
             howToRevoke = "Revoke Phone permission in System Settings → Apps → OmniShizuku → Permissions.",
             denialBehaviour = "Automatic call detection turns off; manual recording continues to work."
-        )
-
-        items += PermissionItemStatus(
-            id = "contacts",
-            name = "Contacts (READ_CONTACTS)",
-            androidPermission = Manifest.permission.READ_CONTACTS,
-            purpose = "Resolves caller display names for optional contact-based recording filters.",
-            featureUsingIt = "Contact-based recording filters",
-            isMandatory = false,
-            isGranted = hasContacts(),
-            isPermanentlyDenied = isPermanentlyDenied(activity, Manifest.permission.READ_CONTACTS),
-            howToGrant = "Tap Grant below, or allow Contacts in System Settings → Apps → OmniShizuku → Permissions.",
-            howToRevoke = "Revoke Contacts in System Settings → Apps → OmniShizuku → Permissions.",
-            denialBehaviour = "Contact filters are unavailable; calls are still tagged by direction or manual title."
         )
 
         items += PermissionItemStatus(

@@ -13,7 +13,9 @@ import moe.shizuku.manager.labs.callrecorder.domain.model.FileNamingTemplate
 import moe.shizuku.manager.labs.callrecorder.domain.model.RecordingFormat
 import moe.shizuku.manager.labs.callrecorder.domain.model.RecordingSettings
 import moe.shizuku.manager.labs.callrecorder.domain.model.RetentionPolicy
+import moe.shizuku.manager.labs.callrecorder.data.local.MIN_REQUIRED_STORAGE_BYTES
 import moe.shizuku.manager.labs.callrecorder.permissions.RecordingPermissionManager
+import moe.shizuku.manager.labs.callrecorder.recording.RecordingController
 import moe.shizuku.manager.labs.callrecorder.ui.components.formatDuration
 import moe.shizuku.manager.labs.callrecorder.ui.components.formatFileSize
 import org.junit.Assert.assertEquals
@@ -56,13 +58,18 @@ class CallRecorderLogicTest {
         assertEquals(CallDirection.OUTGOING, r1.callStarted)
         assertTrue(r1.newState is CallDetectionState.Active)
 
-        // Duplicate OFFHOOK should not re-trigger callStarted
-        val dup = CallDetectionManager.onRawStateChanged(RawTelephonyState.OFFHOOK, "555-0200", 6_000L)
+        // Duplicate OFFHOOK should not re-trigger callStarted or overwrite active call metadata
+        val dup = CallDetectionManager.onRawStateChanged(RawTelephonyState.OFFHOOK, "555-9999", 6_000L)
         assertNull(dup.callStarted)
         assertFalse(dup.callEnded)
+        val activeAfterDup = dup.newState as CallDetectionState.Active
+        assertEquals(CallDirection.OUTGOING, activeAfterDup.direction)
+        assertEquals("555-0200", activeAfterDup.label)
+        assertEquals(5_000L, activeAfterDup.startedAtMs)
 
         val end = CallDetectionManager.onRawStateChanged(RawTelephonyState.IDLE, null, 20_000L)
         assertTrue(end.callEnded)
+        assertTrue(end.wasActiveCall)
     }
 
     @Test
@@ -142,5 +149,20 @@ class CallRecorderLogicTest {
         assertEquals("512 B", formatFileSize(512L))
         assertEquals("2 KB", formatFileSize(2048L))
         assertEquals("1.5 MB", formatFileSize((1.5 * 1024 * 1024).toLong()))
+    }
+
+    @Test
+    fun unansweredRingingCallMarksCallEndedWithoutActiveCall() {
+        CallDetectionManager.onRawStateChanged(RawTelephonyState.RINGING, "555-0300", 1_000L)
+        val missed = CallDetectionManager.onRawStateChanged(RawTelephonyState.IDLE, null, 9_000L)
+        assertTrue(missed.callEnded)
+        assertFalse(missed.wasActiveCall)
+    }
+
+    @Test
+    fun storageCheckRejectsZeroAndBelowFloor() {
+        assertFalse(RecordingController.isStorageSufficient(0L))
+        assertFalse(RecordingController.isStorageSufficient(MIN_REQUIRED_STORAGE_BYTES - 1L))
+        assertTrue(RecordingController.isStorageSufficient(MIN_REQUIRED_STORAGE_BYTES))
     }
 }
