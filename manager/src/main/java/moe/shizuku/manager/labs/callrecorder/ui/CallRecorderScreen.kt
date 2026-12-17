@@ -22,7 +22,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.semantics.Role
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AudioFile
 import androidx.compose.material.icons.outlined.CheckCircle
@@ -235,6 +237,7 @@ fun CallRecorderScreen(
 
                         CallRecorderTab.HISTORY -> HistoryTabContent(
                             recordings = filteredRecordings,
+                            allRecordings = recordings,
                             allCount = recordings.size,
                             searchQuery = searchQuery,
                             directionFilter = directionFilter,
@@ -605,6 +608,7 @@ private fun StatusRow(label: String, level: DiagnosticLevel) {
 @Composable
 private fun HistoryTabContent(
     recordings: List<CallRecordEntry>,
+    allRecordings: List<CallRecordEntry>,
     allCount: Int,
     searchQuery: String,
     directionFilter: CallDirection?,
@@ -624,7 +628,7 @@ private fun HistoryTabContent(
     onExport: (CallRecordEntry) -> Unit
 ) {
     var showSortMenu by remember { mutableStateOf(false) }
-    val activeEntry = recordings.firstOrNull { it.id == playback.activeRecordingId }
+    val activeEntry = allRecordings.firstOrNull { it.id == playback.activeRecordingId }
 
     Column(
         modifier = Modifier
@@ -1152,7 +1156,14 @@ private fun ToggleRow(
     onCheckedChange: (Boolean) -> Unit
 ) {
     Row(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .toggleable(
+                value = checked,
+                enabled = enabled,
+                role = Role.Switch,
+                onValueChange = onCheckedChange
+            ),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
@@ -1160,6 +1171,6 @@ private fun ToggleRow(
             Text(title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
             Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        Switch(checked = checked, onCheckedChange = onCheckedChange, enabled = enabled)
+        Switch(checked = checked, onCheckedChange = null, enabled = enabled)
     }
 }

@@ -470,6 +470,10 @@ fun LabsScreen(
                 LabCategory.SYSTEM_CONTROLS, "per app volume soundmaster routing mixer equalizer"
             ),
             LabEntry(
+                R.string.lab_call_recorder, Icons.Outlined.Call, Detail.CALL_RECORDER,
+                LabCategory.SYSTEM_CONTROLS, "call recorder voice audio capture history playback privacy"
+            ),
+            LabEntry(
                 R.string.universalpip, Icons.Outlined.PictureInPictureAlt, Detail.UNIVERSAL_PIP,
                 LabCategory.SYSTEM_CONTROLS, "force pip picture in picture virtual display floating window"
             ),
