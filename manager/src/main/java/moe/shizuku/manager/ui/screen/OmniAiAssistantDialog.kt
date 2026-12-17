@@ -50,10 +50,11 @@ private data class AiResponse(
 
 @Composable
 fun OmniAiAssistantDialog(
+    initialQuery: String = "",
     onDismiss: () -> Unit
 ) {
     val scope = rememberCoroutineScope()
-    var question by remember { mutableStateOf("") }
+    var question by remember { mutableStateOf(initialQuery) }
     var isLoading by remember { mutableStateOf(false) }
     var errorText by remember { mutableStateOf<String?>(null) }
     var aiResponse by remember { mutableStateOf<AiResponse?>(null) }
