@@ -50,7 +50,8 @@ enum class LabToolId(val displayName: String, val shortCode: String) {
     MIXED_AUDIO("Mixed Audio & Focus", "audiofocus"),
     SOUND_MASTER("SoundMaster DSP", "soundmaster"),
     CALL_RECORDER("Call Recorder", "callrecorder"),
-    QUICK_SETTINGS("Quick Settings Tiles", "quicksettings")
+    QUICK_SETTINGS("Quick Settings Tiles", "quicksettings"),
+    GHOST_NETWORK_CONTROLLER("Ghost Network Controller", "ghostnetwork")
 }
 
 data class EnvironmentSnapshot(

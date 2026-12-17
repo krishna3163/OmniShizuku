@@ -79,7 +79,8 @@ enum class Detail(
     HIDDEN_API,
     WALLPAPER,
     WALLPAPER_LABS,
-    SETTINGS_ASSISTANT;
+    SETTINGS_ASSISTANT,
+    GHOST_NETWORK_CONTROLLER;
 
     companion object {
         fun of(feature: AppToggleFeature): Detail? = entries.firstOrNull { it.feature == feature }
