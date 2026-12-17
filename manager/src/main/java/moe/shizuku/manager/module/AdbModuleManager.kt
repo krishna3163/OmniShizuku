@@ -41,7 +41,9 @@ object AdbModuleManager {
 
     // Process-wide scope so downloads, ZIP installs, and module scripts are never
     // cancelled when a Composable dialog/screen leaves the composition.
-    val operationScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    val operationScope: CoroutineScope by lazy {
+        CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    }
 
     private val _modulesReloadTick = MutableStateFlow(0)
     val modulesReloadTick: StateFlow<Int> = _modulesReloadTick.asStateFlow()

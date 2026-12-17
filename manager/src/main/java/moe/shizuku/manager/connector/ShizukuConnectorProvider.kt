@@ -34,7 +34,6 @@ class ShizukuConnectorProvider : ContentProvider() {
         val callingUid = Binder.getCallingUid()
         if (callingUid != Process.myUid()) {
             val hasPerm = ctx.checkCallingPermission("${ctx.packageName}.permission.MANAGER") == PackageManager.PERMISSION_GRANTED
-                || ctx.checkCallingPermission("moe.shizuku.manager.permission.MANAGER") == PackageManager.PERMISSION_GRANTED
             if (!hasPerm) {
                 return null
             }
