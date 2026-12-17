@@ -337,11 +337,7 @@ private fun DashboardTabContent(
     ) {
         state.quickActionMessage?.let { msg ->
             item {
-                Surface(
-                    shape = RoundedCornerShape(16.dp),
-                    color = MaterialTheme.colorScheme.primaryContainer,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.6f))
-                ) {
+                Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.primaryContainer, border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.6f))) {
                     Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                         Text(msg, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
                         TextButton(onClick = onDismissQuickAction) { Text("Dismiss") }
@@ -410,6 +406,23 @@ private fun DashboardTabContent(
                                     LinearProgressIndicator(progress = { (cat.score / 100f).coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(50)), color = barColor, trackColor = barColor.copy(alpha = 0.16f))
                                 }
                             }
+                        }
+                    }
+                    Surface(
+                        onClick = { onQuickAction("debloat") },
+                        shape = RoundedCornerShape(12.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh
+                    ) {
+                        Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                text = rep.recommendations.firstOrNull() ?: "Inspect recommended debloat packages",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Text("Health Analysis >", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary)
                         }
                     }
                 }
@@ -858,6 +871,42 @@ private fun OptimizeTabContent(
                 }
             }
         }
+
+        if (state.selectedCategory == OptimizationCategory.SYSTEM_POWER) {
+            val existingIds = state.featureStates.map { it.spec.id }.toSet()
+            val extraSpecs = ExtraPowerOptimizationSpecs.specs().filterNot { it.id in existingIds }
+            items(extraSpecs, key = { it.id }) { spec ->
+                val feedback = state.featureFeedback[spec.id]
+                val supported = Build.VERSION.SDK_INT >= spec.minApi
+                ExpressiveHubCard(cornerRadius = 18.dp) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Top) {
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Text(spec.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f, fill = false))
+                                IconButton(onClick = { tooltipSpec = spec }, modifier = Modifier.size(24.dp)) {
+                                    Icon(Icons.Outlined.Info, "Feature Details", tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(16.dp))
+                                }
+                            }
+                            SafetyPillBadge(spec.safety, spec.experimental)
+                            Text(spec.description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Switch(
+                            checked = feedback?.let { it.success && it.currentValue == spec.expectedAppliedValue } ?: false,
+                            onCheckedChange = { onExecuteFeature(spec, !it) },
+                            enabled = !state.busy && supported
+                        )
+                    }
+                    Text(
+                        text = if (supported) "Privilege: ${spec.privilege.label}" else "Requires Android API ${spec.minApi}+",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    if (feedback != null) {
+                        Text(feedback.message, style = MaterialTheme.typography.labelSmall, color = if (feedback.success) Color(0xFF2E9E5B) else MaterialTheme.colorScheme.error)
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -979,12 +1028,18 @@ private fun LabsSettingsTabContent(
                 SegmentedPillBar(listOf("Celsius (°C)", "Fahrenheit (°F)"), if (prefs.useCelsius) 0 else 1) { onUpdatePrefs(prefs.copy(useCelsius = it == 0)) }
             }
         }
-        item { HubSectionHeader("Debloat & Safety") }
+        item { HubSectionHeader("Debloat & Package Management") }
         item {
             ExpressiveHubCard {
                 SegmentedPillBar(listOf("Freeze (Safe)", "Uninstall (User 0)"), if (prefs.defaultDebloatFreeze) 0 else 1) { onUpdatePrefs(prefs.copy(defaultDebloatFreeze = it == 0)) }
                 FilledTonalButton(onClick = onOpenDebloat, shape = RoundedCornerShape(50)) { Text("Open Debloat Manager") }
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
+                UadDatabaseActionRow(context)
+            }
+        }
+        item { HubSectionHeader("Optimize & Safety") }
+        item {
+            ExpressiveHubCard {
                 SettingsSwitchRow(Icons.Outlined.Security, "Confirm Before Applying Optimizations", "Ask for confirmation before applying DNS or resolution changes", prefs.confirmOptimizations) { onUpdatePrefs(prefs.copy(confirmOptimizations = it)) }
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -1019,6 +1074,8 @@ private fun LabsSettingsTabContent(
                 }
             }
         }
+        item { HubSectionHeader("Updates & Distribution") }
+        item { UpdatesDistributionCard(context, prefs, onUpdatePrefs) }
         item { HubSectionHeader("App Installer & History") }
         item {
             ExpressiveHubCard {
