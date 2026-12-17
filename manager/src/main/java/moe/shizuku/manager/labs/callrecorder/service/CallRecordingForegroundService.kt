@@ -249,7 +249,7 @@ class CallRecordingForegroundService : Service() {
             .setCategory(NotificationCompat.CATEGORY_SERVICE)
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .setUsesChronometer(false)
-            .addAction(0, if (isPaused) "Resume" else "Stop", pausePending)
+            .addAction(0, if (isPaused) "Resume" else "Pause", pausePending)
             .addAction(0, "Stop", stopPending)
             .build()
     }
