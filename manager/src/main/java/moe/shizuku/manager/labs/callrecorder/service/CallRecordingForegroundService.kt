@@ -1,5 +1,6 @@
 package moe.shizuku.manager.labs.callrecorder.service
 
+import android.Manifest
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -7,6 +8,7 @@ import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
@@ -26,7 +28,7 @@ import moe.shizuku.manager.labs.callrecorder.domain.model.RecordingState
 import moe.shizuku.manager.labs.callrecorder.recording.RecordingController
 
 /**
- * Foreground service keeping active Call Recorder sessions alive reliably on Android 8–16+.
+ * Foreground service keeping active Call Recorder sessions alive reliably on Android 8–17+.
  * Declares `microphone|specialUse` foreground service types and shows Pause/Resume & Stop controls.
  * Never silently records: an ongoing notification is always created on start.
  *
@@ -34,6 +36,8 @@ import moe.shizuku.manager.labs.callrecorder.recording.RecordingController
  * - Blocking MediaRecorder/storage work runs on [Dispatchers.IO].
  * - A duplicate ACTION_START while a session is already active leaves the existing session running.
  * - ACTION_STOP_AUTO stops only an auto-triggered session, never a manual recording.
+ * - Safely guards `FOREGROUND_SERVICE_TYPE_MICROPHONE` against Android 14–17 (API 34–37)
+ *   `SecurityException` when `RECORD_AUDIO` is missing or app is not in an eligible foreground state.
  */
 class CallRecordingForegroundService : Service() {
 
@@ -62,7 +66,14 @@ class CallRecordingForegroundService : Service() {
                     return START_NOT_STICKY
                 }
 
-                promoteToForeground(buildNotification("Preparing recording...", isPaused = false, elapsedMs = 0L))
+                val promoted = promoteToForeground(
+                    buildNotification("Preparing recording...", isPaused = false, elapsedMs = 0L)
+                )
+                if (!promoted) {
+                    stopForeground(STOP_FOREGROUND_REMOVE)
+                    stopSelf()
+                    return START_NOT_STICKY
+                }
 
                 serviceScope.launch {
                     val result = withContext(Dispatchers.IO) {
@@ -159,13 +170,53 @@ class CallRecordingForegroundService : Service() {
         }
     }
 
-    private fun promoteToForeground(notification: Notification) {
+    /**
+     * Promotes the service to foreground safely across Android 8–17 (API 26–37).
+     * Returns `true` when microphone FGS promotion succeeded, or `false` if fallback
+     * promotion was used so the caller can stop cleanly without crashing or triggering
+     * ForegroundServiceDidNotStartInTimeException.
+     */
+    private fun promoteToForeground(notification: Notification): Boolean {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            val type = ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
-            startForeground(NOTIFICATION_ID, notification, type)
-        } else {
-            startForeground(NOTIFICATION_ID, notification)
+            val hasRecordAudio = ContextCompat.checkSelfPermission(
+                this,
+                Manifest.permission.RECORD_AUDIO
+            ) == PackageManager.PERMISSION_GRANTED
+
+            if (hasRecordAudio) {
+                try {
+                    startForeground(
+                        NOTIFICATION_ID,
+                        notification,
+                        ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
+                    )
+                    return true
+                } catch (_: SecurityException) {
+                    // Android 14–17 (API 34–37) blocks FGS microphone type when started from
+                    // background without an eligible foreground/while-in-use exemption.
+                }
+            }
+
+            // Satisfy startForegroundService() contract via specialUse (API 34+) or untyped FGS
+            // before stopping cleanly so the OS never throws ForegroundServiceDidNotStartInTimeException.
+            return try {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                    startForeground(
+                        NOTIFICATION_ID,
+                        notification,
+                        ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
+                    )
+                } else {
+                    startForeground(NOTIFICATION_ID, notification)
+                }
+                false
+            } catch (_: SecurityException) {
+                false
+            }
         }
+
+        startForeground(NOTIFICATION_ID, notification)
+        return true
     }
 
     private fun buildNotification(statusText: String, isPaused: Boolean, elapsedMs: Long): Notification {
