@@ -8,10 +8,11 @@ import android.service.quicksettings.TileService
 import moe.shizuku.manager.MainActivity
 import moe.shizuku.manager.R
 import moe.shizuku.manager.ShizukuSettings
+import moe.shizuku.manager.utils.PendingIntentCompatUtils
 import rikka.shizuku.Shizuku
 
 /**
- * Quick settings tile that starts/stops the Shizako service.
+ * Quick settings tile that starts/stops the Shizuku service.
  *
  * Tap while running: stop the service. Tap while stopped: start it with the
  * last used launch method (root, or wireless debugging when auto start is
@@ -65,15 +66,17 @@ class ServiceTile : TileService() {
     private fun openMainActivity() {
         val intent = Intent(this, MainActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            val pi = PendingIntent.getActivity(
-                this, 0, intent,
-                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
-            )
-            startActivityAndCollapse(pi)
-        } else {
-            @Suppress("DEPRECATION")
-            startActivityAndCollapse(intent)
+        runCatching {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                val pi = PendingIntentCompatUtils.getActivityOrNull(
+                    this, 0, intent,
+                    PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+                ) ?: return@runCatching
+                startActivityAndCollapse(pi)
+            } else {
+                @Suppress("DEPRECATION")
+                startActivityAndCollapse(intent)
+            }
         }
     }
 
@@ -87,6 +90,6 @@ class ServiceTile : TileService() {
                 else R.string.tile_service_subtitle_stopped
             )
         }
-        tile.updateTile()
+        runCatching { tile.updateTile() }
     }
 }
