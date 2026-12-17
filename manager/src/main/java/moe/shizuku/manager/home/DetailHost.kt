@@ -265,6 +265,10 @@ fun DetailHost(
                         bottomPadding = 0.dp,
                         onBack = onBack
                     )
+                    Detail.CALL_RECORDER -> moe.shizuku.manager.labs.callrecorder.ui.CallRecorderScreen(
+                        bottomPadding = 0.dp,
+                        onBack = onBack
+                    )
                     Detail.LOOKBACK -> ModularPluginHostScreen(
                         spec = shizuToolsSpec(
                             title = "LookBack (App Downgrade)",

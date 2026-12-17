@@ -47,6 +47,7 @@ object FeatureRegistry {
             "per-app audio AppOps focus playback"
         ),
         definition(Detail.SOUND_MASTER, FeatureCategory.SYSTEM_CONTROLS, "Sound master", "per app volume mixer"),
+        definition(Detail.CALL_RECORDER, FeatureCategory.SYSTEM_CONTROLS, "Call recorder", "call audio recorder mic voice history playback", experimental = true),
         definition(Detail.UNIVERSAL_PIP, FeatureCategory.SYSTEM_CONTROLS, "Universal picture-in-picture", "pip floating window"),
         definition(Detail.SECURITY, FeatureCategory.SYSTEM_CONTROLS, "Screen security", "secure screenshot capture drm"),
         definition(Detail.AUTODND, FeatureCategory.SYSTEM_CONTROLS, "Automatic Do Not Disturb", "dnd zen schedule notifications"),

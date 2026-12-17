@@ -49,6 +49,7 @@ enum class LabToolId(val displayName: String, val shortCode: String) {
     CARRIER_TETHERING("Carrier Tethering Controller", "tethering"),
     MIXED_AUDIO("Mixed Audio & Focus", "audiofocus"),
     SOUND_MASTER("SoundMaster DSP", "soundmaster"),
+    CALL_RECORDER("Call Recorder", "callrecorder"),
     QUICK_SETTINGS("Quick Settings Tiles", "quicksettings")
 }
 

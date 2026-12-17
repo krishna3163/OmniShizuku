@@ -64,6 +64,7 @@ enum class Detail(
     THEME_PATCHER,
     MIXED_AUDIO,
     SOUND_MASTER,
+    CALL_RECORDER,
     LOOKBACK,
     UNIVERSAL_PIP,
     LOCAL_SHELL,
