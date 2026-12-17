@@ -154,7 +154,7 @@ fun MultiDeviceShizukuScreen(
             ) {
                 Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(24.dp))
                 Spacer(Modifier.width(8.dp))
-                Text(if (isEditing) "Save Changes" else "Add Device")
+                Text("Add Device")
             }
         }
     ) { padding ->
