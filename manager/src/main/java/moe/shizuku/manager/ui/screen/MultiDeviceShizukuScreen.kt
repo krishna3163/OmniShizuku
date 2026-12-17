@@ -111,6 +111,7 @@ fun MultiDeviceShizukuScreen(
     var discovering by remember { mutableStateOf(false) }
     var connectingDeviceId by remember { mutableStateOf<String?>(null) }
     var showAddDeviceDialog by remember { mutableStateOf(false) }
+    var editingDevice by remember { mutableStateOf<ShizukuDevice?>(null) }
     var showHealthDialog by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     
@@ -153,7 +154,7 @@ fun MultiDeviceShizukuScreen(
             ) {
                 Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(24.dp))
                 Spacer(Modifier.width(8.dp))
-                Text("Add Device")
+                Text(if (isEditing) "Save Changes" else "Add Device")
             }
         }
     ) { padding ->
@@ -314,7 +315,7 @@ fun MultiDeviceShizukuScreen(
                     modifier = Modifier.fillMaxWidth().weight(1f),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    items(devices) { device ->
+                    items(devices, key = { it.id }) { device ->
                         DeviceCard(
                             device = device,
                             isActive = device.id == activeDeviceId,
@@ -344,7 +345,7 @@ fun MultiDeviceShizukuScreen(
                                 devices = MultiDeviceShizukuManager.removeDevice(context, device.id)
                             },
                             onEdit = {
-                                // TODO: Implement edit dialog
+                                editingDevice = device
                             },
                             connecting = connectingDeviceId == device.id,
                         )
@@ -408,6 +409,26 @@ fun MultiDeviceShizukuScreen(
             onAdd = { device ->
                 devices = MultiDeviceShizukuManager.addDevice(context, device)
                 showAddDeviceDialog = false
+            }
+        )
+    }
+
+    // Edit Device Dialog
+    editingDevice?.let { current ->
+        AddDeviceDialog(
+            initialDevice = current,
+            onDismiss = { editingDevice = null },
+            onAdd = { updated ->
+                devices = MultiDeviceShizukuManager.updateDevice(context, current.id) { existing ->
+                    existing.copy(
+                        name = updated.name,
+                        host = updated.host,
+                        port = updated.port,
+                        transport = updated.transport,
+                        authToken = updated.authToken,
+                    )
+                }
+                editingDevice = null
             }
         )
     }
@@ -582,18 +603,20 @@ private fun DeviceCard(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun AddDeviceDialog(
+    initialDevice: ShizukuDevice? = null,
     onDismiss: () -> Unit,
     onAdd: (ShizukuDevice) -> Unit,
 ) {
-    var name by remember { mutableStateOf("") }
-    var host by remember { mutableStateOf("") }
-    var port by remember { mutableStateOf("5555") }
-    var transportType by remember { mutableStateOf(MultiDeviceShizukuManager.TransportType.WIRELESS) }
-    var authToken by remember { mutableStateOf("") }
+    val isEditing = initialDevice != null
+    var name by remember(initialDevice?.id) { mutableStateOf(initialDevice?.name.orEmpty()) }
+    var host by remember(initialDevice?.id) { mutableStateOf(initialDevice?.host.orEmpty()) }
+    var port by remember(initialDevice?.id) { mutableStateOf((initialDevice?.port ?: 5555).toString()) }
+    var transportType by remember(initialDevice?.id) { mutableStateOf(initialDevice?.transport ?: MultiDeviceShizukuManager.TransportType.WIRELESS) }
+    var authToken by remember(initialDevice?.id) { mutableStateOf(initialDevice?.authToken.orEmpty()) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Add Shizuku Device") },
+        title = { Text(if (isEditing) "Edit Shizuku Device" else "Add Shizuku Device") },
         text = {
             Column(
                 modifier = Modifier.padding(bottom = 8.dp).width(300.dp),
