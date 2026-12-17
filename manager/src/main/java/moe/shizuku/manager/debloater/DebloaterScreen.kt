@@ -134,6 +134,7 @@ private const val KEY_DEBLOATED_HISTORY = "debloated_packages"
 fun DebloaterScreen(
     bottomPadding: androidx.compose.ui.unit.Dp = 0.dp,
     embedded: Boolean = false,
+    defaultBatchAction: String = "Disable",
     onBack: () -> Unit
 ) {
     val context = LocalContext.current
@@ -785,16 +786,31 @@ fun DebloaterScreen(
                             fontWeight = FontWeight.SemiBold,
                             modifier = Modifier.padding(end = 4.dp)
                         )
-                        Button(
-                            onClick = { confirmAction = "Uninstall" to selectedItems },
-                            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
-                        ) {
-                            Icon(Icons.Outlined.Delete, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(Modifier.width(4.dp))
-                            Text("Uninstall")
-                        }
-                        FilledTonalButton(onClick = { runBatch("Disable", selectedItems) }) {
-                            Text("Disable")
+                        val preferFreeze = !defaultBatchAction.equals("Uninstall", ignoreCase = true)
+                        if (preferFreeze) {
+                            FilledTonalButton(onClick = { runBatch("Disable", selectedItems) }) {
+                                Text("Disable (Default)")
+                            }
+                            OutlinedButton(
+                                onClick = { confirmAction = "Uninstall" to selectedItems },
+                                colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error)
+                            ) {
+                                Icon(Icons.Outlined.Delete, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(4.dp))
+                                Text("Uninstall")
+                            }
+                        } else {
+                            Button(
+                                onClick = { confirmAction = "Uninstall" to selectedItems },
+                                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
+                            ) {
+                                Icon(Icons.Outlined.Delete, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(4.dp))
+                                Text("Uninstall (Default)")
+                            }
+                            FilledTonalButton(onClick = { runBatch("Disable", selectedItems) }) {
+                                Text("Disable")
+                            }
                         }
                         FilledTonalButton(onClick = { runBatch("Enable", selectedItems) }) {
                             Text("Enable")
