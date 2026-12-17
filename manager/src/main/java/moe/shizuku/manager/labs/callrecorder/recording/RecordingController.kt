@@ -1,6 +1,7 @@
 package moe.shizuku.manager.labs.callrecorder.recording
 
 import android.content.Context
+import android.os.Build
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -29,10 +30,17 @@ import java.util.UUID
 
 /**
  * Process-wide, thread-safe coordinator for Call Recorder sessions.
- * Prevents duplicate recordings, guards storage & permissions, persists active
- * session marker for crash recovery, and updates live waveform/elapsed state.
+ * Prevents duplicate recordings, guards storage & permissions, keeps the active
+ * session recovery marker until metadata indexing succeeds, and serializes
+ * ticker updates under the session mutex.
  */
 object RecordingController {
+
+    enum class StartResult {
+        STARTED,
+        ALREADY_ACTIVE,
+        FAILED
+    }
 
     private val mutex = Mutex()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -52,6 +60,7 @@ object RecordingController {
     private var activeSessionId: String? = null
     private var activeDirection: CallDirection = CallDirection.MANUAL
     private var activePhoneLabel: String? = null
+    private var activeAutoTriggered: Boolean = false
     private var activeOutputFile: File? = null
     private var activeFormat: RecordingFormat = RecordingFormat.AAC_M4A
     private var activeSource = moe.shizuku.manager.labs.callrecorder.domain.model.AudioSourceOption.VOICE_COMMUNICATION
@@ -72,6 +81,8 @@ object RecordingController {
         }
     }
 
+    fun isStorageSufficient(freeBytes: Long): Boolean = freeBytes >= MIN_REQUIRED_STORAGE_BYTES
+
     fun clearNotice() {
         _notice.value = null
     }
@@ -85,11 +96,12 @@ object RecordingController {
     suspend fun startRecording(
         context: Context,
         direction: CallDirection = CallDirection.MANUAL,
-        phoneLabel: String? = null
-    ): Boolean = mutex.withLock {
+        phoneLabel: String? = null,
+        autoTriggered: Boolean = false
+    ): StartResult = mutex.withLock {
         val current = _state.value
         if (current is RecordingState.Recording || current is RecordingState.Starting) {
-            return@withLock false
+            return@withLock StartResult.ALREADY_ACTIVE
         }
 
         val appContext = context.applicationContext
@@ -102,7 +114,7 @@ object RecordingController {
                 message = "Review and accept the legal consent notice before recording.",
                 code = RecordingErrorCode.CONSENT_REQUIRED
             )
-            return@withLock false
+            return@withLock StartResult.FAILED
         }
 
         if (!permManager.hasRecordAudio()) {
@@ -110,26 +122,28 @@ object RecordingController {
                 message = "Microphone permission (RECORD_AUDIO) is required.",
                 code = RecordingErrorCode.PERMISSION_DENIED
             )
-            return@withLock false
+            return@withLock StartResult.FAILED
         }
 
         val freeBytes = repo.availableStorageBytes()
-        if (freeBytes in 1 until MIN_REQUIRED_STORAGE_BYTES) {
+        if (!isStorageSufficient(freeBytes)) {
             _state.value = RecordingState.Error(
                 message = "Insufficient storage space (${freeBytes / (1024 * 1024)} MB free; at least 25 MB required).",
                 code = RecordingErrorCode.INSUFFICIENT_STORAGE
             )
-            return@withLock false
+            return@withLock StartResult.FAILED
         }
 
         _state.value = RecordingState.Starting(direction, settings.audioSource)
 
         val now = System.currentTimeMillis()
+        // Resolve the API-supported format BEFORE allocating the filename so extension matches codec.
+        val resolvedFormat = settings.format.resolveSupported(Build.VERSION.SDK_INT)
         val outputFile = runCatching {
             repo.storageManager.createOutputFile(
                 template = settings.namingTemplate,
                 direction = direction,
-                format = settings.format,
+                format = resolvedFormat,
                 timestampMs = now
             )
         }.getOrElse { t ->
@@ -137,14 +151,14 @@ object RecordingController {
                 message = "Storage unavailable: ${t.message ?: "could not create file"}.",
                 code = RecordingErrorCode.STORAGE_UNAVAILABLE
             )
-            return@withLock false
+            return@withLock StartResult.FAILED
         }
 
         val manager = captureManager ?: AudioCaptureManager(appContext).also { captureManager = it }
         val result = manager.start(
             AudioCaptureManager.StartConfig(
                 outputFile = outputFile,
-                format = settings.format,
+                format = resolvedFormat,
                 quality = settings.quality,
                 audioSource = settings.audioSource
             )
@@ -156,7 +170,7 @@ object RecordingController {
                 message = err?.message ?: "Failed to start audio recording.",
                 code = RecordingErrorCode.INIT_FAILED
             )
-            return@withLock false
+            return@withLock StartResult.FAILED
         }
 
         val outcome = result.getOrThrow()
@@ -164,6 +178,7 @@ object RecordingController {
         activeSessionId = sessionId
         activeDirection = direction
         activePhoneLabel = phoneLabel
+        activeAutoTriggered = autoTriggered
         activeOutputFile = outcome.file
         activeFormat = outcome.usedFormat
         activeSource = outcome.usedSource
@@ -175,7 +190,11 @@ object RecordingController {
         isPaused = false
 
         repo.preferencesStore.setActiveSessionFile(outcome.file.absolutePath)
-        _notice.value = outcome.fallbackNote
+        _notice.value = if (resolvedFormat != settings.format) {
+            "${settings.format.displayName} requires Android 10+; using ${resolvedFormat.displayName}."
+        } else {
+            outcome.fallbackNote
+        }
 
         _state.value = RecordingState.Recording(
             sessionId = sessionId,
@@ -190,7 +209,7 @@ object RecordingController {
         )
 
         startTicker()
-        true
+        StartResult.STARTED
     }
 
     suspend fun togglePauseResume(): Boolean = mutex.withLock {
@@ -227,6 +246,20 @@ object RecordingController {
         true
     }
 
+    /**
+     * Stops the current session only if it was started automatically by call detection.
+     * Leaves manual recordings running undisturbed.
+     */
+    suspend fun stopIfAutoTriggered(context: Context): Boolean {
+        val shouldStop = mutex.withLock {
+            val active = _state.value is RecordingState.Recording || _state.value is RecordingState.Starting
+            active && activeAutoTriggered
+        }
+        if (!shouldStop) return false
+        stopRecording(context)
+        return true
+    }
+
     suspend fun stopRecording(context: Context, reason: String? = null): CallRecordEntry? = mutex.withLock {
         val current = _state.value
         val sessionId = activeSessionId
@@ -247,9 +280,9 @@ object RecordingController {
 
         val repo = getRepository(context.applicationContext)
         val stopResult = captureManager?.stop()
-        repo.preferencesStore.setActiveSessionFile(null)
-
         val file = stopResult?.getOrNull() ?: activeOutputFile
+
+        var indexWriteError: Throwable? = null
         val entry = if (stopResult?.isSuccess == true && file != null && file.exists() && file.length() > 0L) {
             val titleDate = SimpleDateFormat("MMM d, HH:mm", Locale.getDefault()).format(Date(activeStartedAtMs))
             val friendlyTitle = buildString {
@@ -262,7 +295,7 @@ object RecordingController {
                     append(titleDate)
                 }
             }
-            CallRecordEntry(
+            val candidate = CallRecordEntry(
                 id = sessionId ?: UUID.randomUUID().toString(),
                 title = friendlyTitle,
                 fileName = file.name,
@@ -276,29 +309,52 @@ object RecordingController {
                 audioSource = activeSource,
                 sampleRateHz = activeSampleRateHz,
                 bitRateBps = activeBitRateBps
-            ).also { repo.saveRecordingMetadata(it) }
+            )
+            // Keep the crash-recovery marker until metadata indexing succeeds.
+            runCatching { repo.saveRecordingMetadata(candidate) }
+                .onSuccess { repo.preferencesStore.setActiveSessionFile(null) }
+                .onFailure { indexWriteError = it }
+            if (indexWriteError == null) candidate else null
         } else {
             if (file != null && file.exists() && file.length() == 0L) {
                 runCatching { file.delete() }
             }
+            repo.preferencesStore.setActiveSessionFile(null)
             null
         }
 
         activeSessionId = null
         activeOutputFile = null
         activePhoneLabel = null
+        activeAutoTriggered = false
         isPaused = false
         accumulatedElapsedMs = 0L
 
-        if (reason != null && entry == null) {
-            _state.value = RecordingState.Error(
-                message = reason,
-                code = RecordingErrorCode.SERVICE_INTERRUPTED
-            )
-        } else {
-            _state.value = RecordingState.Idle
-            if (reason != null) {
-                _notice.value = reason
+        when {
+            indexWriteError != null -> {
+                _state.value = RecordingState.Error(
+                    message = "Recording audio was saved, but indexing failed: ${indexWriteError?.message ?: "storage error"}.",
+                    code = RecordingErrorCode.STORAGE_UNAVAILABLE
+                )
+            }
+            stopResult?.isFailure == true -> {
+                val errMsg = reason ?: stopResult.exceptionOrNull()?.message ?: "Recording stopped with an error."
+                _state.value = RecordingState.Error(
+                    message = errMsg,
+                    code = RecordingErrorCode.CORRUPTED_FILE
+                )
+            }
+            reason != null && entry == null -> {
+                _state.value = RecordingState.Error(
+                    message = reason,
+                    code = RecordingErrorCode.SERVICE_INTERRUPTED
+                )
+            }
+            else -> {
+                _state.value = RecordingState.Idle
+                if (reason != null) {
+                    _notice.value = reason
+                }
             }
         }
         entry
@@ -313,6 +369,7 @@ object RecordingController {
                 getRepository(context.applicationContext).preferencesStore.setActiveSessionFile(null)
                 activeSessionId = null
                 activeOutputFile = null
+                activeAutoTriggered = false
                 isPaused = false
                 accumulatedElapsedMs = 0L
                 _state.value = RecordingState.Idle
@@ -325,14 +382,16 @@ object RecordingController {
         tickerJob = scope.launch {
             while (isActive) {
                 delay(120L)
-                val current = _state.value
-                if (current is RecordingState.Recording && !current.isPaused) {
-                    val elapsed = accumulatedElapsedMs + (System.currentTimeMillis() - lastResumeAtMs).coerceAtLeast(0L)
-                    val amp = captureManager?.sampleNormalizedAmplitude() ?: 0f
-                    _state.value = current.copy(
-                        elapsedMs = elapsed,
-                        amplitudeNormalized = amp
-                    )
+                mutex.withLock {
+                    val current = _state.value
+                    if (current is RecordingState.Recording && !current.isPaused && !isPaused) {
+                        val elapsed = accumulatedElapsedMs + (System.currentTimeMillis() - lastResumeAtMs).coerceAtLeast(0L)
+                        val amp = captureManager?.sampleNormalizedAmplitude() ?: 0f
+                        _state.value = current.copy(
+                            elapsedMs = elapsed,
+                            amplitudeNormalized = amp
+                        )
+                    }
                 }
             }
         }

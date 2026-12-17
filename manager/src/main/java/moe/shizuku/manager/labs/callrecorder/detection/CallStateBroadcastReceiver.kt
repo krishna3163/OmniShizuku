@@ -15,6 +15,13 @@ import moe.shizuku.manager.labs.callrecorder.service.CallRecordingForegroundServ
  * Listens for standard `ACTION_PHONE_STATE` broadcasts when `READ_PHONE_STATE` is granted.
  * Does NOT request `READ_CALL_LOG` and respects the user's consent, auto-record, and
  * incoming/outgoing/unknown-number settings before triggering any recording.
+ *
+ * Stop ownership rules:
+ * - Call-end cleanup runs BEFORE checking start-policy gates so disabling auto-record
+ *   mid-call never strands an already-owned automatic session.
+ * - Unanswered RINGING -> IDLE events do NOT stop active recordings.
+ * - Call-end only stops a session that was started automatically for that call,
+ *   never an independent manual recording.
  */
 class CallStateBroadcastReceiver : BroadcastReceiver() {
 
@@ -42,9 +49,21 @@ class CallStateBroadcastReceiver : BroadcastReceiver() {
         }
 
         val transition = CallDetectionManager.onRawStateChanged(rawState, numberExtra)
+
+        // Always process call-end cleanup for an owned auto-recording session BEFORE
+        // checking start-policy gates (autoRecordEnabled / consentAcknowledged / mic).
+        if (transition.callEnded) {
+            if (transition.wasActiveCall) {
+                runCatching {
+                    CallRecordingForegroundService.stopIfAutoOwned(context)
+                }
+            }
+            return
+        }
+
+        val startedDirection = transition.callStarted ?: return
         val prefs = RecordingPreferencesStore(context)
         val settings = prefs.loadSettings()
-
         if (!settings.autoRecordEnabled || !settings.consentAcknowledged) return
 
         val hasMic = ContextCompat.checkSelfPermission(
@@ -53,28 +72,22 @@ class CallStateBroadcastReceiver : BroadcastReceiver() {
         ) == PackageManager.PERMISSION_GRANTED
         if (!hasMic) return
 
-        val startedDirection = transition.callStarted
-        if (startedDirection != null) {
-            val allowedByDirection = when (startedDirection) {
-                CallDirection.INCOMING -> settings.detectIncoming
-                CallDirection.OUTGOING -> settings.detectOutgoing
-                CallDirection.MANUAL -> true
-            }
-            val isUnknown = numberExtra.isNullOrBlank()
-            val allowedByUnknown = !isUnknown || settings.recordUnknownNumbers
+        val allowedByDirection = when (startedDirection) {
+            CallDirection.INCOMING -> settings.detectIncoming
+            CallDirection.OUTGOING -> settings.detectOutgoing
+            CallDirection.MANUAL -> true
+        }
+        val isUnknown = numberExtra.isNullOrBlank()
+        val allowedByUnknown = !isUnknown || settings.recordUnknownNumbers
 
-            if (allowedByDirection && allowedByUnknown) {
-                runCatching {
-                    CallRecordingForegroundService.start(
-                        context = context,
-                        direction = startedDirection,
-                        phoneLabel = numberExtra
-                    )
-                }
-            }
-        } else if (transition.callEnded) {
+        if (allowedByDirection && allowedByUnknown) {
             runCatching {
-                CallRecordingForegroundService.stop(context)
+                CallRecordingForegroundService.start(
+                    context = context,
+                    direction = startedDirection,
+                    phoneLabel = numberExtra,
+                    autoTriggered = true
+                )
             }
         }
     }

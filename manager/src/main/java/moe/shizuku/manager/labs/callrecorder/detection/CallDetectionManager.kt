@@ -13,7 +13,8 @@ import moe.shizuku.manager.labs.callrecorder.domain.model.CallDirection
  * Events:
  * - IDLE -> RINGING -> OFFHOOK  => Incoming call
  * - IDLE -> OFFHOOK             => Outgoing call
- * - RINGING/OFFHOOK -> IDLE     => Call ended
+ * - RINGING -> IDLE             => Missed / unanswered call ended (wasActiveCall = false)
+ * - OFFHOOK -> IDLE             => Active call ended (wasActiveCall = true)
  */
 object CallDetectionManager {
 
@@ -26,7 +27,8 @@ object CallDetectionManager {
     data class TransitionResult(
         val newState: CallDetectionState,
         val callStarted: CallDirection? = null,
-        val callEnded: Boolean = false
+        val callEnded: Boolean = false,
+        val wasActiveCall: Boolean = false
     )
 
     private val lock = Any()
@@ -35,6 +37,7 @@ object CallDetectionManager {
 
     private var lastRawState: RawTelephonyState = RawTelephonyState.IDLE
     private var lastRingingLabel: String? = null
+    private var activeCall: CallDetectionState.Active? = null
 
     fun onRawStateChanged(
         rawState: RawTelephonyState,
@@ -46,7 +49,8 @@ object CallDetectionManager {
             previousRingingLabel = lastRingingLabel,
             nextRaw = rawState,
             nextLabel = label,
-            nowMs = nowMs
+            nowMs = nowMs,
+            currentActive = activeCall
         )
         lastRawState = rawState
         lastRingingLabel = when (rawState) {
@@ -54,6 +58,7 @@ object CallDetectionManager {
             RawTelephonyState.IDLE -> null
             RawTelephonyState.OFFHOOK -> lastRingingLabel
         }
+        activeCall = result.newState as? CallDetectionState.Active
         _state.value = result.newState
         result
     }
@@ -61,12 +66,14 @@ object CallDetectionManager {
     fun markUnavailable() = synchronized(lock) {
         lastRawState = RawTelephonyState.IDLE
         lastRingingLabel = null
+        activeCall = null
         _state.value = CallDetectionState.Unavailable
     }
 
     fun reset() = synchronized(lock) {
         lastRawState = RawTelephonyState.IDLE
         lastRingingLabel = null
+        activeCall = null
         _state.value = CallDetectionState.Idle
     }
 
@@ -78,14 +85,15 @@ object CallDetectionManager {
         previousRingingLabel: String?,
         nextRaw: RawTelephonyState,
         nextLabel: String?,
-        nowMs: Long
+        nowMs: Long,
+        currentActive: CallDetectionState.Active? = null
     ): TransitionResult {
         if (previousRaw == nextRaw) {
             return TransitionResult(
                 newState = when (nextRaw) {
                     RawTelephonyState.IDLE -> CallDetectionState.Idle
                     RawTelephonyState.RINGING -> CallDetectionState.Ringing(nextLabel ?: previousRingingLabel)
-                    RawTelephonyState.OFFHOOK -> CallDetectionState.Active(
+                    RawTelephonyState.OFFHOOK -> currentActive ?: CallDetectionState.Active(
                         direction = if (previousRingingLabel != null) CallDirection.INCOMING else CallDirection.OUTGOING,
                         label = nextLabel ?: previousRingingLabel,
                         startedAtMs = nowMs
@@ -115,7 +123,8 @@ object CallDetectionManager {
             }
             RawTelephonyState.IDLE -> TransitionResult(
                 newState = CallDetectionState.Idle,
-                callEnded = previousRaw == RawTelephonyState.OFFHOOK || previousRaw == RawTelephonyState.RINGING
+                callEnded = previousRaw == RawTelephonyState.OFFHOOK || previousRaw == RawTelephonyState.RINGING,
+                wasActiveCall = previousRaw == RawTelephonyState.OFFHOOK
             )
         }
     }

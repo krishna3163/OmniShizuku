@@ -16,14 +16,15 @@ import moe.shizuku.manager.labs.callrecorder.domain.model.PlaybackState
 import java.io.File
 
 /**
- * Self-contained MediaPlayer wrapper with seek, pause/resume, progress updates,
- * and automatic cleanup on completion or error.
+ * Self-contained MediaPlayer wrapper with asynchronous preparation, seek,
+ * pause/resume, progress updates, and stale-callback protection on stop/replace.
  */
 class RecordingPlayerManager {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var mediaPlayer: MediaPlayer? = null
     private var progressJob: Job? = null
+    private var prepared = false
 
     private val _state = MutableStateFlow(PlaybackState())
     val state: StateFlow<PlaybackState> = _state.asStateFlow()
@@ -31,7 +32,7 @@ class RecordingPlayerManager {
     fun togglePlay(entry: CallRecordEntry) {
         val current = _state.value
         val active = mediaPlayer
-        if (current.activeRecordingId == entry.id && active != null) {
+        if (current.activeRecordingId == entry.id && active != null && prepared) {
             if (active.isPlaying) {
                 active.pause()
                 progressJob?.cancel()
@@ -58,9 +59,36 @@ class RecordingPlayerManager {
         }
 
         val player = MediaPlayer()
+        mediaPlayer = player
+        prepared = false
+        _state.value = PlaybackState(
+            activeRecordingId = entry.id,
+            isPlaying = false,
+            positionMs = 0L,
+            durationMs = entry.durationMs,
+            errorMessage = null
+        )
+
         runCatching {
             player.setDataSource(file.absolutePath)
+            player.setOnPreparedListener { ready ->
+                if (mediaPlayer !== player) {
+                    runCatching { ready.release() }
+                    return@setOnPreparedListener
+                }
+                prepared = true
+                ready.start()
+                _state.value = PlaybackState(
+                    activeRecordingId = entry.id,
+                    isPlaying = true,
+                    positionMs = 0L,
+                    durationMs = ready.duration.toLong().coerceAtLeast(entry.durationMs),
+                    errorMessage = null
+                )
+                startProgressUpdates()
+            }
             player.setOnCompletionListener {
+                if (mediaPlayer !== player) return@setOnCompletionListener
                 progressJob?.cancel()
                 _state.value = _state.value.copy(
                     isPlaying = false,
@@ -69,6 +97,7 @@ class RecordingPlayerManager {
                 runCatching { player.seekTo(0) }
             }
             player.setOnErrorListener { _, _, _ ->
+                if (mediaPlayer !== player) return@setOnErrorListener true
                 stop()
                 _state.value = PlaybackState(
                     activeRecordingId = entry.id,
@@ -76,18 +105,12 @@ class RecordingPlayerManager {
                 )
                 true
             }
-            player.prepare()
-            player.start()
-            mediaPlayer = player
-            _state.value = PlaybackState(
-                activeRecordingId = entry.id,
-                isPlaying = true,
-                positionMs = 0L,
-                durationMs = player.duration.toLong().coerceAtLeast(entry.durationMs),
-                errorMessage = null
-            )
-            startProgressUpdates()
+            player.prepareAsync()
         }.onFailure { t ->
+            if (mediaPlayer === player) {
+                mediaPlayer = null
+                prepared = false
+            }
             runCatching { player.release() }
             _state.value = PlaybackState(
                 activeRecordingId = entry.id,
@@ -98,6 +121,7 @@ class RecordingPlayerManager {
 
     fun seekTo(positionMs: Long) {
         val active = mediaPlayer ?: return
+        if (!prepared) return
         val clamped = positionMs.coerceIn(0L, _state.value.durationMs.coerceAtLeast(0L))
         runCatching { active.seekTo(clamped.toInt()) }
         _state.value = _state.value.copy(positionMs = clamped)
@@ -108,6 +132,7 @@ class RecordingPlayerManager {
         progressJob = null
         val active = mediaPlayer
         mediaPlayer = null
+        prepared = false
         if (active != null) {
             runCatching { if (active.isPlaying) active.stop() }
             runCatching { active.release() }
@@ -124,7 +149,7 @@ class RecordingPlayerManager {
         progressJob = scope.launch {
             while (isActive) {
                 val active = mediaPlayer ?: break
-                if (!active.isPlaying) break
+                if (!prepared || !active.isPlaying) break
                 _state.value = _state.value.copy(
                     positionMs = active.currentPosition.toLong(),
                     durationMs = active.duration.toLong().coerceAtLeast(_state.value.durationMs)

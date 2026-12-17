@@ -19,6 +19,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import moe.shizuku.manager.R
 import moe.shizuku.manager.labs.callrecorder.domain.model.CallDirection
 import moe.shizuku.manager.labs.callrecorder.domain.model.RecordingState
@@ -28,6 +29,11 @@ import moe.shizuku.manager.labs.callrecorder.recording.RecordingController
  * Foreground service keeping active Call Recorder sessions alive reliably on Android 8–16+.
  * Declares `microphone|specialUse` foreground service types and shows Pause/Resume & Stop controls.
  * Never silently records: an ongoing notification is always created on start.
+ *
+ * Lifecycle guarantees:
+ * - Blocking MediaRecorder/storage work runs on [Dispatchers.IO].
+ * - A duplicate ACTION_START while a session is already active leaves the existing session running.
+ * - ACTION_STOP_AUTO stops only an auto-triggered session, never a manual recording.
  */
 class CallRecordingForegroundService : Service() {
 
@@ -46,37 +52,71 @@ class CallRecordingForegroundService : Service() {
                     ?.let { runCatching { CallDirection.valueOf(it) }.getOrNull() }
                     ?: CallDirection.MANUAL
                 val phoneLabel = intent.getStringExtra(EXTRA_PHONE_LABEL)
+                val autoTriggered = intent.getBooleanExtra(EXTRA_AUTO_TRIGGERED, false)
+
+                val alreadyActive = RecordingController.state.value is RecordingState.Recording ||
+                    RecordingController.state.value is RecordingState.Starting
+                if (alreadyActive) {
+                    // Preserve active recording and foreground notification on duplicate Start.
+                    observeRecordingState()
+                    return START_NOT_STICKY
+                }
 
                 promoteToForeground(buildNotification("Preparing recording...", isPaused = false, elapsedMs = 0L))
 
                 serviceScope.launch {
-                    val started = RecordingController.startRecording(
-                        context = this@CallRecordingForegroundService,
-                        direction = direction,
-                        phoneLabel = phoneLabel
-                    )
-                    if (!started) {
-                        stopForeground(STOP_FOREGROUND_REMOVE)
-                        stopSelf()
-                    } else {
-                        observeRecordingState()
+                    val result = withContext(Dispatchers.IO) {
+                        RecordingController.startRecording(
+                            context = this@CallRecordingForegroundService,
+                            direction = direction,
+                            phoneLabel = phoneLabel,
+                            autoTriggered = autoTriggered
+                        )
+                    }
+                    when (result) {
+                        RecordingController.StartResult.STARTED -> observeRecordingState()
+                        RecordingController.StartResult.ALREADY_ACTIVE -> observeRecordingState()
+                        RecordingController.StartResult.FAILED -> {
+                            stopForeground(STOP_FOREGROUND_REMOVE)
+                            stopSelf()
+                        }
                     }
                 }
             }
             ACTION_TOGGLE_PAUSE -> {
                 serviceScope.launch {
-                    RecordingController.togglePauseResume()
+                    withContext(Dispatchers.IO) {
+                        RecordingController.togglePauseResume()
+                    }
                 }
             }
             ACTION_STOP -> {
                 serviceScope.launch {
-                    RecordingController.stopRecording(this@CallRecordingForegroundService)
-                    stopForeground(STOP_FOREGROUND_REMOVE)
-                    stopSelf()
+                    try {
+                        withContext(Dispatchers.IO) {
+                            RecordingController.stopRecording(this@CallRecordingForegroundService)
+                        }
+                    } finally {
+                        stopForeground(STOP_FOREGROUND_REMOVE)
+                        stopSelf()
+                    }
+                }
+            }
+            ACTION_STOP_AUTO -> {
+                serviceScope.launch {
+                    val stoppedAuto = withContext(Dispatchers.IO) {
+                        RecordingController.stopIfAutoTriggered(this@CallRecordingForegroundService)
+                    }
+                    if (stoppedAuto) {
+                        stopForeground(STOP_FOREGROUND_REMOVE)
+                        stopSelf()
+                    }
                 }
             }
             else -> {
-                if (RecordingController.state.value !is RecordingState.Recording) {
+                if (RecordingController.state.value !is RecordingState.Recording &&
+                    RecordingController.state.value !is RecordingState.Starting
+                ) {
                     stopSelf()
                 }
             }
@@ -85,7 +125,7 @@ class CallRecordingForegroundService : Service() {
     }
 
     private fun observeRecordingState() {
-        stateObserverJob?.cancel()
+        if (stateObserverJob?.isActive == true) return
         stateObserverJob = serviceScope.launch {
             var lastSecond = -1L
             var lastPaused: Boolean? = null
@@ -209,20 +249,24 @@ class CallRecordingForegroundService : Service() {
 
         const val ACTION_START = "com.krishna.omnishizuku.callrecorder.ACTION_START"
         const val ACTION_STOP = "com.krishna.omnishizuku.callrecorder.ACTION_STOP"
+        const val ACTION_STOP_AUTO = "com.krishna.omnishizuku.callrecorder.ACTION_STOP_AUTO"
         const val ACTION_TOGGLE_PAUSE = "com.krishna.omnishizuku.callrecorder.ACTION_TOGGLE_PAUSE"
 
         const val EXTRA_DIRECTION = "direction"
         const val EXTRA_PHONE_LABEL = "phone_label"
+        const val EXTRA_AUTO_TRIGGERED = "auto_triggered"
 
         fun start(
             context: Context,
             direction: CallDirection = CallDirection.MANUAL,
-            phoneLabel: String? = null
+            phoneLabel: String? = null,
+            autoTriggered: Boolean = false
         ) {
             val intent = Intent(context, CallRecordingForegroundService::class.java).apply {
                 action = ACTION_START
                 putExtra(EXTRA_DIRECTION, direction.name)
                 if (phoneLabel != null) putExtra(EXTRA_PHONE_LABEL, phoneLabel)
+                putExtra(EXTRA_AUTO_TRIGGERED, autoTriggered)
             }
             ContextCompat.startForegroundService(context, intent)
         }
@@ -237,6 +281,13 @@ class CallRecordingForegroundService : Service() {
         fun stop(context: Context) {
             val intent = Intent(context, CallRecordingForegroundService::class.java).apply {
                 action = ACTION_STOP
+            }
+            context.startService(intent)
+        }
+
+        fun stopIfAutoOwned(context: Context) {
+            val intent = Intent(context, CallRecordingForegroundService::class.java).apply {
+                action = ACTION_STOP_AUTO
             }
             context.startService(intent)
         }
