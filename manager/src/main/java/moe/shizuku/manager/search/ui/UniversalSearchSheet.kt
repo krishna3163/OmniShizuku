@@ -449,13 +449,6 @@ private fun AiInstallCard(
             }
         }
     }
-
-    if (showOmniAiDialog) {
-        moe.shizuku.manager.ui.screen.OmniAiAssistantDialog(
-            initialQuery = query.trim(),
-            onDismiss = { showOmniAiDialog = false }
-        )
-    }
 }
 
 @Composable
@@ -494,13 +487,6 @@ private fun AiInstallingCard(
                 modifier = Modifier.fillMaxWidth()
             )
         }
-    }
-
-    if (showOmniAiDialog) {
-        moe.shizuku.manager.ui.screen.OmniAiAssistantDialog(
-            initialQuery = query.trim(),
-            onDismiss = { showOmniAiDialog = false }
-        )
     }
 }
 
@@ -585,13 +571,6 @@ fun EngineSelectorMenu(
             }
         }
     }
-
-    if (showOmniAiDialog) {
-        moe.shizuku.manager.ui.screen.OmniAiAssistantDialog(
-            initialQuery = query.trim(),
-            onDismiss = { showOmniAiDialog = false }
-        )
-    }
 }
 
 @Composable
@@ -638,13 +617,6 @@ fun SearchResultItem(
             }
             CategoryChip(item.category, categoryColor)
         }
-    }
-
-    if (showOmniAiDialog) {
-        moe.shizuku.manager.ui.screen.OmniAiAssistantDialog(
-            initialQuery = query.trim(),
-            onDismiss = { showOmniAiDialog = false }
-        )
     }
 }
 
