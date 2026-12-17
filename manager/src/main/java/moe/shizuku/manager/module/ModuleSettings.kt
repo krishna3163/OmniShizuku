@@ -126,7 +126,7 @@ object ModuleSettings {
     }
 
     fun canRunAction(module: AdbModule): Boolean {
-        return isModuleTrusted(module.id) || isAxManagerModule(module) || canRunAction()
+        return isModuleTrusted(module.id) || canRunAction()
     }
 
     fun canRunService(): Boolean {
@@ -138,7 +138,7 @@ object ModuleSettings {
     }
 
     fun canRunService(module: AdbModule): Boolean {
-        return isModuleTrusted(module.id) || isAxManagerModule(module) || canRunService()
+        return isModuleTrusted(module.id) || canRunService()
     }
 
     fun canExposeWebBridge(): Boolean {
@@ -150,7 +150,7 @@ object ModuleSettings {
     }
 
     fun canExposeWebBridge(module: AdbModule): Boolean {
-        return isModuleTrusted(module.id) || isAxManagerModule(module) || canExposeWebBridge()
+        return isModuleTrusted(module.id) || canExposeWebBridge()
     }
 
     fun canUseWebNetwork(): Boolean {
@@ -162,7 +162,7 @@ object ModuleSettings {
     }
 
     fun canUseWebNetwork(module: AdbModule): Boolean {
-        return isModuleTrusted(module.id) || isAxManagerModule(module) || canUseWebNetwork()
+        return isModuleTrusted(module.id) || canUseWebNetwork()
     }
 
     fun canDownloadWebFiles(): Boolean {
@@ -174,19 +174,19 @@ object ModuleSettings {
     }
 
     fun canDownloadWebFiles(module: AdbModule): Boolean {
-        return isModuleTrusted(module.id) || isAxManagerModule(module) || canDownloadWebFiles()
+        return isModuleTrusted(module.id) || canDownloadWebFiles()
     }
 
     fun canRunBackground(module: AdbModule): Boolean {
-        return isModuleTrusted(module.id) || isAxManagerModule(module) || allowBackgroundActions()
+        return isModuleTrusted(module.id) || allowBackgroundActions()
     }
 
     fun shouldRequireReCommandForWebUi(module: AdbModule): Boolean {
-        return recommandForWebUi() && !isModuleTrusted(module.id) && !isAxManagerModule(module)
+        return recommandForWebUi() && !isModuleTrusted(module.id)
     }
 
     fun shouldRequireReCommandForAction(module: AdbModule): Boolean {
-        return recommandForAction() && !isModuleTrusted(module.id) && !isAxManagerModule(module)
+        return recommandForAction() && !isModuleTrusted(module.id)
     }
 
     fun isModuleTrusted(moduleId: String): Boolean {
@@ -219,53 +219,15 @@ object ModuleSettings {
         prefs.edit().putStringSet(KEY_AXMANAGER_MODULES, current).apply()
     }
 
+    /**
+     * Strict AxManager plugin detection per official specification:
+     * requires a numeric `axeronPlugin` declaration in `module.prop` and a valid
+     * official plugin ID (`^[a-zA-Z][a-zA-Z0-9._-]+$`). Never uses loose filename,
+     * description, or JS scanning heuristics, and never grants trust.
+     */
     fun isAxManagerModule(module: AdbModule): Boolean {
-        if (module.axeronPlugin != null) return true
-        if (module.directory.resolve("axeron.prop").isFile ||
-            module.directory.resolve("config/axeron.conf").isFile
-        ) {
-            return true
-        }
-        val saved = runCatching {
-            ShizukuSettings.getPreferences().getStringSet(KEY_AXMANAGER_MODULES, emptySet()).orEmpty()
-        }.getOrDefault(emptySet())
-        if (module.id in saved) return true
-        val desc = module.description.orEmpty()
-        if (module.id.contains("ax", ignoreCase = true) ||
-            desc.contains("axmanager", ignoreCase = true) ||
-            desc.contains("axplugin", ignoreCase = true) ||
-            desc.contains("axeron", ignoreCase = true)
-        ) return true
-        val webRoot = module.webRoot ?: return false
-        val candidates = buildList {
-            webRoot.resolve("index.html").takeIf { it.isFile }?.let(::add)
-            webRoot.resolve("assets").listFiles { f ->
-                f.isFile && (f.extension.equals("js", ignoreCase = true) || f.extension.equals("mjs", ignoreCase = true))
-            }?.take(4)?.let(::addAll)
-            webRoot.listFiles { f ->
-                f.isFile && (f.extension.equals("js", ignoreCase = true) || f.extension.equals("mjs", ignoreCase = true))
-            }?.take(4)?.let(::addAll)
-        }
-        val hit = candidates.any { file ->
-            runCatching {
-                val head = file.bufferedReader().use { r ->
-                    val buf = CharArray(32768)
-                    val n = r.read(buf)
-                    if (n > 0) String(buf, 0, n) else ""
-                }
-                head.contains("axmanager", ignoreCase = true) ||
-                    head.contains("axeron", ignoreCase = true) ||
-                    head.contains("ksu.exec", ignoreCase = true) ||
-                    head.contains("ksu.spawn", ignoreCase = true) ||
-                    head.contains("ax://", ignoreCase = true) ||
-                    head.contains("kernelsu", ignoreCase = true)
-            }.getOrDefault(false)
-        }
-        if (hit) {
-            markAxManagerModule(module.id)
-            return true
-        }
-        return false
+        val ver = module.axeronPlugin ?: return false
+        return ver > 0L && AxBridgeProtocol.isValidAxPluginId(module.id)
     }
 
     fun recommandForWebUi(): Boolean {
