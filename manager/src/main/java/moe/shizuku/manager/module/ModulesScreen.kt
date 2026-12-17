@@ -73,6 +73,7 @@ import androidx.compose.material.icons.rounded.Terminal
 import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
+import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -889,6 +890,24 @@ private fun ModuleCard(
         animationSpec = tween(260),
         label = "module-container"
     )
+    val contentColor by animateColorAsState(
+        targetValue = if (trusted) {
+            MaterialTheme.colorScheme.onTertiaryContainer
+        } else {
+            MaterialTheme.colorScheme.onSurface
+        },
+        animationSpec = tween(260),
+        label = "module-content"
+    )
+    val secondaryContentColor by animateColorAsState(
+        targetValue = if (trusted) {
+            MaterialTheme.colorScheme.onTertiaryContainer.copy(alpha = 0.80f)
+        } else {
+            MaterialTheme.colorScheme.onSurfaceVariant
+        },
+        animationSpec = tween(260),
+        label = "module-secondary-content"
+    )
     Surface(
         modifier = modifier
             .fillMaxWidth()
@@ -913,7 +932,8 @@ private fun ModuleCard(
                 }
             ),
         shape = OmniTokens.shapeLarge,
-        color = containerColor
+        color = containerColor,
+        contentColor = contentColor
     ) {
         Column {
             ModuleBanner(module)
@@ -968,8 +988,8 @@ private fun ModuleCard(
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
-                        ModuleInfoLine(label = R.string.modules_version_label, value = module.version ?: "-")
-                        ModuleInfoLine(label = R.string.modules_author_label, value = module.author ?: "-")
+                        ModuleInfoLine(label = R.string.modules_version_label, value = module.version ?: "-", color = secondaryContentColor)
+                        ModuleInfoLine(label = R.string.modules_author_label, value = module.author ?: "-", color = secondaryContentColor)
                     }
                     ExpressiveSwitch(
                         checked = module.enabled,
@@ -980,18 +1000,18 @@ private fun ModuleCard(
                     Text(
                         text = it,
                         style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = secondaryContentColor,
                         maxLines = if (expanded) 4 else 2,
                         overflow = TextOverflow.Ellipsis
                     )
                 }
-                ModuleChips(module, trusted)
+                ModuleChips(module, trusted, contentColor)
                 AnimatedVisibility(
                     visible = busy,
                     enter = fadeIn(tween(180)) + expandVertically(tween(180)),
                     exit = fadeOut(tween(120)) + shrinkVertically(tween(120))
                 ) {
-                    RunningRow()
+                    RunningRow(secondaryContentColor)
                 }
                 AnimatedVisibility(
                     visible = expanded,
@@ -1001,6 +1021,7 @@ private fun ModuleCard(
                     ModuleActions(
                         module = module,
                         busy = busy,
+                        contentColor = contentColor,
                         onRunAction = onRunAction,
                         onRunService = onRunService,
                         onOpenWebUi = onOpenWebUi,
@@ -1022,18 +1043,43 @@ private fun ModuleCard(
 
 
 @Composable
-private fun ModuleChips(module: AdbModule, trusted: Boolean) {
+private fun ModuleChips(module: AdbModule, trusted: Boolean, contentColor: Color) {
+    val chipColors = AssistChipDefaults.assistChipColors(
+        containerColor = if (trusted) contentColor.copy(alpha = 0.08f) else Color.Transparent,
+        labelColor = contentColor,
+        leadingIconContentColor = contentColor
+    )
+    val chipBorder = BorderStroke(
+        width = 1.dp,
+        color = if (trusted) contentColor.copy(alpha = 0.40f) else MaterialTheme.colorScheme.outlineVariant
+    )
+    val trustChipColors = AssistChipDefaults.assistChipColors(
+        containerColor = contentColor.copy(alpha = 0.14f),
+        labelColor = contentColor
+    )
     FlowRow(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         AssistChip(
             onClick = {},
+            colors = chipColors,
+            border = chipBorder,
             label = { Text(module.id) }
         )
-        AssistChip(onClick = {}, label = { Text(module.formattedSize) })
+        AssistChip(
+            onClick = {},
+            colors = chipColors,
+            border = chipBorder,
+            label = { Text(module.formattedSize) }
+        )
         if (trusted) {
-            AssistChip(onClick = {}, label = { Text(stringResource(R.string.modules_full_trust)) })
+            AssistChip(
+                onClick = {},
+                colors = trustChipColors,
+                border = chipBorder,
+                label = { Text(stringResource(R.string.modules_full_trust), fontWeight = FontWeight.Medium) }
+            )
         }
     }
 }
@@ -1059,18 +1105,22 @@ private fun ModuleBanner(module: AdbModule) {
 }
 
 @Composable
-private fun ModuleInfoLine(@StringRes label: Int, value: String) {
+private fun ModuleInfoLine(
+    @StringRes label: Int,
+    value: String,
+    color: Color = MaterialTheme.colorScheme.onSurfaceVariant
+) {
     Text(
         text = stringResource(label, value),
         style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        color = color,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis
     )
 }
 
 @Composable
-private fun RunningRow() {
+private fun RunningRow(color: Color = MaterialTheme.colorScheme.onSurfaceVariant) {
     Row(
         horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -1079,7 +1129,7 @@ private fun RunningRow() {
         Text(
             text = stringResource(R.string.modules_running),
             style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            color = color
         )
     }
 }
@@ -1088,6 +1138,7 @@ private fun RunningRow() {
 private fun ModuleActions(
     module: AdbModule,
     busy: Boolean,
+    contentColor: Color,
     trusted: Boolean,
     showTrustAction: Boolean,
     onRunAction: () -> Unit,
@@ -1106,18 +1157,24 @@ private fun ModuleActions(
             icon = R.drawable.ic_outline_play_arrow_24,
             primary = true,
             enabled = !busy && module.enabled && module.hasAction && ModuleSettings.canRunAction(module),
+            contentColor = contentColor,
+            trusted = trusted,
             onClick = onRunAction
         )
         ModuleButton(
             label = R.string.modules_open_webui,
             icon = R.drawable.ic_outline_open_in_new_24,
             enabled = !busy && module.hasWebUi,
+            contentColor = contentColor,
+            trusted = trusted,
             onClick = onOpenWebUi
         )
         ModuleButton(
             label = R.string.modules_shortcut,
             icon = R.drawable.ic_shortcut_24dp,
             enabled = !busy && module.hasWebUi,
+            contentColor = contentColor,
+            trusted = trusted,
             onClick = onCreateShortcut
         )
         ModuleButton(
@@ -1128,12 +1185,16 @@ private fun ModuleActions(
                     module.hasService &&
                     ModuleSettings.canRunService(module) &&
                     ModuleSettings.canRunBackground(module),
+            contentColor = contentColor,
+            trusted = trusted,
             onClick = onRunService
         )
         ModuleButton(
             label = R.string.modules_delete,
             icon = R.drawable.ic_delete_24,
             enabled = !busy,
+            contentColor = contentColor,
+            trusted = trusted,
             onClick = onDelete
         )
         if (showTrustAction) {
@@ -1141,6 +1202,8 @@ private fun ModuleActions(
                 label = if (trusted) R.string.modules_untrust else R.string.modules_trust,
                 icon = R.drawable.ic_outline_check_circle_24,
                 enabled = !busy,
+                contentColor = contentColor,
+                trusted = trusted,
                 onClick = { onTrustChange(!trusted) }
             )
         }
@@ -1152,6 +1215,8 @@ private fun ModuleButton(
     @StringRes label: Int,
     @DrawableRes icon: Int,
     enabled: Boolean,
+    contentColor: Color,
+    trusted: Boolean = false,
     primary: Boolean = false,
     onClick: () -> Unit
 ) {
@@ -1173,6 +1238,19 @@ private fun ModuleButton(
         OutlinedButton(
             onClick = onClick,
             enabled = enabled,
+            colors = if (trusted) {
+                ButtonDefaults.outlinedButtonColors(
+                    contentColor = contentColor,
+                    disabledContentColor = contentColor.copy(alpha = 0.42f)
+                )
+            } else {
+                ButtonDefaults.outlinedButtonColors()
+            },
+            border = if (trusted) {
+                BorderStroke(1.dp, contentColor.copy(alpha = if (enabled) 0.45f else 0.22f))
+            } else {
+                ButtonDefaults.outlinedButtonBorder(enabled)
+            },
             contentPadding = ButtonDefaults.ButtonWithIconContentPadding
         ) {
             ShizukuIcon(
