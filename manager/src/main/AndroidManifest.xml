@@ -862,6 +862,25 @@
             android:exported="false"
             android:foregroundServiceType="specialUse" />
 
+        <!-- OmniShizuku Labs Independent Call Recorder -->
+        <service
+            android:name=".labs.callrecorder.service.CallRecordingForegroundService"
+            android:exported="false"
+            android:foregroundServiceType="microphone|specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="User-initiated audio and call recording with persistent notification." />
+        </service>
+
+        <receiver
+            android:name=".labs.callrecorder.detection.CallStateBroadcastReceiver"
+            android:enabled="true"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.PHONE_STATE" />
+            </intent-filter>
+        </receiver>
+
         <receiver
             android:name=".labs.enforcedoze.EnforceDozeAutomationReceiver"
             android:exported="true">

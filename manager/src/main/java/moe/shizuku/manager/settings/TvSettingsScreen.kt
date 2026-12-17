@@ -17,6 +17,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.ClickableSurfaceDefaults as TvClickableSurfaceDefaults
 import androidx.tv.material3.ExperimentalTvMaterial3Api
@@ -61,7 +62,9 @@ fun TvSettingsScreen(
                 text = stringResource(R.string.settings_title),
                 style = TvMaterialTheme.typography.headlineMedium,
                 color = TvMaterialTheme.colorScheme.primary,
-                modifier = Modifier.padding(bottom = 24.dp)
+                modifier = Modifier.padding(bottom = 24.dp),
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
             )
 
             TvMenuButton(
@@ -185,7 +188,9 @@ private fun TvSettingsGroupTitle(title: String) {
         style = TvMaterialTheme.typography.titleMedium,
         color = TvMaterialTheme.colorScheme.primary,
         modifier = Modifier.padding(top = 16.dp, bottom = 8.dp),
-        fontWeight = FontWeight.Bold
+        fontWeight = FontWeight.Bold,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis
     )
 }
 
@@ -206,7 +211,12 @@ private fun TvSettingsClickRow(
         )
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
-            TvText(text = title, style = TvMaterialTheme.typography.titleMedium)
+            TvText(
+                text = title,
+                style = TvMaterialTheme.typography.titleMedium,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
             if (summary != null) {
                 TvText(
                     text = summary,
@@ -248,7 +258,12 @@ private fun TvSettingsToggleRow(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(modifier = Modifier.weight(1f)) {
-                TvText(text = title, style = TvMaterialTheme.typography.titleMedium)
+                TvText(
+                    text = title,
+                    style = TvMaterialTheme.typography.titleMedium,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
                 if (summary != null) {
                     TvText(
                         text = summary,
@@ -288,7 +303,12 @@ private fun TvMenuButton(
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             ShizukuIcon(icon = icon, modifier = Modifier.size(24.dp))
-            TvText(text = stringResource(label), style = TvMaterialTheme.typography.labelLarge)
+            TvText(
+                text = stringResource(label),
+                style = TvMaterialTheme.typography.labelLarge,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
         }
     }
 }
