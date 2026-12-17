@@ -3,6 +3,7 @@ package moe.shizuku.manager.module
 import android.content.Context
 import android.net.Uri
 import android.os.ParcelFileDescriptor
+import android.os.RemoteException
 import moe.shizuku.server.IShizukuService
 import rikka.shizuku.Shizuku
 import java.io.BufferedInputStream
@@ -669,7 +670,26 @@ object AdbModuleManager {
             )
         }
 
-        val binder = Shizuku.getBinder() ?: error("OmniShizuku service is not running.")
+        val binder = Shizuku.getBinder()
+        if (binder == null || !binder.isBinderAlive) {
+            val message = "OmniShizuku service is not running."
+            if (live) {
+                val snapshot = synchronized(streamingBuffer) {
+                    streamingBuffer.appendBounded("[!] $message\n")
+                    streamingBuffer.toString()
+                }
+                updateLiveOutput(
+                    module = module,
+                    text = snapshot.takeLast(MAX_OUTPUT_CHARS),
+                    running = false,
+                    kind = kind,
+                    subtitle = script.name,
+                    succeeded = false,
+                    exitCode = -1
+                )
+            }
+            return ModuleActionResult(exitCode = -1, stdout = "", stderr = message)
+        }
         val service = IShizukuService.Stub.asInterface(binder)
         val env = AxBridgeProtocol.buildEnvironmentMap(
             moduleId = module.id,
@@ -684,11 +704,31 @@ object AdbModuleManager {
             appendLine("cd \"\$MODDIR\" 2>/dev/null || true")
             append(scriptContent)
         }
-        val remote = service.newProcess(
-            arrayOf("sh", "-c", wrappedScript, script.absolutePath),
-            env,
-            "/data/local/tmp"
-        )
+        val remote = try {
+            service.newProcess(
+                arrayOf("sh", "-c", wrappedScript, script.absolutePath),
+                env,
+                "/data/local/tmp"
+            )
+        } catch (e: RemoteException) {
+            val message = "OmniShizuku service disconnected: ${e.message ?: e::class.java.simpleName}"
+            if (live) {
+                val snapshot = synchronized(streamingBuffer) {
+                    streamingBuffer.appendBounded("[!] $message\n")
+                    streamingBuffer.toString()
+                }
+                updateLiveOutput(
+                    module = module,
+                    text = snapshot.takeLast(MAX_OUTPUT_CHARS),
+                    running = false,
+                    kind = kind,
+                    subtitle = script.name,
+                    succeeded = false,
+                    exitCode = -1
+                )
+            }
+            return ModuleActionResult(exitCode = -1, stdout = "", stderr = message)
+        }
 
         runCatching { ParcelFileDescriptor.AutoCloseOutputStream(remote.getOutputStream()).close() }
         val stdoutPfd = remote.getInputStream()
@@ -775,11 +815,13 @@ object AdbModuleManager {
         }
         stdoutThread.start()
         stderrThread.start()
-        val finished = remote.waitForTimeout(SCRIPT_TIMEOUT_SECONDS, TimeUnit.SECONDS.name)
+        val finished = runCatching {
+            remote.waitForTimeout(SCRIPT_TIMEOUT_SECONDS, TimeUnit.SECONDS.name)
+        }.getOrDefault(false)
         val exitCode = if (finished) {
-            remote.exitValue()
+            runCatching { remote.exitValue() }.getOrDefault(-1)
         } else {
-            remote.destroy()
+            runCatching { remote.destroy() }
             runCatching { stdoutPfd.close() }
             runCatching { stderrPfd.close() }
             124
