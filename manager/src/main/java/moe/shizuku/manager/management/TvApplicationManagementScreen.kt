@@ -110,7 +110,7 @@ fun TvApplicationManagementScreen(
                 horizontalArrangement = Arrangement.spacedBy(16.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                items(packages) { pkg ->
+                items(packages, key = { pkg -> pkg.packageName }) { pkg ->
                     TvAppCard(
                         packageInfo = pkg,
                         tick = tick,
