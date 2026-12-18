@@ -75,7 +75,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
@@ -106,7 +106,7 @@ fun SettingsAssistantScreen(
     onNavigate: (AssistantDestination) -> Unit,
     viewModel: SettingsAssistantViewModel = viewModel()
 ) {
-    val uiState by viewModel.uiState.collectAsState()
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     var showModelManager by remember { mutableStateOf(false) }
     val expandedCategories = remember { mutableStateMapOf<AssistantCategory, Boolean>() }
     val focusManager = LocalFocusManager.current
