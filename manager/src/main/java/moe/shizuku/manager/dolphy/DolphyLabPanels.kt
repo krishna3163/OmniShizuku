@@ -2,6 +2,8 @@
 
 package moe.shizuku.manager.dolphy
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+
 import android.Manifest
 import android.annotation.SuppressLint
 import android.bluetooth.BluetoothManager
@@ -106,7 +108,7 @@ internal fun DolphyBlePanel(context: Context) {
     var jammerTarget by remember { mutableStateOf("") }
 
     // Spam state
-    val packetsSent by dolphyBlePacketsSent.collectAsState()
+    val packetsSent by dolphyBlePacketsSent.collectAsStateWithLifecycle()
     var activeSpamKey by remember { mutableStateOf<String?>(null) }
     val activeSpammers = remember { mutableStateListOf<Spammer>() }
     var selectedDelay by remember { mutableIntStateOf(Helper.delay) }
@@ -119,8 +121,8 @@ internal fun DolphyBlePanel(context: Context) {
 
     // Smart Lights state
     val lightController = remember { ElkBledomController(context) }
-    val lightConnected by lightController.connected.collectAsState()
-    val lightStatus by lightController.status.collectAsState()
+    val lightConnected by lightController.connected.collectAsStateWithLifecycle()
+    val lightStatus by lightController.status.collectAsStateWithLifecycle()
     var lightBrightness by remember { mutableFloatStateOf(80f) }
 
     val scanCallback = remember {
@@ -817,8 +819,8 @@ internal fun DolphyIrTab(context: Context) {
     }
 
     val hasBuiltInIr = remember { IrBackend.hasBuiltInIr(context) }
-    val usbReady by UsbIrManager.isConnected.collectAsState()
-    val usbName by UsbIrManager.connectedDeviceName.collectAsState()
+    val usbReady by UsbIrManager.isConnected.collectAsStateWithLifecycle()
+    val usbName by UsbIrManager.connectedDeviceName.collectAsStateWithLifecycle()
     val usbStatus = if (usbReady) "Connected" else "None detected"
     val anyIrReady = hasBuiltInIr || usbReady
 
