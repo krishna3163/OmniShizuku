@@ -36,6 +36,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -64,12 +65,17 @@ fun GhostNetworkScreen(
     val viewModel = remember { GhostNetworkViewModel() }
     val state by viewModel.uiState.collectAsState()
     val historyEntries by LabOperationHistoryStore.entries.collectAsState()
-    val ghostHistory = remember(historyEntries, state.logRetentionDays) {
-        viewModel.filterHistoryByRetention(historyEntries, state.logRetentionDays)
+    var cutoffNowMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    val hasStoredGhostHistory = remember(historyEntries) {
+        historyEntries.any { it.toolId == LabToolId.GHOST_NETWORK_CONTROLLER }
+    }
+    val ghostHistory = remember(historyEntries, state.logRetentionDays, cutoffNowMs) {
+        viewModel.filterHistoryByRetention(historyEntries, state.logRetentionDays, cutoffNowMs)
     }
     var showHistoryDialog by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
+        cutoffNowMs = System.currentTimeMillis()
         viewModel.refresh(context)
     }
 
@@ -79,11 +85,19 @@ fun GhostNetworkScreen(
         onBack = onBack,
         bottomPadding = bottomPadding,
         actions = {
-            IconButton(onClick = { showHistoryDialog = true }) {
+            IconButton(
+                onClick = {
+                    cutoffNowMs = System.currentTimeMillis()
+                    showHistoryDialog = true
+                }
+            ) {
                 Icon(Icons.Outlined.History, contentDescription = "Session History")
             }
             IconButton(
-                onClick = { scope.launch { viewModel.refresh(context) } },
+                onClick = {
+                    cutoffNowMs = System.currentTimeMillis()
+                    scope.launch { viewModel.refresh(context) }
+                },
                 enabled = !state.isLoading
             ) {
                 Icon(Icons.Outlined.Refresh, contentDescription = "Refresh Environment")
@@ -129,7 +143,12 @@ fun GhostNetworkScreen(
                 GhostNetworkTab.entries.forEach { tab ->
                     FilterChip(
                         selected = state.selectedTab == tab,
-                        onClick = { viewModel.selectTab(tab) },
+                        onClick = {
+                            if (tab == GhostNetworkTab.HISTORY) {
+                                cutoffNowMs = System.currentTimeMillis()
+                            }
+                            viewModel.selectTab(tab)
+                        },
                         label = { Text(tab.label) }
                     )
                 }
@@ -201,6 +220,7 @@ fun GhostNetworkScreen(
                     GhostNetworkTab.DIAGNOSTICS -> DiagnosticsSection(state = state)
                     GhostNetworkTab.HISTORY -> HistorySection(
                         entries = ghostHistory,
+                        hasAnyStoredEntries = hasStoredGhostHistory,
                         retentionDays = state.logRetentionDays,
                         onClear = { LabOperationHistoryStore.clear(context, LabToolId.GHOST_NETWORK_CONTROLLER) }
                     )
@@ -212,7 +232,10 @@ fun GhostNetworkScreen(
                     GhostNetworkTab.SETTINGS -> SettingsSection(
                         state = state,
                         onAutomationToggle = { viewModel.setAutomationEnabled(it) },
-                        onRetentionChange = { viewModel.setLogRetentionDays(it) }
+                        onRetentionChange = {
+                            cutoffNowMs = System.currentTimeMillis()
+                            viewModel.setLogRetentionDays(it)
+                        }
                     )
                 }
             }
@@ -229,11 +252,11 @@ fun GhostNetworkScreen(
                     "Preset: ${preset.name}\n" +
                         "Risk: ${preset.risk.name}\n" +
                         "Operations: ${preset.applyOperations.joinToString { it.type.name }}\n\n" +
-                        "This records a session-only SHA-256 preflight metadata snapshot. Emergency calling paths remain guarded, and no live carrier radio settings are changed."
+                        "This records a session-only SHA-256 preflight metadata snapshot. Provider readiness will be re-verified now. Emergency calling paths remain guarded, and no live carrier radio settings are changed."
                 )
             },
             confirmButton = {
-                Button(onClick = { viewModel.confirmCreateBackupSnapshot(context) }) {
+                Button(onClick = { scope.launch { viewModel.confirmCreateBackupSnapshot(context) } }) {
                     Text("Confirm & Capture")
                 }
             },
@@ -409,6 +432,7 @@ private fun DiagnosticsSection(state: GhostNetworkUiState) {
 @Composable
 private fun HistorySection(
     entries: List<moe.shizuku.manager.labs.common.LabOperationLogEntry>,
+    hasAnyStoredEntries: Boolean,
     retentionDays: Int,
     onClear: () -> Unit
 ) {
@@ -418,10 +442,17 @@ private fun HistorySection(
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text("Local History (${entries.size}, last ${retentionDays}d)", style = MaterialTheme.typography.titleSmall)
-        TextButton(onClick = onClear, enabled = entries.isNotEmpty()) { Text("Clear") }
+        TextButton(onClick = onClear, enabled = hasAnyStoredEntries) { Text("Clear") }
     }
     if (entries.isEmpty()) {
-        Text("No recorded Ghost Network operations in this retention window.", style = MaterialTheme.typography.bodySmall)
+        Text(
+            if (hasAnyStoredEntries) {
+                "No Ghost Network entries within the last ${retentionDays}d. Tap Clear to remove older stored Ghost Network entries."
+            } else {
+                "No recorded Ghost Network operations yet."
+            },
+            style = MaterialTheme.typography.bodySmall
+        )
     } else {
         entries.take(25).forEach { entry ->
             InfoCard(

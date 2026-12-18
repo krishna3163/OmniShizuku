@@ -12,7 +12,7 @@ Registration points:
 - `LabToolId.GHOST_NETWORK_CONTROLLER` (`manager/src/main/java/moe/shizuku/manager/labs/common/LabExecutionMode.kt`)
 - `Detail.GHOST_NETWORK_CONTROLLER` (`manager/src/main/java/moe/shizuku/manager/ui/Detail.kt`)
 - `DetailHost` routing (`manager/src/main/java/moe/shizuku/manager/home/DetailHost.kt`)
-- `FeatureRegistry` (`manager/src/main/java/moe/shizuku/manager/feature/registry/FeatureRegistry.kt`) — requires Shizuku or Root
+- `FeatureRegistry` (`manager/src/main/java/moe/shizuku/manager/feature/registry/FeatureRegistry.kt`) — requires Shizuku (server running) or Root
 - `LabsScreen.kt` card & `suiteItems` entry (committed in `ac65f1a`)
 - `strings.xml` `tab_ghost_network_controller` (committed in `ac65f1a`)
 
@@ -24,18 +24,18 @@ Package: `moe.shizuku.manager.labs.ghostnetwork`
 | --- | --- |
 | `GhostNetworkModels.kt` | `@Serializable` state, preset, SIM slot, SHA-256 snapshot, log, session, schedule, and dashboard models |
 | `GhostNetworkPresetCatalog.kt` | 7 built-in OEM profiles (`universal-android`, `stock-pixel`, `samsung-one-ui`, `xiaomi-hyperos`, `oneplus-oxygenos`, `vivo-iqoo`, `legacy-android`), allowlist validator, untrusted JSON rejection guard |
-| `GhostNetworkManager.kt` | Reuses `LabCapabilityDetector` (no duplicate Shizuku manager) and `LogRedactor`; OEM classification, Shizuku/Root provider policy matching `FeatureRegistry`, execution lock, SHA-256 snapshot verification, overnight schedule evaluation, sensitive ID redaction |
-| `GhostNetworkViewModel.kt` | State holder for all 8 tabs, live capability refresh via `LabCapabilityDetector.snapshot`, `LabOperationHistoryStore` logging, consent gating bound to the confirmed preset ID, session-only SHA-256 preflight metadata capture/clear, schedule conflict counter, retention-window history filter |
-| `GhostNetworkScreen.kt` | Material 3 Compose UI using `LabToolScaffold`, `LabCapabilityBanner`, `LabOperationHistoryDialog`, emergency-calling warning banner, accessible switches, and 8 tabbed views |
+| `GhostNetworkManager.kt` | Reuses `LabCapabilityDetector` (no duplicate Shizuku manager) and `LogRedactor`; OEM classification, Shizuku-with-permission/Root provider policy, execution lock, SHA-256 snapshot verification, overnight schedule evaluation, sensitive ID redaction |
+| `GhostNetworkViewModel.kt` | State holder for all 8 tabs, live capability refresh via `LabCapabilityDetector.snapshot`, live re-verification at confirmation (fail-closed), `LabOperationHistoryStore` logging, consent gating bound to the confirmed preset ID, session-only SHA-256 preflight metadata capture/clear, overnight-aware schedule conflict counter, retention-window history filter |
+| `GhostNetworkScreen.kt` | Material 3 Compose UI using `LabToolScaffold`, `LabCapabilityBanner`, `LabOperationHistoryDialog`, emergency-calling warning banner, accessible switches, time-invalidated retention view, targeted Clear based on stored Ghost entries, and 8 tabbed views |
 
 ### Compose UI Tabs
 
 1. **Overview** — Current profile, detected OEM, provider status, validation window summary, last status message, unsupported-device warnings.
-2. **Network Presets** — 7 built-in OEM presets, preview, compatibility notes, and explicit confirmation dialog (captures **session-only preflight metadata only**; live carrier radio mutation is pending host telephony adapter validation).
+2. **Network Presets** — 7 built-in OEM presets, preview, compatibility notes, and explicit confirmation dialog (re-verifies provider readiness and captures **session-only preflight metadata only**; live carrier radio mutation is pending host telephony adapter validation).
 3. **OEM Compatibility** — Device/OEM classification, Android version support, Shizuku/Root readiness, limitations without unverified claims.
-4. **Scheduling & Automation (Validation Only)** — Provides a fixed sample overnight window and in-memory toggles with overlap conflict counting. Custom schedule rules, next-execution display, and background scheduled execution are **pending**; do not rely on this tab to automate network changes.
+4. **Scheduling & Automation (Validation Only)** — Provides a fixed sample overnight window and in-memory toggles with overlap conflict counting (including across midnight). Custom schedule rules, next-execution display, and background scheduled execution are **pending**; do not rely on this tab to automate network changes.
 5. **Diagnostics** — Sanitized diagnostic snapshot and SIM identifier privacy policy.
-6. **Session History** — Local-only Ghost Network entries filtered by the selected display window via `LabOperationHistoryStore` (shared store is capped at 200 entries).
+6. **Session History** — Local-only Ghost Network entries filtered by the selected display window via `LabOperationHistoryStore` (shared store is capped at 200 entries; Clear stays enabled whenever any stored Ghost Network entry exists).
 7. **Backup & Recovery (Session Metadata Only)** — Displays the session-only SHA-256 preflight metadata snapshot captured during confirmation and allows clearing it. No live carrier backup or restore operation exists yet.
 8. **Settings** — In-memory automation validation toggle, displayed history window selector (7d/14d/30d), and privacy information.
 
@@ -46,7 +46,7 @@ Package: `moe.shizuku.manager.labs.ghostnetwork`
 - **Allowlist & JSON validation:** Untrusted/injected JSON presets are rejected before reaching execution paths.
 - **Snapshot integrity & binding:** Pre-change metadata snapshots are verified with SHA-256 hashes and bound to the confirmed preset ID.
 - **Redaction:** Sensitive telephony identifiers (IMSI, ICCID, IMEI, phone numbers) are redacted via `LogRedactor` before display or history storage.
-- **Provider policy consistency:** Only authorized Shizuku or Root satisfies readiness in both `FeatureRegistry` and `GhostNetworkManager.selectBestExecutionMode` (unauthenticated ADB ports or wireless debugging flags do not pass readiness).
+- **Provider policy consistency:** `GhostNetworkManager.selectBestExecutionMode` accepts Shizuku only when permission is granted, and accepts Root otherwise. `FeatureRegistry` treats Shizuku as available when the server is running, so its readiness can be broader than the controller's. Unauthenticated ADB ports or wireless debugging flags do not pass readiness in either layer.
 
 ## Verification Commands
 

@@ -3,6 +3,8 @@
 package moe.shizuku.manager.labs.ghostnetwork
 
 import moe.shizuku.manager.feature.registry.FeatureRegistry
+import moe.shizuku.manager.labs.common.ExecutionMode
+import moe.shizuku.manager.labs.common.LabOperationLogEntry
 import moe.shizuku.manager.labs.common.LabToolId
 import moe.shizuku.manager.ui.Detail
 import org.junit.Assert.assertEquals
@@ -77,6 +79,36 @@ class GhostNetworkControllerTest {
         assertTrue(GhostNetworkManager.isScheduleWindowActive(w, 1, 23, 15))
         assertTrue(GhostNetworkManager.isScheduleWindowActive(w, 2, 6, 45))
         assertFalse(GhostNetworkManager.isScheduleWindowActive(w, 2, 8, 0))
+    }
+
+    @Test
+    fun countsOverlappingOvernightAndSameDayScheduleConflicts() {
+        val vm = GhostNetworkViewModel()
+        val night1 = GhostScheduleWindow("n1", "Night 1", 23, 0, 7, 30, setOf(1))
+        val earlyMorningNextDay = GhostScheduleWindow("m1", "Morning", 6, 0, 9, 0, setOf(2))
+        val afternoon = GhostScheduleWindow("a1", "Afternoon", 12, 0, 14, 0, setOf(2))
+        assertEquals(1, vm.countScheduleConflicts(listOf(night1, earlyMorningNextDay)))
+        assertEquals(0, vm.countScheduleConflicts(listOf(night1, afternoon)))
+    }
+
+    @Test
+    fun filterHistoryByRetentionExcludesExpiredAndOtherTools() {
+        val vm = GhostNetworkViewModel()
+        val now = 100L * 86_400_000L
+        val recent = LabOperationLogEntry(
+            timestampMs = now - 2L * 86_400_000L,
+            toolId = LabToolId.GHOST_NETWORK_CONTROLLER,
+            action = "Recent",
+            target = "stock-pixel",
+            mode = ExecutionMode.SHIZUKU,
+            success = true,
+            summary = "ok"
+        )
+        val expired = recent.copy(timestampMs = now - 10L * 86_400_000L, action = "Expired")
+        val otherTool = recent.copy(toolId = LabToolId.FREEZER, action = "Other")
+        val filtered = vm.filterHistoryByRetention(listOf(recent, expired, otherTool), retentionDays = 7, nowMs = now)
+        assertEquals(1, filtered.size)
+        assertEquals("Recent", filtered.first().action)
     }
 
     @Test

@@ -60,7 +60,7 @@ data class GhostNetworkUiState(
  * [GhostNetworkPresetCatalog], and [LabOperationHistoryStore].
  *
  * No fabricated success results: telephony mutations remain guarded behind
- * explicit consent, emergency-calling checks, and authorized Shizuku/Root readiness.
+ * explicit consent, emergency-calling checks, and live Shizuku/Root verification.
  */
 class GhostNetworkViewModel {
 
@@ -111,9 +111,13 @@ class GhostNetworkViewModel {
         } catch (ce: CancellationException) {
             throw ce
         } catch (t: Throwable) {
+            // Fail closed: clear cached provider state when inspection fails.
             _uiState.update {
                 it.copy(
                     isLoading = false,
+                    environment = null,
+                    activeMode = null,
+                    capability = null,
                     modeState = GhostModeState.UNKNOWN,
                     errorMessage = GhostNetworkManager.redactTelephonyLog(t.message ?: "Unable to inspect environment.")
                 )
@@ -153,9 +157,9 @@ class GhostNetworkViewModel {
         _uiState.update { it.copy(pendingConsentPreset = null) }
     }
 
-    fun confirmCreateBackupSnapshot(context: Context) {
-        val current = _uiState.value
-        val preset = current.pendingConsentPreset ?: run {
+    suspend fun confirmCreateBackupSnapshot(context: Context) {
+        val initial = _uiState.value
+        val preset = initial.pendingConsentPreset ?: run {
             _uiState.update { it.copy(errorMessage = "Explicit preset confirmation is required before capturing a preflight snapshot.") }
             return
         }
@@ -164,7 +168,44 @@ class GhostNetworkViewModel {
             return
         }
         try {
-            val mode = current.activeMode
+            // Re-verify live provider readiness at confirmation time and fail closed on error.
+            val env = try {
+                withContext(Dispatchers.IO) {
+                    GhostNetworkManager.inspectEnvironment(context)
+                }
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (t: Throwable) {
+                recordHistory(
+                    context = context,
+                    mode = ExecutionMode.STANDARD_API,
+                    action = "Preflight (Blocked)",
+                    target = preset.id,
+                    success = false,
+                    summary = "Provider re-verification failed: ${t.message ?: "unknown error"}."
+                )
+                _uiState.update {
+                    it.copy(
+                        pendingConsentPreset = null,
+                        environment = null,
+                        activeMode = null,
+                        capability = null,
+                        modeState = GhostModeState.UNKNOWN,
+                        errorMessage = GhostNetworkManager.redactTelephonyLog(
+                            t.message ?: "Provider verification failed; preflight blocked."
+                        )
+                    )
+                }
+                return
+            }
+
+            val oem = GhostNetworkManager.classifyOem(Build.MANUFACTURER.orEmpty(), env.sdkInt)
+            val mode = GhostNetworkManager.selectBestExecutionMode(env)
+            val capability = LabCapabilityDetector.evaluate(
+                toolId = LabToolId.GHOST_NETWORK_CONTROLLER,
+                env = env,
+                preferredModes = listOf(ExecutionMode.SHIZUKU, ExecutionMode.ROOT)
+            )
             if (mode == null) {
                 recordHistory(
                     context = context,
@@ -172,29 +213,38 @@ class GhostNetworkViewModel {
                     action = "Preflight (Blocked)",
                     target = preset.id,
                     success = false,
-                    summary = "Provider unavailable; authorized Shizuku or Root is required."
+                    summary = "Provider unavailable at confirmation; authorized Shizuku or Root is required."
                 )
                 _uiState.update {
                     it.copy(
                         pendingConsentPreset = null,
+                        environment = env,
+                        activeMode = null,
+                        capability = capability,
+                        oemFamily = oem,
+                        modeState = if (env.sdkInt < 31) GhostModeState.UNSUPPORTED else GhostModeState.UNKNOWN,
                         errorMessage = "Cannot run preflight without an authorized Shizuku or Root provider."
                     )
                 }
                 return
             }
 
-            if (current.oemFamily !in preset.supportedOems || current.androidApiLevel !in preset.minApiLevel..preset.maxApiLevel) {
+            if (oem !in preset.supportedOems || env.sdkInt !in preset.minApiLevel..preset.maxApiLevel) {
                 recordHistory(
                     context = context,
                     mode = mode,
                     action = "Compatibility Guard",
                     target = preset.id,
                     success = false,
-                    summary = "Preset incompatible with ${current.oemFamily.name} (API ${current.androidApiLevel})."
+                    summary = "Preset incompatible with ${oem.name} (API ${env.sdkInt})."
                 )
                 _uiState.update {
                     it.copy(
                         pendingConsentPreset = null,
+                        environment = env,
+                        activeMode = mode,
+                        capability = capability,
+                        oemFamily = oem,
                         modeState = GhostModeState.UNSUPPORTED,
                         errorMessage = "Preset '${preset.name}' is not supported on this device/API level."
                     )
@@ -204,15 +254,15 @@ class GhostNetworkViewModel {
 
             val captured = mapOf(
                 "preset" to preset.id,
-                "oem" to current.oemFamily.name,
-                "api" to current.androidApiLevel.toString()
+                "oem" to oem.name,
+                "api" to env.sdkInt.toString()
             )
             val hash = GhostNetworkManager.computeSnapshotIntegritySha256(
                 presetId = preset.id,
                 targetSlots = listOf(0),
                 capturedValues = captured
             )
-            val existing = current.snapshot
+            val existing = _uiState.value.snapshot
             val snap = if (
                 existing != null &&
                 existing.presetId == preset.id &&
@@ -243,6 +293,10 @@ class GhostNetworkViewModel {
             _uiState.update {
                 it.copy(
                     pendingConsentPreset = null,
+                    environment = env,
+                    activeMode = mode,
+                    capability = capability,
+                    oemFamily = oem,
                     selectedPreset = preset,
                     snapshot = snap,
                     errorMessage = null,
@@ -332,22 +386,55 @@ class GhostNetworkViewModel {
         )
     }
 
-    private fun countScheduleConflicts(windows: List<GhostScheduleWindow>): Int {
+    internal fun countScheduleConflicts(windows: List<GhostScheduleWindow>): Int {
         val active = windows.filter { it.enabled }
+        val expanded = active.map { expandWeeklyIntervals(it) }
         var count = 0
-        for (i in active.indices) {
-            for (j in i + 1 until active.size) {
-                if (active[i].dayValues.intersect(active[j].dayValues).isNotEmpty()) {
-                    val aStart = active[i].startHour * 60 + active[i].startMinute
-                    val aEnd = active[i].endHour * 60 + active[i].endMinute
-                    val bStart = active[j].startHour * 60 + active[j].startMinute
-                    val bEnd = active[j].endHour * 60 + active[j].endMinute
-                    if (!active[i].isOvernight && !active[j].isOvernight && aStart < bEnd && bStart < aEnd) {
-                        count++
-                    }
+        for (i in expanded.indices) {
+            for (j in i + 1 until expanded.size) {
+                if (intervalsOverlap(expanded[i], expanded[j])) {
+                    count++
                 }
             }
         }
         return count
+    }
+
+    private fun expandWeeklyIntervals(window: GhostScheduleWindow): List<IntRange> {
+        val weekMinutes = 7 * 1440
+        val startMin = window.startHour * 60 + window.startMinute
+        val endMin = window.endHour * 60 + window.endMinute
+        val intervals = mutableListOf<IntRange>()
+        for (day in window.dayValues) {
+            if (day !in 1..7) continue
+            val dayOffset = (day - 1) * 1440
+            if (!window.isOvernight) {
+                if (startMin < endMin) {
+                    intervals.add((dayOffset + startMin) until (dayOffset + endMin))
+                }
+            } else {
+                val absStart = dayOffset + startMin
+                val absEnd = dayOffset + 1440 + endMin
+                if (absEnd <= weekMinutes) {
+                    intervals.add(absStart until absEnd)
+                } else {
+                    intervals.add(absStart until weekMinutes)
+                    val wrappedEnd = absEnd - weekMinutes
+                    if (wrappedEnd > 0) {
+                        intervals.add(0 until wrappedEnd)
+                    }
+                }
+            }
+        }
+        return intervals
+    }
+
+    private fun intervalsOverlap(aList: List<IntRange>, bList: List<IntRange>): Boolean {
+        for (a in aList) {
+            for (b in bList) {
+                if (a.first <= b.last && b.first <= a.last) return true
+            }
+        }
+        return false
     }
 }
