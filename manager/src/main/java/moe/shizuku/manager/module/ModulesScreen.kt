@@ -91,7 +91,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -169,8 +169,8 @@ fun ModulesScreen(
     var runningModuleId by remember { mutableStateOf<String?>(null) }
     var aiExplanation by remember { mutableStateOf<String?>(null) }
     var aiLoading by remember { mutableStateOf(false) }
-    val liveOutput by AdbModuleManager.liveOutput.collectAsState()
-    val reloadTick by AdbModuleManager.modulesReloadTick.collectAsState()
+    val liveOutput by AdbModuleManager.liveOutput.collectAsStateWithLifecycle()
+    val reloadTick by AdbModuleManager.modulesReloadTick.collectAsStateWithLifecycle()
     var liveLogHidden by remember { mutableStateOf(false) }
 
     LaunchedEffect(liveOutput?.moduleId, liveOutput?.kind, liveOutput?.running) {
