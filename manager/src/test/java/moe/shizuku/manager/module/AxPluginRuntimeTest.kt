@@ -86,7 +86,8 @@ class AxPluginRuntimeTest {
             trusted = true,
             backgroundAllowed = false,
             arch = "arm64-v8a",
-            extraEnv = mapOf("GAMESCALE_MODE" to "performance")
+            extraEnv = mapOf("GAMESCALE_MODE" to "performance"),
+            axeronLibDir = "/data/user/0/moe.shizuku.privileged.api/lib/arm64"
         )
 
         assertEquals("true", env["AXERON"])
@@ -367,7 +368,7 @@ class AxPluginRuntimeTest {
         val root = AxBridgeProtocol.capabilityProfileFor(AxBridgeProtocol.ExecutionMode.ROOT)
         assertTrue(root.supportsRootOnlyPlugins)
         assertTrue(root.supportsSystemProp)
-        assertTrue(root.supportsOverlayMounts)
+        assertFalse(root.supportsOverlayMounts)
         assertTrue(root.supportsPostFsData)
         assertEquals(AxBridgeProtocol.ROOT_AXERON_DIR, root.axeronDir)
     }
