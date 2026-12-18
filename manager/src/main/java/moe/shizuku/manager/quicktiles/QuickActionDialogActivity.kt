@@ -15,7 +15,7 @@ import androidx.activity.compose.setContent
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -149,7 +149,7 @@ fun QuickActionDialog(
         title = { Text(title, style = MaterialTheme.typography.titleLarge) },
         text = {
             LazyColumn(modifier = Modifier.fillMaxWidth()) {
-                items(actions, key = { item -> item.first }) { item ->
+                itemsIndexed(actions, key = { index, item -> "${index}:${item.first}" }) { _, item ->
                     Surface(
                         modifier = Modifier
                             .fillMaxWidth()

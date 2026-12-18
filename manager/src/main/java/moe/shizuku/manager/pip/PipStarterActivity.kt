@@ -15,12 +15,16 @@ import moe.shizuku.manager.utils.newShellProcess
 import java.io.BufferedReader
 import java.io.InputStreamReader
 import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 
 private object PipShellRunner {
     private val executor = Executors.newSingleThreadExecutor { runnable ->
         Thread(runnable, "pip-shell-runner").apply { isDaemon = true }
     }
-    private val errExecutor = Executors.newSingleThreadExecutor { runnable ->
+    private val cleanupExecutor = Executors.newSingleThreadExecutor { runnable ->
+        Thread(runnable, "pip-shell-cleanup").apply { isDaemon = true }
+    }
+    private val errExecutor = Executors.newCachedThreadPool { runnable ->
         Thread(runnable, "pip-shell-stderr").apply { isDaemon = true }
     }
 
@@ -29,8 +33,13 @@ private object PipShellRunner {
         fun onCommandError(error: String) {}
     }
 
-    fun command(command: String, listener: CommandResultListener) {
-        executor.execute {
+    fun command(
+        command: String,
+        listener: CommandResultListener,
+        priorityCleanup: Boolean = false
+    ) {
+        val targetExecutor = if (priorityCleanup) cleanupExecutor else executor
+        targetExecutor.execute {
             var process: Process? = null
             try {
                 process = newShellProcess(command)
@@ -57,8 +66,12 @@ private object PipShellRunner {
                         }
                     }
                 }
-                val errordata = runCatching { errFuture.get() }.getOrDefault("")
-                currentProcess.waitFor()
+                val errordata = errFuture.get(15L, TimeUnit.SECONDS)
+                if (!currentProcess.waitFor(15L, TimeUnit.SECONDS)) {
+                    currentProcess.destroyForcibly()
+                    listener.onCommandError("Command timed out")
+                    return@execute
+                }
                 if (errordata.isNotBlank()) {
                     listener.onCommandError(errordata)
                 } else {
@@ -281,7 +294,8 @@ class PipStarterActivity : ComponentActivity() {
                     override fun onCommandResult(output: String, done: Boolean) {
                         playVideo()
                     }
-                }
+                },
+                priorityCleanup = true
             )
         }
 

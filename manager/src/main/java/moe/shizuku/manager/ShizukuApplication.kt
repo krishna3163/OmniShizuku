@@ -116,13 +116,22 @@ class ShizukuApplication : Application() {
         moe.shizuku.manager.receiver.UserUnlockedStarter.registerIfLocked(this)
         moe.shizuku.manager.receiver.WatchdogAlarmReceiver.schedule(this)
 
-        // Defer disk I/O, PackageManager IPC, and non-critical module restores off the
-        // main thread onto a shared background scope to keep cold startup fast and avoid
-        // spawning multiple competing OS threads during first-frame rendering.
+        // Keep boot receiver registration synchronous so startup cannot race against
+        // a newer user toggle in SettingsScreen.
+        ShizukuSettings.updateBootReceiver(this)
+
+        // Restore pending assistant settings immediately on a dedicated coroutine so
+        // unrelated startup work cannot widen the overwrite window.
+        startupScope.launch {
+            runCatching { moe.shizuku.manager.manage.Activities.restorePending() }
+                .onFailure { Log.w("ShizukuApplication", "Failed to restore pending assistant settings", it) }
+        }
+
+        // Defer disk I/O and non-critical module initialization off the main thread
+        // onto the shared background scope to keep cold startup fast.
         startupScope.launch {
             runCatching { getExternalFilesDir(null)?.mkdirs() }
             runCatching { getExternalMediaDirs()?.firstOrNull()?.mkdirs() }
-            runCatching { ShizukuSettings.updateBootReceiver(this@ShizukuApplication) }
             runCatching { moe.shizuku.manager.legacy.LegacyRishCompatibilityManager.init(this@ShizukuApplication) }
                 .onFailure { Log.w("ShizukuApplication", "Legacy Rish compatibility init failed", it) }
             runCatching {
@@ -130,7 +139,6 @@ class ShizukuApplication : Application() {
                     moe.shizuku.manager.service.HidingWatchService.refresh(this@ShizukuApplication)
                 }
             }
-            runCatching { moe.shizuku.manager.manage.Activities.restorePending() }
         }
     }
 
