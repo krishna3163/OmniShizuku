@@ -22,6 +22,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ArrowDownward
 import androidx.compose.material.icons.rounded.ArrowUpward
+import androidx.compose.material.icons.rounded.BatteryChargingFull
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.DonutLarge
 import androidx.compose.material.icons.rounded.Info
@@ -39,6 +40,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -66,6 +68,7 @@ import moe.shizuku.manager.BuildConfig
 import moe.shizuku.manager.R
 import moe.shizuku.manager.ShizukuSettings
 import moe.shizuku.manager.compat.DeviceCompatibilityHelper
+import moe.shizuku.manager.manage.DeviceInfo
 import moe.shizuku.manager.model.ServiceStatus
 import moe.shizuku.manager.ui.component.LiveDeviceMetrics
 import moe.shizuku.manager.ui.component.LiveMetricsCollector
@@ -113,11 +116,22 @@ internal fun HomeLiveDeviceInfoSection(
 
     val collector = remember(context) { LiveMetricsCollector(context) }
     var metrics by remember { mutableStateOf(LiveDeviceMetrics()) }
-    val cpuHistory = remember { mutableListOf<Float>() }
-    val ramHistory = remember { mutableListOf<Float>() }
-    val tempHistory = remember { mutableListOf<Float>() }
-    val rxHistory = remember { mutableListOf<Float>() }
-    val txHistory = remember { mutableListOf<Float>() }
+    val cpuHistory = remember { mutableStateListOf<Float>() }
+    val ramHistory = remember { mutableStateListOf<Float>() }
+    val tempHistory = remember { mutableStateListOf<Float>() }
+    val rxHistory = remember { mutableStateListOf<Float>() }
+    val txHistory = remember { mutableStateListOf<Float>() }
+    var historyLevels by remember { mutableStateOf<List<Float>>(emptyList()) }
+    var historyTemps by remember { mutableStateOf<List<Float>>(emptyList()) }
+
+    LaunchedEffect(isStarted) {
+        if (!isStarted) return@LaunchedEffect
+        val history = withContext(Dispatchers.IO) {
+            runCatching { DeviceInfo.snapshot()?.history.orEmpty() }.getOrDefault(emptyList())
+        }
+        historyLevels = history.mapNotNull { it.level?.toFloat() }
+        historyTemps = history.mapNotNull { it.temperatureC?.toFloat() }
+    }
 
     LaunchedEffect(isStarted, collector) {
         if (!isStarted) {
@@ -128,18 +142,14 @@ internal fun HomeLiveDeviceInfoSection(
         while (isActive) {
             val sampled = withContext(Dispatchers.IO) { collector.sample() }
             metrics = sampled
-            val cpuPct = sampled.cpuPercent?.toFloat()?.coerceIn(0f, 100f) ?: 0f
-            val ramPct = if (sampled.ramTotalBytes > 0) {
-                (sampled.ramUsedBytes.toFloat() / sampled.ramTotalBytes.toFloat() * 100f).coerceIn(0f, 100f)
-            } else 0f
-            val tempC = sampled.batteryTemperatureC?.toFloat()?.coerceIn(0f, 80f) ?: 28f
-            val rxKb = ((sampled.rxSpeedBps ?: 0.0) / 1024.0).toFloat().coerceAtLeast(0f)
-            val txKb = ((sampled.txSpeedBps ?: 0.0) / 1024.0).toFloat().coerceAtLeast(0f)
-            appendHistorySample(cpuHistory, cpuPct)
-            appendHistorySample(ramHistory, ramPct)
-            appendHistorySample(tempHistory, tempC)
-            appendHistorySample(rxHistory, rxKb)
-            appendHistorySample(txHistory, txKb)
+            sampled.cpuPercent?.toFloat()?.coerceIn(0f, 100f)?.let { appendHistorySample(cpuHistory, it) }
+            if (sampled.ramTotalBytes > 0) {
+                val ramPct = (sampled.ramUsedBytes.toFloat() / sampled.ramTotalBytes.toFloat() * 100f).coerceIn(0f, 100f)
+                appendHistorySample(ramHistory, ramPct)
+            }
+            sampled.batteryTemperatureC?.toFloat()?.coerceIn(0f, 80f)?.let { appendHistorySample(tempHistory, it) }
+            sampled.rxSpeedBps?.let { appendHistorySample(rxHistory, (it / 1024.0).toFloat().coerceAtLeast(0f)) }
+            sampled.txSpeedBps?.let { appendHistorySample(txHistory, (it / 1024.0).toFloat().coerceAtLeast(0f)) }
             delay(2000L)
         }
     }
@@ -222,6 +232,8 @@ internal fun HomeLiveDeviceInfoSection(
                         accentColor = MaterialTheme.colorScheme.primary,
                         samples = cpuHistory.toList(),
                         maxScale = 100f,
+                        autoScale = true,
+                        minSpan = 10f,
                         footer = metrics.cpuPercent?.let { String.format(Locale.US, "%.1f%% active", it) } ?: "Sampling…"
                     )
                     TelemetryGridTile(
@@ -232,6 +244,8 @@ internal fun HomeLiveDeviceInfoSection(
                         accentColor = successColor,
                         samples = ramHistory.toList(),
                         maxScale = 100f,
+                        autoScale = true,
+                        minSpan = 4f,
                         footer = "${formatGigabytes(metrics.ramUsedBytes)} / ${formatGigabytes(metrics.ramTotalBytes)} GB"
                     )
                 }
@@ -249,6 +263,8 @@ internal fun HomeLiveDeviceInfoSection(
                         accentColor = warningColor,
                         samples = tempHistory.toList(),
                         maxScale = 70f,
+                        autoScale = true,
+                        minSpan = 2f,
                         footer = if (tempC >= 42.0) "Warm state" else "Normal range"
                     )
                     StorageGridTile(
@@ -283,6 +299,45 @@ internal fun HomeLiveDeviceInfoSection(
                         samples = txHistory.toList(),
                         maxScale = null,
                         footer = "Total ${formatDataSize(metrics.totalTxBytes)}"
+                    )
+                }
+
+                // Row 4: Battery History & Temperature History (from DeviceInfo / dumpsys batterystats)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    TelemetryGridTile(
+                        modifier = Modifier.weight(1f),
+                        icon = Icons.Rounded.BatteryChargingFull,
+                        label = "Battery History",
+                        value = historyLevels.lastOrNull()?.let { "${it.toInt()}%" } ?: "—",
+                        accentColor = MaterialTheme.colorScheme.primary,
+                        samples = historyLevels,
+                        maxScale = 100f,
+                        autoScale = true,
+                        minSpan = 5f,
+                        footer = if (historyLevels.size >= 2) {
+                            "${historyLevels.first().toInt()}% → ${historyLevels.last().toInt()}%"
+                        } else {
+                            "Waiting for stats…"
+                        }
+                    )
+                    TelemetryGridTile(
+                        modifier = Modifier.weight(1f),
+                        icon = Icons.Rounded.Thermostat,
+                        label = "Temp History",
+                        value = historyTemps.lastOrNull()?.let { String.format(Locale.US, "%.1f °C", it) } ?: "—",
+                        accentColor = MaterialTheme.colorScheme.tertiary,
+                        samples = historyTemps,
+                        maxScale = 70f,
+                        autoScale = true,
+                        minSpan = 2f,
+                        footer = if (historyTemps.size >= 2) {
+                            String.format(Locale.US, "%.0f–%.0f °C", historyTemps.min(), historyTemps.max())
+                        } else {
+                            "Waiting for stats…"
+                        }
                     )
                 }
             }
@@ -411,6 +466,8 @@ private fun TelemetryGridTile(
     accentColor: Color,
     samples: List<Float>,
     maxScale: Float?,
+    autoScale: Boolean = false,
+    minSpan: Float = 1f,
     footer: String
 ) {
     Surface(
@@ -462,6 +519,8 @@ private fun TelemetryGridTile(
                     samples = samples,
                     lineColor = accentColor,
                     maxScale = maxScale,
+                    autoScale = autoScale,
+                    minSpan = minSpan,
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(24.dp)

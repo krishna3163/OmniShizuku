@@ -19,43 +19,41 @@ enum class ModuleInstallProblem {
     TOO_LARGE,
 
     /** A script bigger than a script can be. */
-    SCRIPT_TOO_LARGE
+    SCRIPT_TOO_LARGE,
+
+    /** Declared `axeronPlugin` version is missing, non-numeric, or newer than the host supports. */
+    INCOMPATIBLE_AXPLUGIN
 }
 
-class ModuleInstallException(val problem: ModuleInstallProblem) : Exception(problem.name)
+class ModuleInstallException(val problem: ModuleInstallProblem, detail: String? = null) :
+    Exception(detail ?: problem.name)
 
 /**
- * What installing a module is allowed to do, and the checks that keep it to that.
+ * Single source of truth for module/plugin archive validation limits and transactional install.
  *
- * Everything here treats the zip as hostile, because it is: a module is an arbitrary file from
- * GitHub that we unpack into the app's own storage and then run through Shizuku as shell. The
- * limits are the ones the ADB module format settled on - the same numbers the forks that implement
- * it use - and they are all enforced while reading, before anything is written.
+ * Shared by [AdbModuleManager] and direct archive installers so limits and safety checks cannot drift.
  */
 object ModulePackage {
 
     /** The most entries a module zip may have. */
-    const val MAX_ENTRIES = 2048
+    const val MAX_ENTRIES = 1024
 
-    /** The most a module may unpack to. */
-    const val MAX_TOTAL_BYTES = 200L * 1024 * 1024
+    /** The most a module may unpack to (64 MB). */
+    const val MAX_TOTAL_BYTES = 64L * 1024 * 1024
 
-    /** The most a script inside a module may weigh. */
-    const val MAX_SCRIPT_BYTES = 256L * 1024
+    /** The most a single shell script inside a module may weigh (512 KB). */
+    const val MAX_SCRIPT_BYTES = 512L * 1024
 
     /**
      * Whether [name] may be unpacked to.
      *
-     * A zip entry is a name the archive chooses, so an entry called `../../shared_prefs/x.xml` or
-     * `/data/data/<package>/files/steal` is a write to a place the module was never given. Only
-     * relative names are allowed, and only ones that stay inside: a `..` anywhere in the path
-     * climbs out, however it is spelled.
+     * Only relative names that stay strictly inside the target directory are allowed.
      */
     fun isSafeEntry(name: String): Boolean {
         if (name.isEmpty()) return false
         if (name.startsWith("/") || name.startsWith("\\")) return false
         if (name.contains('\u0000')) return false
-        // Windows-style absolute names, and drive letters: not paths this ever means to write.
+        // Windows-style absolute names and drive letters.
         if (name.length >= 2 && name[1] == ':') return false
 
         return name.split('/', '\\').none { it == ".." }
@@ -64,75 +62,110 @@ object ModulePackage {
     /** Whether a directory entry of this name is a script, which has its own size limit. */
     fun isScript(name: String): Boolean = name.endsWith(".sh", ignoreCase = true)
 
-    /** The name [install] unpacks into before it knows what the module is called. */
     private const val STAGING = ".installing"
+    private const val BACKUP = ".backup"
 
     /**
-     * Installs the module in [zip] under [root], and answers with it.
+     * Transactionally installs the module in [zip] under [root].
      *
-     * Two names are involved and neither is trusted: the zip is unpacked into a staging directory
-     * whose name is ours, and only once its `module.prop` has named it is that directory renamed to
-     * the id - so a refused zip never leaves something that looks installed, and a module can never
-     * choose where it lands. A module with that id already installed is replaced, which is what
-     * installing a newer zip over an older one means.
+     * If [requireAxPlugin] is true, the archive must contain a valid `axeronPlugin=<int>`
+     * compatible with [AxBridgeProtocol.AXERON_SERVER_VERSION]. Existing installations are
+     * preserved in a backup directory until the new staged installation is verified.
      */
-    fun install(root: File, zip: InputStream): AdbModule {
+    fun install(
+        root: File,
+        zip: InputStream,
+        requireAxPlugin: Boolean = false
+    ): AdbModule {
         root.mkdirs()
 
         val staging = File(root, STAGING)
         staging.deleteRecursively()
         staging.mkdirs()
 
+        var backup: File? = null
+        var installed: File? = null
+        var movedToInstalled = false
+
         try {
             val prop = extract(zip, staging)
 
-            val installed = File(root, prop.id)
-            installed.deleteRecursively()
-
-            if (!staging.renameTo(installed)) {
-                throw ModuleInstallException(ModuleInstallProblem.NOT_A_MODULE)
+            if (requireAxPlugin) {
+                when (val validation = AxBridgeProtocol.validateAxPlugin(prop)) {
+                    is AxBridgeProtocol.AxPluginValidationResult.Incompatible -> {
+                        throw ModuleInstallException(
+                            ModuleInstallProblem.INCOMPATIBLE_AXPLUGIN,
+                            validation.reason
+                        )
+                    }
+                    is AxBridgeProtocol.AxPluginValidationResult.Compatible -> Unit
+                }
             }
 
-            return AdbModuleManager.readModule(installed)
-                ?: throw ModuleInstallException(ModuleInstallProblem.NOT_A_MODULE)
+            val target = File(root, prop.id)
+            installed = target
+            if (target.exists()) {
+                val backupDir = File(root, ".${prop.id}$BACKUP")
+                backupDir.deleteRecursively()
+                if (!target.renameTo(backupDir)) {
+                    throw ModuleInstallException(ModuleInstallProblem.NOT_A_MODULE, "Unable to back up existing module.")
+                }
+                backup = backupDir
+            }
+
+            if (!staging.renameTo(target)) {
+                throw ModuleInstallException(ModuleInstallProblem.NOT_A_MODULE, "Unable to move staged module into place.")
+            }
+            movedToInstalled = true
+
+            val module = AdbModuleManager.readModule(target)
+                ?: throw ModuleInstallException(ModuleInstallProblem.NOT_A_MODULE, "Installed module is unreadable.")
+
+            backup?.deleteRecursively()
+            return module
         } catch (e: Throwable) {
             staging.deleteRecursively()
+            if (movedToInstalled) {
+                installed?.deleteRecursively()
+            }
+            if (backup != null && installed != null && !installed.exists()) {
+                backup.renameTo(installed)
+            }
             throw e
         }
     }
 
-    /**
-     * Unpacks [zip] into [dest], and answers with the module it held.
-     *
-     * Every refusal throws, and the caller is expected to have [dest] thrown away with it.
-     */
     private fun extract(zip: InputStream, dest: File): ModuleProp {
         var entries = 0
         var total = 0L
         var propText: String? = null
+        val destCanonical = dest.canonicalPath
 
         ZipInputStream(zip.buffered()).use { stream ->
             while (true) {
                 val entry = stream.nextEntry ?: break
 
                 if (!isSafeEntry(entry.name)) {
-                    throw ModuleInstallException(ModuleInstallProblem.UNSAFE_PATH)
+                    throw ModuleInstallException(ModuleInstallProblem.UNSAFE_PATH, "Unsafe ZIP entry: ${entry.name}")
                 }
 
                 if (++entries > MAX_ENTRIES) {
                     throw ModuleInstallException(ModuleInstallProblem.TOO_MANY_ENTRIES)
                 }
 
+                val target = File(dest, entry.name)
+                val targetCanonical = target.canonicalPath
+                if (targetCanonical != destCanonical && !targetCanonical.startsWith(destCanonical + File.separator)) {
+                    throw ModuleInstallException(ModuleInstallProblem.UNSAFE_PATH, "ZIP entry escapes target: ${entry.name}")
+                }
+
                 if (entry.isDirectory) {
-                    File(dest, entry.name).mkdirs()
+                    target.mkdirs()
                     continue
                 }
 
-                val target = File(dest, entry.name)
                 target.parentFile?.mkdirs()
 
-                // Read it in, counting as we go: the declared size in the entry header is the
-                // archive's claim about itself, and this is the one that cannot be lied about.
                 val limit = if (isScript(entry.name)) MAX_SCRIPT_BYTES else Long.MAX_VALUE
                 var written = 0L
                 target.outputStream().use { output ->
@@ -145,7 +178,7 @@ object ModulePackage {
                         total += read
 
                         if (written > limit) {
-                            throw ModuleInstallException(ModuleInstallProblem.SCRIPT_TOO_LARGE)
+                            throw ModuleInstallException(ModuleInstallProblem.SCRIPT_TOO_LARGE, "Script too large: ${entry.name}")
                         }
                         if (total > MAX_TOTAL_BYTES) {
                             throw ModuleInstallException(ModuleInstallProblem.TOO_LARGE)

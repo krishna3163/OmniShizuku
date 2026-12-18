@@ -86,13 +86,21 @@ class AxPluginRuntimeTest {
             trusted = true,
             backgroundAllowed = false,
             arch = "arm64-v8a",
-            extraEnv = mapOf("GAMESCALE_MODE" to "performance")
+            extraEnv = mapOf("GAMESCALE_MODE" to "performance"),
+            axeronLibDir = "/data/user/0/moe.shizuku.privileged.api/lib/arm64"
         )
 
         assertEquals("true", env["AXERON"])
-        assertEquals(AxBridgeProtocol.AXERON_VERSION, env["AXERONVER"])
-        assertEquals(AxBridgeProtocol.AXERON_VERSION_CODE.toString(), env["AXERONVERCODE"])
+        assertEquals(AxBridgeProtocol.AXERON_SERVER_VERSION.toString(), env["AXERONVER"])
+        assertNull(env["AXERONVERCODE"])
         assertEquals("gamescale", env["AXERON_PLUGIN"])
+        assertEquals("axeron", env["HOSTNAME"])
+        assertEquals("true", env["KSU"])
+        assertEquals(AxBridgeProtocol.SHELL_AXERON_DIR, env["AXERONDIR"])
+        assertTrue(env["AXERONBIN"]!!.endsWith("/bin"))
+        assertTrue(env["AXERONXBIN"]!!.endsWith("/xbin"))
+        assertTrue(env["AXERONLIB"]!!.contains("lib"))
+        assertNotNull(env["TMPDIR"])
         assertEquals("performance", env["GAMESCALE_MODE"])
         assertTrue(env["PATH"]!!.startsWith("/data/user/0/moe.shizuku.privileged.api/files/adb_modules/gamescale/system/bin:"))
     }
@@ -214,7 +222,7 @@ class AxPluginRuntimeTest {
     }
 
     @Test
-    fun axManagerPluginGetsFullPermissionsEvenInSafeMode() {
+    fun axManagerPluginDoesNotBypassSafeModeOrTrust() {
         val dir = tempFolder.newFolder("ax_plugin_safe")
         val webRoot = File(dir, "webroot").apply { mkdirs() }
         val module = AdbModule(
@@ -248,20 +256,121 @@ class AxPluginRuntimeTest {
         )
 
         val perms = info.getJSONObject("permissions")
-        assertTrue(perms.getBoolean("action"))
-        assertTrue(perms.getBoolean("service"))
-        assertTrue(perms.getBoolean("webBridge"))
-        assertTrue(perms.getBoolean("webNetwork"))
-        assertTrue(perms.getBoolean("webDownload"))
+        assertFalse(perms.getBoolean("action"))
+        assertFalse(perms.getBoolean("service"))
+        assertFalse(perms.getBoolean("webBridge"))
+        assertFalse(perms.getBoolean("webNetwork"))
+        assertFalse(perms.getBoolean("webDownload"))
 
-        assertTrue(ModuleWebUi.canUseShellBridge(module, ModuleAccessMode.SAFE, trusted = false))
-        assertTrue(ModuleWebUi.canRunService(module, ModuleAccessMode.SAFE, backgroundAllowed = false))
+        assertFalse(ModuleWebUi.canUseShellBridge(module, ModuleAccessMode.SAFE, trusted = false))
+        assertFalse(ModuleWebUi.canRunService(module, ModuleAccessMode.SAFE, backgroundAllowed = false))
         val webUiInfo = JSONObject(
             ModuleWebUi.moduleInfoJson(module, ModuleAccessMode.SAFE, trusted = false, backgroundAllowed = false)
         )
-        assertTrue(webUiInfo.getJSONObject("permissions").getBoolean("webBridge"))
-        assertTrue(webUiInfo.getJSONObject("permissions").getBoolean("webNetwork"))
-        assertTrue(webUiInfo.getJSONObject("permissions").getBoolean("webDownload"))
+        assertFalse(webUiInfo.getJSONObject("permissions").getBoolean("webBridge"))
+        assertFalse(webUiInfo.getJSONObject("permissions").getBoolean("webNetwork"))
+        assertFalse(webUiInfo.getJSONObject("permissions").getBoolean("webDownload"))
+    }
+
+    @Test
+    fun strictAxPluginValidationRejectsInvalidIdsAndUnsupportedVersions() {
+        assertTrue(AxBridgeProtocol.isValidAxPluginId("CrimsonFlux"))
+        assertTrue(AxBridgeProtocol.isValidAxPluginId("gamescale_v2.0"))
+        assertFalse(AxBridgeProtocol.isValidAxPluginId("1bad"))
+        assertFalse(AxBridgeProtocol.isValidAxPluginId("Bad Plugin"))
+        assertFalse(AxBridgeProtocol.isValidAxPluginId("../escape"))
+
+        val validProp = ModuleProp.parse("id=CrimsonFlux\nname=CrimsonFlux\naxeronPlugin=19100")
+        assertNotNull(validProp)
+        assertTrue(validProp!!.isAxManagerPlugin)
+        assertTrue(AxBridgeProtocol.validateAxPlugin(validProp) is AxBridgeProtocol.AxPluginValidationResult.Compatible)
+
+        val tooNewProp = ModuleProp.parse("id=FuturePlugin\nname=Future\naxeronPlugin=999999")
+        assertNotNull(tooNewProp)
+        assertTrue(AxBridgeProtocol.validateAxPlugin(tooNewProp!!) is AxBridgeProtocol.AxPluginValidationResult.Incompatible)
+
+        val regularMagiskProp = ModuleProp.parse("id=magisk_only\nname=MagiskMod")
+        assertNotNull(regularMagiskProp)
+        assertFalse(regularMagiskProp!!.isAxManagerPlugin)
+        assertTrue(AxBridgeProtocol.validateAxPlugin(regularMagiskProp) is AxBridgeProtocol.AxPluginValidationResult.Incompatible)
+    }
+
+    @Test
+    fun forgedAxeronMetadataDoesNotGrantElevatedPermissions() {
+        val dir = tempFolder.newFolder("forged_ax")
+        val webRoot = File(dir, "webroot").apply { mkdirs() }
+        val forged = AdbModule(
+            id = "ax_fake_module",
+            name = "Fake Axeron",
+            version = "1.0",
+            versionCode = 1L,
+            author = "Untrusted",
+            description = "Pretends to be AxManager plugin",
+            directory = dir,
+            banner = null,
+            webRoot = webRoot,
+            declaresShellBridge = true,
+            actionScript = File(dir, "action.sh"),
+            serviceScript = File(dir, "service.sh"),
+            logsDir = File(dir, "logs"),
+            sizeBytes = 512L,
+            enabled = true,
+            axeronPlugin = 30000L
+        )
+        assertFalse(ModuleWebUi.canUseShellBridge(forged, ModuleAccessMode.SAFE, trusted = false))
+        assertFalse(ModuleWebUi.canRunService(forged, ModuleAccessMode.SAFE, backgroundAllowed = true))
+        val info = JSONObject(
+            ModuleWebUi.moduleInfoJson(forged, ModuleAccessMode.SAFE, trusted = false, backgroundAllowed = false)
+        )
+        assertFalse(info.getJSONObject("permissions").getBoolean("webBridge"))
+        assertFalse(info.getJSONObject("permissions").getBoolean("webNetwork"))
+        assertFalse(info.getJSONObject("permissions").getBoolean("webDownload"))
+    }
+
+    @Test
+    fun safeProcessCwdAndWrapCommandPreventPrivateAppDirChdir() {
+        val privateDir = "/data/user/0/com.krishna.omnishizuku/files/adb_modules/CrimsonFlux"
+        assertTrue(AxBridgeProtocol.isPrivateAppStoragePath(privateDir))
+        assertTrue(AxBridgeProtocol.isPrivateAppStoragePath("/data/data/com.krishna.omnishizuku/files/x"))
+        assertFalse(AxBridgeProtocol.isPrivateAppStoragePath("/data/local/tmp/omnishizuku_ax_runtime/CrimsonFlux"))
+
+        assertEquals(
+            AxBridgeProtocol.SAFE_PROCESS_CWD,
+            AxBridgeProtocol.resolveSafeProcessCwd(privateDir, null)
+        )
+        assertEquals(
+            "/data/local/tmp/omnishizuku_ax_runtime/CrimsonFlux",
+            AxBridgeProtocol.resolveSafeProcessCwd(privateDir, "/data/local/tmp/omnishizuku_ax_runtime/CrimsonFlux")
+        )
+        val wrapped = AxBridgeProtocol.wrapCommandWithCwd("cfx status", "/data/local/tmp/omnishizuku_ax_runtime/CrimsonFlux")
+        assertTrue(wrapped.contains("cd '/data/local/tmp/omnishizuku_ax_runtime/CrimsonFlux'"))
+        assertTrue(wrapped.contains("cfx status"))
+    }
+
+    @Test
+    fun axeronEsModuleAndCspHeaderPresent() {
+        val axJs = AxBridgeProtocol.buildAxeronEsModule()
+        assertTrue(axJs.contains("exec"))
+        assertTrue(axJs.contains("spawn"))
+        assertTrue(AxBridgeProtocol.CSP_HEADER_VALUE.contains("frame-src"))
+        assertTrue(AxBridgeProtocol.CSP_HEADER_VALUE.contains("form-action"))
+    }
+
+    @Test
+    fun capabilityProfileDistinguishesShizukuShellAndRootModes() {
+        val shell = AxBridgeProtocol.capabilityProfileFor(AxBridgeProtocol.ExecutionMode.SHIZUKU_SHELL)
+        assertFalse(shell.supportsRootOnlyPlugins)
+        assertFalse(shell.supportsSystemProp)
+        assertFalse(shell.supportsOverlayMounts)
+        assertFalse(shell.supportsPostFsData)
+        assertEquals(AxBridgeProtocol.SHELL_AXERON_DIR, shell.axeronDir)
+
+        val root = AxBridgeProtocol.capabilityProfileFor(AxBridgeProtocol.ExecutionMode.ROOT)
+        assertTrue(root.supportsRootOnlyPlugins)
+        assertTrue(root.supportsSystemProp)
+        assertFalse(root.supportsOverlayMounts)
+        assertTrue(root.supportsPostFsData)
+        assertEquals(AxBridgeProtocol.ROOT_AXERON_DIR, root.axeronDir)
     }
 
     @Test

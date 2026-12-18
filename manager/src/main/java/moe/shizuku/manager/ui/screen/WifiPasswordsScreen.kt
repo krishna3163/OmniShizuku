@@ -452,49 +452,9 @@ fun WifiPasswordsScreen(bottomPadding: Dp, onBack: () -> Unit) {
                         )
                     }
 
-                SearchField(query = query, onQuery = { query = it })
-
-                connected?.let { ssid ->
-                    CurrentConnectionCard(
-                        ssid = ssid,
-                        details = linkDetails,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
-                    )
-                }
-
-                // Said before anything is tried rather than only when Connect is tapped: with the
-                // radio off, the menu's own answer is the only place the reason would appear.
-                if (radioOn == false) {
-                    Text(
-                        text = stringResource(R.string.wifi_passwords_wifi_off_hint),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
-                    )
-                }
-
                 val weakNetworkCount = current.items.count {
                     it.security.equals("Open", ignoreCase = true) ||
                         it.security.equals("WEP", ignoreCase = true)
-                }
-                if (weakNetworkCount > 0) {
-                    Text(
-                        text = stringResource(R.string.wifi_passwords_weak_security_warning, weakNetworkCount),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
-                    )
-                }
-
-                if (rows.isEmpty()) {
-                    CenteredMessage {
-                        Text(
-                            text = stringResource(R.string.wifi_passwords_no_match),
-                            style = MaterialTheme.typography.bodyMedium,
-                            textAlign = TextAlign.Center
-                        )
-                    }
-                    return@Column
                 }
 
                 Box(
@@ -514,6 +474,59 @@ fun WifiPasswordsScreen(bottomPadding: Dp, onBack: () -> Unit) {
                         ),
                         verticalArrangement = Arrangement.spacedBy(13.dp)
                     ) {
+                        // Collapsible top section: search, active Wi-Fi card, and hints scroll away cleanly
+                        item(key = "wifi_search_bar") {
+                            SearchField(query = query, onQuery = { query = it })
+                        }
+
+                        connected?.let { ssid ->
+                            item(key = "wifi_current_connection") {
+                                CurrentConnectionCard(
+                                    ssid = ssid,
+                                    details = linkDetails,
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                            }
+                        }
+
+                        if (radioOn == false) {
+                            item(key = "wifi_off_hint") {
+                                Text(
+                                    text = stringResource(R.string.wifi_passwords_wifi_off_hint),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(horizontal = 4.dp)
+                                )
+                            }
+                        }
+
+                        if (weakNetworkCount > 0) {
+                            item(key = "wifi_weak_warning") {
+                                Text(
+                                    text = stringResource(R.string.wifi_passwords_weak_security_warning, weakNetworkCount),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.error,
+                                    modifier = Modifier.padding(horizontal = 4.dp)
+                                )
+                            }
+                        }
+
+                        if (rows.isEmpty()) {
+                            item(key = "wifi_no_match") {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(vertical = 48.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = stringResource(R.string.wifi_passwords_no_match),
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        textAlign = TextAlign.Center
+                                    )
+                                }
+                            }
+                        } else {
                     items(rows, key = { it.ssid }) { network ->
                         val isConnected = network.ssid == connected
                         val isRevealed = network.ssid in revealed
@@ -686,6 +699,7 @@ fun WifiPasswordsScreen(bottomPadding: Dp, onBack: () -> Unit) {
                             )
                         }
                     }
+                        }
                 }
 
                     ScrollToTopButton(
@@ -1132,7 +1146,7 @@ private fun SearchField(query: String, onQuery: (String) -> Unit) {
         shape = MaterialTheme.shapes.extraLarge,
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 4.dp)
+            .padding(vertical = 4.dp)
             .televisionTextInput(MaterialTheme.shapes.extraLarge)
     )
 }

@@ -17,17 +17,51 @@ function setHost(){
  const ok=bridge();$("hostState").textContent=ok?"Host connected":"Host unavailable";
  $("hostState").className="state "+(ok?"state-ok":"state-warn");
  $("bridgeNotice").classList.toggle("connected",ok);
- $("bridgeNotice").innerHTML=ok?"<strong>OmniShizuku bridge connected</strong><p>Module WebUI is running inside the host. Checks execute only when you tap Run.</p>":"<strong>Waiting for OmniShizuku WebUI host</strong><p>Open this page from Modules → OmniShizuku Quick Settings Tiles → WebUI. Enable the module and allow its WebUI shell bridge in the module access settings. Safe mode blocks shell execution.</p>";
+ const title=document.createElement("strong");
+ const body=document.createElement("p");
+ if(ok){
+  title.textContent="OmniShizuku bridge connected";
+  body.textContent="Module WebUI is running inside the host. Checks execute only when you tap Run.";
+ }else{
+  title.textContent="Waiting for OmniShizuku WebUI host";
+  body.textContent="Open this page from Modules → OmniShizuku Quick Settings Tiles → WebUI. Enable the module and allow its WebUI shell bridge in the module access settings. Safe mode blocks shell execution.";
+ }
+ $("bridgeNotice").replaceChildren(title,body);
  $("runAll").disabled=!ok||busy;
 }
 function renderFilters(){
- $("filters").innerHTML=categories.map(c=>'<button class="filter '+(active===c?"active":"")+'" data-category="'+c+'">'+labels[c]+'</button>').join("");
- $("filters").querySelectorAll("button").forEach(b=>b.addEventListener("click",()=>{active=b.dataset.category;renderFilters();renderTiles()}));
+ const buttons=categories.map(c=>{
+  const b=document.createElement("button");
+  b.className="filter"+(active===c?" active":"");
+  b.dataset.category=c;
+  b.textContent=labels[c];
+  b.addEventListener("click",()=>{active=b.dataset.category;renderFilters();renderTiles()});
+  return b;
+ });
+ $("filters").replaceChildren(...buttons);
 }
 function readControl(c){const r=parse(window.Shizuku.exec(c.read));return (r.stdout||"").trim()}
 function renderControls(){
- $("quickControls").innerHTML=controls.map(c=>'<article class="control-card"><div><strong>'+c.name+'</strong><div id="state-'+c.id+'" class="control-state">Tap refresh to read</div></div><button data-control="'+c.id+'" disabled>Toggle</button></article>').join("");
- $("quickControls").querySelectorAll("[data-control]").forEach(b=>b.addEventListener("click",()=>toggleControl(b.dataset.control)));
+ const cards=controls.map(c=>{
+  const article=document.createElement("article");
+  article.className="control-card";
+  const wrap=document.createElement("div");
+  const strong=document.createElement("strong");
+  strong.textContent=c.name;
+  const state=document.createElement("div");
+  state.id="state-"+c.id;
+  state.className="control-state";
+  state.textContent="Tap refresh to read";
+  wrap.append(strong,state);
+  const btn=document.createElement("button");
+  btn.dataset.control=c.id;
+  btn.disabled=true;
+  btn.textContent="Toggle";
+  btn.addEventListener("click",()=>toggleControl(btn.dataset.control));
+  article.append(wrap,btn);
+  return article;
+ });
+ $("quickControls").replaceChildren(...cards);
  refreshControls();
 }
 function refreshControls(){
@@ -54,8 +88,31 @@ function toggleControl(id){
 function renderTiles(){
  const filtered=tiles.filter(t=>(active==="all"||t.category===active)&&((t.title+" "+t.description+" "+labels[t.category]).toLowerCase().includes(query)));
  $("resultCount").textContent=filtered.length+" of "+tiles.length+" checks";
- $("tileGrid").innerHTML=filtered.map((t)=>{const i=tiles.indexOf(t);return '<article class="tile"><div><div class="tile-top"><span class="category">'+labels[t.category]+'</span></div><h3>'+escapeHtml(t.title)+'</h3><p>'+escapeHtml(t.description)+'</p></div><button data-run="'+i+'" '+(!bridge()||busy?"disabled":"")+'>Run check</button></article>'}).join("");
- $("tileGrid").querySelectorAll("[data-run]").forEach(b=>b.addEventListener("click",()=>runOne(Number(b.dataset.run))));
+ const cards=filtered.map(t=>{
+  const i=tiles.indexOf(t);
+  const article=document.createElement("article");
+  article.className="tile";
+  const body=document.createElement("div");
+  const top=document.createElement("div");
+  top.className="tile-top";
+  const cat=document.createElement("span");
+  cat.className="category";
+  cat.textContent=labels[t.category];
+  top.appendChild(cat);
+  const h3=document.createElement("h3");
+  h3.textContent=t.title;
+  const p=document.createElement("p");
+  p.textContent=t.description;
+  body.append(top,h3,p);
+  const btn=document.createElement("button");
+  btn.dataset.run=String(i);
+  btn.disabled=!bridge()||busy;
+  btn.textContent="Run check";
+  btn.addEventListener("click",()=>runOne(Number(btn.dataset.run)));
+  article.append(body,btn);
+  return article;
+ });
+ $("tileGrid").replaceChildren(...cards);
 }
 function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 function output(title,meta,text){$("outputTitle").textContent=title;$("outputMeta").textContent=meta;$("output").textContent=text}

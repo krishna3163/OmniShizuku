@@ -212,6 +212,53 @@ class ModuleJsBridge(
 
         @JavascriptInterface
         fun removeFile(path: String?): Boolean = this@ModuleJsBridge.removeFile(path)
+
+        @JavascriptInterface
+        fun fileOutputStream(path: String?): String = fileOutputStream(path, false)
+
+        @JavascriptInterface
+        fun fileOutputStream(path: String?, append: Boolean): String {
+            if (!isOriginValid() || path.isNullOrBlank()) return ""
+            return runCatching {
+                val clean = cleanRelativePath(path)
+                val outFile = File(module.directory, clean)
+                ensureInside(module.directory, outFile)
+                outFile.parentFile?.mkdirs()
+                val handle = "fos_${java.util.UUID.randomUUID().toString().replace("-", "")}"
+                openStreams[handle] = java.io.FileOutputStream(outFile, append)
+                handle
+            }.getOrDefault("")
+        }
+
+        @JavascriptInterface
+        fun writeStream(handle: String?, content: String?): Boolean {
+            val stream = handle?.let { openStreams[it] } ?: return false
+            return runCatching {
+                stream.write((content ?: "").toByteArray(Charsets.UTF_8))
+                true
+            }.getOrDefault(false)
+        }
+
+        @JavascriptInterface
+        fun flushStream(handle: String?): Boolean {
+            val stream = handle?.let { openStreams[it] } ?: return false
+            return runCatching {
+                stream.flush()
+                true
+            }.getOrDefault(false)
+        }
+
+        @JavascriptInterface
+        fun closeStream(handle: String?): Boolean {
+            val stream = handle?.let { openStreams.remove(it) } ?: return false
+            return runCatching {
+                stream.flush()
+                stream.close()
+                true
+            }.getOrDefault(false)
+        }
+
+        private val openStreams = java.util.concurrent.ConcurrentHashMap<String, java.io.FileOutputStream>()
     }
 
     val ksuAdapter: KsuAdapter by lazy { KsuAdapter() }
@@ -223,7 +270,7 @@ class ModuleJsBridge(
         val isAx = ModuleSettings.isAxManagerModule(module)
         val webBridgeAllowed = module.enabled &&
             ModuleSettings.canExposeWebBridge(module) &&
-            (module.declaresShellBridge || trusted || isAx)
+            (module.declaresShellBridge || trusted)
         return AxBridgeProtocol.buildModuleInfoJsonExplicit(
             module = module,
             mode = ModuleSettings.getAccessMode(),
@@ -333,12 +380,20 @@ class ModuleJsBridge(
             var remote: IRemoteProcess? = null
             try {
                 val service = IShizukuService.Stub.asInterface(binder)
-                val env = buildEnvironment(ModuleSettings.getAccessMode(), opts.extraEnv)
-                val cwd = resolveModuleDirectory(opts.cwd)
+                val stagedDir = AxPluginRuntimeStaging.stagePluginIfPossible(module)
+                val effectiveModuleDir = stagedDir ?: module.directory.absolutePath
+                val env = buildEnvironment(ModuleSettings.getAccessMode(), opts.extraEnv, effectiveModuleDir)
+                val requestedCwd = if (opts.cwd.isNotBlank()) opts.cwd else effectiveModuleDir
+                val processCwd = AxBridgeProtocol.resolveSafeProcessCwd(requestedCwd, stagedDir)
+                val shellCommand = if (stagedDir != null && opts.cwd.isBlank()) {
+                    AxBridgeProtocol.wrapCommandWithCwd(fullCommand, stagedDir)
+                } else {
+                    AxBridgeProtocol.wrapCommandWithCwd(fullCommand, processCwd)
+                }
                 val wrapped = service.newProcess(
-                    arrayOf("sh", "-c", fullCommand),
+                    arrayOf("sh", "-c", shellCommand),
                     env,
-                    cwd.absolutePath
+                    processCwd
                 )
                 remote = wrapped
                 activeProcesses.add(wrapped)
@@ -750,11 +805,10 @@ class ModuleJsBridge(
             return "Plugin requires Android API ${module.minSdk}."
         }
         val trusted = ModuleSettings.isModuleTrusted(module.id)
-        val isAx = ModuleSettings.isAxManagerModule(module)
-        if (!trusted && !module.declaresShellBridge && !isAx) {
+        if (!trusted && !module.declaresShellBridge) {
             AxPluginDiagnostics.record(
                 module.id, "exec", AxPluginErrorCategory.WEBUI_BRIDGE_UNAVAILABLE,
-                "Module does not declare usesShellBridge=true and is not an AxManager plugin."
+                "Module does not declare usesShellBridge=true and is not trusted."
             )
             return "Permission denied: module.prop must declare usesShellBridge=true."
         }
@@ -812,12 +866,20 @@ class ModuleJsBridge(
         var remoteProcess: IRemoteProcess? = null
         return try {
             val service = IShizukuService.Stub.asInterface(binder)
-            val env = buildEnvironment(ModuleSettings.getAccessMode(), options.extraEnv)
-            val cwd = resolveModuleDirectory(options.cwd)
+            val stagedDir = AxPluginRuntimeStaging.stagePluginIfPossible(module)
+            val effectiveModuleDir = stagedDir ?: module.directory.absolutePath
+            val env = buildEnvironment(ModuleSettings.getAccessMode(), options.extraEnv, effectiveModuleDir)
+            val requestedCwd = if (options.cwd.isNotBlank()) options.cwd else effectiveModuleDir
+            val processCwd = AxBridgeProtocol.resolveSafeProcessCwd(requestedCwd, stagedDir)
+            val shellCommand = if (stagedDir != null && options.cwd.isBlank()) {
+                AxBridgeProtocol.wrapCommandWithCwd(command, stagedDir)
+            } else {
+                AxBridgeProtocol.wrapCommandWithCwd(command, processCwd)
+            }
             val remote = service.newProcess(
-                arrayOf("sh", "-c", command),
+                arrayOf("sh", "-c", shellCommand),
                 env,
-                cwd.absolutePath
+                processCwd
             )
             remoteProcess = remote
             activeProcesses.add(remote)
@@ -899,11 +961,12 @@ class ModuleJsBridge(
 
     private fun buildEnvironment(
         mode: ModuleSettings.AccessMode,
-        extraEnv: Map<String, String>
+        extraEnv: Map<String, String>,
+        effectiveModuleDir: String = module.directory.absolutePath
     ): Array<String> {
         return AxBridgeProtocol.buildEnvironmentMap(
             moduleId = module.id,
-            moduleDir = module.directory.absolutePath,
+            moduleDir = effectiveModuleDir,
             accessMode = mode,
             trusted = ModuleSettings.isModuleTrusted(module.id),
             backgroundAllowed = ModuleSettings.canRunBackground(module),
@@ -949,7 +1012,7 @@ class ModuleJsBridge(
     private fun ensureModuleUsableForWebFiles() {
         require(module.enabled) { "Module is disabled." }
         require(module.webRoot?.isDirectory == true) { "Module has no WebUI root." }
-        require(module.declaresShellBridge || ModuleSettings.isModuleTrusted(module.id) || ModuleSettings.isAxManagerModule(module)) {
+        require(module.declaresShellBridge || ModuleSettings.isModuleTrusted(module.id)) {
             "module.prop must declare usesShellBridge=true."
         }
         require(ModuleSettings.canUseWebNetwork(module) || ModuleSettings.isModuleTrusted(module.id)) {

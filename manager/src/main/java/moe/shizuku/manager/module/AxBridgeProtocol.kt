@@ -9,16 +9,30 @@ import java.net.URLDecoder
 /**
  * Pure-Kotlin protocol helpers for the AxManager / KernelSU / OmniShizuku WebUI bridge.
  *
- * Keeping origin validation, environment construction, argument quoting, and response
- * formatting here makes them deterministic and directly unit-testable on the JVM.
+ * Implements the documented AxManager plugin contract cleanly without copying upstream source:
+ * - Official `AXERONVER` is the integer server version code used to compare `axeronPlugin`.
+ * - Official plugin ID regex is `^[a-zA-Z][a-zA-Z0-9._-]+$`.
+ * - Remote shell processes must never use private app storage (`/data/user/0/...`) as `cwd`
+ *   to avoid `error=13, Permission denied` when executed as `uid 2000` (`com.android.shell`).
  */
 object AxBridgeProtocol {
 
     const val EXIT_OK = 0
     const val EXIT_ERROR = -1
     const val EXIT_TIMEOUT = 124
-    const val AXERON_VERSION = "1.0.0"
-    const val AXERON_VERSION_CODE = 19100L
+
+    /** Integer server version code matching official AxManager 3.0.0 `AXERONVER` semantics. */
+    const val AXERON_SERVER_VERSION = 30000
+
+    /** Safe shell-accessible working directory for remote `service.newProcess` invocations. */
+    const val SAFE_PROCESS_CWD = "/data/local/tmp"
+
+    /** Official AxManager working directories by mode (documentation reference only). */
+    const val SHELL_AXERON_DIR = "/data/user_de/0/com.android.shell/axeron"
+    const val ROOT_AXERON_DIR = "/data/adb/axeron"
+
+    /** Dedicated shell-accessible staging root for OmniShizuku AxManager plugin runtimes. */
+    const val RUNTIME_STAGING_ROOT = "/data/local/tmp/omnishizuku_ax_runtime"
 
     const val DEFAULT_SCRIPT_SECONDS = 120L
     const val MIN_SCRIPT_SECONDS = 1L
@@ -27,13 +41,152 @@ object AxBridgeProtocol {
     const val MAX_EXTRA_ENV_COUNT = 32
     const val MAX_ENV_VALUE_CHARS = 4096
 
+    /** Content-Security-Policy restricting cross-origin iframes and form posts inside plugin WebUIs. */
+    const val CSP_HEADER_VALUE =
+        "frame-src 'self' ax: https://mui.kernelsu.org https://module.local data: blob:; " +
+            "form-action 'self' ax: https://mui.kernelsu.org https://module.local;"
+
+    /** Official AxManager plugin ID regex (`what-is-plugin.md`). */
+    val AXERON_ID_REGEX = Regex("^[a-zA-Z][a-zA-Z0-9._-]+$")
+
     private val ENV_KEY_REGEX = Regex("[A-Za-z_][A-Za-z0-9_]*")
+
+    private val PRIVATE_APP_DIR_PREFIXES = listOf(
+        "/data/user/",
+        "/data/data/",
+        "/data/user_de/"
+    )
 
     private val ALLOWED_VIRTUAL_ORIGINS = setOf(
         "https" to "module.local",
         "ax" to "plugin.local",
         "https" to "mui.kernelsu.org"
     )
+
+    enum class ExecutionMode(val label: String) {
+        SHIZUKU_SHELL("Shizuku Shell (uid 2000)"),
+        ADB_SHELL("ADB Shell (uid 2000)"),
+        ROOT("Root (uid 0)")
+    }
+
+    data class AxCapabilityProfile(
+        val mode: ExecutionMode,
+        val axeronDir: String,
+        val supportsRootOnlyPlugins: Boolean,
+        val supportsSystemProp: Boolean,
+        val supportsOverlayMounts: Boolean,
+        val supportsPostFsData: Boolean,
+        val supportsServiceScript: Boolean,
+        val supportsActionScript: Boolean,
+        val supportsUninstallScript: Boolean,
+        val supportsCustomizeScript: Boolean,
+        val note: String
+    )
+
+    fun capabilityProfileFor(mode: ExecutionMode): AxCapabilityProfile = when (mode) {
+        ExecutionMode.ROOT -> AxCapabilityProfile(
+            mode = mode,
+            axeronDir = ROOT_AXERON_DIR,
+            supportsRootOnlyPlugins = true,
+            supportsSystemProp = true,
+            supportsOverlayMounts = false,
+            supportsPostFsData = true,
+            supportsServiceScript = true,
+            supportsActionScript = true,
+            supportsUninstallScript = true,
+            supportsCustomizeScript = true,
+            note = "Root execution supports privileged scripts and system.prop; overlay mounts still require Magisk/KernelSU."
+        )
+        ExecutionMode.SHIZUKU_SHELL, ExecutionMode.ADB_SHELL -> AxCapabilityProfile(
+            mode = mode,
+            axeronDir = SHELL_AXERON_DIR,
+            supportsRootOnlyPlugins = false,
+            supportsSystemProp = false,
+            supportsOverlayMounts = false,
+            supportsPostFsData = false,
+            supportsServiceScript = true,
+            supportsActionScript = true,
+            supportsUninstallScript = true,
+            supportsCustomizeScript = true,
+            note = "Unrooted shell mode (uid 2000). Root-only plugins, /data/adb/axeron, system.prop, and overlay mounts are unsupported."
+        )
+    }
+
+    sealed class AxPluginValidationResult {
+        data class Compatible(val axeronPluginVersion: Long, val id: String) : AxPluginValidationResult()
+        data class Incompatible(val reason: String) : AxPluginValidationResult()
+    }
+
+    fun isValidAxPluginId(id: String?): Boolean {
+        val trimmed = id?.trim().orEmpty()
+        return trimmed.isNotEmpty() && AXERON_ID_REGEX.matches(trimmed) && !trimmed.contains("..")
+    }
+
+    fun validateAxPlugin(
+        prop: ModuleProp,
+        hostServerVersion: Int = AXERON_SERVER_VERSION
+    ): AxPluginValidationResult {
+        if (!isValidAxPluginId(prop.id)) {
+            return AxPluginValidationResult.Incompatible(
+                "Invalid AxManager plugin id '${prop.id}'. Must match ^[a-zA-Z][a-zA-Z0-9._-]+$."
+            )
+        }
+        val required = prop.axeronPlugin
+            ?: return AxPluginValidationResult.Incompatible(
+                "Missing required 'axeronPlugin' integer version in module.prop."
+            )
+        if (required <= 0L) {
+            return AxPluginValidationResult.Incompatible(
+                "Invalid 'axeronPlugin' value ($required). Must be a positive integer."
+            )
+        }
+        if (required > hostServerVersion.toLong()) {
+            return AxPluginValidationResult.Incompatible(
+                "Plugin requires AxManager server version $required, but host implements compatibility level $hostServerVersion."
+            )
+        }
+        return AxPluginValidationResult.Compatible(axeronPluginVersion = required, id = prop.id)
+    }
+
+    /**
+     * Returns true when [path] points inside private Android app storage that `com.android.shell`
+     * (uid 2000) cannot `chdir()` into without `error=13, Permission denied`.
+     */
+    fun isPrivateAppStoragePath(path: String?): Boolean {
+        val normalized = path?.trim()?.replace('\\', '/').orEmpty()
+        if (normalized.isEmpty()) return false
+        return PRIVATE_APP_DIR_PREFIXES.any { prefix ->
+            normalized.startsWith(prefix) && !normalized.startsWith("$SHELL_AXERON_DIR")
+        }
+    }
+
+    /**
+     * Resolves a safe `cwd` argument for `IShizukuService.newProcess(...)`.
+     * Never returns a private app directory; falls back to [SAFE_PROCESS_CWD].
+     */
+    fun resolveSafeProcessCwd(
+        requestedCwd: String?,
+        stagedPluginDir: String? = null
+    ): String {
+        val trimmed = requestedCwd?.trim().orEmpty()
+        if (trimmed.isNotEmpty() && trimmed.startsWith("/") && !isPrivateAppStoragePath(trimmed) && !trimmed.contains("..")) {
+            return trimmed
+        }
+        if (!stagedPluginDir.isNullOrBlank() && stagedPluginDir.startsWith("/") && !isPrivateAppStoragePath(stagedPluginDir)) {
+            return stagedPluginDir
+        }
+        return SAFE_PROCESS_CWD
+    }
+
+    /**
+     * Prepends a safe `cd` to [targetCwd] inside the remote shell script without crashing
+     * `ProcessBuilder` with `error=13` when the directory is inaccessible to uid 2000.
+     */
+    fun wrapCommandWithCwd(command: String, targetCwd: String): String {
+        val trimmed = targetCwd.trim()
+        if (trimmed.isEmpty()) return command
+        return "cd ${shellQuote(trimmed)} 2>/dev/null || cd ${shellQuote(SAFE_PROCESS_CWD)} 2>/dev/null || true\n$command"
+    }
 
     data class ExecOptions(
         val timeoutSeconds: Long = DEFAULT_SCRIPT_SECONDS,
@@ -154,6 +307,13 @@ object AxBridgeProtocol {
         return "'" + value.replace("'", "'\"'\"'") + "'"
     }
 
+    /**
+     * Builds the environment map following official AxManager `environment.md`:
+     * - `AXERON=true`, `AXERONVER=<int>`, `AXERON_PLUGIN=<id>`
+     * - `AXERONDIR`, `AXERONBIN`, `AXERONXBIN`, `AXERONLIB`, `TMPDIR`, `HOSTNAME=axeron`
+     * - `KSU=true` for KernelSU/dual-mode compatibility
+     * - Does NOT emit invented `AXERONVERCODE`.
+     */
     fun buildEnvironmentMap(
         moduleId: String,
         moduleDir: String,
@@ -161,29 +321,53 @@ object AxBridgeProtocol {
         trusted: Boolean,
         backgroundAllowed: Boolean,
         arch: String,
-        extraEnv: Map<String, String> = emptyMap()
+        extraEnv: Map<String, String> = emptyMap(),
+        executionMode: ExecutionMode = ExecutionMode.SHIZUKU_SHELL,
+        axeronDirOverride: String? = null,
+        axeronLibDir: String? = null
     ): Map<String, String> {
         val basePath = "/product/bin:/apex/com.android.runtime/bin:/apex/com.android.art/bin:" +
             "/system_ext/bin:/system/bin:/system/xbin:/odm/bin:/vendor/bin:/vendor/xbin:/sbin:" +
             "/data/adb/apatch:/data/adb/ksu/bin"
-        val pluginBin = "${moduleDir.trimEnd('/')}/system/bin:${moduleDir.trimEnd('/')}/bin"
+        val profile = capabilityProfileFor(executionMode)
+        val axeronDir = axeronDirOverride?.takeIf { it.isNotBlank() } ?: profile.axeronDir
+        val axeronBin = "$axeronDir/bin"
+        val axeronXbin = "$axeronDir/xbin"
+        val tmpDir = "$axeronDir/cache"
+        val normalizedModuleDir = moduleDir.trimEnd('/')
+        val pluginBin = "$normalizedModuleDir/system/bin:$normalizedModuleDir/bin"
+
         val env = linkedMapOf(
             "MODDIR" to moduleDir,
             "MODPATH" to moduleDir,
             "ASH_STANDALONE" to "1",
+            "KSU" to "true",
             "SHIZUKU_MODULE_ID" to moduleId,
             "SHIZUKU_MODULE_MODE" to accessMode.value,
             "SHIZUKU_MODULE_TRUSTED" to if (trusted) "1" else "0",
             "SHIZUKU_MODULE_BACKGROUND" to if (backgroundAllowed) "1" else "0",
             "AXERON" to "true",
-            "AXERONVER" to AXERON_VERSION,
-            "AXERONVERCODE" to AXERON_VERSION_CODE.toString(),
+            "AXERONVER" to AXERON_SERVER_VERSION.toString(),
             "AXERON_PLUGIN" to moduleId,
+            "AXERONDIR" to axeronDir,
+            "AXERONBIN" to axeronBin,
+            "AXERONXBIN" to axeronXbin,
+            "TMPDIR" to tmpDir,
+            "HOSTNAME" to "axeron",
             "ARCH" to arch.ifBlank { "arm64-v8a" },
-            "PATH" to "$pluginBin:$basePath"
+            "PATH" to "$pluginBin:$axeronXbin:$axeronBin:$basePath"
+        )
+        if (!axeronLibDir.isNullOrBlank()) {
+            env["AXERONLIB"] = axeronLibDir
+        }
+
+        // Protected AxManager variables cannot be overridden by plugin-provided extraEnv.
+        val lockedKeys = setOf(
+            "AXERON", "AXERONVER", "AXERON_PLUGIN",
+            "AXERONDIR", "AXERONBIN", "AXERONXBIN", "TMPDIR", "HOSTNAME"
         )
         extraEnv.forEach { (key, value) ->
-            if (ENV_KEY_REGEX.matches(key)) {
+            if (ENV_KEY_REGEX.matches(key) && key !in lockedKeys) {
                 env[key] = value
             }
         }
@@ -220,6 +404,10 @@ object AxBridgeProtocol {
         }
     }
 
+    /**
+     * Builds the `moduleInfo()` JSON payload strictly honoring explicit user trust and access mode.
+     * Being declared as an AxManager plugin NEVER automatically grants trust or bypasses Safe Mode.
+     */
     fun buildModuleInfoJson(
         module: AdbModule,
         mode: ModuleSettings.AccessMode,
@@ -228,11 +416,11 @@ object AxBridgeProtocol {
         isAxManager: Boolean,
         connectionState: AxPluginConnectionState = AxPluginConnectionState.CONNECTED
     ): String {
-        val effectiveTrusted = trusted || isAxManager
+        val customWebBridge = mode == ModuleSettings.AccessMode.CUSTOM && ModuleSettings.getCustomPermissionsSafe()
         val bridgeAllowed = module.enabled &&
-            (effectiveTrusted || mode == ModuleSettings.AccessMode.FULL ||
-                (mode == ModuleSettings.AccessMode.CUSTOM && ModuleSettings.getCustomPermissionsSafe())) &&
-            (module.declaresShellBridge || effectiveTrusted)
+            (trusted || (mode == ModuleSettings.AccessMode.FULL && module.declaresShellBridge) || (customWebBridge && module.declaresShellBridge))
+        val networkAllowed = module.enabled && (trusted || mode == ModuleSettings.AccessMode.FULL)
+        val downloadAllowed = module.enabled && (trusted || mode == ModuleSettings.AccessMode.FULL)
 
         return buildModuleInfoJsonExplicit(
             module = module,
@@ -241,8 +429,8 @@ object AxBridgeProtocol {
             backgroundAllowed = backgroundAllowed,
             isAxManager = isAxManager,
             webBridgeAllowed = bridgeAllowed,
-            webNetworkAllowed = effectiveTrusted || mode == ModuleSettings.AccessMode.FULL,
-            webDownloadAllowed = effectiveTrusted || mode == ModuleSettings.AccessMode.FULL,
+            webNetworkAllowed = networkAllowed,
+            webDownloadAllowed = downloadAllowed,
             connectionState = connectionState
         )
     }
@@ -258,6 +446,8 @@ object AxBridgeProtocol {
         webDownloadAllowed: Boolean = false,
         connectionState: AxPluginConnectionState = AxPluginConnectionState.CONNECTED
     ): String {
+        val actionAllowed = module.enabled && (trusted || mode == ModuleSettings.AccessMode.FULL)
+        val serviceAllowed = module.enabled && (trusted || (mode == ModuleSettings.AccessMode.FULL && backgroundAllowed))
         return JSONObject().apply {
             put("ok", true)
             put("id", module.id)
@@ -276,8 +466,8 @@ object AxBridgeProtocol {
             put("axeronPlugin", module.axeronPlugin ?: 0L)
             put("connectionState", connectionState.name)
             put("permissions", JSONObject().apply {
-                put("action", module.enabled && (trusted || isAxManager || mode == ModuleSettings.AccessMode.FULL))
-                put("service", module.enabled && (trusted || isAxManager || (mode == ModuleSettings.AccessMode.FULL && backgroundAllowed)))
+                put("action", actionAllowed)
+                put("service", serviceAllowed)
                 put("webBridge", webBridgeAllowed)
                 put("webNetwork", webNetworkAllowed)
                 put("webDownload", webDownloadAllowed)
@@ -407,6 +597,89 @@ object AxBridgeProtocol {
             if (bridge && typeof bridge.exit === 'function') bridge.exit();
         }
         export default { exec, spawn, toast, fullScreen, enableEdgeToEdge, moduleInfo, listPackages, getPackagesInfo, exit };
+    """.trimIndent()
+
+    /** ES module served at `ax://axeron.js/` per official AxManager `webui-api.md`. */
+    fun buildAxeronEsModule(): String = """
+        let axCallbackSeq = 0;
+        function nextAxCb(prefix) {
+            axCallbackSeq += 1;
+            return '__' + prefix + '_' + Date.now() + '_' + axCallbackSeq;
+        }
+        function getAxBridge() {
+            return window.Axeron || window.AxManager || window.AXManager || window.axmanager || window.ksu || null;
+        }
+        export function exec(command, options = {}) {
+            return new Promise((resolve) => {
+                const bridge = getAxBridge();
+                if (!bridge) {
+                    resolve({ errno: -1, stdout: '', stderr: 'Axeron bridge unavailable' });
+                    return;
+                }
+                const cbName = nextAxCb('ax_exec');
+                window[cbName] = (errno, stdout, stderr) => {
+                    try { delete window[cbName]; } catch (_) {}
+                    resolve({ errno: Number(errno), stdout: stdout || '', stderr: stderr || '' });
+                };
+                try {
+                    bridge.exec(String(command), JSON.stringify(options || {}), cbName);
+                } catch (e) {
+                    try { delete window[cbName]; } catch (_) {}
+                    resolve({ errno: -1, stdout: '', stderr: String(e && e.message ? e.message : e) });
+                }
+            });
+        }
+        export function spawn(command, args = [], options = {}) {
+            let actualArgs = Array.isArray(args) ? args : [];
+            let actualOpts = (!Array.isArray(args) && typeof args === 'object' && args !== null) ? args : (options || {});
+            const listeners = { stdout: {}, stderr: {}, root: {} };
+            const makeEmitter = (bucket) => ({
+                on(event, fn) {
+                    (bucket[event] = bucket[event] || []).push(fn);
+                    return this;
+                },
+                emit(event, ...a) {
+                    (bucket[event] || []).forEach((fn) => { try { fn(...a); } catch (_) {} });
+                }
+            });
+            const child = makeEmitter(listeners.root);
+            child.stdout = makeEmitter(listeners.stdout);
+            child.stderr = makeEmitter(listeners.stderr);
+            const bridge = getAxBridge();
+            if (!bridge || typeof bridge.spawn !== 'function') {
+                setTimeout(() => {
+                    child.emit('error', { exitCode: -1, message: 'spawn unavailable' });
+                    child.emit('exit', -1);
+                }, 0);
+                return child;
+            }
+            const cbName = nextAxCb('ax_spawn');
+            window[cbName] = {
+                stdout: child.stdout,
+                stderr: child.stderr,
+                emit(event, payload) {
+                    child.emit(event, payload);
+                    if (event === 'exit') {
+                        try { delete window[cbName]; } catch (_) {}
+                    }
+                }
+            };
+            try {
+                bridge.spawn(String(command), JSON.stringify(actualArgs), JSON.stringify(actualOpts), cbName);
+            } catch (e) {
+                try { delete window[cbName]; } catch (_) {}
+                setTimeout(() => {
+                    child.emit('error', { exitCode: -1, message: String(e && e.message ? e.message : e) });
+                    child.emit('exit', -1);
+                }, 0);
+            }
+            return child;
+        }
+        export function toast(message) {
+            const bridge = getAxBridge();
+            if (bridge && typeof bridge.toast === 'function') bridge.toast(String(message));
+        }
+        export default { exec, spawn, toast };
     """.trimIndent()
 
     fun buildInsetsCss(topPx: Int = 0, bottomPx: Int = 0, leftPx: Int = 0, rightPx: Int = 0): String = """

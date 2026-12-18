@@ -4,6 +4,11 @@ import android.content.Context
 import android.widget.Toast
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -20,7 +25,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -69,6 +76,8 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -132,6 +141,8 @@ fun FreezerScreen(
     var showHistoryDialog by remember { mutableStateOf(false) }
     var showSecurityDialog by remember { mutableStateOf(false) }
     var showCreateGroupDialog by remember { mutableStateOf(false) }
+    var showInfoDialog by remember { mutableStateOf(false) }
+    val appsListState = rememberLazyListState()
 
     val historyEntries by LabOperationHistoryStore.entries.collectAsStateWithLifecycle()
     val freezerHistory = remember(historyEntries) {
@@ -401,12 +412,33 @@ fun FreezerScreen(
         )
     }
 
+    if (showInfoDialog) {
+        FreezerInfoDialog(
+            capability = capability,
+            dashboard = dashboard,
+            freezeMethod = stateStore.freezeMethod,
+            onGrantShizuku = { LabOperationEngine.requestShizukuPermissionIfNeeded() },
+            onDismiss = { showInfoDialog = false }
+        )
+    }
+
+    val showCapabilityBanner by remember {
+        derivedStateOf {
+            selectedTab != 0 || (
+                appsListState.firstVisibleItemIndex == 0 &&
+                    appsListState.firstVisibleItemScrollOffset < 24
+                )
+        }
+    }
+
     LabToolScaffold(
         title = "App Freezer",
-        description = "Freeze, defrost, organize, and automate app states safely without deleting app data.",
         onBack = onBack,
         bottomPadding = bottomPadding,
         actions = {
+            IconButton(onClick = { showInfoDialog = true }) {
+                Icon(Icons.Outlined.Info, contentDescription = "About App Freezer")
+            }
             IconButton(onClick = { showHistoryDialog = true }) {
                 Icon(Icons.Outlined.History, contentDescription = "Operation History")
             }
@@ -423,13 +455,21 @@ fun FreezerScreen(
                 .fillMaxSize()
                 .padding(horizontal = 16.dp)
         ) {
-            capability?.let { cap ->
-                LabCapabilityBanner(
-                    capability = cap,
-                    actionLabel = "Grant Shizuku",
-                    onAction = { LabOperationEngine.requestShizukuPermissionIfNeeded() }
-                )
-                Spacer(Modifier.height(8.dp))
+            capability?.takeUnless { it.isAvailable }?.let { cap ->
+                AnimatedVisibility(
+                    visible = showCapabilityBanner,
+                    enter = expandVertically() + fadeIn(),
+                    exit = shrinkVertically() + fadeOut()
+                ) {
+                    Column {
+                        LabCapabilityBanner(
+                            capability = cap,
+                            actionLabel = "Grant Shizuku",
+                            onAction = { LabOperationEngine.requestShizukuPermissionIfNeeded() }
+                        )
+                        Spacer(Modifier.height(6.dp))
+                    }
+                }
             }
 
             PrimaryScrollableTabRow(selectedTabIndex = selectedTab, edgePadding = 0.dp) {
@@ -446,6 +486,7 @@ fun FreezerScreen(
 
             when (selectedTab) {
                 0 -> FreezerAppsTab(
+                    listState = appsListState,
                     dashboard = dashboard,
                     apps = filteredApps,
                     loading = loading,
@@ -623,6 +664,7 @@ fun FreezerScreen(
 
 @Composable
 private fun FreezerAppsTab(
+    listState: LazyListState,
     dashboard: FreezerDashboardStats,
     apps: List<FreezableApp>,
     loading: Boolean,
@@ -647,90 +689,17 @@ private fun FreezerAppsTab(
     onQuickToggle: (FreezableApp) -> Unit
 ) {
     Column(modifier = Modifier.fillMaxSize()) {
-        // Compact Freezer Dashboard Summary
-        Card(
-            shape = RoundedCornerShape(16.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-            modifier = Modifier.fillMaxWidth()
+        AnimatedVisibility(
+            visible = selectedPackages.isNotEmpty(),
+            enter = expandVertically() + fadeIn(),
+            exit = shrinkVertically() + fadeOut()
         ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(12.dp),
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                DashboardStat("Total", dashboard.totalInstalled.toString())
-                DashboardStat("Frozen", dashboard.frozenCount.toString())
-                DashboardStat("Active", dashboard.activeCount.toString())
-                DashboardStat("User", dashboard.userCount.toString())
-                DashboardStat("System", dashboard.systemCount.toString())
-            }
-        }
-        Spacer(Modifier.height(8.dp))
-
-        OutlinedTextField(
-            value = searchQuery,
-            onValueChange = onSearchChange,
-            placeholder = { Text("Search apps or package names") },
-            leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
-            trailingIcon = {
-                if (searchQuery.isNotEmpty()) {
-                    IconButton(onClick = { onSearchChange("") }) {
-                        Icon(Icons.Outlined.Close, contentDescription = "Clear")
-                    }
-                }
-            },
-            singleLine = true,
-            shape = RoundedCornerShape(14.dp),
-            modifier = Modifier.fillMaxWidth()
-        )
-        Spacer(Modifier.height(6.dp))
-
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            FreezerFilter.entries.forEach { f ->
-                FilterChip(
-                    selected = filter == f,
-                    onClick = { onFilterChange(f) },
-                    label = { Text(f.label) }
-                )
-            }
-        }
-
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            AppCategory.entries.forEach { cat ->
-                FilterChip(
-                    selected = selectedCategory == cat,
-                    onClick = { onCategoryChange(cat) },
-                    label = { Text(cat.label) }
-                )
-            }
-            Spacer(Modifier.width(8.dp))
-            FreezerSortOrder.entries.forEach { s ->
-                FilterChip(
-                    selected = sortOrder == s,
-                    onClick = { onSortChange(s) },
-                    label = { Text(s.label) }
-                )
-            }
-        }
-
-        if (selectedPackages.isNotEmpty()) {
             Card(
                 shape = RoundedCornerShape(14.dp),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(vertical = 6.dp)
+                    .padding(bottom = 8.dp)
             ) {
                 Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Row(
@@ -761,16 +730,107 @@ private fun FreezerAppsTab(
             }
         }
 
-        if (loading) {
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator()
+        LazyColumn(
+            state = listState,
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            // Collapsible header: stats, search, filters, and sort scroll away with the list
+            item(key = "freezer_dashboard_summary") {
+                Card(
+                    shape = RoundedCornerShape(16.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        DashboardStat("Total", dashboard.totalInstalled.toString())
+                        DashboardStat("Frozen", dashboard.frozenCount.toString())
+                        DashboardStat("Active", dashboard.activeCount.toString())
+                        DashboardStat("User", dashboard.userCount.toString())
+                        DashboardStat("System", dashboard.systemCount.toString())
+                    }
+                }
             }
-        } else {
-            LazyColumn(
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(bottom = 24.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
+
+            item(key = "freezer_search_bar") {
+                OutlinedTextField(
+                    value = searchQuery,
+                    onValueChange = onSearchChange,
+                    placeholder = { Text("Search apps or package names") },
+                    leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
+                    trailingIcon = {
+                        if (searchQuery.isNotEmpty()) {
+                            IconButton(onClick = { onSearchChange("") }) {
+                                Icon(Icons.Outlined.Close, contentDescription = "Clear")
+                            }
+                        }
+                    },
+                    singleLine = true,
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+
+            item(key = "freezer_filter_chips") {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        FreezerFilter.entries.forEach { f ->
+                            FilterChip(
+                                selected = filter == f,
+                                onClick = { onFilterChange(f) },
+                                label = { Text(f.label) }
+                            )
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        AppCategory.entries.forEach { cat ->
+                            FilterChip(
+                                selected = selectedCategory == cat,
+                                onClick = { onCategoryChange(cat) },
+                                label = { Text(cat.label) }
+                            )
+                        }
+                        Spacer(Modifier.width(8.dp))
+                        FreezerSortOrder.entries.forEach { s ->
+                            FilterChip(
+                                selected = sortOrder == s,
+                                onClick = { onSortChange(s) },
+                                label = { Text(s.label) }
+                            )
+                        }
+                    }
+                }
+            }
+
+            if (loading) {
+                item(key = "freezer_loading") {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 48.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        CircularProgressIndicator()
+                    }
+                }
+            } else {
                 items(apps, key = { it.packageName }) { app ->
                     val isSelected = app.packageName in selectedPackages
                     Card(
@@ -1080,24 +1140,28 @@ private fun FreezerRecoveryTab(
     busy: Boolean,
     onEnable: (FreezableApp) -> Unit
 ) {
-    Column(modifier = Modifier.fillMaxSize()) {
-        Card(
-            shape = RoundedCornerShape(14.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Outlined.Shield, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                Spacer(Modifier.width(10.dp))
-                Text(
-                    "Emergency Recovery lists all currently disabled or suspended packages so you can immediately re-enable a launcher or system component.",
-                    style = MaterialTheme.typography.bodySmall
-                )
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(bottom = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        item(key = "recovery_info_banner") {
+            Card(
+                shape = RoundedCornerShape(14.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Outlined.Shield, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                    Spacer(Modifier.width(10.dp))
+                    Text(
+                        "Emergency Recovery lists all currently disabled or suspended packages so you can immediately re-enable a launcher or system component.",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
             }
         }
-        Spacer(Modifier.height(8.dp))
-        LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(disabledApps, key = { it.packageName }) { app ->
+        items(disabledApps, key = { it.packageName }) { app ->
                 Card(
                     shape = RoundedCornerShape(14.dp),
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
@@ -1120,7 +1184,6 @@ private fun FreezerRecoveryTab(
                 }
             }
         }
-    }
 }
 
 @Composable
@@ -1327,6 +1390,87 @@ private fun triggerBiometricUnlock(context: Context, onUnlocked: () -> Unit) {
         .setNegativeButtonText("Use PIN")
         .build()
     prompt.authenticate(info)
+}
+
+@Composable
+private fun FreezerInfoDialog(
+    capability: LabCapability?,
+    dashboard: FreezerDashboardStats,
+    freezeMethod: FreezeMethod,
+    onGrantShizuku: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        icon = { Icon(Icons.Outlined.Info, contentDescription = null) },
+        title = { Text("About App Freezer") },
+        text = {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Text(
+                    "Freeze, defrost, organize, and automate app states safely without deleting app data.",
+                    style = MaterialTheme.typography.bodyMedium
+                )
+                capability?.let { cap ->
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = if (cap.isAvailable) {
+                            MaterialTheme.colorScheme.secondaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.errorContainer
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(10.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Text(
+                                text = if (cap.isAvailable) {
+                                    "Status: Ready${cap.activeMode?.let { " (${it.name})" } ?: ""}"
+                                } else {
+                                    "Status: Action Required"
+                                },
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Text(cap.statusReason, style = MaterialTheme.typography.bodySmall)
+                            cap.oemNote?.let { note ->
+                                Text(note, style = MaterialTheme.typography.labelSmall)
+                            }
+                            if (!cap.isAvailable) {
+                                TextButton(onClick = onGrantShizuku) {
+                                    Text("Grant Shizuku")
+                                }
+                            }
+                        }
+                    }
+                }
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text("Freeze Mechanism", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+                    Text("${freezeMethod.label} — ${freezeMethod.description}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text("App Summary", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+                    Text(
+                        "Total: ${dashboard.totalInstalled} · Frozen: ${dashboard.frozenCount} · Active: ${dashboard.activeCount}\nUser: ${dashboard.userCount} · System: ${dashboard.systemCount}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Text(
+                    "Tip: Use the Recovery tab if any disabled system app or launcher needs to be re-enabled immediately.",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        },
+        confirmButton = {
+            Button(onClick = onDismiss) { Text("Close") }
+        }
+    )
 }
 
 private fun resMessage(result: LabOperationResult<*>): String = when (result) {

@@ -197,6 +197,9 @@ func (c *Client) tryOnce(ctx context.Context, apiKey, systemPrompt, userPrompt s
 	} else if maxTokens > math.MaxInt32 {
 		maxTokens = math.MaxInt32
 	}
+	if maxTokens > math.MaxInt32 {
+		maxTokens = math.MaxInt32
+	}
 	cfg := &genai.GenerateContentConfig{
 		SystemInstruction: genai.NewContentFromText(systemPrompt, genai.RoleUser),
 		ResponseMIMEType:  "application/json",
