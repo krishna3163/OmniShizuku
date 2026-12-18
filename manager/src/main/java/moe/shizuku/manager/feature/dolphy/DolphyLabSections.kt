@@ -61,7 +61,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -97,9 +97,9 @@ fun DolphyDashboardSection(
         DolphyAuditLogStore.ensureLoaded(context)
     }
 
-    val installed by DolphyPluginManager.installed.collectAsState()
-    val safeMode by DolphySafeModeManager.safeMode.collectAsState()
-    val logs by DolphyAuditLogStore.logs.collectAsState()
+    val installed by DolphyPluginManager.installed.collectAsStateWithLifecycle()
+    val safeMode by DolphySafeModeManager.safeMode.collectAsStateWithLifecycle()
+    val logs by DolphyAuditLogStore.logs.collectAsStateWithLifecycle()
     var capabilities by remember { mutableStateOf<List<DolphyCapabilityRow>>(emptyList()) }
 
     LaunchedEffect(Unit) {
@@ -256,7 +256,7 @@ fun DolphyPluginStoreAndInstalledSection(
         DolphyPluginManager.ensureLoaded(context)
     }
 
-    val installed by DolphyPluginManager.installed.collectAsState()
+    val installed by DolphyPluginManager.installed.collectAsStateWithLifecycle()
     var catalog by remember { mutableStateOf<List<DolphyCatalogPlugin>>(emptyList()) }
     var catalogWarning by remember { mutableStateOf<String?>(null) }
     var loadingCatalog by remember { mutableStateOf(false) }
@@ -930,8 +930,8 @@ fun DolphyDeveloperAndAiSection() {
         DolphyAuditLogStore.ensureLoaded(context)
     }
 
-    val safeMode by DolphySafeModeManager.safeMode.collectAsState()
-    val logs by DolphyAuditLogStore.logs.collectAsState()
+    val safeMode by DolphySafeModeManager.safeMode.collectAsStateWithLifecycle()
+    val logs by DolphyAuditLogStore.logs.collectAsStateWithLifecycle()
 
     var aiConfig by remember { mutableStateOf(DolphyAiModuleGenerator.loadConfig(context)) }
     var prompt by rememberSaveable { mutableStateOf("") }
