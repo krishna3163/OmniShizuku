@@ -28,7 +28,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
@@ -42,7 +42,11 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import kotlinx.coroutines.CancellableContinuation
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.suspendCancellableCoroutine
 import moe.shizuku.manager.R
 import moe.shizuku.manager.app.AppActivity
@@ -153,7 +157,7 @@ class ModuleWebViewActivity : AppActivity() {
                 (module.declaresShellBridge || trusted || ModuleSettings.isAxManagerModule(module))
             bridgeExposedState = exposeBridge
 
-            val liveBridgeState = bridge?.connectionState?.collectAsState()?.value ?: connectionState
+            val liveBridgeState = bridge?.connectionState?.collectAsStateWithLifecycle()?.value ?: connectionState
             val effectiveState = if (!exposeBridge) {
                 AxPluginConnectionState.BRIDGE_DISABLED
             } else {
@@ -177,10 +181,17 @@ class ModuleWebViewActivity : AppActivity() {
                                 onTrustAndEnable = {
                                     ModuleSettings.setModuleTrusted(module.id, true)
                                     if (!module.enabled) {
-                                        runBlocking { AdbModuleManager.setEnabled(module, true) }
+                                        lifecycleScope.launch {
+                                            withContext(Dispatchers.IO) {
+                                                AdbModuleManager.setEnabled(module, true)
+                                            }
+                                            reloadGeneration++
+                                            recreate()
+                                        }
+                                    } else {
+                                        reloadGeneration++
+                                        recreate()
                                     }
-                                    reloadGeneration++
-                                    recreate()
                                 },
                                 onRequestShizukuPermission = {
                                     runCatching {
