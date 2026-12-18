@@ -217,6 +217,10 @@ fun DetailHost(
                         bottomPadding = 0.dp,
                         onBack = onBack
                     )
+                    Detail.GHOST_NETWORK_CONTROLLER -> moe.shizuku.manager.labs.ghostnetwork.GhostNetworkScreen(
+                        bottomPadding = 0.dp,
+                        onBack = onBack
+                    )
                     Detail.PRIVATE_DNS -> PrivateDnsScreen(bottomPadding = 0.dp, onBack = onBack)
                     Detail.FREEZER -> moe.shizuku.manager.labs.freezer.FreezerScreen(
                         bottomPadding = 0.dp,

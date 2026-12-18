@@ -2305,6 +2305,7 @@ Wi-Fi is required for the first restart because OmniShizuku must connect to the 
     <string name="tab_debloater">Universal Debloater (UAD)</string>
     <string name="tab_systemui_tuner">SystemUI Tuner</string>
     <string name="tab_enforce_doze">Enforce Doze (Deep Sleep)</string>
+    <string name="tab_ghost_network_controller">Ghost Network Controller</string>
     <string name="tab_private_dns">Private DNS Controller</string>
     <string name="tab_freezer">App Freezer</string>
     <string name="tab_audio_master">Audio Stream Master</string>
