@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"math"
 	"strings"
 	"time"
 
@@ -193,11 +194,13 @@ func (c *Client) tryOnce(ctx context.Context, apiKey, systemPrompt, userPrompt s
 	maxTokens := opts.MaxOutputTokens
 	if maxTokens <= 0 {
 		maxTokens = defaultMaxOutputTokens
+	} else if maxTokens > math.MaxInt32 {
+		maxTokens = math.MaxInt32
 	}
 	cfg := &genai.GenerateContentConfig{
 		SystemInstruction: genai.NewContentFromText(systemPrompt, genai.RoleUser),
 		ResponseMIMEType:  "application/json",
-		MaxOutputTokens:   int32(maxTokens),
+		MaxOutputTokens:   int32(maxTokens), // #nosec G115 -- clamped to [1, math.MaxInt32] above
 		// Temperature/TopP/TopK are intentionally left unset: for the
 		// Gemini 3.x line, Google recommends not overriding the sampling
 		// defaults — determinism here comes from the system prompt's
