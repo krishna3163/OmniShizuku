@@ -3,7 +3,6 @@
 package moe.shizuku.manager.labs.ghostnetwork
 
 import android.content.Context
-import android.os.Build
 import moe.shizuku.manager.labs.common.EnvironmentSnapshot
 import moe.shizuku.manager.labs.common.ExecutionMode
 import moe.shizuku.manager.labs.common.LabCapabilityDetector
@@ -40,12 +39,15 @@ object GhostNetworkManager {
         }
     }
 
+    /**
+     * Matches FeatureRegistry's provider policy for GHOST_NETWORK_CONTROLLER:
+     * only authorized Shizuku or Root satisfies provider readiness (unauthenticated
+     * ADB ports or wireless debugging flags do not imply an authorized session).
+     */
     fun selectBestExecutionMode(snapshot: EnvironmentSnapshot): ExecutionMode? {
         return when {
             snapshot.shizukuRunning && snapshot.shizukuPermissionGranted -> ExecutionMode.SHIZUKU
             snapshot.rootAvailable -> ExecutionMode.ROOT
-            snapshot.adbPort > 0 -> ExecutionMode.ADB
-            snapshot.wirelessAdbEnabled && snapshot.sdkInt >= Build.VERSION_CODES.R -> ExecutionMode.WIRELESS_ADB
             else -> null
         }
     }

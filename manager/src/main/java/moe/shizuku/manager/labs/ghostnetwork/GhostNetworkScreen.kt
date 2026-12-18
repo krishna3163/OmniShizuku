@@ -9,10 +9,10 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.History
@@ -43,6 +43,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -63,8 +64,8 @@ fun GhostNetworkScreen(
     val viewModel = remember { GhostNetworkViewModel() }
     val state by viewModel.uiState.collectAsState()
     val historyEntries by LabOperationHistoryStore.entries.collectAsState()
-    val ghostHistory = remember(historyEntries) {
-        historyEntries.filter { it.toolId == LabToolId.GHOST_NETWORK_CONTROLLER }
+    val ghostHistory = remember(historyEntries, state.logRetentionDays) {
+        viewModel.filterHistoryByRetention(historyEntries, state.logRetentionDays)
     }
     var showHistoryDialog by remember { mutableStateOf(false) }
 
@@ -200,6 +201,7 @@ fun GhostNetworkScreen(
                     GhostNetworkTab.DIAGNOSTICS -> DiagnosticsSection(state = state)
                     GhostNetworkTab.HISTORY -> HistorySection(
                         entries = ghostHistory,
+                        retentionDays = state.logRetentionDays,
                         onClear = { LabOperationHistoryStore.clear(context, LabToolId.GHOST_NETWORK_CONTROLLER) }
                     )
                     GhostNetworkTab.RECOVERY -> RecoverySection(
@@ -227,7 +229,7 @@ fun GhostNetworkScreen(
                     "Preset: ${preset.name}\n" +
                         "Risk: ${preset.risk.name}\n" +
                         "Operations: ${preset.applyOperations.joinToString { it.type.name }}\n\n" +
-                        "A SHA-256 baseline snapshot will be recorded first. Emergency calling paths remain guarded. Live radio mutation stays blocked until host telephony adapter validation completes."
+                        "This records a session-only SHA-256 preflight metadata snapshot. Emergency calling paths remain guarded, and no live carrier radio settings are changed."
                 )
             },
             confirmButton = {
@@ -245,7 +247,7 @@ fun GhostNetworkScreen(
 
     if (showHistoryDialog) {
         LabOperationHistoryDialog(
-            title = "Ghost Network History",
+            title = "Ghost Network History (${state.logRetentionDays}d view)",
             entries = ghostHistory,
             onClear = { LabOperationHistoryStore.clear(context, LabToolId.GHOST_NETWORK_CONTROLLER) },
             onDismiss = { showHistoryDialog = false }
@@ -263,7 +265,7 @@ private fun OverviewSection(
     InfoCard("Status", "Mode: ${state.modeState.name}\nProvider: ${state.activeMode?.displayName ?: "Unavailable"}")
     InfoCard("Device & OEM", "${state.manufacturer} ${state.model}\nOEM Family: ${state.oemFamily.name}\nAndroid API: ${state.androidApiLevel}")
     InfoCard("Selected Profile", "${state.selectedPreset.name} (${state.selectedPreset.risk.name} risk)\n${state.selectedPreset.description}")
-    InfoCard("Schedules", if (state.schedules.isEmpty()) "No active schedules configured." else "${state.schedules.count { it.enabled }} enabled • ${state.scheduleConflictCount} conflict(s)")
+    InfoCard("Schedules (Validation Only)", if (state.schedules.isEmpty()) "No validation windows configured." else "${state.schedules.count { it.enabled }} enabled • ${state.scheduleConflictCount} conflict(s)")
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Button(onClick = onOpenPresets) { Text("Presets") }
         OutlinedButton(onClick = onOpenDiagnostics) { Text("Diagnostics") }
@@ -332,19 +334,26 @@ private fun SchedulingSection(
     onAutomationToggle: (Boolean) -> Unit
 ) {
     Row(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .toggleable(
+                value = state.automationEnabled,
+                role = Role.Switch,
+                onValueChange = onAutomationToggle
+            )
+            .padding(vertical = 4.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text("Automation Validation", style = MaterialTheme.typography.titleSmall)
-        Switch(checked = state.automationEnabled, onCheckedChange = onAutomationToggle)
+        Text("Automation Validation (in-memory only)", style = MaterialTheme.typography.titleSmall)
+        Switch(checked = state.automationEnabled, onCheckedChange = null)
     }
     Text(
-        "Conflicts detected: ${state.scheduleConflictCount}",
+        "Conflicts detected: ${state.scheduleConflictCount} • Background scheduling is pending.",
         style = MaterialTheme.typography.bodySmall
     )
     Button(onClick = onAddSampleOvernight) {
-        Text("Add Overnight Window (23:00–07:30)")
+        Text("Add Sample Overnight Window (23:00–07:30)")
     }
     if (state.schedules.isEmpty()) {
         Text("No schedules added yet.", style = MaterialTheme.typography.bodySmall)
@@ -352,7 +361,14 @@ private fun SchedulingSection(
         state.schedules.forEach { w ->
             Card(modifier = Modifier.fillMaxWidth()) {
                 Row(
-                    modifier = Modifier.fillMaxWidth().padding(12.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .toggleable(
+                            value = w.enabled,
+                            role = Role.Switch,
+                            onValueChange = { onToggleSchedule(w.copy(enabled = it)) }
+                        )
+                        .padding(12.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -365,7 +381,7 @@ private fun SchedulingSection(
                     }
                     Switch(
                         checked = w.enabled,
-                        onCheckedChange = { onToggleSchedule(w.copy(enabled = it)) }
+                        onCheckedChange = null
                     )
                 }
             }
@@ -393,6 +409,7 @@ private fun DiagnosticsSection(state: GhostNetworkUiState) {
 @Composable
 private fun HistorySection(
     entries: List<moe.shizuku.manager.labs.common.LabOperationLogEntry>,
+    retentionDays: Int,
     onClear: () -> Unit
 ) {
     Row(
@@ -400,11 +417,11 @@ private fun HistorySection(
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text("Local Session History (${entries.size})", style = MaterialTheme.typography.titleSmall)
+        Text("Local History (${entries.size}, last ${retentionDays}d)", style = MaterialTheme.typography.titleSmall)
         TextButton(onClick = onClear, enabled = entries.isNotEmpty()) { Text("Clear") }
     }
     if (entries.isEmpty()) {
-        Text("No recorded Ghost Network operations yet.", style = MaterialTheme.typography.bodySmall)
+        Text("No recorded Ghost Network operations in this retention window.", style = MaterialTheme.typography.bodySmall)
     } else {
         entries.take(25).forEach { entry ->
             InfoCard(
@@ -423,12 +440,15 @@ private fun RecoverySection(
 ) {
     val snap = state.snapshot
     if (snap == null) {
-        InfoCard("Snapshot Status", "No baseline snapshot stored yet. Capture one before applying privileged telephony changes.")
+        InfoCard(
+            "Session Snapshot Status",
+            "No session-only preflight metadata snapshot is currently held. Live carrier backup/restore is pending host telephony adapter validation."
+        )
     } else {
         val valid = GhostNetworkManager.verifySnapshotIntegrity(snap)
         InfoCard(
-            "Baseline Snapshot",
-            "Preset: ${snap.presetId}\nIntegrity SHA-256: ${if (valid) "Verified" else "INVALID"}\nCommitted Active: ${snap.isCommittedActive}"
+            "Session-Only Preflight Snapshot",
+            "Preset: ${snap.presetId}\nIntegrity SHA-256: ${if (valid) "Verified" else "INVALID"}\nCommitted Active: ${snap.isCommittedActive}\nNote: Metadata only; no live carrier settings were modified."
         )
     }
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -448,14 +468,24 @@ private fun SettingsSection(
     onRetentionChange: (Int) -> Unit
 ) {
     Row(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .toggleable(
+                value = state.automationEnabled,
+                role = Role.Switch,
+                onValueChange = onAutomationToggle
+            )
+            .padding(vertical = 4.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text("Enable Automation Rules", style = MaterialTheme.typography.titleSmall)
-        Switch(checked = state.automationEnabled, onCheckedChange = onAutomationToggle)
+        Text("Enable Automation Validation", style = MaterialTheme.typography.titleSmall)
+        Switch(checked = state.automationEnabled, onCheckedChange = null)
     }
-    InfoCard("Diagnostic Retention", "Current retention: ${state.logRetentionDays} days (local-only, zero telemetry).")
+    InfoCard(
+        "Displayed History Window",
+        "Showing Ghost Network entries from the last ${state.logRetentionDays} days (shared Labs store is capped at 200 entries; local-only, zero telemetry)."
+    )
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         OutlinedButton(onClick = { onRetentionChange(7) }) { Text("7d") }
         OutlinedButton(onClick = { onRetentionChange(14) }) { Text("14d") }

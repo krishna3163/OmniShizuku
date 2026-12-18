@@ -18,7 +18,6 @@ import moe.shizuku.manager.labs.common.LabCapabilityDetector
 import moe.shizuku.manager.labs.common.LabOperationHistoryStore
 import moe.shizuku.manager.labs.common.LabOperationLogEntry
 import moe.shizuku.manager.labs.common.LabToolId
-import moe.shizuku.manager.labs.common.PermissionStatus
 import java.util.UUID
 
 enum class GhostNetworkTab(val label: String) {
@@ -61,7 +60,7 @@ data class GhostNetworkUiState(
  * [GhostNetworkPresetCatalog], and [LabOperationHistoryStore].
  *
  * No fabricated success results: telephony mutations remain guarded behind
- * explicit consent, emergency-calling checks, and provider readiness.
+ * explicit consent, emergency-calling checks, and authorized Shizuku/Root readiness.
  */
 class GhostNetworkViewModel {
 
@@ -84,7 +83,7 @@ class GhostNetworkViewModel {
             val capability = LabCapabilityDetector.evaluate(
                 toolId = LabToolId.GHOST_NETWORK_CONTROLLER,
                 env = env,
-                preferredModes = listOf(ExecutionMode.SHIZUKU, ExecutionMode.ROOT, ExecutionMode.ADB, ExecutionMode.WIRELESS_ADB)
+                preferredModes = listOf(ExecutionMode.SHIZUKU, ExecutionMode.ROOT)
             )
             val modeState = when {
                 env.sdkInt < 31 -> GhostModeState.UNSUPPORTED
@@ -103,7 +102,7 @@ class GhostNetworkViewModel {
                     oemFamily = oem,
                     modeState = modeState,
                     lastStatusMessage = if (activeMode == null) {
-                        "No authorized privileged provider detected."
+                        "No authorized Shizuku or Root provider detected."
                     } else {
                         "Environment verified via ${activeMode.displayName}."
                     }
@@ -132,7 +131,7 @@ class GhostNetworkViewModel {
             it.copy(
                 selectedPreset = preset,
                 errorMessage = null,
-                lastStatusMessage = "Selected '${preset.name}'. Preview changes before applying."
+                lastStatusMessage = "Selected '${preset.name}'. Preview changes before confirming."
             )
         }
     }
@@ -156,7 +155,10 @@ class GhostNetworkViewModel {
 
     fun confirmCreateBackupSnapshot(context: Context) {
         val current = _uiState.value
-        val preset = current.pendingConsentPreset ?: current.selectedPreset
+        val preset = current.pendingConsentPreset ?: run {
+            _uiState.update { it.copy(errorMessage = "Explicit preset confirmation is required before capturing a preflight snapshot.") }
+            return
+        }
         if (!GhostNetworkManager.tryAcquireExecutionLock()) {
             _uiState.update { it.copy(errorMessage = "Another Ghost Network operation is already running.") }
             return
@@ -167,15 +169,15 @@ class GhostNetworkViewModel {
                 recordHistory(
                     context = context,
                     mode = ExecutionMode.STANDARD_API,
-                    action = "Apply Preset (Blocked)",
+                    action = "Preflight (Blocked)",
                     target = preset.id,
                     success = false,
-                    summary = "Provider unavailable; explicit prerequisite check blocked execution."
+                    summary = "Provider unavailable; authorized Shizuku or Root is required."
                 )
                 _uiState.update {
                     it.copy(
                         pendingConsentPreset = null,
-                        errorMessage = "Cannot apply without an authorized Shizuku, Root, or ADB provider."
+                        errorMessage = "Cannot run preflight without an authorized Shizuku or Root provider."
                     )
                 }
                 return
@@ -200,7 +202,6 @@ class GhostNetworkViewModel {
                 return
             }
 
-            // Capture immutable SHA-256 baseline snapshot prior to any host telephony gateway call.
             val captured = mapOf(
                 "preset" to preset.id,
                 "oem" to current.oemFamily.name,
@@ -212,7 +213,11 @@ class GhostNetworkViewModel {
                 capturedValues = captured
             )
             val existing = current.snapshot
-            val snap = if (existing != null && GhostNetworkManager.verifySnapshotIntegrity(existing)) {
+            val snap = if (
+                existing != null &&
+                existing.presetId == preset.id &&
+                GhostNetworkManager.verifySnapshotIntegrity(existing)
+            ) {
                 existing
             } else {
                 GhostSnapshot(
@@ -230,17 +235,18 @@ class GhostNetworkViewModel {
             recordHistory(
                 context = context,
                 mode = mode,
-                action = "Snapshot & Preflight Verified",
+                action = "Session Preflight Snapshot",
                 target = preset.id,
                 success = true,
-                summary = "Baseline snapshot saved (SHA-256 verified). Actual carrier radio mutation requires verified host telephony adapter."
+                summary = "Session-only preflight metadata verified (SHA-256). No live carrier radio settings were changed."
             )
             _uiState.update {
                 it.copy(
                     pendingConsentPreset = null,
+                    selectedPreset = preset,
                     snapshot = snap,
                     errorMessage = null,
-                    lastStatusMessage = "Snapshot captured & verified. Live radio mutation is pending host telephony adapter validation."
+                    lastStatusMessage = "Session-only preflight metadata captured for '${preset.name}'. Live radio mutation is pending host telephony adapter validation."
                 )
             }
         } finally {
@@ -256,13 +262,13 @@ class GhostNetworkViewModel {
             action = "Clear Snapshot",
             target = _uiState.value.snapshot?.presetId ?: "none",
             success = true,
-            summary = "Local baseline snapshot cleared by user."
+            summary = "Session-only preflight metadata snapshot cleared by user."
         )
         _uiState.update {
             it.copy(
                 snapshot = null,
                 modeState = if (it.androidApiLevel < 31) GhostModeState.UNSUPPORTED else GhostModeState.INACTIVE,
-                lastStatusMessage = "Local snapshot cleared. Verify carrier settings manually if needed."
+                lastStatusMessage = "Session snapshot cleared. Verify carrier settings manually if needed."
             )
         }
     }
@@ -275,9 +281,9 @@ class GhostNetworkViewModel {
                 schedules = updated,
                 scheduleConflictCount = conflicts,
                 lastStatusMessage = if (conflicts > 0) {
-                    "Schedule saved with $conflicts overlapping window conflict(s)."
+                    "Validation window saved with $conflicts overlapping conflict(s). Background execution is pending."
                 } else {
-                    "Schedule '${window.label}' updated."
+                    "Validation window '${window.label}' updated (in-memory only)."
                 }
             )
         }
@@ -287,13 +293,22 @@ class GhostNetworkViewModel {
         _uiState.update {
             it.copy(
                 automationEnabled = enabled,
-                lastStatusMessage = if (enabled) "Automation validation enabled." else "Automation disabled."
+                lastStatusMessage = if (enabled) "Automation validation enabled (in-memory only)." else "Automation validation disabled."
             )
         }
     }
 
     fun setLogRetentionDays(days: Int) {
         _uiState.update { it.copy(logRetentionDays = days.coerceIn(1, 30)) }
+    }
+
+    fun filterHistoryByRetention(
+        entries: List<LabOperationLogEntry>,
+        retentionDays: Int,
+        nowMs: Long = System.currentTimeMillis()
+    ): List<LabOperationLogEntry> {
+        val cutoffMs = nowMs - retentionDays.coerceIn(1, 30) * 86_400_000L
+        return entries.filter { it.toolId == LabToolId.GHOST_NETWORK_CONTROLLER && it.timestampMs >= cutoffMs }
     }
 
     private fun recordHistory(
