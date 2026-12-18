@@ -102,7 +102,9 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import moe.shizuku.manager.ui.compose.LocalFloatingNavBarVisible
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.compose.runtime.getValue
 import com.hamondev.shevery.tasker.Command
 import com.hamondev.shevery.tasker.PluginContract
@@ -304,7 +306,7 @@ abstract class HomeActivity : AppActivity() {
 
         setContent {
             val serviceResource by homeModel.serviceStatus.observeAsState()
-            val serverState by homeModel.serverState.collectAsState()
+            val serverState by homeModel.serverState.collectAsStateWithLifecycle()
             val grantedResource by appsModel.grantedCount.observeAsState()
             val localNetworkPermissionState = remember(permissionRefreshTick.intValue) {
                 buildLocalNetworkPermissionState()
@@ -447,7 +449,7 @@ abstract class HomeActivity : AppActivity() {
             val cachedModules = remember {
                 mutableStateOf<List<moe.shizuku.manager.module.AdbModule>>(emptyList(), neverEqualPolicy())
             }
-            val modulesReloadTick by AdbModuleManager.modulesReloadTick.collectAsState()
+            val modulesReloadTick by AdbModuleManager.modulesReloadTick.collectAsStateWithLifecycle()
             LaunchedEffect(modulesReloadTick) {
                 cachedModules.value = AdbModuleManager.listModules(applicationContext)
             }
@@ -874,18 +876,7 @@ abstract class HomeActivity : AppActivity() {
                                         strength = motionBlurStrength
                                     )
                             ) { page ->
-                                val pageOffset = pagerState.currentPage - page +
-                                    pagerState.currentPageOffsetFraction
-                                val horizontalBlur = pagerOffsetBlur(
-                                    enabled = motionBlurEnabled && swipeBetweenTabs,
-                                    offsetFraction = pageOffset,
-                                    intensity = motionBlurIntensity,
-                                    strength = motionBlurStrength
-                                )
-                                Box(
-                                    modifier = Modifier.fillMaxSize()
-                                        .then(if (horizontalBlur > 0.dp) Modifier.blur(horizontalBlur) else Modifier)
-                                ) {
+                                Box(modifier = Modifier.fillMaxSize()) {
                                     tabContent(page)
                                 }
                             }
@@ -893,8 +884,8 @@ abstract class HomeActivity : AppActivity() {
                             androidx.compose.animation.AnimatedContent(
                                 targetState = selectedTab,
                                 transitionSpec = {
-                                    fadeIn(animationSpec = tween(300)) togetherWith
-                                        fadeOut(animationSpec = tween(300))
+                                    fadeIn(animationSpec = tween(180)) togetherWith
+                                        fadeOut(animationSpec = tween(120))
                                 },
                                 label = "tab_transition"
                             ) { targetTab ->
@@ -1646,15 +1637,19 @@ private fun HomeScreen(
     // home tab is visible. One-second ticks keep values like "45s" moving
     // instead of appearing frozen behind a 30s refresh.
     val showUptime = ModuleSettings.isServiceUptimeShown()
+    val uptimeLifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
     val uptimeNow by produceState(
         initialValue = ServiceUptime.uptimeMs(),
         key1 = running,
-        key2 = showUptime
+        key2 = showUptime,
+        key3 = isVisible
     ) {
-        if (!showUptime || !running) return@produceState
-        while (true) {
-            value = ServiceUptime.uptimeMs()
-            delay(1_000L)
+        if (!showUptime || !running || !isVisible) return@produceState
+        uptimeLifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) {
+                value = ServiceUptime.uptimeMs()
+                delay(1_000L)
+            }
         }
     }
     val uptimeText = if (showUptime && running && ServiceUptime.sinceMs != 0L) {
@@ -2720,7 +2715,7 @@ private fun AutomationBottomSheet(
             )
 
             AutomationFieldRow(
-                label = stringResource(R.string.home_automation_shell_command_label),
+                label = stringResource(R.string.automation_shell_command_label),
                 value = shellCommand,
                 onCopy = { copy(shellCommand) }
             )
