@@ -149,7 +149,7 @@ fun QuickActionDialog(
         title = { Text(title, style = MaterialTheme.typography.titleLarge) },
         text = {
             LazyColumn(modifier = Modifier.fillMaxWidth()) {
-                items(actions) { item ->
+                items(actions, key = { item -> item.first }) { item ->
                     Surface(
                         modifier = Modifier
                             .fillMaxWidth()

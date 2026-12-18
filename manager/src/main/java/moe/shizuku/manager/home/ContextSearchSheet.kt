@@ -178,7 +178,7 @@ fun ContextSearchSheet(
                     .heightIn(max = 380.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                items(filtered) { item ->
+                items(filtered, key = { item -> "${item.category}:${item.title}:${item.subtitle}" }) { item ->
                     Surface(
                         shape = RoundedCornerShape(14.dp),
                         color = MaterialTheme.colorScheme.surfaceContainerHigh,
