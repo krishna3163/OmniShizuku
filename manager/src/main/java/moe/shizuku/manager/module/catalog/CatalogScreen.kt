@@ -50,7 +50,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -60,7 +60,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -185,7 +184,7 @@ fun CatalogScreen(onNavigateUp: () -> Unit) {
         }
     }
 
-    val reloadTick by AdbModuleManager.modulesReloadTick.collectAsState()
+    val reloadTick by AdbModuleManager.modulesReloadTick.collectAsStateWithLifecycle()
     LaunchedEffect(modules, reloadTick) {
         installedIds = AdbModuleManager.listModules(context).map { it.id }.toSet()
     }
@@ -731,7 +730,7 @@ private fun CatalogModuleCard(
             }
             module.repoDescription?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis) }
             AnimatedVisibility(visible = installing, enter = fadeIn(), exit = fadeOut()) {
-                val live by AdbModuleManager.liveOutput.collectAsState()
+                val live by AdbModuleManager.liveOutput.collectAsStateWithLifecycle()
                 val rawProgress = live?.progress
                 val animatedProg by animateFloatAsState(
                     targetValue = (rawProgress ?: 0f).coerceIn(0f, 1f),

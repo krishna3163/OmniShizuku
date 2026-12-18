@@ -1,6 +1,7 @@
 package moe.shizuku.manager.essentials
 
 import android.Manifest
+import android.animation.ValueAnimator
 import android.content.Context
 import android.content.SharedPreferences
 import android.content.pm.PackageManager
@@ -207,17 +208,6 @@ fun EdgeLightingScreen(
         }
     }
 
-    // Animation for preview
-    val infiniteTransition = rememberInfiniteTransition(label = "edge_glow")
-    val pulseAlpha by infiniteTransition.animateFloat(
-        initialValue = 0.2f,
-        targetValue = 1.0f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(800, easing = LinearEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "alpha"
-    )
 
     Box(modifier = Modifier.fillMaxSize()) {
         Scaffold(
@@ -574,21 +564,12 @@ fun EdgeLightingScreen(
             }
         }
 
-        // Live edge glowing border overlay when previewing
+        // Live edge glowing border overlay only composed and animated when previewing
         if (isPreviewing) {
-            Canvas(modifier = Modifier.fillMaxSize()) {
-                val strokePx = thickness.dp.toPx()
-                val halfStroke = strokePx / 2f
-                val glowColor = Color(selectedColor).copy(alpha = pulseAlpha)
-
-                drawRoundRect(
-                    color = glowColor,
-                    topLeft = Offset(halfStroke, halfStroke),
-                    size = Size(size.width - strokePx, size.height - strokePx),
-                    cornerRadius = CornerRadius(28.dp.toPx(), 28.dp.toPx()),
-                    style = Stroke(width = strokePx)
-                )
-            }
+            EdgeGlowPreviewOverlay(
+                selectedColor = selectedColor,
+                thickness = thickness
+            )
         }
     }
 
@@ -644,6 +625,43 @@ fun EdgeLightingScreen(
                     }
                 ) { Text("Clear") }
             }
+        )
+    }
+}
+
+@Composable
+private fun EdgeGlowPreviewOverlay(
+    selectedColor: Int,
+    thickness: Float
+) {
+    val animatorsEnabled = remember { ValueAnimator.areAnimatorsEnabled() }
+    val pulseAlpha = if (animatorsEnabled) {
+        val infiniteTransition = rememberInfiniteTransition(label = "edge_glow")
+        infiniteTransition.animateFloat(
+            initialValue = 0.2f,
+            targetValue = 1.0f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(800, easing = LinearEasing),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "alpha"
+        )
+    } else {
+        null
+    }
+
+    Canvas(modifier = Modifier.fillMaxSize()) {
+        val strokePx = thickness.dp.toPx()
+        val halfStroke = strokePx / 2f
+        val alpha = pulseAlpha?.value ?: 0.85f
+        val glowColor = Color(selectedColor).copy(alpha = alpha)
+
+        drawRoundRect(
+            color = glowColor,
+            topLeft = Offset(halfStroke, halfStroke),
+            size = Size(size.width - strokePx, size.height - strokePx),
+            cornerRadius = CornerRadius(28.dp.toPx(), 28.dp.toPx()),
+            style = Stroke(width = strokePx)
         )
     }
 }

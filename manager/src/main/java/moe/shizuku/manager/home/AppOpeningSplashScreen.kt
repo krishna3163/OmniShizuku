@@ -117,8 +117,10 @@ private fun StudioPresetSplashAnimation(
     val exitAlpha = remember { Animatable(1f) }
     val exitScale = remember { Animatable(1f) }
     var cursorVisible by remember { mutableStateOf(true) }
+    var isExiting by remember { mutableStateOf(false) }
 
-    LaunchedEffect(Unit) {
+    LaunchedEffect(isExiting) {
+        if (isExiting) return@LaunchedEffect
         while (true) {
             delay(360)
             cursorVisible = !cursorVisible
@@ -137,6 +139,7 @@ private fun StudioPresetSplashAnimation(
         }
         progress.animateTo(1f, tween(durationMillis = durationMs, easing = FastOutSlowInEasing))
         delay(220)
+        isExiting = true
         launch {
             exitScale.animateTo(1.22f, tween(280, easing = LinearOutSlowInEasing))
         }
@@ -149,6 +152,10 @@ private fun StudioPresetSplashAnimation(
     val colorMatrix = remember(isMono) {
         ColorMatrix().apply { setToSaturation(if (isMono) 0f else 1f) }
     }
+    val monoColorFilter = remember(isMono, colorMatrix) {
+        if (isMono) ColorFilter.colorMatrix(colorMatrix) else null
+    }
+    val hexPath = remember { Path() }
     val bgColor = when (preset) {
         StartupAnimationPreset.MONOCHROME, StartupAnimationPreset.MORPH_MONOCHROME -> Color.Black
         StartupAnimationPreset.GLOW -> Color(0xFF020617)
@@ -179,7 +186,7 @@ private fun StudioPresetSplashAnimation(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .alpha(exitAlpha.value)
+            .graphicsLayer { alpha = exitAlpha.value }
             .background(bgColor)
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
@@ -228,7 +235,8 @@ private fun StudioPresetSplashAnimation(
                             // Hexagon wireframe morph + neon orbital ring
                             val hexAlpha = (1f - ((p - 0.65f) / 0.35f).coerceIn(0f, 1f)) * (p / 0.35f).coerceIn(0f, 1f)
                             if (hexAlpha > 0.02f) {
-                                val path = Path()
+                                hexPath.reset()
+                                val path = hexPath
                                 for (i in 0 until 6) {
                                     val angle = (i * 60.0 - 30.0 + p * 45.0) * PI / 180.0
                                     val px = cx + (radius * (0.9f + 0.15f * p) * cos(angle)).toFloat()
@@ -369,7 +377,7 @@ private fun StudioPresetSplashAnimation(
                 Image(
                     painter = painterResource(id = R.drawable.ic_launcher_hd),
                     contentDescription = "OmniShizuku Mascot Logo",
-                    colorFilter = if (isMono) ColorFilter.colorMatrix(colorMatrix) else null,
+                    colorFilter = monoColorFilter,
                     modifier = Modifier
                         .size(148.dp)
                         .scale(iconScale)
@@ -412,16 +420,21 @@ private fun CustomSplashAnimation(
     onAnimationEnd: () -> Unit
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
-    val customAnimPath = remember {
-        context.getExternalFilesDir(null)?.absolutePath?.let { "$it/startup_animation.json" }
+    val customAnimPath by androidx.compose.runtime.produceState<String?>(initialValue = null, context) {
+        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            context.getExternalFilesDir(null)?.absolutePath?.let { "$it/startup_animation.json" }
+        }
     }
-    val hasCustomAnim = remember(customAnimPath) {
-        customAnimPath?.let { java.io.File(it).exists() } ?: false
+    val hasCustomAnim by androidx.compose.runtime.produceState(initialValue = false, customAnimPath) {
+        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            customAnimPath?.let { java.io.File(it).exists() } ?: false
+        }
     }
 
-    if (hasCustomAnim && customAnimPath != null) {
+    val resolvedPath = customAnimPath
+    if (hasCustomAnim && resolvedPath != null) {
         val composition by com.airbnb.lottie.compose.rememberLottieComposition(
-            com.airbnb.lottie.compose.LottieCompositionSpec.File(customAnimPath)
+            com.airbnb.lottie.compose.LottieCompositionSpec.File(resolvedPath)
         )
         val progress by com.airbnb.lottie.compose.animateLottieCompositionAsState(
             composition = composition,

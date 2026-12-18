@@ -63,7 +63,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.foundation.clickable
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import moe.shizuku.manager.home.AppOpeningSplashScreen
 import moe.shizuku.manager.home.StartupAnimationPreset
 import androidx.compose.ui.Modifier
@@ -1928,7 +1928,7 @@ private fun LazyListScope.searchSectionContent(
     searchRepository: moe.shizuku.manager.search.model.SearchEngineRepository
 ) {
     item {
-        val engineInfos by searchRepository.engineInfosFlow.collectAsState()
+        val engineInfos by searchRepository.engineInfosFlow.collectAsStateWithLifecycle()
         var currentEngine by remember { mutableStateOf(searchRepository.currentEngine) }
         var showEngineDialog by remember { mutableStateOf(false) }
         var pendingDownloadType by remember { mutableStateOf<SearchEngineType?>(null) }

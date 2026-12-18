@@ -62,7 +62,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -111,11 +111,11 @@ fun SoundMasterScreen(
         SoundMasterEngine.init(context)
     }
 
-    val config by SoundMasterEngine.config.collectAsState()
-    val spectrum by SoundMasterEngine.spectrum.collectAsState()
-    val systemStatus by SoundMasterEngine.systemStatus.collectAsState()
-    val engineLogs by SoundMasterEngine.engineLogs.collectAsState()
-    val isPlaying by SoundMasterEngine.isAuditionPlaying.collectAsState()
+    val config by SoundMasterEngine.config.collectAsStateWithLifecycle()
+    val spectrum by SoundMasterEngine.spectrum.collectAsStateWithLifecycle()
+    val systemStatus by SoundMasterEngine.systemStatus.collectAsStateWithLifecycle()
+    val engineLogs by SoundMasterEngine.engineLogs.collectAsStateWithLifecycle()
+    val isPlaying by SoundMasterEngine.isAuditionPlaying.collectAsStateWithLifecycle()
 
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
     var selectedBandIndex by rememberSaveable { mutableIntStateOf(0) }

@@ -22,7 +22,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Alignment
@@ -254,11 +254,17 @@ private fun IslandPill(
     demoMode: Boolean,
     onExpandedChange: (Boolean) -> Unit
 ) {
-    val snap by IslandStateStore.state.collectAsState()
+    val snap by IslandStateStore.state.collectAsStateWithLifecycle()
     val widthDp = if (expanded) EXPANDED_WIDTH_DP else config.widthDp
     val shape = RoundedCornerShape(if (expanded) 24.dp else 32.dp)
-    val bm = context.getSystemService(BatteryManager::class.java)
-    val fallbackLevel = bm?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)?.takeIf { it in 0..100 }
+    val bm = remember(context) { context.getSystemService(BatteryManager::class.java) }
+    val fallbackLevel = remember(bm, snap.battery == null) {
+        if (snap.battery == null) {
+            bm?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)?.takeIf { it in 0..100 }
+        } else {
+            null
+        }
+    }
 
     val mediaTitle = when {
         config.media && snap.media != null -> snap.media!!.title

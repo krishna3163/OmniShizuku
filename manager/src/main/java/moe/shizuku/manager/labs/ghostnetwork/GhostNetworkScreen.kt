@@ -34,7 +34,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -63,8 +63,8 @@ fun GhostNetworkScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val viewModel = remember { GhostNetworkViewModel() }
-    val state by viewModel.uiState.collectAsState()
-    val historyEntries by LabOperationHistoryStore.entries.collectAsState()
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val historyEntries by LabOperationHistoryStore.entries.collectAsStateWithLifecycle()
     var cutoffNowMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
     val hasStoredGhostHistory = remember(historyEntries) {
         historyEntries.any { it.toolId == LabToolId.GHOST_NETWORK_CONTROLLER }
