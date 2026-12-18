@@ -450,6 +450,10 @@ fun LabsScreen(
                 LabCategory.SYSTEM_CONTROLS, "doze battery idle"
             ),
             LabEntry(
+                R.string.tab_ghost_network_controller, Icons.Outlined.CellTower, Detail.GHOST_NETWORK_CONTROLLER,
+                LabCategory.SYSTEM_CONTROLS, "ghost network telephony sim presets scheduling diagnostics"
+            ),
+            LabEntry(
                 R.string.tab_private_dns, Icons.Outlined.Dns, Detail.PRIVATE_DNS,
                 LabCategory.SYSTEM_CONTROLS, "dns domain name server"
             ),
@@ -2322,6 +2326,7 @@ private fun LabsSuiteOverviewCard(
             "App Freezer" to Detail.FREEZER,
             "System UI Tuner" to Detail.SYSTEMUI_TUNER,
             "EnforceDoze" to Detail.ENFORCE_DOZE,
+            "Ghost Network" to Detail.GHOST_NETWORK_CONTROLLER,
             "Tethering" to Detail.TETHER,
             "Mixed Audio" to Detail.MIXED_AUDIO,
             "SoundMaster" to Detail.SOUND_MASTER,
