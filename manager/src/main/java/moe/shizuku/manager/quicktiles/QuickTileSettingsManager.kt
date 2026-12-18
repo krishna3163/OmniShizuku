@@ -160,11 +160,26 @@ object QuickTileSettingsManager {
         return if (raw == "null") "" else raw
     }
 
-    fun setPrivateDnsMode(mode: String, specifier: String? = null, context: Context? = null): Boolean {
+    /**
+     * Non-blocking suspend variant for coroutine callers (e.g., Compose UI / TileService scopes)
+     * so callers avoid blocking the main thread via [runBlocking].
+     */
+    suspend fun setPrivateDnsModeAsync(
+        mode: String,
+        specifier: String? = null,
+        context: Context? = null
+    ): Boolean {
         val parsed = moe.shizuku.manager.dns.PrivateDnsManager.parseModeString(mode)
+        return moe.shizuku.manager.dns.PrivateDnsManager.applyDnsDetailed(context, parsed, specifier).success
+    }
+
+    /**
+     * Synchronous wrapper retained for backward compatibility with legacy callers.
+     * Prefer [setPrivateDnsModeAsync] when invoking from coroutines or UI layers.
+     */
+    fun setPrivateDnsMode(mode: String, specifier: String? = null, context: Context? = null): Boolean {
         return kotlinx.coroutines.runBlocking {
-            moe.shizuku.manager.dns.PrivateDnsManager.applyDnsDetailed(context, parsed, specifier).success
+            setPrivateDnsModeAsync(mode, specifier, context)
         }
     }
 }
-
