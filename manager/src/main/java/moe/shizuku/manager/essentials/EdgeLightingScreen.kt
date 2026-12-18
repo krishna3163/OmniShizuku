@@ -631,7 +631,7 @@ fun EdgeLightingScreen(
 
 @Composable
 private fun EdgeGlowPreviewOverlay(
-    selectedColor: Int,
+    selectedColor: Long,
     thickness: Float
 ) {
     val animatorsEnabled = remember { ValueAnimator.areAnimatorsEnabled() }
