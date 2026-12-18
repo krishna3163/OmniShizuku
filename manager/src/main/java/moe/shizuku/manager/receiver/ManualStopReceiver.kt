@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import androidx.work.WorkManager
 import moe.shizuku.manager.ShizukuSettings
+import moe.shizuku.manager.ktx.isUserUnlockedCompat
 import moe.shizuku.manager.service.LockedBootStartService
 import moe.shizuku.manager.utils.ShizukuStateMachine
 import moe.shizuku.manager.worker.AdbStartWorker
@@ -18,7 +19,9 @@ class ManualStopReceiver : AuthenticatedReceiver() {
         // Mark the stop as intentional so the watchdog's dead-check doesn't undo
         // it, and drop any queued background start.
         ShizukuSettings.setManuallyStopped(true)
-        WorkManager.getInstance(context).cancelUniqueWork(AdbStartWorker.UNIQUE_WORK_NAME)
+        if (context.isUserUnlockedCompat()) {
+            WorkManager.getInstance(context).cancelUniqueWork(AdbStartWorker.UNIQUE_WORK_NAME)
+        }
         // And the start the foreground service began before the unlock, if it is still going.
         LockedBootStartService.cancelRun("stopped by the user") {}
 
