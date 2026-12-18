@@ -114,7 +114,7 @@ fun TvModulesScreen(
                 horizontalArrangement = Arrangement.spacedBy(24.dp),
                 verticalArrangement = Arrangement.spacedBy(24.dp)
             ) {
-                items(modules) { module ->
+                items(modules, key = { module -> module.id }) { module ->
                     val isTrusted = ModuleSettings.isModuleTrusted(module.id)
                     TvModuleCard(
                         module = module,

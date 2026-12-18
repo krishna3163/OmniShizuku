@@ -41,7 +41,7 @@ import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -93,7 +93,7 @@ fun EnforceDozeScreen(
     var showHistory by remember { mutableStateOf(false) }
     var showSensorWarning by remember { mutableStateOf(false) }
 
-    val historyEntries by LabOperationHistoryStore.entries.collectAsState()
+    val historyEntries by LabOperationHistoryStore.entries.collectAsStateWithLifecycle()
     val dozeHistory = remember(historyEntries) { historyEntries.filter { it.toolId == LabToolId.ENFORCE_DOZE } }
 
     fun refresh() {

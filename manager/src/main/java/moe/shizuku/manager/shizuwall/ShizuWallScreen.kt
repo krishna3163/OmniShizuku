@@ -485,7 +485,7 @@ fun ShizuWallScreen(
                             modifier = Modifier.padding(bottom = 8.dp)
                         )
                         LazyColumn(modifier = Modifier.height(200.dp)) {
-                            items(trackers) { t ->
+                            items(trackers, key = { t -> t.name }) { t ->
                                 Column(modifier = Modifier.padding(vertical = 4.dp)) {
                                     Text(t.name, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium)
                                     if (t.categories.isNotEmpty()) {

@@ -31,7 +31,7 @@ import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -68,8 +68,8 @@ fun MixedAudioFocusScreen(
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
     var targetPackage by remember { mutableStateOf("") }
 
-    val focusState by MixedAudioFocusManager.currentFocusState.collectAsState()
-    val focusEvents by MixedAudioFocusManager.focusEvents.collectAsState()
+    val focusState by MixedAudioFocusManager.currentFocusState.collectAsStateWithLifecycle()
+    val focusEvents by MixedAudioFocusManager.focusEvents.collectAsStateWithLifecycle()
 
     fun refresh() {
         scope.launch {

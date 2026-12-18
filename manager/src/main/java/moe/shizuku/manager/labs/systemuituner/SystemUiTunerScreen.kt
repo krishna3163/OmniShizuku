@@ -41,7 +41,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -85,7 +85,7 @@ fun SystemUiTunerScreen(
     var showImportDialog by remember { mutableStateOf(false) }
     var exportPreviewText by remember { mutableStateOf<String?>(null) }
 
-    val historyEntries by LabOperationHistoryStore.entries.collectAsState()
+    val historyEntries by LabOperationHistoryStore.entries.collectAsStateWithLifecycle()
     val tunerHistory = remember(historyEntries) { historyEntries.filter { it.toolId == LabToolId.SYSTEM_UI_TUNER } }
 
     fun refresh() {

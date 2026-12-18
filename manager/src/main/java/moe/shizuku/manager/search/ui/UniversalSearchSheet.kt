@@ -1,5 +1,7 @@
 package moe.shizuku.manager.search.ui
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -52,8 +54,8 @@ fun UniversalSearchSheet(
         )
     }
 
-    val infosMap by searchRepository.engineInfosFlow.collectAsState()
-    val currentEngine by searchRepository.currentEngineFlow.collectAsState()
+    val infosMap by searchRepository.engineInfosFlow.collectAsStateWithLifecycle()
+    val currentEngine by searchRepository.currentEngineFlow.collectAsStateWithLifecycle()
     var dismissAiPrompt by remember { mutableStateOf(searchRepository.isAiPromptDismissed()) }
 
     val preferredAiEngine = remember(currentEngine, infosMap) {

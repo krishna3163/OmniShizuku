@@ -68,7 +68,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -133,7 +133,7 @@ fun FreezerScreen(
     var showSecurityDialog by remember { mutableStateOf(false) }
     var showCreateGroupDialog by remember { mutableStateOf(false) }
 
-    val historyEntries by LabOperationHistoryStore.entries.collectAsState()
+    val historyEntries by LabOperationHistoryStore.entries.collectAsStateWithLifecycle()
     val freezerHistory = remember(historyEntries) {
         historyEntries.filter { it.toolId == LabToolId.FREEZER }
     }

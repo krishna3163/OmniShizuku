@@ -22,6 +22,7 @@ import moe.shizuku.manager.settings.SettingsSection
 import moe.shizuku.manager.ui.Detail
 
 data class SearchDestination(
+    val key: String,
     val title: String,
     val subtitle: String,
     val category: String,
@@ -61,6 +62,7 @@ fun ContextSearchSheet(
                 modules.forEach { mod ->
                     add(
                         SearchDestination(
+                            key = "adb:${mod.id}",
                             title = mod.name,
                             subtitle = listOfNotNull(mod.version, mod.author).joinToString(" • "),
                             category = "ADB Module",
@@ -78,6 +80,7 @@ fun ContextSearchSheet(
                 FeatureRegistry.all.forEach { entry ->
                     add(
                         SearchDestination(
+                            key = "labs:${entry.category.name}:${entry.title}:${entry.detail}",
                             title = entry.title,
                             subtitle = entry.searchKeywords.take(4).joinToString(", "),
                             category = "Labs • ${entry.category.name}",
@@ -101,6 +104,7 @@ fun ContextSearchSheet(
                 quickCmds.forEach { (cmd, desc) ->
                     add(
                         SearchDestination(
+                            key = "cmd:$cmd",
                             title = cmd,
                             subtitle = desc,
                             category = "Console Snippet",
@@ -117,6 +121,7 @@ fun ContextSearchSheet(
                 SettingsSection.entries.forEach { section ->
                     add(
                         SearchDestination(
+                            key = "settings:${section.name}",
                             title = section.name.replace("_", " ").lowercase()
                                 .replaceFirstChar { it.uppercase() },
                             subtitle = "Jump to ${section.name.lowercase()} settings",
@@ -178,7 +183,7 @@ fun ContextSearchSheet(
                     .heightIn(max = 380.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                items(filtered) { item ->
+                items(filtered, key = { item -> item.key }) { item ->
                     Surface(
                         shape = RoundedCornerShape(14.dp),
                         color = MaterialTheme.colorScheme.surfaceContainerHigh,

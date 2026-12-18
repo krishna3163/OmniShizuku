@@ -75,7 +75,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -134,17 +134,17 @@ fun WallpaperHubScreen(
     val context = LocalContext.current
     val snackbarHostState = remember { SnackbarHostState() }
 
-    val filterState by vm.filterState.collectAsState()
-    val feedState by vm.feedState.collectAsState()
-    val visibleItems by vm.visibleItems.collectAsState()
-    val favorites by vm.favorites.collectAsState()
-    val downloadsLib by vm.downloadsLibrary.collectAsState()
-    val recentlyViewed by vm.recentlyViewed.collectAsState()
-    val appliedHistory by vm.appliedHistory.collectAsState()
-    val collections by vm.collections.collectAsState()
-    val searchHistory by vm.searchHistory.collectAsState()
-    val downloadQueue by vm.downloadQueue.collectAsState()
-    val settings by vm.settings.collectAsState()
+    val filterState by vm.filterState.collectAsStateWithLifecycle()
+    val feedState by vm.feedState.collectAsStateWithLifecycle()
+    val visibleItems by vm.visibleItems.collectAsStateWithLifecycle()
+    val favorites by vm.favorites.collectAsStateWithLifecycle()
+    val downloadsLib by vm.downloadsLibrary.collectAsStateWithLifecycle()
+    val recentlyViewed by vm.recentlyViewed.collectAsStateWithLifecycle()
+    val appliedHistory by vm.appliedHistory.collectAsStateWithLifecycle()
+    val collections by vm.collections.collectAsStateWithLifecycle()
+    val searchHistory by vm.searchHistory.collectAsStateWithLifecycle()
+    val downloadQueue by vm.downloadQueue.collectAsStateWithLifecycle()
+    val settings by vm.settings.collectAsStateWithLifecycle()
 
     var currentTab by remember { mutableStateOf(initialTab) }
     var detailSession by remember { mutableStateOf<Pair<List<WallpaperItem>, Int>?>(null) }
@@ -515,7 +515,7 @@ private fun DiscoverContent(
     onToggleFavorite: (WallpaperItem) -> Unit,
     onToggleSelect: (String) -> Unit
 ) {
-    val filterState by vm.filterState.collectAsState()
+    val filterState by vm.filterState.collectAsStateWithLifecycle()
     val gridState = rememberLazyGridState()
 
     val shouldLoadMore by remember {
@@ -1115,7 +1115,7 @@ private fun WallpaperSettingsContent(
     vm: WallpaperViewModel,
     cacheSizeBytes: Long
 ) {
-    val settings by vm.settings.collectAsState()
+    val settings by vm.settings.collectAsStateWithLifecycle()
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),

@@ -64,7 +64,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -110,9 +110,9 @@ fun WallpaperLabsScreen(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val labConfig by viewModel.labConfig.collectAsState()
-    val experiments by viewModel.labExperiments.collectAsState()
-    val feedState by viewModel.feedState.collectAsState()
+    val labConfig by viewModel.labConfig.collectAsStateWithLifecycle()
+    val experiments by viewModel.labExperiments.collectAsStateWithLifecycle()
+    val feedState by viewModel.feedState.collectAsStateWithLifecycle()
     val compat: WallpaperCompatibilityInfo = viewModel.compatibility
     val sources: List<WallpaperSourceDescriptor> = viewModel.sources
 
