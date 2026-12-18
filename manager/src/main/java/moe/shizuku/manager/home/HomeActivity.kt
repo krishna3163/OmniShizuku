@@ -2715,7 +2715,7 @@ private fun AutomationBottomSheet(
             )
 
             AutomationFieldRow(
-                label = stringResource(R.string.automation_shell_command_label),
+                label = stringResource(R.string.home_automation_shell_command_label),
                 value = shellCommand,
                 onCopy = { copy(shellCommand) }
             )
