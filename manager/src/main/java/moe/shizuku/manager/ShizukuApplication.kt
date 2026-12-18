@@ -5,6 +5,10 @@ import android.content.Context
 import android.os.Build
 import android.util.Log
 import androidx.appcompat.app.AppCompatDelegate
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import com.topjohnwu.superuser.Shell
 import moe.shizuku.manager.ktx.logd
 import moe.shizuku.manager.ktx.isUserUnlockedCompat
@@ -31,6 +35,8 @@ class ShizukuApplication : Application() {
 
         lateinit var appContext: Context
             private set
+
+        private val startupScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
         init {
             logd("ShizukuApplication", "init")
@@ -104,28 +110,27 @@ class ShizukuApplication : Application() {
         moe.shizuku.manager.module.update.SheveryAutoUpdateWorker.maybeSchedule(this)
         registerActivityLifecycleCallbacks(moe.shizuku.manager.security.AuthManager)
 
-        runCatching { getExternalFilesDir(null)?.mkdirs() }
-        runCatching { getExternalMediaDirs()?.firstOrNull()?.mkdirs() }
-        ShizukuSettings.updateBootReceiver(this)
-
         if (ShizukuSettings.getWatchdog() && isUserUnlockedCompat()) {
             moe.shizuku.manager.service.WatchdogService.start(this)
         }
         moe.shizuku.manager.receiver.UserUnlockedStarter.registerIfLocked(this)
         moe.shizuku.manager.receiver.WatchdogAlarmReceiver.schedule(this)
 
-        kotlin.concurrent.thread(name = "legacy-rish-init") {
-            runCatching { moe.shizuku.manager.legacy.LegacyRishCompatibilityManager.init(this) }
+        // Defer disk I/O, PackageManager IPC, and non-critical module restores off the
+        // main thread onto a shared background scope to keep cold startup fast and avoid
+        // spawning multiple competing OS threads during first-frame rendering.
+        startupScope.launch {
+            runCatching { getExternalFilesDir(null)?.mkdirs() }
+            runCatching { getExternalMediaDirs()?.firstOrNull()?.mkdirs() }
+            runCatching { ShizukuSettings.updateBootReceiver(this@ShizukuApplication) }
+            runCatching { moe.shizuku.manager.legacy.LegacyRishCompatibilityManager.init(this@ShizukuApplication) }
                 .onFailure { Log.w("ShizukuApplication", "Legacy Rish compatibility init failed", it) }
-        }
-
-        if (moe.shizuku.manager.manage.Hiding.isActive() || moe.shizuku.manager.manage.ForceDark.hasWorkToDo()) {
-            kotlin.concurrent.thread(name = "hiding-watch-restart") {
-                moe.shizuku.manager.service.HidingWatchService.refresh(this)
+            runCatching {
+                if (moe.shizuku.manager.manage.Hiding.isActive() || moe.shizuku.manager.manage.ForceDark.hasWorkToDo()) {
+                    moe.shizuku.manager.service.HidingWatchService.refresh(this@ShizukuApplication)
+                }
             }
-        }
-        kotlin.concurrent.thread(name = "activities-assistant-restore") {
-            moe.shizuku.manager.manage.Activities.restorePending()
+            runCatching { moe.shizuku.manager.manage.Activities.restorePending() }
         }
     }
 

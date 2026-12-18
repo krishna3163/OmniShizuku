@@ -3,6 +3,7 @@ package moe.shizuku.manager.pip
 import android.content.Context
 import android.os.Bundle
 import android.os.Handler
+import android.os.Looper
 import android.util.Log
 import android.view.KeyEvent
 import androidx.activity.ComponentActivity
@@ -12,46 +13,63 @@ import com.google.android.material.card.MaterialCardView
 import moe.shizuku.manager.R
 import moe.shizuku.manager.utils.newShellProcess
 import java.io.BufferedReader
-import java.io.FileInputStream
 import java.io.InputStreamReader
-import java.util.Timer
-import kotlin.concurrent.timerTask
+import java.util.concurrent.Executors
 
 private object PipShellRunner {
+    private val executor = Executors.newSingleThreadExecutor { runnable ->
+        Thread(runnable, "pip-shell-runner").apply { isDaemon = true }
+    }
+    private val errExecutor = Executors.newSingleThreadExecutor { runnable ->
+        Thread(runnable, "pip-shell-stderr").apply { isDaemon = true }
+    }
+
     interface CommandResultListener {
         fun onCommandResult(output: String, done: Boolean) {}
         fun onCommandError(error: String) {}
     }
 
     fun command(command: String, listener: CommandResultListener) {
-        Thread {
+        executor.execute {
+            var process: Process? = null
             try {
-                val process = newShellProcess(command)
+                process = newShellProcess(command)
                 if (process == null) {
                     listener.onCommandError("Shizuku binder is null")
-                    return@Thread
+                    return@execute
                 }
-                val reader = BufferedReader(InputStreamReader(process.inputStream))
-                val err = BufferedReader(InputStreamReader(process.errorStream))
-                val output = StringBuilder()
-                val errordata = StringBuilder()
-                var line: String?
-                while (reader.readLine().also { line = it } != null) {
-                    output.append(line).append("\n")
+                val currentProcess = process
+                val errFuture = errExecutor.submit<String> {
+                    BufferedReader(InputStreamReader(currentProcess.errorStream)).use { err ->
+                        buildString {
+                            var line: String?
+                            while (err.readLine().also { line = it } != null) {
+                                append(line).append('\n')
+                            }
+                        }
+                    }
                 }
-                while (err.readLine().also { line = it } != null) {
-                    errordata.append(line).append("\n")
+                val output = BufferedReader(InputStreamReader(currentProcess.inputStream)).use { reader ->
+                    buildString {
+                        var line: String?
+                        while (reader.readLine().also { line = it } != null) {
+                            append(line).append('\n')
+                        }
+                    }
                 }
+                val errordata = runCatching { errFuture.get() }.getOrDefault("")
+                currentProcess.waitFor()
                 if (errordata.isNotBlank()) {
-                    listener.onCommandError(errordata.toString())
+                    listener.onCommandError(errordata)
                 } else {
-                    listener.onCommandResult(output.toString(), true)
+                    listener.onCommandResult(output, true)
                 }
-                process.waitFor()
             } catch (e: Exception) {
                 listener.onCommandError(e.message ?: "No Shizuku")
+            } finally {
+                runCatching { process?.destroy() }
             }
-        }.start()
+        }
     }
 }
 
@@ -132,16 +150,31 @@ class PipStarterActivity : ComponentActivity() {
         }
     }
 
-    private fun setupAutoHide() {
-        Timer().schedule(timerTask {
+    private val autoHideHandler = Handler(Looper.getMainLooper())
+    private val autoHideRunnable = object : Runnable {
+        override fun run() {
+            if (isFinishing || isDestroyed) return
             if (lastInteractionAt >= 0 && lastInteractionAt + hideTimerInterval < System.currentTimeMillis()) {
                 finish()
-                cancel()
+            } else {
+                autoHideHandler.postDelayed(this, hideTimerInterval)
             }
-        }, hideTimerInterval, hideTimerInterval)
+        }
+    }
+
+    private fun setupAutoHide() {
+        autoHideHandler.removeCallbacks(autoHideRunnable)
+        autoHideHandler.postDelayed(autoHideRunnable, hideTimerInterval)
+    }
+
+    override fun onDestroy() {
+        autoHideHandler.removeCallbacks(autoHideRunnable)
+        showing = false
+        super.onDestroy()
     }
 
     companion object {
+        private val mainHandler = Handler(Looper.getMainLooper())
         var showing = false
         private const val hideTimerInterval = 3000L
         var lastInteractionAt = 0L
@@ -202,7 +235,7 @@ class PipStarterActivity : ComponentActivity() {
         }
 
         fun Context.enablePip() {
-            Timer().schedule(timerTask {
+            mainHandler.postDelayed({
                 PipShellRunner.command(
                     "dumpsys window displays | grep -E 'mCurrentFocus'",
                     object : PipShellRunner.CommandResultListener {
@@ -216,7 +249,7 @@ class PipStarterActivity : ComponentActivity() {
                                     object : PipShellRunner.CommandResultListener {
                                         override fun onCommandResult(output: String, done: Boolean) {
                                             if (done) {
-                                                Timer().schedule(timerTask {
+                                                mainHandler.postDelayed({
                                                     getExternalDisplayId { newDisplayId ->
                                                         val cmd = "am start -n $packageName/${PipStarterActivity::class.java.canonicalName} --es package $pkg --display $newDisplayId"
                                                         PipShellRunner.command(cmd, object : PipShellRunner.CommandResultListener {
@@ -225,7 +258,7 @@ class PipStarterActivity : ComponentActivity() {
                                                             }
                                                         })
                                                     }
-                                                }, 500)
+                                                }, 500L)
                                             }
                                         }
 
@@ -238,7 +271,7 @@ class PipStarterActivity : ComponentActivity() {
                         }
                     }
                 )
-            }, 1500)
+            }, 1500L)
         }
 
         fun disablePip() {
@@ -253,12 +286,12 @@ class PipStarterActivity : ComponentActivity() {
         }
 
         fun playVideo() {
-            Timer().schedule(timerTask {
+            mainHandler.postDelayed({
                 PipShellRunner.command(
                     "input keyevent ${KeyEvent.KEYCODE_MEDIA_PLAY}",
                     object : PipShellRunner.CommandResultListener {}
                 )
-            }, 1500)
+            }, 1500L)
         }
     }
 }
