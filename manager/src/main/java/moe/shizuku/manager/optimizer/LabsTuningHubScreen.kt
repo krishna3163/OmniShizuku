@@ -1048,7 +1048,7 @@ private fun LabsSettingsTabContent(
 
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = bottomPadding + 20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item { HubSectionHeader("Appearance & Theming") }
-        item { SegmentedPillBar(HubThemeMode.entries.map { it.label }, HubThemeMode.entries.indexOf(prefs.themeMode)) { onUpdatePrefs(prefs.copy(themeMode = HubThemeMode.entries[it])) } }
+        item { SegmentedPillBar(HubThemeMode.entries.map { it.label }, HubThemeMode.entries.indexOf(prefs.themeMode), onSelect = { onUpdatePrefs(prefs.copy(themeMode = HubThemeMode.entries[it])) }) }
         item {
             ExpressiveHubCard {
                 SettingsSwitchRow(Icons.Outlined.Palette, "Material Design Dynamic Colors", "Match system palette dynamically with expressive tonal elevation", prefs.dynamicColors) { onUpdatePrefs(prefs.copy(dynamicColors = it)) }
@@ -1068,13 +1068,13 @@ private fun LabsSettingsTabContent(
                     }
                 }
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
-                SegmentedPillBar(listOf("Celsius (°C)", "Fahrenheit (°F)"), if (prefs.useCelsius) 0 else 1) { onUpdatePrefs(prefs.copy(useCelsius = it == 0)) }
+                SegmentedPillBar(listOf("Celsius (°C)", "Fahrenheit (°F)"), if (prefs.useCelsius) 0 else 1, onSelect = { onUpdatePrefs(prefs.copy(useCelsius = it == 0)) })
             }
         }
         item { HubSectionHeader("Debloat & Package Management") }
         item {
             ExpressiveHubCard {
-                SegmentedPillBar(listOf("Freeze (Safe)", "Uninstall (User 0)"), if (prefs.defaultDebloatFreeze) 0 else 1) { onUpdatePrefs(prefs.copy(defaultDebloatFreeze = it == 0)) }
+                SegmentedPillBar(listOf("Freeze (Safe)", "Uninstall (User 0)"), if (prefs.defaultDebloatFreeze) 0 else 1, onSelect = { onUpdatePrefs(prefs.copy(defaultDebloatFreeze = it == 0)) })
                 FilledTonalButton(onClick = onOpenDebloat, shape = RoundedCornerShape(50)) { Text("Open Debloat Manager") }
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
                 UadDatabaseActionRow(context)

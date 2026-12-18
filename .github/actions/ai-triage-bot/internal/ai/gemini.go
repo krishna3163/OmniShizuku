@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"math"
 	"strings"
 	"time"
 
@@ -193,6 +194,9 @@ func (c *Client) tryOnce(ctx context.Context, apiKey, systemPrompt, userPrompt s
 	maxTokens := opts.MaxOutputTokens
 	if maxTokens <= 0 {
 		maxTokens = defaultMaxOutputTokens
+	}
+	if maxTokens > math.MaxInt32 {
+		maxTokens = math.MaxInt32
 	}
 	cfg := &genai.GenerateContentConfig{
 		SystemInstruction: genai.NewContentFromText(systemPrompt, genai.RoleUser),
