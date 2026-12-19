@@ -13,6 +13,8 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.ByteArrayOutputStream
 import java.util.zip.Deflater
+import java.util.Timer
+import java.util.TimerTask
 import java.util.zip.Inflater
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -28,7 +30,8 @@ class DolphyPythonInterpreter(
     private val context: Context,
     private val plugin: DolphyInstalledPlugin,
     private val bridge: DolphyDeviceBridge,
-    private val prefs: SharedPreferences
+    private val prefs: SharedPreferences,
+    private val onRefreshRequested: () -> Unit = {}
 ) {
     sealed class PyVal {
         data object NoneVal : PyVal()
@@ -128,6 +131,14 @@ class DolphyPythonInterpreter(
     private val registeredModules = mutableListOf<Map<String, String>>()
     private var initialized = false
     private var lastToast: String? = null
+    private var loadError: String? = null
+    private val dexLoader = DolphyDexLoader(context, plugin.manifest.id)
+    private val activeTimers = mutableListOf<Timer>()
+    private val registeredServices = linkedMapOf<String, PyVal>()
+    private val registeredHooks = linkedMapOf<String, PyVal>()
+    private val registeredBleModes = linkedMapOf<String, PyVal>()
+    private val registeredAssetPacks = linkedMapOf<String, PyVal>()
+    private val registeredActions = linkedMapOf<String, PyVal>()
 
     fun ensureLoaded(sourceCode: String) {
         if (initialized) return
@@ -147,6 +158,10 @@ class DolphyPythonInterpreter(
                     val onLoad = inst.attrs["on_plugin_load"]
                     if (onLoad is PyVal.FuncVal) {
                         runCatching { callCallable(onLoad.copy(boundSelf = inst), emptyList(), emptyMap()) }
+                            .onFailure { err ->
+                                loadError = "on_plugin_load failed: ${err.message ?: err.javaClass.simpleName}"
+                                DolphyAuditLogStore.log(context, plugin.manifest.id, "LOAD_ERROR", loadError!!, isError = true)
+                            }
                     }
                     break
                 }
@@ -154,8 +169,32 @@ class DolphyPythonInterpreter(
         }
     }
 
+    fun unload() {
+        synchronized(activeTimers) {
+            activeTimers.forEach { runCatching { it.cancel() } }
+            activeTimers.clear()
+        }
+        val inst = pluginInstance
+        val onUnload = inst?.attrs?.get("on_plugin_unload")
+        if (onUnload is PyVal.FuncVal && inst != null) {
+            runCatching { callCallable(onUnload.copy(boundSelf = inst), emptyList(), emptyMap()) }
+        }
+        bridge.stopAllBleScans()
+        dexLoader.close()
+        callbacks.clear()
+    }
+
     fun render(sourceCode: String): DolphyExecutionResult {
         ensureLoaded(sourceCode)
+        loadError?.let { err ->
+            return DolphyExecutionResult(
+                uiRoot = DolphyUiNode.CardNode(
+                    title = "${plugin.manifest.name} — Load Error",
+                    children = listOf(DolphyUiNode.TextNode(err, isMonospace = true))
+                ),
+                error = err
+            )
+        }
         callbacks.clear()
         callbackSeq = 0
         stepBudget = 25_000
@@ -316,8 +355,17 @@ class DolphyPythonInterpreter(
         }
         fn("sorted") { a, kw ->
             val items = (a.firstOrNull() as? PyVal.ListVal)?.items?.toMutableList() ?: mutableListOf()
+            val keyFn = kw["key"]
             val rev = isTruthy(kw["reverse"] ?: PyVal.BoolVal(false))
-            items.sortWith(compareBy { pyToString(it) })
+            items.sortWith { left, right ->
+                val kl = if (keyFn != null && keyFn !is PyVal.NoneVal) callCallable(keyFn, listOf(left), emptyMap()) else left
+                val kr = if (keyFn != null && keyFn !is PyVal.NoneVal) callCallable(keyFn, listOf(right), emptyMap()) else right
+                if ((kl is PyVal.IntVal || kl is PyVal.FloatVal) && (kr is PyVal.IntVal || kr is PyVal.FloatVal)) {
+                    toDouble(kl).compareTo(toDouble(kr))
+                } else {
+                    pyToString(kl).compareTo(pyToString(kr))
+                }
+            }
             if (rev) items.reverse()
             PyVal.ListVal(items)
         }
@@ -361,8 +409,40 @@ class DolphyPythonInterpreter(
 
         val timeMod = PyVal.ObjectVal("module:time")
         timeMod.attrs["time"] = PyVal.NativeFunc("time") { _, _ -> PyVal.FloatVal(System.currentTimeMillis() / 1000.0) }
+        timeMod.attrs["monotonic"] = PyVal.NativeFunc("monotonic") { _, _ -> PyVal.FloatVal(System.nanoTime() / 1_000_000_000.0) }
         timeMod.attrs["sleep"] = PyVal.NativeFunc("sleep") { _, _ -> PyVal.NoneVal }
         globalEnv.set("time", timeMod)
+
+        val threadingMod = PyVal.ObjectVal("module:threading")
+        threadingMod.attrs["Timer"] = PyVal.NativeFunc("Timer") { a, _ ->
+            val delaySec = toDouble(a.getOrNull(0) ?: PyVal.FloatVal(0.1)).coerceIn(0.05, 30.0)
+            val cb = a.getOrNull(1)
+            val timerObj = PyVal.ObjectVal("threading.Timer")
+            var backing: Timer? = null
+            timerObj.attrs["daemon"] = PyVal.BoolVal(true)
+            timerObj.attrs["start"] = PyVal.NativeFunc("start") { _, _ ->
+                if (cb != null) {
+                    val t = Timer("dolphy-plugin-timer", true)
+                    backing = t
+                    synchronized(activeTimers) { activeTimers += t }
+                    t.schedule(object : TimerTask() {
+                        override fun run() {
+                            runCatching {
+                                stepBudget = 25_000
+                                callCallable(cb, emptyList(), emptyMap())
+                            }
+                        }
+                    }, (delaySec * 1000.0).toLong())
+                }
+                PyVal.NoneVal
+            }
+            timerObj.attrs["cancel"] = PyVal.NativeFunc("cancel") { _, _ ->
+                backing?.cancel()
+                PyVal.NoneVal
+            }
+            timerObj
+        }
+        globalEnv.set("threading", threadingMod)
 
         val b64Mod = PyVal.ObjectVal("module:base64")
         b64Mod.attrs["b64decode"] = PyVal.NativeFunc("b64decode") { a, _ ->
@@ -413,9 +493,74 @@ class DolphyPythonInterpreter(
 
         // Built-in BasePlugin base class
         val basePlugin = PyVal.ObjectVal("BasePlugin", nativeTag = "CLASS_DEF")
-        basePlugin.attrs["add_module"] = PyVal.NativeFunc("add_module") { _, kw ->
-            registeredModules += kw.mapValues { pyToString(it.value) }
+        basePlugin.attrs["add_module"] = PyVal.NativeFunc("add_module") { a, kw ->
+            val entry = linkedMapOf<String, String>()
+            a.getOrNull(0)?.let { entry["title"] = pyToString(it) }
+            a.getOrNull(1)?.let { entry["description"] = pyToString(it) }
+            a.getOrNull(2)?.let { entry["icon"] = pyToString(it) }
+            a.getOrNull(3)?.let { entry["screen"] = pyToString(it) }
+            a.getOrNull(4)?.let { entry["section"] = pyToString(it) }
+            a.getOrNull(5)?.let { entry["order"] = pyToString(it) }
+            kw.forEach { (k, v) -> entry[k] = pyToString(v) }
+            registeredModules += entry
             PyVal.NoneVal
+        }
+        basePlugin.attrs["navigate"] = PyVal.NativeFunc("navigate") { a, _ ->
+            val screen = pyToString(a.firstOrNull() ?: PyVal.StrVal("main")).removePrefix("screen_")
+            screenMethodName = "screen_$screen"
+            onRefreshRequested()
+            PyVal.NoneVal
+        }
+        basePlugin.attrs["load_dex_base64"] = PyVal.NativeFunc("load_dex_base64") { a, _ ->
+            val alias = pyToString(a.getOrNull(0) ?: PyVal.StrVal(""))
+            val data = pyToString(a.getOrNull(1) ?: PyVal.StrVal(""))
+            val sha = a.getOrNull(2)?.takeIf { it !is PyVal.NoneVal }?.let { pyToString(it) }
+            PyVal.BoolVal(dexLoader.loadDexBase64(alias, data, sha))
+        }
+        basePlugin.attrs["new_dex_instance"] = PyVal.NativeFunc("new_dex_instance") { a, _ ->
+            val alias = pyToString(a.getOrNull(0) ?: PyVal.StrVal(""))
+            val className = pyToString(a.getOrNull(1) ?: PyVal.StrVal(""))
+            val extra = if (a.size > 2) a.drop(2).map { pyToJavaArg(it) }.toTypedArray() else emptyArray()
+            val handle = dexLoader.newInstance(alias, className, *extra)
+            PyVal.ObjectVal("dex:$className", nativeTag = handle)
+        }
+        basePlugin.attrs["invoke_java"] = PyVal.NativeFunc("invoke_java") { a, _ ->
+            val obj = a.getOrNull(0) as? PyVal.ObjectVal
+            val handle = obj?.nativeTag as? Int ?: throw PyRuntimeException("Invalid DEX instance passed to invoke_java")
+            val methodName = pyToString(a.getOrNull(1) ?: PyVal.StrVal(""))
+            val extra = if (a.size > 2) a.drop(2).map { pyToJavaArg(it) }.toTypedArray() else emptyArray()
+            val out = dexLoader.invoke(handle, methodName, *extra)
+            javaToPy(out)
+        }
+        basePlugin.attrs["register_ble_mode"] = PyVal.NativeFunc("register_ble_mode") { a, kw ->
+            val id = pyToString(kw["id"] ?: a.getOrNull(0) ?: PyVal.StrVal("custom"))
+            registeredBleModes[id] = kw["handler"] ?: a.getOrNull(1) ?: PyVal.NoneVal
+            PyVal.NoneVal
+        }
+        basePlugin.attrs["register_asset_pack"] = PyVal.NativeFunc("register_asset_pack") { a, kw ->
+            val id = pyToString(kw["id"] ?: a.getOrNull(0) ?: PyVal.StrVal("pack"))
+            registeredAssetPacks[id] = kw["data"] ?: a.getOrNull(1) ?: PyVal.NoneVal
+            PyVal.NoneVal
+        }
+        basePlugin.attrs["register_hook"] = PyVal.NativeFunc("register_hook") { a, kw ->
+            val pattern = pyToString(kw["pattern"] ?: a.getOrNull(0) ?: PyVal.StrVal("*"))
+            registeredHooks[pattern] = kw["handler"] ?: a.getOrNull(1) ?: PyVal.NoneVal
+            PyVal.NoneVal
+        }
+        basePlugin.attrs["register_service"] = PyVal.NativeFunc("register_service") { a, kw ->
+            val name = pyToString(kw["name"] ?: a.getOrNull(0) ?: PyVal.StrVal(""))
+            registeredServices[name] = kw["handler"] ?: a.getOrNull(1) ?: PyVal.NoneVal
+            PyVal.NoneVal
+        }
+        basePlugin.attrs["register_action"] = PyVal.NativeFunc("register_action") { a, kw ->
+            val name = pyToString(kw["id"] ?: a.getOrNull(0) ?: PyVal.StrVal(""))
+            registeredActions[name] = kw["handler"] ?: a.getOrNull(1) ?: PyVal.NoneVal
+            PyVal.NoneVal
+        }
+        basePlugin.attrs["call_service"] = PyVal.NativeFunc("call_service") { a, _ ->
+            val name = pyToString(a.getOrNull(0) ?: PyVal.StrVal(""))
+            val handler = registeredServices[name]
+            if (handler != null) callCallable(handler, a.drop(1), emptyMap()) else PyVal.NoneVal
         }
         basePlugin.attrs["get_setting"] = PyVal.NativeFunc("get_setting") { a, _ ->
             val key = pyToString(a.getOrNull(0) ?: PyVal.StrVal(""))
@@ -442,7 +587,7 @@ class DolphyPythonInterpreter(
             }
             PyVal.NoneVal
         }
-        basePlugin.attrs["refresh"] = PyVal.NativeFunc("refresh") { _, _ -> PyVal.NoneVal }
+        basePlugin.attrs["refresh"] = PyVal.NativeFunc("refresh") { _, _ -> onRefreshRequested(); PyVal.NoneVal }
         basePlugin.attrs["api"] = buildApiObject()
         globalEnv.set("BasePlugin", basePlugin)
     }
@@ -451,7 +596,19 @@ class DolphyPythonInterpreter(
         val deviceObj = PyVal.ObjectVal("DeviceBridge")
         deviceObj.attrs["nfcCapabilitiesJson"] = PyVal.NativeFunc("nfcCapabilitiesJson") { _, _ -> PyVal.StrVal(bridge.nfcCapabilitiesJson()) }
         deviceObj.attrs["wifiIsEnabled"] = PyVal.NativeFunc("wifiIsEnabled") { _, _ -> PyVal.BoolVal(bridge.wifiIsEnabled()) }
-        deviceObj.attrs["wifiScanResultsJson"] = PyVal.NativeFunc("wifiScanResultsJson") { _, _ -> PyVal.StrVal(bridge.wifiScanResultsJson()) }
+        deviceObj.attrs["wifiScanResultsJson"] = PyVal.NativeFunc("wifiScanResultsJson") { a, _ ->
+            val limit = (a.getOrNull(0)?.let { toLong(it).toInt() }) ?: 50
+            val minRssi = (a.getOrNull(1)?.let { toLong(it).toInt() }) ?: -100
+            PyVal.StrVal(bridge.wifiScanResultsJson(limit, minRssi))
+        }
+        deviceObj.attrs["wifiConnectionInfoJson"] = PyVal.NativeFunc("wifiConnectionInfoJson") { _, _ -> PyVal.StrVal(bridge.wifiConnectionInfoJson()) }
+        deviceObj.attrs["wifiStartScan"] = PyVal.NativeFunc("wifiStartScan") { a, _ ->
+            val ignore = a.firstOrNull()?.let { isTruthy(it) } ?: true
+            PyVal.BoolVal(bridge.wifiStartScan(ignore))
+        }
+        deviceObj.attrs["wifiIs5GHzBandSupported"] = PyVal.NativeFunc("wifiIs5GHzBandSupported") { _, _ -> PyVal.BoolVal(bridge.wifiIs5GHzBandSupported()) }
+        deviceObj.attrs["wifiOpenSettings"] = PyVal.NativeFunc("wifiOpenSettings") { _, _ -> PyVal.BoolVal(bridge.wifiOpenSettings()) }
+        deviceObj.attrs["btCapabilitiesJson"] = PyVal.NativeFunc("btCapabilitiesJson") { _, _ -> PyVal.StrVal(bridge.btCapabilitiesJson()) }
         deviceObj.attrs["btIsEnabled"] = PyVal.NativeFunc("btIsEnabled") { _, _ -> PyVal.BoolVal(bridge.btIsEnabled()) }
         deviceObj.attrs["btLeScannerAvailable"] = PyVal.NativeFunc("btLeScannerAvailable") { _, _ -> PyVal.BoolVal(bridge.btLeScannerAvailable()) }
         deviceObj.attrs["btLeAdvertiserAvailable"] = PyVal.NativeFunc("btLeAdvertiserAvailable") { _, _ -> PyVal.BoolVal(bridge.btIsEnabled()) }
@@ -486,16 +643,45 @@ class DolphyPythonInterpreter(
             lastToast = "Copied to clipboard"
             PyVal.NoneVal
         }
-        api.attrs["refresh"] = PyVal.NativeFunc("refresh") { _, _ -> PyVal.NoneVal }
-        api.attrs["registerSettings"] = PyVal.NativeFunc("registerSettings") { _, _ -> PyVal.NoneVal }
-        val execFn = PyVal.NativeFunc("shellExec") { a, _ ->
-            val cmd = pyToString(a.firstOrNull() ?: PyVal.StrVal(""))
-            PyVal.StrVal(runSafeShell(cmd))
+        api.attrs["refresh"] = PyVal.NativeFunc("refresh") { _, _ -> onRefreshRequested(); PyVal.NoneVal }
+        api.attrs["bleStartScan"] = PyVal.NativeFunc("bleStartScan") { a, _ ->
+            val scanId = pyToString(a.getOrNull(0) ?: PyVal.StrVal(plugin.manifest.id))
+            val cb = a.getOrNull(1)
+            val maxResults = a.getOrNull(3)?.let { toLong(it).toInt() } ?: 128
+            val started = bridge.bleStartScan(scanId, { payload ->
+                if (cb != null) {
+                    runCatching {
+                        stepBudget = 25_000
+                        callCallable(cb, listOf(PyVal.StrVal(payload)), emptyMap())
+                    }
+                }
+            }, maxResults)
+            PyVal.BoolVal(started)
         }
-        api.attrs["shellExec"] = execFn
-        api.attrs["shizukuExec"] = execFn
-        api.attrs["smartExec"] = execFn
-        api.attrs["rootExec"] = execFn
+        api.attrs["bleStopScan"] = PyVal.NativeFunc("bleStopScan") { a, _ ->
+            val scanId = pyToString(a.getOrNull(0) ?: PyVal.StrVal(plugin.manifest.id))
+            bridge.bleStopScan(scanId)
+            PyVal.NoneVal
+        }
+        api.attrs["registerSettings"] = PyVal.NativeFunc("registerSettings") { _, _ -> PyVal.NoneVal }
+        api.attrs["shellExec"] = PyVal.NativeFunc("shellExec") { a, _ ->
+            PyVal.StrVal(bridge.executePrivilegedShell("shell", pyToString(a.firstOrNull() ?: PyVal.StrVal(""))))
+        }
+        api.attrs["shizukuExec"] = PyVal.NativeFunc("shizukuExec") { a, _ ->
+            PyVal.StrVal(bridge.executePrivilegedShell("shizuku", pyToString(a.firstOrNull() ?: PyVal.StrVal(""))))
+        }
+        api.attrs["rootExec"] = PyVal.NativeFunc("rootExec") { a, _ ->
+            PyVal.StrVal(bridge.executePrivilegedShell("root", pyToString(a.firstOrNull() ?: PyVal.StrVal(""))))
+        }
+        api.attrs["smartExec"] = PyVal.NativeFunc("smartExec") { a, _ ->
+            val cmd = pyToString(a.firstOrNull() ?: PyVal.StrVal(""))
+            val mode = when {
+                bridge.rootAvailable() -> "root"
+                bridge.shizukuAvailable() -> "shizuku"
+                else -> "shell"
+            }
+            PyVal.StrVal(bridge.executePrivilegedShell(mode, cmd))
+        }
         return api
     }
 
@@ -548,6 +734,7 @@ class DolphyPythonInterpreter(
             PyVal.UiNodeVal(DolphyUiNode.ColumnNode(children))
         }
         ui.attrs["lazy_column"] = ui.attrs["column"]!!
+        ui.attrs["segmented_list"] = ui.attrs["column"]!!
 
         ui.attrs["row"] = PyVal.NativeFunc("row") { a, kw ->
             val children = extractChildren(kw["children"] ?: a.firstOrNull())
@@ -682,13 +869,13 @@ class DolphyPythonInterpreter(
 
         ui.attrs["function_row"] = PyVal.NativeFunc("function_row") { a, kw ->
             val title = pyToString(kw["title"] ?: a.getOrNull(0) ?: PyVal.StrVal(""))
-            val sub = pyToString(kw["subtitle"] ?: kw["description"] ?: PyVal.StrVal(""))
-            val cb = kw["on_click"] ?: a.getOrNull(1)
+            val sub = pyToString(kw["subtitle"] ?: kw["description"] ?: a.getOrNull(1)?.takeIf { it is PyVal.StrVal } ?: PyVal.StrVal(""))
+            val cb = kw["on_click"] ?: a.getOrNull(1)?.takeIf { it !is PyVal.StrVal }
             val children = mutableListOf<DolphyUiNode>(
                 DolphyUiNode.TextNode(title, isTitle = true)
             )
             if (sub.isNotBlank()) children += DolphyUiNode.TextNode(sub)
-            if (cb != null) {
+            if (cb != null && cb !is PyVal.NoneVal) {
                 val id = registerCallback(cb, "fnrow")
                 children += DolphyUiNode.ButtonNode(id = id, label = "Open $title")
             }
@@ -696,7 +883,17 @@ class DolphyPythonInterpreter(
         }
 
         ui.attrs["settings_row"] = ui.attrs["function_row"]!!
-        ui.attrs["chip"] = ui.attrs["button"]!!
+        ui.attrs["chip"] = PyVal.NativeFunc("chip") { a, kw ->
+            val label = pyToString(kw["text"] ?: kw["label"] ?: a.getOrNull(0) ?: PyVal.StrVal(""))
+            val selected = isTruthy(kw["selected"] ?: a.getOrNull(1) ?: PyVal.BoolVal(false))
+            val cb = kw["on_click"] ?: a.getOrNull(2)
+            if (cb != null && cb !is PyVal.NoneVal) {
+                val id = registerCallback(cb, "chip")
+                PyVal.UiNodeVal(DolphyUiNode.ButtonNode(id = id, label = if (selected) "✓ $label" else label))
+            } else {
+                PyVal.UiNodeVal(DolphyUiNode.TextNode(if (selected) "[$label]" else label, isMonospace = true))
+            }
+        }
         ui.attrs["divider"] = PyVal.NativeFunc("divider") { _, _ -> PyVal.UiNodeVal(DolphyUiNode.DividerNode) }
         ui.attrs["spacer"] = PyVal.NativeFunc("spacer") { _, _ -> PyVal.UiNodeVal(DolphyUiNode.TextNode("")) }
         ui.attrs["empty"] = ui.attrs["spacer"]!!
@@ -709,6 +906,26 @@ class DolphyPythonInterpreter(
         ui.attrs["wavy_progress"] = ui.attrs["linear_progress"]!!
 
         return ui
+    }
+
+    private fun pyToJavaArg(v: PyVal): Any? = when (v) {
+        is PyVal.NoneVal -> null
+        is PyVal.BoolVal -> v.v
+        is PyVal.IntVal -> v.v.toInt()
+        is PyVal.FloatVal -> v.v
+        is PyVal.StrVal -> v.v
+        else -> pyToString(v)
+    }
+
+    private fun javaToPy(v: Any?): PyVal = when (v) {
+        null -> PyVal.NoneVal
+        is Boolean -> PyVal.BoolVal(v)
+        is Int -> PyVal.IntVal(v.toLong())
+        is Long -> PyVal.IntVal(v)
+        is Float -> PyVal.FloatVal(v.toDouble())
+        is Double -> PyVal.FloatVal(v)
+        is String -> PyVal.StrVal(v)
+        else -> PyVal.StrVal(v.toString())
     }
 
     private fun toUiNodeOrNull(v: PyVal): DolphyUiNode? = (v as? PyVal.UiNodeVal)?.node

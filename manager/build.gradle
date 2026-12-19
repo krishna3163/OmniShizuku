@@ -368,6 +368,8 @@ dependencies {
     implementation 'androidx.recyclerview:recyclerview:1.4.0'
     runtimeOnly files('libs/island-sdk.aar')
     implementation 'com.google.code.gson:gson:2.11.0'
+    // Dolphy Enhanced JS plugin runtime (MPL-2.0); 1.7.15.1 fixes CVE-2025-66453 in 1.7.15.
+    implementation 'org.mozilla:rhino:1.7.15.1'
 
     // On-device AI Settings Assistant (Gemini Nano via ML Kit GenAI + EmbeddingGemma via LiteRT-LM)
     implementation 'com.google.mlkit:genai-prompt:1.0.0'

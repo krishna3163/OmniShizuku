@@ -1,0 +1,35 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Isolated Chaquopy 17.2.0 compatibility spike module for OmniShizuku.
+// NOT included by default in settings.gradle while OmniShizuku targets AGP 9.5.3
+// (Chaquopy 17.2.0 officially documents AGP 9.0–9.4 support).
+
+plugins {
+    id('com.android.library')
+    id('com.chaquo.python') version '17.2.0'
+}
+
+android {
+    namespace = 'moe.shizuku.manager.dolphy.python'
+    compileSdk = 37
+
+    defaultConfig {
+        minSdk = 26
+        ndk {
+            abiFilters 'arm64-v8a', 'armeabi-v7a', 'x86_64'
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_21
+        targetCompatibility = JavaVersion.VERSION_21
+    }
+}
+
+chaquopy {
+    defaultConfig {
+        version = "3.11"
+        pyc {
+            src = false
+        }
+    }
+}
