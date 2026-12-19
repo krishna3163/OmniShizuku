@@ -20,6 +20,12 @@ import rikka.shizuku.Shizuku
 
 class PluginReceiver : BroadcastReceiver() {
 
+    private fun setOrderedResultCode(code: Int) {
+        if (isOrderedBroadcast) {
+            resultCode = code
+        }
+    }
+
     private val controlComponent = ComponentName(
         PluginContract.MANAGER_PACKAGE,
         PluginContract.MANAGER_CONTROL_RECEIVER
@@ -36,11 +42,13 @@ class PluginReceiver : BroadcastReceiver() {
                     message = context.getString(R.string.notification_connectors_disabled_message)
                 )
             }
-            resultCode = if (intent.action == PluginContract.ACTION_QUERY_CONDITION) {
-                PluginContract.RESULT_CONDITION_UNKNOWN
-            } else {
-                Activity.RESULT_CANCELED
-            }
+            setOrderedResultCode(
+                if (intent.action == PluginContract.ACTION_QUERY_CONDITION) {
+                    PluginContract.RESULT_CONDITION_UNKNOWN
+                } else {
+                    Activity.RESULT_CANCELED
+                }
+            )
             return
         }
 
@@ -66,7 +74,7 @@ class PluginReceiver : BroadcastReceiver() {
                     title = context.getString(titleRes),
                     message = context.getString(msgRes)
                 )
-                resultCode = Activity.RESULT_CANCELED
+                setOrderedResultCode(Activity.RESULT_CANCELED)
                 return
             }
         }
@@ -123,14 +131,14 @@ class PluginReceiver : BroadcastReceiver() {
 
     private fun handleDirect(context: Context, command: Command) {
         executeCommand(context, command)
-        resultCode = Activity.RESULT_OK
+        setOrderedResultCode(Activity.RESULT_OK)
     }
 
     private fun handleFire(context: Context, intent: Intent) {
         if (!isExplicit(intent)) return
         val command = parseCommand(intent.getBundleExtra(PluginContract.EXTRA_BUNDLE)) ?: return
         executeCommand(context, command)
-        resultCode = Activity.RESULT_OK
+        setOrderedResultCode(Activity.RESULT_OK)
     }
 
     private fun executeCommand(context: Context, command: Command) {
@@ -164,11 +172,13 @@ class PluginReceiver : BroadcastReceiver() {
             JSONObject(json).optString(PluginContract.KEY_CONDITION)
         }.getOrNull()
         if (condition != PluginContract.VALUE_CONDITION_RUNNING) return
-        resultCode = if (Shizuku.pingBinder()) {
-            PluginContract.RESULT_CONDITION_SATISFIED
-        } else {
-            PluginContract.RESULT_CONDITION_UNSATISFIED
-        }
+        setOrderedResultCode(
+            if (Shizuku.pingBinder()) {
+                PluginContract.RESULT_CONDITION_SATISFIED
+            } else {
+                PluginContract.RESULT_CONDITION_UNSATISFIED
+            }
+        )
     }
 
     private fun restartServer(context: Context) {
