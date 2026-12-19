@@ -1,3 +1,10 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Adapted for OmniShizuku from Dolphy Enhanced v3.9-enhanced
+// (https://github.com/cameleonnbss/dolphy-enhanced, commit 0d1ebd6c),
+// originally based on Dolphy-App (https://github.com/unvoiddd/Dolphy-App).
+// See THIRD_PARTY_NOTICES.md and LICENSE for GPL-3.0 terms.
+// Modifications: Modified in PR #897: offline bundled example loading and path-traversal validation.
+
 package moe.shizuku.manager.feature.dolphy
 
 import android.content.Context
