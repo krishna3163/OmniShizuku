@@ -636,7 +636,11 @@ fun DolphyPluginHostDialog(
     var refreshTick by remember { mutableIntStateOf(0) }
 
     DisposableEffect(session) {
-        onDispose { session.close() }
+        session.setOnRefreshListener { refreshTick++ }
+        onDispose {
+            session.setOnRefreshListener(null)
+            session.close()
+        }
     }
 
     LaunchedEffect(refreshTick) {
@@ -664,6 +668,12 @@ fun DolphyPluginHostDialog(
                     )
                 }
             }
+        },
+        dismissButton = {
+            TextButton(onClick = {
+                session.close()
+                onDismiss()
+            }) { Text("Stop") }
         },
         confirmButton = {
             TextButton(onClick = onDismiss) { Text("Close") }

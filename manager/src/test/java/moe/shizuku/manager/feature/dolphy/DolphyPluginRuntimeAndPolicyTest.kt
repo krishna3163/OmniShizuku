@@ -144,4 +144,67 @@ class DolphyPluginRuntimeAndPolicyTest {
         assertFalse(stripped.contains("```"))
         assertTrue(stripped.startsWith("__id__ = \"ai_sample\""))
     }
+
+    @Test
+    fun parsesAllFiveOfficialDolphyPluginExamples() {
+        val candidates = listOf(
+            "src/main/assets/dolphy/examples",
+            "manager/src/main/assets/dolphy/examples"
+        ).map { java.io.File(it) }.firstOrNull { it.isDirectory }
+        assertNotNull("Expected bundled plugin examples directory", candidates)
+        val dir = candidates!!
+
+        val expected = mapOf(
+            "ble_asset_pack.dolphyplugin" to ("ble_asset_pack" to DolphyPluginRuntimeType.PYTHON),
+            "ble_scanner_dex_md3e.dolphyplugin" to ("ble_scanner_dex_md3e" to DolphyPluginRuntimeType.PYTHON_WITH_DEX),
+            "integration_hooks.dolphyplugin" to ("integration_hooks" to DolphyPluginRuntimeType.PYTHON),
+            "radio_lab.dolphyplugin" to ("radio_lab" to DolphyPluginRuntimeType.PYTHON),
+            "wifi_scanner_md3e.dolphyplugin" to ("wifi_scanner_md3e" to DolphyPluginRuntimeType.PYTHON)
+        )
+
+        for ((fileName, spec) in expected) {
+            val file = java.io.File(dir, fileName)
+            assertTrue("Missing official plugin example: $fileName", file.isFile)
+            val text = file.readText(Charsets.UTF_8)
+            val parsed = DolphyPluginManifestParser.parseAndValidate(text)
+            assertTrue("Failed to parse $fileName: ${parsed.exceptionOrNull()?.message}", parsed.isSuccess)
+            val manifest = parsed.getOrThrow()
+            assertEquals(spec.first, manifest.id)
+            assertEquals(spec.second, manifest.runtime)
+        }
+    }
+
+    @Test
+    fun verifiesEmbeddedDexSha256AndRejectsMismatch() {
+        val payload = "dolphy-dex-test".toByteArray(Charsets.UTF_8)
+        val sha = DolphyDexLoader.computeSha256(payload)
+        DolphyDexLoader.verifySha256(sha, sha)
+        val rejected = runCatching { DolphyDexLoader.verifySha256(sha, "0".repeat(64)) }.exceptionOrNull()
+        assertTrue(rejected is SecurityException)
+    }
+
+    @Test
+    fun safetyPolicyAllowsDiagnosticExamplesAndBlocksBleSpamPack() {
+        val dir = listOf(
+            "src/main/assets/dolphy/examples",
+            "manager/src/main/assets/dolphy/examples"
+        ).map { java.io.File(it) }.first { it.isDirectory }
+
+        val allowed = listOf("radio_lab.dolphyplugin", "wifi_scanner_md3e.dolphyplugin", "integration_hooks.dolphyplugin", "ble_scanner_dex_md3e.dolphyplugin")
+        for (name in allowed) {
+            val src = java.io.File(dir, name).readText(Charsets.UTF_8)
+            val manifest = DolphyPluginManifestParser.parseAndValidate(src).getOrThrow()
+            assertNull(
+                "Diagnostic plugin $name should not be blocked by safety policy",
+                DolphySafetyPolicy.evaluateSafetyBlockReason(manifest.id, manifest.name, manifest.permissions, src)
+            )
+        }
+
+        val assetPackSrc = java.io.File(dir, "ble_asset_pack.dolphyplugin").readText(Charsets.UTF_8)
+        val assetPack = DolphyPluginManifestParser.parseAndValidate(assetPackSrc).getOrThrow()
+        assertNotNull(
+            "ble_asset_pack declares ble_spam and should require safety review",
+            DolphySafetyPolicy.evaluateSafetyBlockReason(assetPack.id, assetPack.name, assetPack.permissions, assetPackSrc)
+        )
+    }
 }
