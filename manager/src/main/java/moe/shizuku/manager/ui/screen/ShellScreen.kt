@@ -505,7 +505,12 @@ fun ShellScreen(
      */
     fun pasteFromClipboard() {
         val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-        val text = clipboard?.primaryClip
+        val clip = try {
+            clipboard?.primaryClip
+        } catch (_: SecurityException) {
+            null
+        }
+        val text = clip
             ?.takeIf { it.itemCount > 0 }
             ?.getItemAt(0)
             ?.coerceToText(context)
