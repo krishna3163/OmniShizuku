@@ -2,6 +2,7 @@
 
 package moe.shizuku.manager.ui.screen
 
+import android.content.ActivityNotFoundException
 import android.content.Context
 import android.net.Uri
 import android.provider.DocumentsContract
@@ -339,7 +340,11 @@ fun StealthScreen(onBack: () -> Unit) {
                             Action.HIDE -> {
                                 vm.setPackageName(packageName.ifEmpty { null })
                                 vm.setDisplayName(displayName.ifEmpty { null })
-                                picker.launch(null)
+                                try {
+                                    picker.launch(null)
+                                } catch (_: ActivityNotFoundException) {
+                                    Toast.makeText(context, "No file picker available on this device.", Toast.LENGTH_SHORT).show()
+                                }
                             }
 
                             Action.UNHIDE -> vm.createApk(ApkType.STUB)

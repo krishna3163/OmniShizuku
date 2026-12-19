@@ -2,6 +2,8 @@
 
 package moe.shizuku.manager.ui.screen
 
+import android.widget.Toast
+import android.content.ActivityNotFoundException
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -503,7 +505,12 @@ fun ShellScreen(
      */
     fun pasteFromClipboard() {
         val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-        val text = clipboard?.primaryClip
+        val clip = try {
+            clipboard?.primaryClip
+        } catch (_: SecurityException) {
+            null
+        }
+        val text = clip
             ?.takeIf { it.itemCount > 0 }
             ?.getItemAt(0)
             ?.coerceToText(context)
@@ -695,7 +702,11 @@ fun ShellScreen(
                                 text = { Text(stringResource(R.string.shell_save_output)) },
                                 onClick = {
                                     menuOpen = false
-                                    saveOutput.launch(defaultFileName())
+                                    try {
+                                        saveOutput.launch(defaultFileName())
+                                    } catch (_: ActivityNotFoundException) {
+                                        Toast.makeText(context, "No file picker available on this device.", Toast.LENGTH_SHORT).show()
+                                    }
                                 }
                             )
                             DropdownMenuItem(

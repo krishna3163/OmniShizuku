@@ -2,6 +2,7 @@
 
 package moe.shizuku.manager.settings
 
+import android.content.ActivityNotFoundException
 import android.Manifest
 import android.app.Activity
 import android.content.ComponentName
@@ -859,10 +860,18 @@ fun SettingsScreen(
                         )
                         SettingsSection.BACKUPS -> backupsSectionContent(
                             onBackup = {
-                                backupLauncher.launch("omnishizuku_backup_${System.currentTimeMillis()}.zip")
+                                try {
+                                    backupLauncher.launch("omnishizuku_backup_${System.currentTimeMillis()}.zip")
+                                } catch (_: ActivityNotFoundException) {
+                                    Toast.makeText(context, "No file picker available on this device.", Toast.LENGTH_SHORT).show()
+                                }
                             },
                             onRestore = {
-                                restoreLauncher.launch(arrayOf("application/zip", "application/octet-stream"))
+                                try {
+                                    restoreLauncher.launch(arrayOf("application/zip", "application/octet-stream"))
+                                } catch (_: ActivityNotFoundException) {
+                                    Toast.makeText(context, "No file picker available on this device.", Toast.LENGTH_SHORT).show()
+                                }
                             }
                         )
                         SettingsSection.AUTOMATION -> automationSectionContent(

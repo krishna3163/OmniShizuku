@@ -1,5 +1,7 @@
 package moe.shizuku.manager.shell
 
+import android.widget.Toast
+import android.content.ActivityNotFoundException
 import android.net.Uri
 import android.os.Bundle
 import android.provider.DocumentsContract
@@ -94,7 +96,13 @@ class ShellTutorialActivity : AppActivity() {
                             title = HtmlText(R.string.terminal_tutorial_1, shName, dexName),
                             body = stringResource(R.string.terminal_tutorial_1_description),
                             action = {
-                                Button(onClick = { openDocumentsTree.launch(null) }) {
+                                Button(onClick = {
+                                    try {
+                                        openDocumentsTree.launch(null)
+                                    } catch (_: ActivityNotFoundException) {
+                                        Toast.makeText(this@ShellTutorialActivity, "No file picker available on this device.", Toast.LENGTH_SHORT).show()
+                                    }
+                                }) {
                                     Text(stringResource(R.string.terminal_export_files))
                                 }
                             }

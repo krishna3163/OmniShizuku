@@ -18,6 +18,7 @@ import com.sameerasw.essentials.utils.battery.ChargingMode
 import com.sameerasw.essentials.utils.battery.ChargingModeUtil
 import com.sameerasw.essentials.utils.DeviceUtils
 import moe.shizuku.manager.R
+import moe.shizuku.manager.ktx.isUserUnlockedCompat
 import moe.shizuku.manager.utils.runShellCommand
 import org.json.JSONArray
 import org.json.JSONObject
@@ -524,6 +525,7 @@ class BatteryGuardWorker(
         private const val ALERT_COOLDOWN_MS = 30 * 60 * 1000L
 
         fun schedule(context: Context) {
+            if (!context.isUserUnlockedCompat()) return
             val request = PeriodicWorkRequestBuilder<BatteryGuardWorker>(15, TimeUnit.MINUTES).build()
             WorkManager.getInstance(context).enqueueUniquePeriodicWork(
                 WORK_NAME,
@@ -533,6 +535,7 @@ class BatteryGuardWorker(
         }
 
         fun cancel(context: Context) {
+            if (!context.isUserUnlockedCompat()) return
             WorkManager.getInstance(context).cancelUniqueWork(WORK_NAME)
         }
     }
