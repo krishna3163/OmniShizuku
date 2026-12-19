@@ -699,7 +699,7 @@ private fun DiscoverContent(
                     }
                 }
             } else {
-                itemsIndexed(items, key = { _, item -> item.id }) { idx, item ->
+                itemsIndexed(items, key = { idx, item -> "${item.id}#$idx" }) { idx, item ->
                     WallpaperGridCard(
                         item = item,
                         selected = item.id in selectedIds,
@@ -965,7 +965,7 @@ private fun LibraryContent(
                 verticalArrangement = Arrangement.spacedBy(10.dp),
                 modifier = Modifier.fillMaxSize()
             ) {
-                itemsIndexed(items, key = { _, item -> item.id }) { idx, item ->
+                itemsIndexed(items, key = { idx, item -> "${item.id}#$idx" }) { idx, item ->
                     WallpaperGridCard(
                         item = item,
                         selected = item.id in selectedIds,
