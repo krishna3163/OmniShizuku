@@ -635,7 +635,21 @@ object AdbModuleManager {
         live: Boolean = false,
         kind: ConsoleKind = ConsoleKind.ACTION
     ): ModuleActionResult {
-        check(module.enabled) { "Module is disabled." }
+        if (!module.enabled) {
+            val message = "Module is disabled."
+            if (live) {
+                updateLiveOutput(
+                    module = module,
+                    text = "[!] $message\n",
+                    running = false,
+                    kind = kind,
+                    subtitle = script.name,
+                    succeeded = false,
+                    exitCode = -1
+                )
+            }
+            return ModuleActionResult(exitCode = -1, stdout = "", stderr = message)
+        }
         module.logsDir.mkdirs()
 
         val scriptContent = try {
