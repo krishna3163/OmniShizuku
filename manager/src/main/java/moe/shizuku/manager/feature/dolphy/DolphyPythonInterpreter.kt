@@ -196,7 +196,13 @@ class DolphyPythonInterpreter(
             stateDict.map[actionId] = PyVal.StrVal(value)
         }
         val cb = callbacks[actionId] ?: return
-        val args = if (value != null) listOf(PyVal.StrVal(value)) else emptyList()
+        val args = when {
+            value == null -> emptyList()
+            actionId.startsWith("sw_") -> listOf(PyVal.BoolVal(value.equals("true", ignoreCase = true)))
+            actionId.startsWith("dd_") -> listOf(PyVal.IntVal(value.toLongOrNull() ?: 0L))
+            actionId.startsWith("sl_") -> listOf(PyVal.FloatVal(value.toDoubleOrNull() ?: 0.0))
+            else -> listOf(PyVal.StrVal(value))
+        }
         runCatching {
             callCallable(cb, args, emptyMap())
         }.onFailure {
@@ -565,7 +571,8 @@ class DolphyPythonInterpreter(
 
         ui.attrs["log_panel"] = PyVal.NativeFunc("log_panel") { a, kw ->
             val text = pyToString(kw["text"] ?: a.getOrNull(0) ?: PyVal.StrVal(""))
-            PyVal.UiNodeVal(DolphyUiNode.TextNode(text = text, isMonospace = true))
+            val maxH = (kw["max_height"] ?: a.getOrNull(1))?.let { toDouble(it).toInt() } ?: 220
+            PyVal.UiNodeVal(DolphyUiNode.LogPanelNode(text = text, maxHeightDp = maxH.coerceIn(80, 480)))
         }
 
         ui.attrs["button"] = PyVal.NativeFunc("button") { a, kw ->
@@ -585,13 +592,55 @@ class DolphyPythonInterpreter(
         ui.attrs["icon_button"] = ui.attrs["top_action"]!!
 
         ui.attrs["switch"] = PyVal.NativeFunc("switch") { a, kw ->
-            val label = pyToString(kw["label"] ?: a.getOrNull(0) ?: PyVal.StrVal("Toggle"))
-            val checked = isTruthy(kw["checked"] ?: kw["value"] ?: a.getOrNull(1) ?: PyVal.BoolVal(false))
-            val cb = kw["on_change"] ?: kw["on_checked_change"] ?: a.getOrNull(2)
+            // Real Dolphy signature: switch(checked=False, on_change=None, title="", subtitle="", enabled=True)
+            val firstArgIsLabel = kw["checked"] == null && kw["value"] == null && kw["title"] == null && a.getOrNull(0) is PyVal.StrVal
+            val checked = if (firstArgIsLabel) {
+                isTruthy(a.getOrNull(1) ?: PyVal.BoolVal(false))
+            } else {
+                isTruthy(kw["checked"] ?: kw["value"] ?: a.getOrNull(0) ?: PyVal.BoolVal(false))
+            }
+            val label = pyToString(
+                kw["title"] ?: kw["label"]
+                    ?: (if (firstArgIsLabel) a.getOrNull(0) else a.getOrNull(2))
+                    ?: PyVal.StrVal("Toggle")
+            )
+            val subtitle = kw["subtitle"]?.let { pyToString(it) }?.takeIf { it.isNotBlank() }
+            val enabled = isTruthy(kw["enabled"] ?: PyVal.BoolVal(true))
+            val cb = kw["on_change"] ?: kw["on_checked_change"]
+                ?: (if (firstArgIsLabel) a.getOrNull(2) else a.getOrNull(1))
             val id = registerCallback(cb, "sw")
-            PyVal.UiNodeVal(DolphyUiNode.SwitchNode(id = id, label = label, checked = checked))
+            PyVal.UiNodeVal(
+                DolphyUiNode.SwitchNode(
+                    id = id,
+                    label = label,
+                    checked = checked,
+                    subtitle = subtitle,
+                    enabled = enabled
+                )
+            )
         }
         ui.attrs["checkbox"] = ui.attrs["switch"]!!
+
+        ui.attrs["slider"] = PyVal.NativeFunc("slider") { a, kw ->
+            // Real Dolphy signature: slider(value=0, on_change=None, minimum=0, maximum=100, title="", steps=0)
+            val value = toDouble(kw["value"] ?: a.getOrNull(0) ?: PyVal.FloatVal(0.0)).toFloat()
+            val cb = kw["on_change"] ?: a.getOrNull(1)
+            val minV = toDouble(kw["minimum"] ?: kw["min"] ?: a.getOrNull(2) ?: PyVal.FloatVal(0.0)).toFloat()
+            val maxV = toDouble(kw["maximum"] ?: kw["max"] ?: a.getOrNull(3) ?: PyVal.FloatVal(100.0)).toFloat()
+            val title = pyToString(kw["title"] ?: kw["label"] ?: a.getOrNull(4) ?: PyVal.StrVal(""))
+            val steps = (kw["steps"] ?: a.getOrNull(5))?.let { toDouble(it).toInt() } ?: 0
+            val id = registerCallback(cb, "sl")
+            PyVal.UiNodeVal(
+                DolphyUiNode.SliderNode(
+                    id = id,
+                    label = title,
+                    value = value.coerceIn(minV, maxV),
+                    min = minV,
+                    max = maxV.coerceAtLeast(minV + 1f),
+                    steps = steps.coerceAtLeast(0)
+                )
+            )
+        }
 
         ui.attrs["text_field"] = PyVal.NativeFunc("text_field") { a, kw ->
             val value = pyToString(kw["value"] ?: a.getOrNull(0) ?: PyVal.StrVal(""))
@@ -603,18 +652,32 @@ class DolphyPythonInterpreter(
         }
 
         ui.attrs["dropdown"] = PyVal.NativeFunc("dropdown") { a, kw ->
+            // Real Dolphy signature: dropdown(options, selected, on_select=None, label="", enabled=True)
             val options = (kw["options"] ?: a.getOrNull(0)) as? PyVal.ListVal
-            val selected = pyToString(kw["selected"] ?: a.getOrNull(1) ?: PyVal.StrVal(""))
-            val label = pyToString(kw["label"] ?: PyVal.StrVal("Select"))
-            val cb = kw["on_select"] ?: a.getOrNull(2)
             val optList = options?.items?.map { pyToString(it) }.orEmpty()
-            val nextIdx = if (optList.isEmpty()) 0 else (optList.indexOf(selected) + 1) % optList.size
-            val nextVal = optList.getOrNull(nextIdx) ?: selected
-            val id = registerCallback(PyVal.NativeFunc("dd_cycle") { _, _ ->
-                if (cb != null) callCallable(cb, listOf(PyVal.StrVal(nextVal)), emptyMap())
-                PyVal.NoneVal
-            }, "dd")
-            PyVal.UiNodeVal(DolphyUiNode.ButtonNode(id = id, label = "$label: $selected (tap to cycle)"))
+            val rawSel = kw["selected"] ?: a.getOrNull(1)
+            val selectedIndex = when (rawSel) {
+                is PyVal.IntVal -> rawSel.v.toInt().coerceIn(0, (optList.size - 1).coerceAtLeast(0))
+                is PyVal.FloatVal -> rawSel.v.toInt().coerceIn(0, (optList.size - 1).coerceAtLeast(0))
+                else -> {
+                    val s = pyToString(rawSel ?: PyVal.StrVal(""))
+                    val idx = optList.indexOf(s)
+                    if (idx >= 0) idx else (s.toIntOrNull() ?: 0).coerceIn(0, (optList.size - 1).coerceAtLeast(0))
+                }
+            }
+            val label = pyToString(kw["label"] ?: kw["title"] ?: a.getOrNull(3) ?: PyVal.StrVal("Select"))
+            val enabled = isTruthy(kw["enabled"] ?: PyVal.BoolVal(true))
+            val cb = kw["on_select"] ?: a.getOrNull(2)
+            val id = registerCallback(cb, "dd")
+            PyVal.UiNodeVal(
+                DolphyUiNode.DropdownNode(
+                    id = id,
+                    label = label,
+                    options = optList,
+                    selectedIndex = selectedIndex,
+                    enabled = enabled
+                )
+            )
         }
 
         ui.attrs["function_row"] = PyVal.NativeFunc("function_row") { a, kw ->
