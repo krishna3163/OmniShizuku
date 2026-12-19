@@ -1,5 +1,6 @@
 package moe.shizuku.manager.ui.screen
 
+import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.ContextWrapper
 import android.net.Uri
@@ -290,9 +291,13 @@ fun WifiPasswordsScreen(bottomPadding: Dp, onBack: () -> Unit) {
 
     fun launchExportDocument() {
         val stamp = SimpleDateFormat("yyyyMMdd-HHmm", Locale.US).format(Date())
-        createFile.launch(
-            WifiBackup.fileName(exportFormat, exportPassword.isNotEmpty(), stamp)
-        )
+        try {
+            createFile.launch(
+                WifiBackup.fileName(exportFormat, exportPassword.isNotEmpty(), stamp)
+            )
+        } catch (_: ActivityNotFoundException) {
+            Toast.makeText(context, "No file picker available on this device.", Toast.LENGTH_SHORT).show()
+        }
     }
 
     val openFile = rememberLauncherForActivityResult(
@@ -379,7 +384,11 @@ fun WifiPasswordsScreen(bottomPadding: Dp, onBack: () -> Unit) {
                             // files are json, gzip and ciphertext, and a phone that classifies a
                             // .json as nothing in particular leaves it unpickable when the picker
                             // is asked to show only the types we expect.
-                            openFile.launch(arrayOf("*/*"))
+                            try {
+                                openFile.launch(arrayOf("*/*"))
+                            } catch (_: ActivityNotFoundException) {
+                                Toast.makeText(context, "No file picker available on this device.", Toast.LENGTH_SHORT).show()
+                            }
                         }
                     )
                     DropdownMenuItem(
