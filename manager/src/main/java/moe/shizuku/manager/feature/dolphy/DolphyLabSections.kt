@@ -490,13 +490,14 @@ fun DolphyPluginStoreAndInstalledSection(
             sha256 = previewSha ?: DolphyPluginManifestParser.computeSha256(sourceCode.toByteArray()),
             fallbackId = catalogItem?.id,
             onDismiss = { previewTarget = null },
-            onConfirmInstall = { grantedPerms ->
+            onConfirmInstall = { grantedPerms, installAnyway ->
                 DolphyPluginManager.installFromSource(
                     context = context,
                     sourceCode = sourceCode,
                     expectedSha256 = previewSha,
                     grantedPermissions = grantedPerms,
-                    fallbackId = catalogItem?.id
+                    fallbackId = catalogItem?.id,
+                    allowOverride = installAnyway
                 ).onSuccess { installedPlugin ->
                     previewTarget = null
                     Toast.makeText(context, "Installed ${installedPlugin.manifest.name}", Toast.LENGTH_SHORT).show()
@@ -538,7 +539,7 @@ fun DolphySourceReviewInstallDialog(
     sha256: String,
     fallbackId: String?,
     onDismiss: () -> Unit,
-    onConfirmInstall: (Set<String>) -> Unit
+    onConfirmInstall: (Set<String>, Boolean) -> Unit
 ) {
     val parsed = remember(sourceCode) { DolphyPluginManifestParser.parseAndValidate(sourceCode, fallbackId) }
     val manifest = parsed.getOrNull()
@@ -601,10 +602,15 @@ fun DolphySourceReviewInstallDialog(
             }
         },
         confirmButton = {
-            Button(
-                onClick = { onConfirmInstall(selectedPerms) },
-                enabled = parsed.isSuccess && compat.canRun && safetyReason == null
-            ) { Text("Confirm & Install") }
+            if (parsed.isSuccess && compat.canRun && safetyReason == null) {
+                Button(
+                    onClick = { onConfirmInstall(selectedPerms, false) }
+                ) { Text("Confirm & Install") }
+            } else if (parsed.isSuccess) {
+                OutlinedButton(
+                    onClick = { onConfirmInstall(selectedPerms, true) }
+                ) { Text("Install anyway") }
+            }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) { Text("Cancel") }
