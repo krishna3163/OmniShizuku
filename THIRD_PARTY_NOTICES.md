@@ -104,8 +104,7 @@ When distributing builds that include Dolphy Enhanced code or adapted assets:
 - **Version Vendored:** `3.9-enhanced` (versionCode 39)
 - **License:** GNU General Public License v3.0 (`licenses/GPL-3.0-dolphy-enhanced.txt`)
 - **Modifications for OmniShizuku:**
-  - Converted `:dolphy` from `com.android.application` to `com.android.library` aligned with OmniShizuku AGP `9.5.3` / Kotlin `2.4.21` / Compose BOM `2026.12.00` / Rhino `1.7.15.1` (CVE-2025-66453 fix).
+  - Converted `:dolphy` from `com.android.application` to `com.android.library` aligned with OmniShizuku AGP `9.4.1` / Kotlin `2.4.21` / Compose BOM `2026.12.00` with real Chaquopy `17.2.0` (Python runtime enabled).
   - Removed standalone `LAUNCHER` intent-filter, duplicate `ShizukuProvider`, and conflicting `<application>` attributes from `dolphy/src/main/AndroidManifest.xml` so Dolphy runs exclusively inside OmniShizuku.
   - Added `DolphyHostInit.kt` (called from `com.droid.dolphy.MainActivity.onCreate`) so Dolphy initializes without replacing OmniShizuku's `Application` class.
-  - Added compile-safe `ChaquopyCompat.kt` shim so upstream `PythonPluginBridge.kt` and `PythonPluginSession.kt` stay unmodified while Chaquopy catches up to AGP `9.5.3`.
 <!-- DOLPHY_ENHANCED_VENDOR_END -->
