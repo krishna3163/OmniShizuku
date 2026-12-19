@@ -5259,7 +5259,7 @@ fun ConnectedButtonGroup(
     accentColor: Color,
     modifier: Modifier = Modifier,
 ) {
-    ButtonGroup(modifier = modifier.fillMaxWidth()) {
+    ButtonGroup(overflowIndicator = {}, modifier = modifier.fillMaxWidth()) {
         options.forEach { (label, value) ->
             toggleableItem(
                 selectedValue == value,

@@ -168,7 +168,9 @@ class DolphyChatManager(private val context: Context) {
             }
 
 
-            gattServer?.sendResponse(device, requestId, BluetoothGatt.GATT_SUCCESS, offset, value)
+            if (device != null) {
+                gattServer?.sendResponse(device, requestId, BluetoothGatt.GATT_SUCCESS, offset, value)
+            }
         }
     }
 

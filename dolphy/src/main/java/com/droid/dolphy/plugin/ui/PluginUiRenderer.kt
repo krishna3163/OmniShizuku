@@ -683,10 +683,6 @@ fun PluginUiRenderer(
         }
 
         is UiNode.Empty -> {}
-        is UiNode.TopBar -> {
-
-            SectionTopBar(title = node.title, onBack = if (node.showBack) onBack else null, accentColor = accent)
-        }
     }
 }
 
@@ -715,7 +711,7 @@ private fun PluginDropdown(
             label = if (label.isNotBlank()) ({ Text(label) }) else null,
             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
             modifier = Modifier
-                .menuAnchor()
+                .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
                 .fillMaxWidth(),
         )
         ExposedDropdownMenu(
