@@ -7,6 +7,7 @@ import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.NetworkType
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
+import moe.shizuku.manager.ktx.isUserUnlockedCompat
 import java.util.concurrent.TimeUnit
 
 object SheveryAutoUpdateWorker {
@@ -22,6 +23,7 @@ object SheveryAutoUpdateWorker {
     }
 
     private fun schedule(context: Context) {
+        if (!context.isUserUnlockedCompat()) return
         if (!moe.shizuku.manager.module.ModuleSettings.isAppUpdateAutoCheckEnabled()) {
             WorkManager.getInstance(context).cancelUniqueWork(WORK_NAME)
             return
