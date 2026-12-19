@@ -1187,7 +1187,7 @@ fun DolphyDeveloperAndAiSection() {
                 generatedSource = null
                 localPluginSource = null
             },
-            onConfirmInstall = { grantedPerms ->
+            onConfirmInstall = { grantedPerms, installAnyway ->
                 DolphyPluginManager.installFromSource(
                     context = context,
                     sourceCode = reviewSource,
