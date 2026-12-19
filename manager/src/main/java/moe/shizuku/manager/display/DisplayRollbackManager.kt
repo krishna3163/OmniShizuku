@@ -5,6 +5,7 @@ import android.os.SystemClock
 import androidx.work.ExistingWorkPolicy
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
+import moe.shizuku.manager.ktx.isUserUnlockedCompat
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -64,13 +65,15 @@ object DisplayRollbackManager {
         val pending = store.pending() ?: return@withContext Result(false, "Recovery state was lost.", null)
         store.savePending(pending.copy(state = DisplayRollbackState.AWAITING_CONFIRMATION))
 
-        WorkManager.getInstance(context).enqueueUniqueWork(
+        if (context.isUserUnlockedCompat()) {
+            WorkManager.getInstance(context).enqueueUniqueWork(
             WORK_NAME,
             ExistingWorkPolicy.REPLACE,
             OneTimeWorkRequestBuilder<DisplayRollbackWorker>()
                 .setInitialDelay(timeoutMillis, TimeUnit.MILLISECONDS)
                 .build()
-        )
+            )
+        }
         Result(true, null, pending.copy(state = DisplayRollbackState.AWAITING_CONFIRMATION))
     }
 
@@ -89,7 +92,9 @@ object DisplayRollbackManager {
 
         store.appendHistory(pending.before)
         store.clearPending()
-        WorkManager.getInstance(context).cancelUniqueWork(WORK_NAME)
+        if (context.isUserUnlockedCompat()) {
+            WorkManager.getInstance(context).cancelUniqueWork(WORK_NAME)
+        }
         true
     }
 
@@ -114,7 +119,9 @@ object DisplayRollbackManager {
             coordinator.transition(DisplayRollbackEvent.RollbackSucceeded(gen))
             store.appendHistory(pending.before)
             store.clearPending()
-            WorkManager.getInstance(context).cancelUniqueWork(WORK_NAME)
+            if (context.isUserUnlockedCompat()) {
+                WorkManager.getInstance(context).cancelUniqueWork(WORK_NAME)
+            }
         } else {
             coordinator.transition(
                 DisplayRollbackEvent.RollbackFailed(gen, "Display restoration failed")
