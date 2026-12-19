@@ -8,6 +8,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -16,6 +17,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
@@ -56,6 +58,9 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
+import androidx.compose.material3.Slider
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -701,8 +706,83 @@ private fun RenderDolphyUiNode(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(node.label, style = MaterialTheme.typography.bodySmall)
-            Switch(checked = node.checked, onCheckedChange = { onAction(node.id, it.toString()) })
+            Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+                Text(node.label, style = MaterialTheme.typography.bodyMedium)
+                if (!node.subtitle.isNullOrBlank()) {
+                    Text(
+                        node.subtitle,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+            Switch(
+                checked = node.checked,
+                enabled = node.enabled,
+                onCheckedChange = { onAction(node.id, it.toString()) }
+            )
+        }
+        is DolphyUiNode.SliderNode -> {
+            var sliderValue by remember(node.id, node.value) { mutableStateOf(node.value) }
+            Column(modifier = Modifier.fillMaxWidth()) {
+                if (node.label.isNotBlank()) {
+                    Text(
+                        "${node.label}: ${sliderValue.toInt()}",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
+                Slider(
+                    value = sliderValue.coerceIn(node.min, node.max),
+                    onValueChange = { sliderValue = it },
+                    onValueChangeFinished = { onAction(node.id, sliderValue.toString()) },
+                    valueRange = node.min..node.max,
+                    steps = node.steps,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+        }
+        is DolphyUiNode.DropdownNode -> {
+            var expanded by remember(node.id) { mutableStateOf(false) }
+            val currentLabel = node.options.getOrNull(node.selectedIndex) ?: "None"
+            Box(modifier = Modifier.fillMaxWidth()) {
+                OutlinedButton(
+                    onClick = { expanded = true },
+                    enabled = node.enabled && node.options.isNotEmpty(),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(if (node.label.isNotBlank()) "${node.label}: $currentLabel" else currentLabel)
+                }
+                DropdownMenu(
+                    expanded = expanded,
+                    onDismissRequest = { expanded = false }
+                ) {
+                    node.options.forEachIndexed { idx, opt ->
+                        DropdownMenuItem(
+                            text = { Text(opt) },
+                            onClick = {
+                                expanded = false
+                                onAction(node.id, idx.toString())
+                            }
+                        )
+                    }
+                }
+            }
+        }
+        is DolphyUiNode.LogPanelNode -> Surface(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 60.dp, max = node.maxHeightDp.dp),
+            shape = RoundedCornerShape(10.dp),
+            color = MaterialTheme.colorScheme.surfaceContainerHighest
+        ) {
+            Text(
+                text = node.text.ifBlank { "(no output yet)" },
+                style = OmniTokens.terminalTypography(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .padding(10.dp)
+            )
         }
         is DolphyUiNode.TextFieldNode -> {
             var text by remember(node.id, node.value) { mutableStateOf(node.value) }

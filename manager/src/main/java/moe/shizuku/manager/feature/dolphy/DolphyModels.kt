@@ -73,7 +73,29 @@ sealed class DolphyUiNode {
     data class CardNode(val title: String? = null, val children: List<DolphyUiNode>) : DolphyUiNode()
     data class TextNode(val text: String, val isTitle: Boolean = false, val isMonospace: Boolean = false) : DolphyUiNode()
     data class ButtonNode(val id: String, val label: String, val enabled: Boolean = true) : DolphyUiNode()
-    data class SwitchNode(val id: String, val label: String, val checked: Boolean) : DolphyUiNode()
+    data class SwitchNode(
+        val id: String,
+        val label: String,
+        val checked: Boolean,
+        val subtitle: String? = null,
+        val enabled: Boolean = true
+    ) : DolphyUiNode()
+    data class SliderNode(
+        val id: String,
+        val label: String,
+        val value: Float,
+        val min: Float = 0f,
+        val max: Float = 100f,
+        val steps: Int = 0
+    ) : DolphyUiNode()
+    data class DropdownNode(
+        val id: String,
+        val label: String,
+        val options: List<String>,
+        val selectedIndex: Int,
+        val enabled: Boolean = true
+    ) : DolphyUiNode()
+    data class LogPanelNode(val text: String, val maxHeightDp: Int = 220) : DolphyUiNode()
     data class TextFieldNode(val id: String, val label: String, val value: String) : DolphyUiNode()
     data class ProgressNode(val label: String? = null, val progress: Float? = null) : DolphyUiNode()
     data object DividerNode : DolphyUiNode()
