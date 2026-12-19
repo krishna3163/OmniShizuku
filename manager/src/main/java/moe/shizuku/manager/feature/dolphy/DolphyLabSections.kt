@@ -262,7 +262,8 @@ fun DolphyPluginStoreAndInstalledSection(
     }
 
     val installed by DolphyPluginManager.installed.collectAsStateWithLifecycle()
-    var catalog by remember { mutableStateOf<List<DolphyCatalogPlugin>>(emptyList()) }
+    val bundledExamples = remember(context) { DolphyPluginManager.listBundledExamples(context) }
+    var catalog by remember { mutableStateOf<List<DolphyCatalogPlugin>>(bundledExamples) }
     var catalogWarning by remember { mutableStateOf<String?>(null) }
     var loadingCatalog by remember { mutableStateOf(false) }
     var query by rememberSaveable { mutableStateOf("") }
@@ -278,9 +279,11 @@ fun DolphyPluginStoreAndInstalledSection(
             loadingCatalog = true
             val res = DolphyPluginsRepository.fetchCatalogWithCache(context, forceRefresh = force)
             res.onSuccess { data ->
-                catalog = data.plugins
+                val seen = bundledExamples.map { it.id.lowercase() }.toSet()
+                catalog = bundledExamples + data.plugins.filterNot { it.id.lowercase() in seen }
                 catalogWarning = data.warningMessage
             }.onFailure { err ->
+                catalog = bundledExamples
                 catalogWarning = err.message ?: "Failed to load catalog"
             }
             loadingCatalog = false
@@ -464,7 +467,12 @@ fun DolphyPluginStoreAndInstalledSection(
                                 OutlinedButton(onClick = {
                                     scope.launch {
                                         previewLoading = true
-                                        DolphyPluginManager.downloadSourceForPreview(item.downloadUrl)
+                                        val loader = if (item.downloadUrl.startsWith(DolphyPluginManager.ASSET_URL_PREFIX)) {
+                                            DolphyPluginManager.loadBundledExampleSource(context, item.downloadUrl)
+                                        } else {
+                                            DolphyPluginManager.downloadSourceForPreview(item.downloadUrl)
+                                        }
+                                        loader
                                             .onSuccess { (src, sha) ->
                                                 previewSha = sha
                                                 previewTarget = item to src
@@ -495,13 +503,14 @@ fun DolphyPluginStoreAndInstalledSection(
             sha256 = previewSha ?: DolphyPluginManifestParser.computeSha256(sourceCode.toByteArray()),
             fallbackId = catalogItem?.id,
             onDismiss = { previewTarget = null },
-            onConfirmInstall = { grantedPerms ->
+            onConfirmInstall = { grantedPerms, installAnyway ->
                 DolphyPluginManager.installFromSource(
                     context = context,
                     sourceCode = sourceCode,
                     expectedSha256 = previewSha,
                     grantedPermissions = grantedPerms,
-                    fallbackId = catalogItem?.id
+                    fallbackId = catalogItem?.id,
+                    allowOverride = installAnyway
                 ).onSuccess { installedPlugin ->
                     previewTarget = null
                     Toast.makeText(context, "Installed ${installedPlugin.manifest.name}", Toast.LENGTH_SHORT).show()
@@ -543,7 +552,7 @@ fun DolphySourceReviewInstallDialog(
     sha256: String,
     fallbackId: String?,
     onDismiss: () -> Unit,
-    onConfirmInstall: (Set<String>) -> Unit
+    onConfirmInstall: (Set<String>, Boolean) -> Unit
 ) {
     val parsed = remember(sourceCode) { DolphyPluginManifestParser.parseAndValidate(sourceCode, fallbackId) }
     val manifest = parsed.getOrNull()
@@ -606,10 +615,15 @@ fun DolphySourceReviewInstallDialog(
             }
         },
         confirmButton = {
-            Button(
-                onClick = { onConfirmInstall(selectedPerms) },
-                enabled = parsed.isSuccess && compat.canRun && safetyReason == null
-            ) { Text("Confirm & Install") }
+            if (parsed.isSuccess && compat.canRun && safetyReason == null) {
+                Button(
+                    onClick = { onConfirmInstall(selectedPerms, false) }
+                ) { Text("Confirm & Install") }
+            } else if (parsed.isSuccess) {
+                OutlinedButton(
+                    onClick = { onConfirmInstall(selectedPerms, true) }
+                ) { Text("Install anyway") }
+            }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) { Text("Cancel") }
@@ -630,7 +644,11 @@ fun DolphyPluginHostDialog(
     var refreshTick by remember { mutableIntStateOf(0) }
 
     DisposableEffect(session) {
-        onDispose { session.close() }
+        session.setOnRefreshListener { refreshTick++ }
+        onDispose {
+            session.setOnRefreshListener(null)
+            session.close()
+        }
     }
 
     LaunchedEffect(refreshTick) {
@@ -658,6 +676,12 @@ fun DolphyPluginHostDialog(
                     )
                 }
             }
+        },
+        dismissButton = {
+            TextButton(onClick = {
+                session.close()
+                onDismiss()
+            }) { Text("Stop") }
         },
         confirmButton = {
             TextButton(onClick = onDismiss) { Text("Close") }
@@ -1181,7 +1205,7 @@ fun DolphyDeveloperAndAiSection() {
                 generatedSource = null
                 localPluginSource = null
             },
-            onConfirmInstall = { grantedPerms ->
+            onConfirmInstall = { grantedPerms, installAnyway ->
                 DolphyPluginManager.installFromSource(
                     context = context,
                     sourceCode = reviewSource,

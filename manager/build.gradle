@@ -76,7 +76,8 @@ plugins {
 android {
     namespace = 'moe.shizuku.manager'
     defaultConfig {
-        applicationId "com.krishna.omnishizuku"
+        def isShizukuCompat = project.findProperty('shizukuCompat')?.toString()?.toBoolean() ?: false
+        applicationId isShizukuCompat ? "moe.shizuku.privileged.api" : "com.krishna.omnishizuku"
         versionCode rootProject.ext.versionCode
         versionName rootProject.ext.versionName
         def resolvedCommit = rootProject.ext.has('gitCommitHash') ? rootProject.ext.gitCommitHash.toString() : "dev"
@@ -90,6 +91,7 @@ android {
         buildConfigField "String", "BUILD_DATE_UTC", "\"${resolvedDate}\""
         buildConfigField "String", "BUILD_CHANNEL", "\"${resolvedChannel}\""
         buildConfigField "String", "GITHUB_REPO_URL", "\"https://github.com/krishna3163/OmniShizuku\""
+        buildConfigField "boolean", "SHIZUKU_COMPAT_BUILD", "${isShizukuCompat}"
         manifestPlaceholders = [
             glitchtipRelease: "${versionName}+${versionCode}",
             glitchtipEnvironment: resolvedChannel.toLowerCase(java.util.Locale.ROOT)
@@ -211,7 +213,10 @@ afterEvaluate {
                 copy {
                     from apk
                     into rootProject.layout.projectDirectory.dir('out/apk')
-                    rename { "omnishizuku-${versionPrefix}-${buildType}.apk" }
+                    rename {
+                        def compatTag = (project.findProperty('shizukuCompat')?.toString()?.toBoolean() ?: false) ? "-shizukuCompat" : ""
+                        "omnishizuku-${versionPrefix}${compatTag}-${buildType}.apk"
+                    }
                 }
                 if (buildType == 'release') {
                     def mapping = layout.buildDirectory.file("outputs/mapping/release/mapping.txt").get().asFile
@@ -363,6 +368,8 @@ dependencies {
     implementation 'androidx.recyclerview:recyclerview:1.4.0'
     runtimeOnly files('libs/island-sdk.aar')
     implementation 'com.google.code.gson:gson:2.11.0'
+    // Dolphy Enhanced JS plugin runtime (MPL-2.0); 1.7.15.1 fixes CVE-2025-66453 in 1.7.15.
+    implementation 'org.mozilla:rhino:1.7.15.1'
 
     // On-device AI Settings Assistant (Gemini Nano via ML Kit GenAI + EmbeddingGemma via LiteRT-LM)
     implementation 'com.google.mlkit:genai-prompt:1.0.0'

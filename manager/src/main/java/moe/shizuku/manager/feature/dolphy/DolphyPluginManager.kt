@@ -1,3 +1,10 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Adapted for OmniShizuku from Dolphy Enhanced v3.9-enhanced
+// (https://github.com/cameleonnbss/dolphy-enhanced, commit 0d1ebd6c),
+// originally based on Dolphy-App (https://github.com/unvoiddd/Dolphy-App).
+// See THIRD_PARTY_NOTICES.md and LICENSE for GPL-3.0 terms.
+// Modifications: Modified in PR #897: offline bundled example loading and path-traversal validation.
+
 package moe.shizuku.manager.feature.dolphy
 
 import android.content.Context
@@ -15,6 +22,8 @@ import java.net.URL
 
 object DolphyPluginManager {
     private const val REGISTRY_FILE = "dolphy_installed_plugins.json"
+    const val BUNDLED_EXAMPLES_DIR = "dolphy/examples"
+    const val ASSET_URL_PREFIX = "asset://"
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true; prettyPrint = true }
     private val listSerializer = ListSerializer(DolphyInstalledPlugin.serializer())
 
@@ -89,7 +98,8 @@ object DolphyPluginManager {
         expectedSha256: String? = null,
         grantedPermissions: Set<String> = emptySet(),
         sourceRepo: String = "krishna3163/Dolphy-app-Plugins",
-        fallbackId: String? = null
+        fallbackId: String? = null,
+        allowOverride: Boolean = false
     ): Result<DolphyInstalledPlugin> {
         ensureLoaded(context)
         val bytes = sourceCode.toByteArray(Charsets.UTF_8)
@@ -105,11 +115,17 @@ object DolphyPluginManager {
             val reason = DolphySafetyPolicy.evaluateSafetyBlockReason(
                 manifest.id, manifest.name, manifest.permissions, sourceCode
             ) ?: "Blocked by safety policy"
-            DolphyAuditLogStore.log(context, manifest.id, "INSTALL_BLOCKED", reason, isError = true)
-            return Result.failure(SecurityException(reason))
+            if (!allowOverride) {
+                DolphyAuditLogStore.log(context, manifest.id, "INSTALL_BLOCKED", reason, isError = true)
+                return Result.failure(SecurityException(reason))
+            }
+            DolphyAuditLogStore.log(context, manifest.id, "INSTALL_OVERRIDE", "User chose Install anyway: $reason", isError = false)
         }
         if (compat == DolphyCompatibilityStatus.UNSUPPORTED_RUNTIME) {
-            return Result.failure(IllegalArgumentException("Unsupported plugin runtime format"))
+            if (!allowOverride) {
+                return Result.failure(IllegalArgumentException("Unsupported plugin runtime format"))
+            }
+            DolphyAuditLogStore.log(context, manifest.id, "INSTALL_OVERRIDE", "User chose Install anyway for unsupported runtime", isError = false)
         }
 
         val safeDir = File(pluginsDir(context), manifest.id).apply { mkdirs() }
@@ -204,5 +220,48 @@ object DolphyPluginManager {
                 it.id.equals(installed.manifest.id, ignoreCase = true)
         } ?: return null
         return if (DolphyPluginManifestParser.compareVersions(remote.version, installed.manifest.version) > 0) remote else null
+    }
+
+    fun listBundledExamples(context: Context): List<DolphyCatalogPlugin> {
+        val entries = runCatching { context.assets.list(BUNDLED_EXAMPLES_DIR).orEmpty() }.getOrDefault(emptyArray())
+        return entries
+            .filter { it.endsWith(".dolphyplugin", ignoreCase = true) }
+            .sorted()
+            .mapNotNull { fileName ->
+                val assetPath = "$BUNDLED_EXAMPLES_DIR/$fileName"
+                val source = runCatching {
+                    context.assets.open(assetPath).bufferedReader(Charsets.UTF_8).use { it.readText() }
+                }.getOrNull() ?: return@mapNotNull null
+                val manifest = DolphyPluginManifestParser.parseAndValidate(source, fileName.removeSuffix(".dolphyplugin"))
+                    .getOrNull() ?: return@mapNotNull null
+                DolphyCatalogPlugin(
+                    id = manifest.id,
+                    name = manifest.name,
+                    description = manifest.description.ifBlank { "Official bundled Dolphy Enhanced v3.9 example plugin." },
+                    downloadUrl = "$ASSET_URL_PREFIX$assetPath",
+                    category = if (manifest.hasEmbeddedDex) "BUNDLED DEX" else "BUNDLED",
+                    author = manifest.author,
+                    version = manifest.version,
+                    sizeBytes = source.toByteArray(Charsets.UTF_8).size.toLong()
+                )
+            }
+    }
+
+    fun loadBundledExampleSource(context: Context, assetUrl: String): Result<Pair<String, String>> = runCatching {
+        require(assetUrl.startsWith(ASSET_URL_PREFIX)) { "Invalid bundled asset URL" }
+        val relative = assetUrl.removePrefix(ASSET_URL_PREFIX).trimStart('/')
+        require(relative.startsWith("$BUNDLED_EXAMPLES_DIR/") && !relative.contains("..")) {
+            "Unsafe bundled plugin asset path"
+        }
+        val bytes = context.assets.open(relative).use { it.readBytes() }
+        require(bytes.size <= DolphyPluginManifestParser.MAX_PLUGIN_BYTES) { "Bundled plugin exceeds 5 MB limit" }
+        val sha256 = DolphyPluginManifestParser.computeSha256(bytes)
+        bytes.toString(Charsets.UTF_8) to sha256
+    }
+
+    fun isSafeBundledAssetUrl(assetUrl: String): Boolean {
+        if (!assetUrl.startsWith(ASSET_URL_PREFIX)) return false
+        val relative = assetUrl.removePrefix(ASSET_URL_PREFIX).trimStart('/')
+        return relative.startsWith("$BUNDLED_EXAMPLES_DIR/") && !relative.contains("..") && relative.endsWith(".dolphyplugin", ignoreCase = true)
     }
 }

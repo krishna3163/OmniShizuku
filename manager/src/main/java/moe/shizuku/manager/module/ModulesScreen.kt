@@ -328,6 +328,9 @@ fun ModulesScreen(
 
     var mainTab by remember { mutableStateOf(0) }
     var subTab by remember { mutableStateOf(0) }
+    var pendingRetryZipUri by remember { mutableStateOf<android.net.Uri?>(null) }
+    var pendingRetryZipError by remember { mutableStateOf<String?>(null) }
+    var pendingRetryZipIsAx by remember { mutableStateOf(false) }
 
     val zipLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument()
@@ -354,9 +357,13 @@ fun ModulesScreen(
                     ).show()
                     reload()
                 }.onFailure {
+                    val errMsg = it.message ?: it.javaClass.simpleName
+                    pendingRetryZipUri = uri
+                    pendingRetryZipError = errMsg
+                    pendingRetryZipIsAx = installedFromAx
                     Toast.makeText(
                         context,
-                        context.getString(R.string.modules_install_failed, it.message ?: it.javaClass.simpleName),
+                        context.getString(R.string.modules_install_failed, errMsg),
                         Toast.LENGTH_LONG
                     ).show()
                 }
@@ -750,6 +757,66 @@ fun ModulesScreen(
     }
 
     deleteTarget?.let { module ->
+        pendingRetryZipUri?.let { retryUri ->
+            AlertDialog(
+                onDismissRequest = {
+                    pendingRetryZipUri = null
+                    pendingRetryZipError = null
+                },
+                title = { Text("Module install warning") },
+                text = {
+                    Text(
+                        pendingRetryZipError ?: "Installation reported a problem. Do you want to retry and install anyway?"
+                    )
+                },
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            val isAx = pendingRetryZipIsAx
+                            pendingRetryZipUri = null
+                            pendingRetryZipError = null
+                            authorizeModuleAction {
+                                liveLogHidden = false
+                                aiExplanation = null
+                                aiLoading = false
+                                AdbModuleManager.launchInstallFromUri(
+                                    context = context,
+                                    uri = retryUri,
+                                    displayName = retryUri.lastPathSegment?.substringAfterLast('/') ?: "ZIP Module"
+                                ) { retryResult ->
+                                    retryResult.onSuccess { module ->
+                                        if (isAx || ModuleSettings.isAxManagerModule(module)) {
+                                            ModuleSettings.markAxManagerModule(module.id)
+                                        }
+                                        Toast.makeText(
+                                            context,
+                                            context.getString(R.string.modules_install_success, module.name),
+                                            Toast.LENGTH_SHORT
+                                        ).show()
+                                        reload()
+                                    }.onFailure { err ->
+                                        Toast.makeText(
+                                            context,
+                                            context.getString(R.string.modules_install_failed, err.message ?: err.javaClass.simpleName),
+                                            Toast.LENGTH_LONG
+                                        ).show()
+                                    }
+                                }
+                            }
+                        }
+                    ) { Text("Install anyway") }
+                },
+                dismissButton = {
+                    TextButton(
+                        onClick = {
+                            pendingRetryZipUri = null
+                            pendingRetryZipError = null
+                        }
+                    ) { Text(stringResource(android.R.string.cancel)) }
+                }
+            )
+        }
+
         AlertDialog(
             onDismissRequest = { deleteTarget = null },
             title = { Text(stringResource(R.string.modules_delete_title)) },
