@@ -76,7 +76,8 @@ plugins {
 android {
     namespace = 'moe.shizuku.manager'
     defaultConfig {
-        applicationId "com.krishna.omnishizuku"
+        def isShizukuCompat = project.findProperty('shizukuCompat')?.toString()?.toBoolean() ?: false
+        applicationId isShizukuCompat ? "moe.shizuku.privileged.api" : "com.krishna.omnishizuku"
         versionCode rootProject.ext.versionCode
         versionName rootProject.ext.versionName
         def resolvedCommit = rootProject.ext.has('gitCommitHash') ? rootProject.ext.gitCommitHash.toString() : "dev"
@@ -90,6 +91,7 @@ android {
         buildConfigField "String", "BUILD_DATE_UTC", "\"${resolvedDate}\""
         buildConfigField "String", "BUILD_CHANNEL", "\"${resolvedChannel}\""
         buildConfigField "String", "GITHUB_REPO_URL", "\"https://github.com/krishna3163/OmniShizuku\""
+        buildConfigField "boolean", "SHIZUKU_COMPAT_BUILD", "${isShizukuCompat}"
         manifestPlaceholders = [
             glitchtipRelease: "${versionName}+${versionCode}",
             glitchtipEnvironment: resolvedChannel.toLowerCase(java.util.Locale.ROOT)
@@ -211,7 +213,10 @@ afterEvaluate {
                 copy {
                     from apk
                     into rootProject.layout.projectDirectory.dir('out/apk')
-                    rename { "omnishizuku-${versionPrefix}-${buildType}.apk" }
+                    rename {
+                        def compatTag = (project.findProperty('shizukuCompat')?.toString()?.toBoolean() ?: false) ? "-shizukuCompat" : ""
+                        "omnishizuku-${versionPrefix}${compatTag}-${buildType}.apk"
+                    }
                 }
                 if (buildType == 'release') {
                     def mapping = layout.buildDirectory.file("outputs/mapping/release/mapping.txt").get().asFile
