@@ -199,6 +199,7 @@ private suspend fun downloadAndOpenPlugin(context: Context, item: StorePluginIte
                         Toast.LENGTH_SHORT
                     ).show()
                 }
+                Unit
             }
         }
     }

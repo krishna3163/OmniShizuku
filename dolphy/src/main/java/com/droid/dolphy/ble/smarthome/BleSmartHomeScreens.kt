@@ -142,7 +142,8 @@ fun BleSmartHomeScanScreen(navController: NavController) {
     fun startScan() {
         if (!hasPerm) return
         if (bluetoothAdapter.isEnabled != true) return
-        runCatching { scanner.stopScan(callback) }
+        runCatching { scanner?.stopScan(callback) }
+        val activeScanner = scanner ?: return
         items = emptyList()
         noDevicesFound = false
         val settings = ScanSettings.Builder()
@@ -150,11 +151,11 @@ fun BleSmartHomeScanScreen(navController: NavController) {
             .build()
         isScanning = true
         scanSessionId++
-        scanner.startScan(null, settings, callback)
+        activeScanner.startScan(null, settings, callback)
     }
 
     fun stopScan() {
-        runCatching { scanner.stopScan(callback) }
+        runCatching { scanner?.stopScan(callback) }
         isScanning = false
     }
 
@@ -477,5 +478,3 @@ private fun ColorWheel(
         drawCircle(Color.White, radius = 6f, center = androidx.compose.ui.geometry.Offset(px, py))
     }
 }
-
-
