@@ -333,7 +333,7 @@ fun CatalogScreen(onNavigateUp: () -> Unit) {
                         showDangerDialog = false
                         detailModule = pendingDangerModule
                         pendingDangerModule = null
-                    }) { Text("Continue") }
+                    }) { Text("Install anyway") }
                 },
                 dismissButton = {
                     TextButton(onClick = { showDangerDialog = false; pendingDangerModule = null }) { Text("Go back") }

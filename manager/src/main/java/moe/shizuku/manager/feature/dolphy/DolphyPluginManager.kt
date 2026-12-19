@@ -89,7 +89,8 @@ object DolphyPluginManager {
         expectedSha256: String? = null,
         grantedPermissions: Set<String> = emptySet(),
         sourceRepo: String = "krishna3163/Dolphy-app-Plugins",
-        fallbackId: String? = null
+        fallbackId: String? = null,
+        allowOverride: Boolean = false
     ): Result<DolphyInstalledPlugin> {
         ensureLoaded(context)
         val bytes = sourceCode.toByteArray(Charsets.UTF_8)
@@ -105,11 +106,17 @@ object DolphyPluginManager {
             val reason = DolphySafetyPolicy.evaluateSafetyBlockReason(
                 manifest.id, manifest.name, manifest.permissions, sourceCode
             ) ?: "Blocked by safety policy"
-            DolphyAuditLogStore.log(context, manifest.id, "INSTALL_BLOCKED", reason, isError = true)
-            return Result.failure(SecurityException(reason))
+            if (!allowOverride) {
+                DolphyAuditLogStore.log(context, manifest.id, "INSTALL_BLOCKED", reason, isError = true)
+                return Result.failure(SecurityException(reason))
+            }
+            DolphyAuditLogStore.log(context, manifest.id, "INSTALL_OVERRIDE", "User chose Install anyway: $reason", isError = false)
         }
         if (compat == DolphyCompatibilityStatus.UNSUPPORTED_RUNTIME) {
-            return Result.failure(IllegalArgumentException("Unsupported plugin runtime format"))
+            if (!allowOverride) {
+                return Result.failure(IllegalArgumentException("Unsupported plugin runtime format"))
+            }
+            DolphyAuditLogStore.log(context, manifest.id, "INSTALL_OVERRIDE", "User chose Install anyway for unsupported runtime", isError = false)
         }
 
         val safeDir = File(pluginsDir(context), manifest.id).apply { mkdirs() }
