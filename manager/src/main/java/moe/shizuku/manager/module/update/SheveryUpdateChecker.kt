@@ -50,7 +50,7 @@ class SheveryUpdateChecker private constructor() {
         val githubPat = TokenStore.getToken(context)
 
         try {
-            val url = "https://api.github.com/repos/$REPO_OWNER/$REPO_NAME/releases"
+            val url = "https://api.github.com/repos/$REPO_OWNER/$REPO_NAME/releases?per_page=30"
             val request = buildGitHubRequest(url, githubPat)
             val response = client.newCall(request).execute()
 
@@ -89,12 +89,16 @@ class SheveryUpdateChecker private constructor() {
                 // release drafted early but published late (e.g. r37: drafted
                 // Aug 21, published Sep 13) lands below older stables and is
                 // skipped by firstOrNull. Pick the newest by published_at instead.
+                val targetComparator = compareBy<GitHubRelease>(
+                    { extractRevisionNumber(it.tagName) ?: -1 },
+                    { it.publishedAt ?: "" }
+                )
                 val targetRelease = when (channel) {
                     ModuleSettings.AppUpdateChannel.STABLE -> releases.filter { !it.prerelease && !it.draft }
-                        .maxByOrNull { it.publishedAt ?: "" }
+                        .maxWithOrNull(targetComparator)
                     ModuleSettings.AppUpdateChannel.BETA_PRE_RELEASE -> releases.filter { !it.draft }
-                        .maxByOrNull { it.publishedAt ?: "" }
-                } ?: releases.filter { !it.draft }.maxByOrNull { it.publishedAt ?: "" }
+                        .maxWithOrNull(targetComparator)
+                } ?: releases.filter { !it.draft }.maxWithOrNull(targetComparator)
 
                 if (targetRelease == null) {
                     return@withContext SheveryAppUpdateResult(
@@ -124,7 +128,10 @@ class SheveryUpdateChecker private constructor() {
                     targetRelease.publishedAt,
                     installedAtMs
                 )
-                val apkAsset = targetRelease.assets.firstOrNull { it.name.endsWith(".apk", ignoreCase = true) }
+                val apkAssets = targetRelease.assets.filter { it.name.endsWith(".apk", ignoreCase = true) }
+                val apkAsset = apkAssets.firstOrNull { it.name.contains("universal-release", ignoreCase = true) }
+                    ?: apkAssets.firstOrNull { it.name.contains("release", ignoreCase = true) && !it.name.contains("debug", ignoreCase = true) }
+                    ?: apkAssets.firstOrNull()
                 val downloadUrl = apkAsset?.browserDownloadUrl ?: targetRelease.htmlUrl
 
                 ModuleSettings.setAppLastCheckTime(System.currentTimeMillis())
@@ -234,6 +241,10 @@ class SheveryUpdateChecker private constructor() {
         }
 
         internal fun extractRevisionNumber(versionString: String): Int? {
+            val branchBuildMatch = Regex("(?i)-(?:main|dev|beta|alpha|build|rc)\\.(\\d+)").find(versionString)
+            if (branchBuildMatch != null) {
+                return branchBuildMatch.groupValues[1].toIntOrNull()
+            }
             val rMatch = Regex("(?i)r(\\d+)").find(versionString)
             return rMatch?.groupValues?.get(1)?.toIntOrNull()
         }
