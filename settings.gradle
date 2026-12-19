@@ -80,6 +80,7 @@ include ':nightdog'
 include ':tasker'
 include ':database'
 include ':app-process'
+include ':dolphy'
 
 def root = "api"
 

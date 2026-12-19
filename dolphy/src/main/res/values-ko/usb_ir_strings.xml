@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="usb_ir_permission_denied_title">USB 권한 거부됨</string>
+    <string name="usb_ir_permission_denied_desc">Dolphy에서 IR 동글(%1$s)을 사용하려면 USB 접근 권한이 필요합니다. 다시 시도를 탭하고 접근을 허용하세요.</string>
+    <string name="usb_ir_failed_title">IR 동글 준비 안 됨</string>
+    <string name="usb_ir_failed_desc">Android에서 USB 접근을 허용했지만 동글이 시작되지 않았습니다(%1$s). %2$s. 뽑았다가 다시 꽂고 다시 시도를 탭하세요.</string>
+    <string name="usb_ir_unsupported_title">지원하지 않는 USB 기기</string>
+    <string name="usb_ir_unsupported_desc">%1$s(%2$s)은(는) Dolphy에서 IR을 보낼 수 없습니다. 지원 동글: ZaZa / Tiqiaa / Tview, ElkSmart / Ocrustar.</string>
+    <string name="usb_ir_retry">다시 시도</string>
+</resources>

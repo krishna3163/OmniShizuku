@@ -277,6 +277,7 @@ dependencies {
     implementation project(':common')
     implementation project(':tasker')
     implementation project(':database')
+    implementation project(':dolphy')
     compileOnly project(':nightdog')
     testImplementation project(':nightdog')
 

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="usb_ir_permission_denied_title">Izin USB ditolak</string>
+    <string name="usb_ir_permission_denied_desc">Dolphy memerlukan akses USB untuk memakai dongle IR (%1$s). Ketuk Coba lagi dan izinkan akses.</string>
+    <string name="usb_ir_failed_title">Dongle IR belum siap</string>
+    <string name="usb_ir_failed_desc">Android mengizinkan akses USB, tetapi dongle tidak mulai (%1$s). %2$s. Cabut, pasang lagi, dan ketuk Coba lagi.</string>
+    <string name="usb_ir_unsupported_title">Perangkat USB tidak didukung</string>
+    <string name="usb_ir_unsupported_desc">%1$s (%2$s) tidak dapat mengirim IR di Dolphy. Dongle yang didukung: ZaZa / Tiqiaa / Tview dan ElkSmart / Ocrustar.</string>
+    <string name="usb_ir_retry">Coba lagi</string>
+</resources>
