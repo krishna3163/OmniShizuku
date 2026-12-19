@@ -104,6 +104,9 @@ android {
         }
 
     }
+    compileOptions {
+        coreLibraryDesugaringEnabled true
+    }
     buildFeatures {
         buildConfig = true
         viewBinding = true
@@ -278,6 +281,7 @@ dependencies {
     implementation project(':tasker')
     implementation project(':database')
     implementation project(':dolphy')
+    coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.1.5'
     compileOnly project(':nightdog')
     testImplementation project(':nightdog')
 
