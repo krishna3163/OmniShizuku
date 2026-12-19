@@ -8,10 +8,8 @@ set -euo pipefail
 #   bash scripts/patch_side_by_side.sh <input.apk> <output.apk> <keystore.jks>
 #
 # Optional environment variables:
-#   KS_PASS    Keystore password (default: env:KS_PASS or prompted by apksigner;
-#              falls back to "pass:android" only when KS_PASS is explicitly set
-#              or when using a standard debug keystore? No - fail clearly if missing)
-#   KEY_PASS   Key password (defaults to KS_PASS when omitted)
+#   KS_PASS    Keystore password (omit to let apksigner prompt interactively)
+#   KEY_PASS   Key password (defaults to KS_PASS when KS_PASS is set)
 #   KEY_ALIAS  Key alias inside the keystore (optional)
 
 usage() {
