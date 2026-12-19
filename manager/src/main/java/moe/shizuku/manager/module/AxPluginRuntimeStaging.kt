@@ -2,16 +2,20 @@ package moe.shizuku.manager.module
 
 import moe.shizuku.server.IShizukuService
 import rikka.shizuku.Shizuku
+import java.io.BufferedOutputStream
 import java.io.File
+import java.io.OutputStream
+import java.nio.charset.StandardCharsets
 import java.util.concurrent.TimeUnit
 
 /**
  * Manages shell-accessible per-plugin runtime staging under [AxBridgeProtocol.RUNTIME_STAGING_ROOT].
  *
- * Shizuku's remote shell runs as `uid 2000` (`com.android.shell`) and cannot `chdir()` into or
- * reliably execute files inside `/data/user/0/<app>/files/adb_modules/<id>` (`error=13`).
- * Staging copies approved plugin files into `/data/local/tmp/omnishizuku_ax_runtime/<id>`
- * with strict ID checks, minimal permissions, atomic swap, and scoped cleanup.
+ * Shizuku's remote shell runs as `uid 2000` (`com.android.shell`) and cannot read or `chdir()`
+ * into private app storage (`/data/user/0/<app>/files/adb_modules/<id>`, `error=13`).
+ * Staging streams a POSIX ustar tar archive from the app process directly into the remote
+ * shell's stdin (`tar -xf - -C "$TMP"`), then applies minimal permissions and performs an
+ * atomic directory swap into `/data/local/tmp/omnishizuku_ax_runtime/<id>`.
  */
 object AxPluginRuntimeStaging {
 
@@ -41,14 +45,14 @@ object AxPluginRuntimeStaging {
         val script = buildString {
             appendLine("set -e")
             appendLine("ROOT=${AxBridgeProtocol.shellQuote(AxBridgeProtocol.RUNTIME_STAGING_ROOT)}")
-            appendLine("SRC=${AxBridgeProtocol.shellQuote(sourceDir.absolutePath)}")
             appendLine("TMP=${AxBridgeProtocol.shellQuote(tmpPath)}")
             appendLine("DST=${AxBridgeProtocol.shellQuote(targetPath)}")
             appendLine("BAK=${AxBridgeProtocol.shellQuote(backupPath)}")
             appendLine("mkdir -p \"\$ROOT\"")
             appendLine("chmod 0755 \"\$ROOT\"")
             appendLine("rm -rf \"\$TMP\"")
-            appendLine("cp -a \"\$SRC\" \"\$TMP\"")
+            appendLine("mkdir -p \"\$TMP\"")
+            appendLine("tar -xf - -C \"\$TMP\"")
             // Minimal permissions: dirs 0755, files 0644, scripts and bin/ executables 0755
             appendLine("find \"\$TMP\" -type d -exec chmod 0755 {} + 2>/dev/null || true")
             appendLine("find \"\$TMP\" -type f -exec chmod 0644 {} + 2>/dev/null || true")
@@ -67,7 +71,9 @@ object AxPluginRuntimeStaging {
             appendLine("fi")
         }
 
-        val exitCode = runShellCommand(binder, script, 20L)
+        val exitCode = runShellCommandWithStdin(binder, script, 30L) { out ->
+            writeDirectoryAsTar(sourceDir, out)
+        }
         return if (exitCode == 0) targetPath else null
     }
 
@@ -118,7 +124,15 @@ object AxPluginRuntimeStaging {
         runShellCommand(binder, script, 10L)
     }
 
-    private fun runShellCommand(binder: android.os.IBinder, script: String, timeoutSeconds: Long): Int {
+    private fun runShellCommand(binder: android.os.IBinder, script: String, timeoutSeconds: Long): Int =
+        runShellCommandWithStdin(binder, script, timeoutSeconds, stdinWriter = null)
+
+    private fun runShellCommandWithStdin(
+        binder: android.os.IBinder,
+        script: String,
+        timeoutSeconds: Long,
+        stdinWriter: ((OutputStream) -> Unit)?
+    ): Int {
         return runCatching {
             val service = IShizukuService.Stub.asInterface(binder)
             val remote = service.newProcess(
@@ -126,9 +140,21 @@ object AxPluginRuntimeStaging {
                 null,
                 AxBridgeProtocol.SAFE_PROCESS_CWD
             )
-            runCatching { android.os.ParcelFileDescriptor.AutoCloseOutputStream(remote.outputStream).close() }
-            runCatching { remote.inputStream.close() }
-            runCatching { remote.errorStream.close() }
+            // Always close stdout/stderr readers so pipe buffers cannot deadlock the remote process.
+            val stdoutThread = Thread { runCatching { remote.inputStream.close() } }.apply { isDaemon = true; start() }
+            val stderrThread = Thread { runCatching { remote.errorStream.close() } }.apply { isDaemon = true; start() }
+            runCatching {
+                android.os.ParcelFileDescriptor.AutoCloseOutputStream(remote.outputStream).use { rawOut ->
+                    if (stdinWriter != null) {
+                        BufferedOutputStream(rawOut, 16 * 1024).use { bufOut ->
+                            stdinWriter(bufOut)
+                            bufOut.flush()
+                        }
+                    }
+                }
+            }
+            stdoutThread.join(1_000L)
+            stderrThread.join(1_000L)
             val finished = remote.waitForTimeout(timeoutSeconds, TimeUnit.SECONDS.name)
             if (!finished) {
                 runCatching { remote.destroy() }
@@ -137,5 +163,106 @@ object AxPluginRuntimeStaging {
                 runCatching { remote.exitValue() }.getOrDefault(-1)
             }
         }.getOrDefault(-1)
+    }
+
+    /**
+     * Writes regular files and directories under [rootDir] as a POSIX ustar tar stream,
+     * avoiding cross-UID reads from `/data/user/0/...` by `com.android.shell`.
+     */
+    internal fun writeDirectoryAsTar(rootDir: File, output: OutputStream) {
+        val canonicalRoot = rootDir.canonicalFile
+        val rootPath = canonicalRoot.path
+        val entries = mutableListOf<File>()
+
+        fun collect(dir: File) {
+            val children = dir.listFiles()?.sortedBy { it.name } ?: return
+            for (child in children) {
+                val canonicalChild = child.canonicalFile
+                if (canonicalChild.path != rootPath && !canonicalChild.path.startsWith("$rootPath${File.separator}")) {
+                    continue
+                }
+                if (canonicalChild.isDirectory) {
+                    entries.add(canonicalChild)
+                    collect(canonicalChild)
+                } else if (canonicalChild.isFile) {
+                    entries.add(canonicalChild)
+                }
+            }
+        }
+
+        collect(canonicalRoot)
+
+        val copyBuf = ByteArray(16 * 1024)
+        for (entry in entries) {
+            val rel = entry.path.removePrefix(rootPath).removePrefix(File.separator).replace(File.separatorChar, '/')
+            if (rel.isEmpty() || rel.contains("..")) continue
+            val isDir = entry.isDirectory
+            val tarName = if (isDir) "$rel/" else rel
+            val size = if (isDir) 0L else entry.length()
+            val mode = when {
+                isDir -> 0b111_101_101 // 0755
+                rel.endsWith(".sh") || rel.startsWith("bin/") || rel.startsWith("system/bin/") -> 0b111_101_101
+                else -> 0b110_100_100 // 0644
+            }
+            val header = buildUstarHeader(tarName, size, mode, isDir, entry.lastModified() / 1000L)
+            output.write(header)
+            if (!isDir && size > 0L) {
+                entry.inputStream().use { input ->
+                    var remaining = size
+                    while (remaining > 0L) {
+                        val toRead = minOf(remaining, copyBuf.size.toLong()).toInt()
+                        val read = input.read(copyBuf, 0, toRead)
+                        if (read <= 0) break
+                        output.write(copyBuf, 0, read)
+                        remaining -= read
+                    }
+                }
+                val padding = ((512L - (size % 512L)) % 512L).toInt()
+                if (padding > 0) {
+                    output.write(ByteArray(padding))
+                }
+            }
+        }
+        // Two 512-byte zero blocks terminate a tar archive.
+        output.write(ByteArray(1024))
+    }
+
+    private fun buildUstarHeader(name: String, size: Long, mode: Int, isDir: Boolean, mtimeSec: Long): ByteArray {
+        val header = ByteArray(512)
+        val fullNameBytes = name.toByteArray(StandardCharsets.UTF_8)
+        if (fullNameBytes.size <= 100) {
+            System.arraycopy(fullNameBytes, 0, header, 0, fullNameBytes.size)
+        } else {
+            val splitAt = name.lastIndexOf('/')
+            val prefixBytes = if (splitAt > 0) name.substring(0, splitAt).toByteArray(StandardCharsets.UTF_8) else ByteArray(0)
+            val baseBytes = if (splitAt > 0) name.substring(splitAt + 1).toByteArray(StandardCharsets.UTF_8) else fullNameBytes
+            System.arraycopy(baseBytes, 0, header, 0, minOf(baseBytes.size, 100))
+            System.arraycopy(prefixBytes, 0, header, 345, minOf(prefixBytes.size, 155))
+        }
+        writeOctal(header, 100, 8, mode.toLong())
+        writeOctal(header, 108, 8, 2000L) // uid (shell)
+        writeOctal(header, 116, 8, 2000L) // gid (shell)
+        writeOctal(header, 124, 12, size)
+        writeOctal(header, 136, 12, mtimeSec.coerceAtLeast(0L))
+        header.fill(' '.code.toByte(), 148, 156) // checksum placeholder
+        header[156] = if (isDir) '5'.code.toByte() else '0'.code.toByte()
+        System.arraycopy("ustar".toByteArray(StandardCharsets.US_ASCII), 0, header, 257, 5)
+        header[262] = 0
+        header[263] = '0'.code.toByte()
+        header[264] = '0'.code.toByte()
+
+        var sum = 0L
+        for (b in header) sum += (b.toInt() and 0xFF)
+        val checksum = "%06o".format(sum).toByteArray(StandardCharsets.US_ASCII)
+        System.arraycopy(checksum, 0, header, 148, checksum.size)
+        header[154] = 0
+        header[155] = ' '.code.toByte()
+        return header
+    }
+
+    private fun writeOctal(header: ByteArray, offset: Int, length: Int, value: Long) {
+        val formatted = "%0${length - 1}o".format(value.coerceAtLeast(0L)).toByteArray(StandardCharsets.US_ASCII)
+        System.arraycopy(formatted, 0, header, offset, minOf(formatted.size, length - 1))
+        header[offset + length - 1] = 0
     }
 }
