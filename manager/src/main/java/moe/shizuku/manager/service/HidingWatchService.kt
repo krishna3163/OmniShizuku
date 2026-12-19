@@ -174,24 +174,33 @@ class HidingWatchService : Service() {
 
         // Posted before the first pass, because a foreground service that has not posted its
         // notification yet is one the platform will kill.
+        ensureForeground()
+
+        watching = scope.launch { watch() }
+    }
+
+    private fun ensureForeground() {
         val notification = notification(
-            hidingFor = null,
+            hidingFor = holding.get(),
             paused = Hiding.isPaused(),
             forcingDark = ForceDark.isApplied()
         )
         // The special-use type arrived with Android 14 (API 34); below it the single-argument call
         // is used to prevent foregroundServiceType compatibility crashes.
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            startForeground(
-                NOTIFICATION_ID,
-                notification,
-                ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
-            )
-        } else {
-            startForeground(NOTIFICATION_ID, notification)
+        runCatching {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                startForeground(
+                    NOTIFICATION_ID,
+                    notification,
+                    ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
+                )
+            } else {
+                startForeground(NOTIFICATION_ID, notification)
+            }
+        }.onFailure { err ->
+            Diag.warn(TAG, "failed to promote HidingWatchService to foreground", err)
+            stopSelf()
         }
-
-        watching = scope.launch { watch() }
     }
 
     /**
@@ -201,7 +210,10 @@ class HidingWatchService : Service() {
      * that did not come back would leave it that way until somebody opened this app. Sticky is
      * the platform asking for it to be started again, which is exactly what is wanted here.
      */
-    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int = START_STICKY
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        ensureForeground()
+        return START_STICKY
+    }
 
     override fun onDestroy() {
         running.set(false)
