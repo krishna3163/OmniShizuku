@@ -1,5 +1,7 @@
 package moe.shizuku.manager.ui.screen
 
+import android.widget.Toast
+import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
 import android.view.HapticFeedbackConstants
@@ -338,13 +340,21 @@ private fun PluginsTabContent(
         }
         IconButton(onClick = {
             view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
-            shareIntent.launch("omnishizuku_plugins_backup.json")
+            try {
+                shareIntent.launch("omnishizuku_plugins_backup.json")
+            } catch (_: ActivityNotFoundException) {
+                Toast.makeText(context, "No file picker available on this device.", Toast.LENGTH_SHORT).show()
+            }
         }) {
             Icon(Icons.Outlined.Backup, contentDescription = "Backup plugins", modifier = Modifier.size(24.dp))
         }
         IconButton(onClick = {
             view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
-            backupFilePicker.launch(arrayOf("application/json"))
+            try {
+                backupFilePicker.launch(arrayOf("application/json"))
+            } catch (_: ActivityNotFoundException) {
+                Toast.makeText(context, "No file picker available on this device.", Toast.LENGTH_SHORT).show()
+            }
         }) {
             Icon(Icons.Outlined.Restore, contentDescription = "Restore plugins", modifier = Modifier.size(24.dp))
         }

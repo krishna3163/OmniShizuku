@@ -1,5 +1,6 @@
 package moe.shizuku.manager.ui.screen
 
+import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -215,7 +216,13 @@ fun TerminalScreen(
                                             )
                                         )
                                     },
-                                    onClick = { picker.launch(null) }
+                                    onClick = {
+                                        try {
+                                            picker.launch(null)
+                                        } catch (_: ActivityNotFoundException) {
+                                            Toast.makeText(context, "No file picker available on this device.", Toast.LENGTH_SHORT).show()
+                                        }
+                                    }
                                 )
                             }
                             item {
