@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="usb_ir_permission_denied_title">USB izni reddedildi</string>
+    <string name="usb_ir_permission_denied_desc">Dolphy IR dongle için USB erişimine ihtiyaç duyar (%1$s). Yeniden dene öğesine dokunun ve erişime izin verin.</string>
+    <string name="usb_ir_failed_title">IR dongle hazır değil</string>
+    <string name="usb_ir_failed_desc">Android USB erişimine izin verdi, ancak dongle başlamadı (%1$s). %2$s. Çıkarın, tekrar takın ve Yeniden dene öğesine dokunun.</string>
+    <string name="usb_ir_unsupported_title">USB aygıtı desteklenmiyor</string>
+    <string name="usb_ir_unsupported_desc">%1$s (%2$s) Dolphy içinde IR gönderemez. Desteklenen modeller: ZaZa / Tiqiaa / Tview ve ElkSmart / Ocrustar.</string>
+    <string name="usb_ir_retry">Yeniden dene</string>
+</resources>

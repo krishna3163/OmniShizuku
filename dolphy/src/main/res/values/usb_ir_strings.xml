@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="usb_ir_permission_denied_title">USB permission denied</string>
+    <string name="usb_ir_permission_denied_desc">Dolphy needs USB access to use the IR dongle (%1$s). Tap Retry and allow access.</string>
+    <string name="usb_ir_failed_title">IR dongle not ready</string>
+    <string name="usb_ir_failed_desc">Android allowed USB access, but the dongle did not start (%1$s). %2$s. Unplug it, plug it again, and tap Retry.</string>
+    <string name="usb_ir_unsupported_title">USB device not supported</string>
+    <string name="usb_ir_unsupported_desc">%1$s (%2$s) cannot send IR in Dolphy. Supported dongles: ZaZa / Tiqiaa / Tview and ElkSmart / Ocrustar.</string>
+    <string name="usb_ir_retry">Retry</string>
+</resources>

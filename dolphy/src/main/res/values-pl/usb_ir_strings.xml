@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="usb_ir_permission_denied_title">Odmowa dostępu USB</string>
+    <string name="usb_ir_permission_denied_desc">Dolphy potrzebuje dostępu USB do dongla IR (%1$s). Dotknij Ponów i zezwól na dostęp.</string>
+    <string name="usb_ir_failed_title">Dongle IR nie jest gotowy</string>
+    <string name="usb_ir_failed_desc">Android zezwolił na dostęp USB, ale dongle nie wystartował (%1$s). %2$s. Odłącz, podłącz ponownie i dotknij Ponów.</string>
+    <string name="usb_ir_unsupported_title">Urządzenie USB nie jest obsługiwane</string>
+    <string name="usb_ir_unsupported_desc">%1$s (%2$s) nie może wysyłać IR w Dolphy. Obsługiwane dongle: ZaZa / Tiqiaa / Tview oraz ElkSmart / Ocrustar.</string>
+    <string name="usb_ir_retry">Ponów</string>
+</resources>

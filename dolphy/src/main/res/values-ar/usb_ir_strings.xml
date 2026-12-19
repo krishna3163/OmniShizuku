@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="usb_ir_permission_denied_title">تم رفض إذن USB</string>
+    <string name="usb_ir_permission_denied_desc">يحتاج Dolphy إلى وصول USB لاستخدام دونغل IR (%1$s). اضغط إعادة المحاولة واسمح بالوصول.</string>
+    <string name="usb_ir_failed_title">دونغل IR غير جاهز</string>
+    <string name="usb_ir_failed_desc">سمح Android بالوصول إلى USB، لكن الدونغل لم يبدأ (%1$s). %2$s. افصله وأعد توصيله واضغط إعادة المحاولة.</string>
+    <string name="usb_ir_unsupported_title">جهاز USB غير مدعوم</string>
+    <string name="usb_ir_unsupported_desc">%1$s (%2$s) لا يمكنه إرسال IR في Dolphy. الدونغلات المدعومة: ZaZa / Tiqiaa / Tview وElkSmart / Ocrustar.</string>
+    <string name="usb_ir_retry">إعادة المحاولة</string>
+</resources>
