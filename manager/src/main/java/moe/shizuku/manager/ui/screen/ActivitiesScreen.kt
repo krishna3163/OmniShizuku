@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Send
@@ -490,7 +491,7 @@ fun ActivitiesScreen(bottomPadding: Dp, onBack: () -> Unit) {
                         )
                     }
 
-                    items(shownActivities, key = { it.name }) { activity ->
+                    itemsIndexed(shownActivities, key = { index, activity -> "${activity.name}#$index" }) { _, activity ->
                         SegmentedCard {
                             ListItem(
                                 modifier = Modifier.combinedClickable(
