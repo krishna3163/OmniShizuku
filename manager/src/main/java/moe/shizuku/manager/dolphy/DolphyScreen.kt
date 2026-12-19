@@ -24,6 +24,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
@@ -59,11 +62,11 @@ import java.net.InetSocketAddress
 import java.net.Socket
 
 private enum class DolphyHostTab(val title: String, val icon: ImageVector) {
-    DASHBOARD("Dashboard", Icons.Rounded.Dashboard),
-    TOOLS("Tools", Icons.Rounded.Build),
+    DASHBOARD("Home", Icons.Rounded.Home),
+    TOOLS("Bluetooth", Icons.Rounded.Bluetooth),
+    DATA("Features", Icons.Rounded.Extension),
     CATALOG("Plugins", Icons.Rounded.Storefront),
-    DATA("NFC & Data", Icons.Rounded.Nfc),
-    AI_DEV("AI & Dev", Icons.Rounded.AutoAwesome)
+    AI_DEV("Settings", Icons.Rounded.Settings)
 }
 
 private data class ScannedBleDevice(
@@ -108,13 +111,30 @@ fun DolphyScreen(
         topBar = {
             TopAppBar(
                 title = {
-                    Column {
-                        Text("Dolphy Lab", fontWeight = FontWeight.Bold)
-                        Text(
-                            text = "Unified Hardware, NFC & Plugin Suite",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Column {
+                            Text("Dolphy", fontWeight = FontWeight.Bold)
+                            Text(
+                                text = "Hardware, NFC & Plugin Suite",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Surface(
+                            shape = CircleShape,
+                            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f)
+                        ) {
+                            Text(
+                                text = "Lab",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                            )
+                        }
                     }
                 },
                 navigationIcon = {
@@ -123,46 +143,102 @@ fun DolphyScreen(
                     }
                 }
             )
-        },
-        bottomBar = {
-            NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainer) {
-                DolphyHostTab.entries.forEach { tab ->
-                    val selected = activeTab == tab
-                    NavigationBarItem(
-                        selected = selected,
-                        onClick = { activeTab = tab },
-                        icon = { Icon(tab.icon, contentDescription = tab.title) },
-                        label = { Text(tab.title, maxLines = 1, overflow = TextOverflow.Ellipsis) }
-                    )
-                }
-            }
         }
     ) { innerPadding ->
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding)
+                .padding(top = innerPadding.calculateTopPadding())
         ) {
-            when (activeTab) {
-                DolphyHostTab.DASHBOARD -> DolphyDashboardSection(
-                    onNavigateTab = { idx ->
-                        activeTab = when (idx) {
-                            1 -> DolphyHostTab.TOOLS
-                            2, 3 -> DolphyHostTab.CATALOG
-                            4 -> DolphyHostTab.DATA
-                            5 -> DolphyHostTab.AI_DEV
-                            else -> DolphyHostTab.DASHBOARD
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(bottom = 84.dp)
+            ) {
+                when (activeTab) {
+                    DolphyHostTab.DASHBOARD -> DolphyDashboardSection(
+                        onNavigateTab = { idx ->
+                            activeTab = when (idx) {
+                                1 -> DolphyHostTab.TOOLS
+                                2, 3 -> DolphyHostTab.CATALOG
+                                4 -> DolphyHostTab.DATA
+                                5 -> DolphyHostTab.AI_DEV
+                                else -> DolphyHostTab.DASHBOARD
+                            }
+                        }
+                    )
+                    DolphyHostTab.TOOLS -> DolphyToolsTab(
+                        context = context,
+                        selectedSection = selectedToolSection,
+                        onSelectSection = { selectedToolSection = it }
+                    )
+                    DolphyHostTab.CATALOG -> DolphyUnifiedPluginsHost()
+                    DolphyHostTab.DATA -> DolphyNfcAndWordlistsSection()
+                    DolphyHostTab.AI_DEV -> DolphyDeveloperAndAiSection()
+                }
+            }
+
+            // Dolphy-enhanced style floating pill toolbar
+            Surface(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .navigationBarsPadding()
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                shape = RoundedCornerShape(32.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.96f),
+                tonalElevation = 6.dp,
+                shadowElevation = 10.dp,
+                border = BorderStroke(
+                    1.dp,
+                    MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
+                )
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    DolphyHostTab.entries.forEach { tab ->
+                        val selected = activeTab == tab
+                        Surface(
+                            shape = RoundedCornerShape(24.dp),
+                            color = if (selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(24.dp))
+                                .clickable { activeTab = tab }
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(
+                                    horizontal = if (selected) 14.dp else 11.dp,
+                                    vertical = 10.dp
+                                ),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Icon(
+                                    imageVector = tab.icon,
+                                    contentDescription = tab.title,
+                                    modifier = Modifier.size(20.dp),
+                                    tint = if (selected) {
+                                        MaterialTheme.colorScheme.onPrimaryContainer
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    }
+                                )
+                                if (selected) {
+                                    Text(
+                                        text = tab.title,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
                         }
                     }
-                )
-                DolphyHostTab.TOOLS -> DolphyToolsTab(
-                    context = context,
-                    selectedSection = selectedToolSection,
-                    onSelectSection = { selectedToolSection = it }
-                )
-                DolphyHostTab.CATALOG -> DolphyUnifiedPluginsHost()
-                DolphyHostTab.DATA -> DolphyNfcAndWordlistsSection()
-                DolphyHostTab.AI_DEV -> DolphyDeveloperAndAiSection()
+                }
             }
         }
     }
