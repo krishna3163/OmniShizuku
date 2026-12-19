@@ -15,6 +15,8 @@ import java.net.URL
 
 object DolphyPluginManager {
     private const val REGISTRY_FILE = "dolphy_installed_plugins.json"
+    const val BUNDLED_EXAMPLES_DIR = "dolphy/examples"
+    const val ASSET_URL_PREFIX = "asset://"
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true; prettyPrint = true }
     private val listSerializer = ListSerializer(DolphyInstalledPlugin.serializer())
 
@@ -211,5 +213,48 @@ object DolphyPluginManager {
                 it.id.equals(installed.manifest.id, ignoreCase = true)
         } ?: return null
         return if (DolphyPluginManifestParser.compareVersions(remote.version, installed.manifest.version) > 0) remote else null
+    }
+
+    fun listBundledExamples(context: Context): List<DolphyCatalogPlugin> {
+        val entries = runCatching { context.assets.list(BUNDLED_EXAMPLES_DIR).orEmpty() }.getOrDefault(emptyArray())
+        return entries
+            .filter { it.endsWith(".dolphyplugin", ignoreCase = true) }
+            .sorted()
+            .mapNotNull { fileName ->
+                val assetPath = "$BUNDLED_EXAMPLES_DIR/$fileName"
+                val source = runCatching {
+                    context.assets.open(assetPath).bufferedReader(Charsets.UTF_8).use { it.readText() }
+                }.getOrNull() ?: return@mapNotNull null
+                val manifest = DolphyPluginManifestParser.parseAndValidate(source, fileName.removeSuffix(".dolphyplugin"))
+                    .getOrNull() ?: return@mapNotNull null
+                DolphyCatalogPlugin(
+                    id = manifest.id,
+                    name = manifest.name,
+                    description = manifest.description.ifBlank { "Official bundled Dolphy Enhanced v3.9 example plugin." },
+                    downloadUrl = "$ASSET_URL_PREFIX$assetPath",
+                    category = if (manifest.hasEmbeddedDex) "BUNDLED DEX" else "BUNDLED",
+                    author = manifest.author,
+                    version = manifest.version,
+                    sizeBytes = source.toByteArray(Charsets.UTF_8).size.toLong()
+                )
+            }
+    }
+
+    fun loadBundledExampleSource(context: Context, assetUrl: String): Result<Pair<String, String>> = runCatching {
+        require(assetUrl.startsWith(ASSET_URL_PREFIX)) { "Invalid bundled asset URL" }
+        val relative = assetUrl.removePrefix(ASSET_URL_PREFIX).trimStart('/')
+        require(relative.startsWith("$BUNDLED_EXAMPLES_DIR/") && !relative.contains("..")) {
+            "Unsafe bundled plugin asset path"
+        }
+        val bytes = context.assets.open(relative).use { it.readBytes() }
+        require(bytes.size <= DolphyPluginManifestParser.MAX_PLUGIN_BYTES) { "Bundled plugin exceeds 5 MB limit" }
+        val sha256 = DolphyPluginManifestParser.computeSha256(bytes)
+        bytes.toString(Charsets.UTF_8) to sha256
+    }
+
+    fun isSafeBundledAssetUrl(assetUrl: String): Boolean {
+        if (!assetUrl.startsWith(ASSET_URL_PREFIX)) return false
+        val relative = assetUrl.removePrefix(ASSET_URL_PREFIX).trimStart('/')
+        return relative.startsWith("$BUNDLED_EXAMPLES_DIR/") && !relative.contains("..") && relative.endsWith(".dolphyplugin", ignoreCase = true)
     }
 }

@@ -207,4 +207,14 @@ class DolphyPluginRuntimeAndPolicyTest {
             DolphySafetyPolicy.evaluateSafetyBlockReason(assetPack.id, assetPack.name, assetPack.permissions, assetPackSrc)
         )
     }
+
+    @Test
+    fun rejectsUnsafeBundledAssetUrlsAndAllowsOfficialExamples() {
+        assertTrue(DolphyPluginManager.isSafeBundledAssetUrl("asset://dolphy/examples/radio_lab.dolphyplugin"))
+        assertTrue(DolphyPluginManager.isSafeBundledAssetUrl("asset://dolphy/examples/ble_scanner_dex_md3e.dolphyplugin"))
+        assertFalse(DolphyPluginManager.isSafeBundledAssetUrl("asset://dolphy/examples/../secret.dolphyplugin"))
+        assertFalse(DolphyPluginManager.isSafeBundledAssetUrl("asset://other/radio_lab.dolphyplugin"))
+        assertFalse(DolphyPluginManager.isSafeBundledAssetUrl("https://evil.example/radio_lab.dolphyplugin"))
+        assertFalse(DolphyPluginManager.isSafeBundledAssetUrl("asset://dolphy/examples/README.md"))
+    }
 }

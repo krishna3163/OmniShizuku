@@ -13,6 +13,9 @@ import android.location.LocationManager
 import android.net.wifi.WifiManager
 import android.nfc.NfcAdapter
 import android.os.Build
+import android.os.ParcelFileDescriptor
+import moe.shizuku.server.IShizukuService
+import java.util.concurrent.TimeUnit
 import android.provider.Settings
 import com.topjohnwu.superuser.Shell
 import moe.shizuku.manager.labs.common.EnvironmentSnapshot
@@ -266,19 +269,46 @@ class DolphyDeviceBridge(
                 if (!runCatching { Shell.getShell().isRoot }.getOrDefault(false)) {
                     throw IllegalStateException("Root shell is unavailable on this device.")
                 }
+                DolphyAuditLogStore.log(context, pluginId, "ROOT_EXEC", "cmd=${trimmed.take(120)}")
                 val res = Shell.cmd(trimmed).exec()
                 (res.out + res.err).joinToString("\n").take(8192)
             }
             "shizuku" -> {
                 if (!requirePerm("shizuku")) {
+                    DolphyAuditLogStore.log(context, pluginId, "SHIZUKU_EXEC_DENIED", "Missing 'shizuku' plugin permission", isError = true)
                     throw SecurityException("Plugin '$pluginId' does not have 'shizuku' permission granted.")
                 }
-                if (!runCatching { ShizukuStateMachine.isRunning() || Shizuku.pingBinder() }.getOrDefault(false)) {
+                if (runCatching { Shizuku.checkSelfPermission() != PackageManager.PERMISSION_GRANTED }.getOrDefault(true)) {
+                    DolphyAuditLogStore.log(context, pluginId, "SHIZUKU_EXEC_DENIED", "Host app lacks Shizuku permission", isError = true)
+                    throw SecurityException("Shizuku permission is not granted to OmniShizuku.")
+                }
+                val binder = runCatching { Shizuku.getBinder() }.getOrNull()
+                    ?: throw IllegalStateException("Shizuku service binder is unavailable.")
+                if (!binder.isBinderAlive || !binder.pingBinder()) {
                     throw IllegalStateException("Shizuku service is not running.")
                 }
-                throw UnsupportedOperationException(
-                    "Direct Shizuku binder shell execution from plugins requires OmniShizuku's ShizukuShell service binding."
-                )
+                DolphyAuditLogStore.log(context, pluginId, "SHIZUKU_EXEC", "cmd=${trimmed.take(120)}")
+                val service = IShizukuService.Stub.asInterface(binder)
+                val process = service.newProcess(arrayOf("sh", "-c", trimmed), null, null)
+                try {
+                    val finished = process.waitForTimeout(10L, TimeUnit.SECONDS.name)
+                    val out = runCatching {
+                        ParcelFileDescriptor.AutoCloseInputStream(process.inputStream)
+                            .bufferedReader()
+                            .use { it.readText() }
+                    }.getOrDefault("")
+                    val err = runCatching {
+                        ParcelFileDescriptor.AutoCloseInputStream(process.errorStream)
+                            .bufferedReader()
+                            .use { it.readText() }
+                    }.getOrDefault("")
+                    if (!finished) {
+                        throw IllegalStateException("Shizuku command timed out after 10s.")
+                    }
+                    listOf(out, err).filter { it.isNotBlank() }.joinToString("\n").take(8192)
+                } finally {
+                    runCatching { process.destroy() }
+                }
             }
             else -> {
                 if (!requirePerm("shell") && !requirePerm("shizuku") && !requirePerm("root")) {
