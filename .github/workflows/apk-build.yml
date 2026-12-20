@@ -112,6 +112,7 @@ jobs:
           RELEASE_STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
         run: |
           set -e -o pipefail
+          set -x
           ./gradlew :shell:assembleRelease :stub:assembleRelease :manager:assembleRelease "-PomniVersionName=${OMNI_VERSION_NAME}" --stacktrace --no-daemon 2>&1 | tee build-release.log
           APKSIGNER="$ANDROID_SDK_ROOT/build-tools/37.0.0/apksigner"
           test -x "$APKSIGNER"
