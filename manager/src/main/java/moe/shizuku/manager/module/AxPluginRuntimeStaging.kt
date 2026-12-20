@@ -58,7 +58,9 @@ object AxPluginRuntimeStaging {
             appendLine("find \"\$TMP\" -type f -exec chmod 0644 {} + 2>/dev/null || true")
             appendLine("find \"\$TMP\" -type f -name '*.sh' -exec chmod 0755 {} + 2>/dev/null || true")
             appendLine("[ -d \"\$TMP/system/bin\" ] && find \"\$TMP/system/bin\" -type f -exec chmod 0755 {} + 2>/dev/null || true")
+            appendLine("[ -d \"\$TMP/system/xbin\" ] && find \"\$TMP/system/xbin\" -type f -exec chmod 0755 {} + 2>/dev/null || true")
             appendLine("[ -d \"\$TMP/bin\" ] && find \"\$TMP/bin\" -type f -exec chmod 0755 {} + 2>/dev/null || true")
+            appendLine("[ -d \"\$TMP/xbin\" ] && find \"\$TMP/xbin\" -type f -exec chmod 0755 {} + 2>/dev/null || true")
             // Atomic swap with rollback
             appendLine("rm -rf \"\$BAK\"")
             appendLine("if [ -d \"\$DST\" ]; then mv \"\$DST\" \"\$BAK\"; fi")
@@ -201,7 +203,7 @@ object AxPluginRuntimeStaging {
             val size = if (isDir) 0L else entry.length()
             val mode = when {
                 isDir -> 0b111_101_101 // 0755
-                rel.endsWith(".sh") || rel.startsWith("bin/") || rel.startsWith("system/bin/") -> 0b111_101_101
+                rel.endsWith(".sh") || rel.startsWith("bin/") || rel.startsWith("xbin/") || rel.startsWith("system/bin/") || rel.startsWith("system/xbin/") -> 0b111_101_101
                 else -> 0b110_100_100 // 0644
             }
             val header = buildUstarHeader(tarName, size, mode, isDir, entry.lastModified() / 1000L)

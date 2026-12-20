@@ -705,9 +705,18 @@ object AdbModuleManager {
             return ModuleActionResult(exitCode = -1, stdout = "", stderr = message)
         }
         val service = IShizukuService.Stub.asInterface(binder)
+        val stagedDir = AxPluginRuntimeStaging.stagePluginIfPossible(module)
+        val effectiveModuleDir = stagedDir ?: module.directory.absolutePath
+        val effectiveScriptArg = if (stagedDir != null) {
+            val rel = runCatching { script.canonicalFile.toRelativeString(module.directory.canonicalFile).replace('\\', '/') }
+                .getOrDefault(script.name)
+            "$stagedDir/$rel"
+        } else {
+            script.absolutePath
+        }
         val env = AxBridgeProtocol.buildEnvironmentMap(
             moduleId = module.id,
-            moduleDir = module.directory.absolutePath,
+            moduleDir = effectiveModuleDir,
             accessMode = ModuleSettings.getAccessMode(),
             trusted = ModuleSettings.isModuleTrusted(module.id),
             backgroundAllowed = ModuleSettings.canRunBackground(module),
@@ -720,9 +729,9 @@ object AdbModuleManager {
         }
         val remote = try {
             service.newProcess(
-                arrayOf("sh", "-c", wrappedScript, script.absolutePath),
+                arrayOf("sh", "-c", wrappedScript, effectiveScriptArg),
                 env,
-                "/data/local/tmp"
+                stagedDir ?: "/data/local/tmp"
             )
         } catch (e: RemoteException) {
             val message = "OmniShizuku service disconnected: ${e.message ?: e::class.java.simpleName}"
@@ -1172,6 +1181,7 @@ object AdbModuleManager {
         export KSU=true
         export AXERON=true
         export MODPATH="${'$'}MODDIR"
+        command -v disown >/dev/null 2>&1 || disown() { :; }
         ui_print() { echo "${'$'}@"; }
         abort() { echo "${'$'}@" >&2; exit 1; }
         grep_prop() {
