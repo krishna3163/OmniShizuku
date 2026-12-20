@@ -20,7 +20,7 @@ object FeatureRegistry {
     val all: List<FeatureDefinition> = listOf(
         definition(Detail.APP_OPS, FeatureCategory.APP_MANAGEMENT, "App Ops", "application operations permissions appops"),
         definition(Detail.FIREWALL, FeatureCategory.APP_MANAGEMENT, "Firewall", "network access block internet"),
-        definition(Detail.AUTOSTART, FeatureCategory.APP_MANAGEMENT, "Autostart", "startup background launch"),
+        definition(Detail.AUTOSTART, FeatureCategory.APP_MANAGEMENT, "Background Execution Control", "background execution run_any_in_background autostart startup"),
         definition(Detail.HIDING, FeatureCategory.APP_MANAGEMENT, "App visibility", "hide packages application visibility"),
         definition(Detail.HIDE_DEVELOPER_OPTIONS, FeatureCategory.APP_MANAGEMENT, "Hide developer options", "hide developer settings"),
         definition(Detail.HIDE_USB_DEBUGGING, FeatureCategory.APP_MANAGEMENT, "Hide USB debugging", "hide adb usb debugging"),
