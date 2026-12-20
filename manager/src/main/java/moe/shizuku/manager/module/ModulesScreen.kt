@@ -404,7 +404,17 @@ fun ModulesScreen(
                     FilledTonalButton(
                         modifier = Modifier.height(36.dp),
                         contentPadding = ButtonDefaults.ButtonWithIconContentPadding,
-                        onClick = { authorizeModuleAction { zipLauncher.launch(MODULE_MIME_TYPES) } }
+                        onClick = {
+                            authorizeModuleAction {
+                                runCatching { zipLauncher.launch(MODULE_MIME_TYPES) }.onFailure {
+                                    Toast.makeText(
+                                        context,
+                                        it.localizedMessage ?: "No file picker available",
+                                        Toast.LENGTH_SHORT
+                                    ).show()
+                                }
+                            }
+                        }
                     ) {
                         ShizukuIcon(
                             R.drawable.ic_outline_arrow_upward_24,
@@ -630,7 +640,15 @@ fun ModulesScreen(
                         AnimatedContent(targetState = adbMagiskModules.isEmpty(), label = "module-empty-state") { empty ->
                             if (empty) {
                                 EmptyModulesCard(onInstall = {
-                                    authorizeModuleAction { zipLauncher.launch(MODULE_MIME_TYPES) }
+                                    authorizeModuleAction {
+                                        runCatching { zipLauncher.launch(MODULE_MIME_TYPES) }.onFailure {
+                                            Toast.makeText(
+                                                context,
+                                                it.localizedMessage ?: "No file picker available",
+                                                Toast.LENGTH_SHORT
+                                            ).show()
+                                        }
+                                    }
                                 })
                             }
                         }
