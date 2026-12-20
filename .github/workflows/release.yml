@@ -237,9 +237,6 @@ jobs:
           test -f "$AAB"
           jarsigner -verify "$AAB"
 
-      - name: Remove temporary release keystore
-        if: always()
-        run: rm -f -- "$RUNNER_TEMP/omnishizuku-release-keystore.jks"
 
       - name: Upload debug APK
         if: always() && hashFiles('manager/build/outputs/apk/debug/*.apk') != ''
@@ -257,6 +254,33 @@ jobs:
             manager/build/outputs/apk/release/*.apk
             manager/build/outputs/bundle/release/*.aab
           if-no-files-found: error
+
+      - name: Build and upload signed shizukuCompat release APK
+        env:
+          OMNI_VERSION_NAME: ${{ inputs.tag }}
+          RELEASE_KEYSTORE_FILE: ${{ steps.release_signing.outputs.keystore_path }}
+          RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+          RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+          RELEASE_STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
+        run: |
+          ./gradlew :manager:assembleRelease -PshizukuCompat=true "-PomniVersionName=${OMNI_VERSION_NAME}" --stacktrace --no-daemon
+          APKSIGNER="$ANDROID_SDK_ROOT/build-tools/37.0.0/apksigner"
+          COMPAT_APK=$(ls manager/build/outputs/apk/release/*universal-release.apk | head -n 1)
+          test -f "$COMPAT_APK"
+          "$APKSIGNER" verify --verbose "$COMPAT_APK"
+          mkdir -p manager/build/outputs/apk/shizuku-compat
+          cp "$COMPAT_APK" "manager/build/outputs/apk/shizuku-compat/omnishizuku-${OMNI_VERSION_NAME}-shizuku-compat-release.apk"
+
+      - name: Upload shizukuCompat release APK
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: manager-shizuku-compat-apk
+          path: manager/build/outputs/apk/shizuku-compat/*.apk
+          if-no-files-found: error
+
+      - name: Remove temporary release keystore
+        if: always()
+        run: rm -f -- "$RUNNER_TEMP/omnishizuku-release-keystore.jks"
 
       - name: Upload release R8 mapping
         if: always()
