@@ -185,6 +185,11 @@ class HidingWatchService : Service() {
             paused = Hiding.isPaused(),
             forcingDark = ForceDark.isApplied()
         )
+        if (notification == null) {
+            Diag.warn(TAG, "failed to build foreground notification for HidingWatchService")
+            stopSelf()
+            return
+        }
         // The special-use type arrived with Android 14 (API 34); below it the single-argument call
         // is used to prevent foregroundServiceType compatibility crashes.
         runCatching {
@@ -353,19 +358,22 @@ class HidingWatchService : Service() {
             .onFailure { Diag.warn(TAG, "asking for a start failed", it) }
     }
 
-    private fun notify(notification: Notification) {
+    private fun notify(notification: Notification?) {
+        if (notification == null) return
         runCatching {
             getSystemService(NotificationManager::class.java)?.notify(NOTIFICATION_ID, notification)
         }
     }
 
     private fun channel() {
-        getSystemService(NotificationManager::class.java).createChannelCompat(
-            CHANNEL_ID,
-            getString(R.string.hiding_notification_channel),
-            NotificationManager.IMPORTANCE_LOW,
-            showBadge = false
-        )
+        runCatching {
+            getSystemService(NotificationManager::class.java)?.createChannelCompat(
+                CHANNEL_ID,
+                getString(R.string.hiding_notification_channel),
+                NotificationManager.IMPORTANCE_LOW,
+                showBadge = false
+            )
+        }
     }
 
     /**
@@ -377,13 +385,17 @@ class HidingWatchService : Service() {
         paused: Boolean,
         unavailable: Boolean = false,
         forcingDark: Boolean = false
-    ): Notification {
-        val open = PendingIntent.getActivity(
-            this,
-            0,
-            Intent(this, MainActivity::class.java),
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
+    ): Notification? {
+        val open = runCatching {
+            PendingIntent.getActivity(
+                this,
+                0,
+                Intent(this, MainActivity::class.java),
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+        }.onFailure {
+            Diag.warn(TAG, "failed to build HidingWatchService content PendingIntent", it)
+        }.getOrNull() ?: return null
 
         val builder = NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_system_icon)
@@ -395,13 +407,11 @@ class HidingWatchService : Service() {
                 .setContentTitle(getString(R.string.hiding_notification_stopped_title))
                 .setContentText(getString(R.string.hiding_notification_stopped_text))
                 .setOngoing(false)
-                // A way back that does not need the lists to be touched again: the reason it
-                // stopped was Shizuku, and Shizuku being back is the reason to start again.
-                .addAction(
-                    0,
-                    getString(R.string.hiding_start_again),
-                    broadcast(Hiding.ACTION_RESUME_HIDING, 1)
-                )
+            // A way back that does not need the lists to be touched again: the reason it
+            // stopped was Shizuku, and Shizuku being back is the reason to start again.
+            broadcast(Hiding.ACTION_RESUME_HIDING, 1)?.let { resumeIntent ->
+                builder.addAction(0, getString(R.string.hiding_start_again), resumeIntent)
+            }
             return builder.build()
         }
 
@@ -409,11 +419,9 @@ class HidingWatchService : Service() {
             builder
                 .setContentTitle(getString(R.string.hiding_notification_paused_title))
                 .setContentText(getString(R.string.hiding_notification_paused_text))
-                .addAction(
-                    0,
-                    getString(R.string.hiding_resume),
-                    broadcast(Hiding.ACTION_RESUME_HIDING, 1)
-                )
+            broadcast(Hiding.ACTION_RESUME_HIDING, 1)?.let { resumeIntent ->
+                builder.addAction(0, getString(R.string.hiding_resume), resumeIntent)
+            }
             return builder.build()
         }
 
@@ -453,21 +461,23 @@ class HidingWatchService : Service() {
         builder
             .setContentTitle(getString(R.string.hiding_notification_title))
             .setContentText(getString(R.string.hiding_notification_text))
-            .addAction(
-                0,
-                getString(R.string.hiding_restore),
-                broadcast(Hiding.ACTION_RESTORE_HIDING, 0)
-            )
+        broadcast(Hiding.ACTION_RESTORE_HIDING, 0)?.let { restoreIntent ->
+            builder.addAction(0, getString(R.string.hiding_restore), restoreIntent)
+        }
 
         return builder.build()
     }
 
-    private fun broadcast(action: String, requestCode: Int): PendingIntent =
-        PendingIntent.getBroadcast(
-            this,
-            requestCode,
-            Intent(this, HidingRestoreReceiver::class.java).setAction(action),
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
+    private fun broadcast(action: String, requestCode: Int): PendingIntent? =
+        runCatching {
+            PendingIntent.getBroadcast(
+                this,
+                requestCode,
+                Intent(this, HidingRestoreReceiver::class.java).setAction(action),
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+        }.onFailure {
+            Diag.warn(TAG, "failed to build HidingWatchService broadcast PendingIntent", it)
+        }.getOrNull()
 
 }
