@@ -8,6 +8,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.pm.ServiceInfo
 import android.os.BatteryManager
 import android.os.Build
 import android.os.IBinder
@@ -51,7 +52,10 @@ class IslandService : Service() {
     override fun onCreate() {
         super.onCreate()
         createChannel()
-        startForeground(NOTIF_ID, createNotification())
+        if (!promoteToForeground()) {
+            stopSelf()
+            return
+        }
         overlayController = IslandOverlayController(
             context = this,
             useAccessibilityOverlay = { false },
@@ -65,12 +69,28 @@ class IslandService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        // Always satisfy startForegroundService() contract on repeated starts before any early stopSelf().
+        if (!promoteToForeground()) {
+            stopSelf()
+            return START_NOT_STICKY
+        }
         if (EssentialsAccessibilityService.isConnected()) {
             stopSelf()
             return START_NOT_STICKY
         }
         overlayController?.refreshFromPrefs()
         return START_STICKY
+    }
+
+    private fun promoteToForeground(): Boolean {
+        val notification = createNotification()
+        return runCatching {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                startForeground(NOTIF_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
+            } else {
+                startForeground(NOTIF_ID, notification)
+            }
+        }.isSuccess
     }
 
     override fun onDestroy() {
