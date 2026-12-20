@@ -57,6 +57,22 @@ data class FreezerStateDiscrepancy(
 )
 
 /**
+ * Read-only reconciliation snapshot comparing persisted managed state against
+ * authoritative Android package state without modifying packages or preferences.
+ */
+@Immutable
+data class FreezerReconciliationReport(
+    val checkedCount: Int,
+    val discrepancies: List<FreezerStateDiscrepancy>,
+    val missingManagedPackages: List<String>,
+    val capabilityAvailable: Boolean,
+    val checkedAtMs: Long
+) {
+    val hasIssues: Boolean
+        get() = discrepancies.isNotEmpty() || missingManagedPackages.isNotEmpty()
+}
+
+/**
  * Executes single, batch, reconciliation, and emergency-restore operations safely:
  * - Rechecks existence, state, permission, and protection immediately before each call.
  * - Verifies actual resulting package state after every command (never fakes success).
@@ -254,6 +270,33 @@ class FreezerBatchExecutor(
         return batchResult to historyEntries
     }
 
+    /**
+     * Records a history entry for a specialized repository operation (such as
+     * defrost-and-launch, restore-previous-state, or freeze-and-lock) without
+     * executing a duplicate privileged command.
+     */
+    fun recordSpecialOperation(
+        packageName: String,
+        appLabel: String,
+        action: FreezerOperationAction,
+        executionMode: String,
+        succeeded: Boolean,
+        errorSummary: String? = null,
+        isAutomated: Boolean = false
+    ): FreezerHistoryEntry {
+        return FreezerHistoryEntry(
+            id = idGenerator(),
+            packageName = packageName,
+            appLabel = appLabel,
+            action = action,
+            timestampMs = clockMs(),
+            executionMode = executionMode,
+            succeeded = succeeded,
+            isAutomated = isAutomated,
+            errorSummary = errorSummary?.let { FreezerUpgradeStore.sanitizeErrorSummary(it) }
+        )
+    }
+
     private fun buildHistory(
         app: FreezerAppSnapshot,
         action: FreezerOperationAction,
@@ -310,6 +353,28 @@ class FreezerBatchExecutor(
                     null
                 }
             }
+        }
+
+        /**
+         * Produces a read-only reconciliation report including both frozen-state
+         * mismatches and managed packages that are no longer installed on the device.
+         */
+        fun reconcileReport(
+            apps: List<FreezerAppSnapshot>,
+            managedFrozenPackages: Set<String>,
+            capabilityAvailable: Boolean,
+            checkedAtMs: Long
+        ): FreezerReconciliationReport {
+            val installedSet = apps.asSequence().map { it.packageName }.toSet()
+            val discrepancies = reconcileWithDevice(apps, managedFrozenPackages)
+            val missing = managedFrozenPackages.filter { it !in installedSet }.sorted()
+            return FreezerReconciliationReport(
+                checkedCount = apps.size,
+                discrepancies = discrepancies,
+                missingManagedPackages = missing,
+                capabilityAvailable = capabilityAvailable,
+                checkedAtMs = checkedAtMs
+            )
         }
     }
 }

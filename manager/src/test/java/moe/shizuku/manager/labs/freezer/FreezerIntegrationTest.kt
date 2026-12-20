@@ -134,4 +134,65 @@ class FreezerIntegrationTest {
         )
         assertEquals(2, discrepancies.size)
     }
+
+    @Test
+    fun reconcileReport_detectsMismatchesMissingPackagesAndUnavailableCapability() {
+        val report = FreezerBatchExecutor.reconcileReport(
+            apps = listOf(appA, appC),
+            managedFrozenPackages = setOf("com.example.a", "com.example.uninstalled"),
+            capabilityAvailable = false,
+            checkedAtMs = 5000L
+        )
+        assertEquals(2, report.checkedCount)
+        assertEquals(2, report.discrepancies.size)
+        assertEquals(listOf("com.example.uninstalled"), report.missingManagedPackages)
+        assertFalse(report.capabilityAvailable)
+        assertTrue(report.hasIssues)
+        assertEquals(5000L, report.checkedAtMs)
+    }
+
+    @Test
+    fun recordSpecialOperation_preservesActionAndSanitizesErrorWithoutRunningCommands() {
+        var setCalls = 0
+        val countingGateway = object : FreezerPackageGateway {
+            override suspend fun hasPermission(): Boolean = true
+            override suspend fun currentExecutionModeLabel(): String = "SHIZUKU"
+            override suspend fun queryPackageFrozenState(packageName: String): Boolean? = true
+            override suspend fun setPackageFrozen(packageName: String, frozen: Boolean): FreezerGatewayOutcome {
+                setCalls++
+                return FreezerGatewayOutcome(true, "SHIZUKU")
+            }
+        }
+        val executor = FreezerBatchExecutor(countingGateway, clockMs = { 777L }, idGenerator = { "spec-1" })
+        val launchEntry = executor.recordSpecialOperation(
+            packageName = "com.example.c",
+            appLabel = "App C",
+            action = FreezerOperationAction.DEFROST_AND_LAUNCH,
+            executionMode = "SHIZUKU",
+            succeeded = true
+        )
+        val failEntry = executor.recordSpecialOperation(
+            packageName = "com.example.c",
+            appLabel = "App C",
+            action = FreezerOperationAction.FREEZE_AND_LOCK,
+            executionMode = "SHIZUKU",
+            succeeded = false,
+            errorSummary = "Denied\nby policy\tcode=1"
+        )
+        val restoreEntry = executor.recordSpecialOperation(
+            packageName = "com.example.c",
+            appLabel = "App C",
+            action = FreezerOperationAction.RESTORE_PREVIOUS,
+            executionMode = "SHIZUKU",
+            succeeded = true
+        )
+
+        assertEquals(0, setCalls)
+        assertEquals(FreezerOperationAction.DEFROST_AND_LAUNCH, launchEntry.action)
+        assertTrue(launchEntry.succeeded)
+        assertEquals(FreezerOperationAction.FREEZE_AND_LOCK, failEntry.action)
+        assertFalse(failEntry.succeeded)
+        assertEquals("Denied by policy code=1", failEntry.errorSummary)
+        assertEquals(FreezerOperationAction.RESTORE_PREVIOUS, restoreEntry.action)
+    }
 }

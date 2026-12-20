@@ -159,6 +159,66 @@ class FreezerUpgradeLogicTest {
     }
 
     @Test
+    fun createAndUpdatePreset_enforceValidationDuplicatesAndSanitization() {
+        val protectedSet = setOf("com.android.systemui", "com.example.auth")
+
+        val created = FreezerLogic.createPreset(
+            id = "p1",
+            name = "  Focus Mode  ",
+            type = FreezerPresetType.BATTERY_SAVER,
+            targetPackages = setOf("com.example.game", "com.android.systemui"),
+            protectedPackages = protectedSet,
+            existingPresets = emptyList(),
+            nowMs = 1000L
+        )
+        assertTrue(created != null)
+        assertEquals("Focus Mode", created!!.name)
+        assertEquals(setOf("com.example.game"), created.targetPackages)
+        assertEquals(FreezerPreset.CURRENT_SCHEMA_VERSION, created.schemaVersion)
+        assertEquals(1000L, created.createdAtMs)
+
+        // Blank and case-insensitive duplicate names rejected
+        assertEquals(
+            null,
+            FreezerLogic.createPreset("p2", "   ", FreezerPresetType.CUSTOM, emptySet(), protectedSet, listOf(created), 1001L)
+        )
+        assertEquals(
+            null,
+            FreezerLogic.createPreset("p2", "focus mode", FreezerPresetType.CUSTOM, emptySet(), protectedSet, listOf(created), 1001L)
+        )
+
+        // Update allows keeping own name and preserves createdAtMs
+        val updated = FreezerLogic.updatePreset(
+            existing = created,
+            name = "Focus Mode",
+            type = FreezerPresetType.GAMING,
+            targetPackages = setOf("com.example.social", "com.example.auth"),
+            protectedPackages = protectedSet,
+            existingPresets = listOf(created),
+            nowMs = 2000L
+        )
+        assertTrue(updated != null)
+        assertEquals("p1", updated!!.id)
+        assertEquals(1000L, updated.createdAtMs)
+        assertEquals(2000L, updated.updatedAtMs)
+        assertEquals(FreezerPresetType.GAMING, updated.type)
+        assertEquals(setOf("com.example.social"), updated.targetPackages)
+
+        // Empty preset is valid metadata
+        val emptyPreset = FreezerLogic.createPreset(
+            id = "p3",
+            name = "Empty",
+            type = FreezerPresetType.MINIMAL,
+            targetPackages = emptySet(),
+            protectedPackages = protectedSet,
+            existingPresets = listOf(updated),
+            nowMs = 3000L
+        )
+        assertTrue(emptyPreset != null)
+        assertTrue(emptyPreset!!.targetPackages.isEmpty())
+    }
+
+    @Test
     fun sliderSpecs_useExpectedRangesAndUnits() {
         assertEquals("30 s", FreezerLogic.SCREEN_OFF_DELAY_SPEC.format(30f))
         assertEquals("300 s", FreezerLogic.SCREEN_OFF_DELAY_SPEC.format(999f))

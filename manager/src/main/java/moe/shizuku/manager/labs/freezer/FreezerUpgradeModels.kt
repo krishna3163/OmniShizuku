@@ -80,7 +80,10 @@ enum class FreezerOperationAction(val label: String) {
     UNFREEZE("Unfreeze"),
     RESTORE("Restore"),
     PROTECT("Protect"),
-    UNPROTECT("Unprotect")
+    UNPROTECT("Unprotect"),
+    DEFROST_AND_LAUNCH("Defrost & Launch"),
+    RESTORE_PREVIOUS("Restore State"),
+    FREEZE_AND_LOCK("Freeze & Lock")
 }
 
 @Immutable
@@ -314,6 +317,80 @@ object FreezerLogic {
             schemaVersion = FreezerPreset.CURRENT_SCHEMA_VERSION,
             name = cleanedName,
             targetPackages = cleanedTargets
+        )
+    }
+
+    /**
+     * Checks whether [candidateName] collides with an existing preset name
+     * using case-insensitive trimmed comparison.
+     */
+    fun hasDuplicatePresetName(
+        presets: List<FreezerPreset>,
+        candidateName: String,
+        excludingId: String? = null
+    ): Boolean {
+        val normalized = candidateName.trim().lowercase()
+        if (normalized.isEmpty()) return false
+        return presets.any { preset ->
+            preset.id != excludingId && preset.name.trim().lowercase() == normalized
+        }
+    }
+
+    /**
+     * Builds a sanitized new [FreezerPreset], or returns null when [name] is invalid
+     * or duplicates an existing preset name. Never executes package operations.
+     */
+    fun createPreset(
+        id: String,
+        name: String,
+        type: FreezerPresetType,
+        targetPackages: Set<String>,
+        protectedPackages: Set<String>,
+        existingPresets: List<FreezerPreset>,
+        nowMs: Long
+    ): FreezerPreset? {
+        if (!validatePresetName(name)) return null
+        if (hasDuplicatePresetName(existingPresets, name)) return null
+        return sanitizePreset(
+            preset = FreezerPreset(
+                schemaVersion = FreezerPreset.CURRENT_SCHEMA_VERSION,
+                id = id,
+                name = name,
+                type = type,
+                description = type.description,
+                targetPackages = targetPackages,
+                createdAtMs = nowMs,
+                updatedAtMs = nowMs
+            ),
+            protectedPackages = protectedPackages
+        )
+    }
+
+    /**
+     * Updates an existing [FreezerPreset] safely, preserving its ID and creation timestamp.
+     * Returns null when [name] is invalid or conflicts with another preset.
+     */
+    fun updatePreset(
+        existing: FreezerPreset,
+        name: String,
+        type: FreezerPresetType,
+        targetPackages: Set<String>,
+        protectedPackages: Set<String>,
+        existingPresets: List<FreezerPreset>,
+        nowMs: Long
+    ): FreezerPreset? {
+        if (!validatePresetName(name)) return null
+        if (hasDuplicatePresetName(existingPresets, name, excludingId = existing.id)) return null
+        return sanitizePreset(
+            preset = existing.copy(
+                schemaVersion = FreezerPreset.CURRENT_SCHEMA_VERSION,
+                name = name,
+                type = type,
+                description = type.description,
+                targetPackages = targetPackages,
+                updatedAtMs = nowMs
+            ),
+            protectedPackages = protectedPackages
         )
     }
 }
