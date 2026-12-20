@@ -95,8 +95,8 @@ fun FreezerOverviewStatsPanel(
 fun FreezerFilterAndSortBar(
     activeFilter: FreezerDashboardFilter,
     onFilterSelected: (FreezerDashboardFilter) -> Unit,
-    activeSort: FreezerSortOrder,
-    onSortSelected: (FreezerSortOrder) -> Unit,
+    activeSort: FreezerUpgradeSortOrder,
+    onSortSelected: (FreezerUpgradeSortOrder) -> Unit,
     modifier: Modifier = Modifier
 ) {
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -134,7 +134,7 @@ fun FreezerFilterAndSortBar(
         }
 
         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(items = FreezerSortOrder.entries, key = { it.name }) { order ->
+            items(items = FreezerUpgradeSortOrder.entries, key = { it.name }) { order ->
                 FilterChip(
                     selected = activeSort == order,
                     onClick = { onSortSelected(order) },
