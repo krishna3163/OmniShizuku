@@ -258,6 +258,15 @@ jobs:
             manager/build/outputs/bundle/release/*.aab
           if-no-files-found: error
 
+      - name: Upload release R8 mapping
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: manager-release-mapping
+          path: manager/build/outputs/mapping/release/mapping.txt
+          retention-days: 90
+          if-no-files-found: warn
+
   publish:
     name: Publish release
     needs: build
