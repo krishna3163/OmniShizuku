@@ -104,6 +104,7 @@ import moe.shizuku.manager.labs.common.LabOperationHistoryDialog
 import moe.shizuku.manager.labs.common.LabOperationHistoryStore
 import moe.shizuku.manager.labs.common.LabOperationResult
 import moe.shizuku.manager.labs.common.LabToolId
+import moe.shizuku.manager.labs.common.components.LabOperationState
 import moe.shizuku.manager.ui.component.AppIcon
 import moe.shizuku.manager.ui.component.LabToolScaffold
 import moe.shizuku.manager.ui.theme.OmniTokens
@@ -144,9 +145,33 @@ fun FreezerScreen(
     var showInfoDialog by remember { mutableStateOf(false) }
     val appsListState = rememberLazyListState()
 
+    var userProtectedPackages by remember { mutableStateOf(FreezerUpgradeStore.loadUserProtectedPackages(context)) }
+    var upgradeFavorites by remember { mutableStateOf(FreezerUpgradeStore.loadFavoritePackages(context)) }
+    var presets by remember { mutableStateOf(FreezerUpgradeStore.loadPresets(context)) }
+    var selectedPresetId by rememberSaveable { mutableStateOf("") }
+    var upgradeHistory by remember { mutableStateOf(FreezerUpgradeStore.loadHistory(context)) }
+    var automationPrefs by remember { mutableStateOf(FreezerUpgradeStore.loadAutomationPrefs(context)) }
+
+    var batchOpState by remember { mutableStateOf(LabOperationState.IDLE) }
+    var batchProgress by remember { mutableStateOf<FreezerBatchProgress?>(null) }
+    var cancelBatchRequested by remember { mutableStateOf(false) }
+
+    val batchExecutor = remember(context) {
+        FreezerBatchExecutor(gateway = FreezerRepositoryPackageGateway(context))
+    }
+
     val historyEntries by LabOperationHistoryStore.entries.collectAsStateWithLifecycle()
     val freezerHistory = remember(historyEntries) {
         historyEntries.filter { it.toolId == LabToolId.FREEZER }
+    }
+
+    fun appendUpgradeHistory(entries: List<FreezerHistoryEntry>) {
+        if (entries.isEmpty()) return
+        var latest = upgradeHistory
+        entries.forEach { entry ->
+            latest = FreezerUpgradeStore.appendHistory(context, entry)
+        }
+        upgradeHistory = latest
     }
 
     fun reload() {
@@ -154,6 +179,14 @@ fun FreezerScreen(
             loading = true
             LabOperationHistoryStore.ensureLoaded(context)
             stateStore = FreezerRepository.loadState(context)
+            userProtectedPackages = FreezerUpgradeStore.loadUserProtectedPackages(context)
+            upgradeFavorites = FreezerUpgradeStore.loadFavoritePackages(context)
+            presets = FreezerUpgradeStore.loadPresets(context)
+            if (selectedPresetId.isBlank() && presets.isNotEmpty()) {
+                selectedPresetId = presets.first().id
+            }
+            upgradeHistory = FreezerUpgradeStore.loadHistory(context)
+            automationPrefs = FreezerUpgradeStore.loadAutomationPrefs(context)
             capability = FreezerRepository.checkCapability(context)
             apps = FreezerRepository.loadInstalledApps(context)
             loading = false
@@ -253,6 +286,36 @@ fun FreezerScreen(
         }
     }
 
+    val mergedFavorites = remember(stateStore.favorites, upgradeFavorites) {
+        stateStore.favorites + upgradeFavorites
+    }
+
+    val appSnapshots = remember(apps, userProtectedPackages, mergedFavorites, stateStore.recentFrozenTimestamps) {
+        apps.map { app ->
+            app.toSnapshot(
+                userProtectedPackages = userProtectedPackages,
+                favoritePackages = mergedFavorites,
+                recentManagedTimestamps = stateStore.recentFrozenTimestamps
+            )
+        }
+    }
+
+    val overviewStats = remember(appSnapshots, selectedPackages) {
+        FreezerLogic.computeStats(appSnapshots, selectedPackages)
+    }
+
+    val freezeBatchPlan = remember(appSnapshots, selectedPackages) {
+        FreezerLogic.planBatchOperation(appSnapshots, selectedPackages, targetFrozen = true)
+    }
+
+    val unfreezeBatchPlan = remember(appSnapshots, selectedPackages) {
+        FreezerLogic.planBatchOperation(appSnapshots, selectedPackages, targetFrozen = false)
+    }
+
+    val emergencyRestoreTargets = remember(appSnapshots, stateStore.managedFrozenPackages) {
+        FreezerBatchExecutor.planEmergencyRestore(appSnapshots, stateStore.managedFrozenPackages)
+    }
+
     val dashboard = remember(apps, stateStore, capability) {
         val frozenCount = apps.count { it.isFrozen }
         val systemCount = apps.count { it.isSystemApp }
@@ -266,6 +329,41 @@ fun FreezerScreen(
             permissionStatus = capability?.status ?: moe.shizuku.manager.labs.common.PermissionStatus.SHIZUKU_DISCONNECTED,
             activeMode = capability?.activeMode
         )
+    }
+
+    fun runBatchOperation(targets: Set<String>, targetFrozen: Boolean, clearAfter: Boolean = false, label: String? = null) {
+        if (targets.isEmpty() || busy) return
+        scope.launch {
+            busy = true
+            cancelBatchRequested = false
+            batchOpState = LabOperationState.RUNNING
+            val (result, entries) = batchExecutor.executeBatch(
+                apps = appSnapshots,
+                selectedPackages = targets,
+                targetFrozen = targetFrozen,
+                cooldownMs = automationPrefs.batchCooldownMs.toLong(),
+                isCancelled = { cancelBatchRequested },
+                onProgress = { batchProgress = it }
+            )
+            appendUpgradeHistory(entries)
+            batchOpState = when {
+                result.cancelled -> LabOperationState.CANCELLED
+                result.failedCount > 0 -> LabOperationState.FAILED
+                else -> LabOperationState.SUCCESS
+            }
+            val verb = if (targetFrozen) "Froze" else "Unfroze"
+            val suffix = label?.let { " in $it" } ?: ""
+            val detail = buildString {
+                append("$verb ${result.completedCount} app(s)$suffix")
+                if (result.failedCount > 0) append(" · ${result.failedCount} failed")
+                if (result.skippedCount > 0) append(" · ${result.skippedCount} skipped")
+                if (result.cancelled) append(" (cancelled)")
+            }
+            Toast.makeText(context, detail, Toast.LENGTH_SHORT).show()
+            if (clearAfter) selectedPackages = emptySet()
+            busy = false
+            reload()
+        }
     }
 
     if (showHistoryDialog) {
@@ -310,22 +408,51 @@ fun FreezerScreen(
     }
 
     detailApp?.let { app ->
+        val isUserProtected = app.packageName in userProtectedPackages
         FreezerAppDetailDialog(
             app = app,
+            isUserProtected = isUserProtected,
+            onToggleProtected = {
+                val nextProtected = !isUserProtected
+                userProtectedPackages = FreezerUpgradeStore.setUserProtected(context, app.packageName, nextProtected)
+                appendUpgradeHistory(
+                    listOf(
+                        FreezerHistoryEntry(
+                            id = "protect-${System.nanoTime()}",
+                            packageName = app.packageName,
+                            appLabel = app.appName,
+                            action = if (nextProtected) FreezerOperationAction.PROTECT else FreezerOperationAction.UNPROTECT,
+                            timestampMs = System.currentTimeMillis(),
+                            executionMode = "Local",
+                            succeeded = true
+                        )
+                    )
+                )
+                Toast.makeText(
+                    context,
+                    if (nextProtected) "${app.appName} protected" else "${app.appName} unprotected",
+                    Toast.LENGTH_SHORT
+                ).show()
+            },
             onDismiss = { detailApp = null },
             onFreezeOrDefrost = {
                 detailApp = null
-                if (!app.isFrozen && (app.isSystemApp || app.isProtectedCritical) && stateStore.securityConfig.confirmSystemApps) {
+                if (!app.isFrozen && isUserProtected) {
+                    Toast.makeText(context, "Marked as protected by user. Unprotect first.", Toast.LENGTH_SHORT).show()
+                } else if (!app.isFrozen && (app.isSystemApp || app.isProtectedCritical) && stateStore.securityConfig.confirmSystemApps) {
                     pendingSystemFreezeApp = app
                 } else {
                     scope.launch {
                         busy = true
-                        val res = if (app.isFrozen) {
-                            FreezerRepository.defrostPackage(context, app.packageName)
+                        val snapshot = app.toSnapshot(userProtectedPackages, mergedFavorites, stateStore.recentFrozenTimestamps)
+                        val result = batchExecutor.executeSingle(snapshot, targetFrozen = !app.isFrozen)
+                        result.historyEntry?.let { appendUpgradeHistory(listOf(it)) }
+                        val msg = if (result.succeeded) {
+                            if (app.isFrozen) "Defrosted ${app.appName}" else "Frozen ${app.appName}"
                         } else {
-                            FreezerRepository.freezePackage(context, app.packageName)
+                            result.errorSummary ?: "Operation failed"
                         }
-                        Toast.makeText(context, resMessage(res), Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
                         busy = false
                         reload()
                     }
@@ -360,11 +487,13 @@ fun FreezerScreen(
                 ).show()
             },
             onToggleFavorite = {
+                val nowFav = app.packageName !in mergedFavorites
                 stateStore = FreezerRepository.updateState(context) { st ->
                     val favs = st.favorites.toMutableSet()
-                    if (!favs.remove(app.packageName)) favs.add(app.packageName)
+                    if (nowFav) favs.add(app.packageName) else favs.remove(app.packageName)
                     st.copy(favorites = favs)
                 }
+                upgradeFavorites = FreezerUpgradeStore.setFavorite(context, app.packageName, nowFav)
                 detailApp = null
                 reload()
             },
@@ -487,7 +616,13 @@ fun FreezerScreen(
             when (selectedTab) {
                 0 -> FreezerAppsTab(
                     listState = appsListState,
-                    dashboard = dashboard,
+                    overviewStats = overviewStats,
+                    freezeBatchPlan = freezeBatchPlan,
+                    unfreezeBatchPlan = unfreezeBatchPlan,
+                    batchOpState = batchOpState,
+                    batchProgress = batchProgress,
+                    onCancelBatch = { cancelBatchRequested = true },
+                    userProtectedPackages = userProtectedPackages,
                     apps = filteredApps,
                     loading = loading,
                     busy = busy,
@@ -504,39 +639,19 @@ fun FreezerScreen(
                         selectedPackages = if (pkg in selectedPackages) selectedPackages - pkg else selectedPackages + pkg
                     },
                     onSelectAll = {
-                        selectedPackages = filteredApps.filterNot { it.isProtectedCritical }.map { it.packageName }.toSet()
+                        selectedPackages = filteredApps
+                            .filterNot { it.isProtectedCritical || it.packageName in userProtectedPackages }
+                            .map { it.packageName }
+                            .toSet()
                     },
                     onClearSelection = { selectedPackages = emptySet() },
-                    onFreezeSelected = {
-                        scope.launch {
-                            busy = true
-                            var ok = 0
-                            selectedPackages.forEach { pkg ->
-                                if (FreezerRepository.freezePackage(context, pkg) is LabOperationResult.Success) ok++
-                            }
-                            Toast.makeText(context, "Froze $ok app(s)", Toast.LENGTH_SHORT).show()
-                            selectedPackages = emptySet()
-                            busy = false
-                            reload()
-                        }
-                    },
-                    onDefrostSelected = {
-                        scope.launch {
-                            busy = true
-                            var ok = 0
-                            selectedPackages.forEach { pkg ->
-                                if (FreezerRepository.defrostPackage(context, pkg) is LabOperationResult.Success) ok++
-                            }
-                            Toast.makeText(context, "Defrosted $ok app(s)", Toast.LENGTH_SHORT).show()
-                            selectedPackages = emptySet()
-                            busy = false
-                            reload()
-                        }
-                    },
+                    onFreezeSelected = { runBatchOperation(selectedPackages, targetFrozen = true, clearAfter = true) },
+                    onDefrostSelected = { runBatchOperation(selectedPackages, targetFrozen = false, clearAfter = true) },
                     onFreezeAndLock = {
                         scope.launch {
                             busy = true
-                            val res = FreezerRepository.freezeAndLockScreen(context, selectedPackages.toList())
+                            val eligible = selectedPackages.filterNot { it in userProtectedPackages }
+                            val res = FreezerRepository.freezeAndLockScreen(context, eligible)
                             Toast.makeText(context, resMessage(res), Toast.LENGTH_SHORT).show()
                             selectedPackages = emptySet()
                             busy = false
@@ -546,17 +661,22 @@ fun FreezerScreen(
                     onCreateGroup = { showCreateGroupDialog = true },
                     onAppClick = { detailApp = it },
                     onQuickToggle = { app ->
-                        if (!app.isFrozen && (app.isSystemApp || app.isProtectedCritical) && stateStore.securityConfig.confirmSystemApps) {
+                        if (!app.isFrozen && app.packageName in userProtectedPackages) {
+                            Toast.makeText(context, "Marked as protected by user. Unprotect first.", Toast.LENGTH_SHORT).show()
+                        } else if (!app.isFrozen && (app.isSystemApp || app.isProtectedCritical) && stateStore.securityConfig.confirmSystemApps) {
                             pendingSystemFreezeApp = app
                         } else {
                             scope.launch {
                                 busy = true
-                                val res = if (app.isFrozen) {
-                                    FreezerRepository.defrostPackage(context, app.packageName)
+                                val snapshot = app.toSnapshot(userProtectedPackages, mergedFavorites, stateStore.recentFrozenTimestamps)
+                                val result = batchExecutor.executeSingle(snapshot, targetFrozen = !app.isFrozen)
+                                result.historyEntry?.let { appendUpgradeHistory(listOf(it)) }
+                                val msg = if (result.succeeded) {
+                                    if (app.isFrozen) "Defrosted ${app.appName}" else "Frozen ${app.appName}"
                                 } else {
-                                    FreezerRepository.freezePackage(context, app.packageName)
+                                    result.errorSummary ?: "Operation failed"
                                 }
-                                Toast.makeText(context, resMessage(res), Toast.LENGTH_SHORT).show()
+                                Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
                                 busy = false
                                 reload()
                             }
@@ -597,30 +717,18 @@ fun FreezerScreen(
                 )
                 2 -> FreezerGroupsTab(
                     groups = stateStore.customGroups,
+                    presets = presets,
+                    selectedPresetId = selectedPresetId,
+                    onPresetSelected = { selectedPresetId = it.id },
+                    onPreviewApplyPreset = { preset ->
+                        runBatchOperation(preset.targetPackages, targetFrozen = true, label = preset.name)
+                    },
                     busy = busy,
                     onFreezeGroup = { group ->
-                        scope.launch {
-                            busy = true
-                            var ok = 0
-                            group.packages.forEach { pkg ->
-                                if (FreezerRepository.freezePackage(context, pkg) is LabOperationResult.Success) ok++
-                            }
-                            Toast.makeText(context, "Froze $ok app(s) in ${group.name}", Toast.LENGTH_SHORT).show()
-                            busy = false
-                            reload()
-                        }
+                        runBatchOperation(group.packages, targetFrozen = true, label = group.name)
                     },
                     onDefrostGroup = { group ->
-                        scope.launch {
-                            busy = true
-                            var ok = 0
-                            group.packages.forEach { pkg ->
-                                if (FreezerRepository.defrostPackage(context, pkg) is LabOperationResult.Success) ok++
-                            }
-                            Toast.makeText(context, "Defrosted $ok app(s) in ${group.name}", Toast.LENGTH_SHORT).show()
-                            busy = false
-                            reload()
-                        }
+                        runBatchOperation(group.packages, targetFrozen = false, label = group.name)
                     },
                     onPinGroup = { group ->
                         val ok = FreezerRepository.pinFreezeGroupShortcut(context, group)
@@ -638,15 +746,46 @@ fun FreezerScreen(
                 )
                 3 -> FreezerAutomationTab(
                     config = stateStore.autoConfig,
+                    automationPrefs = automationPrefs,
+                    hasRequiredPermission = capability?.isAvailable == true,
                     apps = apps,
+                    userProtectedPackages = userProtectedPackages,
+                    onUpdateAutomationPrefs = { newPrefs ->
+                        FreezerUpgradeStore.saveAutomationPrefs(context, newPrefs)
+                        automationPrefs = newPrefs
+                        val synced = stateStore.autoConfig.copy(
+                            enabled = newPrefs.enabled,
+                            skipWhileCharging = newPrefs.preserveWhileCharging,
+                            screenOffDelaySeconds = newPrefs.screenOffDelaySeconds.toInt()
+                        )
+                        stateStore = FreezerRepository.updateState(context) { it.copy(autoConfig = synced) }
+                        FreezerAutoService.sync(context, synced.enabled)
+                    },
                     onUpdate = { newCfg ->
                         stateStore = FreezerRepository.updateState(context) { it.copy(autoConfig = newCfg) }
+                        val syncedPrefs = automationPrefs.copy(
+                            enabled = newCfg.enabled,
+                            preserveWhileCharging = newCfg.skipWhileCharging,
+                            screenOffDelaySeconds = newCfg.screenOffDelaySeconds.toFloat()
+                        )
+                        FreezerUpgradeStore.saveAutomationPrefs(context, syncedPrefs)
+                        automationPrefs = syncedPrefs
                         FreezerAutoService.sync(context, newCfg.enabled)
                     }
                 )
                 4 -> FreezerRecoveryTab(
                     disabledApps = apps.filter { !it.isEnabled || it.isSuspended },
+                    emergencyRestoreCount = emergencyRestoreTargets.size,
+                    operationState = batchOpState,
+                    historyEntries = upgradeHistory,
                     busy = busy,
+                    onEmergencyRestore = {
+                        runBatchOperation(emergencyRestoreTargets, targetFrozen = false, label = "Recovery")
+                    },
+                    onClearHistory = {
+                        FreezerUpgradeStore.clearHistory(context)
+                        upgradeHistory = emptyList()
+                    },
                     onEnable = { app ->
                         scope.launch {
                             busy = true
@@ -665,7 +804,13 @@ fun FreezerScreen(
 @Composable
 private fun FreezerAppsTab(
     listState: LazyListState,
-    dashboard: FreezerDashboardStats,
+    overviewStats: FreezerOverviewStats,
+    freezeBatchPlan: FreezerBatchPlan,
+    unfreezeBatchPlan: FreezerBatchPlan,
+    batchOpState: LabOperationState,
+    batchProgress: FreezerBatchProgress?,
+    onCancelBatch: () -> Unit,
+    userProtectedPackages: Set<String>,
     apps: List<FreezableApp>,
     loading: Boolean,
     busy: Boolean,
@@ -689,43 +834,47 @@ private fun FreezerAppsTab(
     onQuickToggle: (FreezableApp) -> Unit
 ) {
     Column(modifier = Modifier.fillMaxSize()) {
+        if (batchOpState != LabOperationState.IDLE) {
+            FreezerBatchProgressPanel(
+                state = batchOpState,
+                currentPackage = batchProgress?.currentPackage,
+                completedCount = batchProgress?.completedCount ?: 0,
+                totalCount = batchProgress?.totalCount ?: 0,
+                failedCount = batchProgress?.failedCount ?: 0,
+                skippedCount = batchProgress?.skippedCount ?: 0,
+                onCancel = onCancelBatch,
+                modifier = Modifier.padding(bottom = 8.dp)
+            )
+        }
+
         AnimatedVisibility(
             visible = selectedPackages.isNotEmpty(),
             enter = expandVertically() + fadeIn(),
             exit = shrinkVertically() + fadeOut()
         ) {
-            Card(
-                shape = RoundedCornerShape(14.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(bottom = 8.dp)
+            Column(
+                modifier = Modifier.padding(bottom = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text("${selectedPackages.size} selected", fontWeight = FontWeight.SemiBold)
-                        Row {
-                            IconButton(onClick = onSelectAll) {
-                                Icon(Icons.Outlined.SelectAll, contentDescription = "Select all")
-                            }
-                            IconButton(onClick = onClearSelection) {
-                                Icon(Icons.Outlined.Close, contentDescription = "Clear selection")
-                            }
-                        }
+                FreezerBatchToolbar(
+                    freezePlan = freezeBatchPlan,
+                    unfreezePlan = unfreezeBatchPlan,
+                    operationState = batchOpState,
+                    onFreezeSelected = onFreezeSelected,
+                    onUnfreezeSelected = onDefrostSelected,
+                    onClearSelection = onClearSelection
+                )
+                Row(
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    OutlinedButton(onClick = onSelectAll, enabled = !busy) {
+                        Icon(Icons.Outlined.SelectAll, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text("Select Eligible")
                     }
-                    Row(
-                        modifier = Modifier.horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Button(onClick = onFreezeSelected, enabled = !busy) { Text("Freeze") }
-                        OutlinedButton(onClick = onDefrostSelected, enabled = !busy) { Text("Defrost") }
-                        OutlinedButton(onClick = onFreezeAndLock, enabled = !busy) { Text("Freeze & Lock") }
-                        OutlinedButton(onClick = onCreateGroup, enabled = !busy) { Text("Save Group") }
-                    }
+                    OutlinedButton(onClick = onFreezeAndLock, enabled = !busy) { Text("Freeze & Lock") }
+                    OutlinedButton(onClick = onCreateGroup, enabled = !busy) { Text("Save Group") }
                 }
             }
         }
@@ -738,24 +887,7 @@ private fun FreezerAppsTab(
         ) {
             // Collapsible header: stats, search, filters, and sort scroll away with the list
             item(key = "freezer_dashboard_summary") {
-                Card(
-                    shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 12.dp, vertical = 10.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        DashboardStat("Total", dashboard.totalInstalled.toString())
-                        DashboardStat("Frozen", dashboard.frozenCount.toString())
-                        DashboardStat("Active", dashboard.activeCount.toString())
-                        DashboardStat("User", dashboard.userCount.toString())
-                        DashboardStat("System", dashboard.systemCount.toString())
-                    }
-                }
+                FreezerOverviewStatsPanel(stats = overviewStats)
             }
 
             item(key = "freezer_search_bar") {
@@ -875,6 +1007,15 @@ private fun FreezerAppsTab(
                                         overflow = TextOverflow.Ellipsis,
                                         modifier = Modifier.weight(1f, fill = false)
                                     )
+                                    if (app.packageName in userProtectedPackages || app.isProtectedCritical) {
+                                        Spacer(Modifier.width(4.dp))
+                                        Icon(
+                                            Icons.Outlined.Shield,
+                                            contentDescription = "Protected",
+                                            tint = OmniTokens.semanticWarning(),
+                                            modifier = Modifier.size(14.dp)
+                                        )
+                                    }
                                     if (app.isFavorite) {
                                         Spacer(Modifier.width(4.dp))
                                         Icon(
@@ -995,13 +1136,17 @@ private fun FreezerFrozenTab(
 @Composable
 private fun FreezerGroupsTab(
     groups: List<FreezerCustomGroup>,
+    presets: List<FreezerPreset>,
+    selectedPresetId: String,
+    onPresetSelected: (FreezerPreset) -> Unit,
+    onPreviewApplyPreset: (FreezerPreset) -> Unit,
     busy: Boolean,
     onFreezeGroup: (FreezerCustomGroup) -> Unit,
     onDefrostGroup: (FreezerCustomGroup) -> Unit,
     onPinGroup: (FreezerCustomGroup) -> Unit,
     onDeleteGroup: (FreezerCustomGroup) -> Unit
 ) {
-    if (groups.isEmpty()) {
+    if (groups.isEmpty() && presets.isEmpty()) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             Text(
                 "Select apps in the Apps tab and tap \"Save Group\" to create a batch freeze group.",
@@ -1011,6 +1156,16 @@ private fun FreezerGroupsTab(
         }
     } else {
         LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (presets.isNotEmpty()) {
+                item(key = "freezer_presets_selector") {
+                    FreezerPresetSelectorCard(
+                        presets = presets,
+                        selectedPresetId = selectedPresetId,
+                        onPresetSelected = onPresetSelected,
+                        onPreviewApply = onPreviewApplyPreset
+                    )
+                }
+            }
             items(groups, key = { it.id }) { group ->
                 Card(
                     shape = RoundedCornerShape(14.dp),
@@ -1046,7 +1201,11 @@ private fun FreezerGroupsTab(
 @Composable
 private fun FreezerAutomationTab(
     config: FreezerAutoConfig,
+    automationPrefs: FreezerUpgradeAutomationPrefs,
+    hasRequiredPermission: Boolean,
     apps: List<FreezableApp>,
+    userProtectedPackages: Set<String>,
+    onUpdateAutomationPrefs: (FreezerUpgradeAutomationPrefs) -> Unit,
     onUpdate: (FreezerAutoConfig) -> Unit
 ) {
     Column(
@@ -1055,46 +1214,20 @@ private fun FreezerAutomationTab(
             .verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        Card(
-            shape = RoundedCornerShape(16.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(14.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Column(Modifier.weight(1f)) {
-                    Text("Automatic Freezer", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                    Text(
-                        if (config.enabled) "Foreground service active for screen-off rules" else "Disabled",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-                Switch(
-                    checked = config.enabled,
-                    onCheckedChange = { onUpdate(config.copy(enabled = it)) }
-                )
-            }
-        }
-
-        Column(modifier = Modifier.fillMaxWidth()) {
-            Text("Screen-off freeze delay: ${config.screenOffDelaySeconds}s", style = MaterialTheme.typography.labelLarge)
-            Slider(
-                value = config.screenOffDelaySeconds.toFloat(),
-                onValueChange = { onUpdate(config.copy(screenOffDelaySeconds = it.toInt())) },
-                valueRange = 0f..300f
-            )
-        }
+        FreezerAutomationControlsCard(
+            automationEnabled = automationPrefs.enabled,
+            preserveWhileCharging = automationPrefs.preserveWhileCharging,
+            screenOffDelaySeconds = automationPrefs.screenOffDelaySeconds,
+            batchCooldownMs = automationPrefs.batchCooldownMs,
+            hasRequiredPermission = hasRequiredPermission,
+            onAutomationEnabledChange = { onUpdateAutomationPrefs(automationPrefs.copy(enabled = it)) },
+            onPreserveWhileChargingChange = { onUpdateAutomationPrefs(automationPrefs.copy(preserveWhileCharging = it)) },
+            onScreenOffDelayCommitted = { onUpdateAutomationPrefs(automationPrefs.copy(screenOffDelaySeconds = it)) },
+            onBatchCooldownCommitted = { onUpdateAutomationPrefs(automationPrefs.copy(batchCooldownMs = it)) }
+        )
 
         ToggleRow("Freeze on screen off", config.freezeOnScreenOff) {
             onUpdate(config.copy(freezeOnScreenOff = it))
-        }
-        ToggleRow("Skip automatic freeze while charging", config.skipWhileCharging) {
-            onUpdate(config.copy(skipWhileCharging = it))
         }
         ToggleRow("Exclude critical & system apps", config.excludeSystemApps) {
             onUpdate(config.copy(excludeSystemApps = it))
@@ -1114,7 +1247,7 @@ private fun FreezerAutomationTab(
             style = MaterialTheme.typography.titleSmall,
             fontWeight = FontWeight.SemiBold
         )
-        apps.filter { !it.isSystemApp && !it.isProtectedCritical }.take(40).forEach { app ->
+        apps.filter { !it.isSystemApp && !it.isProtectedCritical && it.packageName !in userProtectedPackages }.take(40).forEach { app ->
             val checked = app.packageName in config.targetPackages
             Row(
                 modifier = Modifier
@@ -1137,14 +1270,26 @@ private fun FreezerAutomationTab(
 @Composable
 private fun FreezerRecoveryTab(
     disabledApps: List<FreezableApp>,
+    emergencyRestoreCount: Int,
+    operationState: LabOperationState,
+    historyEntries: List<FreezerHistoryEntry>,
     busy: Boolean,
+    onEmergencyRestore: () -> Unit,
+    onClearHistory: () -> Unit,
     onEnable: (FreezableApp) -> Unit
 ) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(bottom = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
+        item(key = "recovery_emergency_panel") {
+            FreezerRecoveryPanel(
+                frozenUserAppCount = emergencyRestoreCount,
+                operationState = operationState,
+                onEmergencyRestoreUserApps = onEmergencyRestore
+            )
+        }
         item(key = "recovery_info_banner") {
             Card(
                 shape = RoundedCornerShape(14.dp),
@@ -1183,7 +1328,13 @@ private fun FreezerRecoveryTab(
                     }
                 }
             }
+        item(key = "recovery_history_section") {
+            FreezerHistorySection(
+                entries = historyEntries.take(20),
+                onClearHistory = onClearHistory
+            )
         }
+    }
 }
 
 @Composable
@@ -1201,6 +1352,8 @@ private fun ToggleRow(label: String, checked: Boolean, onCheckedChange: (Boolean
 @Composable
 private fun FreezerAppDetailDialog(
     app: FreezableApp,
+    isUserProtected: Boolean,
+    onToggleProtected: () -> Unit,
     onDismiss: () -> Unit,
     onFreezeOrDefrost: () -> Unit,
     onDefrostAndLaunch: () -> Unit,
@@ -1239,6 +1392,13 @@ private fun FreezerAppDetailDialog(
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(onClick = onPinShortcut) { Text("Pin Shortcut") }
                     OutlinedButton(onClick = onRestorePrevious) { Text("Restore State") }
+                }
+                if (!app.isProtectedCritical) {
+                    OutlinedButton(onClick = onToggleProtected) {
+                        Icon(Icons.Outlined.Shield, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text(if (isUserProtected) "Remove Protection" else "Protect from Freezing")
+                    }
                 }
             }
         },
