@@ -10,8 +10,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
@@ -37,6 +35,7 @@ import moe.shizuku.manager.labs.common.components.LabAdvancedSlider
 import moe.shizuku.manager.labs.common.components.LabAdvancedSwitch
 import moe.shizuku.manager.labs.common.components.LabButtonVariant
 import moe.shizuku.manager.labs.common.components.LabCardStatus
+import moe.shizuku.manager.labs.common.components.LabEmptyState
 import moe.shizuku.manager.labs.common.components.LabHoldToConfirmButton
 import moe.shizuku.manager.labs.common.components.LabInfoCard
 import moe.shizuku.manager.labs.common.components.LabOperationProgressCard
@@ -44,7 +43,6 @@ import moe.shizuku.manager.labs.common.components.LabOperationState
 import moe.shizuku.manager.labs.common.components.LabProfilePreset
 import moe.shizuku.manager.labs.common.components.LabSectionHeader
 import moe.shizuku.manager.labs.common.components.LabSegmentedSelector
-import moe.shizuku.manager.labs.common.components.LabStatusBadge
 
 /**
  * Displays real package counts computed from verified [FreezerAppSnapshot] records.
@@ -392,6 +390,58 @@ fun FreezerRecoveryPanel(
                 onConfirmed = onEmergencyRestoreUserApps,
                 enabled = !operationState.isBusy
             )
+        }
+    }
+}
+
+/**
+ * Displays bounded, persisted App Freezer operation history entries.
+ */
+@Composable
+fun FreezerHistorySection(
+    entries: List<FreezerHistoryEntry>,
+    onClearHistory: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        LabSectionHeader(
+            title = "Operation history",
+            supportingText = "Recent verified freeze, unfreeze, and recovery outcomes.",
+            trailingAction = if (entries.isNotEmpty()) {
+                {
+                    TextButton(onClick = onClearHistory) {
+                        Text("Clear")
+                    }
+                }
+            } else {
+                null
+            }
+        )
+
+        if (entries.isEmpty()) {
+            LabEmptyState(
+                title = "No operations yet",
+                message = "Freeze, unfreeze, and recovery results will appear here."
+            )
+        } else {
+            entries.forEach { entry ->
+                LabInfoCard(
+                    title = "${entry.action.label}: ${entry.appLabel}",
+                    description = buildString {
+                        append(entry.packageName)
+                        append(" · ")
+                        append(entry.executionMode)
+                        if (entry.isAutomated) append(" · Auto")
+                        if (!entry.errorSummary.isNullOrBlank()) {
+                            append("\n")
+                            append(entry.errorSummary)
+                        }
+                    },
+                    status = if (entry.succeeded) LabCardStatus.READY else LabCardStatus.ERROR,
+                    statusLabel = if (entry.succeeded) "Succeeded" else "Failed",
+                    isWarning = !entry.succeeded
+                )
+            }
         }
     }
 }
