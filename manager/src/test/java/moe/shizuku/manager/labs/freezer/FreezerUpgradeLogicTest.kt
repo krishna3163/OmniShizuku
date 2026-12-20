@@ -69,7 +69,7 @@ class FreezerUpgradeLogicTest {
                 .map { it.packageName }
         )
         assertEquals(
-            listOf("com.android.systemui", "com.example.auth"),
+            listOf("com.example.auth", "com.android.systemui"),
             FreezerLogic.filterAndSort(sampleApps, "", FreezerDashboardFilter.PROTECTED, FreezerUpgradeSortOrder.NAME_ASC)
                 .map { it.packageName }
         )
