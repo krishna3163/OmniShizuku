@@ -219,14 +219,18 @@ internal fun LabsPluginHubDialog(
                             onUninstallPlugin = onUninstallPlugin,
                             onRemovePluginEntry = onRemovePluginEntry,
                             onInstallLocalZip = {
-                                zipPicker.launch(
-                                    arrayOf(
-                                        "application/zip",
-                                        "application/x-zip-compressed",
-                                        "application/vnd.android.package-archive",
-                                        "application/octet-stream"
+                                try {
+                                    zipPicker.launch(
+                                        arrayOf(
+                                            "application/zip",
+                                            "application/x-zip-compressed",
+                                            "application/vnd.android.package-archive",
+                                            "application/octet-stream"
+                                        )
                                     )
-                                )
+                                } catch (_: ActivityNotFoundException) {
+                                    Toast.makeText(context, "No file picker available on this device.", Toast.LENGTH_SHORT).show()
+                                }
                             },
                             onOpenStore = {
                                 onDismiss()
