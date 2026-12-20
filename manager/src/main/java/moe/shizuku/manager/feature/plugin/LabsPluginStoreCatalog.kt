@@ -286,7 +286,14 @@ object LabsPluginStoreCatalog {
     suspend fun resolveAuditZipUrl(entry: StorePluginEntry): String = withContext(Dispatchers.IO) {
         entry.zipUrl?.takeIf { it.isNotBlank() }?.let { return@withContext it }
         if (entry.kind == PluginKind.ADB_MODULE && entry.repoFullName.isNotBlank()) {
-            val releaseZip = ModuleCatalog.latestRelease(entry.repoFullName)?.moduleZip?.url
+            val releaseZip = try {
+                ModuleCatalog.latestRelease(entry.repoFullName)?.moduleZip?.url
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w(TAG, "Unable to fetch latest release for audit ZIP (${entry.repoFullName}): ${e.message}")
+                null
+            }
             if (!releaseZip.isNullOrBlank()) return@withContext releaseZip
         }
         entry.sourceArchiveUrl

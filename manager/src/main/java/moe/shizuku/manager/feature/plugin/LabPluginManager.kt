@@ -310,8 +310,15 @@ object LabPluginManager {
                     if (repo != null) {
                         onStatus("Checking releases for $repo...")
                         val packageName = if (isFirstPartyPlugin(plugin)) plugin.packageName.orEmpty() else null
-                        val latestAsset = ModuleCatalog.latestRelease(repo)?.let {
-                            selectBestApkAsset(it.assets, packageName)
+                        val latestAsset = try {
+                            ModuleCatalog.latestRelease(repo)?.let {
+                                selectBestApkAsset(it.assets, packageName)
+                            }
+                        } catch (e: kotlinx.coroutines.CancellationException) {
+                            throw e
+                        } catch (e: Exception) {
+                            Log.w(TAG, "Unable to fetch latest release for $repo: ${e.message}")
+                            null
                         }
                         latestAsset?.url ?: try {
                             ModuleCatalog.releases(repo).firstNotNullOfOrNull { rel ->
@@ -362,7 +369,14 @@ object LabPluginManager {
                     val repo = LabPluginStore.normalizeGitHubRepo(plugin.githubRepo.orEmpty())
                     if (repo != null) {
                         onStatus("Checking release ZIP for $repo...")
-                        ModuleCatalog.latestRelease(repo)?.moduleZip?.url
+                        try {
+                            ModuleCatalog.latestRelease(repo)?.moduleZip?.url
+                        } catch (e: kotlinx.coroutines.CancellationException) {
+                            throw e
+                        } catch (e: Exception) {
+                            Log.w(TAG, "Unable to fetch latest release ZIP for $repo: ${e.message}")
+                            null
+                        }
                     } else null
                 }
 

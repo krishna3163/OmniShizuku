@@ -103,7 +103,7 @@ object AgyCliEngine {
                         val masked = if (activeKey.length > 8) "${activeKey.take(6)}...${activeKey.takeLast(4)}" else "********"
                         Pair("[✓] Authenticated. Active Key: $masked\nProvider: ${AiProviderRepository.getActive()?.name ?: "Google Gemini"}\nModel: ${AiProviderRepository.getActive()?.model?.ifBlank { GEMINI_DEFAULT_MODEL } ?: GEMINI_DEFAULT_MODEL}\n\nTo change key, run: agy auth <NEW_KEY>", false)
                     } else {
-                        Pair("[!] No API key configured.\nGet a free Gemini API key from Google AI Studio:\n👉 https://aistudio.google.com/app/apikey\n\nThen authenticate by running:\n  agy auth YOUR_API_KEY", true)
+                        Pair("[!] No API key configured.\nGet a free Gemini API key from Google AI Studio:\n👉 https://aistudio.google.com/app/apikey\n\nThen authenticate by running:\n  agy auth YOUR_API_KEY", false)
                     }
                 }
             }
@@ -152,7 +152,7 @@ object AgyCliEngine {
                 }
 
                 if (!hasConfiguredKey()) {
-                    return@withContext Pair("[!] API Key required for AI diagnostics.\nRun: agy auth <YOUR_GEMINI_KEY>\nGet free key: https://aistudio.google.com/app/apikey", true)
+                    return@withContext Pair("[!] API Key required for AI diagnostics.\nRun: agy auth <YOUR_GEMINI_KEY>\nGet free key: https://aistudio.google.com/app/apikey", false)
                 }
                 val (rawLogs, _) = runCatching { executeShell("logcat -d -t 60 *:E") }
                     .getOrElse { Pair("[E] logcat failed: ${it.message}", true) }
@@ -334,11 +334,11 @@ object AgyCliEngine {
                 val userPrompt = if (isRunMode) args else parts.drop(1).joinToString(" ")
 
                 if (userPrompt.isBlank()) {
-                    return@withContext Pair("Please provide a prompt or question for AGY.\nExample: agy how to turn on dark mode with adb\nExample: agy run pm list packages -3", true)
+                    return@withContext Pair("Please provide a prompt or question for AGY.\nExample: agy how to turn on dark mode with adb\nExample: agy run pm list packages -3", false)
                 }
 
                 if (!hasConfiguredKey()) {
-                    return@withContext Pair("[!] API Key required.\nSet your free Google Gemini API key by running:\n  agy auth <YOUR_GEMINI_KEY>\n\nGet key: https://aistudio.google.com/app/apikey", true)
+                    return@withContext Pair("[!] API Key required.\nSet your free Google Gemini API key by running:\n  agy auth <YOUR_GEMINI_KEY>\n\nGet key: https://aistudio.google.com/app/apikey", false)
                 }
 
                 val systemPrompt = """
@@ -462,9 +462,7 @@ object AgyCliEngine {
         val active = AiProviderRepository.getActive()
         val baseUrl = active?.baseUrl?.takeIf { it.isNotBlank() } ?: GEMINI_BASE_URL
         val model = active?.model?.takeIf { it.isNotBlank() } ?: GEMINI_DEFAULT_MODEL
-        val apiKey = AiProviderRepository.getActiveKey().ifBlank {
-            ModuleSettings.getComputApiKey()
-        }
+        val apiKey = resolveApiKey()
 
         if (apiKey.isBlank()) {
             return Result.failure(IllegalStateException("No API key configured. Run 'agy auth <API_KEY>'."))

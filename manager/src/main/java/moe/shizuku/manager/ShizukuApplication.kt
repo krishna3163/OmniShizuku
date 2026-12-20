@@ -106,7 +106,6 @@ class ShizukuApplication : Application() {
         moe.shizuku.manager.notifications.NotificationLifecycleOwner.init(this)
         moe.shizuku.manager.service.SheveryNotificationManager.setup(this)
         moe.shizuku.manager.service.StartupNotificationManager.setup(this)
-        moe.shizuku.manager.worker.AdbNetworkObserver.register(this)
         moe.shizuku.manager.module.update.SheveryAutoUpdateWorker.maybeSchedule(this)
         registerActivityLifecycleCallbacks(moe.shizuku.manager.security.AuthManager)
 
@@ -130,6 +129,7 @@ class ShizukuApplication : Application() {
         // Defer disk I/O and non-critical module initialization off the main thread
         // onto the shared background scope to keep cold startup fast.
         startupScope.launch {
+            runCatching { moe.shizuku.manager.worker.AdbNetworkObserver.register(this@ShizukuApplication) }
             runCatching { getExternalFilesDir(null)?.mkdirs() }
             runCatching { getExternalMediaDirs()?.firstOrNull()?.mkdirs() }
             runCatching { moe.shizuku.manager.legacy.LegacyRishCompatibilityManager.init(this@ShizukuApplication) }

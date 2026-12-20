@@ -400,7 +400,14 @@ object CuratedAppFeedStore {
             val repo = entry.sourceRepository?.takeIf { '/' in it }
             if (repo != null) {
                 onStatus("Checking latest release on $repo...")
-                val rel = ModuleCatalog.latestRelease(repo)
+                val rel = try {
+                    ModuleCatalog.latestRelease(repo)
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    android.util.Log.w("CuratedAppFeedStore", "Unable to fetch latest release for $repo: ${e.message}")
+                    null
+                }
                 rel?.assets?.firstOrNull { it.name.endsWith(".apk", ignoreCase = true) }?.url
             } else null
         }
