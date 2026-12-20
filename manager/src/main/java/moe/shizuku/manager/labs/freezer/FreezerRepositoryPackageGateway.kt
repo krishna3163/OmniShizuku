@@ -22,7 +22,7 @@ import moe.shizuku.manager.labs.common.PermissionStatus
  * Keeps privileged execution inside the established App Freezer repository without
  * introducing a duplicate shell/Binder command runner.
  *
- * Note: Callers should pass an explicit [applyFreezeCommand] delegate wired to
+ * Callers should pass an explicit [applyFreezeCommand] delegate wired to
  * `FreezerRepository`'s existing freeze/unfreeze method when integrating inside
  * `FreezerScreen.kt`. Unfreeze/recovery defaults to [FreezerRepository.restorePreviousState].
  */
@@ -50,7 +50,7 @@ class FreezerRepositoryPackageGateway(
 
     override suspend fun currentExecutionModeLabel(): String = withContext(Dispatchers.IO) {
         val capability = FreezerRepository.checkCapability(appContext)
-        capability.executionMode.name
+        capability.activeMode?.name ?: "UNAVAILABLE"
     }
 
     /**
