@@ -149,12 +149,18 @@ fun FreezerScreen(
     var upgradeFavorites by remember { mutableStateOf(FreezerUpgradeStore.loadFavoritePackages(context)) }
     var presets by remember { mutableStateOf(FreezerUpgradeStore.loadPresets(context)) }
     var selectedPresetId by rememberSaveable { mutableStateOf("") }
+    var showPresetEditor by remember { mutableStateOf(false) }
+    var editingPreset by remember { mutableStateOf<FreezerPreset?>(null) }
+    var pendingDeletePreset by remember { mutableStateOf<FreezerPreset?>(null) }
+    var pendingApplyPreset by remember { mutableStateOf<FreezerPreset?>(null) }
     var upgradeHistory by remember { mutableStateOf(FreezerUpgradeStore.loadHistory(context)) }
     var automationPrefs by remember { mutableStateOf(FreezerUpgradeStore.loadAutomationPrefs(context)) }
 
     var batchOpState by remember { mutableStateOf(LabOperationState.IDLE) }
     var batchProgress by remember { mutableStateOf<FreezerBatchProgress?>(null) }
     var cancelBatchRequested by remember { mutableStateOf(false) }
+    var reconciliationReport by remember { mutableStateOf<FreezerReconciliationReport?>(null) }
+    var reconciling by remember { mutableStateOf(false) }
 
     val batchExecutor = remember(context) {
         FreezerBatchExecutor(gateway = FreezerRepositoryPackageGateway(context))
@@ -174,22 +180,66 @@ fun FreezerScreen(
         upgradeHistory = latest
     }
 
+    fun runReconciliation(
+        currentApps: List<FreezableApp>,
+        currentState: FreezerStateStore,
+        currentProtected: Set<String>,
+        currentFavorites: Set<String>,
+        currentCapability: LabCapability?
+    ) {
+        val snapshots = currentApps.map { app ->
+            app.toSnapshot(
+                userProtectedPackages = currentProtected,
+                favoritePackages = currentFavorites,
+                recentManagedTimestamps = currentState.recentFrozenTimestamps
+            )
+        }
+        reconciliationReport = FreezerBatchExecutor.reconcileReport(
+            apps = snapshots,
+            managedFrozenPackages = currentState.managedFrozenPackages,
+            capabilityAvailable = currentCapability?.isAvailable == true,
+            checkedAtMs = System.currentTimeMillis()
+        )
+    }
+
     fun reload() {
+        if (reconciling) return
         scope.launch {
             loading = true
-            LabOperationHistoryStore.ensureLoaded(context)
-            stateStore = FreezerRepository.loadState(context)
-            userProtectedPackages = FreezerUpgradeStore.loadUserProtectedPackages(context)
-            upgradeFavorites = FreezerUpgradeStore.loadFavoritePackages(context)
-            presets = FreezerUpgradeStore.loadPresets(context)
-            if (selectedPresetId.isBlank() && presets.isNotEmpty()) {
-                selectedPresetId = presets.first().id
+            reconciling = true
+            try {
+                LabOperationHistoryStore.ensureLoaded(context)
+                val loadedState = FreezerRepository.loadState(context)
+                val loadedProtected = FreezerUpgradeStore.loadUserProtectedPackages(context)
+                val loadedFavorites = FreezerUpgradeStore.loadFavoritePackages(context)
+                val loadedPresets = FreezerUpgradeStore.loadPresets(context)
+                val loadedHistory = FreezerUpgradeStore.loadHistory(context)
+                val loadedAutomation = FreezerUpgradeStore.loadAutomationPrefs(context)
+                val loadedCapability = FreezerRepository.checkCapability(context)
+                val loadedApps = FreezerRepository.loadInstalledApps(context)
+
+                stateStore = loadedState
+                userProtectedPackages = loadedProtected
+                upgradeFavorites = loadedFavorites
+                presets = loadedPresets
+                if (selectedPresetId.isBlank() && loadedPresets.isNotEmpty()) {
+                    selectedPresetId = loadedPresets.first().id
+                }
+                upgradeHistory = loadedHistory
+                automationPrefs = loadedAutomation
+                capability = loadedCapability
+                apps = loadedApps
+                runReconciliation(
+                    currentApps = loadedApps,
+                    currentState = loadedState,
+                    currentProtected = loadedProtected,
+                    currentFavorites = loadedState.favorites + loadedFavorites,
+                    currentCapability = loadedCapability
+                )
+            } finally {
+                reconciling = false
+                loading = false
             }
-            upgradeHistory = FreezerUpgradeStore.loadHistory(context)
-            automationPrefs = FreezerUpgradeStore.loadAutomationPrefs(context)
-            capability = FreezerRepository.checkCapability(context)
-            apps = FreezerRepository.loadInstalledApps(context)
-            loading = false
         }
     }
 
@@ -398,12 +448,105 @@ fun FreezerScreen(
                         packageName = target.packageName,
                         allowProtectedOverride = target.isProtectedCritical
                     )
+                    appendUpgradeHistory(
+                        listOf(
+                            batchExecutor.recordSpecialOperation(
+                                packageName = target.packageName,
+                                appLabel = target.appName,
+                                action = FreezerOperationAction.FREEZE,
+                                executionMode = capability?.activeMode?.name ?: "UNAVAILABLE",
+                                succeeded = res is LabOperationResult.Success,
+                                errorSummary = (res as? LabOperationResult.Failure)?.message
+                            )
+                        )
+                    )
                     Toast.makeText(context, resMessage(res), Toast.LENGTH_SHORT).show()
                     busy = false
                     reload()
                 }
             },
             onDismiss = { pendingSystemFreezeApp = null }
+        )
+    }
+
+    if (showPresetEditor) {
+        FreezerPresetEditorDialog(
+            initialPreset = editingPreset,
+            existingPresets = presets,
+            candidateApps = appSnapshots,
+            onDismiss = {
+                showPresetEditor = false
+                editingPreset = null
+            },
+            onSave = { name, type, targetPackages ->
+                val protectedSet = userProtectedPackages +
+                    apps.filter { it.isProtectedCritical }.map { it.packageName }
+                val now = System.currentTimeMillis()
+                val existing = editingPreset
+                val nextPreset = if (existing == null) {
+                    FreezerLogic.createPreset(
+                        id = "preset-${UUID.randomUUID()}",
+                        name = name,
+                        type = type,
+                        targetPackages = targetPackages,
+                        protectedPackages = protectedSet,
+                        existingPresets = presets,
+                        nowMs = now
+                    )
+                } else {
+                    FreezerLogic.updatePreset(
+                        existing = existing,
+                        name = name,
+                        type = type,
+                        targetPackages = targetPackages,
+                        protectedPackages = protectedSet,
+                        existingPresets = presets,
+                        nowMs = now
+                    )
+                }
+                if (nextPreset != null) {
+                    presets = FreezerUpgradeStore.upsertPreset(context, nextPreset, protectedSet)
+                    selectedPresetId = nextPreset.id
+                    Toast.makeText(
+                        context,
+                        if (existing == null) "Created preset \"${nextPreset.name}\"" else "Updated preset \"${nextPreset.name}\"",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                    showPresetEditor = false
+                    editingPreset = null
+                }
+            }
+        )
+    }
+
+    pendingDeletePreset?.let { preset ->
+        LabConfirmationDialog(
+            title = "Delete \"${preset.name}\"?",
+            message = "This removes only the saved preset metadata. No installed apps will be frozen or unfrozen.",
+            confirmLabel = "Delete",
+            isDestructive = true,
+            onConfirm = {
+                pendingDeletePreset = null
+                presets = FreezerUpgradeStore.deletePreset(context, preset.id)
+                if (selectedPresetId == preset.id) {
+                    selectedPresetId = presets.firstOrNull()?.id.orEmpty()
+                }
+                Toast.makeText(context, "Deleted preset \"${preset.name}\"", Toast.LENGTH_SHORT).show()
+            },
+            onDismiss = { pendingDeletePreset = null }
+        )
+    }
+
+    pendingApplyPreset?.let { preset ->
+        val plan = FreezerLogic.planBatchOperation(appSnapshots, preset.targetPackages, targetFrozen = true)
+        FreezerPresetPreviewDialog(
+            preset = preset,
+            plan = plan,
+            onConfirmApply = {
+                pendingApplyPreset = null
+                runBatchOperation(preset.targetPackages, targetFrozen = true, label = preset.name)
+            },
+            onDismiss = { pendingApplyPreset = null }
         )
     }
 
@@ -463,6 +606,18 @@ fun FreezerScreen(
                 scope.launch {
                     busy = true
                     val res = FreezerRepository.defrostAndLaunch(context, app.packageName)
+                    appendUpgradeHistory(
+                        listOf(
+                            batchExecutor.recordSpecialOperation(
+                                packageName = app.packageName,
+                                appLabel = app.appName,
+                                action = FreezerOperationAction.DEFROST_AND_LAUNCH,
+                                executionMode = capability?.activeMode?.name ?: "UNAVAILABLE",
+                                succeeded = res is LabOperationResult.Success,
+                                errorSummary = (res as? LabOperationResult.Failure)?.message
+                            )
+                        )
+                    )
                     Toast.makeText(context, resMessage(res), Toast.LENGTH_SHORT).show()
                     busy = false
                     reload()
@@ -473,6 +628,18 @@ fun FreezerScreen(
                 scope.launch {
                     busy = true
                     val res = FreezerRepository.restorePreviousState(context, app.packageName)
+                    appendUpgradeHistory(
+                        listOf(
+                            batchExecutor.recordSpecialOperation(
+                                packageName = app.packageName,
+                                appLabel = app.appName,
+                                action = FreezerOperationAction.RESTORE_PREVIOUS,
+                                executionMode = capability?.activeMode?.name ?: "UNAVAILABLE",
+                                succeeded = res is LabOperationResult.Success,
+                                errorSummary = (res as? LabOperationResult.Failure)?.message
+                            )
+                        )
+                    )
                     Toast.makeText(context, resMessage(res), Toast.LENGTH_SHORT).show()
                     busy = false
                     reload()
@@ -652,6 +819,19 @@ fun FreezerScreen(
                             busy = true
                             val eligible = selectedPackages.filterNot { it in userProtectedPackages }
                             val res = FreezerRepository.freezeAndLockScreen(context, eligible)
+                            val mode = capability?.activeMode?.name ?: "UNAVAILABLE"
+                            appendUpgradeHistory(
+                                listOf(
+                                    batchExecutor.recordSpecialOperation(
+                                        packageName = if (eligible.size == 1) eligible.first() else "batch:${eligible.size}",
+                                        appLabel = "Freeze & Lock (${eligible.size} app(s))",
+                                        action = FreezerOperationAction.FREEZE_AND_LOCK,
+                                        executionMode = mode,
+                                        succeeded = res is LabOperationResult.Success,
+                                        errorSummary = (res as? LabOperationResult.Failure)?.message
+                                    )
+                                )
+                            )
                             Toast.makeText(context, resMessage(res), Toast.LENGTH_SHORT).show()
                             selectedPackages = emptySet()
                             busy = false
@@ -700,6 +880,18 @@ fun FreezerScreen(
                         scope.launch {
                             busy = true
                             val res = FreezerRepository.defrostAndLaunch(context, app.packageName)
+                            appendUpgradeHistory(
+                                listOf(
+                                    batchExecutor.recordSpecialOperation(
+                                        packageName = app.packageName,
+                                        appLabel = app.appName,
+                                        action = FreezerOperationAction.DEFROST_AND_LAUNCH,
+                                        executionMode = capability?.activeMode?.name ?: "UNAVAILABLE",
+                                        succeeded = res is LabOperationResult.Success,
+                                        errorSummary = (res as? LabOperationResult.Failure)?.message
+                                    )
+                                )
+                            )
                             Toast.makeText(context, resMessage(res), Toast.LENGTH_SHORT).show()
                             busy = false
                             reload()
@@ -708,8 +900,11 @@ fun FreezerScreen(
                     onDefrost = { app ->
                         scope.launch {
                             busy = true
-                            val res = FreezerRepository.defrostPackage(context, app.packageName)
-                            Toast.makeText(context, resMessage(res), Toast.LENGTH_SHORT).show()
+                            val snapshot = app.toSnapshot(userProtectedPackages, mergedFavorites, stateStore.recentFrozenTimestamps)
+                            val result = batchExecutor.executeSingle(snapshot, targetFrozen = false)
+                            result.historyEntry?.let { appendUpgradeHistory(listOf(it)) }
+                            val msg = if (result.succeeded) "Defrosted ${app.appName}" else (result.errorSummary ?: "Operation failed")
+                            Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
                             busy = false
                             reload()
                         }
@@ -720,8 +915,19 @@ fun FreezerScreen(
                     presets = presets,
                     selectedPresetId = selectedPresetId,
                     onPresetSelected = { selectedPresetId = it.id },
+                    onCreatePreset = {
+                        editingPreset = null
+                        showPresetEditor = true
+                    },
+                    onEditPreset = { preset ->
+                        editingPreset = preset
+                        showPresetEditor = true
+                    },
+                    onDeletePreset = { preset ->
+                        pendingDeletePreset = preset
+                    },
                     onPreviewApplyPreset = { preset ->
-                        runBatchOperation(preset.targetPackages, targetFrozen = true, label = preset.name)
+                        pendingApplyPreset = preset
                     },
                     busy = busy,
                     onFreezeGroup = { group ->
@@ -778,6 +984,9 @@ fun FreezerScreen(
                     emergencyRestoreCount = emergencyRestoreTargets.size,
                     operationState = batchOpState,
                     historyEntries = upgradeHistory,
+                    reconciliationReport = reconciliationReport,
+                    isReconciling = reconciling,
+                    onRecheckDeviceState = { reload() },
                     busy = busy,
                     onEmergencyRestore = {
                         runBatchOperation(emergencyRestoreTargets, targetFrozen = false, label = "Recovery")
@@ -789,8 +998,11 @@ fun FreezerScreen(
                     onEnable = { app ->
                         scope.launch {
                             busy = true
-                            val res = FreezerRepository.defrostPackage(context, app.packageName)
-                            Toast.makeText(context, resMessage(res), Toast.LENGTH_SHORT).show()
+                            val snapshot = app.toSnapshot(userProtectedPackages, mergedFavorites, stateStore.recentFrozenTimestamps)
+                            val result = batchExecutor.executeSingle(snapshot, targetFrozen = false)
+                            result.historyEntry?.let { appendUpgradeHistory(listOf(it)) }
+                            val msg = if (result.succeeded) "Re-enabled ${app.appName}" else (result.errorSummary ?: "Operation failed")
+                            Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
                             busy = false
                             reload()
                         }
@@ -1063,14 +1275,6 @@ private fun FreezerAppsTab(
 }
 
 @Composable
-private fun DashboardStat(label: String, value: String) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(value, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-        Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    }
-}
-
-@Composable
 private fun FreezerFrozenTab(
     frozenApps: List<FreezableApp>,
     recentMap: Map<String, Long>,
@@ -1139,6 +1343,9 @@ private fun FreezerGroupsTab(
     presets: List<FreezerPreset>,
     selectedPresetId: String,
     onPresetSelected: (FreezerPreset) -> Unit,
+    onCreatePreset: () -> Unit,
+    onEditPreset: (FreezerPreset) -> Unit,
+    onDeletePreset: (FreezerPreset) -> Unit,
     onPreviewApplyPreset: (FreezerPreset) -> Unit,
     busy: Boolean,
     onFreezeGroup: (FreezerCustomGroup) -> Unit,
@@ -1146,26 +1353,31 @@ private fun FreezerGroupsTab(
     onPinGroup: (FreezerCustomGroup) -> Unit,
     onDeleteGroup: (FreezerCustomGroup) -> Unit
 ) {
-    if (groups.isEmpty() && presets.isEmpty()) {
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Text(
-                "Select apps in the Apps tab and tap \"Save Group\" to create a batch freeze group.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+    LazyColumn(
+        contentPadding = PaddingValues(bottom = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        item(key = "freezer_presets_selector") {
+            FreezerPresetSelectorCard(
+                presets = presets,
+                selectedPresetId = selectedPresetId,
+                onPresetSelected = onPresetSelected,
+                onPreviewApply = onPreviewApplyPreset,
+                onCreatePreset = onCreatePreset,
+                onEditPreset = onEditPreset,
+                onDeletePreset = onDeletePreset
             )
         }
-    } else {
-        LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (presets.isNotEmpty()) {
-                item(key = "freezer_presets_selector") {
-                    FreezerPresetSelectorCard(
-                        presets = presets,
-                        selectedPresetId = selectedPresetId,
-                        onPresetSelected = onPresetSelected,
-                        onPreviewApply = onPreviewApplyPreset
-                    )
-                }
+        if (groups.isEmpty()) {
+            item(key = "freezer_groups_empty") {
+                Text(
+                    "Select apps in the Apps tab and tap \"Save Group\" to create a batch freeze group.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 8.dp)
+                )
             }
+        } else {
             items(groups, key = { it.id }) { group ->
                 Card(
                     shape = RoundedCornerShape(14.dp),
@@ -1273,6 +1485,9 @@ private fun FreezerRecoveryTab(
     emergencyRestoreCount: Int,
     operationState: LabOperationState,
     historyEntries: List<FreezerHistoryEntry>,
+    reconciliationReport: FreezerReconciliationReport?,
+    isReconciling: Boolean,
+    onRecheckDeviceState: () -> Unit,
     busy: Boolean,
     onEmergencyRestore: () -> Unit,
     onClearHistory: () -> Unit,
@@ -1283,6 +1498,13 @@ private fun FreezerRecoveryTab(
         contentPadding = PaddingValues(bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
+        item(key = "recovery_reconciliation_card") {
+            FreezerReconciliationCard(
+                report = reconciliationReport,
+                isChecking = isReconciling,
+                onRecheck = onRecheckDeviceState
+            )
+        }
         item(key = "recovery_emergency_panel") {
             FreezerRecoveryPanel(
                 frozenUserAppCount = emergencyRestoreCount,
