@@ -552,7 +552,8 @@ private fun EmbeddedAgyTerminal(modifier: Modifier = Modifier) {
         // Failure Action Row
         val isMissingApiKeyNotice = outputText.contains("API Key required", ignoreCase = true) ||
             outputText.contains("No AI API Key", ignoreCase = true)
-        if (lastFailed && !isMissingApiKeyNotice) {
+        val isAgyCmd = AgyCliEngine.isAgyCommand(lastExecutedCmd)
+        if (lastFailed && !isMissingApiKeyNotice && !isAgyCmd) {
             val isBinderAliveNow = Shizuku.pingBinder()
             if (isBinderAliveNow) {
                 Row(

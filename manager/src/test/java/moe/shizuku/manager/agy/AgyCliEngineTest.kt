@@ -231,4 +231,17 @@ class AgyCliEngineTest {
     fun extractCommands_returnsEmptyForEmptyInput() {
         assertTrue(AgyCliEngine.extractCommands("").isEmpty())
     }
+
+    // ---------------------------------------------------------------------
+    // isAgyCommand(command)
+    // ---------------------------------------------------------------------
+
+    @Test
+    fun isAgyCommand_matchesAgyAndGeminiCommands() {
+        assertTrue(AgyCliEngine.isAgyCommand("agy"))
+        assertTrue(AgyCliEngine.isAgyCommand("  AGY fix  "))
+        assertTrue(AgyCliEngine.isAgyCommand("gemini list packages"))
+        assertFalse(AgyCliEngine.isAgyCommand("pm list packages"))
+        assertFalse(AgyCliEngine.isAgyCommand("agylex"))
+    }
 }

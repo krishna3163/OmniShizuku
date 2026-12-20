@@ -10,10 +10,13 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import moe.shizuku.manager.module.ModuleCatalog
+import moe.shizuku.manager.module.ModuleCatalogException
 import moe.shizuku.manager.module.ModuleRepo
 import java.io.File
+import java.io.IOException
 import java.util.Locale
 
 @Serializable
@@ -286,7 +289,18 @@ object LabsPluginStoreCatalog {
     suspend fun resolveAuditZipUrl(entry: StorePluginEntry): String = withContext(Dispatchers.IO) {
         entry.zipUrl?.takeIf { it.isNotBlank() }?.let { return@withContext it }
         if (entry.kind == PluginKind.ADB_MODULE && entry.repoFullName.isNotBlank()) {
-            val releaseZip = ModuleCatalog.latestRelease(entry.repoFullName)?.moduleZip?.url
+            val releaseZip = try {
+                ModuleCatalog.latestRelease(entry.repoFullName)?.moduleZip?.url
+            } catch (e: ModuleCatalogException) {
+                Log.w(TAG, "Unable to fetch latest release for audit ZIP (${entry.repoFullName}): ${e.message}")
+                null
+            } catch (e: IOException) {
+                Log.w(TAG, "Unable to fetch latest release for audit ZIP (${entry.repoFullName}): ${e.message}")
+                null
+            } catch (e: SerializationException) {
+                Log.w(TAG, "Unable to parse latest release for audit ZIP (${entry.repoFullName}): ${e.message}")
+                null
+            }
             if (!releaseZip.isNullOrBlank()) return@withContext releaseZip
         }
         entry.sourceArchiveUrl
