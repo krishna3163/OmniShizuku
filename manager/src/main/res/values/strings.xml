@@ -1146,7 +1146,7 @@ Wi-Fi is required for the first restart because OmniShizuku must connect to the 
     <string name="lab_filter_active_now">Active now</string>
     <string name="lab_companion_open_failed">Could not open the companion app or its release page.</string>
     <string name="tab_firewall">Firewall</string>
-    <string name="tab_autostart">Autostart</string>
+    <string name="tab_autostart">Background Execution Control</string>
     <string name="labs_filter_allowed">Allowed</string>
     <string name="labs_filter_blocked">Blocked</string>
     <string name="labs_blocked_count">%1$d blocked</string>

@@ -18,6 +18,7 @@ import android.webkit.WebViewClient
 import android.widget.Toast
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -33,6 +34,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -210,9 +212,28 @@ class ModuleWebViewActivity : AppActivity() {
                         val isDark = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
                             Configuration.UI_MODE_NIGHT_YES
 
-                        AndroidView(
+                        var webViewUnavailable by remember { mutableStateOf(false) }
+                        if (webViewUnavailable) {
+                            Box(
+                                modifier = Modifier.weight(1f).fillMaxWidth().padding(24.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = "Android System WebView is unavailable or updating on this device. Install or enable WebView to open this module UI.",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        } else AndroidView(
                             factory = { context ->
-                                WebView(context).apply {
+                                val instance = try {
+                                    WebView(context)
+                                } catch (e: Throwable) {
+                                    android.util.Log.e("ModuleWebViewActivity", "WebView initialization failed", e)
+                                    webViewUnavailable = true
+                                    return@AndroidView android.view.View(context)
+                                }
+                                instance.apply {
                                     settings.javaScriptEnabled = true
                                     settings.domStorageEnabled = true
                                     settings.allowFileAccess = false
@@ -222,7 +243,7 @@ class ModuleWebViewActivity : AppActivity() {
                                     settings.blockNetworkLoads = false
                                     settings.cacheMode = WebSettings.LOAD_DEFAULT
                                     settings.mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
-                                    CookieManager.getInstance().setAcceptThirdPartyCookies(this, false)
+                                    runCatching { CookieManager.getInstance().setAcceptThirdPartyCookies(this, false) }
 
                                     val jsBridge = if (exposeBridge) {
                                         ModuleJsBridge(

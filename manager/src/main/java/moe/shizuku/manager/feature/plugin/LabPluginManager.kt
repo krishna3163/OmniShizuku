@@ -313,8 +313,15 @@ object LabPluginManager {
                         val latestAsset = ModuleCatalog.latestRelease(repo)?.let {
                             selectBestApkAsset(it.assets, packageName)
                         }
-                        latestAsset?.url ?: ModuleCatalog.releases(repo).firstNotNullOfOrNull { rel ->
-                            selectBestApkAsset(rel.assets, packageName)?.url
+                        latestAsset?.url ?: try {
+                            ModuleCatalog.releases(repo).firstNotNullOfOrNull { rel ->
+                                selectBestApkAsset(rel.assets, packageName)?.url
+                            }
+                        } catch (e: kotlinx.coroutines.CancellationException) {
+                            throw e
+                        } catch (e: Exception) {
+                            Log.w(TAG, "Unable to fetch releases for $repo: ${e.message}")
+                            null
                         }
                     } else null
                 }
