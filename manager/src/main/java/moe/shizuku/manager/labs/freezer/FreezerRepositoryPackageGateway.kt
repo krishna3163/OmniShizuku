@@ -22,21 +22,17 @@ import moe.shizuku.manager.labs.common.PermissionStatus
  * Keeps privileged execution inside the established App Freezer repository without
  * introducing a duplicate shell/Binder command runner.
  *
- * Callers should pass an explicit [applyFreezeCommand] delegate wired to
- * `FreezerRepository`'s existing freeze/unfreeze method when integrating inside
- * `FreezerScreen.kt`. Unfreeze/recovery defaults to [FreezerRepository.restorePreviousState].
+ * Defaults to calling [FreezerRepository.freezePackage] and [FreezerRepository.defrostPackage].
+ * Tests or callers may inject an explicit [applyFreezeCommand] delegate.
  */
 class FreezerRepositoryPackageGateway(
     private val context: Context,
     private val applyFreezeCommand: suspend (packageName: String, frozen: Boolean) -> LabOperationResult<Unit> =
         { pkg, frozen ->
-            if (!frozen) {
-                FreezerRepository.restorePreviousState(context.applicationContext, pkg)
+            if (frozen) {
+                FreezerRepository.freezePackage(context.applicationContext, pkg)
             } else {
-                LabOperationResult.Failure(
-                    PermissionStatus.UNSUPPORTED_ANDROID_VERSION,
-                    "Bind applyFreezeCommand to FreezerRepository's existing freeze method."
-                )
+                FreezerRepository.defrostPackage(context.applicationContext, pkg)
             }
         }
 ) : FreezerPackageGateway {
@@ -67,10 +63,13 @@ class FreezerRepositoryPackageGateway(
             val pm = appContext.packageManager
             val info = try {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                    pm.getApplicationInfo(packageName, PackageManager.ApplicationInfoFlags.of(0L))
+                    pm.getApplicationInfo(
+                        packageName,
+                        PackageManager.ApplicationInfoFlags.of(PackageManager.MATCH_DISABLED_COMPONENTS.toLong())
+                    )
                 } else {
                     @Suppress("DEPRECATION")
-                    pm.getApplicationInfo(packageName, 0)
+                    pm.getApplicationInfo(packageName, PackageManager.MATCH_DISABLED_COMPONENTS)
                 }
             } catch (_: PackageManager.NameNotFoundException) {
                 return@withContext null
@@ -124,7 +123,7 @@ fun FreezableApp.toSnapshot(
         packageName = packageName,
         label = appName,
         isFrozen = isFrozen,
-        isSystemApp = isSystemApp(),
+        isSystemApp = isSystemApp,
         isUserProtected = packageName in userProtectedPackages,
         isSystemProtected = isProtectedCritical,
         isFavorite = packageName in favoritePackages,
@@ -154,7 +153,3 @@ suspend fun loadUpgradedFreezerSnapshots(context: Context): List<FreezerAppSnaps
             )
         }
     }
-
-private fun FreezableApp.isSystemApp(): Boolean {
-    return category.name == "SYSTEM"
-}

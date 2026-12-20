@@ -65,22 +65,22 @@ class FreezerUpgradeLogicTest {
     fun filterAndSort_filtersByCategoryAndSearchQuery() {
         assertEquals(
             listOf("com.example.social"),
-            FreezerLogic.filterAndSort(sampleApps, "", FreezerDashboardFilter.FROZEN, FreezerSortOrder.NAME_ASC)
+            FreezerLogic.filterAndSort(sampleApps, "", FreezerDashboardFilter.FROZEN, FreezerUpgradeSortOrder.NAME_ASC)
                 .map { it.packageName }
         )
         assertEquals(
             listOf("com.android.systemui", "com.example.auth"),
-            FreezerLogic.filterAndSort(sampleApps, "", FreezerDashboardFilter.PROTECTED, FreezerSortOrder.NAME_ASC)
+            FreezerLogic.filterAndSort(sampleApps, "", FreezerDashboardFilter.PROTECTED, FreezerUpgradeSortOrder.NAME_ASC)
                 .map { it.packageName }
         )
         assertEquals(
             listOf("com.example.social"),
-            FreezerLogic.filterAndSort(sampleApps, "2.1.0", FreezerDashboardFilter.ALL, FreezerSortOrder.NAME_ASC)
+            FreezerLogic.filterAndSort(sampleApps, "2.1.0", FreezerDashboardFilter.ALL, FreezerUpgradeSortOrder.NAME_ASC)
                 .map { it.packageName }
         )
         assertEquals(
             listOf("com.example.game"),
-            FreezerLogic.filterAndSort(sampleApps, "  arcade ", FreezerDashboardFilter.USER, FreezerSortOrder.NAME_ASC)
+            FreezerLogic.filterAndSort(sampleApps, "  arcade ", FreezerDashboardFilter.USER, FreezerUpgradeSortOrder.NAME_ASC)
                 .map { it.packageName }
         )
     }
@@ -91,7 +91,7 @@ class FreezerUpgradeLogicTest {
             sampleApps,
             "",
             FreezerDashboardFilter.USER,
-            FreezerSortOrder.RECENTLY_MANAGED
+            FreezerUpgradeSortOrder.RECENTLY_MANAGED
         )
         assertEquals("com.example.social", recent.first().packageName)
 
@@ -99,7 +99,7 @@ class FreezerUpgradeLogicTest {
             sampleApps,
             "",
             FreezerDashboardFilter.ALL,
-            FreezerSortOrder.FROZEN_FIRST
+            FreezerUpgradeSortOrder.FROZEN_FIRST
         )
         assertEquals("com.example.social", frozenFirst.first().packageName)
     }

@@ -41,7 +41,7 @@ enum class FreezerDashboardFilter(val label: String) {
     FAVORITES("Favorites")
 }
 
-enum class FreezerSortOrder(val label: String) {
+enum class FreezerUpgradeSortOrder(val label: String) {
     NAME_ASC("Name A–Z"),
     NAME_DESC("Name Z–A"),
     RECENTLY_MANAGED("Recent"),
@@ -189,7 +189,7 @@ object FreezerLogic {
         apps: List<FreezerAppSnapshot>,
         query: String,
         filter: FreezerDashboardFilter,
-        sortOrder: FreezerSortOrder
+        sortOrder: FreezerUpgradeSortOrder
     ): List<FreezerAppSnapshot> {
         val normalizedQuery = query.trim().lowercase()
 
@@ -212,22 +212,22 @@ object FreezerLogic {
         }
 
         return when (sortOrder) {
-            FreezerSortOrder.NAME_ASC -> filtered.sortedWith(
+            FreezerUpgradeSortOrder.NAME_ASC -> filtered.sortedWith(
                 compareBy({ it.label.lowercase() }, { it.packageName })
             )
-            FreezerSortOrder.NAME_DESC -> filtered.sortedWith(
+            FreezerUpgradeSortOrder.NAME_DESC -> filtered.sortedWith(
                 compareByDescending<FreezerAppSnapshot> { it.label.lowercase() }
                     .thenBy { it.packageName }
             )
-            FreezerSortOrder.RECENTLY_MANAGED -> filtered.sortedWith(
+            FreezerUpgradeSortOrder.RECENTLY_MANAGED -> filtered.sortedWith(
                 compareByDescending<FreezerAppSnapshot> { it.lastManagedTimestampMs ?: Long.MIN_VALUE }
                     .thenBy { it.label.lowercase() }
             )
-            FreezerSortOrder.FROZEN_FIRST -> filtered.sortedWith(
+            FreezerUpgradeSortOrder.FROZEN_FIRST -> filtered.sortedWith(
                 compareByDescending<FreezerAppSnapshot> { it.isFrozen }
                     .thenBy { it.label.lowercase() }
             )
-            FreezerSortOrder.UNFROZEN_FIRST -> filtered.sortedWith(
+            FreezerUpgradeSortOrder.UNFROZEN_FIRST -> filtered.sortedWith(
                 compareBy<FreezerAppSnapshot> { it.isFrozen }
                     .thenBy { it.label.lowercase() }
             )

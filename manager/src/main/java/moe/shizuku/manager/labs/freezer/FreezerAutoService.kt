@@ -173,9 +173,11 @@ class FreezerAutoService : Service() {
         }
 
         fun filterAutoFreezeTargets(context: Context, config: FreezerAutoConfig): List<String> {
+            val userProtected = FreezerUpgradeStore.loadUserProtectedPackages(context)
             return config.targetPackages.filter { pkg ->
                 if (pkg == context.packageName) return@filter false
                 if (pkg in config.excludedPackages) return@filter false
+                if (pkg in userProtected) return@filter false
                 if (ProtectedSystemPackages.isCritical(pkg, context.packageName)) return@filter false
                 if (config.excludeAlarmApps && pkg in ProtectedSystemPackages.ALARM_PACKAGES) return@filter false
                 if (config.excludeMessagingApps && pkg in ProtectedSystemPackages.MESSAGING_PACKAGES) return@filter false
