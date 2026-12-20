@@ -41,7 +41,7 @@
     <string name="labs_tools_count">%1$d ferramentas</string>
     <string name="labs_total_tools">%1$d ferramentas disponíveis</string>
     <string name="labs_firewall_desc">Controle o acesso à rede de cada app. Os apps bloqueados têm o acesso à rede negado onde o backend suporta.</string>
-    <string name="labs_autostart_desc">Gerencie o AppOp RUN_ANY_IN_BACKGROUND do Android. Isso restringe a execução em segundo plano onde há suporte; não bloqueia universalmente os receivers de boot nem monitora a atividade em segundo plano. Requer Shizuku/ADB.</string>
+    <string name="labs_autostart_desc">Gerencie o AppOp RUN_ANY_IN_BACKGROUND do Android (lê os modos deny e ignore). Isso restringe a execução em segundo plano onde há suporte; não inicia apps no boot, não bloqueia universalmente os receivers de boot nem monitora a atividade em segundo plano. Modos ignore pré-existentes sem registro são preservados em vez de convertidos para allow. Requer Shizuku/ADB.</string>
     <string name="labs_filter_background_allowed">2º plano permitido</string>
     <string name="labs_filter_background_restricted">2º plano restrito</string>
     <string name="labs_hiding_desc">Gerencie a visibilidade dos apps para sinais de sistema selecionados. A disponibilidade e o comportamento dependem do dispositivo e do backend.</string>
