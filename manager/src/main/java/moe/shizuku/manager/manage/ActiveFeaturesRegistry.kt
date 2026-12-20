@@ -36,7 +36,7 @@ object ActiveFeaturesRegistry {
                 feature.signal != null ->
                     if (Hiding.isSignalEnabled(feature.signal)) Hiding.appsFor(feature.signal).size else 0
                 feature == AppToggleFeature.AUTOSTART ->
-                    PackageTools.readOpDeniedInstalled(feature.op).size
+                    PackageTools.readOpRestrictedInstalled(feature.op).size
                 else ->
                     PackageTools.readFirewallBlocked(context).size
             }
@@ -133,7 +133,7 @@ object ActiveFeaturesRegistry {
                 } else null
             }
             Detail.AUTOSTART -> {
-                val count = PackageTools.readOpDeniedInstalled(AppToggleFeature.AUTOSTART.op).size
+                val count = PackageTools.readOpRestrictedInstalled(AppToggleFeature.AUTOSTART.op).size
                 if (count > 0) "$count restricted" else null
             }
             Detail.HIDING -> {
