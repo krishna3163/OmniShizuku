@@ -80,6 +80,7 @@ import moe.shizuku.manager.ui.component.PillButtonQuiet
 import moe.shizuku.manager.AppConstants
 import moe.shizuku.manager.R
 import moe.shizuku.manager.manage.BlockedGates
+import moe.shizuku.manager.manage.LabsToggleController
 import moe.shizuku.manager.manage.Hiding
 import moe.shizuku.manager.manage.HidingGrants
 import moe.shizuku.manager.manage.InstalledPackages
@@ -119,7 +120,7 @@ enum class AppToggleFeature(
     val signal: Signal? = null
 ) {
     FIREWALL(R.string.tab_firewall, Icons.Outlined.Shield),
-    AUTOSTART(R.string.tab_autostart, Icons.Outlined.RestartAlt),
+    AUTOSTART(R.string.tab_background_execution_control, Icons.Outlined.RestartAlt),
     HIDE_DEVELOPER_OPTIONS(
         R.string.tab_hide_developer_options,
         Icons.Outlined.DeveloperMode,
@@ -271,14 +272,17 @@ fun LabsToggleScreen(
     var batchRunning by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
 
-    /** What putting one app on or off this list writes, whichever kind of list it is. */
-    suspend fun writeBlocked(packageName: String, shouldBlock: Boolean): Boolean = when {
-        feature.signal != null -> Hiding.setOnList(feature.signal, packageName, shouldBlock)
-        feature == AppToggleFeature.AUTOSTART ->
-            PackageTools.setOpBlocked(context, packageName, feature.op, shouldBlock)
+    val controller = remember(context, feature) { LabsToggleController.forFeature(context, feature) }
+    var transitionWarning by remember { mutableStateOf<String?>(null) }
 
-        else -> PackageTools.setNetworkBlocked(context, packageName, shouldBlock)
-    }
+    /** What putting one app on or off this list writes, whichever kind of list it is. */
+    suspend fun writeBlocked(packageName: String, shouldBlock: Boolean): Boolean =
+        controller.toggleBlockedWithOutcome(
+            featureKey = feature.name,
+            packageName = packageName,
+            currentBlocked = blocked,
+            targetBlocked = shouldBlock
+        ).first == PackageTools.OpApplyOutcome.APPLIED
 
     LaunchedEffect(version) {
         loading = true
@@ -287,7 +291,17 @@ fun LabsToggleScreen(
         apps = withContext(Dispatchers.IO) {
             InstalledPackages.all(context, 0)
         }
-        blocked = withContext(Dispatchers.IO) { readBlocked(feature, context) }
+        val (loadedGate, loadedBlocked, loadedTransition) = withContext(Dispatchers.IO) {
+            controller.loadBlocked(feature.name)
+        }
+        gateOn = loadedGate
+        blocked = loadedBlocked
+        transitionWarning = loadedTransition?.let { state ->
+            "Previous transition was incomplete ($state). Review apps and retry."
+        }
+        if (transitionWarning != null) {
+            Toast.makeText(context, transitionWarning, Toast.LENGTH_LONG).show()
+        }
         running = ShizukuStateMachine.isRunning()
         firewallChainEnabled = if (feature == AppToggleFeature.FIREWALL && running) {
             withContext(Dispatchers.IO) { PackageTools.firewallChainEnabled() }
@@ -310,8 +324,7 @@ fun LabsToggleScreen(
         // Read back the same way it is first read, and for both kinds of list: the two that are about
         // an app op keep their gate in this app's settings, and reading "on" for them here would put
         // the switch back wherever it was before the tap that changed it.
-        gateOn = feature.signal?.let { Hiding.isSignalEnabled(it) }
-            ?: BlockedGates.isEnabled(feature.name)
+        gateOn = loadedGate
         loading = false
     }
 
@@ -324,35 +337,38 @@ fun LabsToggleScreen(
      */
     fun toggle(packageName: String, shouldBlock: Boolean) {
         scope.launch {
-            val applied = withContext(Dispatchers.IO) {
-                when {
-                    // A hiding list is a rule about an app and not a state: what it writes down
-                    // is that this app objects, and whether anything is hidden right now is a
-                    // question for the watch, which is told to look again.
-                    feature.signal != null -> writeBlocked(packageName, shouldBlock)
-
-                    // While the gate is off the rows edit what is being kept rather than the
-                    // platform: nothing is applied until it is switched back on, which is the whole
-                    // of what a gate is for.
-                    !BlockedGates.isEnabled(feature.name) -> {
-                        val kept = BlockedGates.kept(feature.name)
-                        BlockedGates.setKept(
-                            feature.name,
-                            if (shouldBlock) kept + packageName else kept - packageName
-                        )
-                        true
-                    }
-
-                    else -> writeBlocked(packageName, shouldBlock)
-                }
+            val (outcome, updated) = withContext(Dispatchers.IO) {
+                controller.toggleBlockedWithOutcome(
+                    featureKey = feature.name,
+                    packageName = packageName,
+                    currentBlocked = blocked,
+                    targetBlocked = shouldBlock
+                )
             }
-            if (!applied) {
-                Log.w(AppConstants.TAG, "${feature.name}: $packageName would not change")
+            if (outcome != PackageTools.OpApplyOutcome.APPLIED) {
+                Log.w(AppConstants.TAG, "${feature.name}: $packageName outcome=$outcome")
+                val msg = if (feature == AppToggleFeature.AUTOSTART) {
+                    val baseMsg = context.getString(R.string.labs_background_toggle_failed, packageName)
+                    if (outcome == PackageTools.OpApplyOutcome.UNCERTAIN) {
+                        "$baseMsg (read-back unverified)"
+                    } else {
+                        baseMsg
+                    }
+                } else {
+                    context.getString(R.string.labs_toggle_failed, packageName)
+                }
+                Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
             }
             if (feature.signal != null) {
                 withContext(Dispatchers.IO) { HidingWatchService.refresh(context) }
             }
-            blocked = withContext(Dispatchers.IO) { readBlocked(feature, context) }
+            val (_, refreshed, refreshedTransition) = withContext(Dispatchers.IO) {
+                controller.loadBlocked(feature.name)
+            }
+            blocked = if (outcome == PackageTools.OpApplyOutcome.APPLIED) updated else refreshed
+            transitionWarning = refreshedTransition?.let { state ->
+                "Previous transition was incomplete ($state). Review apps and retry."
+            }
             if (feature == AppToggleFeature.FIREWALL) {
                 firewallChainEnabled = withContext(Dispatchers.IO) {
                     PackageTools.firewallChainEnabled()
@@ -516,46 +532,21 @@ fun LabsToggleScreen(
     fun setGate(checked: Boolean) {
         gateOn = checked
         scope.launch {
-            // Whether the platform refused to put something back, which is the one outcome the
-            // switch is not allowed to hide.
-            var refused = false
-            val now = withContext(Dispatchers.IO) {
-                val signal = feature.signal
-                if (signal != null) {
-                    Hiding.setSignalEnabled(signal, checked)
-                } else {
-                    // The two lists that are about an app op have no rule of their own - what they
-                    // act on is what the platform reports - so the gate keeps the list itself: off
-                    // writes it down and puts every app on it back, on puts those apps back again.
-                    // A round trip therefore returns exactly what was there, which is what makes
-                    // offering it safe.
-                    val key = feature.name
-                    if (checked) {
-                        BlockedGates.kept(key).forEach { app -> writeBlocked(app, true) }
-                        BlockedGates.setEnabled(key, true)
-                    } else {
-                        // Only a list that was actually put back is remembered, and only then is
-                        // the gate switched off: reporting off over apps the platform still blocks
-                        // is a switch that says it worked while nothing changed, which is how this
-                        // was reported (issue #101).
-                        val stayed = blocked.filterNot { app -> writeBlocked(app, false) }
-                        if (stayed.isEmpty()) {
-                            BlockedGates.setKept(key, blocked)
-                            BlockedGates.setEnabled(key, false)
-                        } else {
-                            refused = true
-                            BlockedGates.setEnabled(key, true)
-                        }
-                    }
-                }
-                // The watch starts and stops with the gates, so it is told to look again: turning
-                // the last one off has nothing left to do.
+            val result = withContext(Dispatchers.IO) {
+                val outcome = controller.setGateEnabled(
+                    featureKey = feature.name,
+                    enabled = checked,
+                    currentBlocked = blocked
+                )
+                // The watch starts and stops with the gates, so it is told to look again.
                 HidingWatchService.refresh(context)
-                readBlocked(feature, context)
+                outcome
             }
-            blocked = now
-            if (refused) {
-                Toast.makeText(context, R.string.labs_gate_stays_on, Toast.LENGTH_SHORT).show()
+            gateOn = result.gateEnabled
+            blocked = result.blockedPackages
+            transitionWarning = if (result.partialState) result.errorMessage else null
+            result.errorMessage?.let { msg ->
+                Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
             }
             version++
         }
@@ -1077,7 +1068,7 @@ private suspend fun readBlocked(
     !BlockedGates.isEnabled(feature.name) -> BlockedGates.kept(feature.name)
 
     // One command for every app in the mode.
-    feature == AppToggleFeature.AUTOSTART -> PackageTools.readOpDeniedInstalled(feature.op)
+    feature == AppToggleFeature.AUTOSTART -> PackageTools.readOpRestrictedInstalled(feature.op)
 
     // This app's own record; the platform cannot be asked for the list.
     else -> PackageTools.readFirewallBlocked(context)
