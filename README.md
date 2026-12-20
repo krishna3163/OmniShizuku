@@ -257,7 +257,9 @@ adb install -r OmniShizuku.apk
 
 ### Important Notes
 
-- If you have the original Shizuku installed, you can usually install OmniShizuku alongside it, or replace it. Check compatibility for your use case.
+- **Default build (`com.krishna.omnishizuku`):** Uses a different package identity from official Shizuku (`moe.shizuku.privileged.api`). Most apps that use the standard Shizuku API work with OmniShizuku without installing separate Shizuku, while apps that hardcode the `moe.shizuku.privileged.api` package name (such as **Hex Installer**, `project.vivid.hex.bodhi`) may not detect the default build.
+- **Shizuku-compatible build (`-PshizukuCompat=true`):** Builds OmniShizuku with `applicationId "moe.shizuku.privileged.api"` as a drop-in replacement for official Shizuku. You must uninstall official Shizuku (or Shizuku-Next) first before installing it. See [Shizuku-Compatible Build (`-PshizukuCompat=true`)](#shizuku-compatible-build--pshizukucompattrue) below.
+- **Installing alongside stock Shizuku:** Because default OmniShizuku still shares certain permission names and provider authorities with stock Shizuku, installing both side by side without modification can fail with Android package conflicts. See the community workaround in [docs/side-by-side-patch.md](docs/side-by-side-patch.md).
 - Some features require specific Android versions or device capabilities.
 - For call recording features, additional permissions may be required depending on Android version.
 
@@ -310,6 +312,44 @@ cd OmniShizuku
 ```
 
 The debug APK will be located at: `manager/build/outputs/apk/debug/manager-debug.apk`
+
+### Shizuku-Compatible Build (`-PshizukuCompat=true`)
+
+Some third-party apps — including **Hex Installer** (`project.vivid.hex.bodhi`) — explicitly look for the official Shizuku package identity (`moe.shizuku.privileged.api`) rather than discovering alternate forks. OmniShizuku provides an opt-in Gradle property (`-PshizukuCompat=true`, added in PR #885) to build a drop-in variant with that package identity without modifying default builds or CI tasks.
+
+```bash
+# Build Shizuku-compatible release APK (requires signing configuration)
+./gradlew :manager:assembleRelease -PshizukuCompat=true
+```
+
+#### Default vs. Compatible Build
+
+| Property | Default build | Shizuku-compatible build (`-PshizukuCompat=true`) |
+| --- | --- | --- |
+| **`applicationId`** | `com.krishna.omnishizuku` | `moe.shizuku.privileged.api` |
+| **`BuildConfig.SHIZUKU_COMPAT_BUILD`** | `false` | `true` |
+| **API v23 permission** | `com.krishna.omnishizuku.permission.API_V23` | `moe.shizuku.privileged.api.permission.API_V23` |
+| **Copied APK name (`out/apk/`)** | `omnishizuku-<versionPrefix>-<buildType>.apk` | `omnishizuku-<versionPrefix>-shizukuCompat-<buildType>.apk` |
+| **Official Shizuku installed?** | Different `applicationId`; see [side-by-side patch](docs/side-by-side-patch.md) if Android reports permission/provider conflicts | **Must uninstall** official Shizuku / Shizuku-Next (or any app using `moe.shizuku.privileged.api`) first |
+
+*Note: `copyDebugManagerApk` and `copyReleaseManagerApk` in `manager/build.gradle` copy the generated APK into `out/apk/` and add the `-shizukuCompat` tag only when `-PshizukuCompat=true` is passed.*
+
+#### FAQ & Troubleshooting
+
+- **Do I need to install separate Shizuku after installing OmniShizuku?**
+  Usually no. Most apps using the Shizuku API work with OmniShizuku alone. You only need the `-PshizukuCompat=true` build (or stock Shizuku via the [side-by-side patch](docs/side-by-side-patch.md)) for apps that explicitly check for `moe.shizuku.privileged.api`.
+- **Does `-PshizukuCompat=true` guarantee compatibility with every app?**
+  No. It only switches `applicationId` and `${applicationId}.permission.API_V23` references (via `manager/build.gradle` and `manager/src/main/AndroidManifest.xml`). Apps that enforce signing-certificate checks, specific upstream versions, or OEM/Android-version restrictions may still fail or behave differently.
+- **Do I have to uninstall the default OmniShizuku build before installing the compatible build?**
+  No, they have different package IDs (`com.krishna.omnishizuku` vs. `moe.shizuku.privileged.api`), so they do not replace each other in place. However, you **must** uninstall official Shizuku or Shizuku-Next before installing the `-shizukuCompat` APK (and avoid running both OmniShizuku variants simultaneously, as permission/provider names can still collide).
+- **`INSTALL_FAILED_UPDATE_INCOMPATIBLE` when installing the compatible build:**
+  An app with package ID `moe.shizuku.privileged.api` is already installed with a different signing key. Uninstall the existing official Shizuku / Shizuku-Next (or previously installed differently-signed compat build) first, then install the new APK.
+- **`INSTALL_FAILED_DUPLICATE_PERMISSION` or `INSTALL_FAILED_CONFLICTING_PROVIDER`:**
+  This occurs when two builds share Shizuku permission names or provider authorities (such as installing default OmniShizuku alongside stock Shizuku). Either switch to the single `-shizukuCompat` drop-in build, or follow [docs/side-by-side-patch.md](docs/side-by-side-patch.md) if you specifically need both installed.
+- **App (e.g., Hex Installer) still does not detect OmniShizuku:**
+  1. Confirm the installed APK filename includes `-shizukuCompat` and its package name is `moe.shizuku.privileged.api` (for example via `adb shell pm list packages moe.shizuku.privileged.api`).
+  2. Verify the OmniShizuku service is running and that you granted Shizuku permission to the target app.
+  3. Confirm no other Shizuku fork is competing on the device.
 
 ### Build Requirements
 

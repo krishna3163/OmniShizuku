@@ -40,9 +40,14 @@
     <string name="labs_tools_count">%1$d tools</string>
     <string name="labs_total_tools">%1$d tools available</string>
     <string name="labs_firewall_desc">Control per-app network access. Blocked apps are denied network access where supported by the backend.</string>
-    <string name="labs_autostart_desc">Manage Android\'s RUN_ANY_IN_BACKGROUND AppOp. This restricts background execution where supported; it does not universally block boot receivers or monitor background activity. Requires Shizuku/ADB.</string>
+    <string name="labs_autostart_desc">Manage Android\'s RUN_ANY_IN_BACKGROUND AppOp (reads both deny and ignore modes). This restricts background execution where supported; it does not launch apps at boot, universally block boot receivers, or monitor background activity. Existing untracked deny/ignore modes are preserved rather than reset. Requires Shizuku/ADB.</string>
     <string name="labs_filter_background_allowed">Background allowed</string>
+    <string name="tab_background_execution_control">Background Execution Control</string>
     <string name="labs_filter_background_restricted">Background restricted</string>
+    <string name="labs_toggle_failed">Could not update %1$s</string>
+    <string name="labs_background_toggle_failed">Could not change background restriction for %1$s (refused or existing untracked mode preserved)</string>
+    <string name="labs_gate_partial_enable">Could not re-enable: %1$d of %2$d apps failed (%3$s). List stays paused.</string>
+    <string name="labs_gate_partial_disable">Could not pause: %1$d of %2$d apps failed (%3$s). List stays on.</string>
     <string name="labs_hiding_desc">Manage app visibility for selected system signals. Availability and behavior depend on device and backend.</string>
     <string name="labs_force_dark_desc">Force dark mode for supported apps. Toggling may close the target app to apply changes.</string>
     <string name="labs_hiding_screen_desc">Choose a hiding mode, then select which apps should see that signal hidden. Behavior depends on device and backend.</string>
