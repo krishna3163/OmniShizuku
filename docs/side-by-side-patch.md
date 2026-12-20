@@ -3,6 +3,8 @@
 This guide and helper script (`scripts/patch_side_by_side.sh`) let you produce a locally re-signed OmniShizuku APK that installs **alongside stock Shizuku** (`moe.shizuku.privileged.api`) without uninstalling stock Shizuku.
 
 > **Status:** Community workaround / local repacking guide. For official builds, follow releases on `krishna3163/OmniShizuku`.
+>
+> **Looking to replace stock Shizuku for apps that hardcode `moe.shizuku.privileged.api` (such as Hex Installer)?** Use the built-in `-PshizukuCompat=true` Gradle build option instead — see [Shizuku-Compatible Build (`-PshizukuCompat=true`)](../README.md#shizuku-compatible-build--pshizukucompattrue). This side-by-side patch is only for keeping default OmniShizuku (`com.krishna.omnishizuku`) installed *alongside* stock Shizuku.
 
 ## Why conflicts happen
 
