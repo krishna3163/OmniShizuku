@@ -16,7 +16,10 @@ import moe.shizuku.manager.manage.PackageTools
 import moe.shizuku.manager.module.AdbModule
 import moe.shizuku.manager.module.AdbModuleManager
 import moe.shizuku.manager.module.ModuleCatalog
+import moe.shizuku.manager.module.ModuleCatalogException
 import moe.shizuku.manager.module.ReleaseAsset
+import kotlinx.serialization.SerializationException
+import java.io.IOException
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
 import moe.shizuku.manager.module.update.AppUpdateInstaller
@@ -314,20 +317,28 @@ object LabPluginManager {
                             ModuleCatalog.latestRelease(repo)?.let {
                                 selectBestApkAsset(it.assets, packageName)
                             }
-                        } catch (e: kotlinx.coroutines.CancellationException) {
-                            throw e
-                        } catch (e: Exception) {
+                        } catch (e: ModuleCatalogException) {
                             Log.w(TAG, "Unable to fetch latest release for $repo: ${e.message}")
+                            null
+                        } catch (e: IOException) {
+                            Log.w(TAG, "Unable to fetch latest release for $repo: ${e.message}")
+                            null
+                        } catch (e: SerializationException) {
+                            Log.w(TAG, "Unable to parse latest release for $repo: ${e.message}")
                             null
                         }
                         latestAsset?.url ?: try {
                             ModuleCatalog.releases(repo).firstNotNullOfOrNull { rel ->
                                 selectBestApkAsset(rel.assets, packageName)?.url
                             }
-                        } catch (e: kotlinx.coroutines.CancellationException) {
-                            throw e
-                        } catch (e: Exception) {
+                        } catch (e: ModuleCatalogException) {
                             Log.w(TAG, "Unable to fetch releases for $repo: ${e.message}")
+                            null
+                        } catch (e: IOException) {
+                            Log.w(TAG, "Unable to fetch releases for $repo: ${e.message}")
+                            null
+                        } catch (e: SerializationException) {
+                            Log.w(TAG, "Unable to parse releases for $repo: ${e.message}")
                             null
                         }
                     } else null
@@ -371,10 +382,14 @@ object LabPluginManager {
                         onStatus("Checking release ZIP for $repo...")
                         try {
                             ModuleCatalog.latestRelease(repo)?.moduleZip?.url
-                        } catch (e: kotlinx.coroutines.CancellationException) {
-                            throw e
-                        } catch (e: Exception) {
+                        } catch (e: ModuleCatalogException) {
                             Log.w(TAG, "Unable to fetch latest release ZIP for $repo: ${e.message}")
+                            null
+                        } catch (e: IOException) {
+                            Log.w(TAG, "Unable to fetch latest release ZIP for $repo: ${e.message}")
+                            null
+                        } catch (e: SerializationException) {
+                            Log.w(TAG, "Unable to parse latest release ZIP for $repo: ${e.message}")
                             null
                         }
                     } else null

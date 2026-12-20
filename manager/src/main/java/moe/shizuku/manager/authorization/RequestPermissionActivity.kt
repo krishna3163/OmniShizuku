@@ -344,6 +344,9 @@ class RequestPermissionActivity : AppActivity() {
             if (ShizukuSettings.isShizukuWhitelistEnabled()) {
                 val isGranted = try {
                     AuthorizationManager.granted(ai.packageName, uid)
+                } catch (e: SecurityException) {
+                    LOGGER.w(e, "Shizuku whitelist permission check denied by remote service")
+                    false
                 } catch (_: Throwable) {
                     false
                 }
@@ -488,10 +491,28 @@ class RequestPermissionActivity : AppActivity() {
                         } else {
                             if (onetime) {
                                 AuthorizationManager.markOneTime(uid, true)
+                                setShizukuResult(uid, pid, requestCode, allowed = true, onetime = true)
                             } else {
-                                AuthorizationManager.grant(ai.packageName, uid)
+                                val granted = try {
+                                    AuthorizationManager.grant(ai.packageName, uid)
+                                    true
+                                } catch (e: SecurityException) {
+                                    LOGGER.w(e, "Failed to grant persistent Shizuku permission to ${ai.packageName} (UID $uid)")
+                                    android.widget.Toast.makeText(
+                                        this@RequestPermissionActivity,
+                                        e.localizedMessage ?: "Permission grant denied by active service",
+                                        android.widget.Toast.LENGTH_SHORT
+                                    ).show()
+                                    false
+                                }
+                                if (!granted) {
+                                    setShizukuResult(uid, pid, requestCode, allowed = false, onetime = true)
+                                    setResult(RESULT_CANCELED)
+                                    finish()
+                                    return
+                                }
+                                setShizukuResult(uid, pid, requestCode, allowed = true, onetime = false)
                             }
-                            setShizukuResult(uid, pid, requestCode, allowed = true, onetime = onetime)
                         }
                         setResult(RESULT_OK)
                         finish()

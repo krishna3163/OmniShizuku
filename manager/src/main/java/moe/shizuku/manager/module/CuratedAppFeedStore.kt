@@ -402,10 +402,14 @@ object CuratedAppFeedStore {
                 onStatus("Checking latest release on $repo...")
                 val rel = try {
                     ModuleCatalog.latestRelease(repo)
-                } catch (e: kotlinx.coroutines.CancellationException) {
-                    throw e
-                } catch (e: Exception) {
+                } catch (e: ModuleCatalogException) {
                     android.util.Log.w("CuratedAppFeedStore", "Unable to fetch latest release for $repo: ${e.message}")
+                    null
+                } catch (e: java.io.IOException) {
+                    android.util.Log.w("CuratedAppFeedStore", "Unable to fetch latest release for $repo: ${e.message}")
+                    null
+                } catch (e: kotlinx.serialization.SerializationException) {
+                    android.util.Log.w("CuratedAppFeedStore", "Unable to parse latest release for $repo: ${e.message}")
                     null
                 }
                 rel?.assets?.firstOrNull { it.name.endsWith(".apk", ignoreCase = true) }?.url
