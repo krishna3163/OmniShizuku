@@ -69,7 +69,12 @@ enum class OpMode(val id: String) {
 
     companion object {
         fun from(value: String?): OpMode =
-            entries.firstOrNull { it.id == value?.lowercase() } ?: DEFAULT
+            fromStrict(value) ?: DEFAULT
+
+        fun fromStrict(value: String?): OpMode? {
+            val normalized = value?.trim()?.lowercase() ?: return null
+            return entries.firstOrNull { it.id == normalized }
+        }
     }
 }
 
@@ -391,17 +396,76 @@ object PackageTools {
     private fun readBucket(context: Context, packageName: String): StandbyBucket? =
         StandbyBucket.from(runShellCommand("am get-standby-bucket $packageName"))
 
-    /** The mode one op is in, or the default when it has never been set. */
-    private fun readOp(packageName: String, op: String): OpMode {
-        val output = runShellCommand("cmd appops get $packageName $op") ?: return OpMode.DEFAULT
-        val line = output.lineSequence().lastOrNull { it.isNotBlank() } ?: return OpMode.DEFAULT
-        val value = line.substringAfterLast(':')
+    /**
+     * Outcome of attempting to apply an AppOp mode change with read-back verification.
+     *
+     * [UNCERTAIN] distinguishes a dispatched write whose read-back failed or was inconclusive
+     * from a safely rejected operation ([FAILED_UNCHANGED]), ensuring callers never treat an
+     * uncertain platform state as unchanged or clear original-mode metadata.
+     */
+    internal enum class OpApplyOutcome {
+        APPLIED,
+        FAILED_UNCHANGED,
+        UNCERTAIN
+    }
+
+    /** Whether [mode] represents a restricted AppOp state (`deny` or `ignore`). */
+    internal fun isRestrictedOpMode(mode: OpMode): Boolean =
+        mode == OpMode.DENY || mode == OpMode.IGNORE
+
+    /**
+     * Parses `cmd appops get <pkg> <op>` output strictly.
+     *
+     * Returns `null` when shell output is unavailable, blank, or malformed (for example an error
+     * line, missing colon, or unrecognized mode token), so callers never treat unknown state as
+     * an explicit [OpMode.DEFAULT].
+     */
+    internal fun parseOpModeOutput(output: String?): OpMode? {
+        if (output.isNullOrBlank()) return null
+        val lines = output.lineSequence().map { it.trim() }.filter { it.isNotEmpty() }.toList()
+        if (lines.isEmpty()) return null
+        val last = lines.last()
+        if (last.equals("No operations.", ignoreCase = true)) return OpMode.DEFAULT
+        if (last.startsWith("Error", ignoreCase = true) ||
+            last.contains("Exception", ignoreCase = true) ||
+            !last.contains(':')
+        ) {
+            return null
+        }
+        val value = last.substringAfterLast(':')
             .trim()
             .substringBefore(';')
             .trim()
             .substringBefore(' ')
-        return OpMode.from(value)
+        return OpMode.fromStrict(value)
     }
+
+    /**
+     * Determines which AppOp mode to apply when removing a restriction.
+     *
+     * - If an original mode was captured before OmniShizuku modified the app, restore that exact
+     *   mode (preserving an existing `ignore` or `deny` instead of resetting it).
+     * - If no original mode was captured and the app is currently restricted (`deny` or `ignore`),
+     *   return `null` so the caller preserves the externally configured restriction and reports a
+     *   recoverable failure rather than resetting system policy.
+     * - If already unrestricted (`allow` or `default`), return [currentMode].
+     */
+    internal fun resolveUnblockTargetMode(
+        currentMode: OpMode,
+        savedOriginalMode: OpMode?
+    ): OpMode? = when {
+        savedOriginalMode != null -> savedOriginalMode
+        isRestrictedOpMode(currentMode) -> null
+        else -> currentMode
+    }
+
+    /** Reads the current AppOp mode strictly, returning `null` if unavailable or malformed. */
+    fun readOpMode(packageName: String, op: String): OpMode? =
+        parseOpModeOutput(runShellCommand("cmd appops get $packageName $op"))
+
+    /** The mode one op is in, or the default when it has never been set. */
+    private fun readOp(packageName: String, op: String): OpMode =
+        readOpMode(packageName, op) ?: OpMode.DEFAULT
 
     private fun isBatteryUnrestricted(context: Context, packageName: String): Boolean {
         val output = runShellCommand("dumpsys deviceidle whitelist") ?: return false
@@ -493,19 +557,141 @@ object PackageTools {
      * would report a change that never happened. Reading the op back is the difference
      * between a switch that works and one that lies.
      */
-    fun setOp(context: Context, packageName: String, op: String, mode: OpMode): Boolean {
-        if (!PackageNameValidator.isValid(packageName) || OPS.none { it.first == op }) return false
-        shellOk("cmd appops set $packageName $op ${mode.id}")
-        return readOp(packageName, op) == mode
+    internal fun setOpWithOutcome(
+        context: Context,
+        packageName: String,
+        op: String,
+        mode: OpMode
+    ): OpApplyOutcome {
+        if (!PackageNameValidator.isValid(packageName) || OPS.none { it.first == op }) {
+            return OpApplyOutcome.FAILED_UNCHANGED
+        }
+        val dispatched = shellOk("cmd appops set $packageName $op ${mode.id}")
+        val after = readOpMode(packageName, op)
+        return when {
+            after == mode -> OpApplyOutcome.APPLIED
+            dispatched || after == null -> OpApplyOutcome.UNCERTAIN
+            else -> OpApplyOutcome.UNCERTAIN
+        }
     }
 
-    /** Sets [op] for one app to allowed or denied, and reports whether it took. */
+    fun setOp(context: Context, packageName: String, op: String, mode: OpMode): Boolean =
+        setOpWithOutcome(context, packageName, op, mode) == OpApplyOutcome.APPLIED
+
+    /**
+     * Pure, testable restriction/restoration flow with strict original-mode preservation and
+     * explicit [OpApplyOutcome.UNCERTAIN] handling when read-back verification fails.
+     *
+     * - Never overwrites an already-captured original mode on retries.
+     * - Never resets an untracked `deny` or `ignore` mode to `default`/`allow`.
+     * - Never deletes original-mode metadata on [OpApplyOutcome.UNCERTAIN] or until read-back
+     *   confirms restoration.
+     */
+    internal fun applyOpBlockedWithOutcome(
+        readMode: () -> OpMode?,
+        writeAndVerifyMode: (OpMode) -> OpApplyOutcome,
+        readSavedOriginal: () -> OpMode?,
+        saveOriginal: (OpMode) -> Unit,
+        clearOriginal: () -> Unit,
+        blocked: Boolean
+    ): OpApplyOutcome {
+        val current = readMode() ?: return OpApplyOutcome.FAILED_UNCHANGED
+        val savedOriginal = readSavedOriginal()
+
+        if (blocked) {
+            if (savedOriginal == null) {
+                saveOriginal(current)
+            }
+            if (isRestrictedOpMode(current)) {
+                return OpApplyOutcome.APPLIED
+            }
+            val outcome = writeAndVerifyMode(OpMode.DENY)
+            if (outcome == OpApplyOutcome.FAILED_UNCHANGED && savedOriginal == null) {
+                val after = readMode()
+                if (after == current) {
+                    clearOriginal()
+                }
+            }
+            return outcome
+        } else {
+            val target = resolveUnblockTargetMode(current, savedOriginal)
+                ?: return OpApplyOutcome.FAILED_UNCHANGED
+            if (target == current) {
+                if (savedOriginal != null) {
+                    clearOriginal()
+                }
+                return OpApplyOutcome.APPLIED
+            }
+            val outcome = writeAndVerifyMode(target)
+            if (outcome == OpApplyOutcome.APPLIED && savedOriginal != null) {
+                clearOriginal()
+            }
+            return outcome
+        }
+    }
+
+    /** Boolean wrapper kept for existing unit tests and callers. */
+    internal fun applyOpBlockedWithModeTracking(
+        readMode: () -> OpMode?,
+        writeAndVerifyMode: (OpMode) -> Boolean,
+        readSavedOriginal: () -> OpMode?,
+        saveOriginal: (OpMode) -> Unit,
+        clearOriginal: () -> Unit,
+        blocked: Boolean
+    ): Boolean = applyOpBlockedWithOutcome(
+        readMode = readMode,
+        writeAndVerifyMode = { target ->
+            if (writeAndVerifyMode(target)) OpApplyOutcome.APPLIED
+            else OpApplyOutcome.FAILED_UNCHANGED
+        },
+        readSavedOriginal = readSavedOriginal,
+        saveOriginal = saveOriginal,
+        clearOriginal = clearOriginal,
+        blocked = blocked
+    ) == OpApplyOutcome.APPLIED
+
+    internal fun setOpBlockedWithOutcome(
+        context: Context,
+        packageName: String,
+        op: String,
+        blocked: Boolean,
+        gateKey: String? = null
+    ): OpApplyOutcome {
+        if (!PackageNameValidator.isValid(packageName) || OPS.none { it.first == op }) {
+            return OpApplyOutcome.FAILED_UNCHANGED
+        }
+        return applyOpBlockedWithOutcome(
+            readMode = { readOpMode(packageName, op) },
+            writeAndVerifyMode = { target -> setOpWithOutcome(context, packageName, op, target) },
+            readSavedOriginal = {
+                gateKey?.let { OpMode.fromStrict(BlockedGates.originalMode(it, packageName)) }
+            },
+            saveOriginal = { mode ->
+                if (gateKey != null) BlockedGates.setOriginalMode(gateKey, packageName, mode.id)
+            },
+            clearOriginal = {
+                if (gateKey != null) BlockedGates.setOriginalMode(gateKey, packageName, null)
+            },
+            blocked = blocked
+        )
+    }
+
+    /**
+     * Restricts or unrestricts [op] for one app while preserving prior AppOp modes under [gateKey].
+     *
+     * When [blocked] is `true`, an existing `ignore` or `deny` restriction is kept intact.
+     * When [blocked] is `false`, only a previously captured original mode is restored; an untracked
+     * `deny` or `ignore` restriction is left untouched and reported as `false`.
+     */
     fun setOpBlocked(
         context: Context,
         packageName: String,
         op: String,
-        blocked: Boolean
-    ): Boolean = setOp(context, packageName, op, if (blocked) OpMode.DENY else OpMode.ALLOW)
+        blocked: Boolean,
+        gateKey: String? = null
+    ): Boolean =
+        setOpBlockedWithOutcome(context, packageName, op, blocked, gateKey) ==
+            OpApplyOutcome.APPLIED
 
     fun setBucket(context: Context, packageName: String, bucket: StandbyBucket): Boolean {
         if (!PackageNameValidator.isValid(packageName)) return false
@@ -626,25 +812,42 @@ object PackageTools {
      * query-op` prints a package name per line: one shell round trip answers for six hundred
      * apps instead of six hundred of them.
      */
+    private val PACKAGE_NAME_REGEX = Regex("""^[a-zA-Z][a-zA-Z0-9_]*(\.[a-zA-Z0-9_]+)+$""")
+
     fun readOpDenied(op: String): Set<String> =
         parseOpDenied(runShellCommand("cmd appops query-op $op deny"))
 
     /**
-     * The names `cmd appops query-op` printed, and only the ones that are names.
+     * The packages with [op] in either restricted mode (`deny` or `ignore`).
+     */
+    fun readOpRestricted(op: String): Set<String> =
+        parseOpDenied(runShellCommand("cmd appops query-op $op deny")) +
+            parseOpDenied(runShellCommand("cmd appops query-op $op ignore"))
+
+    /**
+     * The names `cmd appops query-op` printed, and only the ones that are valid package names.
      *
-     * A line that is not a package name is not a package. `query-op` is asked for an op by the
-     * name the framework gives it, and a name this platform does not have makes the command
-     * print something else entirely - which the screen then counted as one blocked app, with no
-     * row to show for it. A package name never contains a space and never starts with a dash, so
-     * anything that does is the command talking rather than an app.
+     * A line that is not a package name (headers, warnings, error messages, flags, or blank lines)
+     * is discarded so malformed shell output is never counted as a restricted app.
      */
     internal fun parseOpDenied(output: String?): Set<String> =
         output
             ?.lineSequence()
             ?.map { it.trim() }
-            ?.filter { it.isNotEmpty() && it.none { c -> c.isWhitespace() } && !it.startsWith("-") }
+            ?.filter {
+                it.isNotEmpty() &&
+                    !it.startsWith("-") &&
+                    !it.endsWith(":") &&
+                    PACKAGE_NAME_REGEX.matches(it)
+            }
             ?.toSet()
             ?: emptySet()
+
+    /** Pure helper filtering [packages] down to those present in [installed]. */
+    internal fun filterInstalledPackages(
+        packages: Set<String>,
+        installed: Set<String>
+    ): Set<String> = packages intersect installed
 
     /**
      * The installed packages, by name, in one command.
@@ -671,7 +874,13 @@ object PackageTools {
      * from here, and is not something to claim anything about.
      */
     fun readOpDeniedInstalled(op: String): Set<String> =
-        readOpDenied(op) intersect installedPackageNames()
+        filterInstalledPackages(readOpDenied(op), installedPackageNames())
+
+    /**
+     * The installed packages with [op] in a restricted mode (`deny` or `ignore`).
+     */
+    fun readOpRestrictedInstalled(op: String): Set<String> =
+        filterInstalledPackages(readOpRestricted(op), installedPackageNames())
 
     /**
      * The packages this app has blocked with the platform's firewall, as far as it knows.

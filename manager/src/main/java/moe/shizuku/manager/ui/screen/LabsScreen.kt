@@ -388,7 +388,7 @@ fun LabsScreen(
                 AppToggleFeature.AUTOSTART.icon,
                 Detail.AUTOSTART,
                 LabCategory.APP_MANAGEMENT,
-                "auto start startup launch at boot"
+                "background execution run_any_in_background auto start startup launch at boot"
             ),
             // The six hiding modes are one row rather than six: they are the same list with a
             // different setting behind it, and six rows of the same shape was most of the list.
@@ -1913,7 +1913,7 @@ private fun activeFeatures(context: Context): Set<Detail> = buildSet {
                 else 0
 
             feature == AppToggleFeature.AUTOSTART ->
-                PackageTools.readOpDeniedInstalled(feature.op).size
+                PackageTools.readOpRestrictedInstalled(feature.op).size
             else -> PackageTools.readFirewallBlocked(context).size
         }
 
