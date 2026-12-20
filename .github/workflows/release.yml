@@ -317,6 +317,12 @@ jobs:
           name: manager-debug-apk
           path: debug-artifacts
 
+      - name: Download shizukuCompat APK
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: manager-shizuku-compat-apk
+          path: compat-artifacts
+
       - name: Create release and upload signed artifacts
         env:
           GH_TOKEN: ${{ github.token }}
@@ -335,6 +341,11 @@ jobs:
             --debug-dir debug-artifacts \
             --out-dir release-assets \
             --notes-out release-notes.md \
+          COMPAT_SRC=$(ls compat-artifacts/*.apk | head -n 1)
+          if [ -f "$COMPAT_SRC" ]; then
+            cp "$COMPAT_SRC" "release-assets/06-omnishizuku-${TAG}-shizuku-compat-release.apk"
+            printf '\n### Which APK to Download\n- **01–03 (`universal` / `arm64-v8a` / `armeabi-v7a`)**: Recommended for most users (`com.krishna.omnishizuku`).\n- **06 (`shizuku-compat-release.apk`)**: For **Hex Installer** and legacy apps that hardcode `moe.shizuku.privileged.api`.\n' >> release-notes.md
+          fi
             --latest-dir latest-assets \
             --latest-label latest \
             --latest-notes-out latest-notes.md \
