@@ -41,6 +41,7 @@
 - [Credits & Acknowledgments](#-credits--acknowledgments)
 - [License](#-license)
 - [Support](#-support)
+- [Star History](#-star-history)
 
 ---
 
@@ -532,3 +533,15 @@ New to OmniShizuku? Watch this tutorial to learn how to use the app and explore 
 </p>
 
 Special thanks to **Tech Karan** for creating and sharing this helpful tutorial with the OmniShizuku community. ❤️
+
+---
+
+## ⭐ Star History
+
+<a href="https://www.star-history.com/#krishna3163/OmniShizuku&Date">
+ <picture>
+   <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=krishna3163/OmniShizuku&type=Date&theme=dark" />
+   <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/svg?repos=krishna3163/OmniShizuku&type=Date" />
+   <img alt="Star History Chart" src="https://api.star-history.com/svg?repos=krishna3163/OmniShizuku&type=Date" />
+ </picture>
+</a>
