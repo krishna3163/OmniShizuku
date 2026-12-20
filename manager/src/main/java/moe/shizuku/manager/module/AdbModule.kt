@@ -64,7 +64,9 @@ data class AdbModule(
 data class ModuleActionResult(
     val exitCode: Int,
     val stdout: String,
-    val stderr: String
+    val stderr: String,
+    val status: AxPluginExecutionStatus = AxPluginExecutionStatus.fromExitCode(exitCode),
+    val summary: AxPluginExecutionSummary? = null
 ) {
     val combinedOutput: String
         get() = buildString {
