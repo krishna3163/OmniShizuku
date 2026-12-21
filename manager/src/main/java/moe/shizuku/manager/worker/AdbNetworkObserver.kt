@@ -15,6 +15,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeout
+import moe.shizuku.manager.ktx.isUserUnlockedCompat
 import moe.shizuku.manager.ShizukuSettings
 import moe.shizuku.manager.receiver.ShizukuReceiverStarter
 import rikka.shizuku.Shizuku
@@ -98,6 +99,7 @@ object AdbNetworkObserver {
             return
         }
         if (!ShizukuSettings.getStartOnBootAdb()) return
+        if (!app.applicationContext.isUserUnlockedCompat()) return
 
         synchronized(this) {
             val now = android.os.SystemClock.elapsedRealtime()
