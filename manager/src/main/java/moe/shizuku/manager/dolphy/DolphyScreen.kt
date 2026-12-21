@@ -90,6 +90,7 @@ fun DolphyScreen(
     val context = LocalContext.current
     val openFullDolphyEnhanced: () -> Unit = {
         runCatching {
+            com.droid.dolphy.DolphyHostInit.ensureInitialized(context)
             val intent = Intent(context, Class.forName("com.droid.dolphy.MainActivity")).apply {
                 addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
             }
@@ -101,6 +102,10 @@ fun DolphyScreen(
                 Toast.LENGTH_LONG
             ).show()
         }
+    }
+    LaunchedEffect(Unit) {
+        openFullDolphyEnhanced()
+        onBackPress()
     }
     var activeTab by remember(initialSection) {
         mutableStateOf(
