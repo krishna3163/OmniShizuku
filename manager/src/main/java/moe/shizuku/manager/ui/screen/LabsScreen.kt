@@ -232,13 +232,15 @@ fun LabsScreen(
 
     // Schedule periodic sync (24h)
     LaunchedEffect(Unit) {
-        val workRequest = PeriodicWorkRequest.Builder(LabsStoreSyncWorker::class.java, 24, TimeUnit.HOURS)
-            .build()
-        WorkManager.getInstance(context).enqueueUniquePeriodicWork(
-            LabsStoreSyncWorker.WORK_NAME,
-            ExistingPeriodicWorkPolicy.KEEP,
-            workRequest
-        )
+        if (context.isUserUnlockedCompat()) {
+            val workRequest = PeriodicWorkRequest.Builder(LabsStoreSyncWorker::class.java, 24, TimeUnit.HOURS)
+                .build()
+            WorkManager.getInstance(context).enqueueUniquePeriodicWork(
+                LabsStoreSyncWorker.WORK_NAME,
+                ExistingPeriodicWorkPolicy.KEEP,
+                workRequest
+            )
+        }
     }
 
     // Check cache staleness on resume
