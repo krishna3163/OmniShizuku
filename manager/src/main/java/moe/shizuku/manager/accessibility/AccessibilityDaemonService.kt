@@ -72,6 +72,11 @@ class AccessibilityDaemonService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        // Always satisfy startForegroundService() contract on repeated starts.
+        if (!runCatching { startAsForeground() }.isSuccess) {
+            stopSelf(startId)
+            return START_NOT_STICKY
+        }
         // Restart the heartbeat if the system killed and re-created us.
         if (heartbeatJob?.isActive != true) {
             startHeartbeat()
