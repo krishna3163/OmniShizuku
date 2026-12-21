@@ -82,8 +82,8 @@ dependencies {
     implementation("io.ktor:ktor-server-cors:3.0.1")
     implementation("io.ktor:ktor-serialization-kotlinx-json:3.0.1")
     implementation("com.google.zxing:core:3.5.4")
-    implementation("dev.rikka.shizuku:api:13.1.5")
-    implementation("dev.rikka.shizuku:provider:13.1.5")
+    implementation(project(":api"))
+    implementation(project(":provider"))
 
     // Aligned with OmniShizuku patched Rhino (CVE-2025-66453 fix)
     implementation("org.mozilla:rhino:1.7.15.1")
