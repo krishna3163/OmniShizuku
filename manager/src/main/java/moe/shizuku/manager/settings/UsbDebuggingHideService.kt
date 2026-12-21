@@ -42,7 +42,14 @@ class UsbDebuggingHideService : Service() {
         watchJob = serviceScope.launch { watch() }
     }
 
-    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int = START_STICKY
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        // Always satisfy startForegroundService() contract on repeated starts.
+        if (!runCatching { startAsForeground() }.isSuccess) {
+            stopSelf(startId)
+            return START_NOT_STICKY
+        }
+        return START_STICKY
+    }
 
     override fun onDestroy() {
         watchJob?.cancel()
