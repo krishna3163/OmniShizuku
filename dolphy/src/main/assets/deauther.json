@@ -1,8 +1,3 @@
-import material.icons.WifiOff
-import material.icons.Refresh
-import material.icons.PlayArrow
-import material.icons.Stop
-
 {
   "id": "com.droid.dolphy.deauther.js",
   "name": "Wi-Fi Deauther (Decl)",
