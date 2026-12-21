@@ -54,4 +54,51 @@ class MagiskModuleStoreTest {
         assertTrue(first.summary.contains("v2.0.0"))
         assertTrue(first.summary.contains("78.8k installs"))
     }
+
+    @Test
+    fun parseRemoteCatalogJsonAssignsStableIdsAndDeduplicatesCanonicalUrls() {
+        val orderedA = """
+            [
+              {"name": "Alpha", "url": "https://example.com/alpha/"},
+              {"name": "Beta", "url": "https://example.com/beta"},
+              {"name": "Alpha Dup", "url": "https://example.com/alpha"}
+            ]
+        """.trimIndent()
+        val orderedB = """
+            [
+              {"name": "Beta", "url": "https://example.com/beta"},
+              {"name": "Alpha", "url": "https://example.com/alpha"}
+            ]
+        """.trimIndent()
+
+        val a = MagiskModuleStore.parseRemoteCatalogJson(orderedA, MagiskModuleStore.CAT_AXMANAGER_PLUGIN)
+        val b = MagiskModuleStore.parseRemoteCatalogJson(orderedB, MagiskModuleStore.CAT_AXMANAGER_PLUGIN)
+
+        assertEquals(2, a.size)
+        assertEquals(2, b.size)
+        val aByName = a.associateBy { it.title }
+        val bByName = b.associateBy { it.title }
+        assertEquals(aByName["Alpha"]?.id, bByName["Alpha"]?.id)
+        assertEquals(aByName["Beta"]?.id, bByName["Beta"]?.id)
+    }
+
+    @Test
+    fun parseRemoteCatalogJsonDetailedReturnsInvalidJsonAndFiltersUnsupportedAssets() {
+        val bad = MagiskModuleStore.parseRemoteCatalogJsonDetailed("{broken", MagiskModuleStore.CAT_AXMANAGER_PLUGIN)
+        assertTrue(bad is CatalogParseResult.Error)
+        assertEquals(CatalogErrorKind.INVALID_JSON, (bad as CatalogParseResult.Error).kind)
+
+        val mixed = """
+            [
+              {"name": "Bad APK", "url": "https://example.com/files/app.apk"},
+              {"name": "Raw Script", "url": "https://example.com/files/tweak.sh"},
+              {"name": "Valid Zip", "url": "https://example.com/files/plugin.zip"}
+            ]
+        """.trimIndent()
+        val filtered = MagiskModuleStore.parseRemoteCatalogJsonDetailed(mixed, MagiskModuleStore.CAT_AXMANAGER_PLUGIN)
+        assertTrue(filtered is CatalogParseResult.Success)
+        val success = filtered as CatalogParseResult.Success
+        assertEquals(listOf("Valid Zip"), success.items.map { it.title })
+        assertEquals(2, success.skippedInvalidEntries)
+    }
 }
