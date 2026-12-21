@@ -25,7 +25,8 @@ import java.net.URL
  *
  * - Runs completely independently of Activity / Compose lifecycle.
  * - Uses foreground notification progress for user-initiated transfers.
- * - Follows redirects manually, enforcing HTTPS on every hop.
+ * - Follows redirects manually via [PluginDownloadSecurity], enforcing HTTPS, loop protection,
+ *   and a strict 5-hop cap.
  * - Supports HTTP Range resumption with ETag / Last-Modified validation.
  * - Verifies file size, SHA-256 checksum (when provided), and archive security via
  *   [PluginDownloadVerifier] and [moe.shizuku.manager.module.AxPluginInstallTransaction]
@@ -67,10 +68,12 @@ class PluginDownloadWorker(
             return@withContext Result.failure()
         }
 
-        val packagesRoot = repository.packagesDir.canonicalFile
-        val destinationFile = File(record.destinationPath).canonicalFile
-        val tempFile = File(record.tempPath).canonicalFile
-        if (!isChildPath(packagesRoot, destinationFile) || !isChildPath(packagesRoot, tempFile)) {
+        val packagesRoot = repository.packagesDir
+        val destinationFile = File(record.destinationPath)
+        val tempFile = File(record.tempPath)
+        if (!PluginDownloadSecurity.isStrictlyWithinDirectory(packagesRoot, destinationFile) ||
+            !PluginDownloadSecurity.isStrictlyWithinDirectory(packagesRoot, tempFile)
+        ) {
             repository.markFailed(
                 downloadId = downloadId,
                 errorMessage = "Invalid plugin download destination path.",
@@ -310,21 +313,19 @@ class PluginDownloadWorker(
         }
     }
 
-    /**
-     * Opens an HTTPS connection and follows redirects manually so every redirect target is
-     * validated as HTTPS (preventing silent HTTPS-to-HTTP downgrades).
-     */
     private fun openValidatedHttpsConnection(
         initialUrl: String,
         existingBytes: Long,
         etag: String?,
         lastModified: String?
     ): HttpURLConnection {
+        val visited = mutableSetOf<String>()
         var currentUrl = initialUrl
-        for (hop in 0..MAX_REDIRECTS) {
+        for (hop in 0..PluginDownloadSecurity.MAX_REDIRECTS) {
             if (!PluginDownloadKeys.isHttpsUrl(currentUrl)) {
-                throw SecurityException("Blocked non-HTTPS redirect target during plugin download.")
+                throw SecurityException("Blocked non-HTTPS plugin download URL.")
             }
+            visited.add(currentUrl)
             val conn = (URL(currentUrl).openConnection() as HttpURLConnection).apply {
                 instanceFollowRedirects = false
                 connectTimeout = CONNECT_TIMEOUT_MS
@@ -338,27 +339,17 @@ class PluginDownloadWorker(
                 }
             }
             val code = conn.responseCode
-            val isRedirect = code == HttpURLConnection.HTTP_MOVED_PERM ||
-                code == HttpURLConnection.HTTP_MOVED_TEMP ||
-                code == HttpURLConnection.HTTP_SEE_OTHER ||
-                code == 307 ||
-                code == 308
-            if (!isRedirect) {
+            if (!PluginDownloadSecurity.isRedirectStatus(code)) {
                 return conn
             }
-            val location = conn.getHeaderField("Location")?.trim().orEmpty()
+            val location = conn.getHeaderField("Location")
             conn.disconnect()
-            if (location.isEmpty() || hop == MAX_REDIRECTS) {
-                throw IOException("Too many redirects or missing Location header.")
+            when (val resolution = PluginDownloadSecurity.resolveRedirect(currentUrl, location, hop, visited)) {
+                is RedirectResolution.Follow -> currentUrl = resolution.nextUrl
+                is RedirectResolution.Reject -> throw SecurityException(resolution.reason)
             }
-            currentUrl = URL(URL(currentUrl), location).toString()
         }
         throw IOException("Redirect limit exceeded.")
-    }
-
-    private fun isChildPath(root: File, candidate: File): Boolean {
-        val rootPath = root.path.trimEnd(File.separatorChar) + File.separatorChar
-        return candidate.path.startsWith(rootPath)
     }
 
     private fun retryOrFail(
@@ -448,7 +439,6 @@ class PluginDownloadWorker(
         const val NOTIFICATION_ID_BASE = 41_000
         const val MAX_RETRY_ATTEMPTS = 3
 
-        private const val MAX_REDIRECTS = 5
         private const val CONNECT_TIMEOUT_MS = 20_000
         private const val READ_TIMEOUT_MS = 30_000
         private const val STREAM_BUFFER_SIZE = 16 * 1024
