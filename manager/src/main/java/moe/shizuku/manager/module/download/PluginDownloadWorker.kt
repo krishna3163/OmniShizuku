@@ -25,6 +25,7 @@ import java.net.URL
  *
  * - Runs completely independently of Activity / Compose lifecycle.
  * - Uses foreground notification progress for user-initiated transfers.
+ * - Follows redirects manually, enforcing HTTPS on every hop.
  * - Supports HTTP Range resumption with ETag / Last-Modified validation.
  * - Verifies file size, SHA-256 checksum (when provided), and archive security via
  *   [PluginDownloadVerifier] and [moe.shizuku.manager.module.AxPluginInstallTransaction]
@@ -66,8 +67,17 @@ class PluginDownloadWorker(
             return@withContext Result.failure()
         }
 
-        val destinationFile = File(record.destinationPath)
-        val tempFile = File(record.tempPath)
+        val packagesRoot = repository.packagesDir.canonicalFile
+        val destinationFile = File(record.destinationPath).canonicalFile
+        val tempFile = File(record.tempPath).canonicalFile
+        if (!isChildPath(packagesRoot, destinationFile) || !isChildPath(packagesRoot, tempFile)) {
+            repository.markFailed(
+                downloadId = downloadId,
+                errorMessage = "Invalid plugin download destination path.",
+                retryCount = runAttemptCount
+            )
+            return@withContext Result.failure()
+        }
         destinationFile.parentFile?.mkdirs()
 
         ensureNotificationChannel()
@@ -84,36 +94,29 @@ class PluginDownloadWorker(
         var connection: HttpURLConnection? = null
         try {
             val existingBytes = if (tempFile.isFile) tempFile.length() else 0L
-            connection = (URL(record.downloadUrl).openConnection() as HttpURLConnection).apply {
-                instanceFollowRedirects = true
-                connectTimeout = CONNECT_TIMEOUT_MS
-                readTimeout = READ_TIMEOUT_MS
-                requestMethod = "GET"
-                setRequestProperty("Accept", "application/zip, application/octet-stream, */*")
-                if (existingBytes > 0L) {
-                    setRequestProperty("Range", "bytes=$existingBytes-")
-                    record.etag?.let { setRequestProperty("If-Range", it) }
-                        ?: record.lastModified?.let { setRequestProperty("If-Range", it) }
-                }
-            }
+            connection = openValidatedHttpsConnection(
+                initialUrl = record.downloadUrl,
+                existingBytes = existingBytes,
+                etag = record.etag,
+                lastModified = record.lastModified
+            )
 
             val responseCode = connection.responseCode
             when (responseCode) {
                 HttpURLConnection.HTTP_OK,
                 HttpURLConnection.HTTP_PARTIAL -> Unit
                 416 -> {
-                    // Range not satisfiable; verify existing partial file or restart cleanly
                     if (tempFile.isFile && tempFile.length() > 0L) {
                         val verifyExisting = PluginDownloadVerifier.verifyPackage(
                             tempFile = tempFile,
                             expectedSize = record.totalBytes,
                             expectedSha256 = record.expectedSha256
                         )
-                        if (verifyExisting is PackageVerificationResult.Verified) {
-                            if (PluginDownloadVerifier.promoteAtomically(tempFile, destinationFile)) {
-                                repository.markCompleted(downloadId, verifyExisting.sha256, verifyExisting.sizeBytes)
-                                return@withContext Result.success()
-                            }
+                        if (verifyExisting is PackageVerificationResult.Verified &&
+                            PluginDownloadVerifier.promoteAtomically(tempFile, destinationFile)
+                        ) {
+                            repository.markCompleted(downloadId, verifyExisting.sha256, verifyExisting.sizeBytes)
+                            return@withContext Result.success()
                         }
                     }
                     tempFile.delete()
@@ -210,7 +213,11 @@ class PluginDownloadWorker(
                         val now = System.currentTimeMillis()
                         if (now - lastProgressEmitMillis >= PROGRESS_EMIT_INTERVAL_MS) {
                             lastProgressEmitMillis = now
-                            val pct = if (totalBytes > 0L) ((downloaded * 100L) / totalBytes).toInt().coerceIn(0, 100) else -1
+                            val pct = if (totalBytes > 0L) {
+                                ((downloaded * 100L) / totalBytes).toInt().coerceIn(0, 100)
+                            } else {
+                                -1
+                            }
                             repository.updateProgress(
                                 downloadId = downloadId,
                                 status = PluginDownloadStatus.DOWNLOADING,
@@ -253,7 +260,11 @@ class PluginDownloadWorker(
                         computedSha256 = verification.sha256,
                         finalSize = verification.sizeBytes
                     )
-                    showCompletionNotification(record.pluginName, success = true, message = "Download complete and verified.")
+                    showCompletionNotification(
+                        record.pluginName,
+                        success = true,
+                        message = "Download complete and verified."
+                    )
                     Result.success()
                 }
                 is PackageVerificationResult.Invalid -> {
@@ -263,7 +274,11 @@ class PluginDownloadWorker(
                         errorMessage = verification.reason,
                         retryCount = runAttemptCount
                     )
-                    showCompletionNotification(record.pluginName, success = false, message = verification.reason)
+                    showCompletionNotification(
+                        record.pluginName,
+                        success = false,
+                        message = verification.reason
+                    )
                     Result.failure()
                 }
             }
@@ -293,6 +308,57 @@ class PluginDownloadWorker(
         } finally {
             connection?.disconnect()
         }
+    }
+
+    /**
+     * Opens an HTTPS connection and follows redirects manually so every redirect target is
+     * validated as HTTPS (preventing silent HTTPS-to-HTTP downgrades).
+     */
+    private fun openValidatedHttpsConnection(
+        initialUrl: String,
+        existingBytes: Long,
+        etag: String?,
+        lastModified: String?
+    ): HttpURLConnection {
+        var currentUrl = initialUrl
+        for (hop in 0..MAX_REDIRECTS) {
+            if (!PluginDownloadKeys.isHttpsUrl(currentUrl)) {
+                throw SecurityException("Blocked non-HTTPS redirect target during plugin download.")
+            }
+            val conn = (URL(currentUrl).openConnection() as HttpURLConnection).apply {
+                instanceFollowRedirects = false
+                connectTimeout = CONNECT_TIMEOUT_MS
+                readTimeout = READ_TIMEOUT_MS
+                requestMethod = "GET"
+                setRequestProperty("Accept", "application/zip, application/octet-stream, */*")
+                if (existingBytes > 0L) {
+                    setRequestProperty("Range", "bytes=$existingBytes-")
+                    etag?.let { setRequestProperty("If-Range", it) }
+                        ?: lastModified?.let { setRequestProperty("If-Range", it) }
+                }
+            }
+            val code = conn.responseCode
+            val isRedirect = code == HttpURLConnection.HTTP_MOVED_PERM ||
+                code == HttpURLConnection.HTTP_MOVED_TEMP ||
+                code == HttpURLConnection.HTTP_SEE_OTHER ||
+                code == 307 ||
+                code == 308
+            if (!isRedirect) {
+                return conn
+            }
+            val location = conn.getHeaderField("Location")?.trim().orEmpty()
+            conn.disconnect()
+            if (location.isEmpty() || hop == MAX_REDIRECTS) {
+                throw IOException("Too many redirects or missing Location header.")
+            }
+            currentUrl = URL(URL(currentUrl), location).toString()
+        }
+        throw IOException("Redirect limit exceeded.")
+    }
+
+    private fun isChildPath(root: File, candidate: File): Boolean {
+        val rootPath = root.path.trimEnd(File.separatorChar) + File.separatorChar
+        return candidate.path.startsWith(rootPath)
     }
 
     private fun retryOrFail(
@@ -382,6 +448,7 @@ class PluginDownloadWorker(
         const val NOTIFICATION_ID_BASE = 41_000
         const val MAX_RETRY_ATTEMPTS = 3
 
+        private const val MAX_REDIRECTS = 5
         private const val CONNECT_TIMEOUT_MS = 20_000
         private const val READ_TIMEOUT_MS = 30_000
         private const val STREAM_BUFFER_SIZE = 16 * 1024

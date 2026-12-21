@@ -7,7 +7,9 @@ import moe.shizuku.manager.module.InstallTransactionResult
 import moe.shizuku.manager.module.ModuleProp
 import moe.shizuku.manager.module.ModulePropParseResult
 import rikka.shizuku.Shizuku
+import java.io.ByteArrayOutputStream
 import java.io.File
+import java.util.zip.ZipEntry
 import java.util.zip.ZipFile
 
 /**
@@ -53,12 +55,14 @@ object DefaultShizukuAccessChecker : ShizukuAccessChecker {
  *
  * Enforces:
  * 1. SHA-256, expected size, and ZIP security validation via [PluginDownloadVerifier].
- * 2. Strict `module.prop` parsing via [ModuleProp.parseDetailed].
+ * 2. Bounded `module.prop` reading and strict parsing via [ModuleProp.parseDetailed].
  * 3. `minSdk` compatibility check against the current Android SDK version.
  * 4. Shizuku binder availability (`pingBinder()`) and permission verification.
  * 5. Transactional install/update promotion with backup and rollback via [AxPluginInstallTransaction].
  */
 object AxPluginNativeInstaller {
+
+    private const val MAX_MODULE_PROP_BYTES = 64 * 1024
 
     fun preflight(
         packageFile: File,
@@ -80,7 +84,7 @@ object AxPluginNativeInstaller {
 
         val modulePropRaw = readModulePropFromZip(packageFile)
             ?: return PluginInstallPreflightResult.InvalidPackage(
-                "Missing ${ModuleProp.FILE_NAME} at the root of the plugin archive."
+                "Missing or oversized ${ModuleProp.FILE_NAME} in plugin archive."
             )
 
         val prop = when (val parsed = ModuleProp.parseDetailed(modulePropRaw)) {
@@ -149,7 +153,7 @@ object AxPluginNativeInstaller {
         ZipFile(zipFile).use { zip ->
             val direct = zip.getEntry(ModuleProp.FILE_NAME)
             if (direct != null && !direct.isDirectory) {
-                return@use zip.getInputStream(direct).bufferedReader(Charsets.UTF_8).readText()
+                return@use readBoundedUtf8(zip, direct)
             }
             val entries = zip.entries()
             while (entries.hasMoreElements()) {
@@ -157,10 +161,27 @@ object AxPluginNativeInstaller {
                 if (entry.isDirectory) continue
                 val normalized = entry.name.replace('\\', '/').trimStart('/')
                 if (normalized.endsWith("/${ModuleProp.FILE_NAME}") && normalized.count { it == '/' } == 1) {
-                    return@use zip.getInputStream(entry).bufferedReader(Charsets.UTF_8).readText()
+                    return@use readBoundedUtf8(zip, entry)
                 }
             }
             null
         }
     }.getOrNull()
+
+    private fun readBoundedUtf8(zip: ZipFile, entry: ZipEntry): String? {
+        if (entry.size > MAX_MODULE_PROP_BYTES) return null
+        val out = ByteArrayOutputStream()
+        val buf = ByteArray(4096)
+        var total = 0
+        zip.getInputStream(entry).use { input ->
+            while (true) {
+                val read = input.read(buf)
+                if (read <= 0) break
+                total += read
+                if (total > MAX_MODULE_PROP_BYTES) return null
+                out.write(buf, 0, read)
+            }
+        }
+        return out.toString(Charsets.UTF_8.name())
+    }
 }
