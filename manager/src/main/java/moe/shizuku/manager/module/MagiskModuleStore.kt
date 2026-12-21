@@ -3,7 +3,6 @@ package moe.shizuku.manager.module
 import android.content.Context
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import org.json.JSONArray
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
@@ -16,6 +15,20 @@ data class StoreCategoryItem(
     val link: String,
     val imageUrl: String?,
     val categorySlug: String
+)
+
+enum class CatalogSource {
+    REMOTE,
+    CACHE,
+    HTML_FALLBACK,
+    NONE
+}
+
+data class CatalogLoadResult(
+    val items: List<StoreCategoryItem>,
+    val source: CatalogSource,
+    val error: CatalogParseResult.Error? = null,
+    val skippedInvalidEntries: Int = 0
 )
 
 object MagiskModuleStore {
@@ -38,39 +51,91 @@ object MagiskModuleStore {
         slug: String,
         forceRefresh: Boolean = false,
         context: Context? = null
-    ): List<StoreCategoryItem> =
-        withContext(Dispatchers.IO) {
-            if (!forceRefresh) {
-                cache[slug]?.let { return@withContext it }
+    ): List<StoreCategoryItem> = fetchCategoryDetailed(slug, forceRefresh, context).items
+
+    suspend fun fetchCategoryDetailed(
+        slug: String,
+        forceRefresh: Boolean = false,
+        context: Context? = null
+    ): CatalogLoadResult = withContext(Dispatchers.IO) {
+        if (!forceRefresh) {
+            cache[slug]?.let {
+                return@withContext CatalogLoadResult(items = it, source = CatalogSource.CACHE)
             }
-            val remoteRaw = remoteUrlFor(slug)?.let { url ->
-                runCatching { fetchUrl(url) }.getOrNull()
-            }
-            if (!remoteRaw.isNullOrBlank() && context != null) {
-                runCatching {
-                    File(context.filesDir, "store_cache_$slug.json").writeText(remoteRaw, Charsets.UTF_8)
-                }
-            }
-            val remoteStoreItems = remoteRaw?.let { raw ->
-                runCatching { parseRemoteCatalogJson(raw, slug) }.getOrDefault(emptyList())
-            }.orEmpty()
-            val cachedItems = if (remoteStoreItems.isEmpty() && context != null) {
-                loadCachedCatalogJson(context, slug)
-            } else emptyList()
-            val items = remoteStoreItems
-                .ifEmpty { cachedItems }
-                .ifEmpty {
-                    runCatching {
-                        val html = fetchUrl("https://www.magiskmodule.com/category/$slug")
-                        parseCategoryHtml(html, slug)
-                    }.getOrDefault(emptyList())
-                }
-                .ifEmpty { fallbackFor(slug) }
-            if (items.isNotEmpty()) {
-                cache[slug] = items
-            }
-            items
         }
+
+        var lastError: CatalogParseResult.Error? = null
+        val remoteUrl = remoteUrlFor(slug)
+        if (remoteUrl != null) {
+            val remoteRaw = try {
+                fetchUrl(remoteUrl)
+            } catch (e: Exception) {
+                lastError = CatalogParseResult.Error(
+                    kind = CatalogErrorKind.NETWORK_FAILURE,
+                    message = "Failed to fetch catalog: ${e.message ?: e::class.java.simpleName}"
+                )
+                null
+            }
+
+            if (remoteRaw != null) {
+                when (val parsed = parseRemoteCatalogJsonDetailed(remoteRaw, slug)) {
+                    is CatalogParseResult.Success -> {
+                        if (context != null) {
+                            runCatching {
+                                File(context.filesDir, "store_cache_$slug.json")
+                                    .writeText(remoteRaw, Charsets.UTF_8)
+                            }
+                        }
+                        cache[slug] = parsed.items
+                        return@withContext CatalogLoadResult(
+                            items = parsed.items,
+                            source = CatalogSource.REMOTE,
+                            skippedInvalidEntries = parsed.skippedInvalidEntries
+                        )
+                    }
+                    is CatalogParseResult.Error -> {
+                        lastError = parsed
+                    }
+                }
+            }
+
+            if (context != null) {
+                val cached = loadCachedCatalogJsonDetailed(context, slug)
+                if (cached is CatalogParseResult.Success && cached.items.isNotEmpty()) {
+                    cache[slug] = cached.items
+                    return@withContext CatalogLoadResult(
+                        items = cached.items,
+                        source = CatalogSource.CACHE,
+                        error = lastError,
+                        skippedInvalidEntries = cached.skippedInvalidEntries
+                    )
+                }
+            }
+        }
+
+        val htmlItems = runCatching {
+            val html = fetchUrl("https://www.magiskmodule.com/category/$slug")
+            parseCategoryHtml(html, slug)
+        }.getOrDefault(emptyList())
+
+        if (htmlItems.isNotEmpty()) {
+            cache[slug] = htmlItems
+            return@withContext CatalogLoadResult(
+                items = htmlItems,
+                source = CatalogSource.HTML_FALLBACK,
+                error = lastError
+            )
+        }
+
+        CatalogLoadResult(
+            items = emptyList(),
+            source = CatalogSource.NONE,
+            error = lastError ?: CatalogParseResult.Error(
+                kind = CatalogErrorKind.UPSTREAM_UNAVAILABLE,
+                message = "No valid catalog items are currently available for '$slug'."
+            )
+        )
+    }
 
     internal fun remoteUrlFor(slug: String): String? = when (slug) {
         CAT_AXMANAGER_PLUGIN -> AXPLUGIN_STORE_URL
@@ -79,50 +144,49 @@ object MagiskModuleStore {
         else -> null
     }
 
-    internal fun parseRemoteCatalogJson(raw: String, slug: String): List<StoreCategoryItem> = runCatching {
-        val arr = JSONArray(raw)
-        buildList {
-            for (i in 0 until arr.length()) {
-                val obj = arr.optJSONObject(i) ?: continue
-                val name = obj.optString("name").trim()
-                val url = obj.optString("url").trim()
-                if (name.isBlank() || url.isBlank()) continue
-                val author = obj.optString("author").trim()
-                val version = obj.optString("version").trim()
-                val installs = obj.optString("installs").trim()
-                val size = obj.optString("size").trim()
-                val summaryText = obj.optString("summary").trim()
-                val thumb = obj.optString("thumbnail").trim().takeIf { it.isNotBlank() && it != "null" }
-                val metaLine = listOfNotNull(
-                    author.takeIf { it.isNotBlank() },
-                    version.takeIf { it.isNotBlank() },
-                    installs.takeIf { it.isNotBlank() }?.let { "$it installs" },
-                    size.takeIf { it.isNotBlank() }
-                ).joinToString(" · ")
-                val combinedSummary = listOfNotNull(
-                    metaLine.takeIf { it.isNotBlank() },
-                    summaryText.takeIf { it.isNotBlank() }
-                ).joinToString(" — ").take(200)
-                add(
-                    StoreCategoryItem(
-                        id = url.hashCode() + i,
-                        title = name,
-                        summary = combinedSummary,
-                        contentHtml = "",
-                        link = url,
-                        imageUrl = thumb,
-                        categorySlug = slug
-                    )
-                )
-            }
+    internal fun parseRemoteCatalogJson(raw: String, slug: String): List<StoreCategoryItem> =
+        when (val result = parseRemoteCatalogJsonDetailed(raw, slug)) {
+            is CatalogParseResult.Success -> result.items
+            is CatalogParseResult.Error -> emptyList()
         }
-    }.getOrDefault(emptyList())
 
-    private fun loadCachedCatalogJson(context: Context, slug: String): List<StoreCategoryItem> = runCatching {
+    internal fun parseRemoteCatalogJsonDetailed(raw: String, slug: String): CatalogParseResult {
+        val parsed = AxCatalogReliability.parseCatalogJsonStrict(raw, slug)
+        if (parsed !is CatalogParseResult.Success) return parsed
+
+        var skippedUnsupported = 0
+        val supported = parsed.items.filter { item ->
+            val (_, status) = AxCatalogReliability.classifyAsset(item.link)
+            val keep = status != CatalogCompatibilityStatus.UNSUPPORTED_FORMAT
+            if (!keep) skippedUnsupported++
+            keep
+        }
+        if (supported.isEmpty()) {
+            return CatalogParseResult.Error(
+                kind = CatalogErrorKind.MISSING_FIELDS,
+                message = "All catalog entries used unsupported asset formats ($skippedUnsupported filtered)."
+            )
+        }
+        return CatalogParseResult.Success(
+            items = supported,
+            skippedInvalidEntries = parsed.skippedInvalidEntries + skippedUnsupported
+        )
+    }
+
+    private fun loadCachedCatalogJsonDetailed(context: Context, slug: String): CatalogParseResult {
         val file = File(context.filesDir, "store_cache_$slug.json")
-        if (!file.isFile) return emptyList()
-        parseRemoteCatalogJson(file.readText(Charsets.UTF_8), slug)
-    }.getOrDefault(emptyList())
+        if (!file.isFile) {
+            return CatalogParseResult.Error(CatalogErrorKind.EMPTY_CATALOG, "No local cache.")
+        }
+        return runCatching {
+            parseRemoteCatalogJsonDetailed(file.readText(Charsets.UTF_8), slug)
+        }.getOrElse { e ->
+            CatalogParseResult.Error(
+                CatalogErrorKind.INVALID_JSON,
+                "Failed to read cached catalog: ${e.message ?: e::class.java.simpleName}"
+            )
+        }
+    }
 
     suspend fun fetchPostHtml(link: String): String = withContext(Dispatchers.IO) {
         detailCache[link]?.let { return@withContext it }
@@ -156,25 +220,28 @@ object MagiskModuleStore {
 
     private fun parseCategoryHtml(html: String, slug: String): List<StoreCategoryItem> {
         val results = mutableListOf<StoreCategoryItem>()
+        val seenUrls = mutableSetOf<String>()
         val articleRegex = Regex("""<article[^>]*>(.*?)</article>""", RegexOption.DOT_MATCHES_ALL)
         val linkTitleRegex = Regex("""<a[^>]+href="(https://www\.magiskmodule\.com/[^"]+)"[^>]*>(.*?)</a>""", RegexOption.DOT_MATCHES_ALL)
         val imgRegex = Regex("""<img[^>]+(?:data-src|src)="([^"]+)"[^>]*>""", RegexOption.IGNORE_CASE)
         val pRegex = Regex("""<p[^>]*>(.*?)</p>""", RegexOption.DOT_MATCHES_ALL)
 
         val blocks = articleRegex.findAll(html).map { it.groupValues[1] }.toList()
-        for ((idx, block) in blocks.withIndex()) {
+        for (block in blocks) {
             val headingMatch = Regex("""<h[1-4][^>]*>(.*?)</h[1-4]>""", RegexOption.DOT_MATCHES_ALL).find(block)
             val linkMatch = (headingMatch?.let { linkTitleRegex.find(it.groupValues[1]) })
                 ?: linkTitleRegex.find(block)
                 ?: continue
             val link = linkMatch.groupValues[1]
+            val canonical = AxCatalogReliability.normalizeUrl(link)
+            if (!seenUrls.add(canonical)) continue
             val title = stripHtml(linkMatch.groupValues[2])
             if (title.isBlank()) continue
             val img = imgRegex.find(block)?.groupValues?.get(1)
             val summary = pRegex.find(block)?.groupValues?.get(1)?.let { stripHtml(it) }.orEmpty()
             results.add(
                 StoreCategoryItem(
-                    id = link.hashCode() + idx,
+                    id = AxCatalogReliability.stableCatalogId(canonical),
                     title = title,
                     summary = summary.take(140),
                     contentHtml = "",
@@ -191,30 +258,5 @@ object MagiskModuleStore {
         return android.text.Html.fromHtml(html, android.text.Html.FROM_HTML_MODE_COMPACT)
             .toString()
             .trim()
-    }
-
-    private fun fallbackFor(slug: String): List<StoreCategoryItem> = when (slug) {
-        CAT_SHIZUKU_APPS -> listOf(
-            StoreCategoryItem(101, "Canta", "Debloat your device without root using Shizuku.", "<h3>Canta</h3><p>Uninstall or disable system bloatware safely using Shizuku without root access.</p>", "https://www.magiskmodule.com/category/shizuku-apps", null, slug),
-            StoreCategoryItem(102, "App Ops", "Manage hidden Android app permissions via Shizuku.", "<h3>App Ops</h3><p>Control fine-grained app permissions and background operations with Shizuku.</p>", "https://www.magiskmodule.com/category/shizuku-apps", null, slug),
-            StoreCategoryItem(103, "Hail", "Freeze and hide apps without root using Shizuku.", "<h3>Hail</h3><p>Suspend background apps to save battery and memory using Shizuku.</p>", "https://www.magiskmodule.com/category/shizuku-apps", null, slug),
-            StoreCategoryItem(104, "Swift Backup", "Fast app & data backup powered by Shizuku.", "<h3>Swift Backup</h3><p>Back up APKs, permissions, and app data cleanly.</p>", "https://www.magiskmodule.com/category/shizuku-apps", null, slug)
-        )
-        CAT_AXMANAGER_PLUGIN -> listOf(
-            StoreCategoryItem(201, "Termux Tasker", "Automation and shell tasks plugin.", "<h3>Termux Tasker</h3><p>Run automated shell scripts and tasks via AxManager / OmniShizuku.</p>", "https://www.magiskmodule.com/category/axmanager-plugin", null, slug),
-            StoreCategoryItem(202, "System Tuner", "Enhance system performance & UI tweaks.", "<h3>System Tuner</h3><p>Fine-tune animations, memory, and system properties.</p>", "https://www.magiskmodule.com/category/axmanager-plugin", null, slug),
-            StoreCategoryItem(203, "Audio FX", "System-wide audio equalizer &enhancer.", "<h3>Audio FX</h3><p>Configure audio effects and output profiles.</p>", "https://www.magiskmodule.com/category/axmanager-plugin", null, slug),
-            StoreCategoryItem(204, "Performance Boost", "Optimize CPU & thermal profiles.", "<h3>Performance Boost</h3><p>Improve responsiveness and gaming frame stability.</p>", "https://www.magiskmodule.com/category/axmanager-plugin", null, slug)
-        )
-        CAT_ROOT_MODULES -> listOf(
-            StoreCategoryItem(301, "Zygisk - LSPosed", "Allows LSPosed to hook into apps.", "<h3>Zygisk - LSPosed</h3><p>Modern Xposed framework for Zygisk / KernelSU.</p>", "https://www.magiskmodule.com/category/root-modules", null, slug),
-            StoreCategoryItem(302, "Play Integrity Fix", "Fixes SafetyNet / Play Integrity status.", "<h3>Play Integrity Fix</h3><p>Pass Play Integrity checks on rooted devices.</p>", "https://www.magiskmodule.com/category/root-modules", null, slug),
-            StoreCategoryItem(303, "Magic Overlay FS", "Mount overlayfs on Android.", "<h3>Magic Overlay FS</h3><p>Systemless overlay filesystem support.</p>", "https://www.magiskmodule.com/category/root-modules", null, slug)
-        )
-        CAT_NON_ROOT_MODULES -> listOf(
-            StoreCategoryItem(401, "Brevent", "Prevent apps from running in background without root.", "<h3>Brevent</h3><p>Keep background apps in standby via ADB/Shizuku.</p>", "https://www.magiskmodule.com/category/non-root-modules", null, slug),
-            StoreCategoryItem(402, "aShell", "Local ADB shell command runner via Shizuku.", "<h3>aShell</h3><p>Run ADB shell commands directly on your device.</p>", "https://www.magiskmodule.com/category/non-root-modules", null, slug)
-        )
-        else -> emptyList()
     }
 }

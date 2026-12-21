@@ -112,6 +112,7 @@ jobs:
           RELEASE_STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
         run: |
           set -e -o pipefail
+          set -x
           ./gradlew :shell:assembleRelease :stub:assembleRelease :manager:assembleRelease "-PomniVersionName=${OMNI_VERSION_NAME}" --stacktrace --no-daemon 2>&1 | tee build-release.log
           APKSIGNER="$ANDROID_SDK_ROOT/build-tools/37.0.0/apksigner"
           test -x "$APKSIGNER"
@@ -170,8 +171,16 @@ jobs:
           ./gradlew :manager:assembleRelease -PshizukuCompat=true "-PomniVersionName=${OMNI_VERSION_NAME}" --stacktrace --no-daemon 2>&1 | tee -a build-release.log
           APKSIGNER="$ANDROID_SDK_ROOT/build-tools/37.0.0/apksigner"
           test -x "$APKSIGNER"
-          COMPAT_APK=$(ls manager/build/outputs/apk/release/*shizukuCompat*universal-release.apk manager/build/outputs/apk/release/*universal-release.apk 2>/dev/null | head -n 1)
-          test -f "$COMPAT_APK"
+          shopt -s nullglob
+          COMPAT_CANDIDATES=(
+            manager/build/outputs/apk/release/*shizukuCompat*universal-release.apk
+            manager/build/outputs/apk/release/*universal-release.apk
+          )
+          COMPAT_APK="${COMPAT_CANDIDATES[0]:-}"
+          if [ -z "$COMPAT_APK" ] || [ ! -f "$COMPAT_APK" ]; then
+            echo "::error::No signed shizukuCompat universal release APK was produced."
+            exit 1
+          fi
           "$APKSIGNER" verify --verbose "$COMPAT_APK"
           mkdir -p manager/build/outputs/apk/shizuku-compat
           cp "$COMPAT_APK" "manager/build/outputs/apk/shizuku-compat/omnishizuku-${OMNI_VERSION_NAME}-shizukuCompat-release.apk"

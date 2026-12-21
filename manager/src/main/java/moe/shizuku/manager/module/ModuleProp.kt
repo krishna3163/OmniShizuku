@@ -1,7 +1,13 @@
 package moe.shizuku.manager.module
 
+sealed class ModulePropParseResult {
+    data class Valid(val prop: ModuleProp) : ModulePropParseResult()
+    data class Invalid(val reason: String) : ModulePropParseResult()
+}
+
 /**
- * What a module says about itself, read from the `module.prop` at the root of its zip.
+ * Canonical `module.prop` representation, parser, and validator shared across catalog
+ * inspection, installation, update detection, listing, and execution.
  */
 data class ModuleProp(
     val id: String,
@@ -32,15 +38,26 @@ data class ModuleProp(
 
         const val DEFAULT_ACTION = "action.sh"
         const val SERVICE_SCRIPT = "service.sh"
+        const val MAX_ID_LENGTH = 64
+        const val MAX_FIELD_LENGTH = 1024
 
         val ID_PATTERN = AxBridgeProtocol.AXERON_ID_REGEX
         val BANNER_NAMES = listOf("banner.png", "banner.jpg", "banner.jpeg", "banner.webp")
         val WEB_UI_NAMES = listOf("webroot", "webui", "web")
         val WEB_UI_ENTRY = "index.html"
 
-        fun parse(text: String): ModuleProp? {
+        /**
+         * Parses `module.prop` deterministically (BOM-stripped, CRLF-normalized, duplicate keys
+         * resolved last-write-wins) and returns an explicit [ModulePropParseResult].
+         */
+        fun parseDetailed(text: String): ModulePropParseResult {
+            val normalized = text
+                .removePrefix("\uFEFF")
+                .replace("\r\n", "\n")
+                .replace("\r", "\n")
+
             val values = linkedMapOf<String, String>()
-            text.lineSequence().forEach { raw ->
+            normalized.lineSequence().forEach { raw ->
                 val line = raw.trim()
                 if (line.isEmpty() || line.startsWith("#")) return@forEach
 
@@ -48,31 +65,65 @@ data class ModuleProp(
                 if (separator <= 0) return@forEach
 
                 val key = line.substring(0, separator).trim().lowercase()
-                values[key] = line.substring(separator + 1).trim()
+                if (key.isEmpty()) return@forEach
+
+                val value = line.substring(separator + 1).trim()
+                values[key] = value.take(MAX_FIELD_LENGTH)
             }
 
-            val id = values["id"].orEmpty()
-            val name = values["name"].orEmpty()
-            if (!ID_PATTERN.matches(id) || name.isEmpty()) return null
+            val id = values["id"].orEmpty().trim()
+            if (id.isEmpty()) {
+                return ModulePropParseResult.Invalid("Missing required 'id' field in module.prop.")
+            }
+            if (id.length > MAX_ID_LENGTH) {
+                return ModulePropParseResult.Invalid("Module id exceeds maximum length of $MAX_ID_LENGTH characters.")
+            }
+            if (id.contains("..") || id.contains('/') || id.contains('\\')) {
+                return ModulePropParseResult.Invalid("Module id contains forbidden path traversal characters: '$id'.")
+            }
+            if (!ID_PATTERN.matches(id)) {
+                return ModulePropParseResult.Invalid(
+                    "Invalid module id '$id'. Must match ${ID_PATTERN.pattern}."
+                )
+            }
 
-            val minSdk = values["minsdk"]?.toIntOrNull()
-                ?: values["minandroid"]?.toIntOrNull()
+            val name = values["name"].orEmpty().trim()
+            if (name.isEmpty()) {
+                return ModulePropParseResult.Invalid("Missing required 'name' field in module.prop.")
+            }
 
-            return ModuleProp(
-                id = id,
-                name = name,
-                version = values["version"],
-                versionCode = values["versioncode"]?.toLongOrNull(),
-                author = values["author"],
-                description = values["description"],
-                banner = values["banner"],
-                webUi = values["webui"],
-                action = values["action"] ?: DEFAULT_ACTION,
-                usesShellBridge = values["usesshellbridge"]?.lowercase() == "true" ||
-                    values["shellbridge"]?.lowercase() == "true",
-                axeronPlugin = values["axeronplugin"]?.toLongOrNull(),
-                minSdk = minSdk
+            val minSdk = values["minsdk"]?.toIntOrNull()?.takeIf { it in 1..99 }
+                ?: values["minandroid"]?.toIntOrNull()?.takeIf { it in 1..99 }
+
+            val rawAction = values["action"]?.takeIf { it.isNotBlank() } ?: DEFAULT_ACTION
+            val safeAction = if (rawAction.contains("..") || rawAction.startsWith("/")) {
+                return ModulePropParseResult.Invalid("Invalid 'action' script path: '$rawAction'.")
+            } else {
+                rawAction
+            }
+
+            return ModulePropParseResult.Valid(
+                ModuleProp(
+                    id = id,
+                    name = name,
+                    version = values["version"]?.takeIf { it.isNotBlank() },
+                    versionCode = values["versioncode"]?.toLongOrNull(),
+                    author = values["author"]?.takeIf { it.isNotBlank() },
+                    description = values["description"]?.takeIf { it.isNotBlank() },
+                    banner = values["banner"]?.takeIf { it.isNotBlank() },
+                    webUi = values["webui"]?.takeIf { it.isNotBlank() },
+                    action = safeAction,
+                    usesShellBridge = values["usesshellbridge"]?.equals("true", ignoreCase = true) == true ||
+                        values["shellbridge"]?.equals("true", ignoreCase = true) == true,
+                    axeronPlugin = values["axeronplugin"]?.toLongOrNull()?.takeIf { it > 0L },
+                    minSdk = minSdk
+                )
             )
+        }
+
+        fun parse(text: String): ModuleProp? = when (val result = parseDetailed(text)) {
+            is ModulePropParseResult.Valid -> result.prop
+            is ModulePropParseResult.Invalid -> null
         }
     }
 }
