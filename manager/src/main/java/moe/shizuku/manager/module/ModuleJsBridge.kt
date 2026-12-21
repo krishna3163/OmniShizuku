@@ -80,6 +80,9 @@ class ModuleJsBridge(
         if (binder == null || !Shizuku.pingBinder()) {
             return AxPluginConnectionState.SHIZUKU_UNAVAILABLE
         }
+        if (!Shizuku.pingBinder()) {
+            return AxPluginConnectionState.SHIZUKU_UNAVAILABLE
+        }
         if (Shizuku.checkSelfPermission() != PackageManager.PERMISSION_GRANTED) {
             return AxPluginConnectionState.PERMISSION_DENIED
         }
@@ -819,6 +822,14 @@ class ModuleJsBridge(
                 "WebUI shell bridge is blocked by module access policy."
             )
             return "Permission denied: WebUI shell bridge is blocked by module access policy."
+        }
+        if (!Shizuku.pingBinder()) {
+            _connectionState.value = AxPluginConnectionState.SHIZUKU_UNAVAILABLE
+            AxPluginDiagnostics.record(
+                module.id, "exec", AxPluginErrorCategory.SHIZUKU_UNAVAILABLE,
+                "Shizuku service is not running."
+            )
+            return "Shizuku service is not running."
         }
         if (Shizuku.checkSelfPermission() != PackageManager.PERMISSION_GRANTED) {
             _connectionState.value = AxPluginConnectionState.PERMISSION_DENIED

@@ -278,7 +278,9 @@ class WatchdogService : Service() {
         updateWatchdogNotification()
         val attemptId = recoveryAttemptId.incrementAndGet()
 
-        WorkManager.getInstance(applicationContext).cancelUniqueWork(AdbStartWorker.UNIQUE_WORK_NAME)
+        if (applicationContext.isUserUnlockedCompat()) {
+            WorkManager.getInstance(applicationContext).cancelUniqueWork(AdbStartWorker.UNIQUE_WORK_NAME)
+        }
 
         serviceScope.launch {
             fun isStaleAttempt(): Boolean =

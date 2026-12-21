@@ -13,6 +13,7 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import kotlinx.coroutines.flow.first
+import moe.shizuku.manager.ktx.isUserUnlockedCompat
 import moe.shizuku.manager.R
 import moe.shizuku.manager.wallpaper.data.WallpaperPreferences
 import moe.shizuku.manager.wallpaper.data.WallpaperRepository
@@ -114,6 +115,7 @@ class WallpaperAutoWorker(
         }
 
         fun syncSchedule(context: Context, settings: WallpaperSettings) {
+            if (!context.isUserUnlockedCompat()) return
             val wm = WorkManager.getInstance(context)
             if (!settings.autoRotateEnabled) {
                 wm.cancelUniqueWork(WORK_NAME)

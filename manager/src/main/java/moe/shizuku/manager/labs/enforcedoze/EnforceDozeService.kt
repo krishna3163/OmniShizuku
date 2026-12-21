@@ -40,13 +40,7 @@ class EnforceDozeService : Service() {
 
     override fun onCreate() {
         super.onCreate()
-        ensureChannel()
-        val notif = buildNotification()
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            startForeground(NOTIFICATION_ID, notif, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
-        } else {
-            startForeground(NOTIFICATION_ID, notif)
-        }
+        promoteToForeground()
 
         val filter = IntentFilter().apply {
             addAction(Intent.ACTION_SCREEN_OFF)
@@ -67,7 +61,27 @@ class EnforceDozeService : Service() {
         }
     }
 
+    private fun promoteToForeground(): Boolean {
+        return try {
+            ensureChannel()
+            val notif = buildNotification()
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                startForeground(NOTIFICATION_ID, notif, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
+            } else {
+                startForeground(NOTIFICATION_ID, notif)
+            }
+            true
+        } catch (_: Exception) {
+            false
+        }
+    }
+
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        // Always satisfy startForegroundService() contract on repeated starts before any early stopSelf().
+        if (!promoteToForeground()) {
+            stopSelf(startId)
+            return START_NOT_STICKY
+        }
         if (intent?.action == ACTION_STOP) {
             EnforceDozeManager.updateConfig(this) { it.copy(enabled = false) }
             stopSelf()
