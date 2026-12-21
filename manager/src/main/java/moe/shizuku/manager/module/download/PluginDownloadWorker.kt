@@ -9,10 +9,12 @@ import androidx.core.app.NotificationCompat
 import androidx.work.CoroutineWorker
 import androidx.work.ForegroundInfo
 import androidx.work.WorkerParameters
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import moe.shizuku.manager.ktx.isUserUnlockedCompat
 import moe.shizuku.manager.module.AxCatalogReliability
+import moe.shizuku.manager.module.AxPluginInstallTransaction
 import moe.shizuku.manager.module.CatalogCompatibilityStatus
 import java.io.File
 import java.io.FileOutputStream
@@ -27,9 +29,10 @@ import java.net.URL
  * - Uses foreground notification progress for user-initiated transfers.
  * - Follows redirects manually via [PluginDownloadSecurity], enforcing HTTPS, loop protection,
  *   and a strict 5-hop cap.
+ * - Enforces [AxPluginInstallTransaction.DEFAULT_MAX_ARCHIVE_BYTES] before and during streaming.
  * - Supports HTTP Range resumption with ETag / Last-Modified validation.
  * - Verifies file size, SHA-256 checksum (when provided), and archive security via
- *   [PluginDownloadVerifier] and [moe.shizuku.manager.module.AxPluginInstallTransaction]
+ *   [PluginDownloadVerifier] and [AxPluginInstallTransaction]
  *   before atomically promoting `.part` to the final `.zip` package.
  */
 class PluginDownloadWorker(
@@ -48,6 +51,7 @@ class PluginDownloadWorker(
 
         val repository = PluginDownloadRepository.getInstance(applicationContext)
         val record = repository.get(downloadId) ?: return@withContext Result.failure()
+        val expectedPackageSize = record.totalBytes.takeIf { it > 0L } ?: -1L
 
         if (!PluginDownloadKeys.isHttpsUrl(record.downloadUrl)) {
             repository.markFailed(
@@ -96,7 +100,7 @@ class PluginDownloadWorker(
 
         var connection: HttpURLConnection? = null
         try {
-            val existingBytes = if (tempFile.isFile) tempFile.length() else 0L
+            var existingBytes = if (tempFile.isFile) tempFile.length() else 0L
             connection = openValidatedHttpsConnection(
                 initialUrl = record.downloadUrl,
                 existingBytes = existingBytes,
@@ -104,15 +108,29 @@ class PluginDownloadWorker(
                 lastModified = record.lastModified
             )
 
-            val responseCode = connection.responseCode
+            var responseCode = connection.responseCode
             when (responseCode) {
                 HttpURLConnection.HTTP_OK,
                 HttpURLConnection.HTTP_PARTIAL -> Unit
                 416 -> {
                     if (tempFile.isFile && tempFile.length() > 0L) {
+                        repository.updateProgress(
+                            downloadId = downloadId,
+                            status = PluginDownloadStatus.DOWNLOADING,
+                            downloadedBytes = tempFile.length(),
+                            totalBytes = record.totalBytes,
+                            errorMessage = null
+                        )
+                        repository.updateProgress(
+                            downloadId = downloadId,
+                            status = PluginDownloadStatus.VERIFYING,
+                            downloadedBytes = tempFile.length(),
+                            totalBytes = record.totalBytes,
+                            errorMessage = null
+                        )
                         val verifyExisting = PluginDownloadVerifier.verifyPackage(
                             tempFile = tempFile,
-                            expectedSize = record.totalBytes,
+                            expectedSize = expectedPackageSize,
                             expectedSha256 = record.expectedSha256
                         )
                         if (verifyExisting is PackageVerificationResult.Verified &&
@@ -142,14 +160,11 @@ class PluginDownloadWorker(
                 }
             }
 
-            val serverEtag = connection.getHeaderField("ETag")
-            val serverLastModified = connection.getHeaderField("Last-Modified")
-            val contentRange = connection.getHeaderField("Content-Range")
-            val acceptRanges = connection.getHeaderField("Accept-Ranges")
-            val supportsRange = responseCode == HttpURLConnection.HTTP_PARTIAL ||
-                acceptRanges?.equals("bytes", ignoreCase = true) == true
-
-            val rangeDecision = PluginDownloadVerifier.decideRangeResume(
+            var serverEtag = connection.getHeaderField("ETag")
+            var serverLastModified = connection.getHeaderField("Last-Modified")
+            var contentRange = connection.getHeaderField("Content-Range")
+            var acceptRanges = connection.getHeaderField("Accept-Ranges")
+            var rangeDecision = PluginDownloadVerifier.decideRangeResume(
                 responseCode = responseCode,
                 existingTempBytes = existingBytes,
                 contentRangeHeader = contentRange,
@@ -159,17 +174,72 @@ class PluginDownloadWorker(
                 serverLastModified = serverLastModified
             )
 
-            if (!rangeDecision.append && existingBytes > 0L) {
+            // If we requested a Range and rejected the 206 response, close and restart without Range
+            if (!rangeDecision.append && responseCode == HttpURLConnection.HTTP_PARTIAL) {
+                connection.disconnect()
+                tempFile.delete()
+                existingBytes = 0L
+                connection = openValidatedHttpsConnection(
+                    initialUrl = record.downloadUrl,
+                    existingBytes = 0L,
+                    etag = null,
+                    lastModified = null
+                )
+                responseCode = connection.responseCode
+                if (responseCode != HttpURLConnection.HTTP_OK) {
+                    if (responseCode == 429 || responseCode in 500..599) {
+                        return@withContext retryOrFail(
+                            repository,
+                            downloadId,
+                            "Server returned HTTP $responseCode while restarting download."
+                        )
+                    }
+                    repository.markFailed(
+                        downloadId = downloadId,
+                        errorMessage = "Failed to restart download (HTTP $responseCode).",
+                        retryCount = runAttemptCount
+                    )
+                    return@withContext Result.failure()
+                }
+                serverEtag = connection.getHeaderField("ETag")
+                serverLastModified = connection.getHeaderField("Last-Modified")
+                contentRange = connection.getHeaderField("Content-Range")
+                acceptRanges = connection.getHeaderField("Accept-Ranges")
+                rangeDecision = RangeDecision(resumeFromByte = 0L, append = false)
+            } else if (!rangeDecision.append && existingBytes > 0L) {
                 tempFile.delete()
             }
+
+            val supportsRange = responseCode == HttpURLConnection.HTTP_PARTIAL ||
+                acceptRanges?.equals("bytes", ignoreCase = true) == true
 
             val totalBytes = if (rangeDecision.append) {
                 PluginDownloadVerifier.parseTotalBytesFromContentRange(contentRange)
                     .takeIf { it > 0L }
                     ?: connection.contentLengthLong.takeIf { it > 0L }?.let { it + rangeDecision.resumeFromByte }
-                    ?: record.totalBytes
+                    ?: expectedPackageSize
             } else {
-                connection.contentLengthLong.takeIf { it > 0L } ?: record.totalBytes
+                connection.contentLengthLong.takeIf { it > 0L } ?: expectedPackageSize
+            }
+
+            if (totalBytes > AxPluginInstallTransaction.DEFAULT_MAX_ARCHIVE_BYTES) {
+                tempFile.delete()
+                repository.markFailed(
+                    downloadId = downloadId,
+                    errorMessage = "Plugin package exceeds maximum allowed size (${AxPluginInstallTransaction.DEFAULT_MAX_ARCHIVE_BYTES / (1024 * 1024)} MiB).",
+                    retryCount = runAttemptCount
+                )
+                return@withContext Result.failure()
+            }
+
+            if (expectedPackageSize > 0L && totalBytes > 0L && totalBytes != expectedPackageSize) {
+                tempFile.delete()
+                repository.markFailed(
+                    downloadId = downloadId,
+                    errorMessage = "Remote package size ($totalBytes bytes) does not match expected size ($expectedPackageSize bytes).",
+                    retryCount = runAttemptCount
+                )
+                return@withContext Result.failure()
             }
 
             var downloaded = if (rangeDecision.append) rangeDecision.resumeFromByte else 0L
@@ -210,6 +280,16 @@ class PluginDownloadWorker(
 
                         val read = input.read(buffer)
                         if (read <= 0) break
+                        if (downloaded + read > AxPluginInstallTransaction.DEFAULT_MAX_ARCHIVE_BYTES) {
+                            output.flush()
+                            tempFile.delete()
+                            repository.markFailed(
+                                downloadId = downloadId,
+                                errorMessage = "Download exceeded maximum allowed package size (${AxPluginInstallTransaction.DEFAULT_MAX_ARCHIVE_BYTES / (1024 * 1024)} MiB).",
+                                retryCount = runAttemptCount
+                            )
+                            return@withContext Result.failure()
+                        }
                         output.write(buffer, 0, read)
                         downloaded += read
 
@@ -239,13 +319,13 @@ class PluginDownloadWorker(
                 downloadId = downloadId,
                 status = PluginDownloadStatus.VERIFYING,
                 downloadedBytes = downloaded,
-                totalBytes = if (totalBytes > 0L) totalBytes else downloaded,
+                totalBytes = if (expectedPackageSize > 0L) expectedPackageSize else if (totalBytes > 0L) totalBytes else downloaded,
                 supportsRange = supportsRange
             )
 
             val verification = PluginDownloadVerifier.verifyPackage(
                 tempFile = tempFile,
-                expectedSize = if (totalBytes > 0L) totalBytes else -1L,
+                expectedSize = expectedPackageSize,
                 expectedSha256 = record.expectedSha256
             )
             when (verification) {
@@ -285,14 +365,19 @@ class PluginDownloadWorker(
                     Result.failure()
                 }
             }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: IOException) {
             if (isStopped) {
-                repository.updateProgress(
-                    downloadId = downloadId,
-                    status = PluginDownloadStatus.PAUSED,
-                    downloadedBytes = if (tempFile.isFile) tempFile.length() else 0L,
-                    totalBytes = record.totalBytes
-                )
+                val currentStatus = repository.get(downloadId)?.status
+                if (currentStatus != PluginDownloadStatus.CANCELLED && currentStatus != PluginDownloadStatus.PAUSED) {
+                    repository.updateProgress(
+                        downloadId = downloadId,
+                        status = PluginDownloadStatus.PAUSED,
+                        downloadedBytes = if (tempFile.isFile) tempFile.length() else 0L,
+                        totalBytes = record.totalBytes
+                    )
+                }
                 Result.failure()
             } else {
                 retryOrFail(

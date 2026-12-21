@@ -56,6 +56,7 @@ class AxPluginDetailsModelTest {
             description = "Adjusts doze timers via Shizuku.",
             banner = null,
             webUi = null,
+            action = ModuleProp.DEFAULT_ACTION,
             usesShellBridge = true,
             axeronPlugin = 13100L,
             minSdk = 29

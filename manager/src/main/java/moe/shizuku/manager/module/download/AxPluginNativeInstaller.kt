@@ -151,20 +151,23 @@ object AxPluginNativeInstaller {
 
     internal fun readModulePropFromZip(zipFile: File): String? = runCatching {
         ZipFile(zipFile).use { zip ->
-            val direct = zip.getEntry(ModuleProp.FILE_NAME)
-            if (direct != null && !direct.isDirectory) {
-                return@use readBoundedUtf8(zip, direct)
-            }
+            var bestEntry: ZipEntry? = null
+            var bestDepth = Int.MAX_VALUE
             val entries = zip.entries()
             while (entries.hasMoreElements()) {
                 val entry = entries.nextElement()
                 if (entry.isDirectory) continue
                 val normalized = entry.name.replace('\\', '/').trimStart('/')
-                if (normalized.endsWith("/${ModuleProp.FILE_NAME}") && normalized.count { it == '/' } == 1) {
-                    return@use readBoundedUtf8(zip, entry)
+                if (normalized == ModuleProp.FILE_NAME || normalized.endsWith("/${ModuleProp.FILE_NAME}")) {
+                    val depth = normalized.count { it == '/' }
+                    if (depth < bestDepth) {
+                        bestDepth = depth
+                        bestEntry = entry
+                        if (depth == 0) break
+                    }
                 }
             }
-            null
+            bestEntry?.let { readBoundedUtf8(zip, it) }
         }
     }.getOrNull()
 

@@ -23,11 +23,15 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.File
 
 /**
@@ -45,6 +49,7 @@ fun AxPluginDetailsScreen(
     onConfirmInstall: (PluginInstallPreflightResult.ReadyToConfirm) -> Unit = {}
 ) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val downloads by remember(context) {
         PluginDownloadManager.observeDownloads(context)
     }.collectAsState()
@@ -55,6 +60,7 @@ fun AxPluginDetailsScreen(
     val activeRecord = downloads.firstOrNull { it.downloadId == downloadId }
 
     var inlineError by remember { mutableStateOf<String?>(null) }
+    var isCheckingPreflight by remember { mutableStateOf(false) }
     var preflightReady by remember { mutableStateOf<PluginInstallPreflightResult.ReadyToConfirm?>(null) }
 
     preflightReady?.let { ready ->
@@ -145,44 +151,77 @@ fun AxPluginDetailsScreen(
                 PluginDownloadStatus.DOWNLOADING,
                 PluginDownloadStatus.RETRYING -> {
                     OutlinedButton(onClick = {
-                        PluginDownloadManager.pause(context, activeRecord.downloadId)
+                        scope.launch(Dispatchers.IO) {
+                            PluginDownloadManager.pause(context, activeRecord.downloadId)
+                        }
                     }) { Text("Pause") }
                     TextButton(onClick = {
-                        PluginDownloadManager.cancel(context, activeRecord.downloadId)
+                        scope.launch(Dispatchers.IO) {
+                            PluginDownloadManager.cancel(context, activeRecord.downloadId)
+                        }
                     }) { Text("Cancel") }
                 }
                 PluginDownloadStatus.PAUSED -> {
                     Button(onClick = {
-                        PluginDownloadManager.resume(context, activeRecord.downloadId)
+                        scope.launch(Dispatchers.IO) {
+                            PluginDownloadManager.resume(context, activeRecord.downloadId)
+                        }
                     }) { Text("Resume") }
                     TextButton(onClick = {
-                        PluginDownloadManager.cancel(context, activeRecord.downloadId)
+                        scope.launch(Dispatchers.IO) {
+                            PluginDownloadManager.cancel(context, activeRecord.downloadId)
+                        }
                     }) { Text("Cancel") }
                 }
                 PluginDownloadStatus.COMPLETED -> {
-                    Button(onClick = {
-                        inlineError = null
-                        val file = File(activeRecord.destinationPath)
-                        when (val check = AxPluginNativeInstaller.preflight(
-                            packageFile = file,
-                            expectedSha256 = activeRecord.expectedSha256,
-                            expectedSize = activeRecord.totalBytes
-                        )) {
-                            is PluginInstallPreflightResult.ReadyToConfirm -> preflightReady = check
-                            is PluginInstallPreflightResult.ShizukuUnavailable -> inlineError = check.message
-                            is PluginInstallPreflightResult.PermissionDenied -> inlineError = check.message
-                            is PluginInstallPreflightResult.IncompatibleAndroidVersion ->
-                                inlineError = "Requires Android API ${check.requiredSdk}+ (device is API ${check.currentSdk})."
-                            is PluginInstallPreflightResult.InvalidPackage -> inlineError = check.reason
+                    Button(
+                        enabled = !isCheckingPreflight,
+                        onClick = {
+                            if (isCheckingPreflight) return@Button
+                            inlineError = null
+                            isCheckingPreflight = true
+                            val file = File(activeRecord.destinationPath)
+                            val expectedSha = activeRecord.expectedSha256
+                            val expectedSize = activeRecord.totalBytes
+                            scope.launch {
+                                val check = withContext(Dispatchers.IO) {
+                                    AxPluginNativeInstaller.preflight(
+                                        packageFile = file,
+                                        expectedSha256 = expectedSha,
+                                        expectedSize = expectedSize
+                                    )
+                                }
+                                isCheckingPreflight = false
+                                when (check) {
+                                    is PluginInstallPreflightResult.ReadyToConfirm -> preflightReady = check
+                                    is PluginInstallPreflightResult.ShizukuUnavailable -> inlineError = check.message
+                                    is PluginInstallPreflightResult.PermissionDenied -> inlineError = check.message
+                                    is PluginInstallPreflightResult.IncompatibleAndroidVersion ->
+                                        inlineError = "Requires Android API ${check.requiredSdk}+ (device is API ${check.currentSdk})."
+                                    is PluginInstallPreflightResult.InvalidPackage -> inlineError = check.reason
+                                }
+                            }
                         }
-                    }) { Text(if (details.updateAvailable) "Install Update" else "Install") }
+                    ) {
+                        Text(
+                            when {
+                                isCheckingPreflight -> "Checking…"
+                                details.updateAvailable -> "Install Update"
+                                else -> "Install"
+                            }
+                        )
+                    }
                 }
                 PluginDownloadStatus.FAILED,
                 PluginDownloadStatus.CANCELLED -> {
                     Button(onClick = {
                         inlineError = null
-                        val res = PluginDownloadManager.retry(context, activeRecord.downloadId)
-                        if (res is EnqueueDownloadResult.Rejected) inlineError = res.reason
+                        scope.launch {
+                            val res = withContext(Dispatchers.IO) {
+                                PluginDownloadManager.retry(context, activeRecord.downloadId)
+                            }
+                            if (res is EnqueueDownloadResult.Rejected) inlineError = res.reason
+                        }
                     }) { Text("Retry") }
                 }
                 PluginDownloadStatus.VERIFYING -> {
@@ -191,14 +230,18 @@ fun AxPluginDetailsScreen(
                 null -> {
                     Button(onClick = {
                         inlineError = null
-                        val res = PluginDownloadManager.enqueue(
-                            context = context,
-                            pluginId = details.pluginId,
-                            pluginName = details.name,
-                            version = details.version,
-                            downloadUrl = details.downloadUrl
-                        )
-                        if (res is EnqueueDownloadResult.Rejected) inlineError = res.reason
+                        scope.launch {
+                            val res = withContext(Dispatchers.IO) {
+                                PluginDownloadManager.enqueue(
+                                    context = context,
+                                    pluginId = details.pluginId,
+                                    pluginName = details.name,
+                                    version = details.version,
+                                    downloadUrl = details.downloadUrl
+                                )
+                            }
+                            if (res is EnqueueDownloadResult.Rejected) inlineError = res.reason
+                        }
                     }) { Text(if (details.updateAvailable) "Update" else "Install") }
                 }
             }

@@ -25,6 +25,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -32,6 +33,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import java.io.File
 
 /**
@@ -47,6 +50,7 @@ fun AxPluginDownloadsScreen(
     onInstallCompleted: (PluginDownloadRecord, File) -> Unit = { _, _ -> }
 ) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val downloads by remember(context) {
         PluginDownloadManager.observeDownloads(context)
     }.collectAsState()
@@ -63,8 +67,11 @@ fun AxPluginDownloadsScreen(
             },
             confirmButton = {
                 Button(onClick = {
-                    PluginDownloadManager.remove(context, target.downloadId, deleteFiles = true)
+                    val removeId = target.downloadId
                     pendingRemove = null
+                    scope.launch(Dispatchers.IO) {
+                        PluginDownloadManager.remove(context, removeId, deleteFiles = true)
+                    }
                 }) {
                     Text("Remove")
                 }
@@ -108,10 +115,26 @@ fun AxPluginDownloadsScreen(
         items(downloads, key = { it.downloadId }) { record ->
             DownloadRecordCard(
                 record = record,
-                onPause = { PluginDownloadManager.pause(context, record.downloadId) },
-                onResume = { PluginDownloadManager.resume(context, record.downloadId) },
-                onRetry = { PluginDownloadManager.retry(context, record.downloadId) },
-                onCancel = { PluginDownloadManager.cancel(context, record.downloadId) },
+                onPause = {
+                    scope.launch(Dispatchers.IO) {
+                        PluginDownloadManager.pause(context, record.downloadId)
+                    }
+                },
+                onResume = {
+                    scope.launch(Dispatchers.IO) {
+                        PluginDownloadManager.resume(context, record.downloadId)
+                    }
+                },
+                onRetry = {
+                    scope.launch(Dispatchers.IO) {
+                        PluginDownloadManager.retry(context, record.downloadId)
+                    }
+                },
+                onCancel = {
+                    scope.launch(Dispatchers.IO) {
+                        PluginDownloadManager.cancel(context, record.downloadId)
+                    }
+                },
                 onInstall = {
                     val file = File(record.destinationPath)
                     if (file.isFile) onInstallCompleted(record, file)

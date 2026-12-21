@@ -4,6 +4,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Assume
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -72,7 +73,7 @@ class PluginDownloadSecurityTest {
     }
 
     @Test
-    fun isStrictlyWithinDirectoryRejectsTraversalRootAndSymlinkEscape() {
+    fun isStrictlyWithinDirectoryRejectsTraversalAndRoot() {
         val root = temp.newFolder("packages")
         val inside = File(root, "plugin.zip")
         val outside = File(root, "../escape.zip")
@@ -80,15 +81,19 @@ class PluginDownloadSecurityTest {
         assertTrue(PluginDownloadSecurity.isStrictlyWithinDirectory(root, inside))
         assertFalse(PluginDownloadSecurity.isStrictlyWithinDirectory(root, root))
         assertFalse(PluginDownloadSecurity.isStrictlyWithinDirectory(root, outside))
+    }
 
+    @Test
+    fun isStrictlyWithinDirectoryRejectsSymlinkEscape() {
+        val root = temp.newFolder("packages_symlink")
         val externalTarget = temp.newFile("outside.zip")
         val symlink = File(root, "escape_link.zip")
-        val created = runCatching {
+        try {
             Files.createSymbolicLink(symlink.toPath(), externalTarget.toPath())
-        }.isSuccess
-        if (created) {
-            assertFalse(PluginDownloadSecurity.isStrictlyWithinDirectory(root, symlink))
+        } catch (e: UnsupportedOperationException) {
+            Assume.assumeNoException("Host filesystem does not support symlinks", e)
         }
+        assertFalse(PluginDownloadSecurity.isStrictlyWithinDirectory(root, symlink))
     }
 
     @Test

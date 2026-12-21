@@ -48,6 +48,10 @@ class PluginDownloadRepositoryTest {
         assertNotNull(reconciled)
         assertEquals(PluginDownloadStatus.PAUSED, reconciled!!.status)
         assertEquals(512L, reconciled.downloadedBytes)
+        assertEquals(
+            PluginDownloadStatus.PAUSED,
+            repo2.downloads.value.firstOrNull { it.downloadId == id }?.status
+        )
         assertNull(repo2.findActiveForPluginVersion("adpf_engine", "v5"))
         assertTrue(part.isFile)
     }

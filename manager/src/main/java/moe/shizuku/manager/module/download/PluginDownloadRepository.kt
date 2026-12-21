@@ -6,6 +6,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import org.json.JSONArray
 import java.io.File
+import java.io.IOException
 
 /**
  * Thread-safe, atomically persisted repository for AxManager plugin downloads.
@@ -31,7 +32,11 @@ class PluginDownloadRepository(
         storageDir.mkdirs()
         packagesDir.mkdirs()
         loadFromDiskLocked()
-        reconcileStaleActiveLocked()
+        val changed = reconcileStaleActiveLocked()
+        if (changed > 0) {
+            runCatching { persistToDiskLocked(records) }
+        }
+        publishLocked()
     }
 
     fun loadAll(): List<PluginDownloadRecord> = synchronized(lock) {
@@ -60,11 +65,14 @@ class PluginDownloadRepository(
         val now = System.currentTimeMillis()
         val existing = records[record.downloadId]
         val merged = record.copy(
-            createdAtMillis = existing?.createdAtMillis?.takeIf { it > 0L } ?: record.createdAtMillis.takeIf { it > 0L } ?: now,
+            createdAtMillis = existing?.createdAtMillis?.takeIf { it > 0L }
+                ?: record.createdAtMillis.takeIf { it > 0L }
+                ?: now,
             updatedAtMillis = now
         )
+        val snapshot = LinkedHashMap(records).apply { put(merged.downloadId, merged) }
+        persistToDiskLocked(snapshot)
         records[merged.downloadId] = merged
-        persistToDiskLocked()
         publishLocked()
         merged
     }
@@ -84,8 +92,9 @@ class PluginDownloadRepository(
             status = safeStatus,
             updatedAtMillis = System.currentTimeMillis()
         )
+        val snapshot = LinkedHashMap(records).apply { put(downloadId, updated) }
+        persistToDiskLocked(snapshot)
         records[downloadId] = updated
-        persistToDiskLocked()
         publishLocked()
         updated
     }
@@ -138,13 +147,15 @@ class PluginDownloadRepository(
     }
 
     fun remove(downloadId: String, deleteFiles: Boolean = false): Boolean = synchronized(lock) {
-        val removed = records.remove(downloadId) ?: return@synchronized false
+        val removed = records[downloadId] ?: return@synchronized false
+        val snapshot = LinkedHashMap(records).apply { remove(downloadId) }
+        persistToDiskLocked(snapshot)
+        records.remove(downloadId)
+        publishLocked()
         if (deleteFiles) {
             runCatching { File(removed.tempPath).delete() }
             runCatching { File(removed.destinationPath).delete() }
         }
-        persistToDiskLocked()
-        publishLocked()
         true
     }
 
@@ -164,23 +175,28 @@ class PluginDownloadRepository(
      * so resuming can pick up where the transfer left off.
      */
     fun reconcileOnRestart(): Int = synchronized(lock) {
-        val changed = reconcileStaleActiveLocked()
+        val snapshot = LinkedHashMap(records)
+        val changed = reconcileStaleActiveInMap(snapshot)
         if (changed > 0) {
-            persistToDiskLocked()
+            persistToDiskLocked(snapshot)
+            records.clear()
+            records.putAll(snapshot)
             publishLocked()
         }
         changed
     }
 
-    private fun reconcileStaleActiveLocked(): Int {
+    private fun reconcileStaleActiveLocked(): Int = reconcileStaleActiveInMap(records)
+
+    private fun reconcileStaleActiveInMap(target: MutableMap<String, PluginDownloadRecord>): Int {
         var changed = 0
-        for ((id, record) in records.entries.toList()) {
+        for ((id, record) in target.entries.toList()) {
             val isStaleInFlight = record.status == PluginDownloadStatus.CONNECTING ||
                 record.status == PluginDownloadStatus.DOWNLOADING ||
                 record.status == PluginDownloadStatus.VERIFYING
             if (isStaleInFlight) {
                 val partialBytes = runCatching { File(record.tempPath).length() }.getOrDefault(0L)
-                records[id] = record.copy(
+                target[id] = record.copy(
                     status = PluginDownloadStatus.PAUSED,
                     downloadedBytes = maxOf(record.downloadedBytes, partialBytes).let {
                         if (partialBytes > 0L) partialBytes else it
@@ -197,7 +213,6 @@ class PluginDownloadRepository(
     private fun loadFromDiskLocked() {
         records.clear()
         if (!indexFile.isFile) {
-            publishLocked()
             return
         }
         runCatching {
@@ -210,22 +225,24 @@ class PluginDownloadRepository(
                 records[record.downloadId] = record
             }
         }
-        publishLocked()
     }
 
-    private fun persistToDiskLocked() {
-        storageDir.mkdirs()
+    private fun persistToDiskLocked(snapshot: Map<String, PluginDownloadRecord>) {
+        if (!storageDir.exists() && !storageDir.mkdirs()) {
+            throw IOException("Failed to create download storage directory: ${storageDir.absolutePath}")
+        }
         val arr = JSONArray()
-        for (record in records.values) {
+        for (record in snapshot.values) {
             arr.put(record.toJson())
         }
-        runCatching {
-            indexTempFile.writeText(arr.toString(), Charsets.UTF_8)
-            if (indexFile.exists() && !indexTempFile.renameTo(indexFile)) {
+        indexTempFile.writeText(arr.toString(), Charsets.UTF_8)
+        if (!indexTempFile.renameTo(indexFile)) {
+            if (indexFile.exists()) {
                 indexTempFile.copyTo(indexFile, overwrite = true)
                 indexTempFile.delete()
-            } else if (!indexFile.exists()) {
-                indexTempFile.renameTo(indexFile)
+            } else {
+                indexTempFile.delete()
+                throw IOException("Failed to persist download index to ${indexFile.absolutePath}")
             }
         }
     }
