@@ -99,6 +99,7 @@ object AdbNetworkObserver {
             return
         }
         if (!ShizukuSettings.getStartOnBootAdb()) return
+        if (!app.applicationContext.isUserUnlockedCompat()) return
 
         synchronized(this) {
             val now = android.os.SystemClock.elapsedRealtime()
@@ -106,7 +107,6 @@ object AdbNetworkObserver {
 
             lastTriggerMs = now
         }
-        if (!app.applicationContext.isUserUnlockedCompat()) return
         scope.launch {
             try {
                 // Unmetered Wi-Fi is back: re-enqueue, then post a banner that

@@ -43,6 +43,7 @@ class SheveryControlReceiver : BroadcastReceiver() {
             }
             ACTION_STOP_SERVER -> {
                 val appCtx = context.applicationContext
+                ShizukuSettings.setManuallyStopped(true)
                 if (appCtx.isUserUnlockedCompat()) {
                     WorkManager.getInstance(appCtx)
                         .cancelUniqueWork(AdbStartWorker.UNIQUE_WORK_NAME)
