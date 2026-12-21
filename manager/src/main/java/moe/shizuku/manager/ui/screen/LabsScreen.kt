@@ -1,5 +1,7 @@
 package moe.shizuku.manager.ui.screen
 
+import moe.shizuku.manager.ktx.isUserUnlockedCompat
+
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
