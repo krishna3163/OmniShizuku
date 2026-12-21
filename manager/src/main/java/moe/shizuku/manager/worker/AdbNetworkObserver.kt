@@ -15,6 +15,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeout
+import moe.shizuku.manager.ktx.isUserUnlockedCompat
 import moe.shizuku.manager.ShizukuSettings
 import moe.shizuku.manager.receiver.ShizukuReceiverStarter
 import rikka.shizuku.Shizuku
@@ -105,6 +106,7 @@ object AdbNetworkObserver {
 
             lastTriggerMs = now
         }
+        if (!app.applicationContext.isUserUnlockedCompat()) return
         scope.launch {
             try {
                 // Unmetered Wi-Fi is back: re-enqueue, then post a banner that

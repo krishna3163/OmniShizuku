@@ -6,6 +6,7 @@ import android.content.pm.ServiceInfo
 import android.os.Build
 import androidx.work.*
 import java.util.concurrent.TimeUnit
+import moe.shizuku.manager.ktx.isUserUnlockedCompat
 import moe.shizuku.manager.ShizukuSettings
 import moe.shizuku.manager.receiver.ShizukuReceiverStarter
 import moe.shizuku.manager.receiver.ShizukuReceiverStarter.WorkerState
@@ -121,6 +122,7 @@ class AdbStartWorker(context: Context, params: WorkerParameters) :
                 .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 1, TimeUnit.MINUTES)
                 .build()
 
+            if (!context.isUserUnlockedCompat()) return
             WorkManager.getInstance(context).enqueueUniqueWork(
                 UNIQUE_WORK_NAME,
                 ExistingWorkPolicy.REPLACE,

@@ -7,6 +7,7 @@ import androidx.work.WorkManager
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import moe.shizuku.manager.ktx.isUserUnlockedCompat
 import moe.shizuku.manager.ShizukuSettings
 import moe.shizuku.manager.ShizukuSettings.LaunchMethod
 import moe.shizuku.manager.ktx.logw
@@ -42,8 +43,10 @@ class SheveryControlReceiver : BroadcastReceiver() {
             }
             ACTION_STOP_SERVER -> {
                 val appCtx = context.applicationContext
-                WorkManager.getInstance(appCtx)
-                    .cancelUniqueWork(AdbStartWorker.UNIQUE_WORK_NAME)
+                if (appCtx.isUserUnlockedCompat()) {
+                    WorkManager.getInstance(appCtx)
+                        .cancelUniqueWork(AdbStartWorker.UNIQUE_WORK_NAME)
+                }
                 ShizukuReceiverStarter.updateNotification(
                     appCtx,
                     ShizukuReceiverStarter.WorkerState.STOPPED
