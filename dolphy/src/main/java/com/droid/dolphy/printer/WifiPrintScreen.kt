@@ -469,7 +469,7 @@ private fun MediaMenu(media: List<String>, selected: String?, onSelect: (String)
                     .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
                     .fillMaxWidth(),
             )
-            ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
                 media.distinct().take(80).forEach { value ->
                     DropdownMenuItem(
                         text = { Text(mediaLabel(value)) },
