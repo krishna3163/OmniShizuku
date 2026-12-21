@@ -247,7 +247,7 @@ object BleSpamRuntime {
 
         val text = "Spam: ${activeSections.joinToString(", ")}"
         val notification = NotificationCompat.Builder(context, NOTIFICATION_CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_launcher_foreground)
+            .setSmallIcon(android.R.drawable.stat_sys_data_bluetooth)
             .setContentTitle("BLE Spam")
             .setContentText(text)
             .setOngoing(true)
