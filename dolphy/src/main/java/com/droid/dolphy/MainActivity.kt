@@ -700,7 +700,7 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             val quickStartup by spamViewModel.quickStartupEnabled.collectAsState()
-            var showSplash by remember { mutableStateOf(!quickStartup) }
+            var showSplash by remember { mutableStateOf(false) }
             val isDarkTheme by spamViewModel.isDarkTheme.collectAsState()
             val accentColor by spamViewModel.accentColor.collectAsState()
             val isAdaptiveColor by spamViewModel.isAdaptiveColor.collectAsState()
