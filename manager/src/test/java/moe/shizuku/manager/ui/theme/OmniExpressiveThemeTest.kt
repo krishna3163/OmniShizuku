@@ -45,6 +45,26 @@ class OmniExpressiveThemeTest {
     }
 
     @Test
+    fun semanticColorsResolveForLightDarkAndAmoled() {
+        assertEquals(
+            OmniLightSemanticColors,
+            resolveOmniSemanticColors(isDark = false, isAmoled = false)
+        )
+        assertEquals(
+            OmniDarkSemanticColors,
+            resolveOmniSemanticColors(isDark = true, isAmoled = false)
+        )
+        assertEquals(
+            OmniDarkSemanticColors,
+            resolveOmniSemanticColors(isDark = true, isAmoled = true)
+        )
+        assertEquals(
+            OmniDarkSemanticColors,
+            resolveOmniSemanticColors(isDark = false, isAmoled = true)
+        )
+    }
+
+    @Test
     fun typographyHierarchyDecreasesDisplayToBody() {
         assertTrue(OmniShizukuTypography.displayLarge.fontSize > OmniShizukuTypography.headlineLarge.fontSize)
         assertTrue(OmniShizukuTypography.headlineLarge.fontSize > OmniShizukuTypography.titleLarge.fontSize)
