@@ -1,5 +1,9 @@
 package moe.shizuku.manager.shell
 
+import moe.shizuku.manager.ui.components.actions.OmniOutlinedButton
+import moe.shizuku.manager.ui.components.actions.OmniPrimaryButton
+import moe.shizuku.manager.ui.theme.OmniMonoTextStyle
+
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -24,7 +28,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -310,7 +313,7 @@ fun LocalShellScreen(
                         commandHistory.forEach { histCmd ->
                             AssistChip(
                                 onClick = { commandText = histCmd },
-                                label = { Text(histCmd, maxLines = 1, fontFamily = FontFamily.Monospace) }
+                                label = { Text(histCmd, maxLines = 1, fontFamily = OmniMonoTextStyle.fontFamily) }
                             )
                         }
                     }
@@ -324,7 +327,7 @@ fun LocalShellScreen(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Button(
+                    OmniPrimaryButton(
                         onClick = { executeCommand(commandText) },
                         enabled = !isRunning && commandText.isNotBlank(),
                         modifier = Modifier.weight(1f)
@@ -345,7 +348,7 @@ fun LocalShellScreen(
                     }
 
                     if (isRunning) {
-                        OutlinedButton(
+                        OmniOutlinedButton(
                             onClick = { session.stop() }
                         ) {
                             Icon(Icons.Outlined.Stop, contentDescription = null, tint = MaterialTheme.colorScheme.error)
@@ -354,7 +357,7 @@ fun LocalShellScreen(
                         }
                     }
 
-                    OutlinedButton(
+                    OmniOutlinedButton(
                         onClick = {
                             LocalShellManager.setDefaultCommand(context, commandText)
                             Toast.makeText(context, "Saved as default command", Toast.LENGTH_SHORT).show()
@@ -426,7 +429,7 @@ fun LocalShellScreen(
                             modifier = Modifier.weight(1f)
                         )
                         if (isRunning) {
-                            OutlinedButton(onClick = {
+                            OmniOutlinedButton(onClick = {
                                 runningJob?.cancel()
                                 runningJob = null
                                 isRunning = false
@@ -460,7 +463,7 @@ fun LocalShellScreen(
                         Text(
                             text = if (outputLines.isEmpty()) "> Ready. Tap 'Run' or choose a quick preset below." else "No lines match \"$outputFilter\"",
                             style = MaterialTheme.typography.bodySmall,
-                            fontFamily = FontFamily.Monospace,
+                            fontFamily = OmniMonoTextStyle.fontFamily,
                             color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
                             modifier = Modifier.padding(vertical = 16.dp)
                         )
@@ -484,7 +487,7 @@ fun LocalShellScreen(
                                     Text(
                                         text = line.text,
                                         style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp),
-                                        fontFamily = FontFamily.Monospace,
+                                        fontFamily = OmniMonoTextStyle.fontFamily,
                                         color = color,
                                         modifier = Modifier.fillMaxWidth()
                                     )
@@ -574,7 +577,7 @@ fun LocalShellScreen(
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Text("Access Key", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                Text(intentShellKey, style = MaterialTheme.typography.bodyMedium, fontFamily = FontFamily.Monospace)
+                                Text(intentShellKey, style = MaterialTheme.typography.bodyMedium, fontFamily = OmniMonoTextStyle.fontFamily)
                             }
                             IconButton(onClick = {
                                 val copied = SensitiveClipboard.put(context, "access_key", intentShellKey)
