@@ -30,8 +30,6 @@ import androidx.compose.material.icons.rounded.Memory
 import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.Storage
 import androidx.compose.material.icons.rounded.Thermostat
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -48,7 +46,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -81,23 +78,10 @@ import moe.shizuku.manager.ui.component.formatUptime
 import moe.shizuku.manager.ui.components.actions.OmniTonalButton
 import moe.shizuku.manager.ui.components.communication.OmniStatusBadge
 import moe.shizuku.manager.ui.components.communication.OmniStatusTone
-import moe.shizuku.manager.ui.theme.OmniDarkSemanticColors
-import moe.shizuku.manager.ui.theme.OmniLightSemanticColors
+import moe.shizuku.manager.ui.theme.OmniDesignTokens
 import moe.shizuku.manager.ui.theme.OmniShapes
 import moe.shizuku.manager.ui.theme.OmniSpacing
 import java.util.Locale
-
-@Composable
-private fun semanticSuccessAccent(): Color {
-    val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
-    return if (isDark) OmniDarkSemanticColors.success else OmniLightSemanticColors.success
-}
-
-@Composable
-private fun semanticWarningAccent(): Color {
-    val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
-    return if (isDark) OmniDarkSemanticColors.warning else OmniLightSemanticColors.warning
-}
 
 @Composable
 internal fun HomeLiveDeviceInfoSection(
@@ -161,8 +145,8 @@ internal fun HomeLiveDeviceInfoSection(
         }
     }
 
-    val successColor = semanticSuccessAccent()
-    val warningColor = semanticWarningAccent()
+    val successColor = OmniDesignTokens.colors.success
+    val warningColor = OmniDesignTokens.colors.warning
 
     Surface(
         modifier = modifier.fillMaxWidth(),
@@ -748,7 +732,7 @@ internal fun HomeDiagnosticsCard(
     }
     fun onOff(enabled: Boolean) = if (enabled) "on" else "off"
 
-    val successColor = semanticSuccessAccent()
+    val successColor = OmniDesignTokens.colors.success
 
     Surface(
         modifier = Modifier.fillMaxWidth(),
