@@ -538,7 +538,7 @@ fun ShizukuAuthorizedAppsView(modifier: Modifier = Modifier) {
                                                     .installScannedFile(context, prep, false) {}
                                                 refreshAuthorizedAndUpdates(forceRemote = false)
                                             } else if (prep is moe.shizuku.manager.feature.plugin.PreparedPluginScan.FallbackBrowser) {
-                                                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(prep.url)))
+                                                moe.shizuku.manager.utils.CustomTabsHelper.launchUrlOrCopy(context, prep.url)
                                             }
                                         }
                                     }
