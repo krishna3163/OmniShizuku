@@ -220,10 +220,12 @@ fun ShizukuTheme(content: @Composable () -> Unit) {
     }
 
     val television = remember { EnvironmentUtils.isTelevision() }
+    val semanticColors = resolveOmniSemanticColors(isDark = darkTheme, isAmoled = amoled)
 
     CompositionLocalProvider(
         LocalAmoledTheme provides amoled,
         LocalTelevision provides television,
+        LocalOmniSemanticColors provides semanticColors,
         LocalRippleConfiguration provides
             if (television) TelevisionRipple else LocalRippleConfiguration.current
     ) {

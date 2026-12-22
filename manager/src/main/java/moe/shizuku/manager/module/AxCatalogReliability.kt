@@ -71,6 +71,7 @@ object AxCatalogReliability {
         "local_adb",
         "mt_manager"
     )
+    private const val OMNISHIZUKU_REPO_PATH_PREFIX = "/krishna3163/omnishizuku-axplugin/"
 
     /**
      * Generates a stable, order-independent positive 31-bit integer ID from a canonical URL
@@ -99,6 +100,47 @@ object AxCatalogReliability {
     }
 
     /**
+     * Returns true when [rawUrl] points to the `krishna3163/OmniShizuku-AxPlugin` GitHub repository
+     * (raw content or repository page) rather than a third-party listing site like `magiskmodule.com`.
+     */
+    fun isOmniShizukuRepoUrl(rawUrl: String): Boolean = runCatching {
+        val uri = URI(rawUrl.trim())
+        val scheme = uri.scheme?.lowercase(Locale.ROOT).orEmpty()
+        val host = uri.host?.lowercase(Locale.ROOT).orEmpty()
+        val path = uri.rawPath?.lowercase(Locale.ROOT).orEmpty()
+        scheme == "https" &&
+            (host == "raw.githubusercontent.com" || host == "github.com") &&
+            path.startsWith(OMNISHIZUKU_REPO_PATH_PREFIX)
+    }.getOrDefault(false)
+
+    /**
+     * Returns true when [rawUrl] is an HTTPS direct plugin ZIP archive that can be downloaded
+     * in-app without opening an external webpage.
+     */
+    fun isDirectPluginZipUrl(rawUrl: String): Boolean {
+        val trimmed = rawUrl.trim()
+        if (!trimmed.startsWith("https://", ignoreCase = true)) return false
+        val (kind, status) = classifyAsset(trimmed)
+        return kind == CatalogAssetKind.PLUGIN_ZIP && status != CatalogCompatibilityStatus.UNSUPPORTED_FORMAT
+    }
+
+    /**
+     * Sorts catalog items stably so directly downloadable OmniShizuku-AxPlugin ZIPs always appear
+     * above other direct HTTPS ZIPs, which in turn appear above external website pages
+     * (such as `magiskmodule.com`). Original relative order is preserved within each tier.
+     */
+    fun prioritizeForStore(items: List<StoreCategoryItem>): List<StoreCategoryItem> =
+        items.sortedBy { item ->
+            val directZip = isDirectPluginZipUrl(item.link)
+            when {
+                isOmniShizukuRepoUrl(item.link) && directZip -> 0
+                isOmniShizukuRepoUrl(item.link) -> 1
+                directZip -> 2
+                else -> 3
+            }
+        }
+
+    /**
      * Classifies an upstream filename or URL so non-plugin entries (APKs, logs, raw `.sh`,
      * DLLs, RAR/7z, unknown binaries, and HTML info pages) are never exposed as directly
      * installable AxPlugin ZIP archives.
@@ -108,15 +150,16 @@ object AxCatalogReliability {
         if (lower.isEmpty()) {
             return CatalogAssetKind.BINARY_UNSUPPORTED to CatalogCompatibilityStatus.UNSUPPORTED_FORMAT
         }
-        val ext = lower.substringAfterLast('/', lower).let { name ->
+        val fileName = lower.substringAfterLast('/', lower)
+        val ext = fileName.let { name ->
             if ('.' in name) "." + name.substringAfterLast('.') else ""
         }
         return when (ext) {
             ".zip" -> {
                 when {
-                    LOG_OR_APP_ZIP_MARKERS.any { lower.contains(it) } ->
+                    LOG_OR_APP_ZIP_MARKERS.any { fileName.contains(it) } ->
                         CatalogAssetKind.LOG_OR_DOC_UNSUPPORTED to CatalogCompatibilityStatus.UNSUPPORTED_FORMAT
-                    BUNDLE_MARKERS.any { lower.contains(it) } ->
+                    BUNDLE_MARKERS.any { fileName.contains(it) } ->
                         CatalogAssetKind.BUNDLE_REQUIRES_EXTRACT to CatalogCompatibilityStatus.BLOCKED
                     else -> CatalogAssetKind.PLUGIN_ZIP to CatalogCompatibilityStatus.NOT_TESTED
                 }
@@ -143,7 +186,8 @@ object AxCatalogReliability {
     /**
      * Parses a remote catalog JSON array strictly: distinguishes invalid JSON, empty catalog,
      * and missing required fields instead of silently swallowing errors.
-     * Deduplicates entries by normalized canonical URL and assigns stable SHA-256 IDs.
+     * Deduplicates entries by normalized canonical URL, assigns stable SHA-256 IDs, and
+     * prioritizes OmniShizuku-AxPlugin direct ZIP entries above external website pages.
      */
     fun parseCatalogJsonStrict(raw: String, slug: String): CatalogParseResult {
         if (raw.isBlank()) {
@@ -225,6 +269,9 @@ object AxCatalogReliability {
             )
         }
 
-        return CatalogParseResult.Success(items = items, skippedInvalidEntries = skipped)
+        return CatalogParseResult.Success(
+            items = prioritizeForStore(items),
+            skippedInvalidEntries = skipped
+        )
     }
 }

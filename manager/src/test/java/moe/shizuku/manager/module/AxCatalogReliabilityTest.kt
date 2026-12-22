@@ -1,6 +1,7 @@
 package moe.shizuku.manager.module
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -87,5 +88,42 @@ class AxCatalogReliabilityTest {
         val parsed = AxCatalogReliability.parseCatalogJsonStrict(raw, "axmanager-plugin") as CatalogParseResult.Success
         assertEquals(1, parsed.items.size)
         assertEquals(1, parsed.skippedInvalidEntries)
+    }
+
+    @Test
+    fun parseCatalogJsonStrictPrioritizesOmniShizukuZipsAboveMagiskModule() {
+        val raw = """
+            [
+              {"id":"web1","name":"MagiskModule Page","url":"https://www.magiskmodule.com/net-beast"},
+              {"id":"otherzip","name":"External Zip","url":"https://example.com/releases/other.zip"},
+              {"id":"ownrepo","name":"OmniShizuku Page","url":"https://github.com/krishna3163/OmniShizuku-AxPlugin/tree/main/plugins/demo"},
+              {"id":"ownzip","name":"OmniShizuku Direct Zip","url":"https://raw.githubusercontent.com/krishna3163/OmniShizuku-AxPlugin/main/plugins/audio_balance/audio_balance.zip"},
+              {"id":"web2","name":"MagiskModule Page 2","url":"https://www.magiskmodule.com/android"}
+            ]
+        """.trimIndent()
+        val parsed = AxCatalogReliability.parseCatalogJsonStrict(raw, "axmanager-plugin") as CatalogParseResult.Success
+        assertEquals(
+            listOf(
+                "OmniShizuku Direct Zip",
+                "OmniShizuku Page",
+                "External Zip",
+                "MagiskModule Page",
+                "MagiskModule Page 2"
+            ),
+            parsed.items.map { it.title }
+        )
+
+        assertTrue(
+            AxCatalogReliability.isOmniShizukuRepoUrl(
+                "https://raw.githubusercontent.com/krishna3163/OmniShizuku-AxPlugin/main/plugins/a/a.zip"
+            )
+        )
+        assertFalse(AxCatalogReliability.isOmniShizukuRepoUrl("https://www.magiskmodule.com/net-beast"))
+        assertTrue(
+            AxCatalogReliability.isDirectPluginZipUrl(
+                "https://raw.githubusercontent.com/krishna3163/OmniShizuku-AxPlugin/main/plugins/a/a.zip"
+            )
+        )
+        assertFalse(AxCatalogReliability.isDirectPluginZipUrl("https://www.magiskmodule.com/net-beast"))
     }
 }
