@@ -297,7 +297,7 @@
             android:taskAffinity=""
             android:label="@string/install_action"
             android:noHistory="true"
-            android:theme="@style/GrantPermissions">
+            android:theme="@style/DialogActivityTheme">
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <action android:name="android.intent.action.INSTALL_PACKAGE" />
