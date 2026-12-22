@@ -1,5 +1,7 @@
 package moe.shizuku.manager.ui.screen
 
+import moe.shizuku.manager.ui.components.navigation.OmniTopAppBar
+
 import moe.shizuku.manager.ui.components.actions.OmniOutlinedButton
 import moe.shizuku.manager.ui.components.actions.OmniTextButton
 import moe.shizuku.manager.ui.components.actions.OmniTonalButton
@@ -61,8 +63,6 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -129,8 +129,8 @@ fun MultiDeviceShizukuScreen(
 
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = { Text("Multi-Device Shizuku") },
+            OmniTopAppBar(
+                title = "Multi-Device Shizuku",
                 navigationIcon = {
                     IconButton(onClick = onBackPress) {
                         Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back")
@@ -140,10 +140,7 @@ fun MultiDeviceShizukuScreen(
                     IconButton(onClick = { showHealthDialog = true }) {
                         Icon(Icons.Outlined.Info, contentDescription = "Health Monitor")
                     }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainer
-                )
+                }
             )
         },
         floatingActionButton = {
