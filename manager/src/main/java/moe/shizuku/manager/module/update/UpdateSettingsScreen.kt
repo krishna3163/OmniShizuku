@@ -22,7 +22,6 @@ import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -44,6 +43,8 @@ import moe.shizuku.manager.ui.compose.SettingsRow
 import moe.shizuku.manager.ui.compose.ShizukuExpressiveTheme
 import moe.shizuku.manager.ui.compose.ShizukuLazyScaffold
 import moe.shizuku.manager.ui.compose.SwitchSettingsRow
+import moe.shizuku.manager.ui.components.actions.OmniTextButton
+import moe.shizuku.manager.ui.theme.OmniShapes
 
 @Composable
 fun UpdateSettingsScreen(
@@ -282,7 +283,7 @@ private fun PatInputDialog(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    TextButton(onClick = { showPat = !showPat }) {
+                    OmniTextButton(onClick = { showPat = !showPat }) {
                         Text(
                             text = stringResource(
                                 if (showPat) R.string.update_settings_github_pat_hide
@@ -291,24 +292,24 @@ private fun PatInputDialog(
                         )
                     }
                     Spacer(Modifier.weight(1f))
-                    TextButton(onClick = { pat = "" }) {
+                    OmniTextButton(onClick = { pat = "" }) {
                         Text(stringResource(R.string.update_settings_github_pat_clear))
                     }
                 }
             }
         },
         confirmButton = {
-            TextButton(onClick = { onConfirm(pat) }) {
+            OmniTextButton(onClick = { onConfirm(pat) }) {
                 Text(stringResource(android.R.string.ok))
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
+            OmniTextButton(onClick = onDismiss) {
                 Text(stringResource(android.R.string.cancel))
             }
         },
         containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-        shape = MaterialTheme.shapes.extraLarge
+        shape = OmniShapes.Dialog
     )
 }
 

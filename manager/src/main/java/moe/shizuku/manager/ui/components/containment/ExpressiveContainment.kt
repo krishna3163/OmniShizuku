@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.AlertDialog
@@ -24,15 +25,27 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
+import moe.shizuku.manager.ui.components.actions.OmniDestructiveButton
 import moe.shizuku.manager.ui.components.actions.OmniPrimaryButton
 import moe.shizuku.manager.ui.components.actions.OmniTextButton
+import moe.shizuku.manager.ui.theme.LocalAmoledTheme
 import moe.shizuku.manager.ui.theme.OmniMotion
 import moe.shizuku.manager.ui.theme.OmniShapes
 import moe.shizuku.manager.ui.theme.OmniSpacing
 import moe.shizuku.manager.ui.theme.rememberReducedMotionEnabled
+
+@Composable
+private fun amoledCardBorder(): BorderStroke? =
+    if (LocalAmoledTheme.current) {
+        BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+    } else {
+        null
+    }
 
 @Composable
 fun OmniExpressiveCard(
@@ -41,6 +54,32 @@ fun OmniExpressiveCard(
     onClick: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
+    val amoledBorder = amoledCardBorder()
+    if (amoledBorder != null) {
+        if (onClick != null) {
+            OutlinedCard(
+                onClick = onClick,
+                shape = shape,
+                border = amoledBorder,
+                colors = CardDefaults.outlinedCardColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+                ),
+                modifier = modifier.fillMaxWidth(),
+                content = content
+            )
+        } else {
+            OutlinedCard(
+                shape = shape,
+                border = amoledBorder,
+                colors = CardDefaults.outlinedCardColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+                ),
+                modifier = modifier.fillMaxWidth(),
+                content = content
+            )
+        }
+        return
+    }
     val colors = CardDefaults.elevatedCardColors(
         containerColor = MaterialTheme.colorScheme.surfaceContainerLow
     )
@@ -74,10 +113,24 @@ fun OmniFilledCard(
     val colors = CardDefaults.cardColors(
         containerColor = MaterialTheme.colorScheme.surfaceContainer
     )
+    val border = amoledCardBorder()
     if (onClick != null) {
-        Card(onClick = onClick, shape = shape, colors = colors, modifier = modifier.fillMaxWidth(), content = content)
+        Card(
+            onClick = onClick,
+            shape = shape,
+            colors = colors,
+            border = border,
+            modifier = modifier.fillMaxWidth(),
+            content = content
+        )
     } else {
-        Card(shape = shape, colors = colors, modifier = modifier.fillMaxWidth(), content = content)
+        Card(
+            shape = shape,
+            colors = colors,
+            border = border,
+            modifier = modifier.fillMaxWidth(),
+            content = content
+        )
     }
 }
 
@@ -146,7 +199,11 @@ fun OmniExpandableCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clickable(onClick = onToggle)
+                    .defaultMinSize(minHeight = OmniSpacing.TouchTargetMin)
+                    .clickable(role = Role.Button, onClick = onToggle)
+                    .semantics {
+                        stateDescription = if (expanded) "Expanded" else "Collapsed"
+                    }
                     .padding(OmniSpacing.CardPadding)
             ) {
                 Column(modifier = Modifier.weight(1f)) {
@@ -193,16 +250,27 @@ fun OmniConfirmDialog(
     confirmLabel: String,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
-    dismissLabel: String = "Cancel"
+    dismissLabel: String = "Cancel",
+    isDestructive: Boolean = false,
+    confirmEnabled: Boolean = true,
+    icon: (@Composable () -> Unit)? = null
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
         shape = OmniShapes.Dialog,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        icon = icon,
         title = { Text(text = title, style = MaterialTheme.typography.headlineSmall) },
         text = { Text(text = message, style = MaterialTheme.typography.bodyMedium) },
         confirmButton = {
-            OmniPrimaryButton(onClick = onConfirm) {
-                Text(confirmLabel)
+            if (isDestructive) {
+                OmniDestructiveButton(onClick = onConfirm, enabled = confirmEnabled) {
+                    Text(confirmLabel)
+                }
+            } else {
+                OmniPrimaryButton(onClick = onConfirm, enabled = confirmEnabled) {
+                    Text(confirmLabel)
+                }
             }
         },
         dismissButton = {

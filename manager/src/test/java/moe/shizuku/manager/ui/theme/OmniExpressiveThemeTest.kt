@@ -1,5 +1,7 @@
 package moe.shizuku.manager.ui.theme
 
+import androidx.compose.animation.core.SnapSpec
+import androidx.compose.animation.core.SpringSpec
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.dp
@@ -28,6 +30,10 @@ class OmniExpressiveThemeTest {
             contrastRatio(OmniShizukuLightColorScheme.surface, OmniShizukuLightColorScheme.onSurface) >= 4.5f
         )
         assertTrue(
+            "Light surface/onSurfaceVariant contrast too low",
+            contrastRatio(OmniShizukuLightColorScheme.surface, OmniShizukuLightColorScheme.onSurfaceVariant) >= 4.5f
+        )
+        assertTrue(
             "Dark primary/onPrimary contrast too low",
             contrastRatio(OmniShizukuDarkColorScheme.primary, OmniShizukuDarkColorScheme.onPrimary) >= 4.5f
         )
@@ -35,6 +41,25 @@ class OmniExpressiveThemeTest {
             "Dark surface/onSurface contrast too low",
             contrastRatio(OmniShizukuDarkColorScheme.surface, OmniShizukuDarkColorScheme.onSurface) >= 4.5f
         )
+        assertTrue(
+            "Dark surface/onSurfaceVariant contrast too low",
+            contrastRatio(OmniShizukuDarkColorScheme.surface, OmniShizukuDarkColorScheme.onSurfaceVariant) >= 4.5f
+        )
+    }
+
+    @Test
+    fun semanticStatusPairsMeetWcagContrast() {
+        val light = OmniLightSemanticColors
+        assertTrue(contrastRatio(light.success, light.onSuccess) >= 4.5f)
+        assertTrue(contrastRatio(light.warning, light.onWarning) >= 4.5f)
+        assertTrue(contrastRatio(light.error, light.onError) >= 4.5f)
+        assertTrue(contrastRatio(light.info, light.onInfo) >= 4.5f)
+
+        val dark = OmniDarkSemanticColors
+        assertTrue(contrastRatio(dark.success, dark.onSuccess) >= 4.5f)
+        assertTrue(contrastRatio(dark.warning, dark.onWarning) >= 4.5f)
+        assertTrue(contrastRatio(dark.error, dark.onError) >= 4.5f)
+        assertTrue(contrastRatio(dark.info, dark.onInfo) >= 4.5f)
     }
 
     @Test
@@ -78,5 +103,7 @@ class OmniExpressiveThemeTest {
         assertTrue(OmniMotion.DurationMediumMs < OmniMotion.DurationLongMs)
         assertTrue(OmniSpacing.TouchTargetMin >= 48.dp)
         assertEquals(0, OmniMotion.fastEffectsTween<Float>(reducedMotion = true).durationMillis)
+        assertTrue(OmniMotion.fastSpatialSpec<Float>(reducedMotion = true) is SnapSpec)
+        assertTrue(OmniMotion.fastSpatialSpec<Float>(reducedMotion = false) is SpringSpec)
     }
 }

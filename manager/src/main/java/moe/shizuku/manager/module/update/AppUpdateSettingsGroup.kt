@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -22,7 +21,6 @@ import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.TextButton
 import moe.shizuku.manager.utils.CustomTabsHelper
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -56,6 +54,9 @@ import moe.shizuku.manager.ui.compose.GroupDivider
 import moe.shizuku.manager.ui.compose.SettingsGroup
 import moe.shizuku.manager.ui.compose.SettingsRow
 import moe.shizuku.manager.ui.compose.SwitchSettingsRow
+import moe.shizuku.manager.ui.components.actions.OmniTextButton
+import moe.shizuku.manager.ui.components.communication.OmniLinearProgress
+import moe.shizuku.manager.ui.theme.OmniShapes
 
 @Composable
 fun AppUpdateSettingsGroup() {
@@ -109,7 +110,7 @@ fun AppUpdateSettingsGroup() {
         }
         Surface(
             onClick = { showPendingInstall.value = true },
-            shape = MaterialTheme.shapes.extraLarge,
+            shape = OmniShapes.Dialog,
             color = MaterialTheme.colorScheme.primaryContainer,
             border = BorderStroke(OmniTokens.hairlineWidth, OmniTokens.hairlineColor()),
             modifier = Modifier.fillMaxWidth()
@@ -229,7 +230,7 @@ text = {
             },
             confirmButton = {},
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-            shape = MaterialTheme.shapes.extraLarge
+            shape = OmniShapes.Dialog
         )
     }
 
@@ -388,8 +389,7 @@ AppUpdatePhase.Downloading -> {
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         if (progress >=  0f) {
-                            LinearProgressIndicator(
-                                progress = { progress.coerceIn(0f,  1f) },
+                            OmniLinearProgress(progress = progress.coerceIn(0f,  1f),
                                 modifier = Modifier.fillMaxWidth(),
                             )
                             Text(
@@ -471,11 +471,11 @@ AppUpdatePhase.Downloading -> {
             when (phase) {
 
                 AppUpdatePhase.Idle -> if (result.hasUpdate && result.downloadUrl != null) {
-                    TextButton(onClick = { startDownload() }) {
+                    OmniTextButton(onClick = { startDownload() }) {
                         Text(stringResource(R.string.shevery_update_download_install))
                     }
                 }
-                AppUpdatePhase.Failed -> TextButton(onClick = { startDownload() }) {
+                AppUpdatePhase.Failed -> OmniTextButton(onClick = { startDownload() }) {
                     Text(stringResource(R.string.shevery_update_retry))
                 }
                 else -> Unit
@@ -488,21 +488,21 @@ AppUpdatePhase.Downloading -> {
             when (phase) {
 
                 AppUpdatePhase.Idle -> if (result.hasUpdate && result.htmlUrl != null) {
-                    TextButton(onClick = {
+                    OmniTextButton(onClick = {
                         CustomTabsHelper.launchUrlOrCopy(context, result.htmlUrl)
                         onDismiss()
                     }) {
                         Text(stringResource(R.string.shevery_update_view_release))
                     }
                 } else {
-                    TextButton(onClick = onDismiss) {
+                    OmniTextButton(onClick = onDismiss) {
                         Text(stringResource(android.R.string.ok))
                     }
                 }
-                AppUpdatePhase.Downloading -> TextButton(onClick = onDismiss) {
+                AppUpdatePhase.Downloading -> OmniTextButton(onClick = onDismiss) {
                     Text(stringResource(android.R.string.cancel))
                 }
-                AppUpdatePhase.Failed -> TextButton(onClick = {
+                AppUpdatePhase.Failed -> OmniTextButton(onClick = {
                     val url = result.downloadUrl ?: result.htmlUrl ?: ""
                     if (url.isNotBlank()) CustomTabsHelper.launchUrlOrCopy(context, url)
                     onDismiss()
@@ -515,6 +515,6 @@ AppUpdatePhase.Downloading -> {
             }
         },
         containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-        shape = MaterialTheme.shapes.extraLarge
+        shape = OmniShapes.Dialog
     )
 }

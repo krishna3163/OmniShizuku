@@ -33,7 +33,6 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -63,6 +62,9 @@ import moe.shizuku.manager.commandium.matchPresetName
 import moe.shizuku.manager.commandium.urlIsValid
 import moe.shizuku.manager.utils.AiClient
 import moe.shizuku.manager.utils.AiExplainUtil
+import moe.shizuku.manager.ui.components.actions.OmniOutlinedButton
+import moe.shizuku.manager.ui.components.actions.OmniTextButton
+import moe.shizuku.manager.ui.theme.OmniShapes
 
 /**
  * Add/edit provider dialog with progressive disclosure: Preset -> Credentials -> Model.
@@ -301,11 +303,11 @@ fun AiProviderDialog(
                 )
                 Spacer(Modifier.height(8.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    OutlinedButton(
+                    OmniOutlinedButton(
                         onClick ={
                             val url = baseUrl.trim()
                             val key = apiKey.trim()
-                            if (url.isEmpty() || key.isEmpty()) return@OutlinedButton
+                            if (url.isEmpty() || key.isEmpty()) return@OmniOutlinedButton
                             loadingModels = true
                             modelsUnavailable = false
                             scope.launch {
@@ -372,7 +374,7 @@ fun AiProviderDialog(
             }
         },
         confirmButton ={
-            TextButton(
+            OmniTextButton(
                 onClick ={
                     val trimmedUrl = baseUrl.trim()
                     if (trimmedUrl.isNotEmpty() && !urlIsValid(trimmedUrl)) {
@@ -387,12 +389,12 @@ fun AiProviderDialog(
             }
         },
         dismissButton ={
-            TextButton(onClick = onDismiss) {
+            OmniTextButton(onClick = onDismiss) {
                 Text(stringResource(android.R.string.cancel))
             }
         },
         containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-        shape = MaterialTheme.shapes.extraLarge,
+        shape = OmniShapes.Dialog,
     )
     } else {
         AiModelPickerScreen(

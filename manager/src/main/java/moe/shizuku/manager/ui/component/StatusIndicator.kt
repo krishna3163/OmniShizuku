@@ -136,8 +136,8 @@ fun EmptyState(
                 onClick = onAction,
                 modifier = Modifier.widthIn(min = 200.dp, max = 320.dp),
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = OmniTokens.brandPrimary(),
-                    contentColor = Color.White
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary
                 )
             ) {
                 Text(text = actionLabel!!)

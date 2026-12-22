@@ -25,6 +25,10 @@ import moe.shizuku.manager.ui.compose.MonospaceLog
 import moe.shizuku.manager.ui.compose.SettingsGroup
 import moe.shizuku.manager.ui.compose.SettingsRow
 import rikka.core.util.ClipboardUtils
+import moe.shizuku.manager.ui.components.actions.OmniPrimaryButton
+import moe.shizuku.manager.ui.components.actions.OmniTextButton
+import moe.shizuku.manager.ui.components.actions.OmniTonalButton
+import moe.shizuku.manager.ui.theme.OmniShapes
 
 @Composable
 fun DeviceOwnerContent(
@@ -65,7 +69,7 @@ fun DeviceOwnerContent(
     Column(modifier = Modifier.fillMaxWidth()) {
         // Status Card
         Card(
-            shape = MaterialTheme.shapes.extraLarge,
+            shape = OmniShapes.Dialog,
             colors = CardDefaults.cardColors(
                 containerColor = if (isOwner) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerLow
             ),
@@ -120,7 +124,7 @@ fun DeviceOwnerContent(
                     Spacer(modifier = Modifier.height(12.dp))
                     MonospaceLog(text = currentCommand)
                     Spacer(modifier = Modifier.height(12.dp))
-                    Button(
+                    OmniPrimaryButton(
                         onClick = {
                             ClipboardUtils.put(context, currentCommand)
                             Toast.makeText(context, R.string.automation_copied_to_clipboard, Toast.LENGTH_SHORT).show()
@@ -132,7 +136,7 @@ fun DeviceOwnerContent(
 
                     if (isShizukuRunning) {
                         Spacer(modifier = Modifier.height(8.dp))
-                        FilledTonalButton(
+                        OmniTonalButton(
                             onClick = {
                                 isActivating = true
                                 scope.launch(Dispatchers.IO) {
@@ -264,7 +268,7 @@ fun DeviceOwnerContent(
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showDeactivateDialog = false }) {
+                OmniTextButton(onClick = { showDeactivateDialog = false }) {
                     Text(stringResource(android.R.string.cancel))
                 }
             }

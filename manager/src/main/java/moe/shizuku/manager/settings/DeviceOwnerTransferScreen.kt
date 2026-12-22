@@ -39,6 +39,8 @@ import moe.shizuku.manager.deviceowner.DeviceOwnerManager
 import moe.shizuku.manager.security.AuthManager
 import moe.shizuku.manager.security.SecuritySettings
 import moe.shizuku.manager.ui.compose.LocalFloatingNavBarVisible
+import moe.shizuku.manager.ui.components.actions.OmniPrimaryButton
+import moe.shizuku.manager.ui.components.actions.OmniTextButton
 
 @Composable
 fun DeviceOwnerTransferScreen(
@@ -356,7 +358,7 @@ fun DeviceOwnerTransferScreen(
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showConfirmDialog = false }) {
+                OmniTextButton(onClick = { showConfirmDialog = false }) {
                     Text(stringResource(android.R.string.cancel))
                 }
             }

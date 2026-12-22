@@ -37,6 +37,10 @@ import moe.shizuku.manager.deviceowner.DeviceOwnerManager
 import moe.shizuku.manager.security.AuthManager
 import moe.shizuku.manager.security.SecuritySettings
 import moe.shizuku.manager.ui.compose.LocalFloatingNavBarVisible
+import moe.shizuku.manager.ui.components.actions.OmniOutlinedButton
+import moe.shizuku.manager.ui.components.actions.OmniPrimaryButton
+import moe.shizuku.manager.ui.components.actions.OmniTextButton
+import moe.shizuku.manager.ui.theme.OmniShapes
 
 @Composable
 fun DeviceOwnerDelegationScreen(
@@ -254,7 +258,7 @@ fun DeviceOwnerDelegationScreen(
                                 )
                                 if (dhizukuOnly) {
                                     Spacer(modifier = Modifier.height(12.dp))
-                                    OutlinedButton(onClick = { dhizukuOnly = false }) {
+                                    OmniOutlinedButton(onClick = { dhizukuOnly = false }) {
                                         Text(stringResource(R.string.device_owner_delegation_all_apps))
                                     }
                                 }
@@ -587,18 +591,18 @@ private fun GranularScopesDialog(
             }
         },
         confirmButton = {
-            Button(
+            OmniPrimaryButton(
                 onClick = { onSave(selectedScopes.toList()) }
             ) {
                 Text(stringResource(R.string.device_owner_delegation_save))
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
+            OmniTextButton(onClick = onDismiss) {
                 Text(stringResource(android.R.string.cancel))
             }
         },
         containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-        shape = MaterialTheme.shapes.extraLarge
+        shape = OmniShapes.Dialog
     )
 }

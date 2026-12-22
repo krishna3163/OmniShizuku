@@ -37,7 +37,6 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -74,6 +73,9 @@ import moe.shizuku.manager.utils.CustomTabsHelper
 import moe.shizuku.manager.utils.launchBugReportByGmail
 import moe.shizuku.manager.utils.launchBugReportByTelegram
 import moe.shizuku.manager.utils.shareAppLog
+import moe.shizuku.manager.ui.components.actions.OmniOutlinedButton
+import moe.shizuku.manager.ui.components.actions.OmniPrimaryButton
+import moe.shizuku.manager.ui.components.actions.OmniTextButton
 
 class BugReportDialogActivity : AppCompatActivity() {
 
@@ -421,7 +423,7 @@ private fun BugReportDialogScreen(
                 }
 
                 // Bottom Cancel button
-                TextButton(
+                OmniTextButton(
                     onClick = onCancel,
                     modifier = Modifier.align(Alignment.Start)
                 ) {

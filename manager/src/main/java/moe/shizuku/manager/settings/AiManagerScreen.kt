@@ -10,12 +10,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -36,6 +34,9 @@ import moe.shizuku.manager.ui.compose.SettingsRow
 import moe.shizuku.manager.ui.compose.ShizukuExpressiveTheme
 import moe.shizuku.manager.ui.compose.ShizukuLazyScaffold
 import moe.shizuku.manager.utils.AiClient
+import moe.shizuku.manager.ui.components.actions.OmniPrimaryButton
+import moe.shizuku.manager.ui.components.actions.OmniTextButton
+import moe.shizuku.manager.ui.theme.OmniShapes
 
 /**
  * Full-screen AI provider manager. Lists every configured provider, marks the
@@ -87,7 +88,7 @@ fun AiManagerScreen(
             title = stringResource(R.string.comput_ai_manager_title),
             onNavigateUp = onNavigateUp,
             actions = {
-                TextButton(onClick = { showAdd = true }) {
+                OmniTextButton(onClick = { showAdd = true }) {
                     Text(stringResource(R.string.comput_ai_add_provider))
                 }
             }
@@ -118,7 +119,7 @@ fun AiManagerScreen(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                             Spacer(Modifier.height(16.dp))
-                            Button(onClick = { showAdd = true }) {
+                            OmniPrimaryButton(onClick = { showAdd = true }) {
                                 Text(stringResource(R.string.comput_ai_add_provider))
                             }
                         }
@@ -154,17 +155,17 @@ fun AiManagerScreen(
                             }
                         )
                         Row(modifier = Modifier.fillMaxWidth()) {
-                            TextButton(onClick = { runTest(provider) }) {
+                            OmniTextButton(onClick = { runTest(provider) }) {
                                 Text(stringResource(R.string.comput_ai_test_connection))
                             }
-                            TextButton(onClick = {
+                            OmniTextButton(onClick = {
                                 editing = provider
                                 editingKey = AiProviderRepository.getKey(provider.id)
                             }) {
                                 Text(stringResource(R.string.comput_ai_edit_provider))
                             }
                             if (providers.size > 1) {
-                                TextButton(onClick = { deleteTarget = provider }) {
+                                OmniTextButton(onClick = { deleteTarget = provider }) {
                                     Text(stringResource(R.string.comput_ai_delete_provider))
                                 }
                             }
@@ -250,7 +251,7 @@ fun AiManagerScreen(
                 )
             },
             confirmButton = {
-                TextButton(onClick = {
+                OmniTextButton(onClick = {
                     AiProviderRepository.remove(doomed.id)
                     deleteTarget = null
                     refresh()
@@ -259,12 +260,12 @@ fun AiManagerScreen(
                 }
             },
             dismissButton = {
-                TextButton(onClick = { deleteTarget = null }) {
+                OmniTextButton(onClick = { deleteTarget = null }) {
                     Text(stringResource(android.R.string.cancel))
                 }
             },
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-            shape = MaterialTheme.shapes.extraLarge
+            shape = OmniShapes.Dialog
         )
     }
 }

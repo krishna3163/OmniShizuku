@@ -12,7 +12,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.*
-import moe.shizuku.manager.ui.theme.OmniTokens
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -25,6 +24,8 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import moe.shizuku.manager.ui.components.actions.OmniTextButton
+import moe.shizuku.manager.ui.components.communication.OmniLinearProgress
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -86,7 +87,7 @@ fun ScreenSecurityScreen(
                 .padding(innerPadding)
         ) {
             if (loading) {
-                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                OmniLinearProgress(progress = null, modifier = Modifier.fillMaxWidth())
             }
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
@@ -107,7 +108,7 @@ fun ScreenSecurityScreen(
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(Icons.Outlined.CameraAlt, contentDescription = null, tint = OmniTokens.brandPrimary())
+                                    Icon(Icons.Outlined.CameraAlt, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                                     Spacer(Modifier.width(8.dp))
                                     Text("DRM & Banking Screenshots", fontWeight = FontWeight.Bold, fontSize = 15.sp)
                                 }
@@ -151,7 +152,7 @@ fun ScreenSecurityScreen(
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(Icons.Outlined.Usb, contentDescription = null, tint = OmniTokens.brandPrimary())
+                                    Icon(Icons.Outlined.Usb, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                                     Spacer(Modifier.width(8.dp))
                                     Text("USB Debugging Switch", fontWeight = FontWeight.Bold, fontSize = 15.sp)
                                 }
@@ -200,7 +201,7 @@ fun ScreenSecurityScreen(
                             )
                             PrivacyStateRow("Camera control", cameraToggleSupported)
                             PrivacyStateRow("Microphone control", microphoneToggleSupported)
-                            TextButton(
+                            OmniTextButton(
                                 onClick = {
                                     runCatching {
                                         context.startActivity(Intent(Settings.ACTION_PRIVACY_SETTINGS))
@@ -222,7 +223,7 @@ fun ScreenSecurityScreen(
                     ) {
                         Column(modifier = Modifier.padding(16.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Icon(Icons.Outlined.Fingerprint, contentDescription = null, tint = OmniTokens.brandPrimary())
+                                Icon(Icons.Outlined.Fingerprint, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                                 Spacer(Modifier.width(8.dp))
                                 Text("Biometric Authentication Gate", fontWeight = FontWeight.Bold, fontSize = 15.sp)
                             }

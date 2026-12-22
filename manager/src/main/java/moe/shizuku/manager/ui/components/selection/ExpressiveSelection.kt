@@ -3,6 +3,7 @@ package moe.shizuku.manager.ui.components.selection
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyRow
@@ -17,6 +18,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import moe.shizuku.manager.ui.theme.OmniShapes
 import moe.shizuku.manager.ui.theme.OmniSpacing
 
@@ -34,12 +37,16 @@ fun OmniSwitchRow(
         horizontalArrangement = Arrangement.SpaceBetween,
         modifier = modifier
             .fillMaxWidth()
+            .defaultMinSize(minHeight = OmniSpacing.TouchTargetMin)
             .toggleable(
                 value = checked,
                 enabled = enabled,
                 role = Role.Switch,
                 onValueChange = onCheckedChange
             )
+            .semantics {
+                stateDescription = if (checked) "On" else "Off"
+            }
             .padding(horizontal = OmniSpacing.Lg, vertical = OmniSpacing.Md)
     ) {
         Column(modifier = Modifier.weight(1f).padding(end = OmniSpacing.Md)) {
@@ -70,12 +77,16 @@ fun OmniCheckboxRow(
         horizontalArrangement = Arrangement.spacedBy(OmniSpacing.Md),
         modifier = modifier
             .fillMaxWidth()
+            .defaultMinSize(minHeight = OmniSpacing.TouchTargetMin)
             .toggleable(
                 value = checked,
                 enabled = enabled,
                 role = Role.Checkbox,
                 onValueChange = onCheckedChange
             )
+            .semantics {
+                stateDescription = if (checked) "Checked" else "Unchecked"
+            }
             .padding(horizontal = OmniSpacing.Lg, vertical = OmniSpacing.Md)
     ) {
         Checkbox(checked = checked, onCheckedChange = null, enabled = enabled)
@@ -103,12 +114,13 @@ fun OmniFilterChipRow(
         horizontalArrangement = Arrangement.spacedBy(OmniSpacing.Sm),
         modifier = modifier.fillMaxWidth()
     ) {
-        items(items) { item ->
+        items(items = items, key = { it }) { item ->
             FilterChip(
                 selected = item == selectedItem,
                 onClick = { onSelect(item) },
                 shape = OmniShapes.Chip,
-                label = { Text(item) }
+                label = { Text(item) },
+                modifier = Modifier.defaultMinSize(minHeight = OmniSpacing.TouchTargetMin)
             )
         }
     }

@@ -185,17 +185,7 @@ fun ShizukuTheme(content: @Composable () -> Unit) {
     // roles that the cards and the navigation bar actually use kept the standard
     // dark greys a black page with grey cards. Spread the black across every
     // surface role; row dividers keep the list readable without the card shape.
-    val colorScheme = if (amoled) baseScheme.copy(
-        background = Color.Black,
-        surface = Color.Black,
-        surfaceDim = Color.Black,
-        surfaceBright = Color.Black,
-        surfaceContainerLowest = Color.Black,
-        surfaceContainerLow = Color.Black,
-        surfaceContainer = Color.Black,
-        surfaceContainerHigh = Color.Black,
-        surfaceContainerHighest = Color.Black,
-    ) else if (config.customPrimary != null || config.customSecondary != null || config.customTertiary != null) {
+    val customAdjustedScheme = if (config.customPrimary != null || config.customSecondary != null || config.customTertiary != null) {
         baseScheme.copy(
             primary = config.customPrimary?.let { Color(it) } ?: baseScheme.primary,
             secondary = config.customSecondary?.let { Color(it) } ?: baseScheme.secondary,
@@ -205,6 +195,20 @@ fun ShizukuTheme(content: @Composable () -> Unit) {
             onTertiary = contentOn(config.customTertiary?.let { Color(it) } ?: baseScheme.tertiary),
         )
     } else baseScheme
+
+    val colorScheme = if (amoled) customAdjustedScheme.copy(
+        background = Color.Black,
+        surface = Color.Black,
+        surfaceDim = Color.Black,
+        surfaceBright = Color.Black,
+        surfaceContainerLowest = Color.Black,
+        surfaceContainerLow = Color.Black,
+        surfaceContainer = Color.Black,
+        surfaceContainerHigh = Color.Black,
+        surfaceContainerHighest = Color.Black,
+    ) else {
+        customAdjustedScheme
+    }
 
     // Match the status/navigation bar icons to the app's theme, not the system's;
     // otherwise a white in-app theme gets light icons on a white bar (invisible).

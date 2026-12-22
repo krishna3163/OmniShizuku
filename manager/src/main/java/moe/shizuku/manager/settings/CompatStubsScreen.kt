@@ -30,6 +30,7 @@ import moe.shizuku.manager.security.SecuritySettings
 import moe.shizuku.manager.ui.compose.LocalFloatingNavBarVisible
 import moe.shizuku.manager.ui.compose.ShizukuExpressiveTheme
 import moe.shizuku.manager.ui.compose.ShizukuLazyScaffold
+import moe.shizuku.manager.ui.components.actions.OmniPrimaryButton
 
 @Composable
 fun CompatStubsScreen(
