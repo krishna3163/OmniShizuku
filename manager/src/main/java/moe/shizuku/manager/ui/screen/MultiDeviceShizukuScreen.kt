@@ -1,5 +1,10 @@
 package moe.shizuku.manager.ui.screen
 
+import moe.shizuku.manager.ui.components.actions.OmniOutlinedButton
+import moe.shizuku.manager.ui.components.actions.OmniTextButton
+import moe.shizuku.manager.ui.components.actions.OmniTonalButton
+import moe.shizuku.manager.ui.components.communication.OmniLinearProgress
+
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -44,22 +49,18 @@ import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Remove
 import androidx.compose.material.icons.outlined.Usb
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Divider
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -146,7 +147,7 @@ fun MultiDeviceShizukuScreen(
             )
         },
         floatingActionButton = {
-            FilledTonalButton(
+            OmniTonalButton(
                 onClick = { 
                     view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
                     showAddDeviceDialog = true 
@@ -212,7 +213,7 @@ fun MultiDeviceShizukuScreen(
                                 }
                             )
                         }
-                        OutlinedButton(onClick = {
+                        OmniOutlinedButton(onClick = {
                             view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
                             // Open Shizuku settings
                         }) {
@@ -254,8 +255,8 @@ fun MultiDeviceShizukuScreen(
                         )
                     }
                     Spacer(Modifier.height(8.dp))
-                    LinearProgressIndicator(
-                        progress = { (healthStats.averageUptimeMinutes / 60f).coerceIn(0f, 1f) },
+                    OmniLinearProgress(
+                        progress = (healthStats.averageUptimeMinutes / 60f).coerceIn(0f, 1f),
                         modifier = Modifier.fillMaxWidth()
                     )
                     Spacer(Modifier.height(4.dp))
@@ -300,7 +301,7 @@ fun MultiDeviceShizukuScreen(
                             color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
                         )
                         Spacer(Modifier.height(16.dp))
-                        FilledTonalButton(
+                        OmniTonalButton(
                             onClick = { 
                                 view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
                                 showAddDeviceDialog = true 
@@ -370,7 +371,7 @@ fun MultiDeviceShizukuScreen(
                         if (discovering) {
                             CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
                         } else {
-                            OutlinedButton(
+                            OmniOutlinedButton(
                                 onClick = {
                                     view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
                                     discovering = true
@@ -560,7 +561,7 @@ private fun DeviceCard(
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 if (!isActive) {
-                    OutlinedButton(
+                    OmniOutlinedButton(
                         onClick = onActivate,
                         modifier = Modifier.weight(1f)
                     ) {
@@ -569,14 +570,14 @@ private fun DeviceCard(
                 }
                 if (device.transport != TransportType.LOCAL) {
                     if (device.paired && !connecting) {
-                        OutlinedButton(
+                        OmniOutlinedButton(
                             onClick = onDisconnect,
                             modifier = Modifier.weight(1f)
                         ) {
                             Text("Disconnect")
                         }
                     } else if (!device.paired || connecting) {
-                        FilledTonalButton(
+                        OmniTonalButton(
                             onClick = onConnect,
                             enabled = !connecting,
                             modifier = Modifier.weight(1f)
@@ -674,7 +675,7 @@ private fun AddDeviceDialog(
             }
         },
         confirmButton = {
-            FilledTonalButton(onClick = {
+            OmniTonalButton(onClick = {
                 val device = MultiDeviceShizukuManager.ShizukuDevice(
                     name = name.trim(),
                     host = host.trim(),
@@ -689,7 +690,7 @@ private fun AddDeviceDialog(
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
+            OmniTextButton(onClick = onDismiss) {
                 Text("Cancel")
             }
         }
@@ -795,7 +796,7 @@ private fun HealthDetailDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) {
+            OmniTextButton(onClick = onDismiss) {
                 Text("Close")
             }
         }
