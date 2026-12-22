@@ -50,25 +50,20 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import moe.shizuku.manager.ui.component.cardOutline
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -88,6 +83,11 @@ import org.json.JSONObject
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import moe.shizuku.manager.ui.components.actions.OmniOutlinedButton
+import moe.shizuku.manager.ui.components.actions.OmniTextButton
+import moe.shizuku.manager.ui.components.actions.OmniTonalButton
+import moe.shizuku.manager.ui.components.communication.OmniLinearProgress
+import moe.shizuku.manager.ui.theme.OmniDesignTokens
 
 enum class StoreChannel(val label: String) {
     ALL("All Channels"),
@@ -263,30 +263,18 @@ data class StorePillPalette(
 
 @Composable
 fun rememberStorePillPalette(): StorePillPalette {
-    val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
-    return if (isDark) {
-        StorePillPalette(
-            categoryBg = Color(0xFF1F2B3D),
-            categoryFg = Color(0xFF90B8F8),
-            langBg = Color(0xFF332645),
-            langFg = Color(0xFFCBB2F8),
-            starBg = Color(0xFF3D311E),
-            starFg = Color(0xFFF2C879),
-            dateBg = Color(0xFF1E373D),
-            dateFg = Color(0xFF83D0DF)
-        )
-    } else {
-        StorePillPalette(
-            categoryBg = Color(0xFFE3ECFA),
-            categoryFg = Color(0xFF1E4A8A),
-            langBg = Color(0xFFEDE4FA),
-            langFg = Color(0xFF563291),
-            starBg = Color(0xFFFAEFD8),
-            starFg = Color(0xFF7D5308),
-            dateBg = Color(0xFFDDF3F7),
-            dateFg = Color(0xFF105D6B)
-        )
-    }
+    val scheme = MaterialTheme.colorScheme
+    val semantic = OmniDesignTokens.colors
+    return StorePillPalette(
+        categoryBg = scheme.surfaceContainerHigh,
+        categoryFg = scheme.onSurfaceVariant,
+        langBg = scheme.secondaryContainer,
+        langFg = scheme.onSecondaryContainer,
+        starBg = semantic.warningContainer,
+        starFg = semantic.onWarningContainer,
+        dateBg = scheme.tertiaryContainer,
+        dateFg = scheme.onTertiaryContainer
+    )
 }
 
 @Composable
@@ -673,12 +661,11 @@ fun UnifiedStoreItemCard(
                         )
                     }
                     if (progress != null) {
-                        LinearProgressIndicator(
-                            progress = { progress.coerceIn(0f, 1f) },
+                        OmniLinearProgress(progress = progress.coerceIn(0f, 1f),
                             modifier = Modifier.fillMaxWidth()
                         )
                     } else {
-                        LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                        OmniLinearProgress(progress = null, modifier = Modifier.fillMaxWidth())
                     }
                 }
             }
@@ -702,7 +689,7 @@ fun UnifiedStoreItemCard(
                             modifier = Modifier.weight(1f)
                         )
                         if (onRetry != null) {
-                            TextButton(onClick = onRetry) { Text("Retry") }
+                            OmniTextButton(onClick = onRetry) { Text("Retry") }
                         }
                     }
                 }
@@ -735,13 +722,8 @@ fun UnifiedStoreItemCard(
                         )
                     }
                 } else if (onUninstall != null) {
-                    OutlinedButton(
+                    OmniOutlinedButton(
                         onClick = onUninstall,
-                        shape = RoundedCornerShape(50),
-                        colors = ButtonDefaults.outlinedButtonColors(
-                            contentColor = MaterialTheme.colorScheme.error
-                        ),
-                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
                         modifier = Modifier
                             .weight(1f)
                             .heightIn(min = 48.dp)
@@ -756,10 +738,8 @@ fun UnifiedStoreItemCard(
                     }
                 }
 
-                FilledTonalButton(
+                OmniTonalButton(
                     onClick = onOpenDetails,
-                    shape = RoundedCornerShape(50),
-                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
                     modifier = Modifier
                         .weight(1f)
                         .heightIn(min = 48.dp)
@@ -852,15 +832,12 @@ fun UnifiedStoreDetailSheet(
                 }
                 if (item.installed) {
                     if (!item.hasUpdate) {
-                        FilledTonalButton(
+                        OmniTonalButton(
                             onClick = onReinstall,
-                            shape = RoundedCornerShape(percent = 50)
                         ) { Text("Reinstall") }
                     }
-                    OutlinedButton(
+                    OmniOutlinedButton(
                         onClick = { confirmUninstall = true },
-                        shape = RoundedCornerShape(percent = 50),
-                        colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error)
                     ) { Text("Uninstall") }
                 }
             }
@@ -973,9 +950,8 @@ fun UnifiedStoreDetailSheet(
             }
 
             if (!item.projectUrl.isNullOrBlank()) {
-                OutlinedButton(
+                OmniOutlinedButton(
                     onClick = onOpenExternal,
-                    shape = RoundedCornerShape(percent = 50),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Icon(Icons.AutoMirrored.outlinedOpenInNewOrFallback(), contentDescription = null, modifier = Modifier.size(16.dp))
@@ -1001,7 +977,7 @@ fun UnifiedStoreDetailSheet(
                 ) { Text("Uninstall") }
             },
             dismissButton = {
-                TextButton(onClick = { confirmUninstall = false }) { Text("Cancel") }
+                OmniTextButton(onClick = { confirmUninstall = false }) { Text("Cancel") }
             }
         )
     }
@@ -1029,7 +1005,7 @@ fun StoreInstallHistorySheet(onDismiss: () -> Unit) {
             ) {
                 Text("Installation History", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                 if (history.isNotEmpty()) {
-                    TextButton(onClick = {
+                    OmniTextButton(onClick = {
                         StoreHistoryStore.clear()
                         history = emptyList()
                     }) { Text("Clear") }

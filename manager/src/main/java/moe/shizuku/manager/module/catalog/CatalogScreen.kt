@@ -43,21 +43,17 @@ import androidx.compose.material.icons.rounded.Update
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -107,6 +103,11 @@ import moe.shizuku.manager.ui.compose.ShizukuIcon
 import moe.shizuku.manager.ui.compose.ShizukuLazyScaffold
 import moe.shizuku.manager.ui.compose.ShizukuScaffold
 import java.util.Locale
+import moe.shizuku.manager.ui.components.actions.OmniOutlinedButton
+import moe.shizuku.manager.ui.components.actions.OmniTextButton
+import moe.shizuku.manager.ui.components.actions.OmniTonalButton
+import moe.shizuku.manager.ui.components.communication.OmniLinearProgress
+import moe.shizuku.manager.ui.theme.OmniShapes
 
 private const val MAX_BANNER_BYTES = 512 * 1024
 private const val MAX_README_CHARS = 16000
@@ -303,8 +304,8 @@ fun CatalogScreen(onNavigateUp: () -> Unit) {
             AlertDialog(
                 onDismissRequest = { installSuccess = false },
                 title = { Text(stringResource(R.string.modules_install_success, "")) },
-                confirmButton = { TextButton(onClick = { installSuccess = false; onNavigateUp() }) { Text(stringResource(android.R.string.ok)) } },
-                shape = MaterialTheme.shapes.extraLarge,
+                confirmButton = { OmniTextButton(onClick = { installSuccess = false; onNavigateUp() }) { Text(stringResource(android.R.string.ok)) } },
+                shape = OmniShapes.Dialog,
                 containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
             )
         }
@@ -329,16 +330,16 @@ fun CatalogScreen(onNavigateUp: () -> Unit) {
                     }
                 },
                 confirmButton = {
-                    FilledTonalButton(onClick = {
+                    OmniTonalButton(onClick = {
                         showDangerDialog = false
                         detailModule = pendingDangerModule
                         pendingDangerModule = null
                     }) { Text("Install anyway") }
                 },
                 dismissButton = {
-                    TextButton(onClick = { showDangerDialog = false; pendingDangerModule = null }) { Text("Go back") }
+                    OmniTextButton(onClick = { showDangerDialog = false; pendingDangerModule = null }) { Text("Go back") }
                 },
-                shape = MaterialTheme.shapes.extraLarge,
+                shape = OmniShapes.Dialog,
                 containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
             )
         }
@@ -403,7 +404,7 @@ private fun CatalogListScreen(
         onNavigateUp = onNavigateUp,
         bottomInset = 112.dp,
         actions = {
-            FilledTonalButton(modifier = Modifier.height(48.dp), onClick = onRefresh) {
+            OmniTonalButton(modifier = Modifier.height(48.dp), onClick = onRefresh) {
                 ShizukuIcon(R.drawable.ic_server_restart, modifier = Modifier.padding(end = 6.dp).size(16.dp))
                 Text(stringResource(R.string.home_refresh), style = MaterialTheme.typography.labelLarge)
             }
@@ -429,10 +430,10 @@ private fun CatalogListScreen(
                     Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(error ?: "Error", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSecondaryContainer)
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            FilledTonalButton(onClick = onRefresh) {
+                            OmniTonalButton(onClick = onRefresh) {
                                 Text(stringResource(R.string.modules_catalog_empty_retry), style = MaterialTheme.typography.labelLarge)
                             }
-                            OutlinedButton(onClick = onEditToken) {
+                            OmniOutlinedButton(onClick = onEditToken) {
                                 Text(stringResource(R.string.modules_catalog_empty_token), style = MaterialTheme.typography.labelLarge)
                             }
                         }
@@ -448,10 +449,10 @@ private fun CatalogListScreen(
                         Text(stringResource(R.string.modules_catalog_empty), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Spacer(modifier = Modifier.height(12.dp))
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            FilledTonalButton(onClick = onRefresh) {
+                            OmniTonalButton(onClick = onRefresh) {
                                 Text(stringResource(R.string.modules_catalog_empty_retry), style = MaterialTheme.typography.labelLarge)
                             }
-                            OutlinedButton(onClick = onEditToken) {
+                            OmniOutlinedButton(onClick = onEditToken) {
                                 Text(stringResource(R.string.modules_catalog_empty_token), style = MaterialTheme.typography.labelLarge)
                             }
                         }
@@ -568,7 +569,7 @@ private fun ModuleDetailScreen(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     if (installed) {
-                        FilledTonalButton(
+                        OmniTonalButton(
                             modifier = Modifier.weight(1f).height(48.dp),
                             onClick = { onInstall() }
                         ) {
@@ -576,7 +577,7 @@ private fun ModuleDetailScreen(
                             Text("Update", style = MaterialTheme.typography.labelLarge)
                         }
                     } else {
-                        FilledTonalButton(
+                        OmniTonalButton(
                             modifier = Modifier.weight(1f).height(48.dp),
                             enabled = !installing,
                             onClick = onInstall
@@ -585,7 +586,7 @@ private fun ModuleDetailScreen(
                             Text(stringResource(R.string.modules_install_zip), style = MaterialTheme.typography.labelLarge)
                         }
                     }
-                    OutlinedButton(
+                    OmniOutlinedButton(
                         modifier = Modifier.height(48.dp),
                         onClick = onViewOnGitHub
                     ) {
@@ -739,8 +740,7 @@ private fun CatalogModuleCard(
                 )
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     if (rawProgress != null) {
-                        LinearProgressIndicator(
-                            progress = { animatedProg },
+                        OmniLinearProgress(progress = animatedProg,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(6.dp)
@@ -752,7 +752,8 @@ private fun CatalogModuleCard(
                             color = MaterialTheme.colorScheme.primary
                         )
                     } else {
-                        LinearProgressIndicator(
+                        OmniLinearProgress(
+                            progress = null,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(6.dp)
@@ -762,11 +763,11 @@ private fun CatalogModuleCard(
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilledTonalButton(modifier = Modifier.height(40.dp), enabled = !installing, onClick = onInstall) {
+                OmniTonalButton(modifier = Modifier.height(40.dp), enabled = !installing, onClick = onInstall) {
                     ShizukuIcon(R.drawable.ic_outline_arrow_upward_24, modifier = Modifier.padding(end = 6.dp).size(16.dp))
                     Text(stringResource(R.string.modules_install_zip))
                 }
-                OutlinedButton(modifier = Modifier.height(40.dp), onClick = onViewOnGitHub) {
+                OmniOutlinedButton(modifier = Modifier.height(40.dp), onClick = onViewOnGitHub) {
                     ShizukuIcon(R.drawable.ic_outline_open_in_new_24, modifier = Modifier.padding(end = 6.dp).size(16.dp))
                     Text("GitHub")
                 }
@@ -821,9 +822,9 @@ private fun TokenInputDialog(onDismiss: () -> Unit, onTokenSet: (String) -> Unit
                 if (showWarning) Text(stringResource(R.string.modules_catalog_token_format_warning), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
             }
         },
-        confirmButton = { TextButton(onClick = { onTokenSet(tokenInput) }, enabled = tokenInput.isNotBlank()) { Text(stringResource(android.R.string.ok)) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(android.R.string.cancel)) } },
-        shape = MaterialTheme.shapes.extraLarge,
+        confirmButton = { OmniTextButton(onClick = { onTokenSet(tokenInput) }, enabled = tokenInput.isNotBlank()) { Text(stringResource(android.R.string.ok)) } },
+        dismissButton = { OmniTextButton(onClick = onDismiss) { Text(stringResource(android.R.string.cancel)) } },
+        shape = OmniShapes.Dialog,
         containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
     )
 }
@@ -846,14 +847,14 @@ private fun InstallModeDialog(module: DiscoveredModule, onDismiss: () -> Unit, o
                 modifier = Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                FilledTonalButton(
+                OmniTonalButton(
                     modifier = Modifier.fillMaxWidth().height(48.dp),
                     onClick = { onInstall(ModuleSettings.InstallMode.SOURCES) }
                 ) {
                     ShizukuIcon(R.drawable.ic_code_24dp, modifier = Modifier.size(18.dp).padding(end = 8.dp))
                     Text(stringResource(R.string.modules_catalog_install_sources), style = MaterialTheme.typography.labelLarge)
                 }
-                OutlinedButton(
+                OmniOutlinedButton(
                     modifier = Modifier.fillMaxWidth().height(48.dp),
                     onClick = { onInstall(ModuleSettings.InstallMode.RELEASE) }
                 ) {
@@ -863,11 +864,11 @@ private fun InstallModeDialog(module: DiscoveredModule, onDismiss: () -> Unit, o
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss, modifier = Modifier.fillMaxWidth()) {
+            OmniTextButton(onClick = onDismiss, modifier = Modifier.fillMaxWidth()) {
                 Text(stringResource(android.R.string.cancel))
             }
         },
-        shape = MaterialTheme.shapes.extraLarge,
+        shape = OmniShapes.Dialog,
         containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
     )
 }

@@ -15,12 +15,10 @@ import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -33,6 +31,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import moe.shizuku.manager.R
 import moe.shizuku.manager.ui.compose.MonospaceLog
+import moe.shizuku.manager.ui.components.actions.OmniPrimaryButton
+import moe.shizuku.manager.ui.components.actions.OmniTextButton
+import moe.shizuku.manager.ui.theme.OmniShapes
 
 enum class ModuleCommandSource {
     WEB_UI,
@@ -127,7 +128,7 @@ fun ReCommandDialog(
             }
         },
         confirmButton = {
-            Button(
+            OmniPrimaryButton(
                 enabled = !busy,
                 onClick = onApprove
             ) {
@@ -135,12 +136,12 @@ fun ReCommandDialog(
             }
         },
         dismissButton = {
-            TextButton(onClick = onReject) {
+            OmniTextButton(onClick = onReject) {
                 Text(stringResource(R.string.modules_recommand_close))
             }
         },
         containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-        shape = MaterialTheme.shapes.extraLarge
+        shape = OmniShapes.Dialog
     )
 }
 
