@@ -1,5 +1,7 @@
 package moe.shizuku.manager.ui.screen
 
+import moe.shizuku.manager.ui.components.actions.OmniTextButton
+
 import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.util.Log
@@ -46,7 +48,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.TopAppBar
 import moe.shizuku.manager.ui.component.RefreshBox
@@ -390,7 +391,7 @@ fun ManageScreen(
                 IconButton(onClick = { auditOpen = true }) {
                     Icon(Icons.Outlined.Security, contentDescription = "Permission audit")
                 }
-                TextButton(
+                OmniTextButton(
                     onClick = {
                         selectionMode = !selectionMode
                         selectedPackages.clear()
@@ -502,7 +503,7 @@ fun ManageScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text("${selectedPackages.size} selected", style = MaterialTheme.typography.labelLarge)
-                TextButton(
+                OmniTextButton(
                     onClick = {
                         if (visiblePackages.all { it in selectedPackages }) {
                             selectedPackages.removeAll(visiblePackages.toSet())
@@ -512,7 +513,7 @@ fun ManageScreen(
                     },
                     enabled = visiblePackages.isNotEmpty()
                 ) { Text("Select visible") }
-                TextButton(
+                OmniTextButton(
                     onClick = { showBatchDialog = true },
                     enabled = selectedPackages.isNotEmpty() && !batchRunning
                 ) { Text(if (batchRunning) "Applying…" else "Set app op") }
@@ -687,7 +688,7 @@ fun ManageScreen(
                 }
             },
             confirmButton = {
-                TextButton(
+                OmniTextButton(
                     onClick = {
                         showBatchDialog = false
                         showBatchConfirm = true
@@ -696,7 +697,7 @@ fun ManageScreen(
                 ) { Text("Continue") }
             },
             dismissButton = {
-                TextButton(onClick = { showBatchDialog = false }) {
+                OmniTextButton(onClick = { showBatchDialog = false }) {
                     Text(stringResource(android.R.string.cancel))
                 }
             }
@@ -714,7 +715,7 @@ fun ManageScreen(
                 )
             },
             confirmButton = {
-                TextButton(
+                OmniTextButton(
                     onClick = {
                         showBatchConfirm = false
                         applyBatchOp()
@@ -724,7 +725,7 @@ fun ManageScreen(
                 ) { Text(if (batchRunning) "Applying…" else "Apply") }
             },
             dismissButton = {
-                TextButton(onClick = { showBatchConfirm = false }) {
+                OmniTextButton(onClick = { showBatchConfirm = false }) {
                     Text(stringResource(android.R.string.cancel))
                 }
             }

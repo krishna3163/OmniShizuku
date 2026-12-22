@@ -2,6 +2,9 @@
 
 package moe.shizuku.manager.management
 
+import moe.shizuku.manager.ui.components.actions.OmniOutlinedButton
+import moe.shizuku.manager.ui.components.actions.OmniPrimaryButton
+
 import android.content.pm.PermissionInfo
 import android.content.pm.PackageManager
 import android.os.Bundle
@@ -16,9 +19,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -389,14 +390,14 @@ class AppDetailActivity : AppActivity() {
                         },
                         confirmButton = {
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                OutlinedButton(
+                                OmniOutlinedButton(
                                     onClick = {
                                         CustomTabsHelper.launchUrlOrCopy(this@AppDetailActivity, Helps.ADB.get())
                                     }
                                 ) {
                                     Text(stringResource(R.string.home_adb_button_view_help))
                                 }
-                                Button(onClick = { showAdbLimitedDialog = false }) {
+                                OmniPrimaryButton(onClick = { showAdbLimitedDialog = false }) {
                                     Text(stringResource(android.R.string.ok))
                                 }
                             }
