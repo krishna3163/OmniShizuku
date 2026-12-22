@@ -30,28 +30,34 @@ class InstallZipModuleActivity : Activity() {
             return
         }
 
-        val cached = copyToCache(source)
-        if (cached == null) {
-            Toast.makeText(
-                this,
-                getString(R.string.modules_install_failed, getString(R.string.modules_zip_unreadable)),
-                Toast.LENGTH_LONG
-            ).show()
-            finish()
-            return
-        }
+        // Copy off the main thread so large module ZIPs never block Activity.onCreate() / ui.load.
+        java.util.concurrent.Executors.newSingleThreadExecutor().execute {
+            val cached = copyToCache(source)
+            runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                if (cached == null) {
+                    Toast.makeText(
+                        this,
+                        getString(R.string.modules_install_failed, getString(R.string.modules_zip_unreadable)),
+                        Toast.LENGTH_LONG
+                    ).show()
+                    finish()
+                    return@runOnUiThread
+                }
 
-        startActivity(
-            Intent(this, MainActivity::class.java).apply {
-                putExtra(HomeActivity.EXTRA_ZIP_PATH, cached.absolutePath)
-                addFlags(
-                    Intent.FLAG_ACTIVITY_NEW_TASK or
-                        Intent.FLAG_ACTIVITY_CLEAR_TOP or
-                        Intent.FLAG_ACTIVITY_SINGLE_TOP
+                startActivity(
+                    Intent(this, MainActivity::class.java).apply {
+                        putExtra(HomeActivity.EXTRA_ZIP_PATH, cached.absolutePath)
+                        addFlags(
+                            Intent.FLAG_ACTIVITY_NEW_TASK or
+                                Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                                Intent.FLAG_ACTIVITY_SINGLE_TOP
+                        )
+                    }
                 )
+                finish()
             }
-        )
-        finish()
+        }
     }
 
     private fun resolveZipUri(intent: Intent?): Uri? {

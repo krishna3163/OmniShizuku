@@ -399,27 +399,42 @@ class RequestPermissionActivity : AppActivity() {
         val isOwner = DeviceOwnerManager.isOwner(this)
 
         val pm = packageManager
-        val label = try {
-            ai.loadLabel(pm).takeIf { !it.isNullOrBlank() } ?: (ai.packageName ?: "UID $uid")
-        } catch (_: Exception) {
-            ai.packageName ?: "UID $uid"
-        }
-        val appBitmap = try {
-            ai.loadIcon(pm).toBitmap(width = 120, height = 120).asImageBitmap()
-        } catch (_: Exception) {
-            null
-        }
-
-        val sheveryBitmap = try {
-            packageManager.getApplicationIcon(packageName).toBitmap(width = 120, height = 120).asImageBitmap()
-        } catch (_: Exception) {
-            null
-        }
+        val fallbackLabel = ai.packageName ?: "UID $uid"
 
         setContent {
             ShizukuExpressiveTheme {
                 var secondsRemaining by remember { mutableIntStateOf(20) }
                 var isAuthenticating by remember { mutableStateOf(false) }
+                val uiMeta by produceState(
+                    initialValue = Triple<CharSequence, androidx.compose.ui.graphics.ImageBitmap?, androidx.compose.ui.graphics.ImageBitmap?>(
+                        fallbackLabel,
+                        null,
+                        null
+                    ),
+                    key1 = ai.packageName
+                ) {
+                    value = withContext(Dispatchers.IO) {
+                        val lbl = try {
+                            ai.loadLabel(pm).takeIf { !it.isNullOrBlank() } ?: fallbackLabel
+                        } catch (_: Exception) {
+                            fallbackLabel
+                        }
+                        val appBmp = try {
+                            ai.loadIcon(pm).toBitmap(width = 120, height = 120).asImageBitmap()
+                        } catch (_: Exception) {
+                            null
+                        }
+                        val sheveryBmp = try {
+                            pm.getApplicationIcon(packageName).toBitmap(width = 120, height = 120).asImageBitmap()
+                        } catch (_: Exception) {
+                            null
+                        }
+                        Triple(lbl, appBmp, sheveryBmp)
+                    }
+                }
+                val label = uiMeta.first
+                val appBitmap = uiMeta.second
+                val sheveryBitmap = uiMeta.third
                 val safetyInfo by produceState(
                     initialValue = AppSafetyInfo(
                         virusTotal = SafetyCheckStatus.Loading,

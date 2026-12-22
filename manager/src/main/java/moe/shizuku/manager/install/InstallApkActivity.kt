@@ -26,28 +26,35 @@ class InstallApkActivity : Activity() {
             return
         }
 
-        val staged = copyToCache(uri)
-        if (staged == null) {
-            Toast.makeText(
-                this,
-                getString(R.string.install_could_not_read),
-                Toast.LENGTH_LONG
-            ).show()
-            finish()
-            return
-        }
+        // Copy off the main thread so large APKs never block Activity.onCreate() / cause ANRs,
+        // while keeping this Activity alive until the sender's URI grant is no longer needed.
+        java.util.concurrent.Executors.newSingleThreadExecutor().execute {
+            val staged = copyToCache(uri)
+            runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                if (staged == null) {
+                    Toast.makeText(
+                        this,
+                        getString(R.string.install_could_not_read),
+                        Toast.LENGTH_LONG
+                    ).show()
+                    finish()
+                    return@runOnUiThread
+                }
 
-        startActivity(
-            Intent(this, MainActivity::class.java).apply {
-                putExtra(HomeActivity.EXTRA_INSTALL_APK_PATH, staged.absolutePath)
-                addFlags(
-                    Intent.FLAG_ACTIVITY_NEW_TASK or
-                        Intent.FLAG_ACTIVITY_CLEAR_TOP or
-                        Intent.FLAG_ACTIVITY_SINGLE_TOP
+                startActivity(
+                    Intent(this, MainActivity::class.java).apply {
+                        putExtra(HomeActivity.EXTRA_INSTALL_APK_PATH, staged.absolutePath)
+                        addFlags(
+                            Intent.FLAG_ACTIVITY_NEW_TASK or
+                                Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                                Intent.FLAG_ACTIVITY_SINGLE_TOP
+                        )
+                    }
                 )
+                finish()
             }
-        )
-        finish()
+        }
     }
 
     private fun resolveApkUri(intent: Intent?): Uri? {
