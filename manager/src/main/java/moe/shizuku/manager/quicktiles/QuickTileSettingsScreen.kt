@@ -78,6 +78,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import moe.shizuku.manager.R
 import moe.shizuku.manager.labs.quicksettings.QuickSettingsCatalog
+import moe.shizuku.manager.labs.quicksettings.QuickTileGroup
+import moe.shizuku.manager.labs.quicksettings.QuickTilesCatalogSpec
 import moe.shizuku.manager.labs.quicksettings.TileCategory
 import moe.shizuku.manager.tile.CustomAppTileConfig
 import moe.shizuku.manager.tile.CustomAppTileManager
@@ -114,6 +116,7 @@ fun QuickTileSettingsScreen(
 
     // System Settings search
     var settingsQuery by rememberSaveable { mutableStateOf("") }
+    var catalogQuery by rememberSaveable { mutableStateOf("") }
 
     // Custom App Tiles state
     var customSlots by remember {
@@ -283,6 +286,12 @@ fun QuickTileSettingsScreen(
                     onClick = { selectedTab = 4 },
                     text = { Text("Custom Apps") },
                     icon = { Icon(Icons.Outlined.Apps, contentDescription = null) }
+                )
+                Tab(
+                    selected = selectedTab == 5,
+                    onClick = { selectedTab = 5 },
+                    text = { Text("Full Catalog") },
+                    icon = { Icon(Icons.Outlined.Widgets, contentDescription = null) }
                 )
             }
 
@@ -831,6 +840,110 @@ fun QuickTileSettingsScreen(
                                             modifier = Modifier.weight(1f)
                                         ) {
                                             Text(if (QuickSettingsCatalog.canRequestAddTile()) "Add Tile" else "Guide")
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    5 -> {
+                        item {
+                            Card(
+                                modifier = Modifier.fillMaxWidth(),
+                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+                                shape = RoundedCornerShape(16.dp)
+                            ) {
+                                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Text(
+                                        "Expanded QuickTiles Catalog (${QuickTilesCatalogSpec.ALL_TILES.size})",
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                    Text(
+                                        if (QuickSettingsCatalog.canRequestAddTile())
+                                            "Tap 'Add Tile' to pin any tile directly to Quick Settings."
+                                        else
+                                            "Pull down Quick Settings, tap Edit (pencil), and drag any tile into your active grid.",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    OutlinedTextField(
+                                        value = catalogQuery,
+                                        onValueChange = { catalogQuery = it },
+                                        placeholder = { Text("Search QuickTiles catalog...") },
+                                        leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
+                                        singleLine = true,
+                                        modifier = Modifier.fillMaxWidth()
+                                    )
+                                }
+                            }
+                        }
+
+                        val q = catalogQuery.trim().lowercase()
+                        QuickTileGroup.entries.forEach { group ->
+                            val tiles = QuickTilesCatalogSpec.ALL_TILES.filter {
+                                it.group == group && (
+                                    q.isEmpty() ||
+                                        it.title.lowercase().contains(q) ||
+                                        it.subtitle.lowercase().contains(q) ||
+                                        it.privilege.label.lowercase().contains(q)
+                                )
+                            }
+                            if (tiles.isNotEmpty()) {
+                                item(key = "header_${group.name}") {
+                                    Text(
+                                        group.displayName,
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
+                                }
+                                items(tiles, key = { it.id }) { tile ->
+                                    Card(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        shape = RoundedCornerShape(14.dp),
+                                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
+                                    ) {
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(14.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.SpaceBetween
+                                        ) {
+                                            Icon(
+                                                painter = painterResource(id = R.drawable.ic_tile_devices),
+                                                contentDescription = null,
+                                                tint = MaterialTheme.colorScheme.primary,
+                                                modifier = Modifier.size(24.dp)
+                                            )
+                                            Spacer(Modifier.width(12.dp))
+                                            Column(Modifier.weight(1f)) {
+                                                Text(tile.title, fontWeight = FontWeight.SemiBold)
+                                                Text(
+                                                    tile.subtitle,
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                )
+                                                Text(
+                                                    tile.privilege.label,
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = MaterialTheme.colorScheme.primary
+                                                )
+                                            }
+                                            Spacer(Modifier.width(8.dp))
+                                            OutlinedButton(onClick = {
+                                                QuickSettingsCatalog.requestAddTileWithIcon(
+                                                    context = context,
+                                                    serviceClassName = tile.serviceClassName,
+                                                    title = tile.title,
+                                                    icon = AndroidIcon.createWithResource(context, R.drawable.ic_tile_devices)
+                                                ) { msg ->
+                                                    Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
+                                                }
+                                            }) {
+                                                Text(if (QuickSettingsCatalog.canRequestAddTile()) "Add Tile" else "Guide")
+                                            }
                                         }
                                     }
                                 }

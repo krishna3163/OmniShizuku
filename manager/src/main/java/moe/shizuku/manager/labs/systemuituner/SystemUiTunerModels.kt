@@ -2,24 +2,6 @@ package moe.shizuku.manager.labs.systemuituner
 
 import kotlinx.serialization.Serializable
 
-enum class StatusBarIconSlot(val key: String, val label: String) {
-    CLOCK("clock", "Clock"),
-    BATTERY("battery", "Battery Icon"),
-    WIFI("wifi", "Wi-Fi"),
-    MOBILE("mobile", "Mobile Signal"),
-    BLUETOOTH("bluetooth", "Bluetooth"),
-    ALARM("alarm_clock", "Alarm"),
-    VOLUME("volume", "Volume / Vibrate"),
-    DND("zen", "Do Not Disturb"),
-    CAST("cast", "Cast"),
-    HOTSPOT("hotspot", "Hotspot"),
-    NFC("nfc", "NFC"),
-    VPN("vpn", "VPN"),
-    HEADSET("headset", "Headset"),
-    AIRPLANE("airplane", "Airplane Mode"),
-    LOCATION("location", "Location")
-}
-
 @Serializable
 enum class ImmersiveModeOption(val label: String, val policyValue: String) {
     NONE("Off (Default)", "null"),

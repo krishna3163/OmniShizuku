@@ -33,6 +33,7 @@ import androidx.compose.material.icons.outlined.CloudDownload
 import androidx.compose.material.icons.outlined.Equalizer
 import androidx.compose.material.icons.outlined.GraphicEq
 import androidx.compose.material.icons.outlined.Headphones
+import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.RestartAlt
 import androidx.compose.material.icons.outlined.Search
@@ -44,6 +45,8 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -72,13 +75,16 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -122,6 +128,37 @@ fun SoundMasterScreen(
     var autoEqQuery by rememberSaveable { mutableStateOf("") }
     var showImportDialog by remember { mutableStateOf(false) }
     var showGitHubDialog by remember { mutableStateOf(false) }
+    var showFftSpectrum by rememberSaveable { mutableStateOf(true) }
+    var showOverflowMenu by remember { mutableStateOf(false) }
+    var overlapMode by rememberSaveable { mutableStateOf(BandOverlapMode.ENVELOPE) }
+    var valueUnit by rememberSaveable { mutableStateOf(SoundMasterValueUnit.DB) }
+    var eqLocked by rememberSaveable { mutableStateOf(false) }
+    var autoSaveEnabled by rememberSaveable { mutableStateOf(true) }
+    var bassToneDb by rememberSaveable { mutableStateOf(0f) }
+    var trebleToneDb by rememberSaveable { mutableStateOf(0f) }
+    var compState by remember {
+        mutableStateOf(
+            SoundMasterCompressorState(
+                enabled = config.compressor.enabled,
+                attackMs = config.compressor.attackMs,
+                releaseMs = config.compressor.releaseMs,
+                ratio = config.compressor.ratio,
+                thresholdDb = config.compressor.thresholdDb,
+                makeupGainDb = config.compressor.makeupGainDb,
+                balance = config.channelBalance
+            )
+        )
+    }
+    var presetSearchQuery by rememberSaveable { mutableStateOf("") }
+    var presetSourceFilter by rememberSaveable { mutableStateOf<String?>(null) }
+    var presetTypeFilter by rememberSaveable { mutableStateOf<SoundMasterEqType?>(null) }
+    var presetOnlyFavorites by rememberSaveable { mutableStateOf(false) }
+    var presetOnlyAssigned by rememberSaveable { mutableStateOf(false) }
+    var userSchemaPresets by remember {
+        mutableStateOf(listOf(SoundMasterPreset.defaultFlat10Band()))
+    }
+    var schemaImportJson by remember { mutableStateOf<String?>(null) }
+    var compatReport by remember { mutableStateOf(AudioCompatibilityManager.inspect(context)) }
 
     val wavPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         if (uri != null) {
@@ -181,8 +218,80 @@ fun SoundMasterScreen(
                         onCheckedChange = { enabled ->
                             SoundMasterEngine.updateConfig(context) { it.copy(masterEnabled = enabled) }
                         },
-                        modifier = Modifier.padding(end = 8.dp)
+                        modifier = Modifier.padding(end = 4.dp)
                     )
+                    Box {
+                        IconButton(onClick = { showOverflowMenu = true }) {
+                            Icon(Icons.Outlined.MoreVert, contentDescription = "EQ Options")
+                        }
+                        DropdownMenu(
+                            expanded = showOverflowMenu,
+                            onDismissRequest = { showOverflowMenu = false }
+                        ) {
+                            DropdownMenuItem(
+                                text = { Text("Auto Save: ${if (autoSaveEnabled) "On" else "Off"}") },
+                                onClick = {
+                                    autoSaveEnabled = !autoSaveEnabled
+                                    showOverflowMenu = false
+                                }
+                            )
+                            DropdownMenuItem(
+                                text = { Text(if (eqLocked) "Unlock EQ Sliders" else "Lock EQ Sliders") },
+                                onClick = {
+                                    eqLocked = !eqLocked
+                                    showOverflowMenu = false
+                                }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Save / Assign Preset") },
+                                onClick = {
+                                    val newPreset = SoundMasterPreset(
+                                        id = "user_${System.currentTimeMillis()}",
+                                        name = "User Preset ${userSchemaPresets.size + 1}",
+                                        type = if (config.eqBandMode == EqBandMode.PARAMETRIC) SoundMasterEqType.PARAMETRIC else SoundMasterEqType.GRAPHIC,
+                                        preampDb = config.preampDb,
+                                        overlapMode = overlapMode,
+                                        bands = config.bands.map {
+                                            SoundMasterBand(it.frequencyHz, it.gainDb, it.q)
+                                        }
+                                    )
+                                    userSchemaPresets = SoundMasterPresetCodec.deduplicate(userSchemaPresets + newPreset)
+                                    showOverflowMenu = false
+                                    Toast.makeText(context, "Saved ${newPreset.name}", Toast.LENGTH_SHORT).show()
+                                }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Export Preset JSON") },
+                                onClick = {
+                                    val current = SoundMasterPreset(
+                                        id = "export_${System.currentTimeMillis()}",
+                                        name = config.activeAutoEqName ?: "SoundMaster Export",
+                                        preampDb = config.preampDb,
+                                        overlapMode = overlapMode,
+                                        bands = config.bands.map { SoundMasterBand(it.frequencyHz, it.gainDb, it.q) }
+                                    )
+                                    schemaImportJson = SoundMasterPresetCodec.toJson(current)
+                                    showOverflowMenu = false
+                                }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Import Preset / AutoEQ") },
+                                onClick = {
+                                    showOverflowMenu = false
+                                    showImportDialog = true
+                                }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Restore Defaults") },
+                                onClick = {
+                                    SoundMasterEngine.applyPreset(context, SoundMasterPresets.ALL_PRESETS.first())
+                                    bassToneDb = 0f
+                                    trebleToneDb = 0f
+                                    showOverflowMenu = false
+                                }
+                            )
+                        }
+                    }
                 },
                 windowInsets = WindowInsets(0.dp, 0.dp, 0.dp, 0.dp)
             )
@@ -232,22 +341,23 @@ fun SoundMasterScreen(
             }
 
             // Interactive EQ Curve + Real-time Spectrum Card
-            EqCurveAndSpectrumCard(
-                config = config,
-                spectrum = spectrum,
-                selectedBandIndex = selectedBandIndex,
-                onSelectBand = { selectedBandIndex = it },
-                onBandGainChange = { idx, gain ->
-                    SoundMasterEngine.updateBand(context, idx, gain)
-                }
-            )
+            if (showFftSpectrum) {
+                EqCurveAndSpectrumCard(
+                    config = config,
+                    spectrum = spectrum,
+                    selectedBandIndex = selectedBandIndex,
+                    onSelectBand = { selectedBandIndex = it },
+                    onBandGainChange = { idx, gain ->
+                        if (!eqLocked) SoundMasterEngine.updateBand(context, idx, gain)
+                    }
+                )
+            }
 
             val tabs = listOf(
                 "Equalizer" to Icons.Outlined.Equalizer,
-                "Dynamics" to Icons.Outlined.GraphicEq,
-                "Spatial & IR" to Icons.Outlined.SurroundSound,
-                "AutoEQ" to Icons.Outlined.Headphones,
-                "Profiles" to Icons.Outlined.Settings
+                "Compressor / Vol" to Icons.Outlined.GraphicEq,
+                "Presets" to Icons.Outlined.Headphones,
+                "Settings & Compat" to Icons.Outlined.Settings
             )
             ScrollableTabRow(
                 selectedTabIndex = selectedTab,
@@ -272,6 +382,35 @@ fun SoundMasterScreen(
             ) {
                 when (selectedTab) {
                     0 -> {
+                        // Overlap Mode, Unit, Topology & FFT toggle
+                        item {
+                            Row(
+                                modifier = Modifier.horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                BandOverlapMode.entries.forEach { mode ->
+                                    FilterChip(
+                                        selected = overlapMode == mode,
+                                        onClick = { overlapMode = mode },
+                                        label = { Text(mode.label) }
+                                    )
+                                }
+                                SoundMasterValueUnit.entries.forEach { unit ->
+                                    FilterChip(
+                                        selected = valueUnit == unit,
+                                        onClick = { valueUnit = unit },
+                                        label = { Text("Unit: ${unit.label}") }
+                                    )
+                                }
+                                FilterChip(
+                                    selected = showFftSpectrum,
+                                    onClick = { showFftSpectrum = !showFftSpectrum },
+                                    label = { Text("FFT Curve") }
+                                )
+                            }
+                        }
+
                         // Topology selector
                         item {
                             Text("EQ Topology", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
@@ -293,7 +432,7 @@ fun SoundMasterScreen(
                         // 20 Presets
                         item {
                             Text(
-                                "Presets (${SoundMasterPresets.ALL_PRESETS.size})",
+                                "Quick Presets (${SoundMasterPresets.ALL_PRESETS.size})",
                                 style = MaterialTheme.typography.labelLarge,
                                 fontWeight = FontWeight.SemiBold
                             )
@@ -312,7 +451,7 @@ fun SoundMasterScreen(
                             }
                         }
 
-                        // Preamp & Balance
+                        // Preamp, Bass/Treble Tone & Balance
                         item {
                             Card(
                                 modifier = Modifier.fillMaxWidth(),
@@ -325,18 +464,59 @@ fun SoundMasterScreen(
                                         valueText = "${"%.1f".format(config.preampDb)} dB",
                                         value = config.preampDb,
                                         range = -12f..6f,
-                                        onValueChange = { v -> SoundMasterEngine.updateConfig(context) { it.copy(preampDb = v) } }
+                                        onValueChange = { v ->
+                                            if (!eqLocked) SoundMasterEngine.updateConfig(context) { it.copy(preampDb = v) }
+                                        }
                                     )
                                     LabeledSliderRow(
-                                        label = "Channel Balance",
-                                        valueText = when {
-                                            abs(config.channelBalance) < 0.05f -> "Center"
-                                            config.channelBalance < 0f -> "L ${(-config.channelBalance * 100).toInt()}%"
-                                            else -> "R ${(config.channelBalance * 100).toInt()}%"
-                                        },
-                                        value = config.channelBalance,
-                                        range = -1f..1f,
-                                        onValueChange = { v -> SoundMasterEngine.updateConfig(context) { it.copy(channelBalance = v) } }
+                                        label = "Bass Tone",
+                                        valueText = "${"%.1f".format(bassToneDb)} dB",
+                                        value = bassToneDb,
+                                        range = -12f..12f,
+                                        onValueChange = { v ->
+                                            if (!eqLocked) {
+                                                bassToneDb = v
+                                                SoundMasterEngine.updateConfig(context) {
+                                                    it.copy(bassBoost = it.bassBoost.copy(enabled = v > 0.2f, driveDb = v.coerceIn(1f, 12f)))
+                                                }
+                                            }
+                                        }
+                                    )
+                                    LabeledSliderRow(
+                                        label = "Treble Tone",
+                                        valueText = "${"%.1f".format(trebleToneDb)} dB",
+                                        value = trebleToneDb,
+                                        range = -12f..12f,
+                                        onValueChange = { v ->
+                                            if (!eqLocked) {
+                                                trebleToneDb = v
+                                                val lastIdx = config.bands.lastIndex
+                                                if (lastIdx >= 0) SoundMasterEngine.updateBand(context, lastIdx, v)
+                                            }
+                                        }
+                                    )
+                                }
+                            }
+                        }
+
+                        // Horizontal-scrollable Bands summary strip (10-band 31-16K Hz)
+                        item {
+                            Row(
+                                modifier = Modifier.horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                val displayBands = if (config.bands.isNotEmpty()) config.bands.map { it.frequencyHz to it.gainDb }
+                                else SoundMasterPreset.DEFAULT_10_BAND_FREQUENCIES.map { it to 0f }
+                                displayBands.forEachIndexed { idx, (hz, gain) ->
+                                    val unitStr = when (valueUnit) {
+                                        SoundMasterValueUnit.HIDDEN -> ""
+                                        SoundMasterValueUnit.DB -> " (${"%.1f".format(gain)} dB)"
+                                        SoundMasterValueUnit.PERCENT -> " (${((gain + 15f) / 30f * 100f).toInt()}%)"
+                                    }
+                                    FilterChip(
+                                        selected = idx == selectedBandIndex,
+                                        onClick = { selectedBandIndex = idx },
+                                        label = { Text("${SoundMasterPresets.formatFreq(hz)} Hz$unitStr") }
                                     )
                                 }
                             }
@@ -345,6 +525,11 @@ fun SoundMasterScreen(
                         // Band Sliders
                         items(config.bands, key = { it.index }) { band ->
                             val isSelected = band.index == selectedBandIndex
+                            val formattedVal = when (valueUnit) {
+                                SoundMasterValueUnit.HIDDEN -> ""
+                                SoundMasterValueUnit.DB -> "${if (band.gainDb >= 0f) "+" else ""}${"%.1f".format(band.gainDb)} dB"
+                                SoundMasterValueUnit.PERCENT -> "${((band.gainDb + 15f) / 30f * 100f).toInt()}%"
+                            }
                             Card(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -366,16 +551,20 @@ fun SoundMasterScreen(
                                             style = MaterialTheme.typography.bodyMedium,
                                             fontWeight = FontWeight.Medium
                                         )
-                                        Text(
-                                            "${if (band.gainDb >= 0f) "+" else ""}${"%.1f".format(band.gainDb)} dB",
-                                            fontFamily = FontFamily.Monospace,
-                                            fontWeight = FontWeight.Bold,
-                                            color = MaterialTheme.colorScheme.primary
-                                        )
+                                        if (formattedVal.isNotEmpty()) {
+                                            Text(
+                                                formattedVal,
+                                                fontFamily = FontFamily.Monospace,
+                                                fontWeight = FontWeight.Bold,
+                                                color = MaterialTheme.colorScheme.primary
+                                            )
+                                        }
                                     }
                                     Slider(
                                         value = band.gainDb,
-                                        onValueChange = { g -> SoundMasterEngine.updateBand(context, band.index, g) },
+                                        onValueChange = { g ->
+                                            if (!eqLocked) SoundMasterEngine.updateBand(context, band.index, g)
+                                        },
                                         valueRange = -15f..15f
                                     )
                                     if (config.eqBandMode == EqBandMode.PARAMETRIC && isSelected) {
@@ -451,60 +640,134 @@ fun SoundMasterScreen(
                             }
                         }
 
-                        // Compressor
+                        // Compressor (Poweramp 6-knob schema + true DSP bypass dimming)
                         item {
+                            val activeComp = compState.shouldProcessCompression()
                             DspSectionCard(
                                 title = "Dynamic Range Compressor",
-                                enabled = config.compressor.enabled,
+                                enabled = compState.enabled,
                                 onToggle = { en ->
+                                    compState = compState.copy(enabled = en)
                                     SoundMasterEngine.updateConfig(context) { it.copy(compressor = it.compressor.copy(enabled = en)) }
                                 }
                             ) {
+                                Column(
+                                    modifier = Modifier.alpha(if (activeComp) 1f else 0.45f),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    LabeledSliderRow(
+                                        label = "Attack",
+                                        valueText = "${"%.1f".format(compState.attackMs)} ms",
+                                        value = compState.attackMs,
+                                        range = 0.1f..200f,
+                                        onValueChange = { v ->
+                                            if (activeComp) {
+                                                compState = compState.copy(attackMs = v).clamped()
+                                                SoundMasterEngine.updateConfig(context) { it.copy(compressor = it.compressor.copy(attackMs = compState.attackMs)) }
+                                            }
+                                        }
+                                    )
+                                    LabeledSliderRow(
+                                        label = "Release",
+                                        valueText = "${"%.1f".format(compState.releaseMs)} ms",
+                                        value = compState.releaseMs,
+                                        range = 1f..1000f,
+                                        onValueChange = { v ->
+                                            if (activeComp) {
+                                                compState = compState.copy(releaseMs = v).clamped()
+                                                SoundMasterEngine.updateConfig(context) { it.copy(compressor = it.compressor.copy(releaseMs = compState.releaseMs)) }
+                                            }
+                                        }
+                                    )
+                                    LabeledSliderRow(
+                                        label = "Ratio",
+                                        valueText = "${"%.1f".format(compState.ratio)}:1",
+                                        value = compState.ratio,
+                                        range = 1f..20f,
+                                        onValueChange = { v ->
+                                            if (activeComp) {
+                                                compState = compState.copy(ratio = v).clamped()
+                                                SoundMasterEngine.updateConfig(context) { it.copy(compressor = it.compressor.copy(ratio = compState.ratio)) }
+                                            }
+                                        }
+                                    )
+                                    LabeledSliderRow(
+                                        label = "Frequency",
+                                        valueText = "${compState.frequencyHz.toInt()} Hz",
+                                        value = compState.frequencyHz,
+                                        range = 20f..20_000f,
+                                        onValueChange = { v ->
+                                            if (activeComp) {
+                                                compState = compState.copy(frequencyHz = v).clamped()
+                                            }
+                                        }
+                                    )
+                                    LabeledSliderRow(
+                                        label = "Threshold",
+                                        valueText = "${"%.1f".format(compState.thresholdDb)} dB",
+                                        value = compState.thresholdDb,
+                                        range = -60f..0f,
+                                        onValueChange = { v ->
+                                            if (activeComp) {
+                                                compState = compState.copy(thresholdDb = v).clamped()
+                                                SoundMasterEngine.updateConfig(context) { it.copy(compressor = it.compressor.copy(thresholdDb = compState.thresholdDb)) }
+                                            }
+                                        }
+                                    )
+                                    LabeledSliderRow(
+                                        label = "Makeup Gain",
+                                        valueText = "+${"%.1f".format(compState.makeupGainDb)} dB",
+                                        value = compState.makeupGainDb,
+                                        range = 0f..40f,
+                                        onValueChange = { v ->
+                                            if (activeComp) {
+                                                compState = compState.copy(makeupGainDb = v).clamped()
+                                                SoundMasterEngine.updateConfig(context) { it.copy(compressor = it.compressor.copy(makeupGainDb = compState.makeupGainDb)) }
+                                            }
+                                        }
+                                    )
+                                }
                                 LabeledSliderRow(
-                                    label = "Threshold",
-                                    valueText = "${"%.1f".format(config.compressor.thresholdDb)} dB",
-                                    value = config.compressor.thresholdDb,
-                                    range = -40f..0f,
+                                    label = "Balance",
+                                    valueText = when {
+                                        abs(config.channelBalance) < 0.05f -> "Center"
+                                        config.channelBalance < 0f -> "L ${(-config.channelBalance * 100).toInt()}%"
+                                        else -> "R ${(config.channelBalance * 100).toInt()}%"
+                                    },
+                                    value = config.channelBalance,
+                                    range = -1f..1f,
                                     onValueChange = { v ->
-                                        SoundMasterEngine.updateConfig(context) { it.copy(compressor = it.compressor.copy(thresholdDb = v)) }
+                                        compState = compState.copy(balance = v).clamped()
+                                        SoundMasterEngine.updateConfig(context) { it.copy(channelBalance = compState.balance) }
                                     }
                                 )
                                 LabeledSliderRow(
-                                    label = "Ratio",
-                                    valueText = "${"%.1f".format(config.compressor.ratio)}:1",
-                                    value = config.compressor.ratio,
-                                    range = 1f..12f,
+                                    label = "Master Volume",
+                                    valueText = "${compState.masterVolumePercent}%",
+                                    value = compState.masterVolumePercent.toFloat(),
+                                    range = 0f..100f,
                                     onValueChange = { v ->
-                                        SoundMasterEngine.updateConfig(context) { it.copy(compressor = it.compressor.copy(ratio = v)) }
+                                        compState = compState.copy(masterVolumePercent = v.toInt()).clamped()
                                     }
                                 )
-                                LabeledSliderRow(
-                                    label = "Attack",
-                                    valueText = "${config.compressor.attackMs.toInt()} ms",
-                                    value = config.compressor.attackMs,
-                                    range = 1f..80f,
-                                    onValueChange = { v ->
-                                        SoundMasterEngine.updateConfig(context) { it.copy(compressor = it.compressor.copy(attackMs = v)) }
-                                    }
-                                )
-                                LabeledSliderRow(
-                                    label = "Release",
-                                    valueText = "${config.compressor.releaseMs.toInt()} ms",
-                                    value = config.compressor.releaseMs,
-                                    range = 20f..500f,
-                                    onValueChange = { v ->
-                                        SoundMasterEngine.updateConfig(context) { it.copy(compressor = it.compressor.copy(releaseMs = v)) }
-                                    }
-                                )
-                                LabeledSliderRow(
-                                    label = "Makeup Gain",
-                                    valueText = "+${"%.1f".format(config.compressor.makeupGainDb)} dB",
-                                    value = config.compressor.makeupGainDb,
-                                    range = 0f..12f,
-                                    onValueChange = { v ->
-                                        SoundMasterEngine.updateConfig(context) { it.copy(compressor = it.compressor.copy(makeupGainDb = v)) }
-                                    }
-                                )
+                                OutlinedButton(
+                                    onClick = {
+                                        compState = SoundMasterCompressorState(enabled = compState.enabled)
+                                        SoundMasterEngine.updateConfig(context) {
+                                            it.copy(
+                                                channelBalance = 0f,
+                                                compressor = it.compressor.copy(
+                                                    attackMs = compState.attackMs,
+                                                    releaseMs = compState.releaseMs,
+                                                    ratio = compState.ratio,
+                                                    thresholdDb = compState.thresholdDb,
+                                                    makeupGainDb = compState.makeupGainDb
+                                                )
+                                            )
+                                        }
+                                    },
+                                    modifier = Modifier.fillMaxWidth()
+                                ) { Text("Reset Compressor & Balance") }
                             }
                         }
 
@@ -537,9 +800,7 @@ fun SoundMasterScreen(
                                 )
                             }
                         }
-                    }
 
-                    2 -> {
                         // Spatial & Analog Warmth
                         item {
                             DspSectionCard(
@@ -628,8 +889,109 @@ fun SoundMasterScreen(
                         }
                     }
 
-                    3 -> {
-                        // AutoEQ Header & Search
+                    2 -> {
+                        // Unified Preset Search, Filter & Importers (Schema + AutoEQ + PA-CEQ)
+                        item {
+                            Card(
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(14.dp),
+                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
+                            ) {
+                                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Text("Presets & Importers", fontWeight = FontWeight.SemiBold)
+                                    OutlinedTextField(
+                                        value = presetSearchQuery,
+                                        onValueChange = { presetSearchQuery = it },
+                                        placeholder = { Text("Search presets (AutoEQ, PA-CEQ, User)...") },
+                                        leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
+                                        singleLine = true,
+                                        modifier = Modifier.fillMaxWidth()
+                                    )
+                                    Row(
+                                        modifier = Modifier.horizontalScroll(rememberScrollState()),
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        listOf(null to "All", "User" to "User", "Built-in" to "Built-in", "AutoEQ" to "AutoEQ", "PA-CEQ" to "PA-CEQ").forEach { (src, label) ->
+                                            FilterChip(
+                                                selected = presetSourceFilter == src,
+                                                onClick = { presetSourceFilter = src },
+                                                label = { Text(label) }
+                                            )
+                                        }
+                                        SoundMasterEqType.entries.forEach { t ->
+                                            FilterChip(
+                                                selected = presetTypeFilter == t,
+                                                onClick = { presetTypeFilter = if (presetTypeFilter == t) null else t },
+                                                label = { Text(t.label) }
+                                            )
+                                        }
+                                        FilterChip(
+                                            selected = presetOnlyFavorites,
+                                            onClick = { presetOnlyFavorites = !presetOnlyFavorites },
+                                            label = { Text("Favorites") }
+                                        )
+                                        FilterChip(
+                                            selected = presetOnlyAssigned,
+                                            onClick = { presetOnlyAssigned = !presetOnlyAssigned },
+                                            label = { Text("Assigned") }
+                                        )
+                                    }
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        OutlinedButton(onClick = { showImportDialog = true }, modifier = Modifier.weight(1f)) {
+                                            Text("Import AutoEQ / PA-CEQ")
+                                        }
+                                        OutlinedButton(onClick = { showGitHubDialog = true }, modifier = Modifier.weight(1f)) {
+                                            Icon(Icons.Outlined.CloudDownload, contentDescription = null, modifier = Modifier.size(16.dp))
+                                            Spacer(Modifier.width(6.dp))
+                                            Text("Fetch GitHub")
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        val filteredSchemaPresets = SoundMasterPresetCodec.searchAndFilter(
+                            presets = userSchemaPresets,
+                            query = presetSearchQuery,
+                            sourceFilter = presetSourceFilter,
+                            typeFilter = presetTypeFilter,
+                            onlyFavorites = presetOnlyFavorites,
+                            onlyAssigned = presetOnlyAssigned
+                        )
+                        items(filteredSchemaPresets, key = { it.id }) { sp ->
+                            Card(
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(12.dp),
+                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().padding(12.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(Modifier.weight(1f)) {
+                                        Text(sp.name, fontWeight = FontWeight.SemiBold)
+                                        Text(
+                                            "${sp.source} • ${sp.type.label} • ${sp.bands.size} bands • Preamp ${sp.preampDb} dB",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                    TextButton(onClick = {
+                                        SoundMasterEngine.updateConfig(context) { cfg ->
+                                            val updatedBands = cfg.bands.mapIndexed { idx, b ->
+                                                val targetGain = sp.bands.getOrNull(idx)?.gainDb ?: b.gainDb
+                                                b.copy(gainDb = targetGain)
+                                            }
+                                            cfg.copy(preampDb = sp.preampDb, bands = updatedBands, activeAutoEqName = sp.name)
+                                        }
+                                        Toast.makeText(context, "Applied ${sp.name}", Toast.LENGTH_SHORT).show()
+                                    }) { Text("Apply") }
+                                }
+                            }
+                        }
+
+                        // AutoEQ Offline Catalog
                         item {
                             Card(
                                 modifier = Modifier.fillMaxWidth(),
@@ -719,7 +1081,58 @@ fun SoundMasterScreen(
                         }
                     }
 
-                    4 -> {
+                    3 -> {
+                        // Audio Compatibility & Volume-Key Permission (Honest Status)
+                        item {
+                            val clipboard = LocalClipboardManager.current
+                            val adbCmd = AudioCompatibilityManager.buildVolumeKeyAdbCommand(context.packageName)
+                            Card(
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(16.dp),
+                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
+                            ) {
+                                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Text("Audio Compatibility & Permissions", fontWeight = FontWeight.SemiBold)
+                                    Text(
+                                        "${compatReport.manufacturer} ${compatReport.model} · Android ${compatReport.androidVersion} (API ${compatReport.apiLevel})",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    Row(
+                                        modifier = Modifier.horizontalScroll(rememberScrollState()),
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        FilterChip(selected = compatReport.perSessionEqSupport == AudioFeatureSupport.SUPPORTED, onClick = {}, label = { Text("Session EQ: ${compatReport.perSessionEqSupport.label}") })
+                                        FilterChip(selected = compatReport.dynamicsProcessingSupport == AudioFeatureSupport.SUPPORTED, onClick = {}, label = { Text("Dynamics: ${compatReport.dynamicsProcessingSupport.label}") })
+                                        FilterChip(selected = compatReport.globalEqSupport == AudioFeatureSupport.SUPPORTED_WITH_ROOT, onClick = {}, label = { Text("Global EQ: ${compatReport.globalEqSupport.label}") })
+                                        FilterChip(selected = compatReport.hasVolumeKeyLongPressPermission, onClick = {}, label = { Text("Vol Key: ${if (compatReport.hasVolumeKeyLongPressPermission) "Granted" else "Not Granted"}") })
+                                    }
+                                    Text(adbCmd, style = OmniTokens.terminalTypography(), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        OutlinedButton(
+                                            onClick = {
+                                                clipboard.setText(AnnotatedString(adbCmd))
+                                                Toast.makeText(context, "Copied ADB command", Toast.LENGTH_SHORT).show()
+                                            },
+                                            modifier = Modifier.weight(1f)
+                                        ) { Text("Copy ADB Cmd") }
+                                        Button(
+                                            onClick = {
+                                                val granted = AudioCompatibilityManager.grantVolumeKeyLongPressViaShizuku(context)
+                                                compatReport = AudioCompatibilityManager.inspect(context)
+                                                Toast.makeText(
+                                                    context,
+                                                    if (granted) "Volume-key permission granted & verified" else "Grant failed — run ADB command or start Shizuku",
+                                                    Toast.LENGTH_LONG
+                                                ).show()
+                                            },
+                                            modifier = Modifier.weight(1f)
+                                        ) { Text("Grant via Shizuku") }
+                                    }
+                                }
+                            }
+                        }
+
                         // Per-Output Profiles
                         item {
                             Card(
@@ -819,18 +1232,67 @@ fun SoundMasterScreen(
                 }
             },
             confirmButton = {
-                TextButton(onClick = {
-                    AutoEqRepository.parseParametricEqText(textInput, nameInput).onSuccess { target ->
-                        SoundMasterEngine.applyAutoEqTarget(context, target)
-                        showImportDialog = false
-                        Toast.makeText(context, "Imported ${target.filters.size} bands", Toast.LENGTH_SHORT).show()
-                    }.onFailure { err ->
-                        Toast.makeText(context, err.message ?: "Parse failed", Toast.LENGTH_SHORT).show()
-                    }
-                }) { Text("Import & Apply") }
+                    TextButton(onClick = {
+                        val trimmed = textInput.trim()
+                        when {
+                            trimmed.startsWith("{") || trimmed.startsWith("[") -> {
+                                val res = if (trimmed.startsWith("{") && trimmed.contains("\"bands\"")) {
+                                    runCatching {
+                                        val p = SoundMasterPresetCodec.fromJson(trimmed)
+                                        PresetImportResult(listOf(p), emptyList(), emptyList())
+                                    }.getOrElse { PresetImportResult(emptyList(), emptyList(), listOf(it.message ?: "Invalid JSON")) }
+                                } else {
+                                    SoundMasterPresetImporters.importPowerampJson(trimmed)
+                                }
+                                if (res.imported.isNotEmpty()) {
+                                    userSchemaPresets = SoundMasterPresetCodec.deduplicate(userSchemaPresets + res.imported)
+                                    showImportDialog = false
+                                    Toast.makeText(context, "Imported ${res.imported.size} preset(s)", Toast.LENGTH_SHORT).show()
+                                } else {
+                                    Toast.makeText(context, res.errors.firstOrNull() ?: "Import failed", Toast.LENGTH_LONG).show()
+                                }
+                            }
+                            trimmed.contains("GraphicEQ:", ignoreCase = true) -> {
+                                val res = SoundMasterPresetImporters.parseAutoEqGraphicText(trimmed, nameInput)
+                                if (res.imported.isNotEmpty()) {
+                                    userSchemaPresets = SoundMasterPresetCodec.deduplicate(userSchemaPresets + res.imported)
+                                    showImportDialog = false
+                                    Toast.makeText(context, "Imported Graphic AutoEQ (${res.imported.first().bands.size} bands)", Toast.LENGTH_SHORT).show()
+                                } else {
+                                    Toast.makeText(context, res.errors.firstOrNull() ?: "Parse failed", Toast.LENGTH_LONG).show()
+                                }
+                            }
+                            else -> {
+                                val schemaRes = SoundMasterPresetImporters.parseAutoEqParametricText(trimmed, nameInput)
+                                if (schemaRes.imported.isNotEmpty()) {
+                                    userSchemaPresets = SoundMasterPresetCodec.deduplicate(userSchemaPresets + schemaRes.imported)
+                                }
+                                AutoEqRepository.parseParametricEqText(textInput, nameInput).onSuccess { target ->
+                                    SoundMasterEngine.applyAutoEqTarget(context, target)
+                                    showImportDialog = false
+                                    Toast.makeText(context, "Imported ${target.filters.size} bands", Toast.LENGTH_SHORT).show()
+                                }.onFailure { err ->
+                                    Toast.makeText(context, err.message ?: "Parse failed", Toast.LENGTH_SHORT).show()
+                                }
+                            }
+                        }
+                    }) { Text("Import & Apply") }
             },
             dismissButton = {
                 TextButton(onClick = { showImportDialog = false }) { Text("Cancel") }
+            }
+        )
+    }
+
+    schemaImportJson?.let { exported ->
+        AlertDialog(
+            onDismissRequest = { schemaImportJson = null },
+            title = { Text("Exported SoundMaster Preset JSON") },
+            text = {
+                OutlinedTextField(value = exported, onValueChange = {}, readOnly = true, maxLines = 10)
+            },
+            confirmButton = {
+                TextButton(onClick = { schemaImportJson = null }) { Text("Close") }
             }
         )
     }

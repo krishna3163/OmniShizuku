@@ -162,6 +162,23 @@ object SystemUiTunerManager {
         )
     }
 
+    fun ensureOriginalSnapshotSavedSync(context: Context) {
+        val store = loadStore(context)
+        if (store.originalSnapshot == null) {
+            val cr = context.contentResolver
+            val snap = SystemUiSnapshot(
+                iconBlacklist = runCatching { Settings.Secure.getString(cr, "icon_blacklist") }.getOrNull().orEmpty(),
+                clockSeconds = runCatching { Settings.Secure.getInt(cr, "clock_seconds", 0) }.getOrDefault(0),
+                batteryPercent = runCatching { Settings.System.getInt(cr, "status_bar_show_battery_percent", 0) }.getOrDefault(0),
+                policyControl = runCatching { Settings.Global.getString(cr, "policy_control") }.getOrNull().orEmpty(),
+                windowAnimationScale = runCatching { Settings.Global.getFloat(cr, Settings.Global.WINDOW_ANIMATION_SCALE, 1f) }.getOrDefault(1f),
+                transitionAnimationScale = runCatching { Settings.Global.getFloat(cr, Settings.Global.TRANSITION_ANIMATION_SCALE, 1f) }.getOrDefault(1f),
+                animatorDurationScale = runCatching { Settings.Global.getFloat(cr, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) }.getOrDefault(1f)
+            )
+            saveStore(context, store.copy(originalSnapshot = snap))
+        }
+    }
+
     private suspend fun ensureOriginalSnapshotSaved(context: Context) {
         val store = loadStore(context)
         if (store.originalSnapshot == null) {

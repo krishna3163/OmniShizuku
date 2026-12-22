@@ -26,6 +26,8 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -33,6 +35,9 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.PrimaryScrollableTabRow
 import androidx.compose.material3.RadioButton
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
@@ -185,7 +190,7 @@ fun SystemUiTunerScreen(
             }
 
             PrimaryScrollableTabRow(selectedTabIndex = selectedTab, edgePadding = 0.dp) {
-                listOf("Status Bar", "Display & Nav", "Quick Settings", "Profiles").forEachIndexed { idx, label ->
+                listOf("Status Bar", "Display & Nav", "Demo Mode", "Settings Editor", "Quick Settings", "Diagnostics & L3", "Profiles").forEachIndexed { idx, label ->
                     Tab(selected = selectedTab == idx, onClick = { selectedTab = idx }, text = { Text(label) })
                 }
             }
@@ -196,10 +201,19 @@ fun SystemUiTunerScreen(
                     snapshot = snapshot,
                     demoMode = demoMode,
                     onToggleIcon = { slotKey, visible ->
-                        val currentHidden = snapshot.iconBlacklist.split(',').filter { it.isNotBlank() }.toMutableSet()
-                        if (visible) currentHidden.remove(slotKey) else currentHidden.add(slotKey)
+                        val updatedRaw = SystemUiTunerSuiteEngine.toggleBlacklistSlot(snapshot.iconBlacklist, slotKey, !visible)
+                        val updatedSet = SystemUiTunerSuiteEngine.parseBlacklist(updatedRaw)
                         scope.launch {
-                            val res = SystemUiTunerManager.setIconBlacklist(context, currentHidden)
+                            val res = SystemUiTunerManager.setIconBlacklist(context, updatedSet)
+                            Toast.makeText(context, tunerMsg(res), Toast.LENGTH_SHORT).show()
+                            refresh()
+                        }
+                    },
+                    onApplyStatusPreset = { preset ->
+                        scope.launch {
+                            val res = SystemUiTunerManager.setIconBlacklist(context, preset.hiddenSlots)
+                            SystemUiTunerManager.setClockSeconds(context, preset.showSeconds)
+                            SystemUiTunerManager.setBatteryPercent(context, preset.showBatteryPercent)
                             Toast.makeText(context, tunerMsg(res), Toast.LENGTH_SHORT).show()
                             refresh()
                         }
@@ -234,6 +248,22 @@ fun SystemUiTunerScreen(
                             refresh()
                         }
                     },
+                    onApplyPerAppImmersive = { rules ->
+                        val policy = SystemUiTunerSuiteEngine.buildImmersivePolicy(rules)
+                        val ok = SystemUiTunerSuiteEngine.writeSetting(context, SettingsTable.GLOBAL, "policy_control", policy)
+                        Toast.makeText(context, if (ok) "Applied immersive policy" else "Failed to apply policy", Toast.LENGTH_SHORT).show()
+                        refresh()
+                    },
+                    onApplyAnimationPreset = { preset ->
+                        val ok = SystemUiTunerSuiteEngine.applyAnimationPreset(context, preset)
+                        Toast.makeText(context, if (ok) "Applied ${preset.label} animations" else "Failed to apply preset", Toast.LENGTH_SHORT).show()
+                        refresh()
+                    },
+                    onRestorePreviousAnimations = {
+                        val ok = SystemUiTunerSuiteEngine.restorePreviousAnimations(context)
+                        Toast.makeText(context, if (ok) "Restored previous animations" else "Failed to restore animations", Toast.LENGTH_SHORT).show()
+                        refresh()
+                    },
                     onApplyAnimations = { w, t, a ->
                         scope.launch {
                             val res = SystemUiTunerManager.setAnimationScales(context, w, t, a)
@@ -245,8 +275,35 @@ fun SystemUiTunerScreen(
                         runCatching { context.startActivity(Intent(Settings.ACTION_DISPLAY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
                     }
                 )
-                2 -> QuickSettingsGuidanceTab(
+                2 -> DemoModeTab(
+                    onApplyDemo = { cfg ->
+                        val ok = SystemUiTunerSuiteEngine.applyDemoMode(context, cfg)
+                        Toast.makeText(context, if (ok) "Demo Mode applied" else "Failed (grant Shizuku/WRITE_SECURE_SETTINGS)", Toast.LENGTH_SHORT).show()
+                    },
+                    onExitDemo = {
+                        val ok = SystemUiTunerSuiteEngine.exitDemoMode()
+                        Toast.makeText(context, if (ok) "Exited Demo Mode" else "Failed to exit Demo Mode", Toast.LENGTH_SHORT).show()
+                    }
+                )
+                3 -> SettingsEditorTab(
+                    snapshot = snapshot,
                     qsTilesRaw = qsTilesRaw,
+                    onRefresh = { refresh() },
+                    onExportBackup = { json -> exportPreviewText = json }
+                )
+                4 -> QuickSettingsGuidanceTab(
+                    qsTilesRaw = qsTilesRaw,
+                    backups = SystemUiTunerSuiteEngine.loadQsLayoutBackups(context),
+                    onSaveBackup = { name ->
+                        val saved = SystemUiTunerSuiteEngine.saveQsLayoutBackup(context, name)
+                        Toast.makeText(context, if (saved != null) "Saved \"${saved.name}\"" else "No QS tiles to back up", Toast.LENGTH_SHORT).show()
+                        refresh()
+                    },
+                    onRestoreBackup = { backup ->
+                        val ok = SystemUiTunerSuiteEngine.restoreQsLayoutBackup(context, backup)
+                        Toast.makeText(context, if (ok) "Restored \"${backup.name}\"" else "Failed to restore QS layout", Toast.LENGTH_SHORT).show()
+                        refresh()
+                    },
                     onResetTiles = {
                         scope.launch {
                             val res = SystemUiTunerManager.resetQuickSettingsTiles(context)
@@ -255,7 +312,15 @@ fun SystemUiTunerScreen(
                         }
                     }
                 )
-                3 -> ProfilesTab(
+                5 -> DiagnosticsAndExperimentalTab(
+                    report = SystemUiTunerSuiteEngine.collectDiagnostics(context),
+                    onApplyTweak = { tweak, value ->
+                        val ok = SystemUiTunerSuiteEngine.writeSetting(context, tweak.table, tweak.settingKey, value)
+                        Toast.makeText(context, if (ok) "Updated ${tweak.settingKey}" else "Failed (OEM/permission blocked)", Toast.LENGTH_SHORT).show()
+                        refresh()
+                    }
+                )
+                6 -> ProfilesTab(
                     builtIn = SystemUiTunerManager.BUILT_IN_PROFILES,
                     custom = store.customProfiles,
                     activeProfileId = store.activeProfileId,
@@ -316,17 +381,31 @@ private fun StatusBarTab(
     snapshot: SystemUiSnapshot,
     demoMode: Boolean,
     onToggleIcon: (String, Boolean) -> Unit,
+    onApplyStatusPreset: (StatusBarPreset) -> Unit,
     onToggleClockSeconds: (Boolean) -> Unit,
     onToggleBatteryPercent: (Boolean) -> Unit,
     onToggleDemoMode: (Boolean) -> Unit
 ) {
-    val hidden = snapshot.iconBlacklist.split(',').filter { it.isNotBlank() }.toSet()
+    val hidden = SystemUiTunerSuiteEngine.parseBlacklist(snapshot.iconBlacklist)
     Column(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
+        Text("Status Bar Presets", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            SystemUiTunerPresets.STATUS_BAR_PRESETS.forEach { preset ->
+                FilterChip(
+                    selected = hidden == preset.hiddenSlots,
+                    onClick = { onApplyStatusPreset(preset) },
+                    label = { Text(preset.name) }
+                )
+            }
+        }
         TunerSwitchRow("Show seconds in clock", snapshot.clockSeconds == 1, onToggleClockSeconds)
         TunerSwitchRow("Show battery percentage", snapshot.batteryPercent == 1, onToggleBatteryPercent)
         TunerSwitchRow("System UI Demo Mode (clean 12:00 / 100%)", demoMode, onToggleDemoMode)
@@ -350,12 +429,19 @@ private fun DisplayAndNavTab(
     snapshot: SystemUiSnapshot,
     navInfo: NavigationModeInfo,
     onApplyImmersive: (ImmersiveModeOption) -> Unit,
+    onApplyPerAppImmersive: (List<AppImmersiveRule>) -> Unit,
+    onApplyAnimationPreset: (AnimationPreset) -> Unit,
+    onRestorePreviousAnimations: () -> Unit,
     onApplyAnimations: (Float, Float, Float) -> Unit,
     onOpenDisplaySettings: () -> Unit
 ) {
     var winScale by remember(snapshot.windowAnimationScale) { mutableFloatStateOf(snapshot.windowAnimationScale) }
     var transScale by remember(snapshot.transitionAnimationScale) { mutableFloatStateOf(snapshot.transitionAnimationScale) }
     var animScale by remember(snapshot.animatorDurationScale) { mutableFloatStateOf(snapshot.animatorDurationScale) }
+    var appPkg by remember { mutableStateOf("") }
+    var hideStatus by remember { mutableStateOf(true) }
+    var hideNav by remember { mutableStateOf(false) }
+    var appRules by remember { mutableStateOf<List<AppImmersiveRule>>(emptyList()) }
 
     Column(
         modifier = Modifier
@@ -389,6 +475,63 @@ private fun DisplayAndNavTab(
             }
         }
 
+        Text("Per-App Immersive Rules", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+        Text(
+            "Android 11+ and many OEMs ignore legacy policy_control immersive rules.",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        OutlinedTextField(
+            value = appPkg,
+            onValueChange = { appPkg = it },
+            label = { Text("Package name (e.g. com.example.app)") },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth()
+        )
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Checkbox(checked = hideStatus, onCheckedChange = { hideStatus = it })
+                Text("Hide Status Bar")
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Checkbox(checked = hideNav, onCheckedChange = { hideNav = it })
+                Text("Hide Nav Bar")
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(
+                onClick = {
+                    val pkg = appPkg.trim()
+                    if (pkg.isNotEmpty()) {
+                        appRules = appRules + AppImmersiveRule(pkg, hideStatus, hideNav)
+                        appPkg = ""
+                    }
+                },
+                enabled = appPkg.trim().isNotEmpty() && (hideStatus || hideNav)
+            ) { Text("Add Rule") }
+            Button(
+                onClick = { onApplyPerAppImmersive(appRules) },
+                enabled = appRules.isNotEmpty()
+            ) { Text("Apply Rules (${appRules.size})") }
+        }
+
+        Text("Animation Presets", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            AnimationPreset.entries.forEach { preset ->
+                FilterChip(
+                    selected = winScale == preset.scale && transScale == preset.scale && animScale == preset.scale,
+                    onClick = { onApplyAnimationPreset(preset) },
+                    label = { Text("${preset.label} (${preset.scale}x)") }
+                )
+            }
+            OutlinedButton(onClick = onRestorePreviousAnimations) {
+                Text("Restore Previous")
+            }
+        }
+
         Text("Animation Scales", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
         Text("Window animation scale: ${"%.2f".format(winScale)}x")
         Slider(value = winScale, onValueChange = { winScale = it }, valueRange = 0f..2f, steps = 7)
@@ -403,10 +546,177 @@ private fun DisplayAndNavTab(
 }
 
 @Composable
+private fun DemoModeTab(
+    onApplyDemo: (DemoModeConfig) -> Unit,
+    onExitDemo: () -> Unit
+) {
+    var clockHhmm by remember { mutableStateOf("1200") }
+    var batteryLevel by remember { mutableFloatStateOf(100f) }
+    var plugged by remember { mutableStateOf(false) }
+    var wifiLevel by remember { mutableFloatStateOf(4f) }
+    var mobileLevel by remember { mutableFloatStateOf(4f) }
+    var hideNotifications by remember { mutableStateOf(true) }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Text("Demo Mode Controller", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+        OutlinedTextField(
+            value = clockHhmm,
+            onValueChange = { clockHhmm = it.filter { c -> c.isDigit() }.take(4) },
+            label = { Text("Clock (hhmm)") },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth()
+        )
+        Text("Battery Level: ${batteryLevel.toInt()}%")
+        Slider(value = batteryLevel, onValueChange = { batteryLevel = it }, valueRange = 0f..100f)
+        TunerSwitchRow("Charging / Plugged", plugged) { plugged = it }
+        Text("Wi-Fi Signal: ${wifiLevel.toInt()}/4")
+        Slider(value = wifiLevel, onValueChange = { wifiLevel = it }, valueRange = 0f..4f, steps = 3)
+        Text("Mobile Signal: ${mobileLevel.toInt()}/4")
+        Slider(value = mobileLevel, onValueChange = { mobileLevel = it }, valueRange = 0f..4f, steps = 3)
+        TunerSwitchRow("Hide Notifications", hideNotifications) { hideNotifications = it }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(onClick = {
+                onApplyDemo(
+                    DemoModeConfig(
+                        clockHhmm = clockHhmm,
+                        batteryLevel = batteryLevel.toInt(),
+                        plugged = plugged,
+                        wifiLevel = wifiLevel.toInt(),
+                        mobileLevel = mobileLevel.toInt(),
+                        hideNotifications = hideNotifications
+                    )
+                )
+            }) { Text("Apply Demo Mode") }
+            OutlinedButton(onClick = onExitDemo) { Text("Exit Demo Mode") }
+        }
+    }
+}
+
+@Composable
+private fun SettingsEditorTab(
+    snapshot: SystemUiSnapshot,
+    qsTilesRaw: String,
+    onRefresh: () -> Unit,
+    onExportBackup: (String) -> Unit
+) {
+    val context = LocalContext.current
+    var table by remember { mutableStateOf(SettingsTable.SECURE) }
+    var key by remember { mutableStateOf("") }
+    var value by remember { mutableStateOf("") }
+    var currentRead by remember { mutableStateOf<String?>(null) }
+    var pendingDangerousWrite by remember { mutableStateOf<Pair<String, String>?>(null) }
+    var history by remember { mutableStateOf(SystemUiTunerSuiteEngine.loadHistory(context)) }
+
+    pendingDangerousWrite?.let { (dKey, dVal) ->
+        AlertDialog(
+            onDismissRequest = { pendingDangerousWrite = null },
+            title = { Text("Confirm Sensitive Setting") },
+            text = { Text("'$dKey' is a sensitive system setting. Writing '$dVal' to ${table.label} may affect device behavior. Continue?") },
+            confirmButton = {
+                Button(onClick = {
+                    val ok = SystemUiTunerSuiteEngine.writeSetting(context, table, dKey, dVal)
+                    pendingDangerousWrite = null
+                    history = SystemUiTunerSuiteEngine.loadHistory(context)
+                    Toast.makeText(context, if (ok) "Updated $dKey" else "Write failed", Toast.LENGTH_SHORT).show()
+                    onRefresh()
+                }) { Text("Confirm Write") }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingDangerousWrite = null }) { Text("Cancel") }
+            }
+        )
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Text("Settings Table", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+        SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+            SettingsTable.entries.forEachIndexed { idx, t ->
+                SegmentedButton(
+                    selected = table == t,
+                    onClick = { table = t },
+                    shape = SegmentedButtonDefaults.itemShape(index = idx, count = SettingsTable.entries.size)
+                ) { Text(t.label) }
+            }
+        }
+        OutlinedTextField(
+            value = key,
+            onValueChange = { key = it },
+            label = { Text("Setting key") },
+            isError = key.isNotEmpty() && !SystemUiTunerSuiteEngine.isValidSettingKey(key),
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth()
+        )
+        OutlinedTextField(
+            value = value,
+            onValueChange = { value = it },
+            label = { Text("Value") },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth()
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(
+                onClick = { currentRead = SystemUiTunerSuiteEngine.readSetting(context, table, key.trim()) },
+                enabled = SystemUiTunerSuiteEngine.isValidSettingKey(key)
+            ) { Text("Read") }
+            Button(
+                onClick = {
+                    val cleanKey = key.trim()
+                    if (SystemUiTunerSuiteEngine.isDangerousKey(cleanKey)) {
+                        pendingDangerousWrite = cleanKey to value
+                    } else {
+                        val ok = SystemUiTunerSuiteEngine.writeSetting(context, table, cleanKey, value)
+                        history = SystemUiTunerSuiteEngine.loadHistory(context)
+                        Toast.makeText(context, if (ok) "Updated $cleanKey" else "Write failed", Toast.LENGTH_SHORT).show()
+                        onRefresh()
+                    }
+                },
+                enabled = SystemUiTunerSuiteEngine.isValidSettingKey(key)
+            ) { Text("Write") }
+            OutlinedButton(onClick = {
+                val json = SystemUiTunerSuiteEngine.exportBackupJson(
+                    blacklist = SystemUiTunerSuiteEngine.parseBlacklist(snapshot.iconBlacklist),
+                    qsTiles = SystemUiTunerSuiteEngine.parseQsTiles(qsTilesRaw),
+                    windowScale = snapshot.windowAnimationScale,
+                    transitionScale = snapshot.transitionAnimationScale,
+                    animatorScale = snapshot.animatorDurationScale,
+                    history = history
+                )
+                onExportBackup(json)
+            }) { Text("Export JSON") }
+        }
+        currentRead?.let {
+            Text("Current value: $it", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+        }
+        Text("Recent Changes (${history.size})", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+        history.take(10).forEach { entry ->
+            Text(
+                "${entry.table.label}: ${entry.key} = ${entry.newValue} (was ${entry.previousValue ?: "null"})",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}
+
+@Composable
 private fun QuickSettingsGuidanceTab(
     qsTilesRaw: String,
+    backups: List<QsLayoutBackup>,
+    onSaveBackup: (String) -> Unit,
+    onRestoreBackup: (QsLayoutBackup) -> Unit,
     onResetTiles: () -> Unit
 ) {
+    var backupName by remember { mutableStateOf("") }
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -467,6 +777,113 @@ private fun QuickSettingsGuidanceTab(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 OutlinedButton(onClick = onResetTiles) { Text("Reset QS Tiles to System Default") }
+            }
+        }
+
+        Card(
+            shape = RoundedCornerShape(14.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
+        ) {
+            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("QS Layout Backups (${backups.size})", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = backupName,
+                        onValueChange = { backupName = it },
+                        label = { Text("Backup name") },
+                        singleLine = true,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Button(onClick = { onSaveBackup(backupName.trim()); backupName = "" }) {
+                        Text("Save")
+                    }
+                }
+                backups.forEach { b ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text(b.name, fontWeight = FontWeight.Medium)
+                            Text("${b.tiles.size} tiles", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        OutlinedButton(onClick = { onRestoreBackup(b) }) { Text("Restore") }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DiagnosticsAndExperimentalTab(
+    report: SystemUiDiagnosticsReport,
+    onApplyTweak: (ExperimentalTweakSpec, String) -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Text("SystemUI Diagnostics", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+        Text(
+            "${report.manufacturer} ${report.model} · Android ${report.androidVersion} (API ${report.apiLevel})",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            listOf(
+                "WRITE_SECURE_SETTINGS" to report.hasWriteSecureSettings,
+                "DUMP" to report.hasDumpPermission,
+                "WRITE_SETTINGS" to report.hasWriteSettings,
+                "Shizuku" to (report.shizukuRunning && report.shizukuPermissionGranted),
+                "Root" to report.rootBinaryPresent
+            ).forEach { (label, ok) ->
+                FilterChip(
+                    selected = ok,
+                    onClick = {},
+                    label = { Text("$label: ${if (ok) "OK" else "No"}") }
+                )
+            }
+        }
+
+        Text("Experimental Tweaks (Level 3)", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+        SystemUiTunerPresets.EXPERIMENTAL_TWEAKS.forEach { tweak ->
+            Card(
+                shape = RoundedCornerShape(14.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(tweak.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                        Surface(
+                            shape = RoundedCornerShape(8.dp),
+                            color = MaterialTheme.colorScheme.secondaryContainer
+                        ) {
+                            Text(
+                                tweak.status.label,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                                style = MaterialTheme.typography.labelSmall
+                            )
+                        }
+                    }
+                    Text(tweak.description, style = MaterialTheme.typography.bodySmall)
+                    Text(tweak.note, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(onClick = { onApplyTweak(tweak, "1") }) { Text("Enable (1)") }
+                        OutlinedButton(onClick = { onApplyTweak(tweak, "0") }) { Text("Disable (0)") }
+                    }
+                }
             }
         }
     }

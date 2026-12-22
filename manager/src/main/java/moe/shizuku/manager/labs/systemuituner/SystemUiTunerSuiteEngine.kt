@@ -180,6 +180,7 @@ object SystemUiTunerSuiteEngine {
 
     fun writeSetting(context: Context, table: SettingsTable, key: String, value: String): Boolean {
         if (!isValidSettingKey(key)) return false
+        SystemUiTunerManager.ensureOriginalSnapshotSavedSync(context)
         val previous = readSetting(context, table, key)
         val cr = context.contentResolver
         val directOk = runCatching {
@@ -252,6 +253,25 @@ object SystemUiTunerSuiteEngine {
 
     fun restoreQsLayoutBackup(context: Context, backup: QsLayoutBackup): Boolean =
         writeSetting(context, SettingsTable.SECURE, "sysui_qs_tiles", serializeQsTiles(backup.tiles))
+
+    fun loadQsLayoutBackups(context: Context): List<QsLayoutBackup> {
+        val raw = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .getString(KEY_QS_BACKUPS_JSON, "[]") ?: "[]"
+        val arr = runCatching { JSONArray(raw) }.getOrDefault(JSONArray())
+        return buildList {
+            for (i in 0 until arr.length()) {
+                val obj = arr.optJSONObject(i) ?: continue
+                val tilesArr = obj.optJSONArray("tiles") ?: continue
+                val tiles = buildList {
+                    for (j in 0 until tilesArr.length()) {
+                        val t = tilesArr.optString(j).trim()
+                        if (t.isNotEmpty()) add(t)
+                    }
+                }
+                add(QsLayoutBackup(obj.optString("id"), obj.optString("name"), tiles, obj.optLong("createdAtMs")))
+            }
+        }
+    }
 
     fun loadHistory(context: Context): List<SettingChangeEntry> {
         val raw = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
