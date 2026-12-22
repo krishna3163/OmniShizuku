@@ -7,6 +7,9 @@
 
 package moe.shizuku.manager.home
 
+import moe.shizuku.manager.ui.components.containment.OmniConfirmDialog
+import moe.shizuku.manager.ui.components.selection.OmniCheckboxRow
+
 import moe.shizuku.manager.ui.components.actions.OmniOutlinedButton
 import moe.shizuku.manager.ui.components.actions.OmniPrimaryButton
 import moe.shizuku.manager.ui.components.actions.OmniTextButton
@@ -77,7 +80,6 @@ import androidx.compose.material.icons.rounded.Wifi
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
@@ -918,24 +920,12 @@ abstract class HomeActivity : AppActivity() {
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .clip(MaterialTheme.shapes.small)
-                                        .clickable { doNotRemindChecked = !doNotRemindChecked }
-                                        .padding(vertical = 4.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Checkbox(
-                                        checked = doNotRemindChecked,
-                                        onCheckedChange = { doNotRemindChecked = it }
-                                    )
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    Text(
-                                        text = stringResource(R.string.tcp_prompt_dialog_do_not_remind),
-                                        style = MaterialTheme.typography.bodyMedium
-                                    )
-                                }
+                                OmniCheckboxRow(
+                                    title = stringResource(R.string.tcp_prompt_dialog_do_not_remind),
+                                    checked = doNotRemindChecked,
+                                    onCheckedChange = { doNotRemindChecked = it },
+                                    modifier = Modifier.fillMaxWidth()
+                                )
                             }
                         },
                         confirmButton = {
@@ -998,23 +988,11 @@ abstract class HomeActivity : AppActivity() {
                 }
 
                 if (showStopDialog) {
-                    AlertDialog(
-                        onDismissRequest = { showStopDialog = false },
-                        title = {
-                            DialogTitleText(
-                                text = stringResource(R.string.action_stop)
-                            )
-                        },
-                        text = {
-                            Text(
-                                text = stringResource(R.string.dialog_stop_message),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        },
-                        confirmButton = {
-                            OmniPrimaryButton(
-                                onClick = {
+                    OmniConfirmDialog(
+                        title = stringResource(R.string.action_stop),
+                        message = stringResource(R.string.dialog_stop_message),
+                        confirmLabel = stringResource(android.R.string.ok),
+                        onConfirm = {
                                     showStopDialog = false
                                     lifecycleScope.launch {
                                         val result = moe.shizuku.manager.service.WatchdogManager.stopServerAndWait(
@@ -1036,18 +1014,9 @@ abstract class HomeActivity : AppActivity() {
                                             ).show()
                                         }
                                     }
-                                }
-                            ) {
-                                Text(stringResource(android.R.string.ok))
-                            }
                         },
-                        dismissButton = {
-                            OmniTextButton(onClick = { showStopDialog = false }) {
-                                Text(stringResource(android.R.string.cancel))
-                            }
-                        },
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                        shape = MaterialTheme.shapes.extraLarge
+                        onDismiss = { showStopDialog = false },
+                        dismissLabel = stringResource(android.R.string.cancel)
                     )
                 }
 
