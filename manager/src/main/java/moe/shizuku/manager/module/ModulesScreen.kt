@@ -71,7 +71,6 @@ import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Terminal
 import androidx.compose.material.icons.rounded.Warning
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.Button
@@ -82,7 +81,6 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -126,6 +124,10 @@ import moe.shizuku.manager.ui.compose.ShizukuIcon
 import moe.shizuku.manager.ui.compose.ShizukuLazyScaffold
 import moe.shizuku.manager.ui.theme.LocalAmoledTheme
 import moe.shizuku.manager.ui.theme.OmniTokens
+import moe.shizuku.manager.ui.components.actions.OmniTonalButton
+import moe.shizuku.manager.ui.components.communication.OmniLinearProgress
+import moe.shizuku.manager.ui.components.containment.OmniConfirmDialog
+import moe.shizuku.manager.ui.theme.OmniSpacing
 import moe.shizuku.manager.utils.AiExplainUtil
 import moe.shizuku.manager.security.AuthManager
 import moe.shizuku.manager.security.SecuritySettings
@@ -551,7 +553,7 @@ fun ModulesScreen(
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
-                                FilledTonalButton(onClick = { subTab = 1 }) {
+                                OmniTonalButton(onClick = { subTab = 1 }) {
                                     Text("Browse AxPlugin Store")
                                 }
                             }
@@ -776,91 +778,66 @@ fun ModulesScreen(
 
     deleteTarget?.let { module ->
         pendingRetryZipUri?.let { retryUri ->
-            AlertDialog(
-                onDismissRequest = {
+            OmniConfirmDialog(
+                title = "Module install warning",
+                message = pendingRetryZipError ?: "Installation reported a problem. Do you want to retry and install anyway?",
+                confirmLabel = "Install anyway",
+                dismissLabel = stringResource(android.R.string.cancel),
+                onConfirm = {
+                    val isAx = pendingRetryZipIsAx
                     pendingRetryZipUri = null
                     pendingRetryZipError = null
-                },
-                title = { Text("Module install warning") },
-                text = {
-                    Text(
-                        pendingRetryZipError ?: "Installation reported a problem. Do you want to retry and install anyway?"
-                    )
-                },
-                confirmButton = {
-                    TextButton(
-                        onClick = {
-                            val isAx = pendingRetryZipIsAx
-                            pendingRetryZipUri = null
-                            pendingRetryZipError = null
-                            authorizeModuleAction {
-                                liveLogHidden = false
-                                aiExplanation = null
-                                aiLoading = false
-                                AdbModuleManager.launchInstallFromUri(
-                                    context = context,
-                                    uri = retryUri,
-                                    displayName = retryUri.lastPathSegment?.substringAfterLast('/') ?: "ZIP Module"
-                                ) { retryResult ->
-                                    retryResult.onSuccess { module ->
-                                        if (isAx || ModuleSettings.isAxManagerModule(module)) {
-                                            ModuleSettings.markAxManagerModule(module.id)
-                                        }
-                                        Toast.makeText(
-                                            context,
-                                            context.getString(R.string.modules_install_success, module.name),
-                                            Toast.LENGTH_SHORT
-                                        ).show()
-                                        reload()
-                                    }.onFailure { err ->
-                                        Toast.makeText(
-                                            context,
-                                            context.getString(R.string.modules_install_failed, err.message ?: err.javaClass.simpleName),
-                                            Toast.LENGTH_LONG
-                                        ).show()
-                                    }
+                    authorizeModuleAction {
+                        liveLogHidden = false
+                        aiExplanation = null
+                        aiLoading = false
+                        AdbModuleManager.launchInstallFromUri(
+                            context = context,
+                            uri = retryUri,
+                            displayName = retryUri.lastPathSegment?.substringAfterLast('/') ?: "ZIP Module"
+                        ) { retryResult ->
+                            retryResult.onSuccess { module ->
+                                if (isAx || ModuleSettings.isAxManagerModule(module)) {
+                                    ModuleSettings.markAxManagerModule(module.id)
                                 }
+                                Toast.makeText(
+                                    context,
+                                    context.getString(R.string.modules_install_success, module.name),
+                                    Toast.LENGTH_SHORT
+                                ).show()
+                                reload()
+                            }.onFailure { err ->
+                                Toast.makeText(
+                                    context,
+                                    context.getString(R.string.modules_install_failed, err.message ?: err.javaClass.simpleName),
+                                    Toast.LENGTH_LONG
+                                ).show()
                             }
                         }
-                    ) { Text("Install anyway") }
+                    }
                 },
-                dismissButton = {
-                    TextButton(
-                        onClick = {
-                            pendingRetryZipUri = null
-                            pendingRetryZipError = null
-                        }
-                    ) { Text(stringResource(android.R.string.cancel)) }
+                onDismiss = {
+                    pendingRetryZipUri = null
+                    pendingRetryZipError = null
                 }
             )
         }
 
-        AlertDialog(
-            onDismissRequest = { deleteTarget = null },
-            title = { Text(stringResource(R.string.modules_delete_title)) },
-            text = { Text(stringResource(R.string.modules_delete_message, module.name)) },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        authorizeModuleAction {
-                            scope.launch {
-                                AdbModuleManager.delete(module)
-                                deleteTarget = null
-                                reload()
-                            }
-                        }
+        OmniConfirmDialog(
+            title = stringResource(R.string.modules_delete_title),
+            message = stringResource(R.string.modules_delete_message, module.name),
+            confirmLabel = stringResource(R.string.modules_delete),
+            dismissLabel = stringResource(android.R.string.cancel),
+            onConfirm = {
+                authorizeModuleAction {
+                    scope.launch {
+                        AdbModuleManager.delete(module)
+                        deleteTarget = null
+                        reload()
                     }
-                ) {
-                    Text(stringResource(R.string.modules_delete))
                 }
             },
-            dismissButton = {
-                TextButton(onClick = { deleteTarget = null }) {
-                    Text(stringResource(android.R.string.cancel))
-                }
-            },
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-            shape = MaterialTheme.shapes.extraLarge
+            onDismiss = { deleteTarget = null }
         )
     }
 
@@ -933,11 +910,11 @@ private fun EmptyModulesCard(onInstall: () -> Unit) {
                 style = OmniTokens.bodyMedium(),
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-            FilledTonalButton(onClick = onInstall) {
+            OmniTonalButton(onClick = onInstall) {
                 ShizukuIcon(
                     R.drawable.ic_outline_arrow_upward_24,
                     modifier = Modifier
-                        .padding(end = 8.dp)
+                        .padding(end = OmniSpacing.Sm)
                         .size(18.dp)
                 )
                 Text(stringResource(R.string.modules_install_zip))
@@ -1571,20 +1548,12 @@ fun ModuleLiveConsoleDialog(
 
                 if (live.running) {
                     val currentProgress = live.progress
-                    if (currentProgress != null) {
-                        LinearProgressIndicator(
-                            progress = { currentProgress.coerceIn(0f, 1f) },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(3.dp)
-                        )
-                    } else {
-                        LinearProgressIndicator(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(3.dp)
-                        )
-                    }
+                    OmniLinearProgress(
+                        progress = currentProgress,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(3.dp)
+                    )
                 } else {
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
                 }
@@ -1693,7 +1662,7 @@ fun ModuleLiveConsoleDialog(
                 ) {
                     if (live.running) {
                         Spacer(modifier = Modifier.weight(1f))
-                        FilledTonalButton(onClick = onHide) {
+                        OmniTonalButton(onClick = onHide) {
                             Text(stringResource(R.string.modules_live_log_hide))
                         }
                     } else {
@@ -1717,7 +1686,7 @@ fun ModuleLiveConsoleDialog(
                         Spacer(modifier = Modifier.weight(1f))
 
                         if (onRerun != null) {
-                            FilledTonalButton(onClick = onRerun) {
+                            OmniTonalButton(onClick = onRerun) {
                                 Icon(
                                     imageVector = Icons.Rounded.Refresh,
                                     contentDescription = null,
@@ -1730,7 +1699,7 @@ fun ModuleLiveConsoleDialog(
                         }
 
                         if (onRunAction != null) {
-                            FilledTonalButton(onClick = onRunAction) {
+                            OmniTonalButton(onClick = onRunAction) {
                                 Icon(
                                     imageVector = Icons.Rounded.PlayArrow,
                                     contentDescription = null,
