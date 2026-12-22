@@ -66,7 +66,8 @@ class InstallApkActivity : Activity() {
     }
 
     private fun copyToCache(uri: Uri): File? {
-        val dir = File(cacheDir, "incoming_apks").apply { mkdirs() }
+        val baseCache = externalCacheDir ?: cacheDir
+        val dir = File(baseCache, "incoming_apks").apply { mkdirs() }
         dir.listFiles()?.filter { System.currentTimeMillis() - it.lastModified() > 24 * 60 * 60 * 1000L }
             ?.forEach { runCatching { it.delete() } }
 
