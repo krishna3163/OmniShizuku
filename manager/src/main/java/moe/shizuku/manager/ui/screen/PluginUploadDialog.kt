@@ -18,22 +18,14 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CloudUpload
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -41,6 +33,15 @@ import moe.shizuku.manager.feature.plugin.LabPluginDefinition
 import moe.shizuku.manager.feature.plugin.LabPluginStore
 import moe.shizuku.manager.feature.plugin.PluginGuideTemplates
 import moe.shizuku.manager.feature.plugin.PluginKind
+import moe.shizuku.manager.ui.components.actions.OmniOutlinedButton
+import moe.shizuku.manager.ui.components.actions.OmniPrimaryButton
+import moe.shizuku.manager.ui.components.actions.OmniTextButton
+import moe.shizuku.manager.ui.components.actions.OmniTonalButton
+import moe.shizuku.manager.ui.components.selection.OmniCheckboxRow
+import moe.shizuku.manager.ui.components.selection.OmniFilterChipRow
+import moe.shizuku.manager.ui.components.textinput.OmniTextField
+import moe.shizuku.manager.ui.theme.OmniShapes
+import moe.shizuku.manager.ui.theme.OmniSpacing
 import moe.shizuku.manager.utils.CustomTabsHelper
 
 /**
@@ -84,8 +85,12 @@ internal fun PluginUploadDialog(
         requiresShizuku = requiresShizuku,
     )
 
+    val kindLabels = listOf("ADB Module ZIP", "Plugin APK")
+    val selectedKindLabel = if (kind == PluginKind.ADB_MODULE) kindLabels[0] else kindLabels[1]
+
     AlertDialog(
         onDismissRequest = onDismiss,
+        shape = OmniShapes.Dialog,
         icon = { Icon(Icons.Outlined.CloudUpload, contentDescription = null) },
         title = { Text("Upload Plugin to Labs Store") },
         text = {
@@ -94,7 +99,7 @@ internal fun PluginUploadDialog(
                     .fillMaxWidth()
                     .heightIn(max = 440.dp)
                     .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                verticalArrangement = Arrangement.spacedBy(OmniSpacing.Sm)
             ) {
                 Text(
                     text = "Submit any open-source ADB Module ZIP or Shizuku-compatible Plugin APK to the community store.",
@@ -102,94 +107,80 @@ internal fun PluginUploadDialog(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
 
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(
-                        selected = kind == PluginKind.ADB_MODULE,
-                        onClick = { kind = PluginKind.ADB_MODULE },
-                        label = { Text("ADB Module ZIP") }
-                    )
-                    FilterChip(
-                        selected = kind == PluginKind.COMPANION_APK,
-                        onClick = { kind = PluginKind.COMPANION_APK },
-                        label = { Text("Plugin APK") }
-                    )
-                }
+                OmniFilterChipRow(
+                    items = kindLabels,
+                    selectedItem = selectedKindLabel,
+                    onSelect = { label ->
+                        kind = if (label == kindLabels[0]) PluginKind.ADB_MODULE else PluginKind.COMPANION_APK
+                    }
+                )
 
-                OutlinedTextField(
+                OmniTextField(
                     value = name,
                     onValueChange = { name = it },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true,
-                    label = { Text("Plugin name") }
+                    label = "Plugin name"
                 )
-                OutlinedTextField(
+                OmniTextField(
                     value = author,
                     onValueChange = { author = it },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true,
-                    label = { Text("Author / maintainer (optional)") }
+                    label = "Author / maintainer (optional)"
                 )
-                OutlinedTextField(
+                OmniTextField(
                     value = repoInput,
                     onValueChange = { repoInput = it },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true,
                     isError = repoInput.isNotBlank() && normalizedRepo == null,
-                    label = { Text("GitHub repository (owner/repo or URL)") },
+                    label = "GitHub repository (owner/repo or URL)",
                     supportingText = if (repoInput.isNotBlank() && normalizedRepo == null) {
-                        { Text("Provide an open-source GitHub repo so users can audit it.") }
+                        "Provide an open-source GitHub repo so users can audit it."
                     } else null
                 )
                 if (kind == PluginKind.COMPANION_APK) {
                     val pkgErr = packageName.isNotBlank() && !LabPluginStore.isValidPackageName(packageName)
-                    OutlinedTextField(
+                    OmniTextField(
                         value = packageName,
                         onValueChange = { packageName = it },
-                        modifier = Modifier.fillMaxWidth(),
-                        singleLine = true,
                         isError = pkgErr,
-                        label = { Text("Android package ID (e.g. com.example.app)") }
+                        label = "Android package ID (e.g. com.example.app)"
                     )
                 }
-                OutlinedTextField(
+                OmniTextField(
                     value = directUrl,
                     onValueChange = { directUrl = it },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true,
-                    label = { Text("Direct release .zip/.apk URL (optional)") }
+                    label = "Direct release .zip/.apk URL (optional)"
                 )
-                OutlinedTextField(
+                OmniTextField(
                     value = license,
                     onValueChange = { license = it },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true,
-                    label = { Text("Open-source license (e.g. GPL-3.0, MIT, Apache-2.0)") }
+                    label = "Open-source license (e.g. GPL-3.0, MIT, Apache-2.0)"
                 )
-                OutlinedTextField(
+                OmniTextField(
                     value = description,
                     onValueChange = { description = it },
-                    modifier = Modifier.fillMaxWidth(),
-                    label = { Text("What does this plugin do?") }
+                    singleLine = false,
+                    label = "What does this plugin do?"
                 )
 
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Checkbox(checked = requiresShizuku, onCheckedChange = { requiresShizuku = it })
-                    Text("Requires Shizuku / ADB permission", style = MaterialTheme.typography.bodySmall)
-                }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Checkbox(checked = saveLocally, onCheckedChange = { saveLocally = it })
-                    Text("Also add to my local Labs right now", style = MaterialTheme.typography.bodySmall)
-                }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Checkbox(checked = testedSafe, onCheckedChange = { testedSafe = it })
-                    Text("Source code is open & safe (no obfuscation or tracking).", style = MaterialTheme.typography.bodySmall)
-                }
+                OmniCheckboxRow(
+                    title = "Requires Shizuku / ADB permission",
+                    checked = requiresShizuku,
+                    onCheckedChange = { requiresShizuku = it }
+                )
+                OmniCheckboxRow(
+                    title = "Also add to my local Labs right now",
+                    checked = saveLocally,
+                    onCheckedChange = { saveLocally = it }
+                )
+                OmniCheckboxRow(
+                    title = "Source code is open & safe (no obfuscation or tracking).",
+                    checked = testedSafe,
+                    onCheckedChange = { testedSafe = it }
+                )
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(OmniSpacing.Sm)
                 ) {
-                    OutlinedButton(
+                    OmniOutlinedButton(
                         enabled = canSubmit,
                         onClick = {
                             val jsonText = PluginGuideTemplates.formatSubmissionJson(buildRecord())
@@ -203,7 +194,7 @@ internal fun PluginUploadDialog(
                         Spacer(Modifier.width(4.dp))
                         Text("Copy JSON")
                     }
-                    FilledTonalButton(
+                    OmniTonalButton(
                         enabled = canSubmit,
                         onClick = {
                             val rec = buildRecord()
@@ -240,7 +231,7 @@ internal fun PluginUploadDialog(
         },
         confirmButton = {
             if (saveLocally) {
-                Button(
+                OmniPrimaryButton(
                     enabled = name.isNotBlank() && normalizedRepo != null &&
                         (kind == PluginKind.ADB_MODULE || LabPluginStore.isValidPackageName(packageName)),
                     onClick = {
@@ -269,7 +260,7 @@ internal fun PluginUploadDialog(
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
+            OmniTextButton(onClick = onDismiss) {
                 Text("Cancel")
             }
         }

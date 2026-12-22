@@ -2,6 +2,8 @@ package moe.shizuku.manager.feature.plugin
 
 import android.content.Intent
 import android.widget.Toast
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -17,30 +19,17 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.OpenInNew
-import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.Extension
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Storefront
-import androidx.compose.material3.Button
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.ui.draw.clip
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -59,7 +48,19 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import moe.shizuku.manager.module.ModuleWebViewActivity
 import moe.shizuku.manager.security.safety.AntivirusVerdict
+import moe.shizuku.manager.ui.components.actions.OmniOutlinedButton
+import moe.shizuku.manager.ui.components.actions.OmniPrimaryButton
+import moe.shizuku.manager.ui.components.actions.OmniTonalButton
+import moe.shizuku.manager.ui.components.communication.OmniCircularProgress
+import moe.shizuku.manager.ui.components.communication.OmniLinearProgress
+import moe.shizuku.manager.ui.components.communication.OmniStatusBadge
+import moe.shizuku.manager.ui.components.communication.OmniStatusTone
+import moe.shizuku.manager.ui.components.containment.OmniExpressiveCard
+import moe.shizuku.manager.ui.components.navigation.OmniTopAppBar
+import moe.shizuku.manager.ui.components.selection.OmniSwitchRow
 import moe.shizuku.manager.ui.screen.PluginAntivirusDialog
+import moe.shizuku.manager.ui.theme.OmniShapes
+import moe.shizuku.manager.ui.theme.OmniSpacing
 
 data class ModularPluginSpec(
     val pluginId: String,
@@ -122,8 +123,8 @@ fun ModularPluginHostScreen(
 
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = { Text(spec.title) },
+            OmniTopAppBar(
+                title = spec.title,
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back")
@@ -142,21 +143,26 @@ fun ModularPluginHostScreen(
                 .fillMaxSize()
                 .padding(innerPadding)
                 .verticalScroll(rememberScrollState())
-                .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = bottomPadding + 24.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+                .padding(
+                    start = OmniSpacing.ScreenHorizontal,
+                    end = OmniSpacing.ScreenHorizontal,
+                    top = OmniSpacing.Sm,
+                    bottom = bottomPadding + OmniSpacing.Xxl
+                ),
+            verticalArrangement = Arrangement.spacedBy(OmniSpacing.Lg)
         ) {
-            ElevatedCard(modifier = Modifier.fillMaxWidth()) {
+            OmniExpressiveCard(modifier = Modifier.fillMaxWidth()) {
                 Column(
-                    modifier = Modifier.padding(18.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                    modifier = Modifier.padding(OmniSpacing.CardPadding),
+                    verticalArrangement = Arrangement.spacedBy(OmniSpacing.Md)
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        horizontalArrangement = Arrangement.spacedBy(OmniSpacing.Md)
                     ) {
                         Surface(
                             color = MaterialTheme.colorScheme.primaryContainer,
-                            shape = MaterialTheme.shapes.medium
+                            shape = OmniShapes.Medium
                         ) {
                             Icon(
                                 imageVector = spec.icon,
@@ -187,90 +193,58 @@ fun ModularPluginHostScreen(
 
                     val livePlugin = pluginState
                     val installed = livePlugin?.installed == true
-                    Surface(
-                        color = if (installed) {
-                            MaterialTheme.colorScheme.secondaryContainer
-                        } else {
-                            MaterialTheme.colorScheme.surfaceVariant
-                        },
-                        shape = MaterialTheme.shapes.small
-                    ) {
+                    if (loading) {
                         Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 12.dp, vertical = 8.dp),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            horizontalArrangement = Arrangement.spacedBy(OmniSpacing.Sm)
                         ) {
-                            if (loading) {
-                                CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
-                                Text("Checking plugin status...", style = MaterialTheme.typography.labelMedium)
-                            } else if (installed) {
-                                Icon(
-                                    Icons.Outlined.CheckCircle,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(18.dp),
-                                    tint = MaterialTheme.colorScheme.onSecondaryContainer
-                                )
-                                val ver = livePlugin.installedVersion?.let { " · v$it" }.orEmpty()
-                                val kindLabel = when {
-                                    livePlugin.definition.componentClassName != null -> "Bundled feature"
-                                    livePlugin.kind == PluginKind.ADB_MODULE -> "ADB Module WebUI"
-                                    else -> "Standalone Plugin APK"
-                                }
-                                Text(
-                                    "Installed ($kindLabel$ver)",
-                                    style = MaterialTheme.typography.labelLarge,
-                                    color = MaterialTheme.colorScheme.onSecondaryContainer
-                                )
-                            } else {
-                                Icon(
-                                    Icons.Outlined.Extension,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                                Text(
-                                    "Modular Plugin — Not installed on device yet",
-                                    style = MaterialTheme.typography.labelMedium
-                                )
-                            }
+                            OmniCircularProgress(modifier = Modifier.size(18.dp))
+                            Text("Checking plugin status...", style = MaterialTheme.typography.labelMedium)
                         }
+                    } else if (installed) {
+                        val ver = livePlugin.installedVersion?.let { " · v$it" }.orEmpty()
+                        val kindLabel = when {
+                            livePlugin.definition.componentClassName != null -> "Bundled feature"
+                            livePlugin.kind == PluginKind.ADB_MODULE -> "ADB Module WebUI"
+                            else -> "Standalone Plugin APK"
+                        }
+                        OmniStatusBadge(
+                            label = "Installed ($kindLabel$ver)",
+                            tone = OmniStatusTone.SUCCESS
+                        )
+                    } else {
+                        OmniStatusBadge(
+                            label = "Not installed on device yet",
+                            tone = OmniStatusTone.NEUTRAL
+                        )
                     }
                 }
             }
 
             if (pluginState?.definition?.componentClassName != null) {
                 val bundled = requireNotNull(pluginState)
-                ElevatedCard(modifier = Modifier.fillMaxWidth()) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 14.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text("Launch access", style = MaterialTheme.typography.titleSmall)
-                            Text(
-                                if (bundled.enabled) "Opening this feature from OmniShizuku is enabled" else "Opening is disabled; any existing background service may continue running",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
+                OmniExpressiveCard(modifier = Modifier.fillMaxWidth()) {
+                    OmniSwitchRow(
+                        title = "Launch access",
+                        subtitle = if (bundled.enabled) {
+                            "Opening this feature from OmniShizuku is enabled"
+                        } else {
+                            "Opening is disabled; any existing background service may continue running"
+                        },
+                        checked = bundled.enabled,
+                        enabled = !loading,
+                        onCheckedChange = { enabled ->
+                            LabPluginManager.setBundledModuleEnabled(context, bundled.id, enabled)
+                            refreshTick++
                         }
-                        Switch(
-                            checked = bundled.enabled,
-                            onCheckedChange = { enabled ->
-                                LabPluginManager.setBundledModuleEnabled(context, bundled.id, enabled)
-                                refreshTick++
-                            },
-                            enabled = !loading
-                        )
-                    }
+                    )
                 }
             }
 
-            ElevatedCard(modifier = Modifier.fillMaxWidth()) {
+            OmniExpressiveCard(modifier = Modifier.fillMaxWidth()) {
                 Column(
-                    modifier = Modifier.padding(18.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                    modifier = Modifier.padding(OmniSpacing.CardPadding),
+                    verticalArrangement = Arrangement.spacedBy(OmniSpacing.Sm)
                 ) {
                     Text("Included Capabilities", style = MaterialTheme.typography.titleSmall)
                     spec.highlights.forEach { bullet ->
@@ -291,12 +265,12 @@ fun ModularPluginHostScreen(
                 )
                 Surface(
                     color = MaterialTheme.colorScheme.tertiaryContainer,
-                    shape = MaterialTheme.shapes.medium,
+                    shape = OmniShapes.Medium,
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(
-                        modifier = Modifier.padding(14.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                        modifier = Modifier.padding(OmniSpacing.Md),
+                        verticalArrangement = Arrangement.spacedBy(OmniSpacing.Sm)
                     ) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -315,29 +289,19 @@ fun ModularPluginHostScreen(
                                 )
                             }
                         }
-                        if (busyProgress != null) {
-                            LinearProgressIndicator(
-                                progress = { animatedProgress },
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(6.dp)
-                                    .clip(RoundedCornerShape(3.dp))
-                            )
-                        } else {
-                            LinearProgressIndicator(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(6.dp)
-                                    .clip(RoundedCornerShape(3.dp))
-                            )
-                        }
+                        OmniLinearProgress(
+                            progress = if (busyProgress != null) animatedProgress else null,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(6.dp)
+                        )
                     }
                 }
             }
 
             val livePlugin = pluginState
             if (livePlugin?.installed == true) {
-                Button(
+                OmniPrimaryButton(
                     onClick = {
                         scope.launch {
                             val res = LabPluginManager.launchPlugin(context, livePlugin, spec.launchExtras)
@@ -348,11 +312,11 @@ fun ModularPluginHostScreen(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Icon(Icons.AutoMirrored.Outlined.OpenInNew, contentDescription = null)
-                    Spacer(Modifier.width(8.dp))
+                    Spacer(Modifier.width(OmniSpacing.Sm))
                     Text("Open ${spec.title}")
                 }
             } else if (livePlugin != null) {
-                Button(
+                OmniPrimaryButton(
                     onClick = {
                         scope.launch {
                             busyMessage = "Preparing ${spec.title} for antivirus scan..."
@@ -387,26 +351,26 @@ fun ModularPluginHostScreen(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Icon(Icons.Outlined.Download, contentDescription = null)
-                    Spacer(Modifier.width(8.dp))
+                    Spacer(Modifier.width(OmniSpacing.Sm))
                     Text("Scan & Install Plugin")
                 }
             }
 
-            FilledTonalButton(
+            OmniTonalButton(
                 onClick = onOpenLabsStore,
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Icon(Icons.Outlined.Storefront, contentDescription = null)
-                Spacer(Modifier.width(8.dp))
+                Spacer(Modifier.width(OmniSpacing.Sm))
                 Text("Browse All Plugins in Labs Store")
             }
 
-            OutlinedButton(
+            OmniOutlinedButton(
                 onClick = { refreshTick++ },
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Icon(Icons.Outlined.Refresh, contentDescription = null)
-                Spacer(Modifier.width(8.dp))
+                Spacer(Modifier.width(OmniSpacing.Sm))
                 Text("Re-check Installed Plugin")
             }
         }
