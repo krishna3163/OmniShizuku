@@ -2,6 +2,10 @@
 
 package moe.shizuku.manager.management
 
+import moe.shizuku.manager.ui.components.actions.OmniOutlinedButton
+import moe.shizuku.manager.ui.components.actions.OmniPrimaryButton
+import moe.shizuku.manager.ui.components.actions.OmniTonalButton
+
 import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageInfo
@@ -32,17 +36,14 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
@@ -401,7 +402,7 @@ class ApplicationManagementActivity : AppActivity() {
                                         title = stringResource(R.string.app_management_no_search_results),
                                         body = stringResource(R.string.app_management_no_search_results_desc)
                                     ) {
-                                        FilledTonalButton(
+                                        OmniTonalButton(
                                             onClick = {
                                                 searchQuery = ""
                                                 selectedFilter = AppFilter.ALL
@@ -475,7 +476,7 @@ class ApplicationManagementActivity : AppActivity() {
                         },
                         confirmButton = {
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                OutlinedButton(
+                                OmniOutlinedButton(
                                     onClick = {
                                         CustomTabsHelper.launchUrlOrCopy(
                                             this@ApplicationManagementActivity,
@@ -485,7 +486,7 @@ class ApplicationManagementActivity : AppActivity() {
                                 ) {
                                     Text(stringResource(R.string.home_adb_button_view_help))
                                 }
-                                Button(onClick = { showAdbLimitedDialog = false }) {
+                                OmniPrimaryButton(onClick = { showAdbLimitedDialog = false }) {
                                     Text(stringResource(android.R.string.ok))
                                 }
                             }

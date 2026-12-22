@@ -5,6 +5,9 @@
 
 package moe.shizuku.manager.home
 
+import moe.shizuku.manager.ui.components.actions.OmniPrimaryButton
+import moe.shizuku.manager.ui.components.actions.OmniTextButton
+
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.os.Build
@@ -19,13 +22,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -176,11 +177,11 @@ fun AdbPairDialog(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 if (!inPairingWindow) {
-                    Button(onClick = onDismissRequest) {
+                    OmniPrimaryButton(onClick = onDismissRequest) {
                         Text(stringResource(android.R.string.ok))
                     }
                 } else if (discoveredPort !in 1..65535) {
-                    Button(
+                    OmniPrimaryButton(
                         onClick = {
                             val intent = Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS).apply {
                                 flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
@@ -195,13 +196,13 @@ fun AdbPairDialog(
                         Text(stringResource(R.string.development_settings))
                     }
                 } else {
-                    Button(
+                    OmniPrimaryButton(
                         enabled = !isPairing && pairingCode.length == 6 && portText.isNotBlank(),
                         onClick = {
                             val port = portText.toIntOrNull() ?: -1
                             if (port !in 1..65535) {
                                 portError = context.getString(R.string.dialog_adb_invalid_port)
-                                return@Button
+                                return@OmniPrimaryButton
                             }
 
                             isPairing = true
@@ -256,7 +257,7 @@ fun AdbPairDialog(
         },
         dismissButton = {
             if (inPairingWindow) {
-                TextButton(onClick = onDismissRequest) {
+                OmniTextButton(onClick = onDismissRequest) {
                     Text(stringResource(android.R.string.cancel))
                 }
             }
