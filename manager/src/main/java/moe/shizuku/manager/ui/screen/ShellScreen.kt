@@ -2,6 +2,10 @@
 
 package moe.shizuku.manager.ui.screen
 
+import moe.shizuku.manager.ui.components.actions.OmniTextButton
+import moe.shizuku.manager.ui.components.communication.OmniSnackbarHost
+import moe.shizuku.manager.ui.theme.OmniMonoTextStyle
+
 import android.widget.Toast
 import android.content.ActivityNotFoundException
 import androidx.compose.foundation.background
@@ -45,7 +49,6 @@ import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.LibraryBooks
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -54,7 +57,6 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SmallFloatingActionButton
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -105,7 +107,6 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.TextFieldValue
@@ -767,7 +768,7 @@ fun ShellScreen(
                 },
                 label = { Text(stringResource(R.string.shell_backend_root)) }
             )
-                TextButton(
+                OmniTextButton(
                     onClick = { backend = ShellBackend.LOCAL },
                     enabled = true
                 ) {
@@ -776,7 +777,7 @@ fun ShellScreen(
                 Text(
                 text = if (cwd.length > 24) "…" + cwd.takeLast(23) else cwd,
                 style = MaterialTheme.typography.bodySmall,
-                fontFamily = FontFamily.Monospace,
+                fontFamily = OmniMonoTextStyle.fontFamily,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
                 modifier = Modifier.weight(1f),
@@ -843,7 +844,7 @@ fun ShellScreen(
 
             // At the bottom of the log rather than the screen: the input row and the keyboard
             // are both down there, and a message about a bookmark does not need to sit on them.
-            SnackbarHost(
+            OmniSnackbarHost(
                 hostState = feedback,
                 modifier = Modifier.align(Alignment.BottomCenter).padding(8.dp)
             )
@@ -953,7 +954,7 @@ fun ShellScreen(
                         .weight(1f)
                         .focusRequester(focus),
                     placeholder = { Text(stringResource(R.string.shell_input_hint)) },
-                    textStyle = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
+                    textStyle = MaterialTheme.typography.bodyMedium.copy(fontFamily = OmniMonoTextStyle.fontFamily),
                     singleLine = true,
                     shape = MaterialTheme.shapes.extraLarge,
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
@@ -1163,7 +1164,7 @@ fun ShellScreen(
                             supportingContent = {
                                 Text(
                                     bookmark.command,
-                                    fontFamily = FontFamily.Monospace,
+                                    fontFamily = OmniMonoTextStyle.fontFamily,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
@@ -1251,7 +1252,7 @@ private fun OutputLineText(line: ShellLine, query: String, current: Boolean) {
     if (query.isBlank()) {
         Text(
             text = line.text,
-            fontFamily = FontFamily.Monospace,
+            fontFamily = OmniMonoTextStyle.fontFamily,
             style = MaterialTheme.typography.bodySmall,
             color = colour
         )
@@ -1283,7 +1284,7 @@ private fun OutputLineText(line: ShellLine, query: String, current: Boolean) {
 
     Text(
         text = marked,
-        fontFamily = FontFamily.Monospace,
+        fontFamily = OmniMonoTextStyle.fontFamily,
         style = MaterialTheme.typography.bodySmall,
         color = colour
     )

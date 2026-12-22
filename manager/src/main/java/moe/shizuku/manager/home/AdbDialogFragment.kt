@@ -5,6 +5,10 @@
 
 package moe.shizuku.manager.home
 
+import moe.shizuku.manager.ui.components.actions.OmniOutlinedButton
+import moe.shizuku.manager.ui.components.actions.OmniPrimaryButton
+import moe.shizuku.manager.ui.components.actions.OmniTextButton
+
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.os.Build
@@ -16,13 +20,10 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -138,7 +139,7 @@ fun AdbDiscoveryDialog(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 if (activePort in 1..65535) {
-                    OutlinedButton(
+                    OmniOutlinedButton(
                         onClick = {
                             if (!startCommitted) {
                                 startCommitted = true
@@ -149,7 +150,7 @@ fun AdbDiscoveryDialog(
                         Text("$activePort")
                     }
                 }
-                Button(
+                OmniPrimaryButton(
                     onClick = {
                         val intent = Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS).apply {
                             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
@@ -172,7 +173,7 @@ fun AdbDiscoveryDialog(
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismissRequest) {
+            OmniTextButton(onClick = onDismissRequest) {
                 Text(stringResource(android.R.string.cancel))
             }
         },
