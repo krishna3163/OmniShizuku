@@ -3,7 +3,6 @@ package moe.shizuku.manager.settings
 import android.content.Context
 import android.widget.Toast
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.TextButton
 import java.io.File
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -36,6 +35,7 @@ import moe.shizuku.manager.ui.compose.GroupDivider
 import moe.shizuku.manager.ui.compose.SettingsGroup
 import moe.shizuku.manager.ui.compose.SettingsRow
 import moe.shizuku.manager.ui.compose.SwitchSettingsRow
+import moe.shizuku.manager.ui.components.actions.OmniTextButton
 
 @Composable
 fun SecuritySettingsContent() {
@@ -331,7 +331,7 @@ fun SecuritySettingsContent() {
                 )
             },
             confirmButton = {
-                TextButton(onClick = { showOemTipsDialog = false }) {
+                OmniTextButton(onClick = { showOemTipsDialog = false }) {
                     Text(stringResource(android.R.string.ok))
                 }
             }

@@ -24,7 +24,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.LockOpen
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.ui.draw.clip
 
 import androidx.compose.material3.Icon
@@ -58,6 +57,8 @@ import moe.shizuku.manager.ui.compose.ShizukuExpressiveTheme
 import moe.shizuku.manager.ui.compose.ShizukuLazyScaffold
 import moe.shizuku.manager.ui.compose.SwitchSettingsRow
 import rikka.shizuku.Shizuku
+import moe.shizuku.manager.ui.components.actions.OmniPrimaryButton
+import moe.shizuku.manager.ui.theme.OmniShapes
 
 /**
  * Accessibility Manager screen.
@@ -134,7 +135,7 @@ class AccessibilityManagerActivity : AppActivity() {
                         if (!shizukuRunning) {
                             Surface(
                                 modifier = Modifier.fillMaxWidth(),
-                                shape = MaterialTheme.shapes.extraLarge,
+                                shape = OmniShapes.Dialog,
                                 color = MaterialTheme.colorScheme.errorContainer
                             ) {
                                 Text(
@@ -235,12 +236,12 @@ class AccessibilityManagerActivity : AppActivity() {
             title = title?.let { { DialogTitle(it) } },
             text = text?.takeIf { it.isNotBlank() }?.let { body -> { DialogBody(body) } },
             confirmButton = {
-                Button(onClick = onDismiss) {
+                OmniPrimaryButton(onClick = onDismiss) {
                     Text(stringResource(android.R.string.ok))
                 }
             },
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-            shape = MaterialTheme.shapes.extraLarge
+            shape = OmniShapes.Dialog
         )
     }
 
