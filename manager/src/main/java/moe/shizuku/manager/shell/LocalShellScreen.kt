@@ -1,5 +1,7 @@
 package moe.shizuku.manager.shell
 
+import moe.shizuku.manager.ui.components.selection.OmniSwitchRow
+
 import moe.shizuku.manager.ui.components.actions.OmniOutlinedButton
 import moe.shizuku.manager.ui.components.actions.OmniPrimaryButton
 import moe.shizuku.manager.ui.theme.OmniMonoTextStyle
@@ -552,22 +554,16 @@ fun LocalShellScreen(
                     shape = RoundedCornerShape(16.dp)
                 ) {
                     Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text("Accept adb intents", style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
-                                Text("Allow commands via IntentReceiver broadcast", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
-                            Switch(
-                                checked = intentShellEnabled,
-                                onCheckedChange = { checked ->
-                                    intentShellEnabled = checked
-                                    executionPrefs.edit().putBoolean("enabled", checked).apply()
-                                }
-                            )
-                        }
+                        OmniSwitchRow(
+                            title = "Accept adb intents",
+                            subtitle = "Allow commands via IntentReceiver broadcast",
+                            checked = intentShellEnabled,
+                            onCheckedChange = { checked ->
+                                intentShellEnabled = checked
+                                executionPrefs.edit().putBoolean("enabled", checked).apply()
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        )
 
                         HorizontalDivider()
 
