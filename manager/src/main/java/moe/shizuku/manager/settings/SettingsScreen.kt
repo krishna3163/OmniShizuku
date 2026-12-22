@@ -1175,7 +1175,7 @@ fun SettingsScreen(
                     Text(stringResource(android.R.string.cancel))
                 }
             },
-            containerColor = OmniTokens.brandPrimary(),
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
             shape = OmniTokens.shapeLarge
         )
     }
@@ -1201,7 +1201,7 @@ fun SettingsScreen(
                     Text(stringResource(android.R.string.cancel))
                 }
             },
-            containerColor = OmniTokens.brandPrimary(),
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
             shape = OmniTokens.shapeLarge
         )
     }
@@ -1249,7 +1249,7 @@ fun SettingsScreen(
                     Text(stringResource(android.R.string.cancel))
                 }
             },
-            containerColor = OmniTokens.brandPrimary(),
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
             shape = OmniTokens.shapeLarge
         )
     }
@@ -1275,7 +1275,7 @@ fun SettingsScreen(
                     Text(stringResource(android.R.string.cancel))
                 }
             },
-            containerColor = OmniTokens.brandPrimary(),
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
             shape = OmniTokens.shapeLarge
         )
     }
@@ -1453,7 +1453,7 @@ fun SettingsScreen(
                     Text(stringResource(android.R.string.cancel))
                 }
             },
-            containerColor = OmniTokens.brandPrimary(),
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
             shape = OmniTokens.shapeLarge
         )
     }
@@ -1479,7 +1479,7 @@ fun SettingsScreen(
                     Text(stringResource(android.R.string.cancel))
                 }
             },
-            containerColor = OmniTokens.brandPrimary(),
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
             shape = OmniTokens.shapeLarge
         )
     }

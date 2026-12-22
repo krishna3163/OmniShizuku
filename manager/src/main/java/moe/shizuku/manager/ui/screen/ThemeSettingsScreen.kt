@@ -98,7 +98,7 @@ fun ThemeSettingsScreen(
 ) {
     val context = LocalContext.current
     val view = LocalView.current
-    var config by remember { mutableStateOf(ThemeStore.load(context)) }
+    var config by remember(moe.shizuku.manager.ui.theme.ThemeState.version) { mutableStateOf(ThemeStore.load(context)) }
     var nightMode by remember { mutableIntStateOf(ShizukuSettings.getNightMode()) }
     var activeColorTarget by remember { mutableStateOf<String?>(null) }
 
@@ -360,7 +360,7 @@ fun ThemeSettingsScreen(
                                 onClick = {
                                     view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
                                     val randomArgb = (0xFF000000.toInt() or (Math.random() * 0xFFFFFF).toInt())
-                                    updateConfig(config.copy(seedColor = randomArgb))
+                                    updateConfig(config.copy(seedColor = randomArgb, customPrimary = null, useSystemColor = false))
                                 },
                                 modifier = Modifier.weight(1f)
                             ) {
@@ -382,7 +382,7 @@ fun ThemeSettingsScreen(
                             label = "Primary",
                             currentColor = config.customPrimary,
                             onColorChanged = { color ->
-                                updateConfig(config.copy(customPrimary = color))
+                                updateConfig(config.copy(customPrimary = color, useSystemColor = false))
                             },
                             onClear = {
                                 updateConfig(config.copy(customPrimary = null))
@@ -612,7 +612,7 @@ fun ThemeSettingsScreen(
             title = "Select Seed Color",
             initialColor = config.seedColor,
             onSelect = { selected ->
-                updateConfig(config.copy(seedColor = selected))
+                updateConfig(config.copy(seedColor = selected, customPrimary = null, useSystemColor = false))
                 activeColorTarget = null
             },
             onDismiss = { activeColorTarget = null }
