@@ -30,8 +30,6 @@ import androidx.compose.material.icons.rounded.Memory
 import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.Storage
 import androidx.compose.material.icons.rounded.Thermostat
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -48,7 +46,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -78,19 +75,13 @@ import moe.shizuku.manager.ui.component.formatDataSize
 import moe.shizuku.manager.ui.component.formatGigabytes
 import moe.shizuku.manager.ui.component.formatSpeed
 import moe.shizuku.manager.ui.component.formatUptime
+import moe.shizuku.manager.ui.components.actions.OmniTonalButton
+import moe.shizuku.manager.ui.components.communication.OmniStatusBadge
+import moe.shizuku.manager.ui.components.communication.OmniStatusTone
+import moe.shizuku.manager.ui.theme.OmniDesignTokens
+import moe.shizuku.manager.ui.theme.OmniShapes
+import moe.shizuku.manager.ui.theme.OmniSpacing
 import java.util.Locale
-
-@Composable
-private fun semanticSuccessAccent(): Color {
-    val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
-    return if (isDark) Color(0xFF34D399) else Color(0xFF059669)
-}
-
-@Composable
-private fun semanticWarningAccent(): Color {
-    val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
-    return if (isDark) Color(0xFFFBBF24) else Color(0xFFD97706)
-}
 
 @Composable
 internal fun HomeLiveDeviceInfoSection(
@@ -154,12 +145,12 @@ internal fun HomeLiveDeviceInfoSection(
         }
     }
 
-    val successColor = semanticSuccessAccent()
-    val warningColor = semanticWarningAccent()
+    val successColor = OmniDesignTokens.colors.success
+    val warningColor = OmniDesignTokens.colors.warning
 
     Surface(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(24.dp),
+        shape = OmniShapes.Card,
         color = MaterialTheme.colorScheme.surfaceContainer,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
     ) {
@@ -200,6 +191,10 @@ internal fun HomeLiveDeviceInfoSection(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
+                OmniStatusBadge(
+                    label = "Live",
+                    tone = OmniStatusTone.SUCCESS
+                )
             }
 
             // Hardware Resources Grid
@@ -387,7 +382,7 @@ internal fun HomeLiveDeviceInfoSection(
                 metrics.batteryVoltageMv?.let { mv ->
                     Surface(
                         modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(12.dp),
+                        shape = OmniShapes.CardCompact,
                         color = MaterialTheme.colorScheme.surfaceContainerLow
                     ) {
                         Row(
@@ -423,7 +418,7 @@ internal fun HomeLiveDeviceInfoSection(
 
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(12.dp),
+                    shape = OmniShapes.CardCompact,
                     color = MaterialTheme.colorScheme.surfaceContainerLow
                 ) {
                     Column(
@@ -472,7 +467,7 @@ private fun TelemetryGridTile(
 ) {
     Surface(
         modifier = modifier,
-        shape = RoundedCornerShape(12.dp),
+        shape = OmniShapes.CardCompact,
         color = MaterialTheme.colorScheme.surfaceContainerLow,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f))
     ) {
@@ -569,7 +564,7 @@ private fun StorageGridTile(
 
     Surface(
         modifier = modifier,
-        shape = RoundedCornerShape(12.dp),
+        shape = OmniShapes.CardCompact,
         color = MaterialTheme.colorScheme.surfaceContainerLow,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f))
     ) {
@@ -655,7 +650,7 @@ private fun BatteryTile(
 ) {
     Surface(
         modifier = modifier,
-        shape = RoundedCornerShape(12.dp),
+        shape = OmniShapes.CardCompact,
         color = MaterialTheme.colorScheme.surfaceContainerLow
     ) {
         Column(
@@ -737,11 +732,11 @@ internal fun HomeDiagnosticsCard(
     }
     fun onOff(enabled: Boolean) = if (enabled) "on" else "off"
 
-    val successColor = semanticSuccessAccent()
+    val successColor = OmniDesignTokens.colors.success
 
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(24.dp),
+        shape = OmniShapes.Card,
         color = MaterialTheme.colorScheme.surfaceContainer,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
     ) {
@@ -771,13 +766,18 @@ internal fun HomeDiagnosticsCard(
                     text = stringResource(R.string.home_diagnostics_title),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSurface
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.weight(1f)
+                )
+                OmniStatusBadge(
+                    label = if (status.isRunning) "Running" else "Stopped",
+                    tone = if (status.isRunning) OmniStatusTone.SUCCESS else OmniStatusTone.WARNING
                 )
             }
 
             Surface(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(12.dp),
+                shape = OmniShapes.CardCompact,
                 color = MaterialTheme.colorScheme.surfaceContainerLowest
             ) {
                 Column(
@@ -837,21 +837,15 @@ internal fun HomeDiagnosticsCard(
                 }
             }
 
-            FilledTonalButton(
-                onClick = { onCopyDiagnostics(diagnosticsText) },
-                shape = CircleShape,
-                colors = ButtonDefaults.filledTonalButtonColors(
-                    containerColor = MaterialTheme.colorScheme.primaryContainer,
-                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer
-                ),
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
+            OmniTonalButton(
+                onClick = { onCopyDiagnostics(diagnosticsText) }
             ) {
                 Icon(
                     imageVector = Icons.Rounded.ContentCopy,
                     contentDescription = null,
                     modifier = Modifier.size(16.dp)
                 )
-                Spacer(Modifier.width(6.dp))
+                Spacer(Modifier.width(OmniSpacing.Sm))
                 Text(
                     text = stringResource(R.string.home_diagnostics_copy),
                     style = MaterialTheme.typography.labelMedium
