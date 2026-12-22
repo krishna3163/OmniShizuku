@@ -1,6 +1,7 @@
 package moe.shizuku.manager.module
 
 import android.content.Context
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.ParcelFileDescriptor
 import android.os.RemoteException
@@ -704,6 +705,28 @@ object AdbModuleManager {
             }
             return ModuleActionResult(exitCode = -1, stdout = "", stderr = message)
         }
+        val hasShizukuPermission = runCatching {
+            Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED
+        }.getOrDefault(false)
+        if (!hasShizukuPermission) {
+            val message = "Shizuku permission is not granted to OmniShizuku. Grant Shizuku permission to OmniShizuku and retry."
+            if (live) {
+                val snapshot = synchronized(streamingBuffer) {
+                    streamingBuffer.appendBounded("[!] $message\n")
+                    streamingBuffer.toString()
+                }
+                updateLiveOutput(
+                    module = module,
+                    text = snapshot.takeLast(MAX_OUTPUT_CHARS),
+                    running = false,
+                    kind = kind,
+                    subtitle = script.name,
+                    succeeded = false,
+                    exitCode = -1
+                )
+            }
+            return ModuleActionResult(exitCode = -1, stdout = "", stderr = message)
+        }
         val service = IShizukuService.Stub.asInterface(binder)
         val stagedDir = AxPluginRuntimeStaging.stagePluginIfPossible(module)
         val effectiveModuleDir = stagedDir ?: module.directory.absolutePath
@@ -733,6 +756,24 @@ object AdbModuleManager {
                 env,
                 stagedDir ?: "/data/local/tmp"
             )
+        } catch (e: SecurityException) {
+            val message = "Permission denied: grant Shizuku permission to OmniShizuku and retry (${e.message ?: "SecurityException"})."
+            if (live) {
+                val snapshot = synchronized(streamingBuffer) {
+                    streamingBuffer.appendBounded("[!] $message\n")
+                    streamingBuffer.toString()
+                }
+                updateLiveOutput(
+                    module = module,
+                    text = snapshot.takeLast(MAX_OUTPUT_CHARS),
+                    running = false,
+                    kind = kind,
+                    subtitle = script.name,
+                    succeeded = false,
+                    exitCode = -1
+                )
+            }
+            return ModuleActionResult(exitCode = -1, stdout = "", stderr = message)
         } catch (e: RemoteException) {
             val message = "OmniShizuku service disconnected: ${e.message ?: e::class.java.simpleName}"
             if (live) {
@@ -1127,6 +1168,13 @@ object AdbModuleManager {
         val binder = Shizuku.getBinder()
         if (binder == null || !Shizuku.pingBinder()) {
             onLog("- Skipping customize.sh (Shizuku service not running).")
+            return
+        }
+        val hasPerm = runCatching {
+            Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED
+        }.getOrDefault(false)
+        if (!hasPerm) {
+            onLog("- Skipping customize.sh (Shizuku permission not granted to OmniShizuku).")
             return
         }
         onLog("- Running customize.sh...")
