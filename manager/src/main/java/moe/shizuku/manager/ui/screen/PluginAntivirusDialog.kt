@@ -1,10 +1,8 @@
 package moe.shizuku.manager.ui.screen
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -17,12 +15,10 @@ import androidx.compose.material.icons.outlined.VerifiedUser
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -35,9 +31,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import moe.shizuku.manager.feature.plugin.PreparedPluginScan
 import moe.shizuku.manager.security.safety.AntivirusVerdict
-import moe.shizuku.manager.security.safety.PluginScanReport
 import moe.shizuku.manager.security.safety.SafetyCheckStatus
 import moe.shizuku.manager.ui.component.ScrollToBottomButton
+import moe.shizuku.manager.ui.components.actions.OmniPrimaryButton
+import moe.shizuku.manager.ui.components.actions.OmniTextButton
+import moe.shizuku.manager.ui.components.selection.OmniCheckboxRow
+import moe.shizuku.manager.ui.theme.OmniDesignTokens
+import moe.shizuku.manager.ui.theme.OmniShapes
+import moe.shizuku.manager.ui.theme.OmniSpacing
 
 /**
  * Displays the on-device + cloud Antivirus scan report for any plugin `.zip` or `.apk`
@@ -50,6 +51,7 @@ internal fun PluginAntivirusDialog(
     onConfirmInstall: () -> Unit,
 ) {
     val report = scanned.report
+    val semantic = OmniDesignTokens.colors
     var riskAccepted by remember(report.sha256) {
         mutableStateOf(report.verdict == AntivirusVerdict.CLEAN)
     }
@@ -60,18 +62,19 @@ internal fun PluginAntivirusDialog(
         AntivirusVerdict.MALICIOUS -> Icons.Outlined.GppBad
     }
     val bannerContainer = when (report.verdict) {
-        AntivirusVerdict.CLEAN -> MaterialTheme.colorScheme.primaryContainer
-        AntivirusVerdict.SUSPICIOUS -> MaterialTheme.colorScheme.secondaryContainer
-        AntivirusVerdict.MALICIOUS -> MaterialTheme.colorScheme.errorContainer
+        AntivirusVerdict.CLEAN -> semantic.successContainer
+        AntivirusVerdict.SUSPICIOUS -> semantic.warningContainer
+        AntivirusVerdict.MALICIOUS -> semantic.errorContainer
     }
     val bannerContent = when (report.verdict) {
-        AntivirusVerdict.CLEAN -> MaterialTheme.colorScheme.onPrimaryContainer
-        AntivirusVerdict.SUSPICIOUS -> MaterialTheme.colorScheme.onSecondaryContainer
-        AntivirusVerdict.MALICIOUS -> MaterialTheme.colorScheme.onErrorContainer
+        AntivirusVerdict.CLEAN -> semantic.onSuccessContainer
+        AntivirusVerdict.SUSPICIOUS -> semantic.onWarningContainer
+        AntivirusVerdict.MALICIOUS -> semantic.onErrorContainer
     }
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        shape = OmniShapes.Dialog,
         icon = { Icon(icon, contentDescription = null, tint = bannerContent) },
         title = {
             Text(
@@ -90,16 +93,16 @@ internal fun PluginAntivirusDialog(
                         .fillMaxWidth()
                         .heightIn(max = 440.dp)
                         .verticalScroll(scrollState),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                    verticalArrangement = Arrangement.spacedBy(OmniSpacing.Md)
                 ) {
                     Surface(
                         color = bannerContainer,
-                        shape = MaterialTheme.shapes.medium,
+                        shape = OmniShapes.Medium,
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(
-                            modifier = Modifier.padding(12.dp),
-                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                            modifier = Modifier.padding(OmniSpacing.Md),
+                            verticalArrangement = Arrangement.spacedBy(OmniSpacing.Xs)
                         ) {
                             Text(
                                 text = "${scanned.plugin.name} (${report.entriesScanned} entries scanned)",
@@ -138,7 +141,7 @@ internal fun PluginAntivirusDialog(
                         report.findings.forEach { finding ->
                             Surface(
                                 color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                                shape = MaterialTheme.shapes.small,
+                                shape = OmniShapes.CardCompact,
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Column(
@@ -149,7 +152,7 @@ internal fun PluginAntivirusDialog(
                                         text = "[${finding.severity.label}] ${finding.category}",
                                         style = MaterialTheme.typography.labelMedium,
                                         fontWeight = FontWeight.SemiBold,
-                                        color = MaterialTheme.colorScheme.error
+                                        color = semantic.error
                                     )
                                     Text(
                                         text = finding.location,
@@ -167,22 +170,15 @@ internal fun PluginAntivirusDialog(
                     }
 
                     if (report.verdict != AntivirusVerdict.CLEAN) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable { riskAccepted = !riskAccepted },
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Checkbox(checked = riskAccepted, onCheckedChange = { riskAccepted = it })
-                            Text(
-                                text = if (report.verdict == AntivirusVerdict.MALICIOUS) {
-                                    "I reviewed the threat info above, understand the risk, and want to proceed."
-                                } else {
-                                    "I reviewed the antivirus warnings above and trust this plugin."
-                                },
-                                style = MaterialTheme.typography.bodySmall
-                            )
-                        }
+                        OmniCheckboxRow(
+                            title = if (report.verdict == AntivirusVerdict.MALICIOUS) {
+                                "I reviewed the threat info above, understand the risk, and want to proceed."
+                            } else {
+                                "I reviewed the antivirus warnings above and trust this plugin."
+                            },
+                            checked = riskAccepted,
+                            onCheckedChange = { riskAccepted = it }
+                        )
                     }
                 }
                 ScrollToBottomButton(
@@ -192,26 +188,35 @@ internal fun PluginAntivirusDialog(
             }
         },
         confirmButton = {
-            Button(
-                enabled = riskAccepted,
-                onClick = onConfirmInstall,
-                colors = if (report.verdict != AntivirusVerdict.CLEAN) {
-                    ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
-                } else {
-                    ButtonDefaults.buttonColors()
+            if (report.verdict != AntivirusVerdict.CLEAN) {
+                Button(
+                    enabled = riskAccepted,
+                    onClick = onConfirmInstall,
+                    shape = OmniShapes.Button,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = semantic.error,
+                        contentColor = semantic.onError
+                    )
+                ) {
+                    Text(
+                        when (report.verdict) {
+                            AntivirusVerdict.SUSPICIOUS -> "Install Anyway"
+                            AntivirusVerdict.MALICIOUS -> "I Want to Proceed"
+                            AntivirusVerdict.CLEAN -> "Install Safely"
+                        }
+                    )
                 }
-            ) {
-                Text(
-                    when (report.verdict) {
-                        AntivirusVerdict.CLEAN -> "Install Safely"
-                        AntivirusVerdict.SUSPICIOUS -> "Install Anyway"
-                        AntivirusVerdict.MALICIOUS -> "I Want to Proceed"
-                    }
-                )
+            } else {
+                OmniPrimaryButton(
+                    enabled = riskAccepted,
+                    onClick = onConfirmInstall
+                ) {
+                    Text("Install Safely")
+                }
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
+            OmniTextButton(onClick = onDismiss) {
                 Text(if (report.verdict == AntivirusVerdict.MALICIOUS) "Close & Delete" else "Cancel")
             }
         }
