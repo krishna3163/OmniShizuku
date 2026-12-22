@@ -129,6 +129,7 @@ val OmniDarkSemanticColors = OmniSemanticColors(
 
 fun resolveOmniSemanticColors(isDark: Boolean, isAmoled: Boolean = false): OmniSemanticColors =
     if (isDark || isAmoled) OmniDarkSemanticColors else OmniLightSemanticColors
+
 val LocalOmniSemanticColors = staticCompositionLocalOf { OmniLightSemanticColors }
 
 val OmniShizukuLightColorScheme: ColorScheme = lightColorScheme(
