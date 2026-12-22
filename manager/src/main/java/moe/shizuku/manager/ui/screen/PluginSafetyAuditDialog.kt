@@ -4,7 +4,6 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.widget.Toast
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -25,16 +24,10 @@ import androidx.compose.material.icons.outlined.Security
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -51,6 +44,17 @@ import moe.shizuku.manager.feature.plugin.LabsPluginStoreCatalog
 import moe.shizuku.manager.feature.plugin.PluginGuideTemplates
 import moe.shizuku.manager.feature.plugin.StorePluginEntry
 import moe.shizuku.manager.ui.component.ScrollToBottomButton
+import moe.shizuku.manager.ui.components.actions.OmniOutlinedButton
+import moe.shizuku.manager.ui.components.actions.OmniPrimaryButton
+import moe.shizuku.manager.ui.components.actions.OmniTextButton
+import moe.shizuku.manager.ui.components.actions.OmniTonalButton
+import moe.shizuku.manager.ui.components.communication.OmniCircularProgress
+import moe.shizuku.manager.ui.components.communication.OmniStatusBadge
+import moe.shizuku.manager.ui.components.communication.OmniStatusTone
+import moe.shizuku.manager.ui.components.selection.OmniCheckboxRow
+import moe.shizuku.manager.ui.theme.OmniDesignTokens
+import moe.shizuku.manager.ui.theme.OmniShapes
+import moe.shizuku.manager.ui.theme.OmniSpacing
 import moe.shizuku.manager.utils.CustomTabsHelper
 
 /**
@@ -77,8 +81,11 @@ internal fun PluginSafetyAuditDialog(
         Toast.makeText(context, "AI security audit prompt copied", Toast.LENGTH_SHORT).show()
     }
 
+    val semantic = OmniDesignTokens.colors
+
     AlertDialog(
         onDismissRequest = onDismiss,
+        shape = OmniShapes.Dialog,
         icon = {
             Icon(
                 imageVector = Icons.Outlined.Security,
@@ -86,7 +93,7 @@ internal fun PluginSafetyAuditDialog(
                 tint = if (entry.isHighTrustStars) {
                     MaterialTheme.colorScheme.primary
                 } else {
-                    MaterialTheme.colorScheme.error
+                    semantic.error
                 }
             )
         },
@@ -99,143 +106,150 @@ internal fun PluginSafetyAuditDialog(
                         .fillMaxWidth()
                         .heightIn(max = 420.dp)
                         .verticalScroll(scrollState),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                    verticalArrangement = Arrangement.spacedBy(OmniSpacing.Md)
                 ) {
-                Surface(
-                    color = if (entry.isHighTrustStars) {
-                        MaterialTheme.colorScheme.secondaryContainer
-                    } else {
-                        MaterialTheme.colorScheme.errorContainer
-                    },
-                    shape = MaterialTheme.shapes.medium,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(
-                        modifier = Modifier.padding(12.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    Surface(
+                        color = if (entry.isHighTrustStars) {
+                            MaterialTheme.colorScheme.secondaryContainer
+                        } else {
+                            semantic.errorContainer
+                        },
+                        contentColor = if (entry.isHighTrustStars) {
+                            MaterialTheme.colorScheme.onSecondaryContainer
+                        } else {
+                            semantic.onErrorContainer
+                        },
+                        shape = OmniShapes.Medium,
+                        modifier = Modifier.fillMaxWidth()
                     ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(
-                                imageVector = Icons.Rounded.Star,
-                                contentDescription = null,
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Spacer(Modifier.width(4.dp))
+                        Column(
+                            modifier = Modifier.padding(OmniSpacing.Md),
+                            verticalArrangement = Arrangement.spacedBy(OmniSpacing.Xs)
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(OmniSpacing.Sm)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Star,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Text(
+                                    text = "${entry.stars} GitHub stars",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                                if (entry.verifiedByCurator) {
+                                    OmniStatusBadge(
+                                        label = "Verified",
+                                        tone = OmniStatusTone.SUCCESS
+                                    )
+                                } else if (!entry.isHighTrustStars) {
+                                    OmniStatusBadge(
+                                        label = "< 50 stars",
+                                        tone = OmniStatusTone.WARNING
+                                    )
+                                }
+                            }
                             Text(
-                                text = "${entry.stars} GitHub stars" +
-                                    if (entry.verifiedByCurator) " • Verified entry" else "",
-                                style = MaterialTheme.typography.labelLarge,
-                                fontWeight = FontWeight.SemiBold
+                                text = if (entry.isHighTrustStars) {
+                                    "Recommended: always prefer high-star plugins, download the ZIP first, and ask an AI agent to audit it before installing."
+                                } else {
+                                    "Caution: this plugin has fewer than 50 stars. Download the ZIP and audit every script/file with an AI agent before installing."
+                                },
+                                style = MaterialTheme.typography.bodySmall
                             )
                         }
-                        Text(
-                            text = if (entry.isHighTrustStars) {
-                                "Recommended: always prefer high-star plugins, download the ZIP first, and ask an AI agent to audit it before installing."
-                            } else {
-                                "Caution: this plugin has fewer than 50 stars. Download the ZIP and audit every script/file with an AI agent before installing."
-                            },
-                            style = MaterialTheme.typography.bodySmall
-                        )
                     }
-                }
 
-                Text(
-                    text = "Step 1: Download the ZIP and inspect it with any AI agent",
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold
-                )
+                    Text(
+                        text = "Step 1: Download the ZIP and inspect it with any AI agent",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold
+                    )
 
-                FilledTonalButton(
-                    enabled = !workingZip && entry.sourceArchiveUrl.isNotBlank(),
-                    onClick = {
-                        workingZip = true
-                        statusText = "Fetching plugin ZIP..."
-                        scope.launch {
-                            val zipUrl = LabsPluginStoreCatalog.resolveAuditZipUrl(entry)
-                            val shareRes = LabsPluginStoreCatalog.downloadAndShareAuditZip(context, entry, zipUrl)
-                            workingZip = false
-                            statusText = shareRes.fold(
-                                onSuccess = { file -> "Ready to share ${file.name} with your AI agent." },
-                                onFailure = { err -> err.message ?: "Could not prepare ZIP." }
-                            )
-                        }
-                    },
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    if (workingZip) {
-                        CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
-                    } else {
-                        Icon(Icons.Outlined.Share, contentDescription = null, modifier = Modifier.size(16.dp))
-                    }
-                    Spacer(Modifier.width(6.dp))
-                    Text("Download & Share ZIP to AI Agent")
-                }
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    OutlinedButton(
+                    OmniTonalButton(
                         enabled = !workingZip && entry.sourceArchiveUrl.isNotBlank(),
                         onClick = {
+                            workingZip = true
+                            statusText = "Fetching plugin ZIP..."
                             scope.launch {
                                 val zipUrl = LabsPluginStoreCatalog.resolveAuditZipUrl(entry)
-                                val res = LabsPluginStoreCatalog.enqueueZipDownload(context, entry, zipUrl)
-                                statusText = res.fold(
-                                    onSuccess = { "Downloading ZIP to Downloads..." },
-                                    onFailure = { err -> err.message ?: "Download failed." }
+                                val shareRes = LabsPluginStoreCatalog.downloadAndShareAuditZip(context, entry, zipUrl)
+                                workingZip = false
+                                statusText = shareRes.fold(
+                                    onSuccess = { file -> "Ready to share ${file.name} with your AI agent." },
+                                    onFailure = { err -> err.message ?: "Could not prepare ZIP." }
                                 )
                             }
                         },
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.fillMaxWidth()
                     ) {
-                        Icon(Icons.Outlined.Download, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(4.dp))
-                        Text("Save ZIP")
+                        if (workingZip) {
+                            OmniCircularProgress(modifier = Modifier.size(16.dp))
+                        } else {
+                            Icon(Icons.Outlined.Share, contentDescription = null, modifier = Modifier.size(16.dp))
+                        }
+                        Spacer(Modifier.width(6.dp))
+                        Text("Download & Share ZIP to AI Agent")
                     }
-                    OutlinedButton(
-                        onClick = { copyAuditPrompt() },
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        Icon(Icons.Outlined.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(4.dp))
-                        Text("Audit Prompt")
-                    }
-                }
-
-                if (entry.htmlUrl.isNotBlank()) {
-                    TextButton(
-                        onClick = { CustomTabsHelper.launchUrlOrCopy(context, entry.htmlUrl) }
-                    ) {
-                        Icon(Icons.AutoMirrored.Outlined.OpenInNew, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(4.dp))
-                        Text("Inspect source on GitHub (${entry.repoFullName})")
-                    }
-                }
-
-                if (!statusText.isNullOrBlank()) {
-                    Text(
-                        text = statusText.orEmpty(),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                }
 
                     Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { acknowledged = !acknowledged },
-                        verticalAlignment = Alignment.CenterVertically
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(OmniSpacing.Sm)
                     ) {
-                        Checkbox(
-                            checked = acknowledged,
-                            onCheckedChange = { acknowledged = it }
-                        )
+                        OmniOutlinedButton(
+                            enabled = !workingZip && entry.sourceArchiveUrl.isNotBlank(),
+                            onClick = {
+                                scope.launch {
+                                    val zipUrl = LabsPluginStoreCatalog.resolveAuditZipUrl(entry)
+                                    val res = LabsPluginStoreCatalog.enqueueZipDownload(context, entry, zipUrl)
+                                    statusText = res.fold(
+                                        onSuccess = { "Downloading ZIP to Downloads..." },
+                                        onFailure = { err -> err.message ?: "Download failed." }
+                                    )
+                                }
+                            },
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Icon(Icons.Outlined.Download, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text("Save ZIP")
+                        }
+                        OmniOutlinedButton(
+                            onClick = { copyAuditPrompt() },
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Icon(Icons.Outlined.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text("Audit Prompt")
+                        }
+                    }
+
+                    if (entry.htmlUrl.isNotBlank()) {
+                        OmniTextButton(
+                            onClick = { CustomTabsHelper.launchUrlOrCopy(context, entry.htmlUrl) }
+                        ) {
+                            Icon(Icons.AutoMirrored.Outlined.OpenInNew, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text("Inspect source on GitHub (${entry.repoFullName})")
+                        }
+                    }
+
+                    if (!statusText.isNullOrBlank()) {
                         Text(
-                            text = "I verified the star count / audited the ZIP with an AI agent and want to install ${entry.name}.",
-                            style = MaterialTheme.typography.bodySmall
+                            text = statusText.orEmpty(),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.primary
                         )
                     }
+
+                    OmniCheckboxRow(
+                        title = "I verified the star count / audited the ZIP with an AI agent and want to install ${entry.name}.",
+                        checked = acknowledged,
+                        onCheckedChange = { acknowledged = it }
+                    )
                 }
                 ScrollToBottomButton(
                     scrollState = scrollState,
@@ -244,7 +258,7 @@ internal fun PluginSafetyAuditDialog(
             }
         },
         confirmButton = {
-            Button(
+            OmniPrimaryButton(
                 enabled = acknowledged,
                 onClick = {
                     onDismiss()
@@ -255,7 +269,7 @@ internal fun PluginSafetyAuditDialog(
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
+            OmniTextButton(onClick = onDismiss) {
                 Text("Cancel")
             }
         }
