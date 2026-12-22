@@ -150,15 +150,16 @@ object AxCatalogReliability {
         if (lower.isEmpty()) {
             return CatalogAssetKind.BINARY_UNSUPPORTED to CatalogCompatibilityStatus.UNSUPPORTED_FORMAT
         }
-        val ext = lower.substringAfterLast('/', lower).let { name ->
+        val fileName = lower.substringAfterLast('/', lower)
+        val ext = fileName.let { name ->
             if ('.' in name) "." + name.substringAfterLast('.') else ""
         }
         return when (ext) {
             ".zip" -> {
                 when {
-                    LOG_OR_APP_ZIP_MARKERS.any { lower.contains(it) } ->
+                    LOG_OR_APP_ZIP_MARKERS.any { fileName.contains(it) } ->
                         CatalogAssetKind.LOG_OR_DOC_UNSUPPORTED to CatalogCompatibilityStatus.UNSUPPORTED_FORMAT
-                    BUNDLE_MARKERS.any { lower.contains(it) } ->
+                    BUNDLE_MARKERS.any { fileName.contains(it) } ->
                         CatalogAssetKind.BUNDLE_REQUIRES_EXTRACT to CatalogCompatibilityStatus.BLOCKED
                     else -> CatalogAssetKind.PLUGIN_ZIP to CatalogCompatibilityStatus.NOT_TESTED
                 }
