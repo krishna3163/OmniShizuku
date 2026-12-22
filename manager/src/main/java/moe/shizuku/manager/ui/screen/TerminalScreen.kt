@@ -1,5 +1,8 @@
 package moe.shizuku.manager.ui.screen
 
+import moe.shizuku.manager.ui.components.actions.OmniTextButton
+import moe.shizuku.manager.ui.theme.OmniMonoTextStyle
+
 import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -78,7 +81,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.Dp
@@ -190,7 +192,7 @@ fun TerminalScreen(
                                         supportingContent = { Text("$pkg — $desc") },
                                         trailingContent = {
                                             if (installed) {
-                                                TextButton(onClick = {
+                                                OmniTextButton(onClick = {
                                                     val intent = context.packageManager.getLaunchIntentForPackage(pkg)
                                                     if (intent != null) context.startActivity(intent)
                                                     else Toast.makeText(context, "$appName cannot be launched directly", Toast.LENGTH_SHORT).show()
@@ -241,7 +243,7 @@ fun TerminalScreen(
                                             )
                                             Text(
                                                 text = "cp /sdcard/chosen-folder/* /data/data/terminal.package.name/files",
-                                                fontFamily = FontFamily.Monospace,
+                                                fontFamily = OmniMonoTextStyle.fontFamily,
                                                 style = MaterialTheme.typography.bodySmall
                                             )
                                         }
@@ -254,7 +256,7 @@ fun TerminalScreen(
                                     supportingContent = {
                                         Text(
                                             text = "sh /path/to/$SH_NAME",
-                                            fontFamily = FontFamily.Monospace,
+                                            fontFamily = OmniMonoTextStyle.fontFamily,
                                             style = MaterialTheme.typography.bodySmall
                                         )
                                     }
@@ -474,7 +476,7 @@ private fun EmbeddedAgyTerminal(modifier: Modifier = Modifier) {
                     label = {
                         Text(
                             text = chip,
-                            style = TextStyle(fontFamily = FontFamily.Monospace, fontSize = 11.sp),
+                            style = TextStyle(fontFamily = OmniMonoTextStyle.fontFamily, fontSize = 11.sp),
                             maxLines = 1
                         )
                     },
@@ -502,7 +504,7 @@ private fun EmbeddedAgyTerminal(modifier: Modifier = Modifier) {
                     label = {
                         Text(
                             text = key,
-                            style = TextStyle(fontFamily = FontFamily.Monospace, fontSize = 11.sp)
+                            style = TextStyle(fontFamily = OmniMonoTextStyle.fontFamily, fontSize = 11.sp)
                         )
                     },
                     shape = RoundedCornerShape(10.dp),
@@ -525,7 +527,7 @@ private fun EmbeddedAgyTerminal(modifier: Modifier = Modifier) {
                 modifier = Modifier.weight(1f),
                 singleLine = true,
                 placeholder = { Text("e.g. agy help, agy fix, pm list packages") },
-                textStyle = TextStyle(fontFamily = FontFamily.Monospace, fontSize = 13.sp),
+                textStyle = TextStyle(fontFamily = OmniMonoTextStyle.fontFamily, fontSize = 13.sp),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
                 keyboardActions = KeyboardActions(onGo = { runCmd(commandInput) }),
                 shape = RoundedCornerShape(14.dp)
@@ -615,7 +617,7 @@ private fun EmbeddedAgyTerminal(modifier: Modifier = Modifier) {
                     Text(
                         text = "CONSOLE OUTPUT",
                         style = MaterialTheme.typography.labelSmall,
-                        fontFamily = FontFamily.Monospace,
+                        fontFamily = OmniMonoTextStyle.fontFamily,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -686,7 +688,7 @@ private fun EmbeddedAgyTerminal(modifier: Modifier = Modifier) {
                         Text(
                             text = outputText,
                             style = TextStyle(
-                                fontFamily = FontFamily.Monospace,
+                                fontFamily = OmniMonoTextStyle.fontFamily,
                                 fontSize = fontSize.sp,
                                 lineHeight = (fontSize * 1.45f).sp,
                                 color = when {
