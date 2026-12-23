@@ -182,6 +182,18 @@
         <meta-data
             android:name="moe.shizuku.manager.STEALTH_LABEL"
             android:value="SheveryStealthLabelPlaceholder32" />
+
+        <!-- Disable eager WorkManagerInitializer so directBootAware startup does not access CE storage before unlock. -->
+        <provider
+            android:name="androidx.startup.InitializationProvider"
+            android:authorities="${applicationId}.androidx-startup"
+            android:exported="false"
+            tools:node="merge">
+            <meta-data
+                android:name="androidx.work.WorkManagerInitializer"
+                android:value="androidx.startup"
+                tools:node="remove" />
+        </provider>
         <meta-data
             android:name="firebase_crashlytics_collection_enabled"
             android:value="false" />

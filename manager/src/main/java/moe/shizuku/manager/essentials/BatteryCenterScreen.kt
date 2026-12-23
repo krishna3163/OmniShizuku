@@ -175,16 +175,20 @@ fun BatteryCenterScreen(
     }
 
     LaunchedEffect(Unit) {
-        val chargeModeState = withContext(Dispatchers.IO) {
-            ChargingModeUtil.hasPermission(context) to
-                (ChargingModeUtil.getMode(context) == ChargingMode.LIMITED)
-        }
+        val chargeModeState = runCatching {
+            withContext(Dispatchers.IO) {
+                ChargingModeUtil.hasPermission(context) to
+                    (ChargingModeUtil.getMode(context) == ChargingMode.LIMITED)
+            }
+        }.getOrDefault(false to false)
         chargeModeAllowed = chargeModeState.first
         chargeLimitEnabled = chargeModeState.second
         if (guardEnabled) BatteryGuardWorker.schedule(context)
         refreshAnalytics()
         while (true) {
-            stats = withContext(Dispatchers.IO) { BatteryCenterEngine.getBatteryStats(context) }
+            runCatching {
+                withContext(Dispatchers.IO) { BatteryCenterEngine.getBatteryStats(context) }
+            }.onSuccess { stats = it }
             delay(3_000L)
         }
     }
