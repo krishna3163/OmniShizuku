@@ -921,7 +921,10 @@ private fun shareText(context: Context, text: String, filename: String) {
         type = "text/plain"
         putExtra(Intent.EXTRA_TEXT, text)
         putExtra(Intent.EXTRA_TITLE, filename)
-        flags = Intent.FLAG_GRANT_READ_URI_PERMISSION
     }
-    context.startActivity(Intent.createChooser(intent, "Share theme config"))
+    runCatching {
+        context.startActivity(Intent.createChooser(intent, "Share theme config"))
+    }.onFailure {
+        Toast.makeText(context, "No app available to share theme config", Toast.LENGTH_SHORT).show()
+    }
 }

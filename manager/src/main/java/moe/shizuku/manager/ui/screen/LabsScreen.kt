@@ -209,7 +209,7 @@ fun LabsScreen(
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
-    val prefs = remember {
+    val prefs = remember(context) {
         context.getSharedPreferences("labs_preferences", Context.MODE_PRIVATE)
     }
     var isGridView by rememberSaveable {

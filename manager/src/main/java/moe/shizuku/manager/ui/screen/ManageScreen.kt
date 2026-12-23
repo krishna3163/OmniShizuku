@@ -240,7 +240,7 @@ fun ManageScreen(
         Log.d(AppConstants.TAG, "Manage: reading the installed packages")
         apps = withContext(Dispatchers.IO) {
             InstalledPackages.all(context, 0)
-                .filter { it.applicationInfo != null && (it.applicationInfo!!.flags and ApplicationInfo.FLAG_INSTALLED) != 0 }
+                .filter { it.applicationInfo?.let { info -> (info.flags and ApplicationInfo.FLAG_INSTALLED) != 0 } == true }
                 .distinctBy { it.packageName }
         }
         loadedFor = version

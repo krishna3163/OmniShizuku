@@ -355,12 +355,20 @@ private fun AppLogTab(bottomPadding: Dp) {
             // dialog to do it.
             IconButton(
                 onClick = {
-                    context.startActivity(
-                        android.content.Intent(
-                            context,
-                            moe.shizuku.manager.settings.BugReportDialogActivity::class.java
+                    runCatching {
+                        context.startActivity(
+                            android.content.Intent(
+                                context,
+                                moe.shizuku.manager.settings.BugReportDialogActivity::class.java
+                            )
                         )
-                    )
+                    }.onFailure {
+                        android.widget.Toast.makeText(
+                            context,
+                            "Unable to open bug report dialog",
+                            android.widget.Toast.LENGTH_SHORT
+                        ).show()
+                    }
                 }
             ) {
                 Icon(

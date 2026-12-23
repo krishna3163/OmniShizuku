@@ -162,7 +162,7 @@ fun CatalogScreen(onNavigateUp: () -> Unit) {
     var pendingDangerModule by remember { mutableStateOf<DiscoveredModule?>(null) }
     var showDangerDialog by remember { mutableStateOf(false) }
     var dangerReason by remember { mutableStateOf<String?>(null) }
-    val client = remember { OkHttpClient() }
+    val client = remember { moe.shizuku.manager.utils.SharedHttpClient.instance }
 
     LaunchedEffect(token) {
         isLoading = true
@@ -490,7 +490,7 @@ private fun ModuleDetailScreen(
     var readmeContent by remember { mutableStateOf<String?>(null) }
     var isLoadingReadme by remember { mutableStateOf(true) }
     var bannerUrl by remember { mutableStateOf<String?>(null) }
-    val client = remember { OkHttpClient() }
+    val client = remember { moe.shizuku.manager.utils.SharedHttpClient.instance }
 
     LaunchedEffect(module) {
         isLoadingReadme = true

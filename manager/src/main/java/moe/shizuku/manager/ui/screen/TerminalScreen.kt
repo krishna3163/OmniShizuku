@@ -194,8 +194,12 @@ fun TerminalScreen(
                                             if (installed) {
                                                 OmniTextButton(onClick = {
                                                     val intent = context.packageManager.getLaunchIntentForPackage(pkg)
-                                                    if (intent != null) context.startActivity(intent)
-                                                    else Toast.makeText(context, "$appName cannot be launched directly", Toast.LENGTH_SHORT).show()
+                                                    if (intent != null) {
+                                                        runCatching { context.startActivity(intent) }
+                                                            .onFailure {
+                                                                Toast.makeText(context, "$appName cannot be launched", Toast.LENGTH_SHORT).show()
+                                                            }
+                                                    } else Toast.makeText(context, "$appName cannot be launched directly", Toast.LENGTH_SHORT).show()
                                                 }) { Text("Launch") }
                                             }
                                         }

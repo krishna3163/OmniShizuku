@@ -38,6 +38,7 @@ class DolphyDexLoader(
         }
     }
 
+    @Synchronized
     fun loadDexBase64(alias: String, base64Data: String, expectedSha256: String?): Boolean {
         requireDexPermission()
         require(alias.isNotBlank()) { "DEX alias must not be blank" }
@@ -71,6 +72,7 @@ class DolphyDexLoader(
         return true
     }
 
+    @Synchronized
     fun newInstance(alias: String, className: String, vararg args: Any?): Int {
         requireDexPermission()
         val loader = loaders[alias]
@@ -88,6 +90,7 @@ class DolphyDexLoader(
         return handle
     }
 
+    @Synchronized
     fun invoke(handle: Int, methodName: String, vararg args: Any?): Any? {
         requireDexPermission()
         val target = instances[handle]
@@ -97,6 +100,7 @@ class DolphyDexLoader(
         return method.invoke(target, *args)
     }
 
+    @Synchronized
     fun close() {
         instances.clear()
         loaders.clear()

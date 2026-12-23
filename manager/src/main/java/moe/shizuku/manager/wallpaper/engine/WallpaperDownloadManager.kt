@@ -34,7 +34,8 @@ import java.io.FileOutputStream
 class WallpaperDownloadManager private constructor(private val context: Context) {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private val client = OkHttpClient()
+    private val client: OkHttpClient
+        get() = moe.shizuku.manager.utils.SharedHttpClient.instance
     private val dao = WallpaperDatabase.getInstance(context).wallpaperDao()
     private val jobs = mutableMapOf<String, Job>()
 
@@ -184,7 +185,7 @@ class WallpaperDownloadManager private constructor(private val context: Context)
 
                     if (!isActive) return@launch
                     if (item.quality != WallpaperQuality.ORIGINAL) {
-                        val decoded = BitmapFactory.decodeFile(partFile.absolutePath)
+                        val decoded = WallpaperImageProcessor.decodeSampledBitmap(partFile)
                         if (decoded != null) {
                             val scaled = WallpaperImageProcessor.scaleForQuality(decoded, item.quality)
                             FileOutputStream(destFile).use { out ->

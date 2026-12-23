@@ -84,8 +84,9 @@ fun AppAuditScreen(
         loading = true
         val data = withContext(Dispatchers.IO) {
             val apps = InstalledPackages.all(context, 0).filter {
-                it.applicationInfo != null &&
-                    (it.applicationInfo!!.flags and ApplicationInfo.FLAG_INSTALLED) != 0
+                it.applicationInfo?.let { info ->
+                    (info.flags and ApplicationInfo.FLAG_INSTALLED) != 0
+                } == true
             }.distinctBy { it.packageName }
             Triple(
                 AppAudit.audit(context, apps),

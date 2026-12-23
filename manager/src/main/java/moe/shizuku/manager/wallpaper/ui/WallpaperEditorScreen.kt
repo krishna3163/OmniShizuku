@@ -113,7 +113,7 @@ fun WallpaperEditorScreen(
                     .build()
                 val res = loader.execute(req)
                 (res as? SuccessResult)?.drawable?.let { (it as? BitmapDrawable)?.bitmap }
-                    ?: BitmapFactory.decodeFile(wallpaper.imgSrc)
+                    ?: WallpaperImageProcessor.decodeSampledBitmap(File(wallpaper.imgSrc), maxDimension = 1600)
             }
         }
         sourceBitmap = loaded

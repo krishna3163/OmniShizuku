@@ -64,7 +64,7 @@ object ShutUpEngine {
         getPrefs(context).getInt(KEY_RESTORE_DELAY, 3)
 
     fun getMutedPackages(context: Context): Set<String> =
-        getPrefs(context).getStringSet(KEY_MUTED_PACKAGES, emptySet()) ?: emptySet()
+        getPrefs(context).getStringSet(KEY_MUTED_PACKAGES, emptySet())?.toSet() ?: emptySet()
 
     fun setEnabled(context: Context, enabled: Boolean) {
         getPrefs(context).edit().putBoolean(KEY_ENABLED, enabled).apply()
