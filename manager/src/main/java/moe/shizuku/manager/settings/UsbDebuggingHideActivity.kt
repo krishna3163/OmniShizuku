@@ -48,8 +48,8 @@ class UsbDebuggingHideActivity : AppActivity() {
             var lockscreenRestriction by remember {
                 mutableStateOf(UsbDebuggingHideManager.isLockscreenRestrictionEnabled())
             }
-            var usageAccess by remember { mutableStateOf(UsbDebuggingHideManager.hasUsageAccess(context)) }
-            var canChangeSetting by remember { mutableStateOf(AdbArm.canArm(context)) }
+            var usageAccess by remember { mutableStateOf(false) }
+            var canChangeSetting by remember { mutableStateOf(false) }
             LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
                 refresh++
             }

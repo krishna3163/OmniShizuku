@@ -10,6 +10,8 @@ import moe.shizuku.manager.MainActivity
 import moe.shizuku.manager.R
 import moe.shizuku.manager.home.HomeActivity
 import java.io.File
+import java.util.concurrent.ExecutorService
+import java.util.concurrent.Executors
 
 /**
  * Entry point behind the "Install ZIP Module" label.
@@ -21,6 +23,8 @@ import java.io.File
  */
 class InstallZipModuleActivity : Activity() {
 
+    private var copyExecutor: ExecutorService? = null
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
@@ -30,8 +34,10 @@ class InstallZipModuleActivity : Activity() {
             return
         }
 
-        // Copy off the main thread so large module ZIPs never block Activity.onCreate() / ui.load.
-        java.util.concurrent.Executors.newSingleThreadExecutor().execute {
+        // Copy off the main thread so large module ZIPs do not stall UI startup or trigger ANRs.
+        val executor = Executors.newSingleThreadExecutor()
+        copyExecutor = executor
+        executor.execute {
             val cached = copyToCache(source)
             runOnUiThread {
                 if (isFinishing || isDestroyed) return@runOnUiThread
@@ -58,6 +64,12 @@ class InstallZipModuleActivity : Activity() {
                 finish()
             }
         }
+    }
+
+    override fun onDestroy() {
+        copyExecutor?.shutdownNow()
+        copyExecutor = null
+        super.onDestroy()
     }
 
     private fun resolveZipUri(intent: Intent?): Uri? {

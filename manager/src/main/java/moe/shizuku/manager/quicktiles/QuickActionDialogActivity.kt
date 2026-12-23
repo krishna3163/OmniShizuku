@@ -18,6 +18,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import moe.shizuku.manager.MainActivity
@@ -47,17 +48,20 @@ class QuickActionDialogActivity : ComponentActivity() {
             ShizukuTheme {
                 val isUsb = componentName.contains("Usb", ignoreCase = true)
                 val isCaffeinate = componentName.contains("Caffeinate", ignoreCase = true)
+                val actions = remember(componentName) {
+                    when {
+                        isCaffeinate -> getCaffeinateActions()
+                        isUsb -> getUsbActions()
+                        else -> getDnsActions()
+                    }
+                }
                 QuickActionDialog(
                     title = when {
                         isCaffeinate -> "Caffeinate Actions"
                         isUsb -> "USB Debugging Actions"
                         else -> "Private DNS Actions"
                     },
-                    actions = when {
-                        isCaffeinate -> getCaffeinateActions()
-                        isUsb -> getUsbActions()
-                        else -> getDnsActions()
-                    },
+                    actions = actions,
                     onDismiss = { finish() },
                     onOpenApp = {
                         startActivity(Intent(this@QuickActionDialogActivity, MainActivity::class.java).apply {

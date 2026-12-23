@@ -110,11 +110,15 @@ class InstallApkActivity : ComponentActivity() {
 
         LaunchedEffect(uri) {
             state = PopupState.Loading
-            val staged = withContext(Dispatchers.IO) { copyAndInspect(uri) }
+            val (staged, status) = withContext(Dispatchers.IO) {
+                val pkg = copyAndInspect(uri)
+                val shizukuStatus = if (pkg != null) checkShizukuStatus() else (false to null)
+                pkg to shizukuStatus
+            }
             if (staged == null) {
                 state = PopupState.Error(getString(R.string.install_could_not_read))
             } else {
-                val (ready, note) = checkShizukuStatus()
+                val (ready, note) = status
                 state = PopupState.Ready(staged, ready, note)
             }
         }

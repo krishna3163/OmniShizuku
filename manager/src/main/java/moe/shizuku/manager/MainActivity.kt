@@ -20,7 +20,6 @@ class MainActivity : HomeActivity() {
 
         super.onCreate(compatibleState)
         statePreferences.edit().putLong(KEY_LAST_VERSION, currentVersion).apply()
-        ShizukuSettings.initialize(this)
     }
 
     private companion object {

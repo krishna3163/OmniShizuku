@@ -398,11 +398,37 @@ class RequestPermissionActivity : AppActivity() {
 
         val isOwner = DeviceOwnerManager.isOwner(this)
 
-        val pm = packageManager
-        val fallbackLabel = ai.packageName ?: "UID $uid"
-
         setContent {
             ShizukuExpressiveTheme {
+                val pm = packageManager
+                val fallbackLabel = ai.packageName ?: "UID $uid"
+                val label by produceState<CharSequence>(initialValue = fallbackLabel, key1 = ai.packageName, key2 = uid) {
+                    value = withContext(Dispatchers.IO) {
+                        try {
+                            ai.loadLabel(pm).takeIf { !it.isNullOrBlank() } ?: fallbackLabel
+                        } catch (_: Exception) {
+                            fallbackLabel
+                        }
+                    }
+                }
+                val appBitmap by produceState<androidx.compose.ui.graphics.ImageBitmap?>(initialValue = null, key1 = ai.packageName) {
+                    value = withContext(Dispatchers.IO) {
+                        try {
+                            ai.loadIcon(pm).toBitmap(width = 120, height = 120).asImageBitmap()
+                        } catch (_: Exception) {
+                            null
+                        }
+                    }
+                }
+                val sheveryBitmap by produceState<androidx.compose.ui.graphics.ImageBitmap?>(initialValue = null, key1 = packageName) {
+                    value = withContext(Dispatchers.IO) {
+                        try {
+                            pm.getApplicationIcon(packageName).toBitmap(width = 120, height = 120).asImageBitmap()
+                        } catch (_: Exception) {
+                            null
+                        }
+                    }
+                }
                 var secondsRemaining by remember { mutableIntStateOf(20) }
                 var isAuthenticating by remember { mutableStateOf(false) }
                 val uiMeta by produceState(
@@ -578,9 +604,10 @@ class RequestPermissionActivity : AppActivity() {
                                 border = BorderStroke(OmniTokens.hairlineWidth, OmniTokens.hairlineColor()),
                                 modifier = Modifier.size(54.dp)
                             ) {
-                                if (appBitmap != null) {
+                                val currentAppBitmap = appBitmap
+                                if (currentAppBitmap != null) {
                                     Image(
-                                        bitmap = appBitmap,
+                                        bitmap = currentAppBitmap,
                                         contentDescription = label.toString(),
                                         modifier = Modifier
                                             .fillMaxSize()
@@ -622,9 +649,10 @@ class RequestPermissionActivity : AppActivity() {
                                 border = BorderStroke(OmniTokens.hairlineWidth, OmniTokens.hairlineColor()),
                                 modifier = Modifier.size(54.dp)
                             ) {
-                                if (sheveryBitmap != null) {
+                                val currentSheveryBitmap = sheveryBitmap
+                                if (currentSheveryBitmap != null) {
                                     Image(
-                                        bitmap = sheveryBitmap,
+                                        bitmap = currentSheveryBitmap,
                                         contentDescription = stringResource(R.string.app_name),
                                         modifier = Modifier
                                             .fillMaxSize()
