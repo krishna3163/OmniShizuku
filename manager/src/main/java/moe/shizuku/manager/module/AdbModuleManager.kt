@@ -1449,7 +1449,14 @@ object AdbModuleManager {
     }
 
     private fun readStreamTail(inputStream: java.io.InputStream): String {
-        return inputStream.bufferedReader(Charsets.UTF_8).use { reader ->
+        return java.io.BufferedReader(
+            java.io.InputStreamReader(
+                inputStream,
+                Charsets.UTF_8.newDecoder()
+                    .onMalformedInput(java.nio.charset.CodingErrorAction.REPLACE)
+                    .onUnmappableCharacter(java.nio.charset.CodingErrorAction.REPLACE)
+            )
+        ).use { reader ->
             val buffer = CharArray(8192)
             val tail = StringBuilder()
             while (true) {

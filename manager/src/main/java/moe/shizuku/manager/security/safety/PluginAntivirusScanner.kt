@@ -371,7 +371,7 @@ object PluginAntivirusScanner {
                                     ThreatSeverity.HIGH,
                                     "Hidden Native Executable",
                                     rawName,
-                                    "Contains native ELF binary outside standard APK `lib/` directory.",
+                                    "Contains native ELF binary disguised with a text/script extension.",
                                 )
                             } else {
                                 val text = read.bytes.toString(StandardCharsets.UTF_8)
@@ -383,7 +383,7 @@ object PluginAntivirusScanner {
                             val headerCap = minOf(1024L, remainingBudget)
                             val read = zip.getInputStream(entry).use { readBoundedEntryBytes(it, headerCap) }
                             totalBytesRead += read.bytes.size
-                            if (hasElfMagic(read.bytes)) {
+                            if (hasElfMagic(read.bytes) && isApk) {
                                 findings += AntivirusFinding(
                                     ThreatSeverity.HIGH,
                                     "Hidden Native Executable",

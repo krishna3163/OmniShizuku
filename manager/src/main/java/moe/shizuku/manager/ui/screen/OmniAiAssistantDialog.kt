@@ -227,36 +227,81 @@ fun OmniAiAssistantDialog(
 }
 
 private suspend fun queryAiEndpoint(question: String): AiResponse = withContext(Dispatchers.IO) {
-    val conn = (URL(AI_ENDPOINT).openConnection() as HttpURLConnection).apply {
-        requestMethod = "POST"
-        connectTimeout = 15_000
-        readTimeout = 30_000
-        doOutput = true
-        setRequestProperty("Content-Type", "application/json")
+    val deviceInfo = "${Build.MANUFACTURER} ${Build.MODEL} (Android ${Build.VERSION.RELEASE})"
+    val workerResult = runCatching {
+        val conn = (URL(AI_ENDPOINT).openConnection() as HttpURLConnection).apply {
+            requestMethod = "POST"
+            connectTimeout = 10_000
+            readTimeout = 20_000
+            doOutput = true
+            setRequestProperty("Content-Type", "application/json; charset=UTF-8")
+        }
+        try {
+            val payload = JSONObject().apply {
+                put("question", question)
+                put("deviceInfo", deviceInfo)
+            }
+            OutputStreamWriter(conn.outputStream, Charsets.UTF_8).use { writer ->
+                writer.write(payload.toString())
+            }
+            val code = conn.responseCode
+            val stream = if (code in 200..299) conn.inputStream else conn.errorStream
+            val body = if (stream != null) {
+                val decoder = Charsets.UTF_8.newDecoder()
+                    .onMalformedInput(java.nio.charset.CodingErrorAction.REPLACE)
+                    .onUnmappableCharacter(java.nio.charset.CodingErrorAction.REPLACE)
+                BufferedReader(InputStreamReader(stream, decoder)).use { it.readText() }
+            } else ""
+            val trimmed = body.trim()
+            if (!trimmed.startsWith("{")) {
+                throw IllegalStateException("Cloudflare AI returned HTTP $code")
+            }
+            val json = JSONObject(trimmed)
+            if (code !in 200..299 || !json.optBoolean("ok", false)) {
+                throw IllegalStateException(json.optString("error", "Request failed ($code)"))
+            }
+            val cmd = if (json.isNull("command")) null else json.optString("command").takeIf { it.isNotBlank() }
+            AiResponse(reply = json.optString("reply", ""), command = cmd)
+        } finally {
+            runCatching { conn.disconnect() }
+        }
+    }
+    if (workerResult.isSuccess) return@withContext workerResult.getOrThrow()
+
+    // Fallback to active AI provider configured in OmniShizuku Settings
+    val active = moe.shizuku.manager.commandium.AiProviderRepository.getActive()
+    val apiKey = active?.let { moe.shizuku.manager.commandium.AiProviderRepository.getKey(it.id) }.orEmpty()
+    val systemPrompt = """
+        You are the OmniShizuku AI Assistant on $deviceInfo.
+        OmniShizuku is an advanced Android Shizuku/ADB manager featuring:
+        - Shizuku binder server (Wireless ADB, Root, Locked-boot & Watchdog auto-start)
+        - Module Runner & Store (Magisk/AxManager ZIPs, Plugin Antivirus Scanner, WebUI)
+        - Labs Suite (SoundMaster DSP & AutoEQ, EnforceDoze, SystemUI Tuner, QuickTiles)
+        - System Tuning & Optimizer (live telemetry, CPU/GPU governors, Memory/ZRAM, dexopt)
+        - Universal Android Debloater (UAD), App Manager, Battery Center, Power Controls
+        - Stealth/Hex APK generator & ShizukuCompat/DhizukuCompat stubs
+        Answer concisely. If an ADB shell command helps, include it clearly.
+    """.trimIndent()
+    if (active != null && active.baseUrl.isNotBlank() && active.model.isNotBlank() && apiKey.isNotBlank()) {
+        val res = moe.shizuku.manager.utils.AiClient.chatCompletion(
+            baseUrl = active.baseUrl,
+            apiKey = apiKey,
+            model = active.model,
+            systemPrompt = systemPrompt,
+            userPrompt = question
+        )
+        res.onSuccess { text ->
+            return@withContext AiResponse(reply = text.trim(), command = null)
+        }
     }
 
-    val payload = JSONObject().apply {
-        put("question", question)
-        put("deviceInfo", "${Build.MANUFACTURER} ${Build.MODEL} (Android ${Build.VERSION.RELEASE})")
-    }
-
-    OutputStreamWriter(conn.outputStream, Charsets.UTF_8).use { writer ->
-        writer.write(payload.toString())
-    }
-
-    val code = conn.responseCode
-    val stream = if (code in 200..299) conn.inputStream else conn.errorStream
-    val body = BufferedReader(InputStreamReader(stream, Charsets.UTF_8)).use { it.readText() }
-    val json = JSONObject(body)
-
-    if (code !in 200..299 || !json.optBoolean("ok", false)) {
-        throw IllegalStateException(json.optString("error", "Request failed ($code)"))
-    }
-
-    val cmd = if (json.isNull("command")) null else json.optString("command").takeIf { it.isNotBlank() }
+    // Offline local advisor fallback
+    val offline = moe.shizuku.manager.commandium.LocalDeviceAiAdvisor.offlineAssist("omnishizuku", question)
     AiResponse(
-        reply = json.optString("reply", ""),
-        command = cmd
+        reply = offline.ifBlank {
+            "Cloudflare AI endpoint is currently unavailable (${workerResult.exceptionOrNull()?.message}). Configure an AI provider key in Settings → AI Providers for full responses."
+        },
+        command = null
     )
 }
 
