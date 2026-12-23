@@ -44,6 +44,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -120,8 +121,19 @@ fun SoundMasterScreen(
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
     var selectedBandIndex by rememberSaveable { mutableIntStateOf(0) }
     var autoEqQuery by rememberSaveable { mutableStateOf("") }
+    var autoEqIndex by remember { mutableStateOf<List<AutoEqIndexEntry>>(emptyList()) }
+    var loadingAutoEqIndex by remember { mutableStateOf(false) }
+    var applyingAutoEqId by remember { mutableStateOf<String?>(null) }
     var showImportDialog by remember { mutableStateOf(false) }
     var showGitHubDialog by remember { mutableStateOf(false) }
+
+    LaunchedEffect(selectedTab) {
+        if (selectedTab == 3 && autoEqIndex.isEmpty() && AutoEqRepository.hasCachedIndex(context)) {
+            AutoEqRepository.loadOrFetchIndex(context, forceRefresh = false).onSuccess {
+                autoEqIndex = it
+            }
+        }
+    }
 
     val wavPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         if (uri != null) {
@@ -660,12 +672,33 @@ fun SoundMasterScreen(
                                             Text("Paste EQ Text", fontSize = 12.sp)
                                         }
                                         OutlinedButton(
-                                            onClick = { showGitHubDialog = true },
+                                            onClick = {
+                                                if (!loadingAutoEqIndex) {
+                                                    scope.launch {
+                                                        loadingAutoEqIndex = true
+                                                        val res = AutoEqRepository.loadOrFetchIndex(context, forceRefresh = true)
+                                                        loadingAutoEqIndex = false
+                                                        res.onSuccess { list ->
+                                                            autoEqIndex = list
+                                                            Toast.makeText(context, "Loaded ${list.size} AutoEQ presets", Toast.LENGTH_SHORT).show()
+                                                        }.onFailure { err ->
+                                                            Toast.makeText(context, "Sync failed: ${err.message}", Toast.LENGTH_LONG).show()
+                                                        }
+                                                    }
+                                                }
+                                            },
                                             modifier = Modifier.weight(1f)
                                         ) {
-                                            Icon(Icons.Outlined.CloudDownload, contentDescription = null, modifier = Modifier.size(16.dp))
+                                            if (loadingAutoEqIndex) {
+                                                CircularProgressIndicator(modifier = Modifier.size(14.dp), strokeWidth = 2.dp)
+                                            } else {
+                                                Icon(Icons.Outlined.CloudDownload, contentDescription = null, modifier = Modifier.size(16.dp))
+                                            }
                                             Spacer(Modifier.width(6.dp))
-                                            Text("Fetch GitHub", fontSize = 12.sp)
+                                            Text(
+                                                if (autoEqIndex.isEmpty()) "Load All Presets" else "Sync (${autoEqIndex.size})",
+                                                fontSize = 12.sp
+                                            )
                                         }
                                     }
                                     OutlinedTextField(
@@ -713,6 +746,63 @@ fun SoundMasterScreen(
                                     }
                                     TextButton(onClick = { SoundMasterEngine.applyAutoEqTarget(context, target) }) {
                                         Text("Apply")
+                                    }
+                                }
+                            }
+                        }
+
+                        val filteredIndex = if (autoEqQuery.isBlank()) {
+                            autoEqIndex.take(80)
+                        } else {
+                            autoEqIndex.asSequence().filter {
+                                it.name.contains(autoEqQuery, ignoreCase = true) ||
+                                    it.source.contains(autoEqQuery, ignoreCase = true)
+                            }.take(150).toList()
+                        }
+                        items(filteredIndex, key = { it.id }) { entry ->
+                            val isApplying = applyingAutoEqId == entry.id
+                            fun applyEntry() {
+                                if (applyingAutoEqId != null) return
+                                scope.launch {
+                                    applyingAutoEqId = entry.id
+                                    val res = AutoEqRepository.fetchIndexEntry(context, entry)
+                                    applyingAutoEqId = null
+                                    res.onSuccess { target ->
+                                        SoundMasterEngine.applyAutoEqTarget(context, target)
+                                        Toast.makeText(context, "Applied ${entry.name}", Toast.LENGTH_SHORT).show()
+                                    }.onFailure { err ->
+                                        Toast.makeText(context, "Failed: ${err.message}", Toast.LENGTH_LONG).show()
+                                    }
+                                }
+                            }
+                            Card(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable { applyEntry() },
+                                shape = RoundedCornerShape(12.dp),
+                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(14.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(Modifier.weight(1f)) {
+                                        Text(entry.name, fontWeight = FontWeight.SemiBold)
+                                        Text(
+                                            "AutoEQ • ${entry.source}",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                    TextButton(onClick = { applyEntry() }, enabled = !isApplying) {
+                                        if (isApplying) {
+                                            CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                                        } else {
+                                            Text("Apply")
+                                        }
                                     }
                                 }
                             }
