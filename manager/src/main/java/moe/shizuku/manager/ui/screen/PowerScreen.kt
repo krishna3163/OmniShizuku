@@ -435,32 +435,74 @@ fun PowerScreen(bottomPadding: Dp, onBack: () -> Unit) {
                     }
 
                     item {
-                        SegmentedColumn(modifier = Modifier.fillMaxWidth()) {
-                            actions.forEach { action ->
-                                val reason = unavailableReason(action, running, rooted, admin)
-                                item {
-                                    SegmentedListItem(
-                                        headlineContent = { Text(stringResource(action.titleRes)) },
-                                        // A row that cannot act is shown as one, with the
-                                        // reason under it: a tap that does nothing is worse than
-                                        // a row that says why it cannot.
-                                        supportingContent = {
-                                            Column {
-                                                Text(stringResource(action.summaryRes))
-                                                reason?.let {
-                                                    Text(
-                                                        text = stringResource(it),
-                                                        color = MaterialTheme.colorScheme.error
-                                                    )
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            actions.chunked(2).forEach { rowActions ->
+                                androidx.compose.foundation.layout.Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    rowActions.forEach { action ->
+                                        val reason = unavailableReason(action, running, rooted, admin)
+                                        val enabled = reason == null
+                                        androidx.compose.material3.Card(
+                                            modifier = Modifier.weight(1f),
+                                            shape = androidx.compose.foundation.shape.RoundedCornerShape(18.dp),
+                                            colors = androidx.compose.material3.CardDefaults.cardColors(
+                                                containerColor = if (enabled) MaterialTheme.colorScheme.surfaceContainerLow
+                                                else MaterialTheme.colorScheme.surfaceContainerLowest
+                                            ),
+                                            border = androidx.compose.foundation.BorderStroke(
+                                                1.dp,
+                                                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
+                                            ),
+                                            onClick = {
+                                                if (enabled) {
+                                                    if (action.confirmRes != null) confirming = action
+                                                    else send(action)
                                                 }
                                             }
-                                        },
-                                        enabled = reason == null,
-                                        onClick = {
-                                            if (action.confirmRes != null) confirming = action
-                                            else send(action)
+                                        ) {
+                                            Column(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .padding(14.dp),
+                                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                                            ) {
+                                                Text(
+                                                    text = stringResource(action.titleRes),
+                                                    style = MaterialTheme.typography.titleSmall,
+                                                    fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+                                                    maxLines = 2
+                                                )
+                                                Text(
+                                                    text = stringResource(action.summaryRes),
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                    maxLines = 3
+                                                )
+                                                if (reason != null) {
+                                                    Text(
+                                                        text = stringResource(reason),
+                                                        style = MaterialTheme.typography.labelSmall,
+                                                        color = MaterialTheme.colorScheme.error
+                                                    )
+                                                } else {
+                                                    androidx.compose.material3.FilledTonalButton(
+                                                        onClick = {
+                                                            if (action.confirmRes != null) confirming = action
+                                                            else send(action)
+                                                        },
+                                                        modifier = Modifier.fillMaxWidth()
+                                                    ) {
+                                                        Text("Run")
+                                                    }
+                                                }
+                                            }
                                         }
-                                    )
+                                    }
+                                    if (rowActions.size == 1) {
+                                        androidx.compose.foundation.layout.Spacer(modifier = Modifier.weight(1f))
+                                    }
                                 }
                             }
                         }

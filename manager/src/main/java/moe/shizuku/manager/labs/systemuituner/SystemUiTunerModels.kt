@@ -17,7 +17,9 @@ enum class StatusBarIconSlot(val key: String, val label: String) {
     VPN("vpn", "VPN"),
     HEADSET("headset", "Headset"),
     AIRPLANE("airplane", "Airplane Mode"),
-    LOCATION("location", "Location")
+    LOCATION("location", "Location"),
+    ROTATE("rotate", "Portrait / Rotation Lock"),
+    VONR("vonr", "VoNR (5G Voice)")
 }
 
 @Serializable

@@ -57,8 +57,13 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import moe.shizuku.manager.ui.component.SparklineCanvas
+import moe.shizuku.manager.ui.component.appendHistorySample
+import moe.shizuku.manager.ui.theme.OmniDesignTokens
 import moe.shizuku.manager.labs.common.LabCapability
 import moe.shizuku.manager.labs.common.LabCapabilityBanner
 import moe.shizuku.manager.labs.common.LabConfirmationDialog
@@ -92,6 +97,19 @@ fun EnforceDozeScreen(
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
     var showHistory by remember { mutableStateOf(false) }
     var showSensorWarning by remember { mutableStateOf(false) }
+    val dozeBatteryHistory = remember { androidx.compose.runtime.mutableStateListOf<Float>() }
+    val dozeTempHistory = remember { androidx.compose.runtime.mutableStateListOf<Float>() }
+
+    LaunchedEffect(selectedTab) {
+        if (selectedTab != 0) return@LaunchedEffect
+        while (isActive) {
+            val snap = withContext(Dispatchers.IO) { EnforceDozeManager.readBatterySnapshot(context) }
+            battery = snap
+            if (snap.levelPercent >= 0) appendHistorySample(dozeBatteryHistory, snap.levelPercent.toFloat())
+            snap.temperatureCelsius?.let { appendHistorySample(dozeTempHistory, it) }
+            delay(3_000L)
+        }
+    }
 
     val historyEntries by LabOperationHistoryStore.entries.collectAsStateWithLifecycle()
     val dozeHistory = remember(historyEntries) { historyEntries.filter { it.toolId == LabToolId.ENFORCE_DOZE } }
@@ -189,6 +207,8 @@ fun EnforceDozeScreen(
                         config = config,
                         battery = battery,
                         status = dozeStatus,
+                        levelHistory = dozeBatteryHistory,
+                        tempHistory = dozeTempHistory,
                         onToggleEnabled = { enabled ->
                             config = EnforceDozeManager.updateConfig(context) { it.copy(enabled = enabled) }
                             EnforceDozeService.sync(context, enabled)
@@ -268,6 +288,8 @@ private fun DozeDashboardTab(
     config: EnforceDozeConfig,
     battery: BatterySnapshot,
     status: DozeSystemStatus?,
+    levelHistory: List<Float>,
+    tempHistory: List<Float>,
     onToggleEnabled: (Boolean) -> Unit,
     onForceIdle: () -> Unit,
     onUnforceIdle: () -> Unit
@@ -306,17 +328,70 @@ private fun DozeDashboardTab(
             shape = RoundedCornerShape(16.dp),
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
         ) {
-            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Outlined.BatteryChargingFull, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                     Spacer(Modifier.width(8.dp))
-                    Text("Android-Reported Battery & Doze Status", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                    Text("Live Battery & Doze Telemetry", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                 }
-                Text("Battery level: ${if (battery.levelPercent >= 0) "${battery.levelPercent}%" else "Unavailable"} (${battery.chargeSource})")
-                Text("Temperature: ${battery.temperatureCelsius?.let { "%.1f °C".format(it) } ?: "Unavailable"}")
-                Text("Battery Saver: ${if (battery.isBatterySaverOn) "On" else "Off"}")
-                Text("Deep Doze: ${status?.deepState ?: if (battery.isDeviceIdleMode) "IDLE" else "ACTIVE"}")
-                Text("Light Doze: ${status?.lightState ?: if (battery.isLightDeviceIdleMode) "IDLE" else "ACTIVE"}")
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    androidx.compose.material3.Surface(
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(12.dp),
+                        color = MaterialTheme.colorScheme.surface
+                    ) {
+                        Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Text("Battery", style = MaterialTheme.typography.labelSmall)
+                                Text(
+                                    if (battery.levelPercent >= 0) "${battery.levelPercent}%" else "—",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = OmniDesignTokens.colors.success
+                                )
+                            }
+                            if (levelHistory.size >= 2) {
+                                SparklineCanvas(
+                                    samples = levelHistory,
+                                    lineColor = OmniDesignTokens.colors.success,
+                                    maxScale = 100f,
+                                    autoScale = true,
+                                    minSpan = 2f,
+                                    modifier = Modifier.fillMaxWidth().height(22.dp)
+                                )
+                            }
+                        }
+                    }
+                    androidx.compose.material3.Surface(
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(12.dp),
+                        color = MaterialTheme.colorScheme.surface
+                    ) {
+                        Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Text("Thermal", style = MaterialTheme.typography.labelSmall)
+                                Text(
+                                    battery.temperatureCelsius?.let { "%.1f °C".format(it) } ?: "—",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = OmniDesignTokens.colors.warning
+                                )
+                            }
+                            if (tempHistory.size >= 2) {
+                                SparklineCanvas(
+                                    samples = tempHistory,
+                                    lineColor = OmniDesignTokens.colors.warning,
+                                    maxScale = 70f,
+                                    autoScale = true,
+                                    minSpan = 0.4f,
+                                    modifier = Modifier.fillMaxWidth().height(22.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+                Text("Source: ${battery.chargeSource} · Battery Saver: ${if (battery.isBatterySaverOn) "On" else "Off"}")
+                Text("Deep Doze: ${status?.deepState ?: if (battery.isDeviceIdleMode) "IDLE" else "ACTIVE"} · Light Doze: ${status?.lightState ?: if (battery.isLightDeviceIdleMode) "IDLE" else "ACTIVE"}")
                 status?.nextMaintenanceWindow?.let { Text("Next maintenance window: $it") }
                 Text("Whitelisted apps: ${status?.whitelistedPackages?.size ?: 0}")
                 config.lastActivationTimestampMs?.let {
