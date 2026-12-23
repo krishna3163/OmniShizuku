@@ -64,17 +64,7 @@ object AudioCompatibilityManager {
     fun grantVolumeKeyLongPressViaShizuku(context: Context): Boolean {
         if (!hasShizukuPermission()) return false
         val cmd = "pm grant ${context.packageName} $PERM_VOLUME_KEY_LONG_PRESS"
-        runCatching {
-            val method = Shizuku::class.java.getDeclaredMethod(
-                "newProcess",
-                Array<String>::class.java,
-                Array<String>::class.java,
-                String::class.java
-            )
-            method.isAccessible = true
-            val process = method.invoke(null, arrayOf("sh", "-c", cmd), null, null) as? Process
-            process?.waitFor()
-        }
+        moe.shizuku.manager.labs.common.LabsShellHelper.runShizukuShell(cmd)
         return hasVolumeKeyLongPressPermission(context)
     }
 

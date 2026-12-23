@@ -531,6 +531,10 @@ object SoundMasterEngine {
     }
 
     fun loadConvolverWav(context: Context, file: File): Result<WavImpulseResponse> {
+        val maxWavBytes = 16L * 1024L * 1024L
+        if (file.length() > maxWavBytes) {
+            return Result.failure(IllegalArgumentException("WAV file exceeds 16 MiB limit (${file.length()} bytes)"))
+        }
         val bytes = runCatching { file.readBytes() }.getOrElse { return Result.failure(it) }
         val parsed = WavConvolver.parseWav(bytes, file.name)
         parsed.onSuccess { ir ->

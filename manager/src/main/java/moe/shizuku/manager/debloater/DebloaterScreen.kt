@@ -158,7 +158,7 @@ fun DebloaterScreen(
     var syncingDb by remember { mutableStateOf(false) }
     var syncProgress by remember { mutableStateOf<Float?>(null) }
     var dbSynced by remember { mutableStateOf(UadDatabase.hasSyncedDatabase(context)) }
-    var dbCount by remember { mutableStateOf(0) }
+    var dbCount by remember { androidx.compose.runtime.mutableIntStateOf(0) }
 
     var batchRunning by remember { mutableStateOf(false) }
     var batchProgress by remember { mutableStateOf(0f) }

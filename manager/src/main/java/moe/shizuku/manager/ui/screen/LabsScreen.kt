@@ -228,7 +228,7 @@ fun LabsScreen(
     var isOnline by remember { mutableStateOf(LabsOfflineStoreRepository.isOnline(context)) }
     val cacheEntries by LabsOfflineStoreRepository.getStoreEntriesFlow(context).collectAsStateWithLifecycle(initialValue = emptyList())
     var isCacheStale by remember { mutableStateOf(false) }
-    var cacheAge by remember { mutableStateOf(0L) }
+    var cacheAge by remember { androidx.compose.runtime.mutableLongStateOf(0L) }
     var pendingInstalls by remember { mutableStateOf<List<LabsOfflineStoreRepository.PendingInstall>>(emptyList()) }
     var showOfflineBanner by remember { mutableStateOf(false) }
 

@@ -35,10 +35,10 @@ object CaffeinateController {
     // Compose state properties preserved for UI/Tile observation
     val isActive = mutableStateOf(false)
     val isStarting = mutableStateOf(false)
-    val startingTimeLeft = mutableStateOf(0)
+    val startingTimeLeft = androidx.compose.runtime.mutableIntStateOf(0)
     val selectedTimeout = mutableStateOf(5)
-    val endTime = mutableStateOf(0L)
-    val durationMillis = mutableStateOf(0L)
+    val endTime = androidx.compose.runtime.mutableLongStateOf(0L)
+    val durationMillis = androidx.compose.runtime.mutableLongStateOf(0L)
 
     private val scope = CoroutineScope(Dispatchers.Main + SupervisorJob())
     private var startingJob: Job? = null

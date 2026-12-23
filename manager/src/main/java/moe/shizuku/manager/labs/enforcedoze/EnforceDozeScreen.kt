@@ -272,7 +272,7 @@ private fun DozeDashboardTab(
     onForceIdle: () -> Unit,
     onUnforceIdle: () -> Unit
 ) {
-    val fmt = SimpleDateFormat("MMM d, HH:mm", Locale.getDefault())
+    val fmt = remember { SimpleDateFormat("MMM d, HH:mm", Locale.getDefault()) }
     Column(
         modifier = Modifier
             .fillMaxSize()

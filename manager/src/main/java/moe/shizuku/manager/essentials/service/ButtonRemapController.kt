@@ -189,8 +189,10 @@ class ButtonRemapController(
         }
     }
 
+    private val bgExecutor = java.util.concurrent.Executors.newSingleThreadExecutor()
+
     private fun runOnBackground(block: () -> Unit) {
-        Thread { runCatching(block) }.apply { isDaemon = true }.start()
+        bgExecutor.execute { runCatching(block) }
     }
 
     companion object {

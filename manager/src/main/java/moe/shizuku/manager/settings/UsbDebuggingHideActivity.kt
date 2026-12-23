@@ -42,7 +42,7 @@ class UsbDebuggingHideActivity : AppActivity() {
         super.onCreate(savedInstanceState)
         setContent {
             val context = LocalContext.current
-            var refresh by remember { mutableStateOf(0) }
+            var refresh by remember { androidx.compose.runtime.mutableIntStateOf(0) }
             var apps by remember { mutableStateOf(emptyList<HideTargetApp>()) }
             var targets by remember { mutableStateOf(UsbDebuggingHideManager.targetPackages()) }
             var lockscreenRestriction by remember {

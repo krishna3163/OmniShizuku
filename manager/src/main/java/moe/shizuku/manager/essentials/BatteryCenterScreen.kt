@@ -677,8 +677,8 @@ private fun AnalyticsCard(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
+            val time = remember { SimpleDateFormat("d MMM HH:mm", Locale.getDefault()) }
             sessions.take(6).forEach { session ->
-                val time = SimpleDateFormat("d MMM HH:mm", Locale.getDefault())
                 Text(
                     buildString {
                         append("${session.startLevel}% → ${session.endLevel}%")

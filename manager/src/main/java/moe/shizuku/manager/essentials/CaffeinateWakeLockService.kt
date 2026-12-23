@@ -18,6 +18,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.Handler
 import android.os.IBinder
@@ -89,7 +90,16 @@ class CaffeinateWakeLockService : Service() {
             IntentFilter(Intent.ACTION_SCREEN_OFF),
             androidx.core.content.ContextCompat.RECEIVER_EXPORTED
         )
-        startForeground(2, createNotification())
+        startForegroundCompat()
+    }
+
+    private fun startForegroundCompat() {
+        val notification = createNotification()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            startForeground(2, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
+        } else {
+            startForeground(2, notification)
+        }
     }
 
     override fun onDestroy() {
@@ -115,7 +125,7 @@ class CaffeinateWakeLockService : Service() {
         flags: Int,
         startId: Int,
     ): Int {
-        runCatching { startForeground(2, createNotification()) }
+        runCatching { startForegroundCompat() }
         when (intent?.action) {
             "STOP" -> {
                 stopForeground(STOP_FOREGROUND_REMOVE)

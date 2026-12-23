@@ -25,7 +25,7 @@ import moe.shizuku.manager.utils.CustomTabsHelper
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -290,7 +290,7 @@ internal fun SheveryAppUpdateDialog(
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
-    val updateState by AppUpdateController.state.collectAsState()
+    val updateState by AppUpdateController.state.collectAsStateWithLifecycle()
     val phase = updateState.phase
     val progress = updateState.progress
     val errorMessage = updateState.errorMessage

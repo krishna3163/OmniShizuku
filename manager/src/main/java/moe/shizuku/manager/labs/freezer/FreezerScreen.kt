@@ -955,7 +955,7 @@ private fun FreezerFrozenTab(
                 Text("No frozen apps.", color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         } else {
-            val fmt = SimpleDateFormat("MMM d, HH:mm", Locale.getDefault())
+            val fmt = remember { SimpleDateFormat("MMM d, HH:mm", Locale.getDefault()) }
             LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(frozenApps, key = { it.packageName }) { app ->
                     val ts = recentMap[app.packageName]

@@ -127,7 +127,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.alpha
@@ -1840,7 +1840,7 @@ private fun HomeScreen(
                 val url = pendingUrl.value
                 val upgradeSuppressed = ShizukuSettings.getPreferences().getBoolean("hide_upgrade_banner", false)
                 val showAppUpdateInstall = remember { mutableStateOf(false) }
-                val appUpdateState by moe.shizuku.manager.module.update.AppUpdateController.state.collectAsState()
+                val appUpdateState by moe.shizuku.manager.module.update.AppUpdateController.state.collectAsStateWithLifecycle()
                 if (!upgradeSuppressed && !version.isNullOrEmpty() && !url.isNullOrEmpty()) {
                     if (showAppUpdateInstall.value) {
                         SheveryAppUpdateDialog(

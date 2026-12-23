@@ -762,6 +762,7 @@ object AdbModuleManager {
         module.logsDir.mkdirs()
 
         val scriptContent = try {
+            require(script.length() <= 2L * 1024L * 1024L) { "Script exceeds 2 MiB limit" }
             val bytes = script.readBytes()
             var text = String(bytes, Charsets.UTF_8)
             if (text.startsWith("\uFEFF")) text = text.substring(1)
@@ -1302,6 +1303,7 @@ object AdbModuleManager {
                     "KSU" to "true"
                 )
             ).map { (k, v) -> "$k=$v" }.toTypedArray()
+            require(script.length() <= 2L * 1024L * 1024L) { "Script exceeds 2 MiB limit" }
             val scriptText = String(script.readBytes(), Charsets.UTF_8)
                 .removePrefix("\uFEFF")
                 .replace("\r\n", "\n")

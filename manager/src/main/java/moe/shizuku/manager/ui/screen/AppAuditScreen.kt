@@ -76,7 +76,7 @@ fun AppAuditScreen(
     var results by remember { mutableStateOf<List<AppAuditResult>>(emptyList()) }
     var unused by remember { mutableStateOf<List<UnusedApp>>(emptyList()) }
     var usageAccess by remember { mutableStateOf(false) }
-    var tab by remember { mutableStateOf(0) }
+    var tab by remember { androidx.compose.runtime.mutableIntStateOf(0) }
     var shareMenu by remember { mutableStateOf(false) }
     var report by remember { mutableStateOf("") }
 

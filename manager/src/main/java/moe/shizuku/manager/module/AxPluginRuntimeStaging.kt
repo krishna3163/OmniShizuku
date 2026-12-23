@@ -142,9 +142,17 @@ object AxPluginRuntimeStaging {
                 null,
                 AxBridgeProtocol.SAFE_PROCESS_CWD
             )
-            // Always close stdout/stderr readers so pipe buffers cannot deadlock the remote process.
-            val stdoutThread = Thread { runCatching { remote.inputStream.close() } }.apply { isDaemon = true; start() }
-            val stderrThread = Thread { runCatching { remote.errorStream.close() } }.apply { isDaemon = true; start() }
+            // Drain stdout/stderr with a fixed buffer so pipe buffers never deadlock or SIGPIPE the remote process.
+            val drainPfd: (android.os.ParcelFileDescriptor) -> Unit = { pfd ->
+                runCatching {
+                    android.os.ParcelFileDescriptor.AutoCloseInputStream(pfd).use { input ->
+                        val buf = ByteArray(4096)
+                        while (input.read(buf) >= 0) { /* discard */ }
+                    }
+                }
+            }
+            val stdoutThread = Thread { drainPfd(remote.inputStream) }.apply { isDaemon = true; start() }
+            val stderrThread = Thread { drainPfd(remote.errorStream) }.apply { isDaemon = true; start() }
             runCatching {
                 android.os.ParcelFileDescriptor.AutoCloseOutputStream(remote.outputStream).use { rawOut ->
                     if (stdinWriter != null) {

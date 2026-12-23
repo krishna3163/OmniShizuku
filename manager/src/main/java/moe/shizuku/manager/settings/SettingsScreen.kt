@@ -362,7 +362,7 @@ fun SettingsScreen(
     var showAgentModeDialog by remember { mutableStateOf(false) }
     var showAgentStepsDialog by remember { mutableStateOf(false) }
     var showAiManager by remember { mutableStateOf(false) }
-    var aiProvidersVersion by remember { mutableStateOf(0) }
+    var aiProvidersVersion by remember { androidx.compose.runtime.mutableIntStateOf(0) }
     var showMissingPermissionDialog by remember { mutableStateOf(false) }
     var connectorEnabled by remember { mutableStateOf(ModuleSettings.isConnectorEnabled()) }
     var authToken by remember { mutableStateOf(ShizukuSettings.getAuthToken()) }

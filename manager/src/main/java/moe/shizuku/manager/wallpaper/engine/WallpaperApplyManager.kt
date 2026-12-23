@@ -181,8 +181,17 @@ object WallpaperApplyManager {
         val req = Request.Builder().url(urlOrPath).build()
         httpClient.newCall(req).execute().use { resp ->
             if (!resp.isSuccessful) return null
-            val bytes = resp.body.bytes()
-            return BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+            val tempFile = File.createTempFile("wp_dl_", ".tmp")
+            return try {
+                resp.body.byteStream().use { input ->
+                    tempFile.outputStream().use { output ->
+                        input.copyTo(output)
+                    }
+                }
+                WallpaperImageProcessor.decodeSampledBitmap(tempFile)
+            } finally {
+                runCatching { tempFile.delete() }
+            }
         }
     }
 }

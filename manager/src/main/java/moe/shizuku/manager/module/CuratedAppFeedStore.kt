@@ -56,7 +56,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -558,8 +558,8 @@ fun CuratedAppFeedView(
     var selectedCategory by remember(kind) { mutableStateOf<String?>(null) }
     var onlyDirectApk by remember(kind) { mutableStateOf(false) }
     var selectedEntry by remember { mutableStateOf<CuratedAppEntry?>(null) }
-    val statusMessage by CuratedAppInstallController.statusMessage.collectAsState()
-    val pendingScan by CuratedAppInstallController.pendingScan.collectAsState()
+    val statusMessage by CuratedAppInstallController.statusMessage.collectAsStateWithLifecycle()
+    val pendingScan by CuratedAppInstallController.pendingScan.collectAsStateWithLifecycle()
 
     fun load(force: Boolean = false) {
         scope.launch {

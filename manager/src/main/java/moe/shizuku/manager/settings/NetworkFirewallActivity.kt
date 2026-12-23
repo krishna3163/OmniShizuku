@@ -39,7 +39,7 @@ class NetworkFirewallActivity : AppActivity() {
         setContent {
             val context = LocalContext.current
             val scope = rememberCoroutineScope()
-            var refresh by remember { mutableStateOf(0) }
+            var refresh by remember { androidx.compose.runtime.mutableIntStateOf(0) }
             var apps by remember { mutableStateOf(emptyList<FirewallApp>()) }
             var blocked by remember { mutableStateOf(NetworkFirewallManager.blockedPackages()) }
             var changing by remember { mutableStateOf(emptySet<String>()) }

@@ -328,8 +328,8 @@ fun ModulesScreen(
         authorizeModuleAction { performModuleService(module) }
     }
 
-    var mainTab by remember { mutableStateOf(0) }
-    var subTab by remember { mutableStateOf(0) }
+    var mainTab by remember { androidx.compose.runtime.mutableIntStateOf(0) }
+    var subTab by remember { androidx.compose.runtime.mutableIntStateOf(0) }
     var pendingRetryZipUri by remember { mutableStateOf<android.net.Uri?>(null) }
     var pendingRetryZipError by remember { mutableStateOf<String?>(null) }
     var pendingRetryZipIsAx by remember { mutableStateOf(false) }
@@ -1154,8 +1154,9 @@ private fun ModuleBanner(module: AdbModule) {
             moe.shizuku.manager.utils.decodeSampledBitmapFromFile(bannerFile, 1024, 512)
         }
         if (bitmap != null) {
+            val imageBitmap = remember(bitmap) { bitmap.asImageBitmap() }
             Image(
-                bitmap = bitmap.asImageBitmap(),
+                bitmap = imageBitmap,
                 contentDescription = null,
                 modifier = Modifier
                     .fillMaxWidth()

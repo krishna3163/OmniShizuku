@@ -38,7 +38,7 @@ private data class ReflectedApiMethod(
 @Composable
 fun HiddenApiExplorerScreen(onBack: () -> Unit) {
     val context = LocalContext.current
-    val prefs = remember { context.getSharedPreferences("hidden_api_explorer", Context.MODE_PRIVATE) }
+    val prefs = remember(context) { context.getSharedPreferences("hidden_api_explorer", Context.MODE_PRIVATE) }
     var classNameInput by remember { mutableStateOf("android.os.SystemProperties") }
     var filterQuery by remember { mutableStateOf("") }
     var bookmarks by remember { mutableStateOf(prefs.getStringSet("bookmarks", emptySet())?.toSet() ?: emptySet()) }

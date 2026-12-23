@@ -93,6 +93,9 @@ object StubManager {
             if (privateApk == null) {
                 return@withContext Result(false, "none", "failed to extract ${type.assetName}")
             }
+            if (privateApk.length() > 64L * 1024L * 1024L) {
+                return@withContext Result(false, "none", "${type.assetName} exceeds 64 MiB limit")
+            }
             val apkBytes = privateApk.readBytes()
 
             var lastFailure: Result? = null
