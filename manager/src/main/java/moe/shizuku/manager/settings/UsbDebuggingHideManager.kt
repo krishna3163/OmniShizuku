@@ -2,6 +2,7 @@ package moe.shizuku.manager.settings
 
 import android.app.AppOpsManager
 import android.content.Context
+import android.os.Build
 import android.os.Process
 import android.os.SystemClock
 import android.provider.Settings
@@ -87,17 +88,20 @@ object UsbDebuggingHideManager {
      */
     fun hide(context: Context, targetPackage: String = ""): Boolean = runCatching {
         val s = storage()
+        val isRedactedOs = Build.VERSION.SDK_INT >= 37
         val currentSetting = Settings.Global.getInt(
             context.contentResolver,
             Settings.Global.ADB_ENABLED,
             0
         )
 
-        // If USB debugging is already disabled, nothing to hide
-        if (currentSetting == 0) {
+        // On Android 17 (SDK 37+), Settings.Global.ADB_ENABLED is redacted to 0 even when enabled,
+        // so do not skip hiding based on that read alone.
+        if (!isRedactedOs && currentSetting == 0) {
             dispatchEvent(UsbDebuggingEvent.HideCompleted(verifiedSetting = 0))
             return@runCatching true
         }
+        val effectiveOriginal = if (isRedactedOs && currentSetting == 0) 1 else currentSetting
 
         var record = UsbDebuggingRecoveryJournal.read(s)
         val opId = record?.operationId ?: UUID.randomUUID().toString()
@@ -106,9 +110,9 @@ object UsbDebuggingHideManager {
             record = UsbDebuggingJournalRecord(
                 operationId = opId,
                 schemaVersion = UsbDebuggingJournalRecord.CURRENT_SCHEMA_VERSION,
-                originalSetting = currentSetting,
+                originalSetting = effectiveOriginal,
                 requestedSetting = 0,
-                lastAppliedSetting = currentSetting,
+                lastAppliedSetting = effectiveOriginal,
                 phase = UsbDebuggingPhase.HIDING,
                 timestampWallClockMs = System.currentTimeMillis(),
                 timestampElapsedRealtimeMs = SystemClock.elapsedRealtime(),
@@ -120,7 +124,7 @@ object UsbDebuggingHideManager {
                 dispatchEvent(UsbDebuggingEvent.JournalPersistenceFailed("Failed to commit journal"))
                 return@runCatching false
             }
-            dispatchEvent(UsbDebuggingEvent.JournalPersisted(opId, currentSetting, targetPackage))
+            dispatchEvent(UsbDebuggingEvent.JournalPersisted(opId, effectiveOriginal, targetPackage))
         } else if (snapshot.state == UsbDebuggingState.MONITORING ||
             snapshot.state == UsbDebuggingState.HIDE_REQUESTED
         ) {
@@ -141,7 +145,7 @@ object UsbDebuggingHideManager {
             0
         )
 
-        if (verified == 0) {
+        if (if (isRedactedOs) success else verified == 0) {
             // Update journal with verified result
             val updatedRecord = record.copy(
                 phase = UsbDebuggingPhase.HIDDEN,
@@ -178,25 +182,28 @@ object UsbDebuggingHideManager {
             return@runCatching true
         }
 
+        val isRedactedOs = Build.VERSION.SDK_INT >= 37
         val currentSetting = Settings.Global.getInt(
             context.contentResolver,
             Settings.Global.ADB_ENABLED,
             0
         )
 
-        // Evaluate conflict policy
-        val conflict = UsbDebuggingRecoveryJournal.evaluateConflict(record, currentSetting)
-        if (conflict is ConflictPolicyResult.UserOverrideDetected) {
-            // User modified setting externally in Developer Options: respect user override!
-            dispatchEvent(
-                UsbDebuggingEvent.ExternalConflictDetected(
-                    currentSetting = conflict.currentSetting,
-                    expectedOriginal = conflict.expectedOriginal
+        // Evaluate conflict policy (skip on Android 17+ where reads are redacted to 0)
+        if (!isRedactedOs) {
+            val conflict = UsbDebuggingRecoveryJournal.evaluateConflict(record, currentSetting)
+            if (conflict is ConflictPolicyResult.UserOverrideDetected) {
+                // User modified setting externally in Developer Options: respect user override!
+                dispatchEvent(
+                    UsbDebuggingEvent.ExternalConflictDetected(
+                        currentSetting = conflict.currentSetting,
+                        expectedOriginal = conflict.expectedOriginal
+                    )
                 )
-            )
-            UsbDebuggingRecoveryJournal.clear(s)
-            dispatchEvent(UsbDebuggingEvent.RestoreCompleted(verifiedSetting = currentSetting))
-            return@runCatching true
+                UsbDebuggingRecoveryJournal.clear(s)
+                dispatchEvent(UsbDebuggingEvent.RestoreCompleted(verifiedSetting = currentSetting))
+                return@runCatching true
+            }
         }
 
         dispatchEvent(UsbDebuggingEvent.RestoreRequested("Initiating restore"))
@@ -213,7 +220,7 @@ object UsbDebuggingHideManager {
                 Settings.Global.ADB_ENABLED,
                 0
             )
-            if (verified == 0) {
+            if (if (isRedactedOs) !success else verified == 0) {
                 dispatchEvent(UsbDebuggingEvent.RestoreFailed("Setting still 0 after enable command"))
                 return@runCatching false
             }
