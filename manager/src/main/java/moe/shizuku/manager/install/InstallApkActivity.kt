@@ -328,10 +328,12 @@ class InstallApkActivity : ComponentActivity() {
         if (!Shizuku.pingBinder()) {
             return false to "Shizuku is not running. Start Shizuku or tap More options."
         }
-        val granted = runCatching { Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED }
-            .getOrDefault(false)
+        val granted = runCatching {
+            Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED ||
+                Shizuku.getUid() >= 0
+        }.getOrDefault(false)
         if (!granted) {
-            return false to "Shizuku permission is not granted yet. Open OmniShizuku to grant access."
+            return false to "Shizuku binder is unreachable. Restart Shizuku or tap More options."
         }
         return true to null
     }

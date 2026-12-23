@@ -1015,7 +1015,7 @@ object Hiding {
         // (for example on OEMs with restricted ADB permissions where pm grant fails).
         if (!shellAvailable()) return false
         val shellOk = runShellCommand("settings put ${key.namespace} ${key.name} ${shellQuote(value)}") != null
-        val ok = if (isRedactedOnThisOs(key)) shellOk else (readKey(key) == value)
+        val ok = if (isRedactedOnThisOs(key)) shellOk else (shellOk && readKey(key) == value)
         if (ok && isRedactedOnThisOs(key)) {
             markKeyHiddenState(key, value == key.hidden)
         }

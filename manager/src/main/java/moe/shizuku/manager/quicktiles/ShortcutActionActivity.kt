@@ -9,8 +9,16 @@ package moe.shizuku.manager.quicktiles
 import android.app.Activity
 import android.os.Bundle
 import android.widget.Toast
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 class ShortcutActionActivity : Activity() {
+
+    private val activityScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
     companion object {
         const val ACTION_DNS_OFF = "com.rbn.qtsettings.action.DNS_OFF"
@@ -34,39 +42,52 @@ class ShortcutActionActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         handleAction(intent?.action)
-        finish()
+    }
+
+    override fun onDestroy() {
+        activityScope.cancel()
+        super.onDestroy()
     }
 
     private fun handleAction(action: String?) {
-        when (action) {
-            ACTION_DNS_OFF, ACTION_OMNI_DNS_OFF -> {
-                QuickTileSettingsManager.setPrivateDnsMode("off", null)
-                Toast.makeText(this, "Private DNS disabled", Toast.LENGTH_SHORT).show()
+        activityScope.launch {
+            val message = withContext(Dispatchers.IO) {
+                when (action) {
+                    ACTION_DNS_OFF, ACTION_OMNI_DNS_OFF -> {
+                        QuickTileSettingsManager.setPrivateDnsModeAsync("off", null, applicationContext)
+                        "Private DNS disabled"
+                    }
+                    ACTION_DNS_AUTO, ACTION_OMNI_DNS_AUTO -> {
+                        QuickTileSettingsManager.setPrivateDnsModeAsync("opportunistic", null, applicationContext)
+                        "Private DNS set to Auto"
+                    }
+                    ACTION_DNS_CLOUDFLARE, ACTION_OMNI_DNS_CLOUDFLARE -> {
+                        QuickTileSettingsManager.setPrivateDnsModeAsync("hostname", QuickTileSettingsManager.HOSTNAME_CLOUDFLARE, applicationContext)
+                        "Private DNS: Cloudflare (1.1.1.1)"
+                    }
+                    ACTION_DNS_ADGUARD, ACTION_OMNI_DNS_ADGUARD -> {
+                        QuickTileSettingsManager.setPrivateDnsModeAsync("hostname", QuickTileSettingsManager.HOSTNAME_ADGUARD, applicationContext)
+                        "Private DNS: AdGuard"
+                    }
+                    ACTION_DNS_QUAD9, ACTION_OMNI_DNS_QUAD9 -> {
+                        QuickTileSettingsManager.setPrivateDnsModeAsync("hostname", QuickTileSettingsManager.HOSTNAME_QUAD9, applicationContext)
+                        "Private DNS: Quad9"
+                    }
+                    ACTION_USB_ON, ACTION_OMNI_USB_ON -> {
+                        QuickTileSettingsManager.setUsbDebuggingEnabled(true)
+                        "USB Debugging enabled"
+                    }
+                    ACTION_USB_OFF, ACTION_OMNI_USB_OFF -> {
+                        QuickTileSettingsManager.setUsbDebuggingEnabled(false)
+                        "USB Debugging disabled"
+                    }
+                    else -> null
+                }
             }
-            ACTION_DNS_AUTO, ACTION_OMNI_DNS_AUTO -> {
-                QuickTileSettingsManager.setPrivateDnsMode("opportunistic", null)
-                Toast.makeText(this, "Private DNS set to Auto", Toast.LENGTH_SHORT).show()
+            if (message != null) {
+                Toast.makeText(this@ShortcutActionActivity, message, Toast.LENGTH_SHORT).show()
             }
-            ACTION_DNS_CLOUDFLARE, ACTION_OMNI_DNS_CLOUDFLARE -> {
-                QuickTileSettingsManager.setPrivateDnsMode("hostname", QuickTileSettingsManager.HOSTNAME_CLOUDFLARE)
-                Toast.makeText(this, "Private DNS: Cloudflare (1.1.1.1)", Toast.LENGTH_SHORT).show()
-            }
-            ACTION_DNS_ADGUARD, ACTION_OMNI_DNS_ADGUARD -> {
-                QuickTileSettingsManager.setPrivateDnsMode("hostname", QuickTileSettingsManager.HOSTNAME_ADGUARD)
-                Toast.makeText(this, "Private DNS: AdGuard", Toast.LENGTH_SHORT).show()
-            }
-            ACTION_DNS_QUAD9, ACTION_OMNI_DNS_QUAD9 -> {
-                QuickTileSettingsManager.setPrivateDnsMode("hostname", QuickTileSettingsManager.HOSTNAME_QUAD9)
-                Toast.makeText(this, "Private DNS: Quad9", Toast.LENGTH_SHORT).show()
-            }
-            ACTION_USB_ON, ACTION_OMNI_USB_ON -> {
-                QuickTileSettingsManager.setUsbDebuggingEnabled(true)
-                Toast.makeText(this, "USB Debugging enabled", Toast.LENGTH_SHORT).show()
-            }
-            ACTION_USB_OFF, ACTION_OMNI_USB_OFF -> {
-                QuickTileSettingsManager.setUsbDebuggingEnabled(false)
-                Toast.makeText(this, "USB Debugging disabled", Toast.LENGTH_SHORT).show()
-            }
+            finish()
         }
     }
 }

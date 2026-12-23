@@ -54,7 +54,7 @@ class AdvancedPrivateDnsTileService : TileService() {
 
         kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Main).launch {
             val ok = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                QuickTileSettingsManager.setPrivateDnsMode(nextMode, nextSpec, this@AdvancedPrivateDnsTileService)
+                QuickTileSettingsManager.setPrivateDnsModeAsync(nextMode, nextSpec, this@AdvancedPrivateDnsTileService)
             }
             if (ok) {
                 updateTileState()
@@ -72,7 +72,7 @@ class AdvancedPrivateDnsTileService : TileService() {
                         override fun onFinish() {
                             scope.launch {
                                 kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                                    QuickTileSettingsManager.setPrivateDnsMode(prevMode, prevSpec, applicationContext)
+                                    QuickTileSettingsManager.setPrivateDnsModeAsync(prevMode, prevSpec, applicationContext)
                                 }
                                 updateTileState()
                                 Toast.makeText(applicationContext, "Private DNS auto-reverted", Toast.LENGTH_SHORT).show()

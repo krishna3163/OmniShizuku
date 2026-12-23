@@ -127,6 +127,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.alpha
@@ -1839,6 +1840,7 @@ private fun HomeScreen(
                 val url = pendingUrl.value
                 val upgradeSuppressed = ShizukuSettings.getPreferences().getBoolean("hide_upgrade_banner", false)
                 val showAppUpdateInstall = remember { mutableStateOf(false) }
+                val appUpdateState by moe.shizuku.manager.module.update.AppUpdateController.state.collectAsState()
                 if (!upgradeSuppressed && !version.isNullOrEmpty() && !url.isNullOrEmpty()) {
                     if (showAppUpdateInstall.value) {
                         SheveryAppUpdateDialog(
@@ -1857,10 +1859,23 @@ private fun HomeScreen(
                             onDismiss = { showAppUpdateInstall.value = false },
                         )
                     }
+                    val updateCardBody = when (appUpdateState.phase) {
+                        moe.shizuku.manager.module.update.AppUpdatePhase.Downloading -> {
+                            val pct = if (appUpdateState.progress >= 0f) {
+                                "${(appUpdateState.progress.coerceIn(0f, 1f) * 100).toInt()}%"
+                            } else {
+                                "…"
+                            }
+                            "Downloading update in background ($pct). Tap to view."
+                        }
+                        moe.shizuku.manager.module.update.AppUpdatePhase.Installing ->
+                            "Installing update in background… Tap to view."
+                        else -> ctx.getString(R.string.home_update_available_body)
+                    }
                     HomeCard(
                         icon = R.drawable.ic_outline_info_24,
                         title = ctx.getString(R.string.home_update_available_title, version),
-                        body = ctx.getString(R.string.home_update_available_body),
+                        body = updateCardBody,
                         enabled = true,
                         onClick = { showAppUpdateInstall.value = true },
                         trailing = {

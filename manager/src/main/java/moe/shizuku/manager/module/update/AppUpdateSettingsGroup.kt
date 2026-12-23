@@ -24,6 +24,8 @@ import androidx.compose.material3.MaterialTheme
 import moe.shizuku.manager.utils.CustomTabsHelper
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -282,85 +284,33 @@ private fun AppUpdateChannelDropdown(
     }
 }
 
-private enum class AppUpdatePhase { Idle, Downloading, Installing, Failed }
-
 @Composable
 internal fun SheveryAppUpdateDialog(
     result: SheveryAppUpdateResult,
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    val apkFile = remember { File(context.cacheDir, "shevery-app-update.apk") }
+    val updateState by AppUpdateController.state.collectAsState()
+    val phase = updateState.phase
+    val progress = updateState.progress
+    val errorMessage = updateState.errorMessage
 
-    var phase by remember(result) { mutableStateOf(AppUpdatePhase.Idle) }
-    var progress by remember(result) { mutableStateOf(-1f) } // -1 = unknown length (indeterminate)
-    var errorMessage by remember(result) { mutableStateOf<String?>(null) }
+    LaunchedEffect(updateState.pendingConfirmIntent) {
+        val pending = updateState.pendingConfirmIntent ?: return@LaunchedEffect
+        val launched = runCatching {
+            if (SafeIntentUtils.isSafeInstallerIntent(context, pending)) {
+                context.startActivity(SafeIntentUtils.sanitizeInstallerIntent(pending))
+                true
+            } else {
+                false
+            }
+        }.getOrDefault(false)
+        AppUpdateController.consumePendingConfirmIntent()
+        if (launched) onDismiss()
+    }
 
     fun startDownload() {
-        scope.launch {
-            phase = AppUpdatePhase.Downloading
-            progress = -1f
-            errorMessage = null
-            val downloadUrl = result.downloadUrl ?: result.htmlUrl
-            if (downloadUrl.isNullOrBlank()) {
-                errorMessage = "Download URL is not available"
-                phase = AppUpdatePhase.Failed
-                return@launch
-            }
-            try {
-                AppUpdateDownloader.downloadToFile(
-                    url = downloadUrl,
-                    targetFile = apkFile,
-                    onProgress = { read, total ->
-                        progress = total?.takeIf { it > 0 }?.let { read.toFloat() / it } ?: -1f
-                    }
-                )
-                phase = AppUpdatePhase.Installing
-                when (val outcome = AppUpdateInstaller.install(context.applicationContext, apkFile)) {
-
-                    is AppUpdateInstaller.Result.UserActionRequired -> {
-                        val confirm = outcome.confirmIntent
-                        val launched = confirm != null && runCatching {
-                            if (SafeIntentUtils.isSafeInstallerIntent(context, confirm)) {
-                                context.startActivity(SafeIntentUtils.sanitizeInstallerIntent(confirm))
-                                true
-                            } else {
-                                false
-                            }
-                        }.getOrDefault(false)
-                        if (launched) {
-                            onDismiss()
-                        } else {
-                            apkFile.delete()
-                            phase = AppUpdatePhase.Failed
-                            errorMessage = context.getString(R.string.shevery_update_install_failed_title)
-                        }
-                    }
-                    is AppUpdateInstaller.Result.Success -> {
-                        runCatching {
-                            android.widget.Toast.makeText(
-                                context, R.string.shevery_update_install_success,
-                                android.widget.Toast.LENGTH_SHORT
-                            ).show()
-                        }
-                        onDismiss()
-                    }
-                    is AppUpdateInstaller.Result.Failed -> {
-                        apkFile.delete()
-                        phase = AppUpdatePhase.Failed
-                        errorMessage = outcome.message
-                    }
-                }
-            } catch (e: CancellationException) {
-                apkFile.delete()
-                throw e
-            } catch (e: Exception) {
-                apkFile.delete()
-                phase = AppUpdatePhase.Failed
-                errorMessage = e.message ?: e.javaClass.simpleName
-            }
-        }
+        AppUpdateController.startUpdate(context, result)
     }
 
     AlertDialog(
@@ -499,8 +449,13 @@ AppUpdatePhase.Downloading -> {
                         Text(stringResource(android.R.string.ok))
                     }
                 }
-                AppUpdatePhase.Downloading -> OmniTextButton(onClick = onDismiss) {
-                    Text(stringResource(android.R.string.cancel))
+                AppUpdatePhase.Downloading -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OmniTextButton(onClick = { AppUpdateController.cancelUpdate(context) }) {
+                        Text(stringResource(android.R.string.cancel))
+                    }
+                    OmniTextButton(onClick = onDismiss) {
+                        Text("Background")
+                    }
                 }
                 AppUpdatePhase.Failed -> OmniTextButton(onClick = {
                     val url = result.downloadUrl ?: result.htmlUrl ?: ""

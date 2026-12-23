@@ -21,6 +21,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import moe.shizuku.manager.MainActivity
 import moe.shizuku.manager.ui.theme.ShizukuTheme
 
@@ -71,7 +75,9 @@ class QuickActionDialogActivity : ComponentActivity() {
                     },
                     onAction = { action ->
                         action.invoke()
-                        finish()
+                        if (!isDnsTileAction(isCaffeinate, isUsb)) {
+                            finish()
+                        }
                     }
                 )
             }
@@ -114,28 +120,25 @@ class QuickActionDialogActivity : ComponentActivity() {
         )
     }
 
+    private fun isDnsTileAction(isCaffeinate: Boolean, isUsb: Boolean): Boolean = !isCaffeinate && !isUsb
+
+    private fun runDnsAction(mode: String, specifier: String?, label: String) {
+        lifecycleScope.launch {
+            withContext(Dispatchers.IO) {
+                QuickTileSettingsManager.setPrivateDnsModeAsync(mode, specifier, applicationContext)
+            }
+            Toast.makeText(this@QuickActionDialogActivity, label, Toast.LENGTH_SHORT).show()
+            finish()
+        }
+    }
+
     private fun getDnsActions(): List<Pair<String, () -> Unit>> {
         return listOf(
-            "DNS Off" to {
-                QuickTileSettingsManager.setPrivateDnsMode("off", null)
-                Toast.makeText(this@QuickActionDialogActivity, "Private DNS: Off", Toast.LENGTH_SHORT).show()
-            },
-            "DNS Automatic" to {
-                QuickTileSettingsManager.setPrivateDnsMode("opportunistic", null)
-                Toast.makeText(this@QuickActionDialogActivity, "Private DNS: Automatic", Toast.LENGTH_SHORT).show()
-            },
-            "Cloudflare (1.1.1.1)" to {
-                QuickTileSettingsManager.setPrivateDnsMode("hostname", QuickTileSettingsManager.HOSTNAME_CLOUDFLARE)
-                Toast.makeText(this@QuickActionDialogActivity, "Private DNS: Cloudflare", Toast.LENGTH_SHORT).show()
-            },
-            "AdGuard DNS" to {
-                QuickTileSettingsManager.setPrivateDnsMode("hostname", QuickTileSettingsManager.HOSTNAME_ADGUARD)
-                Toast.makeText(this@QuickActionDialogActivity, "Private DNS: AdGuard", Toast.LENGTH_SHORT).show()
-            },
-            "Quad9" to {
-                QuickTileSettingsManager.setPrivateDnsMode("hostname", QuickTileSettingsManager.HOSTNAME_QUAD9)
-                Toast.makeText(this@QuickActionDialogActivity, "Private DNS: Quad9", Toast.LENGTH_SHORT).show()
-            }
+            "DNS Off" to { runDnsAction("off", null, "Private DNS: Off") },
+            "DNS Automatic" to { runDnsAction("opportunistic", null, "Private DNS: Automatic") },
+            "Cloudflare (1.1.1.1)" to { runDnsAction("hostname", QuickTileSettingsManager.HOSTNAME_CLOUDFLARE, "Private DNS: Cloudflare") },
+            "AdGuard DNS" to { runDnsAction("hostname", QuickTileSettingsManager.HOSTNAME_ADGUARD, "Private DNS: AdGuard") },
+            "Quad9" to { runDnsAction("hostname", QuickTileSettingsManager.HOSTNAME_QUAD9, "Private DNS: Quad9") }
         )
     }
 }

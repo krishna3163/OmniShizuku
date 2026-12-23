@@ -706,7 +706,8 @@ object AdbModuleManager {
             return ModuleActionResult(exitCode = -1, stdout = "", stderr = message)
         }
         val hasShizukuPermission = runCatching {
-            Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED
+            Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED ||
+                Shizuku.getUid() >= 0
         }.getOrDefault(false)
         if (!hasShizukuPermission) {
             val message = "Shizuku permission is not granted to OmniShizuku. Grant Shizuku permission to OmniShizuku and retry."
