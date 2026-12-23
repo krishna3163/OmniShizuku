@@ -399,7 +399,7 @@ fun ManageScreen(
                     }
                 ) { Text(if (selectionMode) "Cancel" else "Select") }
                 IconButton(onClick = { sortMenu = true }) {
-                    Icon(Icons.Filled.Sort, contentDescription = null)
+                    Icon(Icons.Filled.Sort, contentDescription = "Sort")
                 }
                 DropdownMenu(expanded = sortMenu, onDismissRequest = { sortMenu = false }) {
                     DropdownMenuItem(

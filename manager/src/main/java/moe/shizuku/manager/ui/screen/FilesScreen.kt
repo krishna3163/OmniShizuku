@@ -265,7 +265,7 @@ fun FilesScreen(bottomPadding: Dp, onBack: () -> Unit) {
                 windowInsets = WindowInsets(0.dp, 0.dp, 0.dp, 0.dp),
                 navigationIcon = {
                     IconButton(onClick = { selected = emptySet() }) {
-                        Icon(Icons.Outlined.Close, contentDescription = null)
+                        Icon(Icons.Outlined.Close, contentDescription = "Close")
                     }
                 },
                 actions = {
@@ -278,7 +278,7 @@ fun FilesScreen(bottomPadding: Dp, onBack: () -> Unit) {
                         )
                     }
                     IconButton(onClick = { actionsMenu = true }) {
-                        Icon(Icons.Outlined.MoreVert, contentDescription = null)
+                        Icon(Icons.Outlined.MoreVert, contentDescription = "More options")
                     }
                     DropdownMenu(expanded = actionsMenu, onDismissRequest = { actionsMenu = false }) {
                         DropdownMenuItem(
@@ -381,7 +381,7 @@ fun FilesScreen(bottomPadding: Dp, onBack: () -> Unit) {
                 windowInsets = WindowInsets(0.dp, 0.dp, 0.dp, 0.dp),
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null)
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
                     }
                 },
                 actions = {

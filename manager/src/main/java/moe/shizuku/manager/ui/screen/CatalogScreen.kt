@@ -533,7 +533,7 @@ fun CatalogScreen(
                 navigationIcon = {
                     if (!embedded) {
                         IconButton(onClick = onBack) {
-                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null)
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
                         }
                     }
                 },
@@ -1071,7 +1071,7 @@ private fun CatalogDetailsPager(
             title = { Text(repos.getOrNull(pagerState.currentPage)?.name.orEmpty(), maxLines = 1) },
             navigationIcon = {
                 IconButton(onClick = onBack) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null)
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
                 }
             },
             actions = {
@@ -1082,7 +1082,9 @@ private fun CatalogDetailsPager(
                             putExtra(Intent.EXTRA_SUBJECT, current.name)
                             putExtra(Intent.EXTRA_TEXT, current.name + "\n" + current.htmlUrl)
                         }
-                        context.startActivity(Intent.createChooser(share, current.name))
+                        runCatching {
+                            context.startActivity(Intent.createChooser(share, current.name))
+                        }
                     }) {
                         Icon(Icons.Filled.Share, contentDescription = "Share app")
                     }

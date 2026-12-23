@@ -846,9 +846,14 @@ object SoundMasterEngine {
 
     private fun cfgModeLabel(): String = _config.value.eqBandMode.label
 
+    private val logTimeFormat = ThreadLocal.withInitial {
+        java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.US)
+    }
+
     private fun appendLog(msg: String) {
         val redacted = LogRedactor.redact(msg)
-        val entry = "[${java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.US).format(java.util.Date())}] $redacted"
+        val ts = logTimeFormat.get()?.format(java.util.Date()).orEmpty()
+        val entry = "[$ts] $redacted"
         _engineLogs.value = (listOf(entry) + _engineLogs.value).take(50)
     }
 
