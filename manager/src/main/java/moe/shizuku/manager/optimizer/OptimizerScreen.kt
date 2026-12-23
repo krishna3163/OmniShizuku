@@ -1,11 +1,22 @@
 package moe.shizuku.manager.optimizer
 
 import android.widget.Toast
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.*
@@ -13,8 +24,14 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -22,6 +39,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import moe.shizuku.manager.ui.component.SparklineCanvas
+import moe.shizuku.manager.ui.component.appendHistorySample
+import moe.shizuku.manager.ui.theme.OmniDesignTokens
+import moe.shizuku.manager.ui.theme.OmniShapes
 import moe.shizuku.manager.ui.theme.OmniTokens
 import java.util.Locale
 
@@ -62,19 +83,32 @@ fun OptimizerScreen(
     var selectedCategory by remember { mutableStateOf(OptimizationCategory.DISPLAY_ANIMATIONS) }
     var featureFeedback by remember { mutableStateOf<Map<String, FeatureExecResult>>(emptyMap()) }
 
+    val cpuHistory = remember { mutableStateListOf<Float>() }
+    val gpuHistory = remember { mutableStateListOf<Float>() }
+    val ramHistory = remember { mutableStateListOf<Float>() }
+    val thermalHistory = remember { mutableStateListOf<Float>() }
+    val batteryHistory = remember { mutableStateListOf<Float>() }
+    val scoreHistory = remember { mutableStateListOf<Float>() }
+    val benchmarkHistory = remember { mutableStateListOf<Float>() }
+
     LaunchedEffect(Unit) {
         activeProfile = withContext(Dispatchers.IO) { OptimizerManager.getActiveProfile(context) }
         gameDetection = OptimizerManager.isGameDetectionEnabled(context)
         customScale = OptimizerManager.getCustomScale(context)
         lastBenchmark = OptimizerManager.lastBenchmark(context)?.scoreKiBps
         previousBenchmark = OptimizerManager.previousBenchmark(context)
+        previousBenchmark?.let { appendHistorySample(benchmarkHistory, it.toFloat()) }
+        lastBenchmark?.let { appendHistorySample(benchmarkHistory, it.toFloat()) }
         withContext(Dispatchers.IO) {
             games = OptimizerManager.installedGames(context)
             governors = OptimizerManager.availableCpuGovernors()
             currentGovernor = OptimizerManager.currentCpuGovernor()
         }
         gameProfiles = OptimizerManager.getGameProfiles(context)
-        scoreReport = DeviceOptimizations.evaluateOptimizationScore(context)
+        val initialScore = DeviceOptimizations.evaluateOptimizationScore(context)
+        scoreReport = initialScore
+        initialScore.previousScore?.let { appendHistorySample(scoreHistory, it.toFloat()) }
+        appendHistorySample(scoreHistory, initialScore.overallScore.toFloat())
         featureStates = DeviceOptimizations.loadStates(context)
     }
 
@@ -82,7 +116,14 @@ fun OptimizerScreen(
     // are only worth showing if they answer what the phone is doing now.
     LaunchedEffect(Unit) {
         while (true) {
-            snapshot = SystemStats.snapshot(context)
+            val snap = SystemStats.snapshot(context)
+            snapshot = snap
+            appendHistorySample(cpuHistory, snap.cpu.usagePercent.toFloat())
+            val gpuSample = snap.gpu.busyPercent?.toFloat() ?: snap.gpu.currentMhz?.toFloat()
+            if (gpuSample != null) appendHistorySample(gpuHistory, gpuSample)
+            appendHistorySample(ramHistory, snap.memory.usedPercent.toFloat())
+            snap.thermal.hottestC?.let { appendHistorySample(thermalHistory, it) }
+            if (snap.battery.level >= 0) appendHistorySample(batteryHistory, snap.battery.level.toFloat())
             delay(1_500)
         }
     }
@@ -187,34 +228,87 @@ fun OptimizerScreen(
                     }
                 }
             }
-            item { DashboardCard(snapshot) }
+            item {
+                DashboardCard(
+                    snapshot = snapshot,
+                    cpuHistory = cpuHistory,
+                    gpuHistory = gpuHistory,
+                    ramHistory = ramHistory,
+                    thermalHistory = thermalHistory,
+                    batteryHistory = batteryHistory
+                )
+            }
 
             item { SectionHeader("OPTIMIZATION SCORE & PROFILES") }
             scoreReport?.let { rep ->
                 item {
-                    Card(shape = MaterialTheme.shapes.extraLarge) {
+                    val animatedScore by animateFloatAsState(
+                        targetValue = rep.overallScore / 100f,
+                        animationSpec = tween(durationMillis = 600, easing = FastOutSlowInEasing),
+                        label = "scoreProgress"
+                    )
+                    Card(
+                        shape = OmniShapes.Card,
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+                    ) {
                         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Column {
+                                Column(Modifier.weight(1f)) {
+                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        Text(
+                                            "Optimization Score: ${rep.overallScore}/100",
+                                            style = MaterialTheme.typography.titleMedium,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                        rep.previousScore?.let { prev ->
+                                            val delta = rep.overallScore - prev
+                                            Surface(
+                                                shape = CircleShape,
+                                                color = if (delta >= 0) OmniDesignTokens.colors.success.copy(alpha = 0.16f)
+                                                else MaterialTheme.colorScheme.errorContainer
+                                            ) {
+                                                Text(
+                                                    if (delta >= 0) "+$delta" else "$delta",
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = if (delta >= 0) OmniDesignTokens.colors.success else MaterialTheme.colorScheme.error,
+                                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                                                )
+                                            }
+                                        }
+                                    }
                                     Text(
-                                        "Optimization Score: ${rep.overallScore}/100" +
-                                            (rep.previousScore?.let { prev ->
-                                                val delta = rep.overallScore - prev
-                                                if (delta >= 0) " (+$delta)" else " ($delta)"
-                                            }.orEmpty()),
-                                        fontWeight = FontWeight.Bold
+                                        "Measured across System, Bloatware, Battery & Memory",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
-                                    Text("Measured across System, Bloatware, Battery & Memory", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
-                                TextButton(onClick = {
+                                FilledTonalButton(onClick = {
                                     scope.launch {
-                                        scoreReport = DeviceOptimizations.evaluateOptimizationScore(context)
+                                        val updated = DeviceOptimizations.evaluateOptimizationScore(context)
+                                        scoreReport = updated
+                                        appendHistorySample(scoreHistory, updated.overallScore.toFloat())
                                     }
                                 }) { Text("Re-check") }
+                            }
+                            LinearProgressIndicator(
+                                progress = { animatedScore.coerceIn(0f, 1f) },
+                                modifier = Modifier.fillMaxWidth().height(8.dp).clip(CircleShape)
+                            )
+                            if (scoreHistory.size >= 2) {
+                                SparklineCanvas(
+                                    samples = scoreHistory.toList(),
+                                    lineColor = MaterialTheme.colorScheme.primary,
+                                    maxScale = 100f,
+                                    autoScale = true,
+                                    minSpan = 5f,
+                                    modifier = Modifier.fillMaxWidth().height(26.dp)
+                                )
                             }
                             rep.categories.forEach { cat ->
                                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -222,7 +316,10 @@ fun OptimizerScreen(
                                         Text("${cat.categoryName} (${cat.score}/100)", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
                                         Text(cat.detail, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     }
-                                    LinearProgressIndicator(progress = { cat.score / 100f }, modifier = Modifier.fillMaxWidth())
+                                    LinearProgressIndicator(
+                                        progress = { (cat.score / 100f).coerceIn(0f, 1f) },
+                                        modifier = Modifier.fillMaxWidth().height(5.dp).clip(CircleShape)
+                                    )
                                 }
                             }
                             if (rep.recommendations.isNotEmpty()) {
@@ -236,20 +333,44 @@ fun OptimizerScreen(
             }
 
             item {
-                Card(shape = MaterialTheme.shapes.extraLarge) {
-                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("Hardware-Aware Presets (Inspect Before Applying)", fontWeight = FontWeight.Bold)
+                Card(
+                    shape = OmniShapes.Card,
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+                ) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Icon(Icons.Outlined.Tune, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                            Column {
+                                Text("Hardware-Aware Presets", fontWeight = FontWeight.Bold)
+                                Text(
+                                    "Tap a preset to inspect exact kernel & system changes before applying.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
                         Row(
                             modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             HardwareAwareProfile.entries.forEach { hp ->
-                                FilledTonalButton(onClick = {
-                                    scope.launch {
-                                        previewHardwareProfile = DeviceOptimizations.previewHardwareProfile(context, hp)
+                                Surface(
+                                    shape = OmniShapes.CardCompact,
+                                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
+                                    modifier = Modifier
+                                        .widthIn(min = 148.dp, max = 190.dp)
+                                        .clickable {
+                                            scope.launch {
+                                                previewHardwareProfile = DeviceOptimizations.previewHardwareProfile(context, hp)
+                                            }
+                                        }
+                                ) {
+                                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                        Text(hp.title, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary)
+                                        Text(hp.subtitle, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
                                     }
-                                }) {
-                                    Text(hp.title)
                                 }
                             }
                         }
@@ -276,27 +397,59 @@ fun OptimizerScreen(
             items(categoryItems.size) { idx ->
                 val state = categoryItems[idx]
                 val exec = featureFeedback[state.spec.id]
-                Card(shape = MaterialTheme.shapes.extraLarge) {
-                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                val safetyColor = when (state.spec.safety) {
+                    SafetyLevel.SAFE -> OmniDesignTokens.colors.success
+                    SafetyLevel.MODERATE -> OmniDesignTokens.colors.warning
+                    SafetyLevel.ADVANCED -> MaterialTheme.colorScheme.error
+                }
+                Card(
+                    shape = OmniShapes.Card,
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
+                ) {
+                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                             Text(state.spec.title, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                            Text(
-                                "${state.spec.safety.label} • ${state.spec.privilege.label}",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.primary
-                            )
+                            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Surface(shape = CircleShape, color = safetyColor.copy(alpha = 0.14f)) {
+                                    Text(
+                                        state.spec.safety.label,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = safetyColor,
+                                        fontWeight = FontWeight.SemiBold,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                                    )
+                                }
+                                Surface(shape = CircleShape, color = MaterialTheme.colorScheme.secondaryContainer) {
+                                    Text(
+                                        state.spec.privilege.label,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                                    )
+                                }
+                            }
                         }
                         Text(state.spec.description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Text(
-                            "Current: ${exec?.currentValue ?: state.currentValue} · ${state.compatibilityNote}",
-                            style = MaterialTheme.typography.labelSmall
-                        )
-                        exec?.let { res ->
+                        Surface(
+                            shape = OmniShapes.CardCompact,
+                            color = MaterialTheme.colorScheme.surfaceContainerLowest
+                        ) {
                             Text(
-                                if (res.success) res.message else "${res.message} (${res.errorDetails ?: ""})",
+                                "Current: ${exec?.currentValue ?: state.currentValue} · ${state.compatibilityNote}",
                                 style = MaterialTheme.typography.labelSmall,
-                                color = if (res.success) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
+                                fontFamily = FontFamily.Monospace,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
                             )
+                        }
+                        AnimatedVisibility(visible = exec != null) {
+                            exec?.let { res ->
+                                Text(
+                                    if (res.success) res.message else "${res.message} (${res.errorDetails ?: ""})",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = if (res.success) OmniDesignTokens.colors.success else MaterialTheme.colorScheme.error
+                                )
+                            }
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             if (state.spec.applyCommand != null) {
@@ -307,7 +460,9 @@ fun OptimizerScreen(
                                             busy = true
                                             val r = DeviceOptimizations.executeFeature(context, state.spec, reset = false)
                                             featureFeedback = featureFeedback + (state.spec.id to r)
-                                            scoreReport = DeviceOptimizations.evaluateOptimizationScore(context)
+                                            val updated = DeviceOptimizations.evaluateOptimizationScore(context)
+                                            scoreReport = updated
+                                            appendHistorySample(scoreHistory, updated.overallScore.toFloat())
                                             busy = false
                                         }
                                     }
@@ -321,7 +476,9 @@ fun OptimizerScreen(
                                             busy = true
                                             val r = DeviceOptimizations.executeFeature(context, state.spec, reset = true)
                                             featureFeedback = featureFeedback + (state.spec.id to r)
-                                            scoreReport = DeviceOptimizations.evaluateOptimizationScore(context)
+                                            val updated = DeviceOptimizations.evaluateOptimizationScore(context)
+                                            scoreReport = updated
+                                            appendHistorySample(scoreHistory, updated.overallScore.toFloat())
                                             busy = false
                                         }
                                     }
@@ -447,17 +604,62 @@ fun OptimizerScreen(
 
             item { SectionHeader("CPU & GPU") }
             item {
-                Card(shape = MaterialTheme.shapes.extraLarge) {
+                Card(
+                    shape = OmniShapes.Card,
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+                ) {
                     Column(
                         modifier = Modifier.padding(16.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        Text("CPU governor", fontWeight = FontWeight.Bold)
+                        val cpu = snapshot?.cpu
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            OptimizerTelemetryTile(
+                                modifier = Modifier.weight(1f),
+                                icon = Icons.Outlined.Memory,
+                                label = "CPU Load",
+                                value = cpu?.let { "${it.usagePercent}%" } ?: "—",
+                                accentColor = MaterialTheme.colorScheme.primary,
+                                samples = cpuHistory.toList(),
+                                maxScale = 100f,
+                                autoScale = true,
+                                minSpan = 10f,
+                                footer = cpu?.let {
+                                    if (it.cores.isEmpty()) "No cpufreq"
+                                    else "${it.cores.size} cores · ${it.minMhz}–${it.maxMhz} MHz"
+                                } ?: "Sampling…"
+                            )
+                            val gpu = snapshot?.gpu
+                            OptimizerTelemetryTile(
+                                modifier = Modifier.weight(1f),
+                                icon = Icons.Outlined.Speed,
+                                label = "GPU",
+                                value = gpu?.currentMhz?.let { "$it MHz" } ?: "—",
+                                accentColor = OmniDesignTokens.colors.success,
+                                samples = gpuHistory.toList(),
+                                maxScale = gpu?.maxMhz?.toFloat() ?: 100f,
+                                autoScale = true,
+                                minSpan = 15f,
+                                footer = listOfNotNull(
+                                    gpu?.maxMhz?.let { "max $it MHz" },
+                                    gpu?.governor,
+                                    gpu?.busyPercent?.let { "$it% busy" }
+                                ).joinToString(" · ").ifEmpty { "Kernel telemetry" }
+                            )
+                        }
+
+                        HorizontalDivider()
+
+                        Text("CPU Governor", fontWeight = FontWeight.Bold)
                         Text(
                             if (governors.isEmpty()) {
                                 "This kernel does not expose scaling_governor."
                             } else {
-                                "Current: ${currentGovernor ?: "unknown"}. Writing a governor usually needs root."
+                                "Current: ${currentGovernor ?: "unknown"} (writing usually requires root)."
                             },
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -468,46 +670,57 @@ fun OptimizerScreen(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 governors.forEach { governor ->
-                                    OutlinedButton(
-                                        onClick = { confirmingAction = "governor:$governor" },
-                                        enabled = !busy
-                                    ) { Text(governor) }
+                                    val isCurrent = governor == currentGovernor
+                                    if (isCurrent) {
+                                        FilledTonalButton(
+                                            onClick = { confirmingAction = "governor:$governor" },
+                                            enabled = !busy
+                                        ) { Text("$governor ✓") }
+                                    } else {
+                                        OutlinedButton(
+                                            onClick = { confirmingAction = "governor:$governor" },
+                                            enabled = !busy
+                                        ) { Text(governor) }
+                                    }
                                 }
                             }
                         }
-
-                        HorizontalDivider()
-
-                        val gpu = snapshot?.gpu
-                        Text("GPU", fontWeight = FontWeight.Bold)
-                        Text(
-                            when {
-                                gpu?.currentMhz == null -> "No readable GPU frequency on this kernel."
-                                else -> buildString {
-                                    append("${gpu.currentMhz} MHz")
-                                    gpu.maxMhz?.let { append(" of $it MHz") }
-                                    gpu.governor?.let { append(" · $it") }
-                                    gpu.busyPercent?.let { append(" · $it% busy") }
-                                }
-                            },
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
                     }
                 }
             }
 
             item { SectionHeader("MEMORY MANAGER") }
-            item { MemoryCard(snapshot?.memory) }
+            item { MemoryCard(snapshot?.memory, ramHistory) }
             item {
-                Card(shape = MaterialTheme.shapes.extraLarge) {
+                val mem = snapshot?.memory
+                Card(
+                    shape = OmniShapes.Card,
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
+                ) {
                     Column(
                         modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        Text("Reclaim", fontWeight = FontWeight.Bold)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text("Reclaim & Cache Trim", fontWeight = FontWeight.Bold)
+                            mem?.let {
+                                Surface(shape = CircleShape, color = MaterialTheme.colorScheme.secondaryContainer) {
+                                    Text(
+                                        "${gigabytes(it.availableKb)} free (${100 - it.usedPercent}%)",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                    )
+                                }
+                            }
+                        }
                         Text(
-                            "Trim asks Android to drop cached data it can rebuild. Flushing writes only waits for pending writes to land - dropping the page cache is not offered, because it slows the next launch instead of freeing anything useful.",
+                            "Trim asks Android to drop rebuildable caches. Flush writes syncs dirty buffers safely without killing cached apps.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -536,27 +749,64 @@ fun OptimizerScreen(
             }
 
             item { SectionHeader("THERMAL & BATTERY") }
-            item { ThermalBatteryCard(snapshot) }
+            item { ThermalBatteryCard(snapshot, thermalHistory, batteryHistory) }
 
             item { SectionHeader("ADVANCED") }
             item {
-                Card(shape = MaterialTheme.shapes.extraLarge) {
+                Card(
+                    shape = OmniShapes.Card,
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+                ) {
                     Column(
                         modifier = Modifier.padding(16.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        Text("Benchmark", fontWeight = FontWeight.Bold)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text("Benchmark", fontWeight = FontWeight.Bold)
+                            if (lastBenchmark != null && previousBenchmark != null) {
+                                val delta = lastBenchmark!! - previousBenchmark!!
+                                Surface(
+                                    shape = CircleShape,
+                                    color = if (delta >= 0) OmniDesignTokens.colors.success.copy(alpha = 0.16f)
+                                    else MaterialTheme.colorScheme.errorContainer
+                                ) {
+                                    Text(
+                                        if (delta >= 0) "+$delta KiB/s" else "$delta KiB/s",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        color = if (delta >= 0) OmniDesignTokens.colors.success else MaterialTheme.colorScheme.error,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                                    )
+                                }
+                            }
+                        }
                         Text(
-                            "Two seconds of in-app SHA-256 throughput. It compares this phone with itself before and after a profile, not with other phones.",
+                            "Two seconds of in-app SHA-256 throughput to compare profiles on this device.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
+                        if (benchmarkHistory.size >= 2) {
+                            SparklineCanvas(
+                                samples = benchmarkHistory.toList(),
+                                lineColor = MaterialTheme.colorScheme.primary,
+                                maxScale = null,
+                                autoScale = true,
+                                minSpan = 500f,
+                                modifier = Modifier.fillMaxWidth().height(28.dp)
+                            )
+                        }
                         Text(
                             buildString {
                                 append("Last: ${lastBenchmark?.let { "$it KiB/s" } ?: "not run"}")
                                 previousBenchmark?.let { append(" · previous: $it KiB/s") }
                             },
-                            style = MaterialTheme.typography.bodyMedium
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontFamily = FontFamily.Monospace
                         )
                         Button(
                             onClick = {
@@ -565,38 +815,62 @@ fun OptimizerScreen(
                                     val run = OptimizerManager.runBenchmark(context)
                                     previousBenchmark = OptimizerManager.previousBenchmark(context)
                                     lastBenchmark = run.scoreKiBps
+                                    appendHistorySample(benchmarkHistory, run.scoreKiBps.toFloat())
                                     busy = false
                                     record("Benchmark: ${run.scoreKiBps} KiB/s")
                                 }
                             },
                             enabled = !busy
-                        ) { Text("Run benchmark") }
+                        ) { Text(if (busy) "Running…" else "Run benchmark") }
                     }
                 }
             }
 
             item {
-                Card(shape = MaterialTheme.shapes.extraLarge) {
+                Card(
+                    shape = OmniShapes.Card,
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
+                    border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary)
+                ) {
                     Column(
                         modifier = Modifier.padding(16.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        Text("Restore everything", fontWeight = FontWeight.Bold)
-                        Text(
-                            "Puts the animation scales and the CPU governor back to what they were before this screen changed anything, and returns to the balanced profile.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        OutlinedButton(
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Icon(Icons.Outlined.Restore, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimaryContainer)
+                            Column(Modifier.weight(1f)) {
+                                Text(
+                                    "Restore Everything",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer
+                                )
+                                Text(
+                                    "Reverts animation scales, CPU governor, and returns to the balanced profile in one tap.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f)
+                                )
+                            }
+                        }
+                        Button(
                             onClick = { confirmingAction = "restore" },
-                            enabled = !busy
-                        ) { Text("One-tap restore") }
+                            enabled = !busy,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Icon(Icons.Outlined.Restore, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(8.dp))
+                            Text("One-Tap Restore Everything", fontWeight = FontWeight.SemiBold)
+                        }
                     }
                 }
             }
 
             item {
-                Card(shape = MaterialTheme.shapes.extraLarge) {
+                Card(
+                    shape = OmniShapes.Card,
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+                ) {
                     Column(
                         modifier = Modifier.padding(16.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -606,35 +880,77 @@ fun OptimizerScreen(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text("Compatibility checker", fontWeight = FontWeight.Bold)
-                            TextButton(onClick = {
+                            Text("Compatibility Checker", fontWeight = FontWeight.Bold)
+                            FilledTonalButton(onClick = {
                                 showCompatibility = !showCompatibility
                                 if (showCompatibility && compatibility.isEmpty()) {
                                     scope.launch {
                                         compatibility = OptimizerManager.compatibility(context)
                                     }
                                 }
-                            }) { Text(if (showCompatibility) "Hide" else "Check") }
+                            }) { Text(if (showCompatibility) "Hide" else "Run Check") }
                         }
-                        if (showCompatibility) {
-                            compatibility.forEach { check ->
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(
-                                        if (check.supported) Icons.Outlined.CheckCircle
-                                        else Icons.Outlined.RemoveCircleOutline,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(18.dp),
-                                        tint = if (check.supported) OmniTokens.brandPrimary()
-                                        else MaterialTheme.colorScheme.onSurfaceVariant
+                        AnimatedVisibility(
+                            visible = showCompatibility,
+                            enter = expandVertically(tween(320)) + fadeIn(tween(260)),
+                            exit = shrinkVertically(tween(240)) + fadeOut(tween(180))
+                        ) {
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                val supportedCount = compatibility.count { it.supported }
+                                val totalCount = compatibility.size.coerceAtLeast(1)
+                                val passRatio by animateFloatAsState(
+                                    targetValue = if (compatibility.isEmpty()) 0f else supportedCount.toFloat() / totalCount,
+                                    animationSpec = tween(durationMillis = 650, easing = FastOutSlowInEasing),
+                                    label = "compatPassRatio"
+                                )
+                                if (compatibility.isNotEmpty()) {
+                                    Text(
+                                        "$supportedCount of ${compatibility.size} capabilities supported",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = MaterialTheme.colorScheme.primary,
+                                        fontWeight = FontWeight.SemiBold
                                     )
-                                    Spacer(Modifier.width(8.dp))
-                                    Column {
-                                        Text(check.label, style = MaterialTheme.typography.bodyMedium)
-                                        Text(
-                                            check.note,
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    LinearProgressIndicator(
+                                        progress = { passRatio },
+                                        modifier = Modifier.fillMaxWidth().height(6.dp).clip(CircleShape)
+                                    )
+                                }
+                                compatibility.forEachIndexed { idx, check ->
+                                    var rowVisible by remember(check.label) { mutableStateOf(false) }
+                                    LaunchedEffect(showCompatibility, check.label) {
+                                        if (showCompatibility) {
+                                            delay(idx * 45L)
+                                            rowVisible = true
+                                        }
+                                    }
+                                    AnimatedVisibility(
+                                        visible = rowVisible,
+                                        enter = expandVertically(tween(220)) + fadeIn(tween(220))
+                                    ) {
+                                        val iconScale by animateFloatAsState(
+                                            targetValue = if (rowVisible) 1f else 0.6f,
+                                            animationSpec = tween(260),
+                                            label = "compatIcon$idx"
                                         )
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            Icon(
+                                                if (check.supported) Icons.Outlined.CheckCircle
+                                                else Icons.Outlined.RemoveCircleOutline,
+                                                contentDescription = null,
+                                                modifier = Modifier.size(18.dp).scale(iconScale),
+                                                tint = if (check.supported) OmniDesignTokens.colors.success
+                                                else MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                            Spacer(Modifier.width(8.dp))
+                                            Column {
+                                                Text(check.label, style = MaterialTheme.typography.bodyMedium)
+                                                Text(
+                                                    check.note,
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                )
+                                            }
+                                        }
                                     }
                                 }
                             }
@@ -644,7 +960,12 @@ fun OptimizerScreen(
             }
 
             item {
-                Card(shape = MaterialTheme.shapes.extraLarge) {
+                val entries = remember(showHistory, result) { OptimizerManager.history(context) }
+                Card(
+                    shape = OmniShapes.Card,
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+                ) {
                     Column(
                         modifier = Modifier.padding(16.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -654,26 +975,59 @@ fun OptimizerScreen(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text("Optimisation history", fontWeight = FontWeight.Bold)
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text("Optimisation History", fontWeight = FontWeight.Bold)
+                                Surface(shape = CircleShape, color = MaterialTheme.colorScheme.secondaryContainer) {
+                                    Text(
+                                        "${entries.size}",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                                    )
+                                }
+                            }
                             TextButton(onClick = { showHistory = !showHistory }) {
                                 Text(if (showHistory) "Hide" else "Show")
                             }
                         }
-                        if (showHistory) {
-                            val entries = OptimizerManager.history(context)
-                            if (entries.isEmpty()) {
-                                Text(
-                                    "Nothing applied yet.",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                            entries.take(15).forEach { entry ->
-                                Text(
-                                    "${OptimizerManager.formatTime(entry.at)} · ${entry.text}",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
+                        AnimatedVisibility(
+                            visible = showHistory,
+                            enter = expandVertically(tween(260)) + fadeIn(tween(220)),
+                            exit = shrinkVertically(tween(200)) + fadeOut(tween(160))
+                        ) {
+                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                if (entries.isEmpty()) {
+                                    Text(
+                                        "Nothing applied yet.",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                } else {
+                                    entries.take(15).forEach { entry ->
+                                        Surface(
+                                            shape = OmniShapes.CardCompact,
+                                            color = MaterialTheme.colorScheme.surfaceContainerLow
+                                        ) {
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp),
+                                                horizontalArrangement = Arrangement.SpaceBetween,
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                Text(
+                                                    entry.text,
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    modifier = Modifier.weight(1f)
+                                                )
+                                                Spacer(Modifier.width(8.dp))
+                                                Text(
+                                                    OptimizerManager.formatTime(entry.at),
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    fontFamily = FontFamily.Monospace,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
                             }
                         }
                     }
@@ -681,14 +1035,32 @@ fun OptimizerScreen(
             }
 
             item {
-                Card(shape = MaterialTheme.shapes.extraLarge) {
+                Card(
+                    shape = OmniShapes.Card,
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+                ) {
                     Column(
                         modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        Text("Compile app (dexopt)", fontWeight = FontWeight.Bold)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text("Compile App (dexopt)", fontWeight = FontWeight.Bold)
+                            Surface(shape = CircleShape, color = MaterialTheme.colorScheme.secondaryContainer) {
+                                Text(
+                                    "speed-profile",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontFamily = FontFamily.Monospace,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                                )
+                            }
+                        }
                         Text(
-                            "Compile one installed package with Android's speed-profile filter. Android may recompile it later.",
+                            "Pre-compiles an installed package with Android's speed-profile filter to speed up cold launches without clearing app data.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -698,8 +1070,28 @@ fun OptimizerScreen(
                             modifier = Modifier.fillMaxWidth(),
                             singleLine = true,
                             label = { Text("Package name") },
-                            placeholder = { Text("com.example.app") }
+                            placeholder = { Text("com.example.app") },
+                            trailingIcon = {
+                                if (compileTarget.isNotEmpty()) {
+                                    IconButton(onClick = { compileTarget = "" }) {
+                                        Icon(Icons.Outlined.Close, contentDescription = "Clear package")
+                                    }
+                                }
+                            }
                         )
+                        Row(
+                            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            val quickPkgs = listOf(context.packageName) + games.take(3).map { it.first }
+                            quickPkgs.distinct().forEach { pkg ->
+                                FilterChip(
+                                    selected = compileTarget.trim() == pkg,
+                                    onClick = { compileTarget = pkg },
+                                    label = { Text(pkg.substringAfterLast('.'), fontSize = 11.sp) }
+                                )
+                            }
+                        }
                         Button(
                             onClick = { confirmingAction = "compile:${compileTarget.trim()}" },
                             enabled = !busy &&
@@ -837,10 +1229,23 @@ private fun SectionHeader(text: String) {
     )
 }
 
-/** Every live number the kernel publishes, in one card. */
+/** Every live number the kernel publishes, in one Home-style telemetry dashboard card. */
 @Composable
-private fun DashboardCard(snapshot: SystemSnapshot?) {
-    Card(shape = MaterialTheme.shapes.extraLarge) {
+private fun DashboardCard(
+    snapshot: SystemSnapshot?,
+    cpuHistory: List<Float>,
+    gpuHistory: List<Float>,
+    ramHistory: List<Float>,
+    thermalHistory: List<Float>,
+    batteryHistory: List<Float>
+) {
+    val successColor = OmniDesignTokens.colors.success
+    val warningColor = OmniDesignTokens.colors.warning
+    Card(
+        shape = OmniShapes.Card,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+    ) {
         Column(
             modifier = Modifier.padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -855,101 +1260,222 @@ private fun DashboardCard(snapshot: SystemSnapshot?) {
             }
 
             val cpu = snapshot.cpu
-            StatRow(
-                "CPU",
-                "${cpu.usagePercent}%",
-                buildString {
-                    append(
-                        if (cpu.cores.isEmpty()) "no cpufreq"
-                        else "${cpu.cores.size} cores · ${cpu.minMhz}–${cpu.maxMhz} MHz"
-                    )
-                    cpu.peakMhz?.let { append(" of $it") }
-                    cpu.governor?.let { append(" · $it") }
-                }
-            )
-
             val gpu = snapshot.gpu
-            StatRow(
-                "GPU",
-                gpu.currentMhz?.let { "$it MHz" } ?: "—",
-                listOfNotNull(
-                    gpu.maxMhz?.let { "max $it MHz" },
-                    gpu.governor,
-                    gpu.busyPercent?.let { "$it% busy" }
-                ).joinToString(" · ").ifEmpty { "not published by this kernel" }
-            )
-
             val memory = snapshot.memory
-            StatRow(
-                "RAM",
-                "${memory.usedPercent}%",
-                "${gigabytes(memory.usedKb)} of ${gigabytes(memory.totalKb)} used · ${gigabytes(memory.availableKb)} available"
-            )
-
             val thermal = snapshot.thermal
-            StatRow(
-                "Thermal",
-                thermal.hottestC?.let { "${oneDecimal(it)} °C" } ?: "—",
-                thermalStatus(thermal.status)
-            )
-
             val battery = snapshot.battery
-            StatRow(
-                "Battery",
-                if (battery.level >= 0) "${battery.level}%" else "—",
-                listOfNotNull(
-                    battery.temperatureC?.let { "${oneDecimal(it)} °C" },
-                    if (battery.charging) "charging" else "on battery",
-                    battery.currentMa?.let { "$it mA" }
-                ).joinToString(" · ")
-            )
 
-            StatRow("Uptime", formatUptime(snapshot.uptimeMillis), "since the last boot")
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OptimizerTelemetryTile(
+                    modifier = Modifier.weight(1f),
+                    icon = Icons.Outlined.Memory,
+                    label = "CPU",
+                    value = "${cpu.usagePercent}%",
+                    accentColor = MaterialTheme.colorScheme.primary,
+                    samples = cpuHistory,
+                    maxScale = 100f,
+                    autoScale = true,
+                    minSpan = 10f,
+                    footer = if (cpu.cores.isEmpty()) "no cpufreq"
+                    else "${cpu.cores.size} cores · ${cpu.minMhz}–${cpu.maxMhz} MHz"
+                )
+                OptimizerTelemetryTile(
+                    modifier = Modifier.weight(1f),
+                    icon = Icons.Outlined.Speed,
+                    label = "GPU",
+                    value = gpu.currentMhz?.let { "$it MHz" } ?: "—",
+                    accentColor = successColor,
+                    samples = gpuHistory,
+                    maxScale = gpu.maxMhz?.toFloat() ?: 100f,
+                    autoScale = true,
+                    minSpan = 15f,
+                    footer = listOfNotNull(
+                        gpu.maxMhz?.let { "max $it" },
+                        gpu.busyPercent?.let { "$it% busy" }
+                    ).joinToString(" · ").ifEmpty { gpu.governor ?: "Kernel" }
+                )
+            }
+
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OptimizerTelemetryTile(
+                    modifier = Modifier.weight(1f),
+                    icon = Icons.Outlined.Storage,
+                    label = "RAM",
+                    value = "${memory.usedPercent}%",
+                    accentColor = MaterialTheme.colorScheme.tertiary,
+                    samples = ramHistory,
+                    maxScale = 100f,
+                    autoScale = true,
+                    minSpan = 4f,
+                    footer = "${gigabytes(memory.usedKb)} / ${gigabytes(memory.totalKb)}"
+                )
+                OptimizerTelemetryTile(
+                    modifier = Modifier.weight(1f),
+                    icon = Icons.Outlined.Thermostat,
+                    label = "Thermal",
+                    value = thermal.hottestC?.let { "${oneDecimal(it)} °C" } ?: "—",
+                    accentColor = warningColor,
+                    samples = thermalHistory,
+                    maxScale = 70f,
+                    autoScale = true,
+                    minSpan = 0.4f,
+                    footer = "Status: ${thermalStatus(thermal.status)}"
+                )
+            }
+
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OptimizerTelemetryTile(
+                    modifier = Modifier.weight(1f),
+                    icon = Icons.Outlined.BatteryChargingFull,
+                    label = "Battery",
+                    value = if (battery.level >= 0) "${battery.level}%" else "—",
+                    accentColor = successColor,
+                    samples = batteryHistory,
+                    maxScale = 100f,
+                    autoScale = true,
+                    minSpan = 2f,
+                    footer = listOfNotNull(
+                        if (battery.charging) "charging" else "on battery",
+                        battery.currentMa?.let { "$it mA" }
+                    ).joinToString(" · ")
+                )
+                Surface(
+                    modifier = Modifier.weight(1f),
+                    shape = OmniShapes.CardCompact,
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f))
+                ) {
+                    Column(
+                        modifier = Modifier.padding(10.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Icon(Icons.Outlined.Schedule, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(16.dp))
+                            Text("Uptime", style = MaterialTheme.typography.labelSmall)
+                        }
+                        Text(
+                            formatUptime(snapshot.uptimeMillis),
+                            style = MaterialTheme.typography.titleMedium,
+                            fontFamily = FontFamily.Monospace,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                        Text(
+                            "since last boot",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1
+                        )
+                    }
+                }
+            }
         }
     }
 }
 
 @Composable
-private fun StatRow(label: String, value: String, note: String) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.Top
+private fun OptimizerTelemetryTile(
+    modifier: Modifier = Modifier,
+    icon: ImageVector,
+    label: String,
+    value: String,
+    accentColor: Color,
+    samples: List<Float>,
+    maxScale: Float?,
+    autoScale: Boolean = false,
+    minSpan: Float = 1f,
+    footer: String
+) {
+    Surface(
+        modifier = modifier,
+        shape = OmniShapes.CardCompact,
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f))
     ) {
-        Text(label, fontWeight = FontWeight.Medium, modifier = Modifier.width(72.dp))
-        Column(modifier = Modifier.weight(1f)) {
-            Text(value, fontWeight = FontWeight.Bold)
-            Text(
-                note,
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+        Column(
+            modifier = Modifier.padding(10.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    modifier = Modifier.weight(1f),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Icon(icon, contentDescription = null, tint = accentColor, modifier = Modifier.size(16.dp))
+                    Text(label, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                Spacer(Modifier.width(4.dp))
+                Text(value, style = MaterialTheme.typography.labelSmall, fontFamily = FontFamily.Monospace, color = accentColor, maxLines = 1)
+            }
+            if (samples.size >= 2) {
+                SparklineCanvas(
+                    samples = samples,
+                    lineColor = accentColor,
+                    maxScale = maxScale,
+                    autoScale = autoScale,
+                    minSpan = minSpan,
+                    modifier = Modifier.fillMaxWidth().height(24.dp)
+                )
+            } else {
+                Box(modifier = Modifier.fillMaxWidth().height(24.dp), contentAlignment = Alignment.CenterStart) {
+                    Box(modifier = Modifier.fillMaxWidth().height(2.dp).clip(CircleShape).background(accentColor.copy(alpha = 0.3f)))
+                }
+            }
+            Text(footer, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }
 
 @Composable
-private fun MemoryCard(memory: MemoryState?) {
-    Card(shape = MaterialTheme.shapes.extraLarge) {
+private fun MemoryCard(memory: MemoryState?, ramHistory: List<Float>) {
+    Card(
+        shape = OmniShapes.Card,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+    ) {
         Column(
             modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             if (memory == null) {
                 Text("Reading /proc/meminfo…", style = MaterialTheme.typography.bodySmall)
                 return@Column
             }
-            Text("RAM", fontWeight = FontWeight.Bold)
-            Text(
-                "${gigabytes(memory.usedKb)} used · ${gigabytes(memory.availableKb)} available · ${gigabytes(memory.totalKb)} total",
-                style = MaterialTheme.typography.bodySmall
-            )
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Text("RAM (${memory.usedPercent}%)", fontWeight = FontWeight.Bold)
+                Text(
+                    "${gigabytes(memory.usedKb)} / ${gigabytes(memory.totalKb)}",
+                    style = MaterialTheme.typography.labelMedium,
+                    fontFamily = FontFamily.Monospace,
+                    color = MaterialTheme.colorScheme.primary
+                )
+            }
             LinearProgressIndicator(
-                progress = memory.usedPercent / 100f,
-                modifier = Modifier.fillMaxWidth()
+                progress = { (memory.usedPercent / 100f).coerceIn(0f, 1f) },
+                modifier = Modifier.fillMaxWidth().height(6.dp).clip(CircleShape)
+            )
+            if (ramHistory.size >= 2) {
+                SparklineCanvas(
+                    samples = ramHistory,
+                    lineColor = MaterialTheme.colorScheme.tertiary,
+                    maxScale = 100f,
+                    autoScale = true,
+                    minSpan = 4f,
+                    modifier = Modifier.fillMaxWidth().height(24.dp)
+                )
+            }
+            Text(
+                "${gigabytes(memory.availableKb)} available",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
 
-            HorizontalDivider(modifier = Modifier.padding(vertical = 6.dp))
+            HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
 
             Text("Swap / ZRAM", fontWeight = FontWeight.Bold)
             val swapUsed = memory.swapTotalKb - memory.swapFreeKb
@@ -967,9 +1493,9 @@ private fun MemoryCard(memory: MemoryState?) {
                 )
             }
 
-            HorizontalDivider(modifier = Modifier.padding(vertical = 6.dp))
+            HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
 
-            Text("Memory pressure", fontWeight = FontWeight.Bold)
+            Text("Memory Pressure", fontWeight = FontWeight.Bold)
             Text(
                 memory.pressurePercent?.let {
                     "${oneDecimal(it)}% of the last 10 s was spent stalled on memory"
@@ -981,58 +1507,85 @@ private fun MemoryCard(memory: MemoryState?) {
 }
 
 @Composable
-private fun ThermalBatteryCard(snapshot: SystemSnapshot?) {
-    Card(shape = MaterialTheme.shapes.extraLarge) {
+private fun ThermalBatteryCard(
+    snapshot: SystemSnapshot?,
+    thermalHistory: List<Float>,
+    batteryHistory: List<Float>
+) {
+    val warningColor = OmniDesignTokens.colors.warning
+    val successColor = OmniDesignTokens.colors.success
+    Card(
+        shape = OmniShapes.Card,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+    ) {
         Column(
             modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             if (snapshot == null) {
                 Text("Reading sensors…", style = MaterialTheme.typography.bodySmall)
                 return@Column
             }
 
-            Text("Thermal", fontWeight = FontWeight.Bold)
-            Text(
-                "Status: ${thermalStatus(snapshot.thermal.status)}",
-                style = MaterialTheme.typography.bodySmall
-            )
-            snapshot.thermal.zones.forEach { (zone, celsius) ->
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Text(
-                        zone,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Text("${oneDecimal(celsius)} °C", style = MaterialTheme.typography.labelSmall)
-                }
-            }
-            if (snapshot.thermal.zones.isEmpty()) {
-                Text(
-                    "No readable thermal zone.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OptimizerTelemetryTile(
+                    modifier = Modifier.weight(1f),
+                    icon = Icons.Outlined.Thermostat,
+                    label = "Thermal",
+                    value = snapshot.thermal.hottestC?.let { "${oneDecimal(it)} °C" } ?: "—",
+                    accentColor = warningColor,
+                    samples = thermalHistory,
+                    maxScale = 70f,
+                    autoScale = true,
+                    minSpan = 0.4f,
+                    footer = "Status: ${thermalStatus(snapshot.thermal.status)}"
+                )
+                OptimizerTelemetryTile(
+                    modifier = Modifier.weight(1f),
+                    icon = Icons.Outlined.BatteryChargingFull,
+                    label = "Battery",
+                    value = if (snapshot.battery.level >= 0) "${snapshot.battery.level}%" else "—",
+                    accentColor = successColor,
+                    samples = batteryHistory,
+                    maxScale = 100f,
+                    autoScale = true,
+                    minSpan = 2f,
+                    footer = listOfNotNull(
+                        if (snapshot.battery.charging) "charging" else "discharging",
+                        snapshot.battery.currentMa?.let { "$it mA" }
+                    ).joinToString(" · ")
                 )
             }
 
-            HorizontalDivider(modifier = Modifier.padding(vertical = 6.dp))
+            if (snapshot.thermal.zones.isNotEmpty()) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    snapshot.thermal.zones.forEach { (zone, celsius) ->
+                        Surface(
+                            shape = OmniShapes.CardCompact,
+                            color = MaterialTheme.colorScheme.surfaceContainerLow
+                        ) {
+                            Text(
+                                "$zone: ${oneDecimal(celsius)} °C",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontFamily = FontFamily.Monospace,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                            )
+                        }
+                    }
+                }
+            }
 
             val battery = snapshot.battery
-            Text("Battery", fontWeight = FontWeight.Bold)
             Text(
                 listOfNotNull(
-                    if (battery.level >= 0) "${battery.level}%" else null,
-                    battery.temperatureC?.let { "${oneDecimal(it)} °C" },
-                    if (battery.charging) "charging" else "discharging",
-                    batteryHealth(battery.health)
+                    battery.temperatureC?.let { "Battery ${oneDecimal(it)} °C" },
+                    batteryHealth(battery.health),
+                    battery.currentMa?.let { "$it mA" }
                 ).joinToString(" · "),
-                style = MaterialTheme.typography.bodySmall
-            )
-            Text(
-                "Heating and charge speed are the system's to manage; nothing here overrides a thermal limit.",
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
