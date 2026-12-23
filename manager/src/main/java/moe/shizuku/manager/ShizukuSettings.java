@@ -620,7 +620,7 @@ public class ShizukuSettings {
     }
 
     public static void setCrashReportsEnabled(boolean enabled) {
-        getPreferences().edit().putBoolean(Keys.KEY_CRASH_REPORTS_ENABLED, enabled).commit();
+        getPreferences().edit().putBoolean(Keys.KEY_CRASH_REPORTS_ENABLED, enabled).apply();
     }
 
     public static boolean hasCrashReportsConsentPrompted() {
@@ -628,7 +628,7 @@ public class ShizukuSettings {
     }
 
     public static void setCrashReportsConsentPrompted(boolean prompted) {
-        getPreferences().edit().putBoolean(Keys.KEY_CRASH_REPORTS_CONSENT_PROMPTED, prompted).commit();
+        getPreferences().edit().putBoolean(Keys.KEY_CRASH_REPORTS_CONSENT_PROMPTED, prompted).apply();
     }
 
     public static boolean getAutoRestartAfterUpdate() {

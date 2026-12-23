@@ -7,6 +7,7 @@ import android.service.quicksettings.TileService
 import android.widget.Toast
 import androidx.annotation.RequiresApi
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import moe.shizuku.manager.dns.PrivateDnsManager
@@ -52,9 +53,9 @@ class AdvancedPrivateDnsTileService : TileService() {
         val nextIndex = if (currentIndex == -1 || currentIndex == candidates.lastIndex) 0 else currentIndex + 1
         val (nextMode, nextSpec) = candidates[nextIndex]
 
-        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Main).launch {
+        scope.launch {
             val ok = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                QuickTileSettingsManager.setPrivateDnsModeAsync(nextMode, nextSpec, this@AdvancedPrivateDnsTileService)
+                QuickTileSettingsManager.setPrivateDnsModeAsync(nextMode, nextSpec, applicationContext)
             }
             if (ok) {
                 updateTileState()
@@ -106,8 +107,9 @@ class AdvancedPrivateDnsTileService : TileService() {
     }
 
     override fun onDestroy() {
-        super.onDestroy()
         revertTimer?.cancel()
+        scope.cancel()
+        super.onDestroy()
     }
 }
 

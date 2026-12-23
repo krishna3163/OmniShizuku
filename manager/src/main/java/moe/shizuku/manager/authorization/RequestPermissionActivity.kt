@@ -286,8 +286,12 @@ class RequestPermissionActivity : AppActivity() {
             return
         }
 
-        @Suppress("DEPRECATION")
-        var ai: ApplicationInfo? = intent.getParcelableExtra("applicationInfo")
+        var ai: ApplicationInfo? = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
+            intent.getParcelableExtra("applicationInfo", ApplicationInfo::class.java)
+        } else {
+            @Suppress("DEPRECATION")
+            intent.getParcelableExtra("applicationInfo")
+        }
         if (ai == null && !callingPkg.isNullOrEmpty()) {
             ai = kotlin.runCatching {
                 packageManager.getApplicationInfo(callingPkg, 0)

@@ -294,9 +294,24 @@ object RootCompatHelper {
         // Tier 3: Direct root shell fallback (if Shizuku is unavailable or rm failed, but device has root)
         if (File("/data/local/tmp/su").exists()) {
             try {
-                val p = Runtime.getRuntime().exec(arrayOf("su", "-c", "rm -f ${targets.joinToString(" ")}"))
-                try { p.waitFor() } finally { p.destroy() }
-            } catch (_: Exception) {}
+                val safeTargets = targets.filter { it.startsWith("/data/local/tmp/") && !it.contains("..") }
+                if (safeTargets.isNotEmpty()) {
+                    val quoted = safeTargets.joinToString(" ") { "'${it.replace("'", "'\"'\"'")}'" }
+                    val p = ProcessBuilder("su", "-c", "rm -f $quoted")
+                        .redirectErrorStream(true)
+                        .start()
+                    try {
+                        p.inputStream.bufferedReader().use { it.readText() }
+                        if (!p.waitFor(5, java.util.concurrent.TimeUnit.SECONDS)) {
+                            p.destroyForcibly()
+                        }
+                    } finally {
+                        p.destroy()
+                    }
+                }
+            } catch (e: Exception) {
+                Timber.w(e, "cleanupBridgeFromTmp Tier 3 su rm failed")
+            }
         }
 
         // Tier 4: In-place zeroing / truncation and permission stripping if file still exists
@@ -365,7 +380,23 @@ object RootCompatHelper {
      */
     suspend fun refreshGoogleWalletAttestation(context: Context? = null): WalletRefreshResult = withContext(Dispatchers.IO) {
         if (!isShizukuAvailable()) {
-            try { Runtime.getRuntime().exec(arrayOf("am", "force-stop", "com.google.android.apps.walletnfcrel")).waitFor() } catch (_: Exception) {}
+            try {
+                val p = ProcessBuilder("am", "force-stop", "com.google.android.apps.walletnfcrel")
+                    .redirectErrorStream(true)
+                    .start()
+                try {
+                    p.inputStream.bufferedReader().use { it.readText() }
+                    if (!p.waitFor(5, java.util.concurrent.TimeUnit.SECONDS)) {
+                        p.destroyForcibly()
+                    }
+                } finally {
+                    p.destroy()
+                }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Timber.w(e, "unprivileged force-stop Wallet failed")
+            }
             return@withContext WalletRefreshResult.FORCE_STOPPED_ONLY
         }
 
@@ -619,17 +650,22 @@ object RootCompatHelper {
 
         // Probe B — real app-exec flow (best-effort).
         val appExec = try {
-            val p = Runtime.getRuntime().exec(arrayOf("sh", "$tmpDir/su", "-c",
-                "echo APP_OK; grep -m1 '^Uid:' /proc/self/status"))
+            val p = ProcessBuilder(
+                "sh", "$tmpDir/su", "-c",
+                "echo APP_OK; grep -m1 '^Uid:' /proc/self/status"
+            )
+                .redirectErrorStream(true)
+                .start()
             try {
-                val out = p.inputStream.bufferedReader().readText()
-                val err = p.errorStream.bufferedReader().readText()
-                p.waitFor()
+                val out = p.inputStream.bufferedReader().use { it.readText() }
+                if (!p.waitFor(5, java.util.concurrent.TimeUnit.SECONDS)) {
+                    p.destroyForcibly()
+                }
                 if (out.contains("APP_OK")) {
                     val auid = Regex("Uid:\\s+(\\d+)").find(out)?.groupValues?.get(1)?.toIntOrNull()
                     "✅ ran end-to-end (uid ${auid ?: "?"})"
                 } else {
-                    "⚠️ didn't round-trip — an exec-style app may fail here:\n${(out + err).trim().take(220)}"
+                    "⚠️ didn't round-trip — an exec-style app may fail here:\n${out.trim().take(220)}"
                 }
             } finally {
                 p.destroy()

@@ -237,8 +237,22 @@ object WifiBackup {
             out.toByteArray()
         }
 
+    private const val MAX_GUNZIP_BYTES = 16 * 1024 * 1024
+
     internal fun gunzip(content: ByteArray): ByteArray =
-        GZIPInputStream(content.inputStream()).use { it.readBytes() }
+        GZIPInputStream(content.inputStream()).use { gzip ->
+            val out = ByteArrayOutputStream()
+            val buf = ByteArray(8 * 1024)
+            var total = 0
+            while (true) {
+                val read = gzip.read(buf)
+                if (read <= 0) break
+                total += read
+                require(total <= MAX_GUNZIP_BYTES) { "GZIP payload exceeds $MAX_GUNZIP_BYTES bytes" }
+                out.write(buf, 0, read)
+            }
+            out.toByteArray()
+        }
 
     /**
      * The container: the format byte, a fresh salt, a fresh initialisation vector, then the

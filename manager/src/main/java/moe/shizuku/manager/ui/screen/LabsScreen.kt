@@ -1591,12 +1591,18 @@ fun LabsScreen(
                                     onClick = {
                                         hapticView.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
                                         pendingPluginAction = null
-                                        if (isLauncherHidden && !pkgName.isNullOrBlank()) {
+                                        val validPkg = pkgName?.takeIf {
+                                            Regex("""^[a-zA-Z][a-zA-Z0-9_]*(\.[a-zA-Z0-9_]+)+$""").matches(it)
+                                        }
+                                        if (isLauncherHidden && validPkg != null) {
                                             scope.launch(Dispatchers.IO) {
                                                 runCatching {
                                                     rikka.shizuku.Shizuku.getBinder()?.let { b ->
                                                         val svc = moe.shizuku.server.IShizukuService.Stub.asInterface(b)
-                                                        svc.newProcess(arrayOf("sh", "-c", "pm enable $pkgName"), null, null)?.waitFor()
+                                                        val proc = svc.newProcess(arrayOf("pm", "enable", validPkg), null, null)
+                                                        if (proc != null && !proc.waitForTimeout(5, java.util.concurrent.TimeUnit.SECONDS.name)) {
+                                                            proc.destroy()
+                                                        }
                                                     }
                                                 }
                                                 withContext(Dispatchers.Main) {

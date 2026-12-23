@@ -29,8 +29,8 @@ class DhizukuService(private val context: Context) : IDhizukuService.Stub() {
         val process = Runtime.getRuntime().exec(arrayOf("sh", "-c", cmd))
         try {
             runCatching { process.outputStream.close() }
-            val stdoutThread = Thread { runCatching { process.inputStream.use { it.readBytes() } } }.apply { isDaemon = true }
-            val stderrThread = Thread { runCatching { process.errorStream.use { it.readBytes() } } }.apply { isDaemon = true }
+            val stdoutThread = Thread { drainStream(process.inputStream) }.apply { isDaemon = true }
+            val stderrThread = Thread { drainStream(process.errorStream) }.apply { isDaemon = true }
             stdoutThread.start()
             stderrThread.start()
             val finished = process.waitFor(COMMAND_TIMEOUT_SECONDS, java.util.concurrent.TimeUnit.SECONDS)
@@ -45,6 +45,17 @@ class DhizukuService(private val context: Context) : IDhizukuService.Stub() {
         } finally {
             runCatching { process.destroy() }
             runCatching { process.destroyForcibly() }
+        }
+    }
+
+    private fun drainStream(stream: java.io.InputStream) {
+        runCatching {
+            stream.use { input ->
+                val buffer = ByteArray(4096)
+                while (input.read(buffer) != -1) {
+                    // discard output without allocating full byte arrays
+                }
+            }
         }
     }
 

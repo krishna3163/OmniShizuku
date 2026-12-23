@@ -32,6 +32,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -205,7 +206,7 @@ fun LabOperationHistoryDialog(
     onClear: () -> Unit,
     onDismiss: () -> Unit
 ) {
-    val formatter = SimpleDateFormat("MMM d, HH:mm:ss", Locale.getDefault())
+    val formatter = remember { SimpleDateFormat("MMM d, HH:mm:ss", Locale.getDefault()) }
     AlertDialog(
         onDismissRequest = onDismiss,
         icon = { Icon(Icons.Outlined.History, contentDescription = null) },
