@@ -252,7 +252,9 @@ public abstract class Service<
         int callingUid = Binder.getCallingUid();
         int callingPid = Binder.getCallingPid();
 
-        if (callingUid == OsUtils.getUid() || callingPid == OsUtils.getPid()) {
+        if (callingUid == OsUtils.getUid()
+                || callingPid == OsUtils.getPid()
+                || checkCallerManagerPermission("checkSelfPermission", callingUid, callingPid)) {
             return true;
         }
 
@@ -265,7 +267,9 @@ public abstract class Service<
         int callingPid = Binder.getCallingPid();
         int userId = UserHandleCompat.getUserId(callingUid);
 
-        if (callingUid == OsUtils.getUid() || callingPid == OsUtils.getPid()) {
+        if (callingUid == OsUtils.getUid()
+                || callingPid == OsUtils.getPid()
+                || checkCallerManagerPermission("requestPermission", callingUid, callingPid)) {
             return;
         }
 

@@ -605,7 +605,16 @@ object Hiding {
      * back, before the app had even drawn.
      */
     fun openWithHiding(signal: Signal, packageName: String): Boolean {
-        val hidden = hide(signal)
+        var hidden = hide(signal)
+        Signal.entries.forEach { candidate ->
+            if (candidate != signal &&
+                isSignalEnabled(candidate) &&
+                packageName in appsFor(candidate) &&
+                !carriesSession(candidate)
+            ) {
+                if (!hide(candidate)) hidden = false
+            }
+        }
 
         val intent = ShizukuApplication.appContext.packageManager
             .getLaunchIntentForPackage(packageName)
@@ -981,33 +990,56 @@ object Hiding {
             .apply()
     }
 
-    private fun writeKey(key: SettingKey, value: String): Boolean = runCatching {
-        val put = when (key.namespace) {
-            "global" -> Settings.Global.putString(resolver, key.name, value)
-            "secure" -> Settings.Secure.putString(resolver, key.name, value)
-            else -> false
-        }
+    private fun writeKey(key: SettingKey, value: String): Boolean {
+        val put = runCatching {
+            when (key.namespace) {
+                "global" -> Settings.Global.putString(resolver, key.name, value)
+                "secure" -> Settings.Secure.putString(resolver, key.name, value)
+                else -> false
+            }
+        }.getOrDefault(false)
+
         // Read back, always: a write the provider accepted is not the same as a setting the
         // platform is using, and the switches have to be able to say which happened.
         // Exception: on Android 17 (SDK 37+), redacted global debugging flags always read back
         // as "0", so trust the provider return value and record the applied hidden state.
-        val ok = if (isRedactedOnThisOs(key)) put else (put && readKey(key) == value)
+        val directOk = if (isRedactedOnThisOs(key)) put else (put && readKey(key) == value)
+        if (directOk) {
+            if (isRedactedOnThisOs(key)) {
+                markKeyHiddenState(key, value == key.hidden)
+            }
+            return true
+        }
+
+        // Fall back to the Shizuku shell when WRITE_SECURE_SETTINGS is not granted
+        // (for example on OEMs with restricted ADB permissions where pm grant fails).
+        if (!shellAvailable()) return false
+        val shellOk = runShellCommand("settings put ${key.namespace} ${key.name} ${shellQuote(value)}") != null
+        val ok = if (isRedactedOnThisOs(key)) shellOk else (readKey(key) == value)
         if (ok && isRedactedOnThisOs(key)) {
             markKeyHiddenState(key, value == key.hidden)
         }
-        ok
-    }.getOrDefault(false)
+        return ok
+    }
 
     /**
      * Removes a key rather than setting it to nothing, which is the only way back to a key that
      * was never there: an empty string is a value somebody chose.
      */
-    private fun deleteKey(key: SettingKey): Boolean = runCatching {
-        when (key.namespace) {
-            "global" -> Settings.Global.putString(resolver, key.name, null)
-            "secure" -> Settings.Secure.putString(resolver, key.name, null)
-            else -> false
-        }
-        readKey(key) == null
-    }.getOrDefault(false)
+    private fun deleteKey(key: SettingKey): Boolean {
+        val directDeleted = runCatching {
+            when (key.namespace) {
+                "global" -> Settings.Global.putString(resolver, key.name, null)
+                "secure" -> Settings.Secure.putString(resolver, key.name, null)
+                else -> false
+            }
+        }.getOrDefault(false)
+        if (directDeleted && readKey(key) == null) return true
+
+        if (!shellAvailable()) return false
+        runShellCommand("settings delete ${key.namespace} ${key.name}")
+        return readKey(key) == null
+    }
+
+    private fun shellQuote(value: String): String = "'${value.replace("'", "'\"'\"'")}'"
 }
