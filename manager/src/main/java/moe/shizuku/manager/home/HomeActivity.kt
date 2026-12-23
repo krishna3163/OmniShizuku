@@ -7,6 +7,14 @@
 
 package moe.shizuku.manager.home
 
+import moe.shizuku.manager.ui.components.containment.OmniConfirmDialog
+import moe.shizuku.manager.ui.components.selection.OmniCheckboxRow
+
+import moe.shizuku.manager.ui.components.actions.OmniOutlinedButton
+import moe.shizuku.manager.ui.components.actions.OmniPrimaryButton
+import moe.shizuku.manager.ui.components.actions.OmniTextButton
+import moe.shizuku.manager.ui.theme.OmniDesignTokens
+
 import android.Manifest
 import android.app.Activity
 import android.content.ClipData
@@ -72,7 +80,6 @@ import androidx.compose.material.icons.rounded.Wifi
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
@@ -94,7 +101,6 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -130,7 +136,6 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import moe.shizuku.manager.ui.compose.scrollMotionBlur
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontFamily
@@ -915,28 +920,16 @@ abstract class HomeActivity : AppActivity() {
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .clip(MaterialTheme.shapes.small)
-                                        .clickable { doNotRemindChecked = !doNotRemindChecked }
-                                        .padding(vertical = 4.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Checkbox(
-                                        checked = doNotRemindChecked,
-                                        onCheckedChange = { doNotRemindChecked = it }
-                                    )
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    Text(
-                                        text = stringResource(R.string.tcp_prompt_dialog_do_not_remind),
-                                        style = MaterialTheme.typography.bodyMedium
-                                    )
-                                }
+                                OmniCheckboxRow(
+                                    title = stringResource(R.string.tcp_prompt_dialog_do_not_remind),
+                                    checked = doNotRemindChecked,
+                                    onCheckedChange = { doNotRemindChecked = it },
+                                    modifier = Modifier.fillMaxWidth()
+                                )
                             }
                         },
                         confirmButton = {
-                            Button(
+                            OmniPrimaryButton(
                                 onClick = {
                                     hasPromptedTcpDialogThisSession = true
                                     if (doNotRemindChecked) {
@@ -977,7 +970,7 @@ abstract class HomeActivity : AppActivity() {
                             }
                         },
                         dismissButton = {
-                            TextButton(
+                            OmniTextButton(
                                 onClick = {
                                     hasPromptedTcpDialogThisSession = true
                                     if (doNotRemindChecked) {
@@ -995,23 +988,11 @@ abstract class HomeActivity : AppActivity() {
                 }
 
                 if (showStopDialog) {
-                    AlertDialog(
-                        onDismissRequest = { showStopDialog = false },
-                        title = {
-                            DialogTitleText(
-                                text = stringResource(R.string.action_stop)
-                            )
-                        },
-                        text = {
-                            Text(
-                                text = stringResource(R.string.dialog_stop_message),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        },
-                        confirmButton = {
-                            Button(
-                                onClick = {
+                    OmniConfirmDialog(
+                        title = stringResource(R.string.action_stop),
+                        message = stringResource(R.string.dialog_stop_message),
+                        confirmLabel = stringResource(android.R.string.ok),
+                        onConfirm = {
                                     showStopDialog = false
                                     lifecycleScope.launch {
                                         val result = moe.shizuku.manager.service.WatchdogManager.stopServerAndWait(
@@ -1033,18 +1014,9 @@ abstract class HomeActivity : AppActivity() {
                                             ).show()
                                         }
                                     }
-                                }
-                            ) {
-                                Text(stringResource(android.R.string.ok))
-                            }
                         },
-                        dismissButton = {
-                            TextButton(onClick = { showStopDialog = false }) {
-                                Text(stringResource(android.R.string.cancel))
-                            }
-                        },
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                        shape = MaterialTheme.shapes.extraLarge
+                        onDismiss = { showStopDialog = false },
+                        dismissLabel = stringResource(android.R.string.cancel)
                     )
                 }
 
@@ -1069,7 +1041,7 @@ abstract class HomeActivity : AppActivity() {
                         },
                         confirmButton = {
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                OutlinedButton(
+                                OmniOutlinedButton(
                                     onClick = {
                                         var intent = Intent(Intent.ACTION_SEND).apply {
                                             type = "text/plain"
@@ -1084,7 +1056,7 @@ abstract class HomeActivity : AppActivity() {
                                 ) {
                                     Text(stringResource(R.string.home_adb_dialog_view_command_button_send))
                                 }
-                                Button(
+                                OmniPrimaryButton(
                                     onClick = {
                                         if (ClipboardUtils.put(this@HomeActivity, Starter.adbCommand)) {
                                             Toast.makeText(
@@ -1101,7 +1073,7 @@ abstract class HomeActivity : AppActivity() {
                             }
                         },
                         dismissButton = {
-                            TextButton(onClick = { showAdbCommandDialog = false }) {
+                            OmniTextButton(onClick = { showAdbCommandDialog = false }) {
                                 Text(stringResource(android.R.string.cancel))
                             }
                         },
@@ -1121,7 +1093,7 @@ abstract class HomeActivity : AppActivity() {
                             )
                         },
                         confirmButton = {
-                            Button(
+                            OmniPrimaryButton(
                                 onClick = {
                                     showWadbNotEnabledDialog = false
                                     val intent = Intent(this@HomeActivity, StarterActivity::class.java).apply {
@@ -1136,7 +1108,7 @@ abstract class HomeActivity : AppActivity() {
                             }
                         },
                         dismissButton = {
-                            TextButton(onClick = { showWadbNotEnabledDialog = false }) {
+                            OmniTextButton(onClick = { showWadbNotEnabledDialog = false }) {
                                 Text(stringResource(android.R.string.ok))
                             }
                         },
@@ -2079,17 +2051,9 @@ private fun StatusHero(
         buildServiceSummary(context, status)
     }
 
-    val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
-    val badgeBg = if (running) {
-        if (isDark) Color(0xFF064E3B) else Color(0xFFD1FAE5)
-    } else {
-        if (isDark) Color(0xFF451A03) else Color(0xFFFEF3C7)
-    }
-    val badgeTint = if (running) {
-        if (isDark) Color(0xFFA7F3D0) else Color(0xFF065F46)
-    } else {
-        if (isDark) Color(0xFFFDE68A) else Color(0xFF92400E)
-    }
+    val semanticColors = OmniDesignTokens.colors
+    val badgeBg = if (running) semanticColors.successContainer else semanticColors.warningContainer
+    val badgeTint = if (running) semanticColors.onSuccessContainer else semanticColors.onWarningContainer
 
     Surface(
         modifier = Modifier.fillMaxWidth(),
@@ -2700,7 +2664,7 @@ private fun AutomationBottomSheet(
                 onCopy = { copy("auth=$authToken") },
                 trailing = {
                     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        TextButton(onClick = { showRegenerateDialog = true }) {
+                        OmniTextButton(onClick = { showRegenerateDialog = true }) {
                             Text(stringResource(R.string.home_automation_regenerate_token))
                         }
                         IconButton(onClick = { copy(authToken) }) {
@@ -2724,13 +2688,13 @@ private fun AutomationBottomSheet(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                OutlinedButton(
+                OmniOutlinedButton(
                     onClick = onOpenAutomationSettings,
                     modifier = Modifier.weight(1f)
                 ) {
                     Text(stringResource(R.string.home_automation_open_settings))
                 }
-                Button(
+                OmniPrimaryButton(
                     onClick = { copy(shellCommand) },
                     modifier = Modifier.weight(1f)
                 ) {
@@ -2746,7 +2710,7 @@ private fun AutomationBottomSheet(
             title = { Text(stringResource(R.string.home_automation_regenerate_token)) },
             text = { Text(stringResource(R.string.home_automation_regenerate_token_confirm)) },
             confirmButton = {
-                TextButton(
+                OmniTextButton(
                     onClick = {
                         val newToken = ShizukuSettings.generateAuthToken()
                         authToken = newToken
@@ -2757,7 +2721,7 @@ private fun AutomationBottomSheet(
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showRegenerateDialog = false }) {
+                OmniTextButton(onClick = { showRegenerateDialog = false }) {
                     Text(stringResource(android.R.string.cancel))
                 }
             }

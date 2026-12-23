@@ -70,6 +70,17 @@ import moe.shizuku.manager.ui.component.AppIcon
 import moe.shizuku.manager.ui.component.CollapsingScrollHeader
 import moe.shizuku.manager.ui.component.rememberScrollHeaderExpanded
 import moe.shizuku.manager.utils.ShizukuStateMachine
+import moe.shizuku.manager.ui.components.actions.OmniTextButton
+import moe.shizuku.manager.ui.components.actions.OmniTonalButton
+import moe.shizuku.manager.ui.components.communication.OmniEmptyState
+import moe.shizuku.manager.ui.components.communication.OmniLoadingState
+import moe.shizuku.manager.ui.components.communication.OmniStatusBadge
+import moe.shizuku.manager.ui.components.communication.OmniStatusTone
+import moe.shizuku.manager.ui.components.containment.OmniConfirmDialog
+import moe.shizuku.manager.ui.components.containment.OmniExpressiveCard
+import moe.shizuku.manager.ui.components.containment.OmniFilledCard
+import moe.shizuku.manager.ui.theme.OmniShapes
+import moe.shizuku.manager.ui.theme.OmniSpacing
 
 @Composable
 fun StoreCategoryView(
@@ -96,23 +107,18 @@ fun StoreCategoryView(
     }
 
     if (!disclaimerDismissed && !disclaimerText.isNullOrBlank()) {
-        AlertDialog(
-            onDismissRequest = {
-                context.getSharedPreferences("store_prefs", android.content.Context.MODE_PRIVATE)
-                    .edit().putBoolean("ax_disclaimer_seen", true).apply()
-                disclaimerDismissed = true
-            },
-            title = { Text("Disclaimer") },
-            text = { Text(disclaimerText) },
-            confirmButton = {
-                Button(onClick = {
-                    context.getSharedPreferences("store_prefs", android.content.Context.MODE_PRIVATE)
-                        .edit().putBoolean("ax_disclaimer_seen", true).apply()
-                    disclaimerDismissed = true
-                }) {
-                    Text("I Understand")
-                }
-            }
+        val acknowledgeDisclaimer = {
+            context.getSharedPreferences("store_prefs", android.content.Context.MODE_PRIVATE)
+                .edit().putBoolean("ax_disclaimer_seen", true).apply()
+            disclaimerDismissed = true
+        }
+        OmniConfirmDialog(
+            title = "Disclaimer",
+            message = disclaimerText,
+            confirmLabel = "I Understand",
+            dismissLabel = "Close",
+            onConfirm = acknowledgeDisclaimer,
+            onDismiss = acknowledgeDisclaimer
         )
     }
 
@@ -214,18 +220,23 @@ fun StoreCategoryView(
 
         if (loading) {
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator()
+                OmniLoadingState(message = "Loading store catalog...")
             }
         } else if (filtered.isEmpty()) {
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Text(emptyMessage, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                OmniEmptyState(
+                    title = "Nothing here yet",
+                    description = emptyMessage,
+                    actionLabel = "Refresh",
+                    onAction = { load(force = true) }
+                )
             }
         } else {
             LazyColumn(
                 state = listState,
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 112.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                contentPadding = PaddingValues(start = OmniSpacing.ScreenHorizontal, end = OmniSpacing.ScreenHorizontal, top = OmniSpacing.Sm, bottom = 112.dp),
+                verticalArrangement = Arrangement.spacedBy(OmniSpacing.Md)
             ) {
                 items(filtered, key = { it.id }) { item ->
                     val isInstalled = installedModuleIds.any { id -> item.title.contains(id, true) }
@@ -383,28 +394,28 @@ fun ShizukuAuthorizedAppsView(modifier: Modifier = Modifier) {
 
     if (loading) {
         Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            CircularProgressIndicator()
+            OmniLoadingState(message = "Loading authorized apps...")
         }
     } else if (packages.isEmpty()) {
         Column(
             modifier = modifier
                 .fillMaxSize()
-                .padding(24.dp),
+                .padding(OmniSpacing.Xxl),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Top
         ) {
             Spacer(Modifier.height(48.dp))
 
-            ElevatedCard(
+            OmniExpressiveCard(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(28.dp)
+                shape = OmniShapes.ExtraLarge
             ) {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(24.dp),
+                        .padding(OmniSpacing.Xxl),
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                    verticalArrangement = Arrangement.spacedBy(OmniSpacing.Md)
                 ) {
                     Icon(
                         imageVector = Icons.Outlined.Extension,
@@ -431,7 +442,7 @@ fun ShizukuAuthorizedAppsView(modifier: Modifier = Modifier) {
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
 
-                    FilledTonalButton(
+                    OmniTonalButton(
                         onClick = {
                             scope.launch {
                                 loading = true
@@ -456,36 +467,50 @@ fun ShizukuAuthorizedAppsView(modifier: Modifier = Modifier) {
             contentPadding = PaddingValues(vertical = 8.dp)
         ) {
             item(key = "auth_updates_header") {
-                Surface(
-                    shape = RoundedCornerShape(14.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                OmniFilledCard(
+                    shape = OmniShapes.Medium,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 12.dp, vertical = 6.dp)
+                        .padding(horizontal = OmniSpacing.Md, vertical = OmniSpacing.Xs)
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = OmniSpacing.Lg, vertical = OmniSpacing.Md),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "Authorized Apps & Updates",
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.SemiBold
-                            )
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(OmniSpacing.Xs)
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(OmniSpacing.Sm)
+                            ) {
+                                Text(
+                                    text = "Authorized Apps & Updates",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                                if (updatableByPkg.isNotEmpty()) {
+                                    OmniStatusBadge(
+                                        label = "${updatableByPkg.size} update(s)",
+                                        tone = OmniStatusTone.WARNING
+                                    )
+                                }
+                            }
                             Text(
                                 text = if (updatableByPkg.isEmpty()) {
                                     "${packages.size} authorized • Tap check for plugin/app updates"
                                 } else {
-                                    "${updatableByPkg.size} update(s) available"
+                                    "${packages.size} authorized • Updates ready"
                                 },
                                 style = MaterialTheme.typography.bodySmall,
-                                color = if (updatableByPkg.isNotEmpty()) MaterialTheme.colorScheme.primary
-                                else MaterialTheme.colorScheme.onSurfaceVariant
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
-                        TextButton(
+                        OmniTextButton(
                             enabled = !checkingUpdates,
                             onClick = {
                                 scope.launch {
@@ -504,31 +529,44 @@ fun ShizukuAuthorizedAppsView(modifier: Modifier = Modifier) {
             if (updatableByPkg.isNotEmpty()) {
                 updatableByPkg.values.forEach { plugin ->
                     item(key = "update_${plugin.id}") {
-                        Surface(
-                            shape = RoundedCornerShape(12.dp),
-                            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f),
+                        OmniExpressiveCard(
+                            shape = OmniShapes.CardCompact,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 12.dp, vertical = 4.dp)
+                                .padding(horizontal = OmniSpacing.Md, vertical = OmniSpacing.Xs)
                         ) {
                             Row(
-                                modifier = Modifier.padding(12.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(OmniSpacing.Md),
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = "${plugin.name} update available",
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        fontWeight = FontWeight.SemiBold
-                                    )
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    verticalArrangement = Arrangement.spacedBy(OmniSpacing.Xs)
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(OmniSpacing.Sm)
+                                    ) {
+                                        Text(
+                                            text = plugin.name,
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            fontWeight = FontWeight.SemiBold
+                                        )
+                                        OmniStatusBadge(
+                                            label = "Update",
+                                            tone = OmniStatusTone.INFO
+                                        )
+                                    }
                                     Text(
                                         text = plugin.definition.packageName.orEmpty(),
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
-                                FilledTonalButton(
+                                OmniTonalButton(
                                     onClick = {
                                         scope.launch {
                                             val prep = moe.shizuku.manager.feature.plugin.LabPluginManager

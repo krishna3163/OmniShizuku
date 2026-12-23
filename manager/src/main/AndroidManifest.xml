@@ -297,7 +297,7 @@
             android:taskAffinity=""
             android:label="@string/install_action"
             android:noHistory="true"
-            android:theme="@style/GrantPermissions">
+            android:theme="@style/DialogActivityTheme">
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <action android:name="android.intent.action.INSTALL_PACKAGE" />
@@ -797,7 +797,7 @@
         <service
             android:name="androidx.work.impl.foreground.SystemForegroundService"
             android:exported="false"
-            android:foregroundServiceType="specialUse" />
+            android:foregroundServiceType="specialUse|dataSync" />
 
         <!-- Settings Quick Settings Tiles -->
         <service android:name=".tile.SettingsSearchTileService" android:icon="@drawable/ic_tile_settings_search" android:label="@string/tile_settings_search" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE" android:exported="true"><intent-filter><action android:name="android.service.quicksettings.action.QS_TILE"/></intent-filter></service>

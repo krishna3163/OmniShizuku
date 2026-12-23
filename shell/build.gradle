@@ -8,7 +8,9 @@ android {
     defaultConfig {
         versionCode rootProject.ext.versionCode
         versionName rootProject.ext.versionName
-        buildConfigField "String", "MANAGER_APPLICATION_ID", "\"com.krishna.omnishizuku\""
+        def isShizukuCompat = project.findProperty('shizukuCompat')?.toString()?.toBoolean() ?: false
+        def managerApplicationId = isShizukuCompat ? "moe.shizuku.privileged.api" : "com.krishna.omnishizuku"
+        buildConfigField "String", "MANAGER_APPLICATION_ID", "\"${managerApplicationId}\""
     }
     buildTypes {
         debug {
