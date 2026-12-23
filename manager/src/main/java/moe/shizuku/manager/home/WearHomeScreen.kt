@@ -24,6 +24,7 @@ import androidx.compose.material.icons.rounded.Usb
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.wear.compose.foundation.lazy.TransformingLazyColumn
@@ -71,7 +72,7 @@ internal fun WearHomeScreen(
     val running = status.isRunning
     val canUseWirelessAdb = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R || EnvironmentUtils.getAdbTcpPort() > 0
     val authorizedApps = grantedResource?.data?.let {
-        stringResource(R.plurals.home_app_management_authorized_apps_count, it, it)
+        pluralStringResource(R.plurals.home_app_management_authorized_apps_count, it, it)
     } ?: "Authorized apps: loading"
     val diagnostics = buildString {
         appendLine("Shizuku running: $running")

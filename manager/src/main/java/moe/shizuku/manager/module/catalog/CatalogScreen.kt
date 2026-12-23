@@ -214,7 +214,7 @@ fun CatalogScreen(onNavigateUp: () -> Unit) {
                     onBack = { detailModule = null },
                     onInstall = { showInstallDialog = activeModule },
                     onViewOnGitHub = {
-                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(activeModule.repoUrl)))
+                        moe.shizuku.manager.utils.CustomTabsHelper.launchUrlOrCopy(context, activeModule.repoUrl)
                     },
                     onRefreshInstalled = {
                         scope.launch { installedIds = AdbModuleManager.listModules(context).map { it.id }.toSet() }
@@ -251,7 +251,7 @@ fun CatalogScreen(onNavigateUp: () -> Unit) {
                     },
                     onInstall = { showInstallDialog = it },
                     onViewOnGitHub = {
-                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(it.repoUrl)))
+                        moe.shizuku.manager.utils.CustomTabsHelper.launchUrlOrCopy(context, it.repoUrl)
                     },
                     onEditToken = { showTokenDialog = true },
                     onNavigateUp = onNavigateUp
@@ -1000,7 +1000,7 @@ private fun StyledText(
             style = if (colorSpecified) styleWithWeight.copy(color = color) else styleWithWeight,
             modifier = modifier.clickable {
                 annotated.getStringAnnotations("URL", 0, annotated.length).firstOrNull()?.let {
-                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(it.item)))
+                    moe.shizuku.manager.utils.CustomTabsHelper.launchUrlOrCopy(context, it.item)
                 }
             }
         )
