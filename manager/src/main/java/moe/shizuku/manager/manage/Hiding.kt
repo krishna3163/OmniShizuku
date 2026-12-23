@@ -144,6 +144,7 @@ object Hiding {
     private const val PREF_DISABLED = "hiding_disabled_signals"
     private const val PREF_HIDDEN_SINCE = "hiding_since"
     private const val PREF_RESTART_ON_OPEN = "hiding_restart_on_open"
+    private const val PREF_APPLIED_HIDDEN_KEYS = "hiding_applied_hidden_keys"
 
     const val ACTION_RESTORE_HIDING = "moe.shizuku.manager.action.RESTORE_HIDING"
     const val ACTION_RESUME_HIDING = "moe.shizuku.manager.action.RESUME_HIDING"
@@ -203,10 +204,41 @@ object Hiding {
      */
     fun canWatch(): Boolean = hasUsageAccess() || shellAvailable()
 
+    /**
+     * Android 17 (SDK 37+) redacts these global debugging flags to "0" for non-privileged callers
+     * even when enabled. Reading them back cannot tell whether hiding was actually applied, so
+     * track successful writes explicitly instead of treating a redacted "0" as already hidden.
+     */
+    private fun isRedactedOnThisOs(key: SettingKey): Boolean =
+        Build.VERSION.SDK_INT >= 37 &&
+            key.namespace == "global" &&
+            (key.name == "development_settings_enabled" ||
+                key.name == "adb_enabled" ||
+                key.name == "adb_wifi_enabled")
+
+    private fun appliedHiddenKeys(): Set<String> =
+        ShizukuSettings.getPreferences()
+            .getStringSet(PREF_APPLIED_HIDDEN_KEYS, emptySet())
+            .orEmpty()
+            .toSet()
+
+    private fun markKeyHiddenState(key: SettingKey, hidden: Boolean) {
+        val current = appliedHiddenKeys().toMutableSet()
+        val changed = if (hidden) current.add(key.id) else current.remove(key.id)
+        if (changed) {
+            ShizukuSettings.getPreferences().edit()
+                .putStringSet(PREF_APPLIED_HIDDEN_KEYS, current)
+                .apply()
+        }
+    }
+
     /** A signal is hidden only when every one of its keys says so, or when the tunnel is down. */
     fun isHidden(signal: Signal): Boolean = when (signal) {
         Signal.VPN -> vpnTakenDown()
-        else -> signal.keys.all { readKey(it) == it.hidden }
+        else -> signal.keys.all { key ->
+            if (isRedactedOnThisOs(key)) key.id in appliedHiddenKeys()
+            else readKey(key) == key.hidden
+        }
     }
 
     /** The apps this signal is hidden for. */
@@ -671,7 +703,13 @@ object Hiding {
             if (!saved.containsKey(key.id)) {
                 val current = readKey(key)
                 // What the setting says now is only an original if it is not already the lie.
-                if (trustworthy(key, current)) saved[key.id] = current
+                // On Android 17 (SDK 37+), redacted debugging flags always read back as "0";
+                // fall back to the key's visible value so restore() can re-enable it on exit.
+                if (trustworthy(key, current)) {
+                    saved[key.id] = current
+                } else if (isRedactedOnThisOs(key) && key.visible != null) {
+                    saved[key.id] = key.visible
+                }
             }
         }
         writeOriginals(signal, saved)
@@ -951,7 +989,13 @@ object Hiding {
         }
         // Read back, always: a write the provider accepted is not the same as a setting the
         // platform is using, and the switches have to be able to say which happened.
-        put && readKey(key) == value
+        // Exception: on Android 17 (SDK 37+), redacted global debugging flags always read back
+        // as "0", so trust the provider return value and record the applied hidden state.
+        val ok = if (isRedactedOnThisOs(key)) put else (put && readKey(key) == value)
+        if (ok && isRedactedOnThisOs(key)) {
+            markKeyHiddenState(key, value == key.hidden)
+        }
+        ok
     }.getOrDefault(false)
 
     /**
