@@ -45,7 +45,7 @@ private fun Modifier.expressivePressScale(
     val pressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
         targetValue = if (pressed && !reducedMotion) 0.96f else 1f,
-        animationSpec = OmniMotion.fastSpatialSpring(),
+        animationSpec = OmniMotion.fastSpatialSpec(reducedMotion),
         label = "omni_press_scale"
     )
     return graphicsLayer {
@@ -67,6 +67,31 @@ fun OmniPrimaryButton(
         enabled = enabled,
         shape = OmniShapes.Button,
         contentPadding = DefaultContentPadding,
+        interactionSource = interactionSource,
+        modifier = modifier
+            .defaultMinSize(minHeight = OmniSpacing.TouchTargetMin)
+            .expressivePressScale(interactionSource),
+        content = content
+    )
+}
+
+@Composable
+fun OmniDestructiveButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    content: @Composable RowScope.() -> Unit
+) {
+    val interactionSource = remember { MutableInteractionSource() }
+    Button(
+        onClick = onClick,
+        enabled = enabled,
+        shape = OmniShapes.Button,
+        contentPadding = DefaultContentPadding,
+        colors = ButtonDefaults.buttonColors(
+            containerColor = MaterialTheme.colorScheme.error,
+            contentColor = MaterialTheme.colorScheme.onError
+        ),
         interactionSource = interactionSource,
         modifier = modifier
             .defaultMinSize(minHeight = OmniSpacing.TouchTargetMin)
@@ -284,7 +309,8 @@ fun OmniSegmentedButtonRow(
                 selected = index == selectedIndex,
                 onClick = { onSelect(index) },
                 shape = SegmentedButtonDefaults.itemShape(index = index, count = options.size),
-                label = { Text(label) }
+                label = { Text(label) },
+                modifier = Modifier.defaultMinSize(minHeight = OmniSpacing.TouchTargetMin)
             )
         }
     }

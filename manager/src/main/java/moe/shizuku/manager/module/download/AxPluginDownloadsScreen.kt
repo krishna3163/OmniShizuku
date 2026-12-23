@@ -1,6 +1,7 @@
 package moe.shizuku.manager.module.download
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -11,15 +12,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ElevatedCard
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -35,10 +29,20 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import moe.shizuku.manager.ui.components.actions.OmniOutlinedButton
+import moe.shizuku.manager.ui.components.actions.OmniPrimaryButton
+import moe.shizuku.manager.ui.components.actions.OmniTextButton
+import moe.shizuku.manager.ui.components.communication.OmniEmptyState
+import moe.shizuku.manager.ui.components.communication.OmniLinearProgress
+import moe.shizuku.manager.ui.components.communication.OmniStatusBadge
+import moe.shizuku.manager.ui.components.communication.OmniStatusTone
+import moe.shizuku.manager.ui.components.containment.OmniConfirmDialog
+import moe.shizuku.manager.ui.components.containment.OmniExpressiveCard
+import moe.shizuku.manager.ui.theme.OmniSpacing
 import java.io.File
 
 /**
- * Persistent Material 3 Downloads screen for AxManager plugin packages.
+ * Persistent Material 3 Expressive Downloads screen for AxManager plugin packages.
  *
  * Observes [PluginDownloadManager.observeDownloads] (`StateFlow`) directly.
  * No composable coroutine owns any download transfer, so active downloads continue across
@@ -57,51 +61,31 @@ fun AxPluginDownloadsScreen(
 
     var pendingRemove by remember { mutableStateOf<PluginDownloadRecord?>(null) }
 
-    if (pendingRemove != null) {
-        val target = pendingRemove!!
-        AlertDialog(
-            onDismissRequest = { pendingRemove = null },
-            title = { Text("Remove downloaded package?") },
-            text = {
-                Text("This removes ${target.pluginName} (v${target.version}) from Downloads and deletes its saved ZIP file.")
-            },
-            confirmButton = {
-                Button(onClick = {
-                    val removeId = target.downloadId
-                    pendingRemove = null
-                    scope.launch(Dispatchers.IO) {
-                        PluginDownloadManager.remove(context, removeId, deleteFiles = true)
-                    }
-                }) {
-                    Text("Remove")
+    pendingRemove?.let { target ->
+        OmniConfirmDialog(
+            title = "Remove downloaded package?",
+            message = "This removes ${target.pluginName} (v${target.version}) from Downloads and deletes its saved ZIP file.",
+            confirmLabel = "Remove",
+            dismissLabel = "Cancel",
+            onConfirm = {
+                val removeId = target.downloadId
+                pendingRemove = null
+                scope.launch(Dispatchers.IO) {
+                    PluginDownloadManager.remove(context, removeId, deleteFiles = true)
                 }
             },
-            dismissButton = {
-                TextButton(onClick = { pendingRemove = null }) {
-                    Text("Cancel")
-                }
-            }
+            onDismiss = { pendingRemove = null }
         )
     }
 
     if (downloads.isEmpty()) {
-        Column(
-            modifier = modifier
-                .fillMaxSize()
-                .padding(24.dp),
-            verticalArrangement = Arrangement.Center,
-            horizontalAlignment = Alignment.CenterHorizontally
+        Box(
+            modifier = modifier.fillMaxSize(),
+            contentAlignment = Alignment.Center
         ) {
-            Text(
-                text = "No plugin downloads yet",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold
-            )
-            Spacer(modifier = Modifier.height(6.dp))
-            Text(
-                text = "Active and completed AxManager plugin downloads stay visible here even after restarting OmniShizuku.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+            OmniEmptyState(
+                title = "No plugin downloads yet",
+                description = "Active and completed AxManager plugin downloads stay visible here even after restarting OmniShizuku."
             )
         }
         return
@@ -109,8 +93,8 @@ fun AxPluginDownloadsScreen(
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        contentPadding = PaddingValues(OmniSpacing.Lg),
+        verticalArrangement = Arrangement.spacedBy(OmniSpacing.Md)
     ) {
         items(downloads, key = { it.downloadId }) { record ->
             DownloadRecordCard(
@@ -167,8 +151,8 @@ private fun DownloadRecordCard(
         }
     }
 
-    ElevatedCard(modifier = Modifier.fillMaxWidth()) {
-        Column(modifier = Modifier.padding(16.dp)) {
+    OmniExpressiveCard(modifier = Modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.padding(OmniSpacing.CardPadding)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -188,33 +172,25 @@ private fun DownloadRecordCard(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-                Surface(
-                    shape = MaterialTheme.shapes.small,
-                    color = when (record.status) {
-                        PluginDownloadStatus.COMPLETED -> MaterialTheme.colorScheme.primaryContainer
-                        PluginDownloadStatus.FAILED -> MaterialTheme.colorScheme.errorContainer
-                        else -> MaterialTheme.colorScheme.secondaryContainer
+                OmniStatusBadge(
+                    label = record.status.name,
+                    tone = when (record.status) {
+                        PluginDownloadStatus.COMPLETED -> OmniStatusTone.SUCCESS
+                        PluginDownloadStatus.FAILED,
+                        PluginDownloadStatus.CANCELLED -> OmniStatusTone.ERROR
+                        PluginDownloadStatus.PAUSED -> OmniStatusTone.WARNING
+                        else -> OmniStatusTone.INFO
                     }
-                ) {
-                    Text(
-                        text = record.status.name,
-                        style = MaterialTheme.typography.labelSmall,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                    )
-                }
+                )
             }
 
             Spacer(modifier = Modifier.height(10.dp))
 
             if (record.status.isActive || record.status == PluginDownloadStatus.PAUSED) {
-                if (progressPct >= 0) {
-                    LinearProgressIndicator(
-                        progress = { (progressPct / 100f).coerceIn(0f, 1f) },
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                } else {
-                    LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-                }
+                OmniLinearProgress(
+                    progress = if (progressPct >= 0) (progressPct / 100f).coerceIn(0f, 1f) else null,
+                    modifier = Modifier.fillMaxWidth()
+                )
                 Spacer(modifier = Modifier.height(6.dp))
             }
 
@@ -233,23 +209,23 @@ private fun DownloadRecordCard(
                 )
             }
 
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(OmniSpacing.Md))
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(OmniSpacing.Sm)
             ) {
                 when (record.status) {
                     PluginDownloadStatus.QUEUED,
                     PluginDownloadStatus.CONNECTING,
                     PluginDownloadStatus.DOWNLOADING,
                     PluginDownloadStatus.RETRYING -> {
-                        OutlinedButton(onClick = onPause) { Text("Pause") }
-                        TextButton(onClick = onCancel) { Text("Cancel") }
+                        OmniOutlinedButton(onClick = onPause) { Text("Pause") }
+                        OmniTextButton(onClick = onCancel) { Text("Cancel") }
                     }
                     PluginDownloadStatus.PAUSED -> {
-                        Button(onClick = onResume) { Text("Resume") }
-                        TextButton(onClick = onCancel) { Text("Cancel") }
+                        OmniPrimaryButton(onClick = onResume) { Text("Resume") }
+                        OmniTextButton(onClick = onCancel) { Text("Cancel") }
                     }
                     PluginDownloadStatus.VERIFYING -> {
                         Text(
@@ -258,13 +234,13 @@ private fun DownloadRecordCard(
                         )
                     }
                     PluginDownloadStatus.COMPLETED -> {
-                        Button(onClick = onInstall) { Text("Install") }
-                        TextButton(onClick = onRemove) { Text("Remove") }
+                        OmniPrimaryButton(onClick = onInstall) { Text("Install") }
+                        OmniTextButton(onClick = onRemove) { Text("Remove") }
                     }
                     PluginDownloadStatus.FAILED,
                     PluginDownloadStatus.CANCELLED -> {
-                        Button(onClick = onRetry) { Text("Retry") }
-                        TextButton(onClick = onRemove) { Text("Remove") }
+                        OmniPrimaryButton(onClick = onRetry) { Text("Retry") }
+                        OmniTextButton(onClick = onRemove) { Text("Remove") }
                     }
                 }
             }

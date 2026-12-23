@@ -38,17 +38,14 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.ui.draw.clip
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.SnackbarDuration
@@ -91,6 +88,9 @@ import moe.shizuku.manager.module.ModuleWebViewActivity
 import moe.shizuku.manager.security.safety.AntivirusVerdict
 import java.util.Locale
 import androidx.compose.foundation.layout.wrapContentSize
+import moe.shizuku.manager.ui.components.actions.OmniOutlinedButton
+import moe.shizuku.manager.ui.components.actions.OmniTonalButton
+import moe.shizuku.manager.ui.components.communication.OmniLinearProgress
 
 private enum class StoreFilter(val label: String) {
     ALL("All"),
@@ -289,7 +289,7 @@ fun LabsStoreScreen(
         )
 
         if (loading) {
-            LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+            OmniLinearProgress(progress = null, modifier = Modifier.fillMaxWidth())
         }
 
         Box(modifier = Modifier.weight(1f)) {
@@ -341,7 +341,7 @@ fun LabsStoreScreen(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    FilledTonalButton(
+                    OmniTonalButton(
                         enabled = busyEntryId == null,
                         onClick = {
                             zipPicker.launch(
@@ -359,7 +359,7 @@ fun LabsStoreScreen(
                         Spacer(Modifier.width(6.dp))
                         Text("Scan ZIP / APK", maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
-                    OutlinedButton(
+                    OmniOutlinedButton(
                         onClick = { showUploadDialog = true },
                         modifier = Modifier.weight(1f)
                     ) {
@@ -762,15 +762,15 @@ private fun PluginCardContent(
                         }
                     }
                     if (busyProgress != null) {
-                        LinearProgressIndicator(
-                            progress = { animatedProg },
+                        OmniLinearProgress(progress = animatedProg,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(6.dp)
                                 .clip(RoundedCornerShape(3.dp))
                         )
                     } else {
-                        LinearProgressIndicator(
+                        OmniLinearProgress(
+                            progress = null,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(6.dp)
@@ -779,7 +779,7 @@ private fun PluginCardContent(
                     }
                 }
             } else if (installedMatch != null) {
-                FilledTonalButton(onClick = {
+                OmniTonalButton(onClick = {
                     hapticView.performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP)
                     onLaunch()
                 }) {
@@ -787,7 +787,7 @@ private fun PluginCardContent(
                     Spacer(Modifier.width(4.dp))
                     Text("Open")
                 }
-                OutlinedButton(onClick = {
+                OmniOutlinedButton(onClick = {
                     hapticView.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
                     onUninstall()
                 }) {
@@ -796,7 +796,7 @@ private fun PluginCardContent(
                     Text("Uninstall")
                 }
             } else {
-                FilledTonalButton(onClick = {
+                OmniTonalButton(onClick = {
                     hapticView.performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP)
                     onInstall()
                 }) {

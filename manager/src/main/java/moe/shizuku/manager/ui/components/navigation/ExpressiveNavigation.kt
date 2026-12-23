@@ -7,20 +7,28 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.LargeTopAppBar
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationDrawerItem
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
+import androidx.compose.material3.PermanentDrawerSheet
+import androidx.compose.material3.PermanentNavigationDrawer
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import moe.shizuku.manager.ui.theme.LocalTelevision
+import moe.shizuku.manager.ui.theme.OmniSpacing
 
 data class OmniNavDestination(
     val id: String,
@@ -81,8 +89,11 @@ fun OmniLargeTopAppBar(
 }
 
 /**
- * Adaptive navigation container switching between bottom [NavigationBar] (compact width < 600dp)
- * and side [NavigationRail] (medium/expanded width >= 600dp).
+ * Three-tier adaptive navigation scaffold:
+ * - Compact (`< 600dp`, phones): bottom [NavigationBar] for one-handed reachability.
+ * - Medium (`600dp..839dp`, foldables/portrait tablets) or TV: side [NavigationRail].
+ * - Expanded (`>= 840dp`, landscape tablets/desktop): [PermanentNavigationDrawer] with
+ *   a centered content ceiling (`1200dp`) so cards never stretch excessively.
  */
 @Composable
 fun OmniAdaptiveNavigationScaffold(
@@ -95,53 +106,101 @@ fun OmniAdaptiveNavigationScaffold(
     snackbarHost: @Composable () -> Unit = {},
     content: @Composable (PaddingValues) -> Unit
 ) {
+    val isTelevision = LocalTelevision.current
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
-        val useRail = maxWidth >= 600.dp
-        if (useRail) {
-            Scaffold(
-                topBar = topBar,
-                floatingActionButton = floatingActionButton,
-                snackbarHost = snackbarHost
-            ) { innerPadding ->
-                Row(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
-                    NavigationRail(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow
-                    ) {
-                        destinations.forEach { dest ->
-                            NavigationRailItem(
-                                selected = dest.id == selectedId,
-                                onClick = { onSelect(dest.id) },
-                                icon = dest.icon,
-                                label = { Text(dest.label) }
-                            )
+        val isExpanded = maxWidth >= 840.dp && !isTelevision
+        val useRail = (maxWidth >= 600.dp && !isExpanded) || isTelevision
+
+        when {
+            isExpanded -> {
+                PermanentNavigationDrawer(
+                    drawerContent = {
+                        PermanentDrawerSheet(
+                            modifier = Modifier.width(240.dp),
+                            drawerContainerColor = MaterialTheme.colorScheme.surfaceContainerLow
+                        ) {
+                            destinations.forEach { dest ->
+                                NavigationDrawerItem(
+                                    selected = dest.id == selectedId,
+                                    onClick = { onSelect(dest.id) },
+                                    icon = dest.icon,
+                                    label = { Text(dest.label) },
+                                    modifier = Modifier.padding(horizontal = OmniSpacing.Md, vertical = OmniSpacing.Xxs)
+                                )
+                            }
                         }
                     }
-                    Box(modifier = Modifier.weight(1f).fillMaxSize()) {
-                        content(PaddingValues(0.dp))
+                ) {
+                    Scaffold(
+                        topBar = topBar,
+                        floatingActionButton = floatingActionButton,
+                        snackbarHost = snackbarHost
+                    ) { innerPadding ->
+                        Box(
+                            contentAlignment = Alignment.TopCenter,
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(innerPadding)
+                        ) {
+                            Box(modifier = Modifier.widthIn(max = 1200.dp).fillMaxSize()) {
+                                content(PaddingValues(0.dp))
+                            }
+                        }
                     }
                 }
             }
-        } else {
-            Scaffold(
-                topBar = topBar,
-                floatingActionButton = floatingActionButton,
-                snackbarHost = snackbarHost,
-                bottomBar = {
-                    NavigationBar(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow
-                    ) {
-                        destinations.forEach { dest ->
-                            NavigationBarItem(
-                                selected = dest.id == selectedId,
-                                onClick = { onSelect(dest.id) },
-                                icon = dest.icon,
-                                label = { Text(dest.label) }
-                            )
+            useRail -> {
+                Scaffold(
+                    topBar = topBar,
+                    floatingActionButton = floatingActionButton,
+                    snackbarHost = snackbarHost
+                ) { innerPadding ->
+                    Row(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
+                        NavigationRail(
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+                        ) {
+                            destinations.forEach { dest ->
+                                NavigationRailItem(
+                                    selected = dest.id == selectedId,
+                                    onClick = { onSelect(dest.id) },
+                                    icon = dest.icon,
+                                    label = { Text(dest.label) }
+                                )
+                            }
+                        }
+                        Box(
+                            contentAlignment = Alignment.TopCenter,
+                            modifier = Modifier.weight(1f).fillMaxSize()
+                        ) {
+                            Box(modifier = Modifier.widthIn(max = 1200.dp).fillMaxSize()) {
+                                content(PaddingValues(0.dp))
+                            }
                         }
                     }
-                },
-                content = content
-            )
+                }
+            }
+            else -> {
+                Scaffold(
+                    topBar = topBar,
+                    floatingActionButton = floatingActionButton,
+                    snackbarHost = snackbarHost,
+                    bottomBar = {
+                        NavigationBar(
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+                        ) {
+                            destinations.forEach { dest ->
+                                NavigationBarItem(
+                                    selected = dest.id == selectedId,
+                                    onClick = { onSelect(dest.id) },
+                                    icon = dest.icon,
+                                    label = { Text(dest.label) }
+                                )
+                            }
+                        }
+                    },
+                    content = content
+                )
+            }
         }
     }
 }

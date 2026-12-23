@@ -55,20 +55,17 @@ import moe.shizuku.manager.module.StoreMetadataPill
 import moe.shizuku.manager.module.rememberStorePillPalette
 import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.ui.draw.clip
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -126,6 +123,9 @@ import moe.shizuku.manager.ui.component.PillButtonQuiet
 import moe.shizuku.manager.ui.component.cardOutline
 import moe.shizuku.manager.ui.theme.OmniTokens
 import moe.shizuku.manager.utils.CustomTabsHelper
+import moe.shizuku.manager.ui.components.actions.OmniPrimaryButton
+import moe.shizuku.manager.ui.components.actions.OmniTonalButton
+import moe.shizuku.manager.ui.components.communication.OmniLinearProgress
 
 /** What a catalog lists. */
 enum class CatalogKind {
@@ -247,12 +247,11 @@ private fun <T> CatalogFilter(
     var open by remember { mutableStateOf(false) }
 
     Box(modifier = modifier) {
-        FilledTonalButton(
+        OmniTonalButton(
             onClick = { open = true },
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(min = 48.dp),
-            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
         ) {
             Column(horizontalAlignment = Alignment.Start) {
                 Text(
@@ -699,7 +698,7 @@ fun CatalogScreen(
                                     textAlign = TextAlign.Center
                                 )
                                 if (repos == null && error != null) {
-                                    FilledTonalButton(onClick = ::refreshCatalog) {
+                                    OmniTonalButton(onClick = ::refreshCatalog) {
                                         Text(stringResource(R.string.modules_repo_retry))
                                     }
                                 }
@@ -837,13 +836,12 @@ fun CatalogScreen(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
-                                    Button(
+                                    OmniPrimaryButton(
                                         onClick = { apkUrl?.let { installApk(repo, it) } },
                                         modifier = Modifier
                                             .weight(1f)
                                             .heightIn(min = 48.dp),
                                         enabled = apkUrl != null && installing != repo.fullName && downloading != repo.fullName,
-                                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp)
                                     ) {
                                         Icon(Icons.Filled.SystemUpdate, contentDescription = null, modifier = Modifier.size(18.dp))
                                         Text(
@@ -855,13 +853,12 @@ fun CatalogScreen(
                                             style = MaterialTheme.typography.labelLarge
                                         )
                                     }
-                                    FilledTonalButton(
+                                    OmniTonalButton(
                                         onClick = { downloadPrompt = repo },
                                         modifier = Modifier
                                             .weight(1f)
                                             .heightIn(min = 48.dp),
                                         enabled = apkUrl != null && installing != repo.fullName && downloading != repo.fullName,
-                                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp)
                                     ) {
                                         Icon(Icons.Filled.Download, contentDescription = null, modifier = Modifier.size(18.dp))
                                         Text(
@@ -896,7 +893,7 @@ fun CatalogScreen(
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(stringResource(R.string.catalog_download_choice_message, repo.name))
-                    Button(
+                    OmniPrimaryButton(
                         onClick = {
                             downloadPrompt = null
                             installApk(repo, apkUrl)
@@ -907,7 +904,7 @@ fun CatalogScreen(
                         Icon(Icons.Filled.SystemUpdate, contentDescription = null)
                         Text(stringResource(R.string.catalog_install_now), modifier = Modifier.padding(start = 8.dp))
                     }
-                    FilledTonalButton(
+                    OmniTonalButton(
                         onClick = {
                             downloadPrompt = null
                             downloadApk(repo, apkUrl)
@@ -1192,15 +1189,15 @@ private fun CatalogDetailsPager(
                         )
                         Spacer(Modifier.height(10.dp))
                         if (transferProgress != null) {
-                            LinearProgressIndicator(
-                                progress = { animatedProg },
+                            OmniLinearProgress(progress = animatedProg,
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .height(6.dp)
                                     .clip(RoundedCornerShape(3.dp))
                             )
                         } else {
-                            LinearProgressIndicator(
+                            OmniLinearProgress(
+                                progress = null,
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .height(6.dp)
@@ -1213,9 +1210,8 @@ private fun CatalogDetailsPager(
                 // Full-width pill Install & Download actions (matching Per-App Language screenshot layout)
                 item {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(
+                        OmniPrimaryButton(
                             onClick = { onInstall(repo) },
-                            shape = RoundedCornerShape(percent = 50),
                             modifier = Modifier.fillMaxWidth(),
                             enabled = !release?.apkUrl.isNullOrBlank() && !isInstalling && !isDownloading
                         ) {
@@ -1226,18 +1222,16 @@ private fun CatalogDetailsPager(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            FilledTonalButton(
+                            OmniTonalButton(
                                 onClick = { onDownload(repo) },
-                                shape = RoundedCornerShape(percent = 50),
                                 modifier = Modifier.weight(1f),
                                 enabled = !release?.apkUrl.isNullOrBlank() && !isInstalling && !isDownloading
                             ) {
                                 Icon(Icons.Filled.Download, contentDescription = null)
                                 Text("Download APK", Modifier.padding(start = 6.dp))
                             }
-                            FilledTonalButton(
+                            OmniTonalButton(
                                 onClick = { onOpenGitHub(repo) },
-                                shape = RoundedCornerShape(percent = 50),
                                 modifier = Modifier.weight(1f)
                             ) {
                                 Icon(Icons.AutoMirrored.Outlined.OpenInNew, contentDescription = null)

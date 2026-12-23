@@ -17,7 +17,6 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Share
-import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -53,7 +52,8 @@ import moe.shizuku.manager.manage.AppAuditResult
 import moe.shizuku.manager.manage.InstalledPackages
 import moe.shizuku.manager.manage.RiskLevel
 import moe.shizuku.manager.manage.UnusedApp
-import moe.shizuku.manager.ui.theme.OmniTokens
+import moe.shizuku.manager.ui.components.actions.OmniPrimaryButton
+import moe.shizuku.manager.ui.theme.OmniDesignTokens
 
 /**
  * The audit behind the Apps list's shield: which apps hold sensitive access, which have not been
@@ -230,7 +230,7 @@ fun AppAuditScreen(
                                     fontWeight = FontWeight.Bold,
                                     color = when (result.level) {
                                         RiskLevel.HIGH -> MaterialTheme.colorScheme.error
-                                        RiskLevel.MEDIUM -> OmniTokens.brandPrimary()
+                                        RiskLevel.MEDIUM -> OmniDesignTokens.colors.warning
                                         RiskLevel.LOW -> MaterialTheme.colorScheme.onSurfaceVariant
                                     }
                                 )
@@ -240,7 +240,7 @@ fun AppAuditScreen(
                                 style = MaterialTheme.typography.labelMedium,
                                 color = when (result.level) {
                                     RiskLevel.HIGH -> MaterialTheme.colorScheme.error
-                                    RiskLevel.MEDIUM -> OmniTokens.brandPrimary()
+                                    RiskLevel.MEDIUM -> OmniDesignTokens.colors.warning
                                     RiskLevel.LOW -> MaterialTheme.colorScheme.onSurfaceVariant
                                 }
                             )
@@ -317,7 +317,7 @@ fun AppAuditScreen(
                 }
                 item {
                     if (!usageAccess) {
-                        Button(
+                        OmniPrimaryButton(
                             onClick = { onOpenApp(context.packageName) },
                             modifier = Modifier.fillMaxWidth()
                         ) { Text("About usage access") }

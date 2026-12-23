@@ -57,14 +57,12 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -90,6 +88,10 @@ import moe.shizuku.manager.ShizukuSettings
 import moe.shizuku.manager.ui.theme.ThemeConfig
 import moe.shizuku.manager.ui.theme.ThemeStore
 import kotlin.math.roundToInt
+import moe.shizuku.manager.ui.components.actions.OmniOutlinedButton
+import moe.shizuku.manager.ui.components.actions.OmniPrimaryButton
+import moe.shizuku.manager.ui.components.actions.OmniTextButton
+import moe.shizuku.manager.ui.components.actions.OmniTonalButton
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -98,7 +100,7 @@ fun ThemeSettingsScreen(
 ) {
     val context = LocalContext.current
     val view = LocalView.current
-    var config by remember { mutableStateOf(ThemeStore.load(context)) }
+    var config by remember(moe.shizuku.manager.ui.theme.ThemeState.version) { mutableStateOf(ThemeStore.load(context)) }
     var nightMode by remember { mutableIntStateOf(ShizukuSettings.getNightMode()) }
     var activeColorTarget by remember { mutableStateOf<String?>(null) }
 
@@ -345,7 +347,7 @@ fun ThemeSettingsScreen(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            OutlinedButton(
+                            OmniOutlinedButton(
                                 onClick = {
                                     view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
                                     activeColorTarget = "seed"
@@ -356,11 +358,11 @@ fun ThemeSettingsScreen(
                                 Spacer(Modifier.width(6.dp))
                                 Text("Pick Color", maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
-                            FilledTonalButton(
+                            OmniTonalButton(
                                 onClick = {
                                     view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
                                     val randomArgb = (0xFF000000.toInt() or (Math.random() * 0xFFFFFF).toInt())
-                                    updateConfig(config.copy(seedColor = randomArgb))
+                                    updateConfig(config.copy(seedColor = randomArgb, customPrimary = null, useSystemColor = false))
                                 },
                                 modifier = Modifier.weight(1f)
                             ) {
@@ -382,7 +384,7 @@ fun ThemeSettingsScreen(
                             label = "Primary",
                             currentColor = config.customPrimary,
                             onColorChanged = { color ->
-                                updateConfig(config.copy(customPrimary = color))
+                                updateConfig(config.copy(customPrimary = color, useSystemColor = false))
                             },
                             onClear = {
                                 updateConfig(config.copy(customPrimary = null))
@@ -565,7 +567,7 @@ fun ThemeSettingsScreen(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    FilledTonalButton(
+                    OmniTonalButton(
                         onClick = {
                             view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
                             val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
@@ -578,7 +580,7 @@ fun ThemeSettingsScreen(
                         Spacer(Modifier.width(6.dp))
                         Text("Export", maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
-                    OutlinedButton(
+                    OmniOutlinedButton(
                         onClick = {
                             view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
                             importThemeLauncher.launch(arrayOf("application/json", "text/plain"))
@@ -590,7 +592,7 @@ fun ThemeSettingsScreen(
                         Text("Import", maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
-                OutlinedButton(
+                OmniOutlinedButton(
                     onClick = {
                         view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
                         updateConfig(ThemeConfig())
@@ -612,7 +614,7 @@ fun ThemeSettingsScreen(
             title = "Select Seed Color",
             initialColor = config.seedColor,
             onSelect = { selected ->
-                updateConfig(config.copy(seedColor = selected))
+                updateConfig(config.copy(seedColor = selected, customPrimary = null, useSystemColor = false))
                 activeColorTarget = null
             },
             onDismiss = { activeColorTarget = null }
@@ -770,7 +772,7 @@ private fun ColorRoleField(
                 )
             }
         }
-        TextButton(onClick = { showPickerDialog = true }) {
+        OmniTextButton(onClick = { showPickerDialog = true }) {
             Text(if (currentColor != null) "Change" else "Set")
         }
     }
@@ -883,7 +885,7 @@ private fun ColorSwatchesPickerDialog(
             }
         },
         confirmButton = {
-            Button(
+            OmniPrimaryButton(
                 onClick = { onSelect(parsedColor ?: initialColor) },
                 enabled = parsedColor != null
             ) {
@@ -891,7 +893,7 @@ private fun ColorSwatchesPickerDialog(
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
+            OmniTextButton(onClick = onDismiss) {
                 Text("Cancel")
             }
         }

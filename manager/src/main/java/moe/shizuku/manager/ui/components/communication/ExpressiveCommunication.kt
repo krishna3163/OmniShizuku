@@ -3,10 +3,13 @@ package moe.shizuku.manager.ui.components.communication
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Snackbar
@@ -20,6 +23,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -156,14 +160,23 @@ fun OmniEmptyState(
             .fillMaxWidth()
             .padding(OmniSpacing.Xxl)
     ) {
-        Text(text = title, style = MaterialTheme.typography.titleMedium)
+        Text(
+            text = title,
+            style = MaterialTheme.typography.titleMedium,
+            modifier = Modifier.semantics { heading() }
+        )
         Text(
             text = description,
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         if (actionLabel != null && onAction != null) {
-            OmniTonalButton(onClick = onAction, modifier = Modifier.padding(top = OmniSpacing.Sm)) {
+            OmniTonalButton(
+                onClick = onAction,
+                modifier = Modifier
+                    .padding(top = OmniSpacing.Sm)
+                    .defaultMinSize(minHeight = OmniSpacing.TouchTargetMin)
+            ) {
                 Text(actionLabel)
             }
         }
@@ -178,9 +191,10 @@ fun OmniErrorState(
     retryLabel: String? = null,
     onRetry: (() -> Unit)? = null
 ) {
+    val semantic = OmniDesignTokens.colors
     Surface(
-        color = OmniDesignTokens.colors.errorContainer,
-        contentColor = OmniDesignTokens.colors.onErrorContainer,
+        color = semantic.errorContainer,
+        contentColor = semantic.onErrorContainer,
         shape = OmniShapes.Card,
         modifier = modifier.fillMaxWidth()
     ) {
@@ -190,10 +204,24 @@ fun OmniErrorState(
                 .padding(OmniSpacing.Lg)
                 .semantics { liveRegion = LiveRegionMode.Assertive }
         ) {
-            Text(text = title, style = MaterialTheme.typography.titleMedium)
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.semantics { heading() }
+            )
             Text(text = message, style = MaterialTheme.typography.bodyMedium)
             if (retryLabel != null && onRetry != null) {
-                OmniTonalButton(onClick = onRetry, modifier = Modifier.padding(top = OmniSpacing.Xs)) {
+                FilledTonalButton(
+                    onClick = onRetry,
+                    shape = OmniShapes.Button,
+                    colors = ButtonDefaults.filledTonalButtonColors(
+                        containerColor = semantic.error.copy(alpha = 0.14f),
+                        contentColor = semantic.onErrorContainer
+                    ),
+                    modifier = Modifier
+                        .padding(top = OmniSpacing.Xs)
+                        .defaultMinSize(minHeight = OmniSpacing.TouchTargetMin)
+                ) {
                     Text(retryLabel)
                 }
             }

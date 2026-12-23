@@ -58,7 +58,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import moe.shizuku.manager.ui.component.PillButton
-import moe.shizuku.manager.ui.theme.OmniTokens
 import moe.shizuku.manager.ui.component.ScrollToTopButton
 import moe.shizuku.manager.ui.component.PillButtonQuiet
 import moe.shizuku.manager.R
@@ -408,13 +407,13 @@ private fun PermissionRow(
                 modifier = Modifier
                     .size(40.dp)
                     .clip(MaterialTheme.shapes.medium)
-                    .background(OmniTokens.brandPrimary().copy(alpha = 0.12f)),
+                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     icon,
                     contentDescription = null,
-                    tint = OmniTokens.brandPrimary(),
+                    tint = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.size(22.dp)
                 )
             }
@@ -447,7 +446,7 @@ private fun PermissionRow(
                     Icon(
                         Icons.Rounded.CheckCircle,
                         contentDescription = stringResource(R.string.permissions_allowed),
-                        tint = OmniTokens.brandPrimary(),
+                        tint = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.size(20.dp)
                     )
                     if (revertLabel != null && onRevert != null) {

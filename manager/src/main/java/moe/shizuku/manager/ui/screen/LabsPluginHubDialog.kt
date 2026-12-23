@@ -38,20 +38,17 @@ import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -89,6 +86,9 @@ import moe.shizuku.manager.ui.Detail
 import androidx.compose.material.icons.outlined.SystemUpdate
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.horizontalScroll
+import moe.shizuku.manager.ui.components.actions.OmniOutlinedButton
+import moe.shizuku.manager.ui.components.actions.OmniTextButton
+import moe.shizuku.manager.ui.components.actions.OmniTonalButton
 
 private enum class AddPluginMode(val label: String) {
     APK("Plugin APK"),
@@ -265,7 +265,7 @@ internal fun LabsPluginHubDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) {
+            OmniTextButton(onClick = onDismiss) {
                 Text(stringResource(R.string.labs_custom_close))
             }
         }
@@ -310,7 +310,7 @@ private fun PluginsTabContent(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        FilledTonalButton(
+        OmniTonalButton(
             onClick = onInstallLocalZip,
             modifier = Modifier.weight(1f)
         ) {
@@ -318,7 +318,7 @@ private fun PluginsTabContent(
             Spacer(Modifier.width(6.dp))
             Text("Scan ZIP / APK", maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        OutlinedButton(
+        OmniOutlinedButton(
             onClick = onOpenStore,
             modifier = Modifier.weight(1f)
         ) {
@@ -326,7 +326,7 @@ private fun PluginsTabContent(
             Spacer(Modifier.width(6.dp))
             Text("Labs Store", maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        OutlinedButton(
+        OmniOutlinedButton(
             onClick = {
                 view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
                 onCheckUpdates()
@@ -663,7 +663,7 @@ private fun PluginsTabContent(
                                 }
                             }
                             
-                            FilledTonalButton(
+                            OmniTonalButton(
                                 onClick = {
                                     view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
                                     onLaunchPlugin(plugin)
@@ -675,7 +675,7 @@ private fun PluginsTabContent(
                             }
                             
                             if (hasUpdate) {
-                                FilledTonalButton(
+                                OmniTonalButton(
                                     onClick = {
                                         view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
                                         onInstallPlugin(plugin) // Re-install will trigger update
@@ -687,7 +687,7 @@ private fun PluginsTabContent(
                                     Text("Update")
                                 }
                             } else {
-                                OutlinedButton(
+                                OmniOutlinedButton(
                                     onClick = {
                                         view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
                                         onUninstallPlugin(plugin)
@@ -699,7 +699,7 @@ private fun PluginsTabContent(
                                 }
                             }
                         } else {
-                            FilledTonalButton(
+                            OmniTonalButton(
                                 onClick = {
                                     view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
                                     onInstallPlugin(plugin)
@@ -725,7 +725,7 @@ private fun PluginsTabContent(
     }
 
     if (hiddenCuratedCount > 0) {
-        TextButton(onClick = onRestoreCurated) {
+        OmniTextButton(onClick = onRestoreCurated) {
             Icon(Icons.Outlined.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
             Spacer(Modifier.width(6.dp))
             Text("Restore $hiddenCuratedCount hidden suggested plugin(s)")
@@ -866,7 +866,7 @@ private fun PluginsTabContent(
                                 }
                                 Spacer(Modifier.weight(1f))
                                 if (userRating != null) {
-                                    TextButton(onClick = {
+                                    OmniTextButton(onClick = {
                                         view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
                                         PluginRatingStore.removeUserRating(context, target.id)
                                         ratingStars = 0
@@ -890,7 +890,7 @@ private fun PluginsTabContent(
                 }
             },
             confirmButton = {
-                TextButton(
+                OmniTextButton(
                     onClick = {
                         view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
                         longPressedPlugin = null
@@ -904,7 +904,7 @@ private fun PluginsTabContent(
                 }
             },
             dismissButton = {
-                TextButton(onClick = { longPressedPlugin = null }) {
+                OmniTextButton(onClick = { longPressedPlugin = null }) {
                     Text("Cancel")
                 }
             }
@@ -1015,7 +1015,7 @@ private fun AddPluginTabContent(
                 )
             }
         )
-        FilledTonalButton(
+        OmniTonalButton(
             enabled = label.isNotBlank() && target.isNotBlank(),
             onClick = {
                 view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
@@ -1127,7 +1127,7 @@ private fun AddPluginTabContent(
             AddPluginMode.SHORTCUT -> false
         }
 
-                FilledTonalButton(
+                OmniTonalButton(
             enabled = canSave,
             onClick = {
                 view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
@@ -1205,7 +1205,7 @@ private fun BuiltInLabsTabContent(
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-            TextButton(onClick = {
+            OmniTextButton(onClick = {
                 view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
                 onRestoreAllBuiltIns()
             }) {

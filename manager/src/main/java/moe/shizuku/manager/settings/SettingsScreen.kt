@@ -41,7 +41,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.ui.Alignment
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -52,7 +51,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -129,6 +127,10 @@ import moe.shizuku.manager.search.model.DownloadStatus
 import moe.shizuku.manager.search.model.SearchEngineInfo
 import moe.shizuku.manager.search.model.SearchEngineRepositoryProvider
 import moe.shizuku.manager.search.model.SearchEngineType
+import moe.shizuku.manager.ui.components.actions.OmniOutlinedButton
+import moe.shizuku.manager.ui.components.actions.OmniTextButton
+import moe.shizuku.manager.ui.components.communication.OmniLinearProgress
+import moe.shizuku.manager.ui.theme.OmniShapes
 
 enum class SettingsSection(
     @param:StringRes val titleRes: Int,
@@ -1004,7 +1006,7 @@ fun SettingsScreen(
                                         Icon(
                                             imageVector = Icons.Rounded.ChevronRight,
                                             contentDescription = null,
-                                            tint = OmniTokens.brandPrimary()
+                                            tint = MaterialTheme.colorScheme.primary
                                         )
                                     }
                                 )
@@ -1086,13 +1088,13 @@ fun SettingsScreen(
                 }
             },
             confirmButton = {
-                TextButton(onClick = { showStartupPicker = false }) {
+                OmniTextButton(onClick = { showStartupPicker = false }) {
                     Text(stringResource(android.R.string.ok))
                 }
             },
             dismissButton = {
                 if (startupAnimation != StartupAnimationPreset.OFF.id) {
-                    TextButton(
+                    OmniTextButton(
                         onClick = {
                             showStartupPicker = false
                             previewPreset = startupAnimation
@@ -1161,7 +1163,7 @@ fun SettingsScreen(
                 )
             },
             confirmButton = {
-                TextButton(
+                OmniTextButton(
                     onClick = {
                         pendingTcpModeChange = null
                         applyTcpMode(enabled, restart = true)
@@ -1171,11 +1173,11 @@ fun SettingsScreen(
                 }
             },
             dismissButton = {
-                TextButton(onClick = { pendingTcpModeChange = null }) {
+                OmniTextButton(onClick = { pendingTcpModeChange = null }) {
                     Text(stringResource(android.R.string.cancel))
                 }
             },
-            containerColor = OmniTokens.brandPrimary(),
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
             shape = OmniTokens.shapeLarge
         )
     }
@@ -1186,7 +1188,7 @@ fun SettingsScreen(
             title = { Text(stringResource(R.string.dhizuku_warning_title)) },
             text = { Text(stringResource(R.string.dhizuku_warning_message)) },
             confirmButton = {
-                TextButton(
+                OmniTextButton(
                     onClick = {
                         ModuleSettings.setDhizukuEnabled(true)
                         dhizukuEnabled = true
@@ -1197,11 +1199,11 @@ fun SettingsScreen(
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showDhizukuDialog = false }) {
+                OmniTextButton(onClick = { showDhizukuDialog = false }) {
                     Text(stringResource(android.R.string.cancel))
                 }
             },
-            containerColor = OmniTokens.brandPrimary(),
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
             shape = OmniTokens.shapeLarge
         )
     }
@@ -1235,7 +1237,7 @@ fun SettingsScreen(
                 }
             },
             confirmButton = {
-                TextButton(
+                OmniTextButton(
                     onClick = {
                         showStealthDialog = false
                         handleStealthSave(stealthFileName, stealthAppName, stealthPackage)
@@ -1245,11 +1247,11 @@ fun SettingsScreen(
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showStealthDialog = false }) {
+                OmniTextButton(onClick = { showStealthDialog = false }) {
                     Text(stringResource(android.R.string.cancel))
                 }
             },
-            containerColor = OmniTokens.brandPrimary(),
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
             shape = OmniTokens.shapeLarge
         )
     }
@@ -1260,7 +1262,7 @@ fun SettingsScreen(
             title = { Text(stringResource(R.string.home_automation_regenerate_token)) },
             text = { Text(stringResource(R.string.home_automation_regenerate_token_confirm)) },
             confirmButton = {
-                TextButton(
+                OmniTextButton(
                     onClick = {
                         val newToken = ShizukuSettings.generateAuthToken()
                         authToken = newToken
@@ -1271,11 +1273,11 @@ fun SettingsScreen(
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showRegenerateTokenDialog = false }) {
+                OmniTextButton(onClick = { showRegenerateTokenDialog = false }) {
                     Text(stringResource(android.R.string.cancel))
                 }
             },
-            containerColor = OmniTokens.brandPrimary(),
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
             shape = OmniTokens.shapeLarge
         )
     }
@@ -1412,7 +1414,7 @@ fun SettingsScreen(
             },
             confirmButton = {
                 if (serviceRunning) {
-                    TextButton(
+                    OmniTextButton(
                         onClick = {
                             ClipboardUtils.put(context, grantCommand)
                             showMissingPermissionDialog = false
@@ -1421,7 +1423,7 @@ fun SettingsScreen(
                         Text(stringResource(R.string.settings_start_on_boot_adb_missing_permission_copy))
                     }
                 } else {
-                    TextButton(
+                    OmniTextButton(
                         onClick = { showMissingPermissionDialog = false }
                     ) {
                         Text(stringResource(android.R.string.ok))
@@ -1438,7 +1440,7 @@ fun SettingsScreen(
             title = { Text(stringResource(R.string.unsafe_warning_title)) },
             text = { Text(stringResource(R.string.unsafe_warning_message)) },
             confirmButton = {
-                TextButton(
+                OmniTextButton(
                     onClick = {
                         showUnsafeDialog = false
                         connectorEnabled = true
@@ -1449,11 +1451,11 @@ fun SettingsScreen(
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showUnsafeDialog = false }) {
+                OmniTextButton(onClick = { showUnsafeDialog = false }) {
                     Text(stringResource(android.R.string.cancel))
                 }
             },
-            containerColor = OmniTokens.brandPrimary(),
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
             shape = OmniTokens.shapeLarge
         )
     }
@@ -1464,7 +1466,7 @@ fun SettingsScreen(
             title = { Text(stringResource(R.string.lab_revoke_trusted_warning_title)) },
             text = { Text(stringResource(R.string.lab_revoke_trusted_warning_message)) },
             confirmButton = {
-                TextButton(
+                OmniTextButton(
                     onClick = {
                         showRevokeDialog = false
                         ModuleSettings.clearTrustedModules()
@@ -1475,11 +1477,11 @@ fun SettingsScreen(
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showRevokeDialog = false }) {
+                OmniTextButton(onClick = { showRevokeDialog = false }) {
                     Text(stringResource(android.R.string.cancel))
                 }
             },
-            containerColor = OmniTokens.brandPrimary(),
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
             shape = OmniTokens.shapeLarge
         )
     }
@@ -1725,7 +1727,7 @@ private fun LazyListScope.appearanceSectionContent(
                 Text(
                     text = StartupAnimationPreset.fromId(startupAnimation).title,
                     style = OmniTokens.labelLarge(),
-                    color = OmniTokens.brandPrimary()
+                    color = MaterialTheme.colorScheme.primary
                 )
             }
             if (startupAnimation != StartupAnimationPreset.OFF.id) {
@@ -1759,7 +1761,7 @@ private fun MotionBlurSliderRow(
             Text(
                 text = "$value%",
                 style = OmniTokens.labelLarge(),
-                color = OmniTokens.brandPrimary()
+                color = MaterialTheme.colorScheme.primary
             )
         }
     )
@@ -2005,7 +2007,7 @@ private fun LazyListScope.searchSectionContent(
                     }
                 },
                 confirmButton = {
-                    TextButton(onClick = { showEngineDialog = false }) {
+                    OmniTextButton(onClick = { showEngineDialog = false }) {
                         Text(stringResource(android.R.string.ok))
                     }
                 }
@@ -2022,7 +2024,7 @@ private fun LazyListScope.searchSectionContent(
                     )
                 },
                 confirmButton = {
-                    TextButton(
+                    OmniTextButton(
                         onClick = {
                             pendingDownloadType = null
                             scope.launch {
@@ -2036,7 +2038,7 @@ private fun LazyListScope.searchSectionContent(
                     }
                 },
                 dismissButton = {
-                    TextButton(onClick = { pendingDownloadType = null }) {
+                    OmniTextButton(onClick = { pendingDownloadType = null }) {
                         Text(stringResource(android.R.string.cancel))
                     }
                 }
@@ -2049,7 +2051,7 @@ private fun LazyListScope.searchSectionContent(
                 title = { Text("Remove ${targetType.displayName}?") },
                 text = { Text("Removes local model data and switches back to Non-AI Search.") },
                 confirmButton = {
-                    TextButton(
+                    OmniTextButton(
                         onClick = {
                             searchRepository.deleteModel(targetType)
                             currentEngine = searchRepository.currentEngine
@@ -2060,7 +2062,7 @@ private fun LazyListScope.searchSectionContent(
                     }
                 },
                 dismissButton = {
-                    TextButton(onClick = { pendingDeleteType = null }) {
+                    OmniTextButton(onClick = { pendingDeleteType = null }) {
                         Text(stringResource(android.R.string.cancel))
                     }
                 }
@@ -2133,11 +2135,11 @@ private fun LazyListScope.searchSectionContent(
                                         Text(
                                             text = "${(progress * 100).toInt()}%",
                                             style = MaterialTheme.typography.labelLarge,
-                                            color = OmniTokens.brandPrimary()
+                                            color = MaterialTheme.colorScheme.primary
                                         )
                                     }
-                                    androidx.compose.material3.LinearProgressIndicator(
-                                        progress = { progress },
+                                    moe.shizuku.manager.ui.components.communication.OmniLinearProgress(
+                                        progress = progress,
                                         modifier = Modifier.fillMaxWidth()
                                     )
                                     Text(
@@ -2546,7 +2548,7 @@ private fun LazyListScope.aboutSectionContent(
                                 singleLine = true,
                                 modifier = Modifier.fillMaxWidth()
                             )
-                            OutlinedButton(
+                            OmniOutlinedButton(
                                 onClick = {
                                     Sentry.captureException(Exception("Test GlitchTip error!"))
                                     android.widget.Toast.makeText(
@@ -2562,7 +2564,7 @@ private fun LazyListScope.aboutSectionContent(
                         }
                     },
                     confirmButton = {
-                        TextButton(
+                        OmniTextButton(
                             onClick = {
                                 ShizukuSettings.setBugsinkDsn(draftDsn)
                                 bugsinkDsn = ShizukuSettings.getBugsinkDsn()
@@ -2573,7 +2575,7 @@ private fun LazyListScope.aboutSectionContent(
                         }
                     },
                     dismissButton = {
-                        TextButton(
+                        OmniTextButton(
                             onClick = {
                                 ShizukuSettings.setBugsinkDsn("")
                                 bugsinkDsn = ""
@@ -2836,7 +2838,7 @@ private fun RecommendationsScreen(onNavigateUp: () -> Unit) {
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    OutlinedButton(
+                    OmniOutlinedButton(
                         onClick = { refreshTick++ },
                         enabled = !isLoading
                     ) {
@@ -3000,17 +3002,17 @@ private fun CustomPermissionsDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = { onSave(draft) }) {
+            OmniTextButton(onClick = { onSave(draft) }) {
                 Text(stringResource(android.R.string.ok))
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
+            OmniTextButton(onClick = onDismiss) {
                 Text(stringResource(android.R.string.cancel))
             }
         },
         containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-        shape = MaterialTheme.shapes.extraLarge
+        shape = OmniShapes.Dialog
     )
 }
 
@@ -3055,11 +3057,11 @@ private fun ChoiceDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) {
+            OmniTextButton(onClick = onDismiss) {
                 Text(stringResource(android.R.string.cancel))
             }
         },
         containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-        shape = MaterialTheme.shapes.extraLarge
+        shape = OmniShapes.Dialog
     )
 }

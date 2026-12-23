@@ -40,11 +40,9 @@ import androidx.compose.material.icons.rounded.Code
 import androidx.compose.material.icons.rounded.DateRange
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.ui.draw.clip
 import moe.shizuku.manager.ui.component.CollapsingScrollHeader
@@ -53,11 +51,9 @@ import moe.shizuku.manager.ui.component.rememberScrollHeaderExpanded
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -94,6 +90,9 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.security.MessageDigest
 import java.util.Locale
+import moe.shizuku.manager.ui.components.actions.OmniPrimaryButton
+import moe.shizuku.manager.ui.components.actions.OmniTextButton
+import moe.shizuku.manager.ui.components.actions.OmniTonalButton
 
 enum class CuratedAppFeedKind(
     val id: String,
@@ -530,7 +529,7 @@ fun CuratedAppFeedView(
                 }
             },
             confirmButton = {
-                Button(onClick = {
+                OmniPrimaryButton(onClick = {
                     val target = entry
                     selectedEntry = null
                     scope.launch {
@@ -562,12 +561,12 @@ fun CuratedAppFeedView(
             },
             dismissButton = {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    TextButton(onClick = {
+                    OmniTextButton(onClick = {
                         CustomTabsHelper.launchUrlOrCopy(context, entry.projectUrl)
                     }) {
                         Text("Upstream")
                     }
-                    TextButton(onClick = { selectedEntry = null }) {
+                    OmniTextButton(onClick = { selectedEntry = null }) {
                         Text("Close")
                     }
                 }
@@ -932,10 +931,8 @@ fun CuratedAppFeedView(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
-                                    Button(
+                                    OmniPrimaryButton(
                                         onClick = { triggerInstall(entry) },
-                                        shape = RoundedCornerShape(50),
-                                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
                                         modifier = Modifier
                                             .weight(1f)
                                             .heightIn(min = 48.dp)
@@ -948,13 +945,11 @@ fun CuratedAppFeedView(
                                             style = MaterialTheme.typography.labelLarge
                                         )
                                     }
-                                    FilledTonalButton(
+                                    OmniTonalButton(
                                         onClick = {
                                             val url = entry.apkDownloadUrl ?: entry.projectUrl
                                             CustomTabsHelper.launchUrlOrCopy(context, url)
                                         },
-                                        shape = RoundedCornerShape(50),
-                                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
                                         modifier = Modifier
                                             .weight(1f)
                                             .heightIn(min = 48.dp)

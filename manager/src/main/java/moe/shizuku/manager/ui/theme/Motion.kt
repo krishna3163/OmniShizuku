@@ -1,10 +1,12 @@
 package moe.shizuku.manager.ui.theme
 
 import android.provider.Settings
+import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.SpringSpec
 import androidx.compose.animation.core.TweenSpec
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
@@ -32,10 +34,16 @@ object OmniMotion {
         stiffness = Spring.StiffnessMedium
     )
 
+    fun <T> fastSpatialSpec(reducedMotion: Boolean): AnimationSpec<T> =
+        if (reducedMotion) snap() else fastSpatialSpring()
+
     fun <T> defaultSpatialSpring(): SpringSpec<T> = spring(
         dampingRatio = 0.84f,
         stiffness = Spring.StiffnessMediumLow
     )
+
+    fun <T> defaultSpatialSpec(reducedMotion: Boolean): AnimationSpec<T> =
+        if (reducedMotion) snap() else defaultSpatialSpring()
 
     fun <T> bouncySpatialSpring(): SpringSpec<T> = spring(
         dampingRatio = 0.65f,

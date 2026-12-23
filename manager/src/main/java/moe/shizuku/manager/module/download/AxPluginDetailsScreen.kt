@@ -10,14 +10,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ElevatedCard
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -25,6 +19,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -32,11 +27,21 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import moe.shizuku.manager.ui.components.actions.OmniOutlinedButton
+import moe.shizuku.manager.ui.components.actions.OmniPrimaryButton
+import moe.shizuku.manager.ui.components.actions.OmniTextButton
+import moe.shizuku.manager.ui.components.communication.OmniErrorState
+import moe.shizuku.manager.ui.components.communication.OmniLinearProgress
+import moe.shizuku.manager.ui.components.communication.OmniStatusBadge
+import moe.shizuku.manager.ui.components.communication.OmniStatusTone
+import moe.shizuku.manager.ui.components.containment.OmniConfirmDialog
+import moe.shizuku.manager.ui.components.containment.OmniExpressiveCard
+import moe.shizuku.manager.ui.theme.OmniSpacing
 import java.io.File
 
 /**
- * Material 3 Plugin Details screen displaying verified catalog/README/`module.prop` metadata
- * with explicit `Not specified` fallbacks.
+ * Material 3 Expressive Plugin Details screen displaying verified catalog/README/`module.prop`
+ * metadata with explicit `Not specified` fallbacks.
  *
  * Primary Install / Update actions enqueue downloads directly through [PluginDownloadManager]
  * instead of redirecting to an external browser. **View Source** remains a separate optional action.
@@ -64,37 +69,28 @@ fun AxPluginDetailsScreen(
     var preflightReady by remember { mutableStateOf<PluginInstallPreflightResult.ReadyToConfirm?>(null) }
 
     preflightReady?.let { ready ->
-        AlertDialog(
-            onDismissRequest = { preflightReady = null },
-            title = { Text("Confirm plugin installation") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("${ready.moduleProp.name} (${ready.moduleProp.version ?: "unknown"})")
-                    Text("Package size: ${AxPluginDetailsModel.formatBytes(ready.sizeBytes)}")
-                    Text("SHA-256: ${ready.sha256.take(16)}…")
-                    ready.warnings.forEach { warning ->
-                        Text(
-                            text = "• $warning",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
-            },
-            confirmButton = {
-                Button(onClick = {
-                    val accepted = ready
-                    preflightReady = null
-                    onConfirmInstall(accepted)
-                }) {
-                    Text("Install")
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { preflightReady = null }) {
-                    Text("Cancel")
+        val summaryMessage = buildString {
+            appendLine("${ready.moduleProp.name} (${ready.moduleProp.version ?: "unknown"})")
+            appendLine("Package size: ${AxPluginDetailsModel.formatBytes(ready.sizeBytes)}")
+            append("SHA-256: ${ready.sha256.take(16)}…")
+            if (ready.warnings.isNotEmpty()) {
+                appendLine()
+                ready.warnings.forEach { warning ->
+                    append("\n• $warning")
                 }
             }
+        }
+        OmniConfirmDialog(
+            title = "Confirm plugin installation",
+            message = summaryMessage,
+            confirmLabel = "Install",
+            dismissLabel = "Cancel",
+            onConfirm = {
+                val accepted = ready
+                preflightReady = null
+                onConfirmInstall(accepted)
+            },
+            onDismiss = { preflightReady = null }
         )
     }
 
@@ -102,14 +98,33 @@ fun AxPluginDetailsScreen(
         modifier = modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+            .padding(OmniSpacing.Lg),
+        verticalArrangement = Arrangement.spacedBy(OmniSpacing.Md)
     ) {
-        Text(
-            text = details.name,
-            style = MaterialTheme.typography.headlineSmall,
-            fontWeight = FontWeight.Bold
-        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = details.name,
+                style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.weight(1f)
+            )
+            activeRecord?.let { record ->
+                OmniStatusBadge(
+                    label = record.status.name,
+                    tone = when (record.status) {
+                        PluginDownloadStatus.COMPLETED -> OmniStatusTone.SUCCESS
+                        PluginDownloadStatus.FAILED,
+                        PluginDownloadStatus.CANCELLED -> OmniStatusTone.ERROR
+                        PluginDownloadStatus.PAUSED -> OmniStatusTone.WARNING
+                        else -> OmniStatusTone.INFO
+                    }
+                )
+            }
+        }
         Text(
             text = "Latest: ${details.version} · Installed: ${details.installedVersion} · Size: ${details.packageSize}",
             style = MaterialTheme.typography.bodySmall,
@@ -118,14 +133,10 @@ fun AxPluginDetailsScreen(
 
         if (activeRecord != null && (activeRecord.status.isActive || activeRecord.status == PluginDownloadStatus.PAUSED)) {
             val pct = activeRecord.progressPercent()
-            if (pct >= 0) {
-                LinearProgressIndicator(
-                    progress = { (pct / 100f).coerceIn(0f, 1f) },
-                    modifier = Modifier.fillMaxWidth()
-                )
-            } else {
-                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-            }
+            OmniLinearProgress(
+                progress = if (pct >= 0) (pct / 100f).coerceIn(0f, 1f) else null,
+                modifier = Modifier.fillMaxWidth()
+            )
             Text(
                 text = "${activeRecord.status.name} · ${AxPluginDetailsModel.formatBytes(activeRecord.downloadedBytes)}",
                 style = MaterialTheme.typography.bodySmall,
@@ -134,50 +145,49 @@ fun AxPluginDetailsScreen(
         }
 
         inlineError?.let { err ->
-            Text(
-                text = err,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.error
+            OmniErrorState(
+                title = "Action failed",
+                message = err
             )
         }
 
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+            horizontalArrangement = Arrangement.spacedBy(OmniSpacing.Sm)
         ) {
             when (activeRecord?.status) {
                 PluginDownloadStatus.QUEUED,
                 PluginDownloadStatus.CONNECTING,
                 PluginDownloadStatus.DOWNLOADING,
                 PluginDownloadStatus.RETRYING -> {
-                    OutlinedButton(onClick = {
+                    OmniOutlinedButton(onClick = {
                         scope.launch(Dispatchers.IO) {
                             PluginDownloadManager.pause(context, activeRecord.downloadId)
                         }
                     }) { Text("Pause") }
-                    TextButton(onClick = {
+                    OmniTextButton(onClick = {
                         scope.launch(Dispatchers.IO) {
                             PluginDownloadManager.cancel(context, activeRecord.downloadId)
                         }
                     }) { Text("Cancel") }
                 }
                 PluginDownloadStatus.PAUSED -> {
-                    Button(onClick = {
+                    OmniPrimaryButton(onClick = {
                         scope.launch(Dispatchers.IO) {
                             PluginDownloadManager.resume(context, activeRecord.downloadId)
                         }
                     }) { Text("Resume") }
-                    TextButton(onClick = {
+                    OmniTextButton(onClick = {
                         scope.launch(Dispatchers.IO) {
                             PluginDownloadManager.cancel(context, activeRecord.downloadId)
                         }
                     }) { Text("Cancel") }
                 }
                 PluginDownloadStatus.COMPLETED -> {
-                    Button(
+                    OmniPrimaryButton(
                         enabled = !isCheckingPreflight,
                         onClick = {
-                            if (isCheckingPreflight) return@Button
+                            if (isCheckingPreflight) return@OmniPrimaryButton
                             inlineError = null
                             isCheckingPreflight = true
                             val file = File(activeRecord.destinationPath)
@@ -214,7 +224,7 @@ fun AxPluginDetailsScreen(
                 }
                 PluginDownloadStatus.FAILED,
                 PluginDownloadStatus.CANCELLED -> {
-                    Button(onClick = {
+                    OmniPrimaryButton(onClick = {
                         inlineError = null
                         scope.launch {
                             val res = withContext(Dispatchers.IO) {
@@ -225,10 +235,10 @@ fun AxPluginDetailsScreen(
                     }) { Text("Retry") }
                 }
                 PluginDownloadStatus.VERIFYING -> {
-                    Button(onClick = {}, enabled = false) { Text("Verifying…") }
+                    OmniPrimaryButton(onClick = {}, enabled = false) { Text("Verifying…") }
                 }
                 null -> {
-                    Button(onClick = {
+                    OmniPrimaryButton(onClick = {
                         inlineError = null
                         scope.launch {
                             val res = withContext(Dispatchers.IO) {
@@ -247,7 +257,7 @@ fun AxPluginDetailsScreen(
             }
 
             if (details.sourceUrl.startsWith("https://") || details.sourceUrl.startsWith("http://")) {
-                OutlinedButton(onClick = { onViewSource(details.sourceUrl) }) {
+                OmniOutlinedButton(onClick = { onViewSource(details.sourceUrl) }) {
                     Text("View Source")
                 }
             }
@@ -259,14 +269,14 @@ fun AxPluginDetailsScreen(
         DetailsSectionCard("Compatibility", details.compatibility)
         DetailsSectionCard("Version & Changelog", "Version: ${details.version}\nInstalled: ${details.installedVersion}\nPackage size: ${details.packageSize}\n\n${details.changelog}")
         DetailsSectionCard("Developer Information", "Author: ${details.developer}\nSource: ${details.sourceUrl}")
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(OmniSpacing.Lg))
     }
 }
 
 @Composable
 private fun DetailsSectionCard(title: String, body: String) {
-    ElevatedCard(modifier = Modifier.fillMaxWidth()) {
-        Column(modifier = Modifier.padding(16.dp)) {
+    OmniExpressiveCard(modifier = Modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.padding(OmniSpacing.CardPadding)) {
             Text(
                 text = title,
                 style = MaterialTheme.typography.titleSmall,
