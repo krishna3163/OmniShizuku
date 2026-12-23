@@ -4,6 +4,15 @@
     <queries>
         <package android:name="com.krishna.omnishizuku" />
         <package android:name="com.hamondev.shevery" />
+        <intent>
+            <action android:name="rikka.shizuku.intent.action.REQUEST_BINDER" />
+        </intent>
+        <intent>
+            <action android:name="moe.shizuku.manager.intent.action.REQUEST_PERMISSION" />
+        </intent>
+        <intent>
+            <action android:name="moe.shizuku.manager.intent.action.REQUEST_AUTHORIZATION" />
+        </intent>
     </queries>
 
     <permission-group

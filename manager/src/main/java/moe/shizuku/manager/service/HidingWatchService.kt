@@ -166,6 +166,7 @@ class HidingWatchService : Service() {
         super.onCreate()
         running.set(true)
         channel()
+        ensureForeground()
 
         // Asked for once, quietly, the first time the watch runs. Both are shell commands, so
         // there is no dialog to show and nothing for the user to decide: a list was switched on,

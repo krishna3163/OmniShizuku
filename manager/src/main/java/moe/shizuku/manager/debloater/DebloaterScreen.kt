@@ -314,7 +314,12 @@ fun DebloaterScreen(
             batchRunning = false
             batchStatus = null
             selectedPackages = emptySet()
-            Toast.makeText(context, "$action completed: $successCount / $total", Toast.LENGTH_SHORT).show()
+            val msg = if (successCount == 0 && total > 0) {
+                "$action failed (0 / $total) — check Shizuku connection"
+            } else {
+                "$action completed: $successCount / $total"
+            }
+            Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
             loadPackages()
         }
     }

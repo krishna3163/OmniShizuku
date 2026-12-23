@@ -17,9 +17,25 @@ public class ForwardActivity extends Activity {
         try {
             getPackageManager().getPackageInfo(OMNISHIZUKU_PACKAGE, 0);
             return OMNISHIZUKU_PACKAGE;
-        } catch (Throwable ignored) {
+        } catch (Throwable ignored) {}
+        try {
+            getPackageManager().getPackageInfo(SHEVERY_PACKAGE, 0);
             return SHEVERY_PACKAGE;
-        }
+        } catch (Throwable ignored) {}
+        // Support Stealth / Hex renamed OmniShizuku packages dynamically
+        try {
+            Intent query = new Intent("moe.shizuku.manager.intent.action.REQUEST_PERMISSION");
+            java.util.List<android.content.pm.ResolveInfo> infos =
+                    getPackageManager().queryIntentActivities(query, 0);
+            if (infos != null) {
+                for (android.content.pm.ResolveInfo ri : infos) {
+                    if (ri.activityInfo != null && !getPackageName().equals(ri.activityInfo.packageName)) {
+                        return ri.activityInfo.packageName;
+                    }
+                }
+            }
+        } catch (Throwable ignored) {}
+        return OMNISHIZUKU_PACKAGE;
     }
 
     @Override

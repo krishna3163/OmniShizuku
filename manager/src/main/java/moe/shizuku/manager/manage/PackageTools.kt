@@ -980,11 +980,17 @@ object PackageTools {
     fun uninstallForUser(context: Context, packageName: String): Boolean {
         if (!PackageNameValidator.isValid(packageName)) return false
         val userId = UserHandleCompat.myUserId()
-        shellOk("pm uninstall --user $userId $packageName")
-        return runCatching {
+        val ok = shellOk("pm uninstall --user $userId $packageName") ||
+            shellOk("pm uninstall -k --user $userId $packageName")
+        if (!ok) return false
+        return try {
             context.packageManager.getApplicationInfo(packageName, 0)
             false
-        }.getOrDefault(true)
+        } catch (_: PackageManager.NameNotFoundException) {
+            true
+        } catch (_: Throwable) {
+            true
+        }
     }
 
     fun restoreSystemApp(context: Context, packageName: String): Boolean {
