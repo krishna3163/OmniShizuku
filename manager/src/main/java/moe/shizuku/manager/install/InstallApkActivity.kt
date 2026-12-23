@@ -330,7 +330,6 @@ class InstallApkActivity : ComponentActivity() {
             return false to "Shizuku permission is not granted yet. Open OmniShizuku to grant access."
         }
         return true to null
->>>>>>> origin/main
     }
 
     private fun resolveApkUri(intent: Intent?): Uri? {
