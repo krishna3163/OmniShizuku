@@ -5,8 +5,13 @@ plugins {
 
 android {
     namespace = 'rikka.shizuku.starter'
+    defaultConfig {
+        def isShizukuCompat = project.findProperty('shizukuCompat')?.toString()?.toBoolean() ?: false
+        def managerApplicationId = isShizukuCompat ? "moe.shizuku.privileged.api" : "com.krishna.omnishizuku"
+        buildConfigField "String", "MANAGER_APPLICATION_ID", "\"${managerApplicationId}\""
+    }
     buildFeatures {
-        buildConfig = false
+        buildConfig = true
     }
 }
 
