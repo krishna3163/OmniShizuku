@@ -1119,8 +1119,7 @@ private fun AddPluginTabContent(
 
         val trimmedSource = repoOrUrl.trim()
         val normalizedRepo = LabPluginStore.normalizeGitHubRepo(trimmedSource)
-        val isHttpUrl = trimmedSource.startsWith("https://", ignoreCase = true) ||
-            trimmedSource.startsWith("http://", ignoreCase = true)
+        val isHttpUrl = moe.shizuku.manager.utils.UrlSecurity.isAllowedNetworkUrl(trimmedSource)
         val canSave = name.isNotBlank() && when (mode) {
             AddPluginMode.APK -> LabPluginStore.isValidPackageName(packageName)
             AddPluginMode.ADB_MODULE -> normalizedRepo != null || isHttpUrl

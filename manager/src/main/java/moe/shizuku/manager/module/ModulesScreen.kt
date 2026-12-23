@@ -261,7 +261,7 @@ fun ModulesScreen(
                     ).show()
                 }
             }
-        } else if (info.zipUrl.startsWith("http://") || info.zipUrl.startsWith("https://")) {
+        } else if (moe.shizuku.manager.utils.UrlSecurity.isAllowedNetworkUrl(info.zipUrl)) {
             AdbModuleManager.launchUrlUpdateInstall(
                 context = context,
                 module = module,

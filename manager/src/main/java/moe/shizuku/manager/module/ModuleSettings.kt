@@ -406,7 +406,9 @@ object ModuleSettings {
 
     fun setComputAiBaseUrl(value: String) {
         val trimmed = value.trim()
-        require(trimmed.startsWith("http://") || trimmed.startsWith("https://")) { "Base URL must start with http:// or https://" }
+        require(moe.shizuku.manager.utils.UrlSecurity.isAllowedNetworkUrl(trimmed)) {
+            "Base URL must use https:// (http:// is allowed only for localhost/127.0.0.1)"
+        }
         AiProviderRepository.getActive()?.let { AiProviderRepository.update(it.copy(baseUrl = trimmed)) }
     }
 

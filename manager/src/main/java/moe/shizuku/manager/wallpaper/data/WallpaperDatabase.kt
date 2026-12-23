@@ -225,7 +225,7 @@ abstract class WallpaperDatabase : RoomDatabase() {
                     context.applicationContext,
                     WallpaperDatabase::class.java,
                     "omnishizuku_wallpapers.db"
-                ).fallbackToDestructiveMigration(dropAllTables = true)
+                ).fallbackToDestructiveMigrationOnDowngrade(dropAllTables = true)
                     .build()
                     .also { INSTANCE = it }
             }

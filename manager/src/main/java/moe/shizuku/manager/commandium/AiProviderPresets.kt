@@ -26,7 +26,7 @@ val aiProviderPresets = listOf(
 )
 
 fun urlIsValid(url: String): Boolean =
-    url.startsWith("http://") || url.startsWith("https://") || url.startsWith("local://")
+    moe.shizuku.manager.utils.UrlSecurity.isAllowedNetworkUrl(url, allowLocalScheme = true)
 
 fun matchPresetName(currentName: String, currentBaseUrl: String): String =
     when {
