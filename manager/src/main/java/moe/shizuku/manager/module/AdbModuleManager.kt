@@ -458,6 +458,114 @@ object AdbModuleManager {
         }
     }
 
+    fun launchInstallFromUrl(
+        context: Context,
+        title: String,
+        zipUrl: String,
+        axManagerSource: Boolean = false,
+        onFinished: (Result<AdbModule>) -> Unit = {}
+    ) {
+        val appContext = context.applicationContext
+        val safeFileName = title.replace(Regex("[^a-zA-Z0-9._-]"), "_").take(48).ifBlank { "plugin" }
+        beginConsoleSession(
+            moduleId = "install",
+            moduleName = title,
+            kind = ConsoleKind.INSTALL,
+            subtitle = "$safeFileName.zip",
+            initialBanner = buildString {
+                appendLine("*********************************************************")
+                appendLine("* OmniShizuku Module Installer")
+                appendLine("* Plugin: $title")
+                appendLine("* Source: $zipUrl")
+                appendLine("*********************************************************")
+            },
+            progress = 0.02f
+        )
+        operationScope.launch {
+            val result = runCatching {
+                withContext(Dispatchers.IO) {
+                    appendConsoleLine("- Downloading $title...")
+                    val client = moe.shizuku.manager.utils.SharedHttpClient.instance.newBuilder()
+                        .connectTimeout(15, TimeUnit.SECONDS)
+                        .readTimeout(30, TimeUnit.SECONDS)
+                        .build()
+                    val request = Request.Builder().url(zipUrl).build()
+                    val cacheDir = File(appContext.cacheDir, "module_zips").apply { mkdirs() }
+                    val zipFile = File(cacheDir, "$safeFileName-${System.currentTimeMillis()}.zip")
+                    try {
+                        client.newCall(request).execute().use { resp ->
+                            if (!resp.isSuccessful) throw IllegalStateException("Download failed: HTTP ${resp.code}")
+                            val body = resp.body ?: throw IllegalStateException("Empty response body")
+                            val total = body.contentLength()
+                            body.byteStream().use { input ->
+                                zipFile.outputStream().use { output ->
+                                    val buffer = ByteArray(8192)
+                                    var downloaded = 0L
+                                    var nextMilestone = 25
+                                    while (true) {
+                                        val read = input.read(buffer)
+                                        if (read <= 0) break
+                                        output.write(buffer, 0, read)
+                                        downloaded += read
+                                        if (total > 0L) {
+                                            val pct = ((downloaded * 100L) / total).toInt().coerceIn(0, 100)
+                                            updateConsoleProgress(0.05f + (pct / 100f) * 0.70f)
+                                            if (pct >= nextMilestone && nextMilestone <= 100) {
+                                                appendConsoleLine("  ↳ $pct% (${formatBytes(downloaded)} / ${formatBytes(total)})")
+                                                nextMilestone += 25
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        appendConsoleLine("- Downloaded ${zipFile.name} (${formatBytes(zipFile.length())})")
+                        val installed = install(
+                            context = appContext,
+                            uri = Uri.fromFile(zipFile),
+                            onLog = ::appendConsoleLine,
+                            onProgress = ::updateConsoleProgress
+                        )
+                        if (axManagerSource) {
+                            ModuleSettings.markAxManagerModule(installed.id)
+                            ModuleSettings.setModuleTrusted(installed.id, true)
+                        }
+                        installed
+                    } finally {
+                        runCatching { zipFile.delete() }
+                    }
+                }
+            }
+            result.fold(
+                onSuccess = { installed ->
+                    appendConsoleLine("---------------------------------------------------------")
+                    appendConsoleLine("[✓] Installed ${installed.name} (${installed.id})")
+                    appendConsoleLine("*********************************************************")
+                    completeConsoleSession(
+                        moduleId = installed.id,
+                        moduleName = installed.name,
+                        module = installed,
+                        succeeded = true,
+                        exitCode = 0
+                    )
+                },
+                onFailure = { err ->
+                    appendConsoleLine("---------------------------------------------------------")
+                    appendConsoleLine("[!] Install failed: ${err.message ?: err.javaClass.simpleName}")
+                    appendConsoleLine("*********************************************************")
+                    completeConsoleSession(
+                        moduleId = "install",
+                        moduleName = title,
+                        module = null,
+                        succeeded = false,
+                        exitCode = -1
+                    )
+                }
+            )
+            onFinished(result)
+        }
+    }
+
     fun launchUrlUpdateInstall(
         context: Context,
         module: AdbModule,

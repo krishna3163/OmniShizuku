@@ -379,7 +379,7 @@ fun LiveDeviceInfoSection(
                                 .background(MaterialTheme.colorScheme.primary)
                         )
                         Text(
-                            text = "LIVE · ${telemetryMode.label}",
+                            text = telemetryMode.label,
                             style = MaterialTheme.typography.labelSmall,
                             fontFamily = FontFamily.Monospace,
                             fontWeight = FontWeight.Bold,

@@ -138,24 +138,61 @@ fun StoreCategoryView(
 
     LaunchedEffect(slugs) { load() }
 
-    selectedItem?.let { item ->
-        StoreItemDetailDialog(
-            item = item,
-            onDismiss = { selectedItem = null },
-            onOpenLink = {
+    fun startInAppInstall(item: StoreCategoryItem) {
+        selectedItem = null
+        val isAxStore = slugs.contains(MagiskModuleStore.CAT_AXMANAGER_PLUGIN)
+        AdbModuleManager.launchInstallFromUrl(
+            context = context,
+            title = item.title,
+            zipUrl = item.link,
+            axManagerSource = isAxStore
+        ) { res ->
+            res.onSuccess { installed ->
+                StoreHistoryStore.record(
+                    context = context,
+                    title = installed.name,
+                    targetId = installed.id,
+                    storeName = slugs.firstOrNull() ?: "Module Store",
+                    version = installed.version ?: "latest",
+                    status = "Installed",
+                    backend = "In-App"
+                )
+                installedModuleIds = installedModuleIds + installed.id.lowercase()
+            }.onFailure { err ->
                 StoreHistoryStore.record(
                     context = context,
                     title = item.title,
                     targetId = item.id.toString(),
                     storeName = slugs.firstOrNull() ?: "Module Store",
                     version = "latest",
-                    status = "Opened in browser",
-                    backend = "External Link"
+                    status = "Failed: ${err.message ?: "error"}",
+                    backend = "In-App"
                 )
-                runCatching {
-                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(item.link)))
-                }
             }
+        }
+    }
+
+    selectedItem?.let { item ->
+        val isDirectZip = AxCatalogReliability.isDirectPluginZipUrl(item.link)
+        val openExternal: () -> Unit = {
+            StoreHistoryStore.record(
+                context = context,
+                title = item.title,
+                targetId = item.id.toString(),
+                storeName = slugs.firstOrNull() ?: "Module Store",
+                version = "latest",
+                status = "Opened in browser",
+                backend = "External Link"
+            )
+            runCatching {
+                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(item.link)))
+            }
+        }
+        StoreItemDetailDialog(
+            item = item,
+            onDismiss = { selectedItem = null },
+            onInstallOrUpdate = if (isDirectZip) { { startInAppInstall(item) } } else openExternal,
+            onOpenLink = openExternal
         )
     }
 
@@ -254,7 +291,13 @@ fun StoreCategoryView(
                     UnifiedStoreItemCard(
                         item = unified,
                         onOpenDetails = { selectedItem = item },
-                        onInstallOrUpdate = { selectedItem = item }
+                        onInstallOrUpdate = {
+                            if (AxCatalogReliability.isDirectPluginZipUrl(item.link)) {
+                                startInAppInstall(item)
+                            } else {
+                                selectedItem = item
+                            }
+                        }
                     )
                 }
             }
@@ -266,6 +309,7 @@ fun StoreCategoryView(
 fun StoreItemDetailDialog(
     item: StoreCategoryItem,
     onDismiss: () -> Unit,
+    onInstallOrUpdate: () -> Unit = {},
     onOpenLink: () -> Unit
 ) {
     var loadedHtml by remember(item.link) { mutableStateOf(item.contentHtml) }
@@ -329,8 +373,8 @@ fun StoreItemDetailDialog(
     UnifiedStoreDetailSheet(
         item = unified,
         onDismiss = onDismiss,
-        onInstallOrUpdate = onOpenLink,
-        onReinstall = onOpenLink,
+        onInstallOrUpdate = onInstallOrUpdate,
+        onReinstall = onInstallOrUpdate,
         onUninstallConfirmed = onDismiss,
         onOpenExternal = onOpenLink
     )
