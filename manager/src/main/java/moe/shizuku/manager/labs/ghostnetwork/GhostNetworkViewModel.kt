@@ -240,6 +240,7 @@ class GhostNetworkViewModel {
             _uiState.update {
                 it.copy(
                     isBusy = false,
+                    modeState = if (it.isGhostOn) GhostModeState.ACTIVE else GhostModeState.INACTIVE,
                     errorMessage = GhostNetworkManager.redactTelephonyLog(t.message ?: "Operation failed.")
                 )
             }

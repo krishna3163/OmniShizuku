@@ -6,6 +6,7 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
@@ -98,6 +99,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -127,6 +129,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import moe.shizuku.manager.R
+import rikka.shizuku.Shizuku
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -182,6 +185,18 @@ fun GhostNetworkScreen(
 
     LaunchedEffect(Unit) {
         viewModel.refresh(context)
+    }
+
+    DisposableEffect(Unit) {
+        val listener = Shizuku.OnRequestPermissionResultListener { _, grantResult ->
+            if (grantResult == PackageManager.PERMISSION_GRANTED) {
+                scope.launch { viewModel.refresh(context) }
+            }
+        }
+        runCatching { Shizuku.addRequestPermissionResultListener(listener) }
+        onDispose {
+            runCatching { Shizuku.removeRequestPermissionResultListener(listener) }
+        }
     }
 
     // Live elapsed timer tick + auto turn-off check
@@ -276,8 +291,28 @@ fun GhostNetworkScreen(
                         GhostNetworkTab.HOME -> GhostHomeView(
                             state = state,
                             nowMs = tickNowMs,
-                            onToggleGhost = { scope.launch { viewModel.toggleGhostMode(context) } },
-                            onRefreshProvider = { scope.launch { viewModel.refresh(context) } },
+                            onToggleGhost = {
+                                val needsShizukuPerm = runCatching {
+                                    Shizuku.pingBinder() &&
+                                        Shizuku.checkSelfPermission() != PackageManager.PERMISSION_GRANTED
+                                }.getOrDefault(false)
+                                if (needsShizukuPerm) {
+                                    runCatching { Shizuku.requestPermission(0) }
+                                } else {
+                                    scope.launch { viewModel.toggleGhostMode(context) }
+                                }
+                            },
+                            onRefreshProvider = {
+                                val needsShizukuPerm = runCatching {
+                                    Shizuku.pingBinder() &&
+                                        Shizuku.checkSelfPermission() != PackageManager.PERMISSION_GRANTED
+                                }.getOrDefault(false)
+                                if (needsShizukuPerm) {
+                                    runCatching { Shizuku.requestPermission(0) }
+                                } else {
+                                    scope.launch { viewModel.refresh(context) }
+                                }
+                            },
                             onOpenSimSheet = { showSimSheet = true },
                             onOpenSchedule = { viewModel.openSubScreen(GhostSubScreen.SCHEDULE) },
                             onOpenStats = { viewModel.openSubScreen(GhostSubScreen.STATISTICS) },

@@ -349,6 +349,7 @@ object GhostShellEngine {
 
     fun detectProviderLabel(): String = when {
         isShizukuReady() -> "Shizuku"
+        runCatching { Shizuku.pingBinder() }.getOrDefault(false) -> "Permission needed"
         isRootReady() -> "Root"
         else -> "Disconnected"
     }
@@ -541,7 +542,16 @@ object GhostShellEngine {
 
         val changed = results.any { it.isSuccess }
         if (!changed) {
-            return GhostTurnOutcome.Failure("All commands failed. Check Command log.", results)
+            val firstErr = results.firstOrNull { !it.isSuccess }
+                ?.let { (it.stderr.ifBlank { it.stdout }).trim() }
+                ?.takeIf { it.isNotBlank() }
+                ?.let { GhostNetworkManager.redactTelephonyLog(it).take(140) }
+            val reason = if (firstErr != null) {
+                "All commands failed ($firstErr). Check Command log."
+            } else {
+                "All commands failed. Check Command log."
+            }
+            return GhostTurnOutcome.Failure(reason, results)
         }
 
         val now = System.currentTimeMillis()
@@ -555,6 +565,7 @@ object GhostShellEngine {
             appliedAtMs = now
         )
         setSnapshot(context, snap)
+        setAutoOffAtMs(context, 0L)
         setIsOn(context, true)
         recordSessionStart(context, now)
 
