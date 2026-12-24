@@ -362,7 +362,7 @@ private fun DashboardTabContent(
 
         state.hardware?.let { hw ->
             item {
-                ExpressiveHubCard(cornerRadius = 22.dp) {
+                ExpressiveHubCard(cornerRadius = 22.dp, onClick = { onQuickAction("optimize_device") }) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                         HubIconBadge(Icons.Outlined.PhoneAndroid, size = 48.dp)
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -385,7 +385,7 @@ private fun DashboardTabContent(
                     rep.overallScore >= 55 -> Color(0xFFF59E0B)
                     else -> MaterialTheme.colorScheme.error
                 }
-                ExpressiveHubCard(cornerRadius = 22.dp) {
+                ExpressiveHubCard(cornerRadius = 22.dp, onClick = { onQuickAction("optimize_device") }) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Icon(Icons.Filled.AutoAwesome, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))

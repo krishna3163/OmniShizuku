@@ -2,13 +2,17 @@ package moe.shizuku.manager.ui.screen
 
 import android.os.Build
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -18,35 +22,29 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
-import java.io.BufferedReader
-import java.io.InputStreamReader
-import java.io.OutputStreamWriter
-import java.net.HttpURLConnection
-import java.net.URL
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import moe.shizuku.manager.shell.ShellBackend
 import moe.shizuku.manager.shell.ShellSession
-import org.json.JSONObject
-
-private const val AI_ENDPOINT = "https://omnishiziku-telegram-bot.krishna427549.workers.dev/ask"
-
-private data class AiResponse(
-    val reply: String,
-    val command: String? = null
-)
+import moe.shizuku.manager.utils.AiChatHistoryStore
+import moe.shizuku.manager.utils.AiClient
+import moe.shizuku.manager.utils.AiExplainUtil
+import moe.shizuku.manager.utils.LocalAiChatMessage
 
 @Composable
 fun OmniAiAssistantDialog(
@@ -57,21 +55,160 @@ fun OmniAiAssistantDialog(
     var question by remember { mutableStateOf(initialQuery) }
     var isLoading by remember { mutableStateOf(false) }
     var errorText by remember { mutableStateOf<String?>(null) }
-    var aiResponse by remember { mutableStateOf<AiResponse?>(null) }
+    var chatMessages by remember { mutableStateOf(AiChatHistoryStore.load()) }
     var pendingConfirmCommand by remember { mutableStateOf<String?>(null) }
     var commandOutput by remember { mutableStateOf<String?>(null) }
     var isRunningCommand by remember { mutableStateOf(false) }
+    val providerLabel = remember { AiExplainUtil.activeProviderLabel() }
+    val chatScrollState = rememberScrollState()
+
+    LaunchedEffect(chatMessages.size) {
+        if (chatMessages.isNotEmpty()) {
+            chatScrollState.animateScrollTo(chatScrollState.maxValue)
+        }
+    }
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("OmniShizuku AI Assistant") },
+        title = {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text("OmniShizuku AI Assistant")
+                Text(
+                    text = providerLabel,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.primary
+                )
+            }
+        },
         text = {
             Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState()),
+                modifier = Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 140.dp, max = 320.dp)
+                        .verticalScroll(chatScrollState),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    if (chatMessages.isEmpty()) {
+                        Text(
+                            text = "Ask anything about OmniShizuku, Shizuku modules, ADB commands, or device optimization. Your chat history is saved locally.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    } else {
+                        chatMessages.forEach { msg ->
+                            val isUser = msg.role == "user"
+                            Box(
+                                modifier = Modifier.fillMaxWidth(),
+                                contentAlignment = if (isUser) Alignment.CenterEnd else Alignment.CenterStart
+                            ) {
+                                Surface(
+                                    shape = RoundedCornerShape(
+                                        topStart = 14.dp,
+                                        topEnd = 14.dp,
+                                        bottomStart = if (isUser) 14.dp else 4.dp,
+                                        bottomEnd = if (isUser) 4.dp else 14.dp
+                                    ),
+                                    color = if (isUser) {
+                                        MaterialTheme.colorScheme.primaryContainer
+                                    } else {
+                                        MaterialTheme.colorScheme.surfaceContainerHigh
+                                    },
+                                    modifier = Modifier.widthIn(max = 280.dp)
+                                ) {
+                                    Column(
+                                        modifier = Modifier.padding(10.dp),
+                                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        Text(
+                                            text = if (isUser) "You" else "OmniShizuku AI",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = if (isUser) {
+                                                MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.75f)
+                                            } else {
+                                                MaterialTheme.colorScheme.primary
+                                            }
+                                        )
+                                        Text(
+                                            text = msg.text,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = if (isUser) {
+                                                MaterialTheme.colorScheme.onPrimaryContainer
+                                            } else {
+                                                MaterialTheme.colorScheme.onSurface
+                                            }
+                                        )
+                                        msg.command?.let { cmd ->
+                                            Surface(
+                                                shape = RoundedCornerShape(8.dp),
+                                                color = MaterialTheme.colorScheme.surfaceVariant
+                                            ) {
+                                                Column(modifier = Modifier.padding(8.dp)) {
+                                                    Text(
+                                                        text = cmd,
+                                                        fontFamily = FontFamily.Monospace,
+                                                        style = MaterialTheme.typography.labelSmall
+                                                    )
+                                                    Spacer(modifier = Modifier.height(6.dp))
+                                                    OutlinedButton(
+                                                        onClick = { pendingConfirmCommand = cmd },
+                                                        enabled = !isRunningCommand,
+                                                        modifier = Modifier.fillMaxWidth()
+                                                    ) {
+                                                        Text(if (isRunningCommand) "Running..." else "Run with Permission")
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    if (isLoading) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.Center
+                        ) {
+                            CircularProgressIndicator()
+                        }
+                    }
+
+                    errorText?.let { err ->
+                        Text(
+                            text = err,
+                            color = MaterialTheme.colorScheme.error,
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+
+                    commandOutput?.let { out ->
+                        Card(
+                            colors = CardDefaults.cardColors(
+                                containerColor = MaterialTheme.colorScheme.secondaryContainer
+                            ),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(modifier = Modifier.padding(10.dp)) {
+                                Text(
+                                    text = "Command Output",
+                                    style = MaterialTheme.typography.labelMedium
+                                )
+                                Spacer(modifier = Modifier.height(4.dp))
+                                Text(
+                                    text = out,
+                                    fontFamily = FontFamily.Monospace,
+                                    style = MaterialTheme.typography.bodySmall
+                                )
+                            }
+                        }
+                    }
+                }
+
                 OutlinedTextField(
                     value = question,
                     onValueChange = { question = it },
@@ -84,13 +221,19 @@ fun OmniAiAssistantDialog(
                     onClick = {
                         val q = question.trim()
                         if (q.isEmpty() || isLoading) return@Button
+                        question = ""
                         isLoading = true
                         errorText = null
-                        aiResponse = null
                         commandOutput = null
+                        chatMessages = AiChatHistoryStore.append(
+                            LocalAiChatMessage(role = "user", text = q)
+                        )
                         scope.launch {
                             try {
-                                aiResponse = queryAiEndpoint(q)
+                                val (reply, cmd) = queryAiWithLocalContext(q, chatMessages.dropLast(1))
+                                chatMessages = AiChatHistoryStore.append(
+                                    LocalAiChatMessage(role = "assistant", text = reply, command = cmd)
+                                )
                             } catch (e: Exception) {
                                 errorText = e.message ?: "Failed to contact AI."
                             } finally {
@@ -101,83 +244,21 @@ fun OmniAiAssistantDialog(
                     enabled = question.isNotBlank() && !isLoading,
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text(if (isLoading) "Thinking..." else "Ask AI")
+                    Text(if (isLoading) "Thinking..." else "Send")
                 }
-
-                if (isLoading) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.Center
-                    ) {
-                        CircularProgressIndicator()
+            }
+        },
+        dismissButton = {
+            if (chatMessages.isNotEmpty()) {
+                TextButton(
+                    onClick = {
+                        AiChatHistoryStore.clear()
+                        chatMessages = emptyList()
+                        errorText = null
+                        commandOutput = null
                     }
-                }
-
-                errorText?.let { err ->
-                    Text(
-                        text = err,
-                        color = MaterialTheme.colorScheme.error,
-                        style = MaterialTheme.typography.bodySmall
-                    )
-                }
-
-                aiResponse?.let { res ->
-                    Text(
-                        text = res.reply,
-                        style = MaterialTheme.typography.bodyMedium
-                    )
-
-                    res.command?.let { cmd ->
-                        Card(
-                            colors = CardDefaults.cardColors(
-                                containerColor = MaterialTheme.colorScheme.surfaceVariant
-                            ),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Column(modifier = Modifier.padding(12.dp)) {
-                                Text(
-                                    text = "Suggested Command",
-                                    style = MaterialTheme.typography.labelMedium
-                                )
-                                Spacer(modifier = Modifier.height(4.dp))
-                                Text(
-                                    text = cmd,
-                                    fontFamily = FontFamily.Monospace,
-                                    style = MaterialTheme.typography.bodySmall
-                                )
-                                Spacer(modifier = Modifier.height(8.dp))
-                                OutlinedButton(
-                                    onClick = { pendingConfirmCommand = cmd },
-                                    enabled = !isRunningCommand,
-                                    modifier = Modifier.fillMaxWidth()
-                                ) {
-                                    Text(if (isRunningCommand) "Running..." else "Run with Permission")
-                                }
-                            }
-                        }
-                    }
-                }
-
-                commandOutput?.let { out ->
-                    Card(
-                        colors = CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.secondaryContainer
-                        ),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Column(modifier = Modifier.padding(12.dp)) {
-                            Text(
-                                text = "Command Output",
-                                style = MaterialTheme.typography.labelMedium
-                            )
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Text(
-                                text = out,
-                                fontFamily = FontFamily.Monospace,
-                                style = MaterialTheme.typography.bodySmall
-                            )
-                        }
-                    }
+                ) {
+                    Text("Clear Chat")
                 }
             }
         },
@@ -226,83 +307,55 @@ fun OmniAiAssistantDialog(
     }
 }
 
-private suspend fun queryAiEndpoint(question: String): AiResponse = withContext(Dispatchers.IO) {
+private suspend fun queryAiWithLocalContext(
+    question: String,
+    history: List<LocalAiChatMessage>
+): Pair<String, String?> = withContext(Dispatchers.IO) {
     val deviceInfo = "${Build.MANUFACTURER} ${Build.MODEL} (Android ${Build.VERSION.RELEASE})"
-    val workerResult = runCatching {
-        val conn = (URL(AI_ENDPOINT).openConnection() as HttpURLConnection).apply {
-            requestMethod = "POST"
-            connectTimeout = 10_000
-            readTimeout = 20_000
-            doOutput = true
-            setRequestProperty("Content-Type", "application/json; charset=UTF-8")
-        }
-        try {
-            val payload = JSONObject().apply {
-                put("question", question)
-                put("deviceInfo", deviceInfo)
-            }
-            OutputStreamWriter(conn.outputStream, Charsets.UTF_8).use { writer ->
-                writer.write(payload.toString())
-            }
-            val code = conn.responseCode
-            val stream = if (code in 200..299) conn.inputStream else conn.errorStream
-            val body = if (stream != null) {
-                val decoder = Charsets.UTF_8.newDecoder()
-                    .onMalformedInput(java.nio.charset.CodingErrorAction.REPLACE)
-                    .onUnmappableCharacter(java.nio.charset.CodingErrorAction.REPLACE)
-                BufferedReader(InputStreamReader(stream, decoder)).use { it.readText() }
-            } else ""
-            val trimmed = body.trim()
-            if (!trimmed.startsWith("{")) {
-                throw IllegalStateException("Cloudflare AI returned HTTP $code")
-            }
-            val json = JSONObject(trimmed)
-            if (code !in 200..299 || !json.optBoolean("ok", false)) {
-                throw IllegalStateException(json.optString("error", "Request failed ($code)"))
-            }
-            val cmd = if (json.isNull("command")) null else json.optString("command").takeIf { it.isNotBlank() }
-            AiResponse(reply = json.optString("reply", ""), command = cmd)
-        } finally {
-            runCatching { conn.disconnect() }
-        }
+    val historyBlock = history.takeLast(6).joinToString("\n") { msg ->
+        val who = if (msg.role == "user") "User" else "Assistant"
+        "$who: ${msg.text.take(300)}"
     }
-    if (workerResult.isSuccess) return@withContext workerResult.getOrThrow()
+    val contextualQuestion = if (historyBlock.isBlank()) {
+        question
+    } else {
+        "Conversation history:\n$historyBlock\n\nCurrent question: $question"
+    }
 
-    // Fallback to active AI provider configured in OmniShizuku Settings
-    val active = moe.shizuku.manager.commandium.AiProviderRepository.getActive()
-    val apiKey = active?.let { moe.shizuku.manager.commandium.AiProviderRepository.getKey(it.id) }.orEmpty()
-    val systemPrompt = """
-        You are the OmniShizuku AI Assistant on $deviceInfo.
-        OmniShizuku is an advanced Android Shizuku/ADB manager featuring:
-        - Shizuku binder server (Wireless ADB, Root, Locked-boot & Watchdog auto-start)
-        - Module Runner & Store (Magisk/AxManager ZIPs, Plugin Antivirus Scanner, WebUI)
-        - Labs Suite (SoundMaster DSP & AutoEQ, EnforceDoze, SystemUI Tuner, QuickTiles)
-        - System Tuning & Optimizer (live telemetry, CPU/GPU governors, Memory/ZRAM, dexopt)
-        - Universal Android Debloater (UAD), App Manager, Battery Center, Power Controls
-        - Stealth/Hex APK generator & ShizukuCompat/DhizukuCompat stubs
-        Answer concisely. If an ADB shell command helps, include it clearly.
-    """.trimIndent()
-    if (active != null && active.baseUrl.isNotBlank() && active.model.isNotBlank() && apiKey.isNotBlank()) {
-        val res = moe.shizuku.manager.utils.AiClient.chatCompletion(
-            baseUrl = active.baseUrl,
+    // If user configured their own AI provider + API key, use it; otherwise default to OmniShizuku Cloudflare AI.
+    val userProvider = AiExplainUtil.resolveUserProvider()
+    if (userProvider != null) {
+        val (baseUrl, model, apiKey) = userProvider
+        val systemPrompt = """
+            You are the OmniShizuku AI Assistant on $deviceInfo.
+            OmniShizuku is an advanced Android Shizuku/ADB manager featuring:
+            - Shizuku binder server (Wireless ADB, Root, Locked-boot & Watchdog auto-start)
+            - Module Runner & Store (Magisk/AxManager ZIPs, Plugin Antivirus Scanner, WebUI)
+            - Labs Suite (SoundMaster DSP & AutoEQ, EnforceDoze, SystemUI Tuner, QuickTiles)
+            - System Tuning & Optimizer (live telemetry, CPU/GPU governors, Memory/ZRAM, dexopt)
+            - Universal Android Debloater (UAD), App Manager, Battery Center, Power Controls
+            Answer concisely and remember the conversation history. If an ADB shell command helps, include it clearly.
+        """.trimIndent()
+        val res = AiClient.chatCompletion(
+            baseUrl = baseUrl,
             apiKey = apiKey,
-            model = active.model,
+            model = model,
             systemPrompt = systemPrompt,
-            userPrompt = question
+            userPrompt = contextualQuestion
         )
         res.onSuccess { text ->
-            return@withContext AiResponse(reply = text.trim(), command = null)
+            return@withContext text.trim() to null
         }
     }
 
-    // Offline local advisor fallback
+    val workerResult = AiExplainUtil.queryCloudflareWorker(contextualQuestion, deviceInfo)
+    if (workerResult.isSuccess) return@withContext workerResult.getOrThrow()
+
     val offline = moe.shizuku.manager.commandium.LocalDeviceAiAdvisor.offlineAssist("omnishizuku", question)
-    AiResponse(
-        reply = offline.ifBlank {
-            "Cloudflare AI endpoint is currently unavailable (${workerResult.exceptionOrNull()?.message}). Configure an AI provider key in Settings → AI Providers for full responses."
-        },
-        command = null
-    )
+    val reply = offline.ifBlank {
+        "Cloudflare AI endpoint is currently unavailable (${workerResult.exceptionOrNull()?.message}). Configure an AI provider key in Settings → AI Providers for full responses."
+    }
+    reply to null
 }
 
 private suspend fun executeShizukuCommand(command: String): String = withContext(Dispatchers.IO) {

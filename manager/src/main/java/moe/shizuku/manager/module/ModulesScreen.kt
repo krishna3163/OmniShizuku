@@ -717,21 +717,17 @@ fun ModulesScreen(
             aiLoading = aiLoading,
             onAskAi = {
                 val apiKey = ModuleSettings.getComputApiKey()
-                if (apiKey.isBlank()) {
-                    Toast.makeText(context, context.getString(R.string.comput_ai_no_active_toast), Toast.LENGTH_SHORT).show()
-                } else {
-                    aiLoading = true
-                    scope.launch {
-                        val moduleInfo = "Module: ${live.moduleName} (${live.moduleId})"
-                        val scriptInfo = live.subtitle.ifBlank { live.kind.name }
-                        aiExplanation = AiExplainUtil.explainFailure(
-                            contextStr = "OmniShizuku Android app, module ${live.kind.name.lowercase()}",
-                            inputDetail = "$moduleInfo, target = $scriptInfo",
-                            outputLog = live.text,
-                            apiKey = apiKey
-                        )
-                        aiLoading = false
-                    }
+                aiLoading = true
+                scope.launch {
+                    val moduleInfo = "Module: ${live.moduleName} (${live.moduleId})"
+                    val scriptInfo = live.subtitle.ifBlank { live.kind.name }
+                    aiExplanation = AiExplainUtil.explainFailure(
+                        contextStr = "OmniShizuku Android app, module ${live.kind.name.lowercase()} (${if (live.succeeded) "succeeded" else "failed"})",
+                        inputDetail = "$moduleInfo, target = $scriptInfo",
+                        outputLog = live.text,
+                        apiKey = apiKey
+                    )
+                    aiLoading = false
                 }
             },
             onRunAction = live.module?.takeIf {

@@ -73,6 +73,7 @@ fun OptimizerScreen(
 
     var showHistory by remember { mutableStateOf(false) }
     var showCompatibility by remember { mutableStateOf(false) }
+    var checkingCompatibility by remember { mutableStateOf(false) }
     var compatibility by remember { mutableStateOf<List<CompatibilityCheck>>(emptyList()) }
     var lastBenchmark by remember { mutableStateOf<Long?>(null) }
     var previousBenchmark by remember { mutableStateOf<Long?>(null) }
@@ -122,8 +123,11 @@ fun OptimizerScreen(
             val gpuSample = snap.gpu.busyPercent?.toFloat() ?: snap.gpu.currentMhz?.toFloat()
             if (gpuSample != null) appendHistorySample(gpuHistory, gpuSample)
             appendHistorySample(ramHistory, snap.memory.usedPercent.toFloat())
-            snap.thermal.hottestC?.let { appendHistorySample(thermalHistory, it) }
-            if (snap.battery.level >= 0) appendHistorySample(batteryHistory, snap.battery.level.toFloat())
+            val deviceTemp = snap.battery.temperatureC ?: snap.thermal.hottestC
+            deviceTemp?.let { appendHistorySample(thermalHistory, it) }
+            val batterySample = snap.battery.currentMa?.let { kotlin.math.abs(it).toFloat() }
+                ?: snap.battery.level.takeIf { it >= 0 }?.toFloat()
+            if (batterySample != null) appendHistorySample(batteryHistory, batterySample)
             delay(1_500)
         }
     }
@@ -206,8 +210,8 @@ fun OptimizerScreen(
         ) {
             item { SectionHeader("DASHBOARD") }
             item {
-                val hot = snapshot?.thermal?.hottestC ?: 0f
-                if (hot >= 45f) {
+                val hot = snapshot?.battery?.temperatureC ?: snapshot?.thermal?.hottestC ?: 0f
+                if (hot >= 43f) {
                     Card(
                         colors = CardDefaults.cardColors(
                             containerColor = MaterialTheme.colorScheme.errorContainer
@@ -247,21 +251,64 @@ fun OptimizerScreen(
                         animationSpec = tween(durationMillis = 600, easing = FastOutSlowInEasing),
                         label = "scoreProgress"
                     )
+                    val scoreColor = when {
+                        rep.overallScore >= 80 -> OmniDesignTokens.colors.success
+                        rep.overallScore >= 55 -> OmniDesignTokens.colors.warning
+                        else -> MaterialTheme.colorScheme.error
+                    }
+                    fun optimizeAllNow() {
+                        if (busy) return
+                        scope.launch {
+                            busy = true
+                            withContext(Dispatchers.IO) {
+                                OptimizerManager.clearSystemCaches(context)
+                                OptimizerManager.flushFilesystem()
+                                OptimizerManager.applyProfile(context, PerformanceProfile.BALANCED)
+                            }
+                            activeProfile = OptimizerManager.getActiveProfile(context)
+                            currentGovernor = OptimizerManager.currentCpuGovernor()
+                            val updated = DeviceOptimizations.evaluateOptimizationScore(context)
+                            scoreReport = updated
+                            appendHistorySample(scoreHistory, updated.overallScore.toFloat())
+                            busy = false
+                            record("Optimized System, Bloatware, Battery & Memory (${updated.overallScore}/100).")
+                            Toast.makeText(context, "Optimized all (${updated.overallScore}/100)", Toast.LENGTH_SHORT).show()
+                        }
+                    }
                     Card(
+                        onClick = { optimizeAllNow() },
                         shape = OmniShapes.Card,
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
                         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
                     ) {
-                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
+                                horizontalArrangement = Arrangement.spacedBy(14.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Column(Modifier.weight(1f)) {
+                                Box(
+                                    modifier = Modifier.size(72.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    CircularProgressIndicator(
+                                        progress = { animatedScore.coerceIn(0f, 1f) },
+                                        modifier = Modifier.size(72.dp),
+                                        color = scoreColor,
+                                        trackColor = scoreColor.copy(alpha = 0.18f),
+                                        strokeWidth = 7.dp
+                                    )
+                                    Text(
+                                        text = "${rep.overallScore}",
+                                        style = MaterialTheme.typography.titleLarge,
+                                        fontWeight = FontWeight.Bold,
+                                        color = scoreColor
+                                    )
+                                }
+                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                         Text(
-                                            "Optimization Score: ${rep.overallScore}/100",
+                                            "Optimization Score",
                                             style = MaterialTheme.typography.titleMedium,
                                             fontWeight = FontWeight.Bold
                                         )
@@ -283,27 +330,20 @@ fun OptimizerScreen(
                                         }
                                     }
                                     Text(
-                                        "Measured across System, Bloatware, Battery & Memory",
+                                        "Tap card to optimize System, Bloatware, Battery & Memory",
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
-                                FilledTonalButton(onClick = {
-                                    scope.launch {
-                                        val updated = DeviceOptimizations.evaluateOptimizationScore(context)
-                                        scoreReport = updated
-                                        appendHistorySample(scoreHistory, updated.overallScore.toFloat())
-                                    }
-                                }) { Text("Re-check") }
+                                FilledTonalButton(
+                                    onClick = { optimizeAllNow() },
+                                    enabled = !busy
+                                ) { Text(if (busy) "Optimizing…" else "Optimize All") }
                             }
-                            LinearProgressIndicator(
-                                progress = { animatedScore.coerceIn(0f, 1f) },
-                                modifier = Modifier.fillMaxWidth().height(8.dp).clip(CircleShape)
-                            )
                             if (scoreHistory.size >= 2) {
                                 SparklineCanvas(
                                     samples = scoreHistory.toList(),
-                                    lineColor = MaterialTheme.colorScheme.primary,
+                                    lineColor = scoreColor,
                                     maxScale = 100f,
                                     autoScale = true,
                                     minSpan = 5f,
@@ -800,6 +840,54 @@ fun OptimizerScreen(
                                 modifier = Modifier.fillMaxWidth().height(28.dp)
                             )
                         }
+                        snapshot?.let { snap ->
+                            val devTemp = snap.battery.temperatureC ?: snap.thermal.hottestC
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Surface(
+                                    modifier = Modifier.weight(1f),
+                                    shape = OmniShapes.CardCompact,
+                                    color = MaterialTheme.colorScheme.surfaceContainerLow
+                                ) {
+                                    Column(Modifier.padding(8.dp)) {
+                                        Text("CPU Load", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        Text("${snap.cpu.usagePercent}%", style = MaterialTheme.typography.labelMedium, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold)
+                                    }
+                                }
+                                Surface(
+                                    modifier = Modifier.weight(1f),
+                                    shape = OmniShapes.CardCompact,
+                                    color = MaterialTheme.colorScheme.surfaceContainerLow
+                                ) {
+                                    Column(Modifier.padding(8.dp)) {
+                                        Text("RAM Used", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        Text("${snap.memory.usedPercent}%", style = MaterialTheme.typography.labelMedium, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold)
+                                    }
+                                }
+                                Surface(
+                                    modifier = Modifier.weight(1f),
+                                    shape = OmniShapes.CardCompact,
+                                    color = MaterialTheme.colorScheme.surfaceContainerLow
+                                ) {
+                                    Column(Modifier.padding(8.dp)) {
+                                        Text("Thermal", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        Text(devTemp?.let { "${oneDecimal(it)} °C" } ?: "—", style = MaterialTheme.typography.labelMedium, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold)
+                                    }
+                                }
+                            }
+                            if (cpuHistory.size >= 2) {
+                                SparklineCanvas(
+                                    samples = cpuHistory.toList(),
+                                    lineColor = MaterialTheme.colorScheme.tertiary,
+                                    maxScale = 100f,
+                                    autoScale = true,
+                                    minSpan = 5f,
+                                    modifier = Modifier.fillMaxWidth().height(22.dp)
+                                )
+                            }
+                        }
                         Text(
                             buildString {
                                 append("Last: ${lastBenchmark?.let { "$it KiB/s" } ?: "not run"}")
@@ -881,14 +969,26 @@ fun OptimizerScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text("Compatibility Checker", fontWeight = FontWeight.Bold)
-                            FilledTonalButton(onClick = {
-                                showCompatibility = !showCompatibility
-                                if (showCompatibility && compatibility.isEmpty()) {
-                                    scope.launch {
-                                        compatibility = OptimizerManager.compatibility(context)
+                            FilledTonalButton(
+                                onClick = {
+                                    if (showCompatibility) {
+                                        showCompatibility = false
+                                    } else {
+                                        checkingCompatibility = true
+                                        scope.launch {
+                                            compatibility = withContext(Dispatchers.IO) {
+                                                OptimizerManager.compatibility(context)
+                                            }
+                                            checkingCompatibility = false
+                                            showCompatibility = true
+                                        }
                                     }
-                                }
-                            }) { Text(if (showCompatibility) "Hide" else "Run Check") }
+                                },
+                                enabled = !checkingCompatibility
+                            ) { Text(if (checkingCompatibility) "Checking…" else if (showCompatibility) "Hide" else "Run Check") }
+                        }
+                        if (checkingCompatibility) {
+                            LinearProgressIndicator(modifier = Modifier.fillMaxWidth().clip(CircleShape))
                         }
                         AnimatedVisibility(
                             visible = showCompatibility,
@@ -1265,6 +1365,8 @@ private fun DashboardCard(
             val thermal = snapshot.thermal
             val battery = snapshot.battery
 
+            val deviceTemp = battery.temperatureC ?: thermal.hottestC
+
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OptimizerTelemetryTile(
                     modifier = Modifier.weight(1f),
@@ -1272,10 +1374,10 @@ private fun DashboardCard(
                     label = "CPU",
                     value = "${cpu.usagePercent}%",
                     accentColor = MaterialTheme.colorScheme.primary,
-                    samples = cpuHistory,
+                    samples = cpuHistory.toList(),
                     maxScale = 100f,
                     autoScale = true,
-                    minSpan = 10f,
+                    minSpan = 5f,
                     footer = if (cpu.cores.isEmpty()) "no cpufreq"
                     else "${cpu.cores.size} cores · ${cpu.minMhz}–${cpu.maxMhz} MHz"
                 )
@@ -1285,10 +1387,10 @@ private fun DashboardCard(
                     label = "GPU",
                     value = gpu.currentMhz?.let { "$it MHz" } ?: "—",
                     accentColor = successColor,
-                    samples = gpuHistory,
+                    samples = gpuHistory.toList(),
                     maxScale = gpu.maxMhz?.toFloat() ?: 100f,
                     autoScale = true,
-                    minSpan = 15f,
+                    minSpan = 5f,
                     footer = listOfNotNull(
                         gpu.maxMhz?.let { "max $it" },
                         gpu.busyPercent?.let { "$it% busy" }
@@ -1303,7 +1405,7 @@ private fun DashboardCard(
                     label = "RAM",
                     value = "${memory.usedPercent}%",
                     accentColor = MaterialTheme.colorScheme.tertiary,
-                    samples = ramHistory,
+                    samples = ramHistory.toList(),
                     maxScale = 100f,
                     autoScale = true,
                     minSpan = 4f,
@@ -1313,13 +1415,20 @@ private fun DashboardCard(
                     modifier = Modifier.weight(1f),
                     icon = Icons.Outlined.Thermostat,
                     label = "Thermal",
-                    value = thermal.hottestC?.let { "${oneDecimal(it)} °C" } ?: "—",
+                    value = deviceTemp?.let { "${oneDecimal(it)} °C" } ?: "—",
                     accentColor = warningColor,
-                    samples = thermalHistory,
+                    samples = thermalHistory.toList(),
                     maxScale = 70f,
                     autoScale = true,
-                    minSpan = 0.4f,
-                    footer = "Status: ${thermalStatus(thermal.status)}"
+                    minSpan = 0.2f,
+                    footer = buildString {
+                        append("Status: ${thermalStatus(thermal.status)}")
+                        thermal.hottestC?.let { soc ->
+                            if (deviceTemp != null && kotlin.math.abs(soc - deviceTemp) >= 2f) {
+                                append(" · SoC ${oneDecimal(soc)}°")
+                            }
+                        }
+                    }
                 )
             }
 
@@ -1330,10 +1439,10 @@ private fun DashboardCard(
                     label = "Battery",
                     value = if (battery.level >= 0) "${battery.level}%" else "—",
                     accentColor = successColor,
-                    samples = batteryHistory,
-                    maxScale = 100f,
+                    samples = batteryHistory.toList(),
+                    maxScale = if (battery.currentMa != null) null else 100f,
                     autoScale = true,
-                    minSpan = 2f,
+                    minSpan = if (battery.currentMa != null) 15f else 0.5f,
                     footer = listOfNotNull(
                         if (battery.charging) "charging" else "on battery",
                         battery.currentMa?.let { "$it mA" }
@@ -1461,7 +1570,7 @@ private fun MemoryCard(memory: MemoryState?, ramHistory: List<Float>) {
             )
             if (ramHistory.size >= 2) {
                 SparklineCanvas(
-                    samples = ramHistory,
+                    samples = ramHistory.toList(),
                     lineColor = MaterialTheme.colorScheme.tertiary,
                     maxScale = 100f,
                     autoScale = true,

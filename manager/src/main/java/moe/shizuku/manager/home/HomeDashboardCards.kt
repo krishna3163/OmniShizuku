@@ -255,7 +255,7 @@ internal fun HomeLiveDeviceInfoSection(
                         samples = tempHistory.toList(),
                         maxScale = 70f,
                         autoScale = true,
-                        minSpan = 0.4f,
+                        minSpan = 0.2f,
                         footer = if (tempC >= 42.0) "Warm state" else "Normal range"
                     )
                     StorageGridTile(
