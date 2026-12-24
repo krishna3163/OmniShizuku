@@ -729,19 +729,6 @@ abstract class HomeActivity : AppActivity() {
                             } else {
                                 Modifier
                             }
-                            val activeTelemetryLabel = when (targetTab) {
-                                0 -> "Home"
-                                1 -> "Modules"
-                                2 -> "Labs"
-                                3 -> "System Tools"
-                                4 -> "Settings"
-                                else -> "OmniShizuku"
-                            }
-                            androidx.compose.foundation.layout.Column(modifier = androidx.compose.ui.Modifier.fillMaxSize()) {
-                                moe.shizuku.manager.telemetry.TelemetryPillStrip(
-                                    activeContext = activeTelemetryLabel
-                                )
-                                androidx.compose.foundation.layout.Box(modifier = androidx.compose.ui.Modifier.weight(1f).fillMaxWidth()) {
                             Box(
                                 modifier = Modifier
                                     .fillMaxSize()
@@ -879,8 +866,6 @@ abstract class HomeActivity : AppActivity() {
                                     onTargetSectionConsumed = { settingsTargetSection = null },
                                     onCustomizeNavClick = { showCustomizeNavSheet = true }
                                 )
-                            }
-                                }
                             }
                                 }
                         }

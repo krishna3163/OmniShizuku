@@ -79,7 +79,7 @@ object OmniTelemetryEngine {
     private val _events = MutableStateFlow<List<TelemetryEvent>>(emptyList())
     val events: StateFlow<List<TelemetryEvent>> = _events.asStateFlow()
 
-    private val _enabled = MutableStateFlow(true)
+    private val _enabled = MutableStateFlow(false)
     val enabled: StateFlow<Boolean> = _enabled.asStateFlow()
 
     private val eventBuffer = CopyOnWriteArrayList<TelemetryEvent>()
@@ -87,6 +87,9 @@ object OmniTelemetryEngine {
     private val tempRing = ArrayDeque<Float>()
     private val latencyRing = ArrayDeque<Float>()
     private val bucketCounts = IntArray(7) { 0 }
+    private val ringLock = Any()
+    private val eventLock = Any()
+    @Volatile
     private var lastContext: String = "Home"
 
     @Volatile
@@ -96,7 +99,7 @@ object OmniTelemetryEngine {
         if (initialized) return
         initialized = true
         val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        _enabled.value = prefs.getBoolean(KEY_STRIP_ENABLED, true)
+        _enabled.value = prefs.getBoolean(KEY_STRIP_ENABLED, false)
     }
 
     fun isEnabled(context: Context): Boolean {
@@ -117,7 +120,9 @@ object OmniTelemetryEngine {
     fun setActiveContext(label: String) {
         if (label.isNotBlank() && label != lastContext) {
             lastContext = label
-            bucketCounts[6] = (bucketCounts[6] + 1).coerceAtMost(99)
+            synchronized(ringLock) {
+                bucketCounts[6] = (bucketCounts[6] + 1).coerceAtMost(99)
+            }
             recordEvent("Nav", "Opened $label")
         }
     }
@@ -136,12 +141,17 @@ object OmniTelemetryEngine {
             exitCode = exitCode,
             durationMs = durationMs
         )
-        eventBuffer.add(0, entry)
-        while (eventBuffer.size > MAX_EVENTS) {
-            eventBuffer.removeAt(eventBuffer.lastIndex)
+        val snapshotEvents = synchronized(eventLock) {
+            eventBuffer.add(0, entry)
+            while (eventBuffer.size > MAX_EVENTS) {
+                eventBuffer.removeAt(eventBuffer.lastIndex)
+            }
+            eventBuffer.toList()
         }
-        bucketCounts[6] = (bucketCounts[6] + 1).coerceAtMost(99)
-        _events.value = eventBuffer.toList()
+        synchronized(ringLock) {
+            bucketCounts[6] = (bucketCounts[6] + 1).coerceAtMost(99)
+        }
+        _events.value = snapshotEvents
     }
 
     fun recordTrace(source: String, action: String, durationMs: Long, success: Boolean) {
@@ -154,7 +164,9 @@ object OmniTelemetryEngine {
     }
 
     fun clearEvents() {
-        eventBuffer.clear()
+        synchronized(eventLock) {
+            eventBuffer.clear()
+        }
         _events.value = emptyList()
     }
 
@@ -211,10 +223,18 @@ object OmniTelemetryEngine {
             else -> TelemetryHealth.OPTIMAL
         }
 
-        // Rolling history rings
-        pushRing(ramRing, ramPct)
-        pushRing(tempRing, (tempC / 50f).coerceIn(0f, 1f))
-        pushRing(latencyRing, (latencyMs.toFloat() / 25f).coerceIn(0f, 1f))
+        // Rolling history rings (synchronized: multiple collectors can sample on Dispatchers.IO)
+        val (ramHist, tempHist, latencyHist, buckets) = synchronized(ringLock) {
+            pushRing(ramRing, ramPct)
+            pushRing(tempRing, (tempC / 50f).coerceIn(0f, 1f))
+            pushRing(latencyRing, (latencyMs.toFloat() / 25f).coerceIn(0f, 1f))
+            arrayOf(
+                ramRing.toList(),
+                tempRing.toList(),
+                latencyRing.toList(),
+                bucketCounts.toList()
+            )
+        }
 
         val snap = TelemetrySnapshot(
             ramPercent = ramPct,
@@ -231,10 +251,10 @@ object OmniTelemetryEngine {
             binderLatencyMs = latencyMs,
             health = health,
             activeContext = activeContext,
-            ramHistory = ramRing.toList(),
-            tempHistory = tempRing.toList(),
-            latencyHistory = latencyRing.toList(),
-            activityBuckets = bucketCounts.toList(),
+            ramHistory = ramHist.filterIsInstance<Float>(),
+            tempHistory = tempHist.filterIsInstance<Float>(),
+            latencyHistory = latencyHist.filterIsInstance<Float>(),
+            activityBuckets = buckets.filterIsInstance<Int>(),
             sampledAtMs = System.currentTimeMillis()
         )
         _snapshot.value = snap

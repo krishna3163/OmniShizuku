@@ -2,7 +2,11 @@ package moe.shizuku.manager.labs.systemuituner
 
 import kotlinx.serialization.Serializable
 
-enum class StatusBarIconSlot(val key: String, val label: String) {
+enum class StatusBarIconSlot(
+    val key: String,
+    val label: String,
+    val aliases: List<String> = emptyList()
+) {
     CLOCK("clock", "Clock"),
     BATTERY("battery", "Battery Icon"),
     WIFI("wifi", "Wi-Fi"),
@@ -19,8 +23,11 @@ enum class StatusBarIconSlot(val key: String, val label: String) {
     AIRPLANE("airplane", "Airplane Mode"),
     LOCATION("location", "Location"),
     ROTATE("rotate", "Portrait / Rotation Lock"),
-    VOLTE("volte", "VoLTE (HD Voice)"),
-    VONR("vonr", "VoNR (5G Voice)")
+    VOLTE("volte", "VoLTE (HD Voice)", listOf("ims", "hd", "volte_call", "ims_volte", "hd_voice", "moto_volte")),
+    VONR("vonr", "VoNR (5G Voice)", listOf("vonr_call", "5g_voice", "ims_vonr"));
+
+    val allKeys: List<String>
+        get() = listOf(key) + aliases
 }
 
 @Serializable
