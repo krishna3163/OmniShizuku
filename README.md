@@ -518,21 +518,27 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 ---
 
-## 📺 Video Tutorial
+## 📺 Video Tutorials
 
-New to OmniShizuku? Watch this tutorial to learn how to use the app and explore its features.
+New to OmniShizuku? Watch either tutorial below to get an overview of the app and learn how to explore its features.
 
 <p align="center">
   <a href="https://www.youtube.com/watch?v=952NPUiB8SI">
-    <img src="https://img.youtube.com/vi/952NPUiB8SI/maxresdefault.jpg" alt="OmniShizuku Video Tutorial" width="700">
+    <img src="https://img.youtube.com/vi/952NPUiB8SI/maxresdefault.jpg" alt="OmniShizuku Video Tutorial 1" width="700">
   </a>
+</p>
+<p align="center">
+  🎬 <a href="https://www.youtube.com/watch?v=952NPUiB8SI"><strong>Watch Tutorial 1 on YouTube</strong></a>
 </p>
 
 <p align="center">
-  🎬 <a href="https://www.youtube.com/watch?v=952NPUiB8SI"><strong>Watch Tutorial on YouTube</strong></a>
+  <a href="https://www.youtube.com/watch?v=zBR8wUf7wDk">
+    <img src="https://img.youtube.com/vi/zBR8wUf7wDk/maxresdefault.jpg" alt="OmniShizuku Video Tutorial 2" width="700">
+  </a>
 </p>
-
-Special thanks to **Tech Karan** for creating and sharing this helpful tutorial with the OmniShizuku community. ❤️
+<p align="center">
+  🎬 <a href="https://www.youtube.com/watch?v=zBR8wUf7wDk"><strong>Watch Tutorial 2 on YouTube</strong></a>
+</p>
 
 ---
 
