@@ -97,7 +97,7 @@ class SystemUiTunerSuiteLogicTest {
 
     @Test
     fun presets_includeCleanScreenshotAndAllSlots() {
-        assertEquals(16, SuiteStatusBarIconSlot.entries.size)
+        assertEquals(17, SuiteStatusBarIconSlot.entries.size)
         assertTrue(SystemUiTunerPresets.STATUS_BAR_PRESETS.any { it.id == "clean_screenshot" })
     }
 }
