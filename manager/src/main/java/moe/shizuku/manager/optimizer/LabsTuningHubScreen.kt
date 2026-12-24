@@ -71,7 +71,7 @@ private enum class LabsHubTab(
     SETTINGS("Settings", Icons.Filled.Settings, Icons.Outlined.Settings)
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun LabsTuningHubScreen(
     bottomPadding: Dp,
@@ -417,7 +417,7 @@ private fun DashboardTabContent(
                                         Text(cat.categoryName.substringBefore(" "), style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                         Text("${cat.score}", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = barColor)
                                     }
-                                    LinearProgressIndicator(progress = { (cat.score / 100f).coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(50)), color = barColor, trackColor = barColor.copy(alpha = 0.16f))
+                                    LinearWavyProgressIndicator(progress = { (cat.score / 100f).coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(50)), color = barColor, trackColor = barColor.copy(alpha = 0.16f))
                                 }
                             }
                         }
@@ -527,7 +527,7 @@ private fun DashboardTabContent(
 
         item { HubSectionHeader("Quick Actions") }
         item {
-            if (state.quickActionBusy) LinearProgressIndicator(Modifier.fillMaxWidth().clip(RoundedCornerShape(50)))
+            if (state.quickActionBusy) LinearWavyProgressIndicator(Modifier.fillMaxWidth().clip(RoundedCornerShape(50)))
             ExpressiveHubCard {
                 QuickActionItem(Icons.Outlined.CleaningServices, "Debloat", "Surgically remove or manage pre-installed packages, safely") { onQuickAction("debloat") }
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))

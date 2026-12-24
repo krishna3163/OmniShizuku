@@ -250,7 +250,11 @@ class ModuleWebViewActivity : AppActivity() {
                                             module = module,
                                             webView = this,
                                             commandReviewer = { request ->
-                                                runBlocking { confirmCommand(request) }
+                                                runBlocking {
+                                                    kotlinx.coroutines.withTimeoutOrNull(30_000L) {
+                                                        confirmCommand(request)
+                                                    } ?: false
+                                                }
                                             },
                                             onRequestFullScreen = { enable -> applyFullScreen(enable) },
                                             onRequestInsets = { enable ->
@@ -373,13 +377,13 @@ class ModuleWebViewActivity : AppActivity() {
             view.destroy()
         }
         webView = null
-        super.onDestroy()
         pendingCommands.forEach { pending ->
             if (pending.continuation.isActive) {
                 pending.continuation.resume(false)
             }
         }
         pendingCommands.clear()
+        super.onDestroy()
     }
 
     private suspend fun confirmCommand(request: ModuleCommandRequest): Boolean = suspendCancellableCoroutine { continuation ->

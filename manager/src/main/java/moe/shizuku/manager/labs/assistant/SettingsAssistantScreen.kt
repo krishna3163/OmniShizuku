@@ -60,7 +60,7 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
@@ -255,7 +255,7 @@ fun SettingsAssistantScreen(
 
             if (uiState.isSearching) {
                 item(key = "searching_indicator") {
-                    LinearProgressIndicator(
+                    LinearWavyProgressIndicator(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(CircleShape),
@@ -1002,7 +1002,7 @@ private fun ModelManagerBottomSheet(
                         modelState.embeddingStatus == EmbeddingModelStatus.VERIFYING ||
                         modelState.embeddingStatus == EmbeddingModelStatus.INDEXING
                     ) {
-                        LinearProgressIndicator(
+                        LinearWavyProgressIndicator(
                             progress = { modelState.embeddingProgress.coerceIn(0f, 1f) },
                             modifier = Modifier
                                 .fillMaxWidth()

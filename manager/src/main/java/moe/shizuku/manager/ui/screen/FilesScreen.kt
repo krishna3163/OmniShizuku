@@ -52,7 +52,7 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -827,7 +827,7 @@ private fun ProgressDialog(progress: FileOperations.Progress, onCancel: () -> Un
                     // first part of the work, and a bar at zero would say it had not started.
                     LoadingIndicator()
                 } else {
-                    LinearProgressIndicator(
+                    LinearWavyProgressIndicator(
                         progress = { fraction },
                         modifier = Modifier
                             .fillMaxWidth()

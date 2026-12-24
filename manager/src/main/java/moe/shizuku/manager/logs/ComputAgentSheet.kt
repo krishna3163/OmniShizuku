@@ -44,7 +44,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
@@ -592,7 +592,7 @@ fun ComputAgentSheet(
                         it == AgentStepStatus.DONE || it == AgentStepStatus.FAILED ||
                             it == AgentStepStatus.DENIED || it == AgentStepStatus.SKIPPED
                     }
-                    LinearProgressIndicator(
+                    LinearWavyProgressIndicator(
                         progress = { if (statuses.isEmpty()) 0f else done.toFloat() / statuses.size },
                         modifier = Modifier.fillMaxWidth(),
                     )

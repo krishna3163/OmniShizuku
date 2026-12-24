@@ -338,7 +338,7 @@ internal fun TelemetryMetricCard(
             Icon(icon, contentDescription = null, tint = accentColor, modifier = Modifier.size(18.dp))
         }
         Text(value, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        LinearProgressIndicator(
+        LinearWavyProgressIndicator(
             progress = { animatedProgress },
             modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(50)),
             color = accentColor,

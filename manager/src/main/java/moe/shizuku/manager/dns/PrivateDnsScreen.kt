@@ -112,7 +112,7 @@ fun PrivateDnsScreen(
                 .padding(bottom = bottomPadding)
         ) {
             if (loading) {
-                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                LinearWavyProgressIndicator(modifier = Modifier.fillMaxWidth())
             }
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
@@ -420,7 +420,7 @@ private fun DnsBenchmarkSection(
             }
 
             if (benchmarking) {
-                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                LinearWavyProgressIndicator(modifier = Modifier.fillMaxWidth())
             }
 
             if (results.isNotEmpty()) {

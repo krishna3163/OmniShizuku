@@ -124,12 +124,19 @@ fun DetailHost(
                 .windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom)),
             contentAlignment = Alignment.TopCenter
         ) {
-            Box(
+            androidx.compose.foundation.layout.Column(
                 modifier = Modifier
                     .widthIn(max = 600.dp)
                     .fillMaxWidth()
                     .fillMaxHeight()
             ) {
+                val telemetryLabel = detail.name
+                    .split('_')
+                    .joinToString(" ") { part -> part.lowercase().replaceFirstChar { it.uppercase() } }
+                moe.shizuku.manager.telemetry.TelemetryPillStrip(
+                    activeContext = telemetryLabel
+                )
+                Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
                 when (detail) {
                     Detail.APP_OPS -> ManageScreen(
                         bottomPadding = 0.dp,
@@ -319,6 +326,7 @@ fun DetailHost(
                             }
                         }
                     )
+                }
                 }
             }
         }

@@ -46,7 +46,7 @@ import moe.shizuku.manager.ui.theme.OmniShapes
 import moe.shizuku.manager.ui.theme.OmniTokens
 import java.util.Locale
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun OptimizerScreen(
     bottomPadding: Dp,
@@ -356,7 +356,7 @@ fun OptimizerScreen(
                                         Text("${cat.categoryName} (${cat.score}/100)", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
                                         Text(cat.detail, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     }
-                                    LinearProgressIndicator(
+                                    LinearWavyProgressIndicator(
                                         progress = { (cat.score / 100f).coerceIn(0f, 1f) },
                                         modifier = Modifier.fillMaxWidth().height(5.dp).clip(CircleShape)
                                     )
@@ -988,7 +988,7 @@ fun OptimizerScreen(
                             ) { Text(if (checkingCompatibility) "Checking…" else if (showCompatibility) "Hide" else "Run Check") }
                         }
                         if (checkingCompatibility) {
-                            LinearProgressIndicator(modifier = Modifier.fillMaxWidth().clip(CircleShape))
+                            LinearWavyProgressIndicator(modifier = Modifier.fillMaxWidth().clip(CircleShape))
                         }
                         AnimatedVisibility(
                             visible = showCompatibility,
@@ -1010,7 +1010,7 @@ fun OptimizerScreen(
                                         color = MaterialTheme.colorScheme.primary,
                                         fontWeight = FontWeight.SemiBold
                                     )
-                                    LinearProgressIndicator(
+                                    LinearWavyProgressIndicator(
                                         progress = { passRatio },
                                         modifier = Modifier.fillMaxWidth().height(6.dp).clip(CircleShape)
                                     )
@@ -1214,7 +1214,7 @@ fun OptimizerScreen(
             }
 
             if (busy) {
-                item { LinearProgressIndicator(modifier = Modifier.fillMaxWidth()) }
+                item { LinearWavyProgressIndicator(modifier = Modifier.fillMaxWidth()) }
             }
         }
     }
@@ -1540,6 +1540,7 @@ private fun OptimizerTelemetryTile(
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun MemoryCard(memory: MemoryState?, ramHistory: List<Float>) {
     Card(
@@ -1564,7 +1565,7 @@ private fun MemoryCard(memory: MemoryState?, ramHistory: List<Float>) {
                     color = MaterialTheme.colorScheme.primary
                 )
             }
-            LinearProgressIndicator(
+            LinearWavyProgressIndicator(
                 progress = { (memory.usedPercent / 100f).coerceIn(0f, 1f) },
                 modifier = Modifier.fillMaxWidth().height(6.dp).clip(CircleShape)
             )

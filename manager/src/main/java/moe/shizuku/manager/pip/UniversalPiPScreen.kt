@@ -184,7 +184,7 @@ fun UniversalPiPScreen(
                     label = { Text("Search apps") }
                 )
                 if (loadingApps) {
-                    LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                    LinearWavyProgressIndicator(modifier = Modifier.fillMaxWidth())
                 }
             }
 

@@ -94,7 +94,8 @@ android {
         buildConfigField "boolean", "SHIZUKU_COMPAT_BUILD", "${isShizukuCompat}"
         manifestPlaceholders = [
             glitchtipRelease: "${versionName}+${versionCode}",
-            glitchtipEnvironment: resolvedChannel.toLowerCase(java.util.Locale.ROOT)
+            glitchtipEnvironment: resolvedChannel.toLowerCase(java.util.Locale.ROOT),
+            sentryDsn: System.getenv("SENTRY_DSN") ?: (findProperty("sentryDsn")?.toString() ?: "")
         ]
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         externalNativeBuild {

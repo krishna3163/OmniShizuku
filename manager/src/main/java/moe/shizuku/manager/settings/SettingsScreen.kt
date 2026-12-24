@@ -649,7 +649,13 @@ fun SettingsScreen(
                     listState = sectionListState
                 ) {
                     when (current.section) {
-                        SettingsSection.APPLICATION -> applicationSectionContent(
+                        SettingsSection.APPLICATION -> {
+                            item {
+                                moe.shizuku.manager.telemetry.OmniTelemetrySettingsCard(
+                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
+                                )
+                            }
+                            applicationSectionContent(
                             rooted = rooted,
                             startOnBoot = startOnBoot,
                             adbStartOnBoot = adbStartOnBoot,
@@ -741,6 +747,7 @@ fun SettingsScreen(
                                 }
                             }
                         )
+                        }
                         SettingsSection.APPEARANCE -> {
                             appearanceSectionContent(
                                 languageSummary = languageSummary,

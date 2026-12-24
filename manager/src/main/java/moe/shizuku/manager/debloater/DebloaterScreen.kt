@@ -55,7 +55,7 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -283,21 +283,32 @@ fun DebloaterScreen(
         batchProgress = 0f
         scope.launch {
             var successCount = 0
+            var skippedProtected = 0
+            var lastFailureMessage: String? = null
             val succeededPkgs = mutableListOf<String>()
             val total = targets.size
             withContext(Dispatchers.IO) {
                 targets.forEachIndexed { index, item ->
                     val pkg = item.packageInfo.packageName
                     if ((action == "Uninstall" || action == "Disable") && UadDatabase.isEssentialProtected(pkg, item.safety)) {
+                        skippedProtected++
                         batchProgress = (index + 1).toFloat() / total.toFloat()
                         return@forEachIndexed
                     }
                     batchStatus = "$action ${item.label} (${index + 1}/$total)"
                     val ok = when (action) {
-                        "Uninstall" -> PackageTools.uninstallForUser(context, pkg)
+                        "Uninstall" -> {
+                            val res = CantaPackageOperations.uninstall(context, pkg, resetToFactory = true)
+                            if (!res.success && res.message.isNotBlank()) lastFailureMessage = res.message
+                            res.success
+                        }
                         "Disable" -> PackageTools.setDisabled(context, pkg, true)
                         "Enable" -> PackageTools.setDisabled(context, pkg, false)
-                        "Restore" -> PackageTools.restoreSystemApp(context, pkg)
+                        "Restore" -> {
+                            val res = CantaPackageOperations.reinstall(context, pkg)
+                            if (!res.success && res.message.isNotBlank()) lastFailureMessage = res.message
+                            res.success
+                        }
                         else -> false
                     }
                     if (ok) {
@@ -314,12 +325,19 @@ fun DebloaterScreen(
             batchRunning = false
             batchStatus = null
             selectedPackages = emptySet()
-            val msg = if (successCount == 0 && total > 0) {
-                "$action failed (0 / $total) — check Shizuku connection"
-            } else {
-                "$action completed: $successCount / $total"
+            val msg = when {
+                successCount == 0 && skippedProtected == total && total > 0 ->
+                    "Skipped $skippedProtected protected essential package(s)"
+                successCount == 0 && total > 0 && !lastFailureMessage.isNullOrBlank() ->
+                    "$action failed (0 / $total): $lastFailureMessage"
+                successCount == 0 && total > 0 ->
+                    "$action failed (0 / $total) — check Shizuku connection"
+                skippedProtected > 0 ->
+                    "$action completed: $successCount / $total ($skippedProtected protected skipped)"
+                else ->
+                    "$action completed: $successCount / $total"
             }
-            Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, msg, if (successCount == 0) Toast.LENGTH_LONG else Toast.LENGTH_SHORT).show()
             loadPackages()
         }
     }
@@ -460,7 +478,7 @@ fun DebloaterScreen(
                     val matched = items.filter {
                         it.packageInfo.packageName in imported &&
                             !UadDatabase.isEssentialProtected(it.packageInfo.packageName, it.safety)
-                    }.map { it.rowKey }.toSet()
+                    }.map { it.packageInfo.packageName }.toSet()
                     selectedPackages = matched
                     showImportDialog = false
                     Toast.makeText(context, "Matched ${matched.size} safe packages from list", Toast.LENGTH_SHORT).show()
@@ -522,7 +540,7 @@ fun DebloaterScreen(
                     }
                     Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
                     if (batchRunning || (syncingDb && syncProgress != null)) {
-                        LinearProgressIndicator(
+                        LinearWavyProgressIndicator(
                             progress = { animProg },
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -530,7 +548,7 @@ fun DebloaterScreen(
                                 .clip(RoundedCornerShape(3.dp))
                         )
                     } else {
-                        LinearProgressIndicator(
+                        LinearWavyProgressIndicator(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(6.dp)

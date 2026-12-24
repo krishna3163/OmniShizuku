@@ -347,26 +347,28 @@ AppUpdatePhase.Downloading -> {
                                 style = MaterialTheme.typography.bodyMedium,
                             )
                         } else {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                            Column(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
-                                LoadingIndicator(modifier = Modifier.size(28.dp))
+                                OmniLinearProgress(
+                                    progress = null,
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
                                 Text(stringResource(R.string.shevery_update_preparing), style = MaterialTheme.typography.bodyMedium)
                             }
                         }
                     }
                 }
-                AppUpdatePhase.Installing -> Row(
-                    modifier = Modifier.padding(vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(16.dp)
+                AppUpdatePhase.Installing -> Column(
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-
-                    LoadingIndicator(modifier = Modifier.size(28.dp))
+                    OmniLinearProgress(
+                        progress = null,
+                        modifier = Modifier.fillMaxWidth()
+                    )
                     Text(stringResource(R.string.shevery_update_installing), style = MaterialTheme.typography.bodyMedium)
-
-
                 }
                 AppUpdatePhase.Failed -> Column(
                     verticalArrangement = Arrangement.spacedBy(8.dp)

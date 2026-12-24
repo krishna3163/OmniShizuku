@@ -134,9 +134,9 @@
         android:label="@string/permission_group_label" />
 
     <permission
-        android:name="com.krishna.omnishizuku.permission.MANAGER"
+        android:name="${applicationId}.permission.MANAGER"
         android:protectionLevel="signature" />
-    <uses-permission android:name="com.krishna.omnishizuku.permission.MANAGER" />
+    <uses-permission android:name="${applicationId}.permission.MANAGER" />
 
 
     <permission
@@ -199,7 +199,7 @@
             android:value="false" />
         <meta-data
             android:name="io.sentry.dsn"
-            android:value="https://cf2db274009e40cca3e305a0b132ff8b@app.glitchtip.com/30542" />
+            android:value="${sentryDsn}" />
         <meta-data
             android:name="io.sentry.traces.sample-rate"
             android:value="0.01" />
@@ -862,6 +862,7 @@
         <activity
             android:name=".labs.freezer.FreezerShortcutActivity"
             android:exported="true"
+            android:permission="${applicationId}.permission.MANAGER"
             android:theme="@android:style/Theme.Translucent.NoTitleBar" />
 
         <service
@@ -895,9 +896,10 @@
 
         <receiver
             android:name=".labs.enforcedoze.EnforceDozeAutomationReceiver"
-            android:exported="true">
+            android:exported="true"
+            android:permission="${applicationId}.permission.MANAGER">
             <intent-filter>
-                <action android:name="com.krishna.omnishizuku.ACTION_ENFORCE_DOZE" />
+                <action android:name="${applicationId}.ACTION_ENFORCE_DOZE" />
             </intent-filter>
         </receiver>
 

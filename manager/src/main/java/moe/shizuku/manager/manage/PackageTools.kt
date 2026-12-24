@@ -979,27 +979,16 @@ object PackageTools {
 
     fun uninstallForUser(context: Context, packageName: String): Boolean {
         if (!PackageNameValidator.isValid(packageName)) return false
-        val userId = UserHandleCompat.myUserId()
-        val ok = shellOk("pm uninstall --user $userId $packageName") ||
-            shellOk("pm uninstall -k --user $userId $packageName")
-        if (!ok) return false
-        return try {
-            context.packageManager.getApplicationInfo(packageName, 0)
-            false
-        } catch (_: PackageManager.NameNotFoundException) {
-            true
-        } catch (_: Throwable) {
-            true
-        }
+        return moe.shizuku.manager.debloater.CantaPackageOperations
+            .uninstall(context, packageName, resetToFactory = true)
+            .success
     }
 
     fun restoreSystemApp(context: Context, packageName: String): Boolean {
         if (!PackageNameValidator.isValid(packageName)) return false
-        val userId = UserHandleCompat.myUserId()
-        shellOk("pm install-existing --user $userId $packageName")
-        return runCatching {
-            context.packageManager.getApplicationInfo(packageName, 0) != null
-        }.getOrDefault(false)
+        return moe.shizuku.manager.debloater.CantaPackageOperations
+            .reinstall(context, packageName)
+            .success
     }
 
     // ---- shell plumbing ----------------------------------------------------------
