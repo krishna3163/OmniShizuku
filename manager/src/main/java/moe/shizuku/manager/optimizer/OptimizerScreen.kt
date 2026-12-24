@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.*
@@ -257,16 +258,47 @@ fun OptimizerScreen(
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
                         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
                     ) {
-                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
+                                horizontalArrangement = Arrangement.spacedBy(14.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Column(Modifier.weight(1f)) {
-                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                val scoreColor = when {
+                                    rep.overallScore >= 80 -> OmniDesignTokens.colors.success
+                                    rep.overallScore >= 55 -> OmniDesignTokens.colors.warning
+                                    else -> MaterialTheme.colorScheme.error
+                                }
+                                Box(
+                                    modifier = Modifier.size(64.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    CircularProgressIndicator(
+                                        progress = { animatedScore.coerceIn(0f, 1f) },
+                                        modifier = Modifier.fillMaxSize(),
+                                        color = scoreColor,
+                                        trackColor = scoreColor.copy(alpha = 0.18f),
+                                        strokeWidth = 6.dp
+                                    )
+                                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                         Text(
-                                            "Optimization Score: ${rep.overallScore}/100",
+                                            "${rep.overallScore}",
+                                            style = MaterialTheme.typography.titleMedium,
+                                            fontWeight = FontWeight.Black,
+                                            color = scoreColor
+                                        )
+                                        Text(
+                                            if (rep.overallScore >= 80) "Optimal" else if (rep.overallScore >= 55) "Fair" else "Low",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontSize = 8.sp,
+                                            color = scoreColor
+                                        )
+                                    }
+                                }
+                                Column(Modifier.weight(1f)) {
+                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        Text(
+                                            "Optimization Score",
                                             style = MaterialTheme.typography.titleMedium,
                                             fontWeight = FontWeight.Bold
                                         )
@@ -282,24 +314,31 @@ fun OptimizerScreen(
                                                     style = MaterialTheme.typography.labelSmall,
                                                     fontWeight = FontWeight.Bold,
                                                     color = if (delta >= 0) OmniDesignTokens.colors.success else MaterialTheme.colorScheme.error,
-                                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
                                                 )
                                             }
                                         }
                                     }
                                     Text(
-                                        "Measured across System, Bloatware, Battery & Memory",
+                                        "Tap to optimize System, Bloatware, Battery & Memory",
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
-                                FilledTonalButton(onClick = {
-                                    scope.launch {
-                                        val updated = DeviceOptimizations.evaluateOptimizationScore(context)
-                                        scoreReport = updated
-                                        appendHistorySample(scoreHistory, updated.overallScore.toFloat())
-                                    }
-                                }) { Text("Re-check") }
+                                FilledTonalButton(
+                                    onClick = {
+                                        scope.launch {
+                                            val updated = DeviceOptimizations.evaluateOptimizationScore(context)
+                                            scoreReport = updated
+                                            appendHistorySample(scoreHistory, updated.overallScore.toFloat())
+                                        }
+                                    },
+                                    shape = RoundedCornerShape(999.dp)
+                                ) {
+                                    Icon(Icons.Outlined.AutoAwesome, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Spacer(Modifier.width(6.dp))
+                                    Text("Optimize All")
+                                }
                             }
                             LinearWavyProgressIndicator(
                                 progress = { animatedScore.coerceIn(0f, 1f) },

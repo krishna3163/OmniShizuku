@@ -1,29 +1,43 @@
 package moe.shizuku.manager.ui.screen
 
 import android.widget.Toast
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.ContentCopy
+import androidx.compose.material.icons.outlined.Link
+import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material.icons.outlined.SettingsApplications
+import androidx.compose.material.icons.outlined.Terminal
+import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Button
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
@@ -37,6 +51,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import moe.shizuku.manager.ui.component.PillButtonQuiet
 import moe.shizuku.manager.ui.component.ScrollToTopButton
@@ -44,9 +59,6 @@ import moe.shizuku.manager.R
 import moe.shizuku.manager.ShizukuApplication
 import moe.shizuku.manager.ShizukuSettings
 import moe.shizuku.manager.starter.Starter
-import moe.shizuku.manager.ui.component.SegmentedColumn
-import moe.shizuku.manager.ui.component.SegmentedListItem
-import moe.shizuku.manager.ui.theme.OmniTokens
 import rikka.core.util.ClipboardUtils
 import org.json.JSONArray
 
@@ -115,225 +127,285 @@ fun IntentsScreen(onBack: () -> Unit) {
             }
 
             item {
-                SegmentedColumn(modifier = Modifier.fillMaxWidth()) {
-                    item {
-                        SegmentedListItem(
-                            headlineContent = { Text("Intent builder") },
-                            supportingContent = {
-                                Column(verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
-                                    Text("Choose a supported action, add optional string extras, then copy its shell command.")
-                                    Row(
-                                        modifier = Modifier.horizontalScroll(rememberScrollState()),
-                                        horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)
-                                    ) {
-                                        actions.forEach { (label, action) ->
-                                            FilterChip(
-                                                selected = builderAction == action,
-                                                onClick = { builderAction = action },
-                                                label = { Text(stringResource(label)) }
-                                            )
-                                        }
-                                    }
-                                    OutlinedTextField(
-                                        value = extraKey,
-                                        onValueChange = { extraKey = it },
-                                        label = { Text("Extra name") },
-                                        singleLine = true,
-                                        modifier = Modifier.fillMaxWidth()
+                Surface(
+                    shape = RoundedCornerShape(20.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Icon(Icons.Outlined.Tune, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
+                            Text("Intent builder", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                        }
+                        Text(
+                            "Choose a supported action, add optional string extras, then copy its shell command.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Row(
+                            modifier = Modifier.horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            actions.forEach { (label, action) ->
+                                FilterChip(
+                                    selected = builderAction == action,
+                                    onClick = { builderAction = action },
+                                    label = { Text(stringResource(label)) }
+                                )
+                            }
+                        }
+                        OutlinedTextField(
+                            value = extraKey,
+                            onValueChange = { extraKey = it },
+                            label = { Text("Extra name") },
+                            singleLine = true,
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        OutlinedTextField(
+                            value = extraValue,
+                            onValueChange = { extraValue = it },
+                            label = { Text("String value") },
+                            singleLine = true,
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            PillButtonQuiet(
+                                enabled = extraKey.isNotBlank(),
+                                onClick = {
+                                    val key = extraKey.trim()
+                                    builderExtras = builderExtras.filterNot { it.first == key } + (key to extraValue)
+                                    extraKey = ""
+                                    extraValue = ""
+                                }
+                            ) {
+                                Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(4.dp))
+                                Text("Add extra")
+                            }
+                            if (builderExtras.isNotEmpty()) {
+                                Spacer(Modifier.width(8.dp))
+                                Text(
+                                    builderExtras.joinToString { "${it.first}=${it.second}" },
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                        val auth = if (requireToken && builderAction in listOf("START", "STOP")) token else null
+                        val command = buildBroadcast(builderAction, auth, builderExtras)
+                        Surface(
+                            shape = RoundedCornerShape(14.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.7f),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Text(
+                                    command,
+                                    fontFamily = FontFamily.Monospace,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                IconButton(onClick = {
+                                    copy("Copied", command)
+                                    intentHistory = (listOf(command) + intentHistory).distinct().take(10)
+                                    historyPrefs.edit().putString("history", JSONArray(intentHistory).toString()).apply()
+                                }) {
+                                    Icon(Icons.Outlined.ContentCopy, contentDescription = "Copy", modifier = Modifier.size(18.dp))
+                                }
+                            }
+                        }
+                        PillButtonQuiet(onClick = {
+                            copy("Copied", command)
+                            intentHistory = (listOf(command) + intentHistory).distinct().take(10)
+                            historyPrefs.edit().putString("history", JSONArray(intentHistory).toString()).apply()
+                        }) {
+                            Icon(Icons.Outlined.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("Copy command")
+                        }
+                        if (intentHistory.isNotEmpty()) {
+                            Text("Recent commands", style = MaterialTheme.typography.titleSmall)
+                            intentHistory.forEach { saved ->
+                                Surface(
+                                    onClick = { copy("Copied", saved) },
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = MaterialTheme.colorScheme.surfaceContainer
+                                ) {
+                                    Text(
+                                        saved,
+                                        fontFamily = FontFamily.Monospace,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        maxLines = 2,
+                                        modifier = Modifier.fillMaxWidth().padding(10.dp)
                                     )
-                                    OutlinedTextField(
-                                        value = extraValue,
-                                        onValueChange = { extraValue = it },
-                                        label = { Text("String value") },
-                                        singleLine = true,
-                                        modifier = Modifier.fillMaxWidth()
-                                    )
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Button(
-                                            enabled = extraKey.isNotBlank(),
-                                            onClick = {
-                                                val key = extraKey.trim()
-                                                builderExtras = builderExtras.filterNot { it.first == key } + (key to extraValue)
-                                                extraKey = ""
-                                                extraValue = ""
-                                            }
-                                        ) { Text("Add extra") }
-                                        Spacer(Modifier.width(8.dp))
-                                        Text(builderExtras.joinToString { "${it.first}=${it.second}" })
-                                    }
-                                    val auth = if (requireToken && builderAction in listOf("START", "STOP")) token else null
-                                    val command = buildBroadcast(builderAction, auth, builderExtras)
-                                    Text(command, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall)
-                                    PillButtonQuiet(onClick = {
-                                        copy("Copied", command)
-                                        intentHistory = (listOf(command) + intentHistory).distinct().take(10)
-                                        historyPrefs.edit().putString("history", JSONArray(intentHistory).toString()).apply()
-                                    }) { Text("Copy command") }
-                                    if (intentHistory.isNotEmpty()) {
-                                        Text("Recent commands", style = MaterialTheme.typography.titleSmall)
-                                        intentHistory.forEach { saved ->
-                                            SegmentedListItem(
-                                                headlineContent = { Text(saved, fontFamily = FontFamily.Monospace, maxLines = 2) },
-                                                onClick = { copy("Copied", saved) }
-                                            )
-                                        }
-                                        PillButtonQuiet(onClick = {
-                                            intentHistory = emptyList()
-                                            historyPrefs.edit().remove("history").apply()
-                                        }) { Text("Clear history") }
-                                    }
                                 }
                             }
-                        )
+                            PillButtonQuiet(onClick = {
+                                intentHistory = emptyList()
+                                historyPrefs.edit().remove("history").apply()
+                            }) { Text("Clear history") }
+                        }
                     }
                 }
             }
 
             item {
-                SegmentedColumn(modifier = Modifier.fillMaxWidth()) {
-                    item {
-                        SegmentedListItem(
-                            headlineContent = { Text(stringResource(R.string.intents_require_token)) },
-                            supportingContent = {
-                                Text(stringResource(R.string.intents_require_token_summary))
-                            },
-                            switchState = requireToken,
-                            onSwitchChange = { checked ->
-                                requireToken = checked
-                                ShizukuSettings.setRequireIntentToken(checked)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Icon(Icons.Outlined.Link, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
+                    Text("Security & Authentication", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                }
+            }
+
+            item {
+                Surface(
+                    shape = RoundedCornerShape(20.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+                                Text(stringResource(R.string.intents_require_token), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
+                                Text(stringResource(R.string.intents_require_token_summary), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
-                        )
-                    }
-                    item {
-                        SegmentedListItem(
-                            headlineContent = { Text(stringResource(R.string.intents_token)) },
-                            supportingContent = {
-                                Text(token, fontFamily = FontFamily.Monospace)
-                            },
-                            trailingContent = {
-                                PillButtonQuiet(onClick = { copy("Copied", token) }) {
-                                    Text(stringResource(R.string.intents_copy))
+                            Switch(
+                                checked = requireToken,
+                                onCheckedChange = { checked ->
+                                    requireToken = checked
+                                    ShizukuSettings.setRequireIntentToken(checked)
                                 }
+                            )
+                        }
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                                Text(stringResource(R.string.intents_token), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+                                Text(token, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
-                        )
-                    }
-                    item {
-                        SegmentedListItem(
-                            headlineContent = { Text(stringResource(R.string.intents_regenerate)) },
-                            trailingContent = {
-                                PillButtonQuiet(onClick = {
-                                    token = ShizukuSettings.generateAuthToken()
-                                }) { Text(stringResource(R.string.intents_regenerate)) }
+                            PillButtonQuiet(onClick = { copy("Copied", token) }) {
+                                Icon(Icons.Outlined.ContentCopy, contentDescription = null, modifier = Modifier.size(15.dp))
+                                Spacer(Modifier.width(4.dp))
+                                Text(stringResource(R.string.intents_copy))
                             }
-                        )
-                    }
-                    // The one broadcast this app sends rather than takes, and the reason it is
-                    // here at all: an automation that reacts to Shizuku stopping has to match this
-                    // action, and nothing in the app said so (reported while answering issue #80).
-                    item {
-                        SegmentedListItem(
-                            headlineContent = { Text(stringResource(R.string.intents_status_broadcast)) },
-                            supportingContent = {
-                                Column {
-                                    Text("$PACKAGE.SHIZUKU_CHANGED", fontFamily = FontFamily.Monospace)
-                                    Text(stringResource(R.string.intents_status_broadcast_extra))
-                                }
-                            },
-                            trailingContent = {
-                                PillButtonQuiet(onClick = { copy("Copied", "$PACKAGE.SHIZUKU_CHANGED") }) {
-                                    Text(stringResource(R.string.intents_copy))
-                                }
+                        }
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                                Text(stringResource(R.string.intents_regenerate), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+                                Text("Generate a new authorization token", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
-                        )
-                    }
-                    item {
-                        SegmentedListItem(
-                            headlineContent = { Text(stringResource(R.string.intents_adb_command)) },
-                            supportingContent = {
-                                Text(Starter.adbCommand, fontFamily = FontFamily.Monospace)
-                            },
-                            trailingContent = {
-                                PillButtonQuiet(onClick = { copy("Copied", Starter.adbCommand) }) {
-                                    Text(stringResource(R.string.intents_copy))
-                                }
+                            PillButtonQuiet(onClick = { token = ShizukuSettings.generateAuthToken() }) {
+                                Icon(Icons.Outlined.Refresh, contentDescription = null, modifier = Modifier.size(15.dp))
+                                Spacer(Modifier.width(4.dp))
+                                Text(stringResource(R.string.intents_regenerate))
                             }
-                        )
+                        }
                     }
                 }
             }
 
             item {
-                SegmentedColumn(modifier = Modifier.fillMaxWidth()) {
-                    item {
-                        CopyRow(
-                            label = stringResource(R.string.intents_start),
-                            value = broadcast("$PACKAGE.START", token.takeIf { requireToken }),
-                            onCopy = { copy("Copied", it) }
-                        )
-                    }
-                    item {
-                        CopyRow(
-                            label = stringResource(R.string.intents_stop),
-                            value = broadcast("$PACKAGE.STOP", token.takeIf { requireToken }),
-                            onCopy = { copy("Copied", it) }
-                        )
-                    }
-                    item {
-                        CopyRow(
-                            label = stringResource(R.string.intents_watchdog_on),
-                            value = broadcast("$PACKAGE.WATCHDOG_ON", null),
-                            onCopy = { copy("Copied", it) }
-                        )
-                    }
-                    item {
-                        CopyRow(
-                            label = stringResource(R.string.intents_watchdog_off),
-                            value = broadcast("$PACKAGE.WATCHDOG_OFF", null),
-                            onCopy = { copy("Copied", it) }
-                        )
-                    }
-                    item {
-                        CopyRow(
-                            label = stringResource(R.string.intents_watchdog_toggle),
-                            value = broadcast("$PACKAGE.WATCHDOG_TOGGLE", null),
-                            onCopy = { copy("Copied", it) }
-                        )
-                    }
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Icon(Icons.Outlined.Terminal, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
+                    Text("Broadcast Commands", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                 }
             }
 
-            // The same five broadcasts as values rather than as commands: an automation app asks
-            // for an action and a package separately, and until now the screen only offered the
-            // whole `am` command, which meant retyping both by hand from a line that cannot be
-            // split reliably on a phone (issue #121).
             item {
-                Text(
-                    text = stringResource(R.string.intents_values),
-                    style = MaterialTheme.typography.titleSmall
+                CopyRow(
+                    label = stringResource(R.string.intents_status_broadcast),
+                    value = "$PACKAGE.SHIZUKU_CHANGED",
+                    extraNote = stringResource(R.string.intents_status_broadcast_extra),
+                    onCopy = { copy("Copied", it) }
+                )
+            }
+            item {
+                CopyRow(
+                    label = stringResource(R.string.intents_adb_command),
+                    value = Starter.adbCommand,
+                    onCopy = { copy("Copied", it) }
+                )
+            }
+            item {
+                CopyRow(
+                    label = stringResource(R.string.intents_start),
+                    value = broadcast("$PACKAGE.START", token.takeIf { requireToken }),
+                    onCopy = { copy("Copied", it) }
+                )
+            }
+            item {
+                CopyRow(
+                    label = stringResource(R.string.intents_stop),
+                    value = broadcast("$PACKAGE.STOP", token.takeIf { requireToken }),
+                    onCopy = { copy("Copied", it) }
+                )
+            }
+            item {
+                CopyRow(
+                    label = stringResource(R.string.intents_watchdog_on),
+                    value = broadcast("$PACKAGE.WATCHDOG_ON", null),
+                    onCopy = { copy("Copied", it) }
+                )
+            }
+            item {
+                CopyRow(
+                    label = stringResource(R.string.intents_watchdog_off),
+                    value = broadcast("$PACKAGE.WATCHDOG_OFF", null),
+                    onCopy = { copy("Copied", it) }
+                )
+            }
+            item {
+                CopyRow(
+                    label = stringResource(R.string.intents_watchdog_toggle),
+                    value = broadcast("$PACKAGE.WATCHDOG_TOGGLE", null),
+                    onCopy = { copy("Copied", it) }
                 )
             }
 
             item {
-                SegmentedColumn(modifier = Modifier.fillMaxWidth()) {
-                    item {
-                        CopyRow(
-                            label = stringResource(R.string.intents_package),
-                            value = PACKAGE,
-                            onCopy = { copy("Copied", it) }
-                        )
-                    }
-                    actions.forEach { (label, action) ->
-                        item {
-                            CopyRow(
-                                label = stringResource(
-                                    R.string.intents_action_for,
-                                    stringResource(label)
-                                ),
-                                value = "$PACKAGE.$action",
-                                onCopy = { copy("Copied", it) }
-                            )
-                        }
-                    }
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Icon(Icons.Outlined.SettingsApplications, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
+                    Text(stringResource(R.string.intents_values), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                }
+            }
+
+            item {
+                CopyRow(
+                    label = stringResource(R.string.intents_package),
+                    value = PACKAGE,
+                    onCopy = { copy("Copied", it) }
+                )
+            }
+            actions.forEach { (label, action) ->
+                item {
+                    CopyRow(
+                        label = stringResource(R.string.intents_action_for, stringResource(label)),
+                        value = "$PACKAGE.$action",
+                        onCopy = { copy("Copied", it) }
+                    )
                 }
             }
             }
@@ -348,16 +420,37 @@ fun IntentsScreen(onBack: () -> Unit) {
 }
 
 @Composable
-private fun CopyRow(label: String, value: String, onCopy: (String) -> Unit) {
-    SegmentedListItem(
-        headlineContent = { Text(label) },
-        supportingContent = { Text(value, fontFamily = FontFamily.Monospace) },
-        trailingContent = {
+private fun CopyRow(
+    label: String,
+    value: String,
+    extraNote: String? = null,
+    onCopy: (String) -> Unit
+) {
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(label, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                Text(value, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (!extraNote.isNullOrBlank()) {
+                    Text(extraNote, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f))
+                }
+            }
             PillButtonQuiet(onClick = { onCopy(value) }) {
+                Icon(Icons.Outlined.ContentCopy, contentDescription = null, modifier = Modifier.size(14.dp))
+                Spacer(Modifier.width(4.dp))
                 Text(stringResource(R.string.intents_copy))
             }
         }
-    )
+    }
 }
 
 /**
