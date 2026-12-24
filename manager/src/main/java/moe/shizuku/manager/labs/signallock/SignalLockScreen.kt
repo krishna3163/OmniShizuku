@@ -182,10 +182,10 @@ fun SignalLockScreen(
                         bottomPadding = listBottomPad,
                         onSelectMode = { mode ->
                             scope.launch {
-                                val (_, entry) = withContext(Dispatchers.IO) {
+                                val (ok, entry) = withContext(Dispatchers.IO) {
                                     SignalLockEngine.applyNetworkMode(state.selectedSimIndex, mode)
                                 }
-                                state = state.copy(activeMode = mode)
+                                if (ok) state = state.copy(activeMode = mode)
                                 pushLog(entry)
                             }
                         },
@@ -281,6 +281,13 @@ fun SignalLockScreen(
                         onRestartRadio = {
                             scope.launch {
                                 val entry = withContext(Dispatchers.IO) { SignalLockEngine.restartRadio() }
+                                pushLog(entry)
+                                refresh()
+                            }
+                        },
+                        onRebootModem = {
+                            scope.launch {
+                                val entry = withContext(Dispatchers.IO) { SignalLockEngine.rebootModem() }
                                 pushLog(entry)
                                 refresh()
                             }
@@ -1111,6 +1118,7 @@ private fun SignalToolsTab(
     onVolteToggle: (Boolean) -> Unit,
     onVowifiToggle: (Boolean) -> Unit,
     onRestartRadio: () -> Unit,
+    onRebootModem: () -> Unit,
     onSendAt: (String, String) -> Unit,
     onCopyDiagnostics: () -> Unit,
     onClearLogs: () -> Unit
@@ -1157,7 +1165,7 @@ private fun SignalToolsTab(
                     icon = Icons.Outlined.WarningAmber,
                     title = "Reboot modem",
                     subtitle = "Requires root access on most devices.",
-                    onClick = {},
+                    onClick = onRebootModem,
                     roundedBottom = true
                 )
             }

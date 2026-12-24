@@ -465,6 +465,13 @@ fun LabsScreen(
                 labelString = "SignalLock"
             ),
             LabEntry(
+                icon = Icons.Outlined.AutoAwesome,
+                detail = Detail.OMNI_PLUS_SUITE,
+                category = LabCategory.SYSTEM_CONTROLS,
+                searchTerms = "omni plus suite startup root compat experimental",
+                labelString = "Plus Suite & Experimental"
+            ),
+            LabEntry(
                 R.string.tab_private_dns, Icons.Outlined.Dns, Detail.PRIVATE_DNS,
                 LabCategory.SYSTEM_CONTROLS, "dns domain name server"
             ),

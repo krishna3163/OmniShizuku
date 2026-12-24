@@ -243,9 +243,11 @@ object AxeronRyTuneEngine {
             phantomBypassed = map["PH"] == "2147483647",
             loggingSuppressed = map["LG"] == "0",
             predictiveBackEnabled = map["PB"] == "1",
+            hwOverlaysDisabled = map["HW"]?.contains("00000001") == true,
             stayAwakeCharging = map["SA"] != null && map["SA"] != "0" && map["SA"] != "null",
             stickyBatterySaver = map["LP"] == "1",
             processCompactionEnabled = map["PC"].equals("true", ignoreCase = true),
+            smartIdleMaintenanceEnabled = map["SI"] == "1",
             userspaceReaperEnabled = map["UR"].equals("true", ignoreCase = true),
             gpuProfilingDisabled = map["GP"].equals("false", ignoreCase = true) || map["GP"].equals("0")
         )

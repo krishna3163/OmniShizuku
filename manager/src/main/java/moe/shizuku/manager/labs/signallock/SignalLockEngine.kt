@@ -295,6 +295,15 @@ object SignalLockEngine {
         )
     }
 
+    fun rebootModem(): SignalLogEntry {
+        val (code, out) = runSh("setprop ctl.restart ril-daemon 2>&1 || setprop ctl.restart vendor.ril-daemon 2>&1")
+        return SignalLogEntry(
+            nowStamp(),
+            if (code == 0) "Modem / RIL daemon restart requested." else "Modem reboot failed (requires root): ${out.ifBlank { "exit $code" }}",
+            isError = code != 0
+        )
+    }
+
     fun saveBandLock(slotIndex: Int, rat: RadioRat, selectedBands: Set<Int>): SignalLogEntry {
         val summary = selectedBands.sorted().take(8).joinToString(",") +
             if (selectedBands.size > 8) "… (+${selectedBands.size - 8})" else ""

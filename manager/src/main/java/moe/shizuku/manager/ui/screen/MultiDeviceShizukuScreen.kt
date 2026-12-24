@@ -201,20 +201,26 @@ fun MultiDeviceShizukuScreen(
                     }
                     Spacer(Modifier.width(12.dp))
                     Column(modifier = Modifier.weight(1f)) {
+                        val statusTextColor = if (ShizukuStateMachine.isRunning()) {
+                            Color.White
+                        } else {
+                            androidx.compose.material3.MaterialTheme.colorScheme.onErrorContainer
+                        }
                         Text(
                             text = if (ShizukuStateMachine.isRunning()) "Shizuku Running" else "Shizuku Stopped",
                             style = androidx.compose.material3.MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.SemiBold,
-                            color = Color.White
+                            color = statusTextColor
                         )
                         Text(
                             text = "Local server status",
                             style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
-                            color = Color.White.copy(alpha = 0.7f)
+                            color = statusTextColor.copy(alpha = 0.7f)
                         )
                     }
                     OmniOutlinedButton(onClick = {
                         view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                        showHealthDialog = true
                     }) {
                         Icon(Icons.Outlined.Tune, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(6.dp))
