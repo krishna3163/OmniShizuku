@@ -522,11 +522,13 @@ fun CatalogScreen(
     }
 
     if (detailRepos.isNotEmpty()) {
+        var uninstallingRepoKey by remember { mutableStateOf<String?>(null) }
         CatalogDetailsPager(
             repos = detailRepos,
             initialPage = detailInitialPage,
             installing = installing,
             downloading = downloading,
+            uninstalling = uninstallingRepoKey,
             transferProgress = transferProgress,
             onBack = { detailRepos = emptyList() },
             onInstall = { repo -> repo.release?.apkUrl?.takeIf { it.isNotBlank() }?.let { installApk(repo, it) } },
@@ -545,15 +547,22 @@ fun CatalogScreen(
                 }
             },
             onUninstallInstalled = { repo, pkgName ->
-                scope.launch {
-                    val res = withContext(Dispatchers.IO) {
-                        moe.shizuku.manager.debloater.CantaPackageOperations.uninstall(context, pkgName)
-                    }
-                    if (res.success) {
-                        installedPackages = installedPackages - repo.fullName
-                        installOutcome = "Uninstalled ${repo.name}"
-                    } else {
-                        installOutcome = res.message.ifBlank { "Uninstall failed for $pkgName" }
+                if (uninstallingRepoKey == null) {
+                    uninstallingRepoKey = repo.fullName
+                    scope.launch {
+                        try {
+                            val res = withContext(Dispatchers.IO) {
+                                moe.shizuku.manager.debloater.CantaPackageOperations.uninstall(context, pkgName)
+                            }
+                            if (res.success) {
+                                installedPackages = installedPackages - repo.fullName
+                                installOutcome = "Uninstalled ${repo.name}"
+                            } else {
+                                installOutcome = res.message.ifBlank { "Uninstall failed for $pkgName" }
+                            }
+                        } finally {
+                            uninstallingRepoKey = null
+                        }
                     }
                 }
             }
@@ -1067,6 +1076,7 @@ private fun CatalogDetailsPager(
     initialPage: Int,
     installing: String?,
     downloading: String?,
+    uninstalling: String? = null,
     transferProgress: Float? = null,
     onBack: () -> Unit,
     onInstall: (ModuleRepo) -> Unit,
@@ -1153,6 +1163,7 @@ private fun CatalogDetailsPager(
             var expandedReadme by remember(repo.fullName) { mutableStateOf(false) }
             val isInstalling = installing == repo.fullName
             val isDownloading = downloading == repo.fullName
+            val isUninstalling = uninstalling == repo.fullName
             val release = repo.release
             val owner = repo.owner?.login?.takeIf { it.isNotBlank() } ?: repo.fullName.substringBefore('/')
 
@@ -1261,17 +1272,22 @@ private fun CatalogDetailsPager(
                             ) {
                                 OmniPrimaryButton(
                                     onClick = { onOpenInstalled(installedPkg) },
-                                    modifier = Modifier.weight(1f)
+                                    modifier = Modifier.weight(1f),
+                                    enabled = !isUninstalling
                                 ) {
                                     Icon(Icons.AutoMirrored.Outlined.OpenInNew, contentDescription = null)
                                     Text("Open", Modifier.padding(start = 6.dp))
                                 }
                                 OmniTonalButton(
                                     onClick = { onUninstallInstalled(repo, installedPkg) },
-                                    modifier = Modifier.weight(1f)
+                                    modifier = Modifier.weight(1f),
+                                    enabled = !isUninstalling
                                 ) {
-                                    Text("Uninstall")
+                                    Text(if (isUninstalling) "Uninstalling…" else "Uninstall")
                                 }
+                            }
+                            if (isUninstalling) {
+                                OmniLinearProgress(progress = null, modifier = Modifier.fillMaxWidth())
                             }
                         } else {
                             OmniPrimaryButton(

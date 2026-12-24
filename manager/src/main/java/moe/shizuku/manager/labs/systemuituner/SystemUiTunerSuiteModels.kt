@@ -18,6 +18,7 @@ enum class SuiteStatusBarIconSlot(val key: String, val label: String) {
     AIRPLANE("airplane", "Airplane Mode"),
     VOLUME("volume", "Volume / Mute"),
     ROTATE("rotate", "Portrait / Rotation Lock"),
+    VOLTE("volte", "VoLTE (HD Voice)"),
     VONR("vonr", "VoNR (5G Voice)"),
     HOTSPOT("hotspot", "Hotspot"),
     CAST("cast", "Screen Cast"),

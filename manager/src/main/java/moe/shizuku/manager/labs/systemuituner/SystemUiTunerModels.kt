@@ -19,6 +19,7 @@ enum class StatusBarIconSlot(val key: String, val label: String) {
     AIRPLANE("airplane", "Airplane Mode"),
     LOCATION("location", "Location"),
     ROTATE("rotate", "Portrait / Rotation Lock"),
+    VOLTE("volte", "VoLTE (HD Voice)"),
     VONR("vonr", "VoNR (5G Voice)")
 }
 

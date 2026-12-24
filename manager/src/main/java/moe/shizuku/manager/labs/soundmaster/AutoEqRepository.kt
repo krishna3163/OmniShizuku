@@ -23,7 +23,7 @@ object AutoEqRepository {
     const val REPO_RAW_BASE =
         "https://raw.githubusercontent.com/krishna3163/AutoEq/master/results"
     private const val INDEX_URL = "$REPO_RAW_BASE/INDEX.md"
-    private val INDEX_LINE_REGEX = Regex("""^-\s+\[(.+?)\]\(\./([^)]+)\)\s+by\s+(.+)$""")
+    private val INDEX_LINE_REGEX = Regex("""^-\s+\[(.+?)\]\(\./(.+?)\)\s+by\s+(.+)$""")
 
     private val client by lazy {
         OkHttpClient.Builder()

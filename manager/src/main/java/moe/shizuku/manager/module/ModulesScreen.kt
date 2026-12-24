@@ -168,6 +168,7 @@ fun ModulesScreen(
     var checkingUpdates by remember { mutableStateOf(false) }
     var updatingModuleId by remember { mutableStateOf<String?>(null) }
     var deleteTarget by remember { mutableStateOf<AdbModule?>(null) }
+    var deletingModuleId by remember { mutableStateOf<String?>(null) }
     var pendingCommand by remember { mutableStateOf<ModuleCommandRequest?>(null) }
     var runningModuleId by remember { mutableStateOf<String?>(null) }
     var aiExplanation by remember { mutableStateOf<String?>(null) }
@@ -567,8 +568,9 @@ fun ModulesScreen(
                             items(axModules, key = { it.id }) { module ->
                                 ModuleCard(
                                     module = module,
-                                    busy = runningModuleId == module.id,
+                                    busy = runningModuleId == module.id || deletingModuleId == module.id,
                                     updating = updatingModuleId == module.id,
+                                    deleting = deletingModuleId == module.id,
                                     trusted = ModuleSettings.isModuleTrusted(module.id),
                                     onToggle = {
                                         authorizeModuleAction {
@@ -658,8 +660,9 @@ fun ModulesScreen(
                     items(adbMagiskModules, key = { it.id }) { module ->
                         ModuleCard(
                             module = module,
-                            busy = runningModuleId == module.id,
+                            busy = runningModuleId == module.id || deletingModuleId == module.id,
                             updating = updatingModuleId == module.id,
+                            deleting = deletingModuleId == module.id,
                             trusted = ModuleSettings.isModuleTrusted(module.id),
                             modifier = Modifier.animateItem(),
                             onToggle = {
@@ -827,11 +830,21 @@ fun ModulesScreen(
             confirmLabel = stringResource(R.string.modules_delete),
             dismissLabel = stringResource(android.R.string.cancel),
             onConfirm = {
+                deleteTarget = null
                 authorizeModuleAction {
+                    deletingModuleId = module.id
                     scope.launch {
-                        AdbModuleManager.delete(module)
-                        deleteTarget = null
-                        reload()
+                        try {
+                            AdbModuleManager.delete(module)
+                            reload()
+                            android.widget.Toast.makeText(
+                                context,
+                                "Deleted ${module.name}",
+                                android.widget.Toast.LENGTH_SHORT
+                            ).show()
+                        } finally {
+                            deletingModuleId = null
+                        }
                     }
                 }
             },
@@ -926,6 +939,7 @@ private fun ModuleCard(
     module: AdbModule,
     busy: Boolean,
     updating: Boolean,
+    deleting: Boolean = false,
     trusted: Boolean,
     modifier: Modifier = Modifier,
     onToggle: () -> Unit,
@@ -1071,7 +1085,10 @@ private fun ModuleCard(
                     enter = fadeIn(tween(180)) + expandVertically(tween(180)),
                     exit = fadeOut(tween(120)) + shrinkVertically(tween(120))
                 ) {
-                    RunningRow(secondaryContentColor)
+                    RunningRow(
+                        color = secondaryContentColor,
+                        labelText = if (deleting) "Deleting ${module.name}…" else null
+                    )
                 }
                 AnimatedVisibility(
                     visible = expanded,
@@ -1181,17 +1198,28 @@ private fun ModuleInfoLine(
 }
 
 @Composable
-private fun RunningRow(color: Color = MaterialTheme.colorScheme.onSurfaceVariant) {
-    Row(
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        LoadingIndicator(Modifier.size(28.dp))
-        Text(
-            text = stringResource(R.string.modules_running),
-            style = MaterialTheme.typography.bodyMedium,
-            color = color
-        )
+private fun RunningRow(
+    color: Color = MaterialTheme.colorScheme.onSurfaceVariant,
+    labelText: String? = null
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            LoadingIndicator(Modifier.size(28.dp))
+            Text(
+                text = labelText ?: stringResource(R.string.modules_running),
+                style = MaterialTheme.typography.bodyMedium,
+                color = color
+            )
+        }
+        if (labelText != null) {
+            moe.shizuku.manager.ui.components.communication.OmniLinearProgress(
+                progress = null,
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
     }
 }
 

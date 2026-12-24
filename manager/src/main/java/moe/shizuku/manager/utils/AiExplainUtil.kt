@@ -139,43 +139,101 @@ object AiExplainUtil {
         question: String,
         deviceInfo: String = "${Build.MANUFACTURER} ${Build.MODEL} (Android ${Build.VERSION.RELEASE})"
     ): Result<Pair<String, String?>> = withContext(Dispatchers.IO) {
-        runCatching {
-            val conn = (URL(CLOUDFLARE_AI_ENDPOINT).openConnection() as HttpURLConnection).apply {
-                requestMethod = "POST"
-                connectTimeout = 10_000
-                readTimeout = 25_000
-                doOutput = true
-                setRequestProperty("Content-Type", "application/json; charset=UTF-8")
+        var lastError: Throwable? = null
+        repeat(2) { attempt ->
+            val attemptResult = runCatching {
+                val conn = (URL(CLOUDFLARE_AI_ENDPOINT).openConnection() as HttpURLConnection).apply {
+                    requestMethod = "POST"
+                    connectTimeout = 10_000
+                    readTimeout = 25_000
+                    doOutput = true
+                    setRequestProperty("Content-Type", "application/json; charset=UTF-8")
+                    setRequestProperty("Accept", "application/json")
+                    setRequestProperty("User-Agent", "OmniShizuku-Android")
+                }
+                try {
+                    val payload = JSONObject().apply {
+                        put("question", question)
+                        put("prompt", question)
+                        put("deviceInfo", deviceInfo)
+                    }
+                    OutputStreamWriter(conn.outputStream, Charsets.UTF_8).use { writer ->
+                        writer.write(payload.toString())
+                    }
+                    val code = conn.responseCode
+                    val stream = if (code in 200..299) conn.inputStream else conn.errorStream
+                    val body = if (stream != null) {
+                        val decoder = Charsets.UTF_8.newDecoder()
+                            .onMalformedInput(java.nio.charset.CodingErrorAction.REPLACE)
+                            .onUnmappableCharacter(java.nio.charset.CodingErrorAction.REPLACE)
+                        BufferedReader(InputStreamReader(stream, decoder)).use { it.readText() }
+                    } else ""
+                    val trimmed = body.trim()
+                    if (!trimmed.startsWith("{")) {
+                        throw IllegalStateException("Cloudflare AI returned HTTP $code")
+                    }
+                    val json = JSONObject(trimmed)
+                    if (code !in 200..299 || !json.optBoolean("ok", false)) {
+                        throw IllegalStateException(json.optString("error", "Request failed ($code)"))
+                    }
+                    val cmd = if (json.isNull("command")) null else json.optString("command").takeIf { it.isNotBlank() }
+                    json.optString("reply", "") to cmd
+                } finally {
+                    runCatching { conn.disconnect() }
+                }
             }
-            try {
-                val payload = JSONObject().apply {
-                    put("question", question)
-                    put("deviceInfo", deviceInfo)
-                }
-                OutputStreamWriter(conn.outputStream, Charsets.UTF_8).use { writer ->
-                    writer.write(payload.toString())
-                }
-                val code = conn.responseCode
-                val stream = if (code in 200..299) conn.inputStream else conn.errorStream
-                val body = if (stream != null) {
-                    val decoder = Charsets.UTF_8.newDecoder()
-                        .onMalformedInput(java.nio.charset.CodingErrorAction.REPLACE)
-                        .onUnmappableCharacter(java.nio.charset.CodingErrorAction.REPLACE)
-                    BufferedReader(InputStreamReader(stream, decoder)).use { it.readText() }
-                } else ""
-                val trimmed = body.trim()
-                if (!trimmed.startsWith("{")) {
-                    throw IllegalStateException("Cloudflare AI returned HTTP $code")
-                }
-                val json = JSONObject(trimmed)
-                if (code !in 200..299 || !json.optBoolean("ok", false)) {
-                    throw IllegalStateException(json.optString("error", "Request failed ($code)"))
-                }
-                val cmd = if (json.isNull("command")) null else json.optString("command").takeIf { it.isNotBlank() }
-                json.optString("reply", "") to cmd
-            } finally {
-                runCatching { conn.disconnect() }
+            if (attemptResult.isSuccess) return@withContext attemptResult
+            lastError = attemptResult.exceptionOrNull()
+            if (attempt == 0) {
+                kotlinx.coroutines.delay(600)
             }
+        }
+        Result.failure(lastError ?: IllegalStateException("Cloudflare AI request failed"))
+    }
+
+    private fun offlineExplainFallback(
+        contextStr: String,
+        inputDetail: String,
+        trimmedLog: String,
+        errorMsg: String
+    ): String {
+        val lower = trimmedLog.lowercase()
+        val hints = buildList {
+            if ("permission denied" in lower || "securityexception" in lower || "requires android.permission" in lower) {
+                add("• **Permission / Security error**: Ensure Shizuku is running, authorized for OmniShizuku, and the required runtime/ADB permission is granted.")
+            }
+            if ("binder" in lower && ("dead" in lower || "null" in lower || "not running" in lower)) {
+                add("• **Shizuku Binder disconnected**: Restart Shizuku (Wireless ADB or Root) from the Home tab and retry.")
+            }
+            if ("install_failed" in lower || "failed to install" in lower) {
+                add("• **APK/Package install failure**: Check if an incompatible signature, lower versionCode (downgrade), or missing ABI is blocking installation.")
+            }
+            if ("delete_failed" in lower || "uninstall" in lower && "fail" in lower) {
+                add("• **Uninstall blocked**: Protected system/device-admin packages cannot be removed without disabling Device Admin or using Canta/System App mode.")
+            }
+            if ("module.prop" in lower || "zip" in lower && ("invalid" in lower || "corrupt" in lower || "not found" in lower)) {
+                add("• **Module archive error**: Verify the ZIP contains a valid `module.prop` at its root and is not corrupted.")
+            }
+            if ("timeout" in lower || "timed out" in lower) {
+                add("• **Operation timed out**: The shell command or network call exceeded the timeout; check connectivity or retry.")
+            }
+            if ("unsatisfiedlinkerror" in lower || "classnotfoundexception" in lower || "nosuchmethoderror" in lower) {
+                add("• **Compatibility / API mismatch**: The binary or hidden API call is incompatible with this Android version or ABI.")
+            }
+        }
+        return buildString {
+            appendLine("⚠️ **Cloudflare AI server returned an error** ($errorMsg).")
+            appendLine("Here is an offline log diagnosis for **$contextStr** ($inputDetail):")
+            appendLine()
+            if (hints.isNotEmpty()) {
+                hints.forEach { appendLine(it) }
+            } else {
+                val tailLines = trimmedLog.lines().filter { it.isNotBlank() }.takeLast(6)
+                appendLine("• Last log lines:")
+                tailLines.forEach { appendLine("  `$it`") }
+            }
+            appendLine()
+            append("Tip: Add your own Gemini / OpenAI / OpenRouter API key in **Settings → AI Providers** for full cloud AI analysis while the Cloudflare worker is offline.")
         }
     }
 
@@ -219,7 +277,12 @@ object AiExplainUtil {
             queryCloudflareWorker(prompt).map { (text, cmd) ->
                 if (!cmd.isNullOrBlank()) "$text\n\nSuggested command:\n$cmd" else text
             }.getOrElse { e ->
-                "OmniShizuku Cloudflare AI is currently unavailable: ${e.message ?: "Connection error."}"
+                offlineExplainFallback(
+                    contextStr = contextStr,
+                    inputDetail = inputDetail,
+                    trimmedLog = trimmedLog,
+                    errorMsg = e.message ?: "Connection error."
+                )
             }
         }
 

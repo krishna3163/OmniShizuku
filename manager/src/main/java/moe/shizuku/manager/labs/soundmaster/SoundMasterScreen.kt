@@ -130,6 +130,8 @@ fun SoundMasterScreen(
     var previousAutoEqConfig by remember { mutableStateOf<DspConfig?>(null) }
     var autoEqIndex by remember { mutableStateOf<List<AutoEqIndexEntry>>(emptyList()) }
     var loadingAutoEqIndex by remember { mutableStateOf(false) }
+    var autoEqError by remember { mutableStateOf<String?>(null) }
+    var autoEqDisplayLimit by rememberSaveable { mutableIntStateOf(120) }
     var applyingAutoEqId by remember { mutableStateOf<String?>(null) }
     var showImportDialog by remember { mutableStateOf(false) }
     var showGitHubDialog by remember { mutableStateOf(false) }
@@ -138,9 +140,10 @@ fun SoundMasterScreen(
     LaunchedEffect(selectedTab) {
         if (selectedTab == 3 && autoEqIndex.isEmpty() && !loadingAutoEqIndex) {
             loadingAutoEqIndex = true
-            AutoEqRepository.loadOrFetchIndex(context, forceRefresh = false).onSuccess {
-                autoEqIndex = it
-            }
+            autoEqError = null
+            AutoEqRepository.loadOrFetchIndex(context, forceRefresh = false)
+                .onSuccess { autoEqIndex = it }
+                .onFailure { autoEqError = it.message ?: "Failed to load AutoEQ catalog" }
             loadingAutoEqIndex = false
         }
     }
@@ -839,12 +842,15 @@ fun SoundMasterScreen(
                                                 if (!loadingAutoEqIndex) {
                                                     scope.launch {
                                                         loadingAutoEqIndex = true
+                                                        autoEqError = null
                                                         val res = AutoEqRepository.loadOrFetchIndex(context, forceRefresh = true)
                                                         loadingAutoEqIndex = false
                                                         res.onSuccess { list ->
                                                             autoEqIndex = list
+                                                            autoEqError = null
                                                             Toast.makeText(context, "Loaded ${list.size} AutoEQ presets", Toast.LENGTH_SHORT).show()
                                                         }.onFailure { err ->
+                                                            autoEqError = err.message ?: "Sync failed"
                                                             Toast.makeText(context, "Sync failed: ${err.message}", Toast.LENGTH_LONG).show()
                                                         }
                                                     }
@@ -863,6 +869,13 @@ fun SoundMasterScreen(
                                                 fontSize = 12.sp
                                             )
                                         }
+                                    }
+                                    if (autoEqError != null && autoEqIndex.isEmpty()) {
+                                        Text(
+                                            text = "Catalog sync error: $autoEqError",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.error
+                                        )
                                     }
                                     OutlinedTextField(
                                         value = autoEqQuery,
@@ -943,14 +956,15 @@ fun SoundMasterScreen(
                             }
                         }
 
-                        val filteredIndex = autoEqIndex.asSequence().filter { entry ->
+                        val allMatchingIndex = autoEqIndex.filter { entry ->
                             val matchesSource = autoEqSourceFilter == "All" ||
                                 entry.source.contains(autoEqSourceFilter, ignoreCase = true)
                             val searchable = "${entry.name} ${entry.source}"
                             val matchesQuery = queryTokens.all { tok -> searchable.contains(tok, ignoreCase = true) }
                             matchesSource && matchesQuery
-                        }.take(if (queryTokens.isEmpty() && autoEqSourceFilter == "All") 80 else 150).toList()
-                        items(filteredIndex, key = { it.id }) { entry ->
+                        }
+                        val filteredIndex = allMatchingIndex.take(autoEqDisplayLimit)
+                        items(filteredIndex, key = { "${it.id}_${it.relativeDir}" }) { entry ->
                             val isApplying = applyingAutoEqId == entry.id
                             fun applyEntry() {
                                 if (applyingAutoEqId != null) return
@@ -996,6 +1010,17 @@ fun SoundMasterScreen(
                                             Text("Apply")
                                         }
                                     }
+                                }
+                            }
+                        }
+                        if (allMatchingIndex.size > filteredIndex.size) {
+                            item {
+                                val remaining = allMatchingIndex.size - filteredIndex.size
+                                OutlinedButton(
+                                    onClick = { autoEqDisplayLimit += 120 },
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Text("Load More Presets ($remaining remaining)")
                                 }
                             }
                         }
