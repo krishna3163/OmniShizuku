@@ -38,6 +38,7 @@ object FeatureRegistry {
         definition(Detail.SYSTEMUI_TUNER, FeatureCategory.SYSTEM_CONTROLS, "System UI tuner", "status bar icons clock seconds quick settings navigation immersive per app system ui"),
         definition(Detail.ENFORCE_DOZE, FeatureCategory.SYSTEM_CONTROLS, "Doze controller", "idle doze battery"),
         definition(Detail.GHOST_NETWORK_CONTROLLER, FeatureCategory.SYSTEM_CONTROLS, "Ghost Network Controller", "ghost network telephony sim presets scheduling diagnostics"),
+        definition(Detail.SIGNAL_LOCK, FeatureCategory.SYSTEM_CONTROLS, "SignalLock", "signal lock band lock cell lock plmn earfcn arfcn pci lte 5g nr wcdma gsm volte vowifi radio hal modem at console"),
         definition(Detail.PRIVATE_DNS, FeatureCategory.SYSTEM_CONTROLS, "Private DNS", "dns hostname resolver"),
         definition(Detail.AUDIO_MASTER, FeatureCategory.SYSTEM_CONTROLS, "Audio stream master", "volume media ring alarm notification"),
         definition(Detail.TETHER, FeatureCategory.SYSTEM_CONTROLS, "Tethering", "hotspot network sharing"),
@@ -141,7 +142,7 @@ object FeatureRegistry {
             Detail.APP_OPS, Detail.FIREWALL, Detail.AUTOSTART, Detail.HIDING,
             Detail.FORCE_DARK, Detail.DEBLOATER, Detail.FREEZER, Detail.OPTIMIZER,
             Detail.POWER, Detail.DISPLAY, Detail.WIFI_PASSWORDS, Detail.SYSTEMUI_TUNER,
-            Detail.ENFORCE_DOZE, Detail.GHOST_NETWORK_CONTROLLER, Detail.PRIVATE_DNS, Detail.TETHER, Detail.MIXED_AUDIO,
+            Detail.ENFORCE_DOZE, Detail.GHOST_NETWORK_CONTROLLER, Detail.SIGNAL_LOCK, Detail.PRIVATE_DNS, Detail.TETHER, Detail.MIXED_AUDIO,
             Detail.SOUND_MASTER, Detail.UNIVERSAL_PIP, Detail.SECURITY, Detail.THEME_PATCHER,
             Detail.SHIZUWALL, Detail.DFROOT, Detail.SHELL,
             Detail.LOCAL_SHELL, Detail.FILES, Detail.INSTALL

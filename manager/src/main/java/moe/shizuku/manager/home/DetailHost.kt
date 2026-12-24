@@ -221,6 +221,13 @@ fun DetailHost(
                         bottomPadding = 0.dp,
                         onBack = onBack
                     )
+                    Detail.SIGNAL_LOCK -> moe.shizuku.manager.labs.signallock.SignalLockScreen(
+                        bottomPadding = 0.dp,
+                        onBack = onBack
+                    )
+                    Detail.OMNI_PLUS_SUITE -> moe.shizuku.manager.plusfeatures.OmniPlusSettingsScreen(
+                        onBack = onBack
+                    )
                     Detail.PRIVATE_DNS -> PrivateDnsScreen(bottomPadding = 0.dp, onBack = onBack)
                     Detail.FREEZER -> moe.shizuku.manager.labs.freezer.FreezerScreen(
                         bottomPadding = 0.dp,

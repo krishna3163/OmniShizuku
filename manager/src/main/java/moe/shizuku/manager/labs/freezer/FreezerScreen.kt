@@ -10,6 +10,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -29,6 +30,7 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -472,13 +474,30 @@ fun FreezerScreen(
                 }
             }
 
-            PrimaryScrollableTabRow(selectedTabIndex = selectedTab, edgePadding = 0.dp) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
+                    .padding(vertical = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
                 listOf("Apps", "Frozen", "Groups", "Auto", "Recovery").forEachIndexed { idx, label ->
-                    Tab(
-                        selected = selectedTab == idx,
-                        onClick = { selectedTab = idx },
-                        text = { Text(label) }
-                    )
+                    val selected = selectedTab == idx
+                    Surface(
+                        shape = RoundedCornerShape(999.dp),
+                        color = if (selected) MaterialTheme.colorScheme.secondaryContainer
+                        else androidx.compose.ui.graphics.Color.Transparent,
+                        onClick = { selectedTab = idx }
+                    ) {
+                        Text(
+                            text = label,
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                            color = if (selected) MaterialTheme.colorScheme.onSecondaryContainer
+                            else MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                        )
+                    }
                 }
             }
 
@@ -738,22 +757,24 @@ private fun FreezerAppsTab(
         ) {
             // Collapsible header: stats, search, filters, and sort scroll away with the list
             item(key = "freezer_dashboard_summary") {
-                Card(
-                    shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+                Surface(
+                    shape = RoundedCornerShape(18.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 12.dp, vertical = 10.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween
+                            .padding(horizontal = 8.dp, vertical = 8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        DashboardStat("Total", dashboard.totalInstalled.toString())
-                        DashboardStat("Frozen", dashboard.frozenCount.toString())
-                        DashboardStat("Active", dashboard.activeCount.toString())
-                        DashboardStat("User", dashboard.userCount.toString())
-                        DashboardStat("System", dashboard.systemCount.toString())
+                        DashboardStat("Total", dashboard.totalInstalled.toString(), modifier = Modifier.weight(1f))
+                        DashboardStat("Frozen", dashboard.frozenCount.toString(), highlighted = true, modifier = Modifier.weight(1f))
+                        DashboardStat("Active", dashboard.activeCount.toString(), modifier = Modifier.weight(1f))
+                        DashboardStat("User", dashboard.userCount.toString(), modifier = Modifier.weight(1f))
+                        DashboardStat("System", dashboard.systemCount.toString(), modifier = Modifier.weight(1f))
                     }
                 }
             }
@@ -772,7 +793,7 @@ private fun FreezerAppsTab(
                         }
                     },
                     singleLine = true,
-                    shape = RoundedCornerShape(14.dp),
+                    shape = RoundedCornerShape(999.dp),
                     modifier = Modifier.fillMaxWidth()
                 )
             }
@@ -834,7 +855,7 @@ private fun FreezerAppsTab(
                 items(apps, key = { it.packageName }) { app ->
                     val isSelected = app.packageName in selectedPackages
                     Card(
-                        shape = RoundedCornerShape(14.dp),
+                        shape = RoundedCornerShape(16.dp),
                         colors = CardDefaults.cardColors(
                             containerColor = if (isSelected) {
                                 MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.4f)
@@ -842,9 +863,11 @@ private fun FreezerAppsTab(
                                 MaterialTheme.colorScheme.surfaceContainerLow
                             }
                         ),
-                        border = if (app.isFrozen) {
-                            BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.45f))
-                        } else null,
+                        border = BorderStroke(
+                            1.dp,
+                            if (app.isFrozen) MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)
+                            else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
+                        ),
                         modifier = Modifier
                             .fillMaxWidth()
                             .clickable { onAppClick(app) }
@@ -897,21 +920,49 @@ private fun FreezerAppsTab(
                                         append(if (app.isFrozen) "Frozen" else "Active")
                                         append(" · ")
                                         append(if (app.isSystemApp) "System" else "User")
-                                        append(" · v${app.versionName}")
+                                        append(" · v${app.versionName.removePrefix("v")}")
                                     },
                                     style = MaterialTheme.typography.labelSmall,
                                     color = if (app.isFrozen) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
-                            IconButton(
-                                onClick = { onQuickToggle(app) },
-                                enabled = !busy
+                            Spacer(Modifier.width(8.dp))
+                            Surface(
+                                onClick = { if (!busy) onQuickToggle(app) },
+                                enabled = !busy,
+                                shape = CircleShape,
+                                color = if (app.isFrozen) {
+                                    OmniTokens.semanticWarning().copy(alpha = 0.18f)
+                                } else {
+                                    androidx.compose.ui.graphics.Color(0xFF38BDF8).copy(alpha = 0.16f)
+                                },
+                                border = BorderStroke(
+                                    1.dp,
+                                    if (app.isFrozen) OmniTokens.semanticWarning().copy(alpha = 0.55f)
+                                    else androidx.compose.ui.graphics.Color(0xFF7DD3FC).copy(alpha = 0.55f)
+                                ),
+                                modifier = Modifier.size(42.dp)
                             ) {
-                                Icon(
-                                    imageVector = if (app.isFrozen) Icons.Outlined.WbSunny else Icons.Outlined.AcUnit,
-                                    contentDescription = if (app.isFrozen) "Defrost" else "Freeze",
-                                    tint = if (app.isFrozen) OmniTokens.semanticWarning() else MaterialTheme.colorScheme.primary
-                                )
+                                Box(
+                                    contentAlignment = Alignment.Center,
+                                    modifier = Modifier.background(
+                                        androidx.compose.ui.graphics.Brush.radialGradient(
+                                            colors = listOf(
+                                                if (app.isFrozen) OmniTokens.semanticWarning().copy(alpha = 0.25f)
+                                                else androidx.compose.ui.graphics.Color(0xFF7DD3FC).copy(alpha = 0.30f),
+                                                androidx.compose.ui.graphics.Color.Transparent
+                                            )
+                                        )
+                                    )
+                                ) {
+                                    Icon(
+                                        imageVector = if (app.isFrozen) Icons.Outlined.WbSunny else Icons.Outlined.AcUnit,
+                                        contentDescription = if (app.isFrozen) "Defrost" else "Freeze",
+                                        tint = if (app.isFrozen) OmniTokens.semanticWarning()
+                                        else androidx.compose.ui.graphics.Color(0xFFE0F2FE),
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                }
                             }
                         }
                     }
@@ -922,10 +973,35 @@ private fun FreezerAppsTab(
 }
 
 @Composable
-private fun DashboardStat(label: String, value: String) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(value, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-        Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+private fun DashboardStat(
+    label: String,
+    value: String,
+    highlighted: Boolean = false,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(12.dp),
+        color = if (highlighted) MaterialTheme.colorScheme.onSurface
+        else androidx.compose.ui.graphics.Color.Transparent
+    ) {
+        Column(
+            modifier = Modifier.padding(vertical = 6.dp, horizontal = 4.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Text(
+                value,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                color = if (highlighted) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.onSurface
+            )
+            Text(
+                label,
+                style = MaterialTheme.typography.labelSmall,
+                color = if (highlighted) MaterialTheme.colorScheme.surface.copy(alpha = 0.8f)
+                else MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
     }
 }
 

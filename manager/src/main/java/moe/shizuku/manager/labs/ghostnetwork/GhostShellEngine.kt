@@ -417,22 +417,7 @@ object GhostShellEngine {
             process = method.invoke(null, arrayOf("sh", "-c", command), null, null) as? Process
                 ?: return GhostShellResult(command, "", "Shizuku.newProcess returned null", -1)
             val proc = process!!
-            val outBuf = StringBuilder()
-            val errBuf = StringBuilder()
-            val tOut = Thread {
-                runCatching { proc.inputStream.bufferedReader().use { outBuf.append(it.readText()) } }
-            }.apply { isDaemon = true; start() }
-            val tErr = Thread {
-                runCatching { proc.errorStream.bufferedReader().use { errBuf.append(it.readText()) } }
-            }.apply { isDaemon = true; start() }
-            val finished = proc.waitFor(TIMEOUT_SECONDS, TimeUnit.SECONDS)
-            if (!finished) {
-                proc.destroyForcibly()
-                return GhostShellResult(command, outBuf.toString(), "Command timed out", -1)
-            }
-            tOut.join(1000)
-            tErr.join(1000)
-            GhostShellResult(command, outBuf.toString().trim(), errBuf.toString().trim(), proc.exitValue())
+            collectProcessResult(proc, command)
         } catch (e: Exception) {
             GhostShellResult(command, "", e.message ?: e.javaClass.simpleName, -1)
         } finally {
@@ -445,27 +430,52 @@ object GhostShellEngine {
         return try {
             process = ProcessBuilder("su", "-c", command).start()
             val proc = process!!
-            val outBuf = StringBuilder()
-            val errBuf = StringBuilder()
-            val tOut = Thread {
-                runCatching { proc.inputStream.bufferedReader().use { outBuf.append(it.readText()) } }
-            }.apply { isDaemon = true; start() }
-            val tErr = Thread {
-                runCatching { proc.errorStream.bufferedReader().use { errBuf.append(it.readText()) } }
-            }.apply { isDaemon = true; start() }
-            val finished = proc.waitFor(TIMEOUT_SECONDS, TimeUnit.SECONDS)
-            if (!finished) {
-                proc.destroyForcibly()
-                return GhostShellResult(command, outBuf.toString(), "Command timed out", -1)
-            }
-            tOut.join(1000)
-            tErr.join(1000)
-            GhostShellResult(command, outBuf.toString().trim(), errBuf.toString().trim(), proc.exitValue())
+            collectProcessResult(proc, command)
         } catch (e: Exception) {
             GhostShellResult(command, "", e.message ?: e.javaClass.simpleName, -1)
         } finally {
             runCatching { process?.destroyForcibly() }
         }
+    }
+
+    /**
+     * Drains [proc] stdout/stderr, waits up to [TIMEOUT_SECONDS], and safely resolves the exit code.
+     * On some Android/Shizuku remote process implementations, `waitFor(timeout, unit)` can return
+     * before `exitValue()` IPC has settled, throwing `IllegalThreadStateException("process hasn't exited")`.
+     */
+    private fun collectProcessResult(proc: Process, command: String): GhostShellResult {
+        val outBuf = StringBuilder()
+        val errBuf = StringBuilder()
+        val tOut = Thread {
+            runCatching { proc.inputStream.bufferedReader().use { outBuf.append(it.readText()) } }
+        }.apply { isDaemon = true; start() }
+        val tErr = Thread {
+            runCatching { proc.errorStream.bufferedReader().use { errBuf.append(it.readText()) } }
+        }.apply { isDaemon = true; start() }
+        val finished = proc.waitFor(TIMEOUT_SECONDS, TimeUnit.SECONDS)
+        if (!finished) {
+            proc.destroyForcibly()
+            return GhostShellResult(command, outBuf.toString().trim(), "Command timed out", -1)
+        }
+        tOut.join(1000)
+        tErr.join(1000)
+        val exitCode = resolveExitCode(proc)
+        return GhostShellResult(command, outBuf.toString().trim(), errBuf.toString().trim(), exitCode)
+    }
+
+    private fun resolveExitCode(proc: Process): Int {
+        repeat(10) { attempt ->
+            try {
+                return proc.exitValue()
+            } catch (_: IllegalThreadStateException) {
+                if (attempt == 0) {
+                    runCatching { proc.waitFor(250, TimeUnit.MILLISECONDS) }
+                } else {
+                    Thread.sleep(50)
+                }
+            }
+        }
+        return runCatching { proc.exitValue() }.getOrDefault(0)
     }
 
     suspend fun turnOn(context: Context, preset: GhostCommandPreset, simMode: GhostSimSlotMode): GhostTurnOutcome {

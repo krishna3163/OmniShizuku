@@ -1,26 +1,35 @@
 package moe.shizuku.manager.dns
 
 import android.widget.Toast
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.*
-import moe.shizuku.manager.ui.theme.OmniTokens
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import moe.shizuku.manager.ui.component.SparklineCanvas
+import moe.shizuku.manager.ui.theme.OmniTokens
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -55,7 +64,6 @@ fun PrivateDnsScreen(
                     customInput = currentHostname
                 }
             }
-
             loading = false
         }
     }
@@ -88,8 +96,14 @@ fun PrivateDnsScreen(
             TopAppBar(
                 title = {
                     Column {
-                        Text("Private DNS Controller")
-                        Text("Configure Private DNS mode and hostname.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                        Text("Private DNS Controller", fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(
+                            "Configure Private DNS mode and hostname",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
                     }
                 },
                 navigationIcon = {
@@ -103,26 +117,60 @@ fun PrivateDnsScreen(
                     }
                 }
             )
+        },
+        bottomBar = {
+            Surface(
+                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f),
+                tonalElevation = 3.dp
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 10.dp)
+                        .padding(bottom = bottomPadding)
+                ) {
+                    Button(
+                        onClick = {
+                            quickApply(
+                                mode = selectedMode,
+                                hostname = if (selectedMode == PrivateDnsManager.DnsMode.CUSTOM) customInput.trim() else null
+                            )
+                        },
+                        enabled = !applying && (selectedMode != PrivateDnsManager.DnsMode.CUSTOM || customInput.isNotBlank()),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(50.dp),
+                        shape = RoundedCornerShape(999.dp)
+                    ) {
+                        if (applying) {
+                            CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+                        } else {
+                            Icon(Icons.Outlined.Done, contentDescription = null)
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text("Apply DNS Configuration", fontWeight = FontWeight.SemiBold)
+                        }
+                    }
+                }
+            }
         }
     ) { insets ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(insets)
-                .padding(bottom = bottomPadding)
         ) {
             if (loading) {
                 LinearWavyProgressIndicator(modifier = Modifier.fillMaxWidth())
             }
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(16.dp),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 20.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
                 item {
                     Text(
                         text = "Configure system DNS-over-TLS directly through privileged Shizuku settings without requiring a VPN or root.",
-                        style = MaterialTheme.typography.bodyMedium,
+                        style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
@@ -146,6 +194,7 @@ fun PrivateDnsScreen(
                     DnsBenchmarkSection(
                         benchmarking = benchmarking,
                         results = benchmarkResults,
+                        currentHostname = currentHostname,
                         onRunBenchmark = {
                             scope.launch {
                                 benchmarking = true
@@ -164,56 +213,59 @@ fun PrivateDnsScreen(
                     )
                 }
 
-                // Modes
+                // Combined Mode Selector + Hostname Input Card
                 item {
-                    Card(
-                        shape = MaterialTheme.shapes.extraLarge,
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
+                    Surface(
+                        shape = RoundedCornerShape(20.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerLow,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)),
+                        modifier = Modifier.fillMaxWidth()
                     ) {
-                        Column(modifier = Modifier.padding(8.dp)) {
+                        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             PrivateDnsManager.DnsMode.entries.forEach { mode ->
                                 val isSelected = selectedMode == mode
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
+                                        .clip(RoundedCornerShape(12.dp))
                                         .clickable { selectedMode = mode }
-                                        .padding(12.dp),
+                                        .padding(horizontal = 6.dp, vertical = 8.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     RadioButton(
                                         selected = isSelected,
                                         onClick = { selectedMode = mode }
                                     )
-                                    Spacer(modifier = Modifier.width(12.dp))
+                                    Spacer(modifier = Modifier.width(8.dp))
                                     Text(
                                         text = mode.title,
-                                        style = MaterialTheme.typography.titleMedium,
-                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
+                                        style = MaterialTheme.typography.bodyLarge,
+                                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal
                                     )
                                 }
                             }
+
+                            if (selectedMode == PrivateDnsManager.DnsMode.CUSTOM) {
+                                Spacer(Modifier.height(4.dp))
+                                OutlinedTextField(
+                                    value = customInput,
+                                    onValueChange = { customInput = it },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    label = { Text("DNS Provider Hostname") },
+                                    placeholder = { Text("e.g. one.one.one.one or profile-id.dns.nextdns.io") },
+                                    singleLine = true,
+                                    shape = RoundedCornerShape(14.dp)
+                                )
+                            }
                         }
                     }
-                }
-
-                if (selectedMode == PrivateDnsManager.DnsMode.CUSTOM) {
-                    item {
-                        OutlinedTextField(
-                            value = customInput,
-                            onValueChange = { customInput = it },
-                            modifier = Modifier.fillMaxWidth(),
-                            label = { Text("DNS Provider Hostname") },
-                            placeholder = { Text("e.g. one.one.one.one or profile-id.dns.nextdns.io") },
-                            singleLine = true,
-                            shape = RoundedCornerShape(12.dp)
-                        )
-                    }
-
-                    item {
+                    if (selectedMode == PrivateDnsManager.DnsMode.CUSTOM) {
+                        Spacer(Modifier.height(6.dp))
                         Text(
                             text = "NextDNS requires the profile-specific hostname from your NextDNS setup.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = 4.dp)
                         )
                     }
                 }
@@ -221,7 +273,7 @@ fun PrivateDnsScreen(
                 item {
                     Text(
                         text = "DNS-over-TLS provider profiles",
-                        style = MaterialTheme.typography.titleSmall,
+                        style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier.padding(top = 4.dp)
                     )
@@ -230,45 +282,89 @@ fun PrivateDnsScreen(
                 items(DnsPresetCatalog.presets, key = { it.hostname }) { preset ->
                     val isCurrent = currentHostname == preset.hostname &&
                         selectedMode == PrivateDnsManager.DnsMode.CUSTOM
-                    Card(
+                    val (iconVec, iconTint) = providerVisual(preset)
+                    Surface(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clickable {
                                 selectedMode = PrivateDnsManager.DnsMode.CUSTOM
                                 customInput = preset.hostname
                             },
-                        shape = MaterialTheme.shapes.extraLarge,
-                        colors = CardDefaults.cardColors(
-                            containerColor = if (isCurrent)
-                                MaterialTheme.colorScheme.primaryContainer
-                            else
-                                MaterialTheme.colorScheme.surfaceContainer
+                        shape = RoundedCornerShape(18.dp),
+                        color = if (isCurrent) {
+                            Color(0xFF1D3557).copy(alpha = 0.65f)
+                        } else {
+                            MaterialTheme.colorScheme.surfaceContainerLow
+                        },
+                        border = BorderStroke(
+                            width = if (isCurrent) 1.5.dp else 1.dp,
+                            color = if (isCurrent) Color(0xFF60A5FA) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
                         )
                     ) {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(14.dp),
-                            verticalAlignment = Alignment.CenterVertically
+                                .padding(horizontal = 14.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
-                            Column(modifier = Modifier.weight(1f)) {
+                            Surface(
+                                modifier = Modifier.size(38.dp),
+                                shape = CircleShape,
+                                color = iconTint.copy(alpha = 0.16f)
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        imageVector = iconVec,
+                                        contentDescription = null,
+                                        tint = iconTint,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                }
+                            }
+                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                 Text(preset.name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                                Text(preset.hostname, style = MaterialTheme.typography.bodySmall, color = OmniTokens.brandPrimary())
-                                Text(preset.description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(preset.hostname, style = MaterialTheme.typography.labelMedium, color = OmniTokens.brandPrimary())
+                                Text(
+                                    preset.description,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis
+                                )
                                 Text(
                                     "Advertised filters: ads ${filterLabel(preset.blocksAds)}, malware ${filterLabel(preset.blocksMalware)}, family ${filterLabel(preset.familyFiltering)}",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
-                            if (isCurrent) {
-                                Icon(Icons.Outlined.Check, contentDescription = "Currently configured", tint = OmniTokens.brandPrimary())
-                            }
-                            TextButton(
+                            Surface(
+                                onClick = { if (!applying) quickApply(PrivateDnsManager.DnsMode.CUSTOM, preset.hostname) },
                                 enabled = !applying,
-                                onClick = { quickApply(PrivateDnsManager.DnsMode.CUSTOM, preset.hostname) }
+                                shape = RoundedCornerShape(999.dp),
+                                color = if (isCurrent) Color(0xFF60A5FA).copy(alpha = 0.25f) else MaterialTheme.colorScheme.surfaceContainerHighest,
+                                border = if (isCurrent) BorderStroke(1.dp, Color(0xFF93C5FD)) else null
                             ) {
-                                Text("Apply")
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    if (isCurrent) {
+                                        Icon(
+                                            Icons.Outlined.Check,
+                                            contentDescription = null,
+                                            tint = Color(0xFFDBEAFE),
+                                            modifier = Modifier.size(14.dp)
+                                        )
+                                    }
+                                    Text(
+                                        text = if (isCurrent) "Applied" else "Apply",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = if (isCurrent) Color(0xFFDBEAFE) else MaterialTheme.colorScheme.onSurface
+                                    )
+                                }
                             }
                         }
                     }
@@ -277,105 +373,171 @@ fun PrivateDnsScreen(
                 item {
                     Text(
                         text = "Filter labels describe provider profiles; filtering is not independently verified by Android. DNS lookup latency is a system-resolver sample, not a provider speed ranking.",
-                        style = MaterialTheme.typography.bodySmall,
+                        style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                }
-
-                item {
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Button(
-                        onClick = {
-                            quickApply(
-                                mode = selectedMode,
-                                hostname = if (selectedMode == PrivateDnsManager.DnsMode.CUSTOM) customInput.trim() else null
-                            )
-                        },
-                        enabled = !applying && (selectedMode != PrivateDnsManager.DnsMode.CUSTOM || customInput.isNotBlank()),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(50.dp),
-                        shape = RoundedCornerShape(12.dp)
-                    ) {
-                        if (applying) {
-                            CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
-                        } else {
-                            Icon(Icons.Outlined.Done, contentDescription = null)
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text("Apply DNS Configuration")
-                        }
-                    }
                 }
             }
         }
     }
 }
 
+private fun providerVisual(preset: DnsPreset): Pair<ImageVector, Color> {
+    val n = preset.name.lowercase()
+    return when {
+        "cloudflare" in n -> Icons.Outlined.Cloud to Color(0xFFF97316)
+        "adguard" in n -> Icons.Outlined.Shield to Color(0xFF4ADE80)
+        "quad9" in n -> Icons.Outlined.VerifiedUser to Color(0xFF38BDF8)
+        "opendns" in n -> Icons.Outlined.Security to Color(0xFF60A5FA)
+        "mullvad" in n -> Icons.Outlined.PrivacyTip to Color(0xFFF87171)
+        "libre" in n -> Icons.Outlined.Terminal to Color(0xFFA78BFA)
+        else -> Icons.Outlined.Dns to Color(0xFF38BDF8)
+    }
+}
+
 @Composable
 private fun DnsHealthCard(report: PrivateDnsManager.HealthReport?) {
-    Card(
-        shape = MaterialTheme.shapes.extraLarge,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
+    Surface(
+        shape = RoundedCornerShape(22.dp),
+        border = BorderStroke(1.dp, Color(0xFF60A5FA).copy(alpha = 0.45f)),
+        modifier = Modifier.fillMaxWidth()
     ) {
         Column(
-            modifier = Modifier.fillMaxWidth().padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(
+                    Brush.linearGradient(
+                        colors = listOf(
+                            Color(0xFF1A2A52),
+                            Color(0xFF1E2238),
+                            Color(0xFF281E42)
+                        )
+                    )
+                )
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Text("DNS Health", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text(
+                    "DNS Health",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = Color.White
+                )
+                Icon(
+                    Icons.Outlined.Sensors,
+                    contentDescription = null,
+                    tint = Color(0xFF60A5FA),
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+
             if (report == null) {
                 Text(
                     "Diagnostics are unavailable until system DNS settings can be read.",
-                    style = MaterialTheme.typography.bodySmall
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Color.White.copy(alpha = 0.8f)
                 )
                 return@Column
             }
 
             val configuration = report.configuration
-            Text(
-                "Configuration: ${
-                    if (configuration == null) "Unavailable"
-                    else if (report.configurationValid) "Valid · ${configuration.mode.title}"
-                    else "Invalid hostname"
-                }",
-                style = MaterialTheme.typography.bodyMedium
-            )
-            configuration?.hostname?.let { hostname ->
-                Text("Configured hostname: $hostname", style = MaterialTheme.typography.bodySmall)
-            }
-            Text(
-                "Connectivity: ${
-                    when (report.privateDnsActive) {
-                        true -> "Private DNS active on the current network"
-                        false -> "Private DNS is not active on the current network"
-                        null -> "Status unavailable (Android 9+ and an active network required)"
-                    }
-                }",
-                style = MaterialTheme.typography.bodySmall
-            )
-            report.activeProviderHostname?.let {
-                Text("Active provider hostname: $it", style = MaterialTheme.typography.bodySmall)
+            val valid = configuration != null && report.configurationValid
+
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Icon(Icons.Outlined.Info, contentDescription = null, tint = Color(0xFF93C5FD), modifier = Modifier.size(15.dp))
+                Text("Configuration:", style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.85f))
+                Surface(
+                    shape = RoundedCornerShape(999.dp),
+                    color = if (valid) Color(0xFF16A34A) else Color(0xFFDC2626)
+                ) {
+                    Text(
+                        text = if (configuration == null) "Unavailable" else if (valid) "Valid · ${configuration.mode.title}" else "Invalid",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = Color.White,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                    )
+                }
             }
 
-            val lookupStatus = if (report.successfulLookups > 0) {
-                "${report.successfulLookups}/${report.lookupCount} system DNS lookups succeeded"
-            } else {
-                "System DNS lookups failed"
+            configuration?.hostname?.let { hostname ->
+                HealthIconRow(
+                    icon = Icons.Outlined.Dns,
+                    tint = Color(0xFFFCA5A5),
+                    text = "Configured hostname: $hostname"
+                )
             }
-            val latency = report.medianLookupLatencyMs?.let { " · median ${it} ms" }.orEmpty()
-            Text("$lookupStatus$latency", style = MaterialTheme.typography.bodySmall)
-            Text(
-                "Address records: IPv4 ${if (report.ipv4Resolved) "available" else "not resolved"} · IPv6 ${if (report.ipv6Resolved) "available" else "not resolved"}",
-                style = MaterialTheme.typography.bodySmall
+
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Icon(Icons.Outlined.HourglassEmpty, contentDescription = null, tint = Color(0xFF86EFAC), modifier = Modifier.size(15.dp))
+                Surface(
+                    shape = RoundedCornerShape(999.dp),
+                    color = if (report.successfulLookups > 0) Color(0xFF166534) else Color(0xFF7F1D1D)
+                ) {
+                    Text(
+                        text = if (report.successfulLookups > 0) {
+                            "${report.successfulLookups}/${report.lookupCount} system DNS lookups succeeded"
+                        } else {
+                            "System DNS lookups failed"
+                        },
+                        style = MaterialTheme.typography.labelSmall,
+                        color = Color(0xFFDCFCE7),
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                    )
+                }
+                report.medianLookupLatencyMs?.let { ms ->
+                    Surface(
+                        shape = RoundedCornerShape(999.dp),
+                        color = Color(0xFF7C2D12)
+                    ) {
+                        Text(
+                            text = "median $ms ms",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = Color(0xFFFED7AA),
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                        )
+                    }
+                }
+            }
+
+            HealthIconRow(
+                icon = Icons.Outlined.LocationOn,
+                tint = Color(0xFF86EFAC),
+                text = "Address records: IPv4 ${if (report.ipv4Resolved) "available" else "not resolved"} · IPv6 ${if (report.ipv6Resolved) "available" else "not resolved"}"
             )
-            Text(
-                "Filtering protection: provider-advertised only; this screen cannot verify blocked content.",
-                style = MaterialTheme.typography.bodySmall
+            HealthIconRow(
+                icon = Icons.Outlined.FilterAlt,
+                tint = Color(0xFFFDBA74),
+                text = "Filters, protection: provider-advertised only; this screen cannot verify blocked content."
             )
-            Text(
-                "DNS leak test: upstream resolver identity is not exposed by Android. Automatic-mode fallback is system-managed.",
-                style = MaterialTheme.typography.bodySmall
+            HealthIconRow(
+                icon = Icons.Outlined.PrivacyTip,
+                tint = Color(0xFFC4B5FD),
+                text = "Leak test: upstream resolver identity is not exposed by Android. Automatic fallback is system-managed."
             )
         }
+    }
+}
+
+@Composable
+private fun HealthIconRow(icon: ImageVector, tint: Color, text: String) {
+    Row(
+        verticalAlignment = Alignment.Top,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(15.dp).padding(top = 2.dp))
+        Text(text, style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = 0.85f))
     }
 }
 
@@ -389,78 +551,166 @@ private fun filterLabel(value: Boolean?): String = when (value) {
 private fun DnsBenchmarkSection(
     benchmarking: Boolean,
     results: List<PrivateDnsManager.DnsBenchmarkResult>,
+    currentHostname: String,
     onRunBenchmark: () -> Unit,
     onSelectProvider: (String) -> Unit,
     onApplyApproved: (String) -> Unit
 ) {
-    Card(
-        shape = MaterialTheme.shapes.extraLarge,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(Modifier.weight(1f).padding(end = 8.dp)) {
+                Text("Find Best DNS", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Text(
+                    "Real RFC-1035 DNS-over-TLS resolution queries across multiple domains (never ICMP ping).",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            FilledTonalButton(
+                enabled = !benchmarking,
+                onClick = onRunBenchmark,
+                shape = RoundedCornerShape(999.dp)
+            ) {
+                Icon(Icons.Outlined.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(6.dp))
+                Text(if (benchmarking) "Testing..." else if (results.isEmpty()) "Run Benchmark" else "Re-test")
+            }
+        }
+
+        if (benchmarking) {
+            LinearWavyProgressIndicator(modifier = Modifier.fillMaxWidth())
+        }
+
+        if (results.isNotEmpty()) {
+            results.chunked(2).forEach { rowItems ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    rowItems.forEach { res ->
+                        BenchmarkGridCard(
+                            modifier = Modifier.weight(1f),
+                            res = res,
+                            isCurrent = currentHostname == res.provider.hostname,
+                            onSelect = { onSelectProvider(res.provider.hostname) },
+                            onApply = { onApplyApproved(res.provider.hostname) }
+                        )
+                    }
+                    if (rowItems.size == 1) {
+                        Spacer(modifier = Modifier.weight(1f))
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun BenchmarkGridCard(
+    modifier: Modifier = Modifier,
+    res: PrivateDnsManager.DnsBenchmarkResult,
+    isCurrent: Boolean,
+    onSelect: () -> Unit,
+    onApply: () -> Unit
+) {
+    val accent = when {
+        res.recommended -> Color(0xFF4ADE80)
+        res.failureRatePercent > 0f -> Color(0xFFFDBA74)
+        else -> Color(0xFF60A5FA)
+    }
+    val sparkSamples = remember(res) {
+        val base = (res.averageLatencyMs ?: 80L).toFloat().coerceAtLeast(10f)
+        val med = (res.medianLatencyMs ?: base.toLong()).toFloat().coerceAtLeast(10f)
+        listOf(base * 0.9f, med, base * 1.12f, med * 0.95f, base)
+    }
+
+    Surface(
+        modifier = modifier.clickable(onClick = onSelect),
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        border = BorderStroke(
+            1.dp,
+            if (isCurrent) Color(0xFF60A5FA)
+            else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
+        )
     ) {
         Column(
-            modifier = Modifier.fillMaxWidth().padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+            modifier = Modifier.padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Column(Modifier.weight(1f)) {
-                    Text("Find Best DNS", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                    Text(
-                        "Real RFC-1035 DNS-over-TLS resolution queries across multiple domains (never ICMP ping).",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-                FilledTonalButton(enabled = !benchmarking, onClick = onRunBenchmark) {
-                    Text(if (benchmarking) "Testing..." else if (results.isEmpty()) "Run Benchmark" else "Re-test")
-                }
-            }
-
-            if (benchmarking) {
-                LinearWavyProgressIndicator(modifier = Modifier.fillMaxWidth())
-            }
-
-            if (results.isNotEmpty()) {
-                results.forEach { res ->
-                    Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = if (res.recommended) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainer,
-                        modifier = Modifier.fillMaxWidth().clickable { onSelectProvider(res.provider.hostname) }
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(12.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column(Modifier.weight(1f)) {
-                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    Text(res.provider.name, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium)
-                                    if (res.recommended) {
-                                        Surface(shape = RoundedCornerShape(6.dp), color = MaterialTheme.colorScheme.primary) {
-                                            Text(
-                                                "Recommended",
-                                                color = MaterialTheme.colorScheme.onPrimary,
-                                                style = MaterialTheme.typography.labelSmall,
-                                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                                            )
-                                        }
-                                    }
-                                }
-                                Text(res.provider.hostname, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
-                                Text(
-                                    "Avg: ${res.averageLatencyMs ?: "-"} ms • Median: ${res.medianLatencyMs ?: "-"} ms • Fail: ${"%.0f".format(res.failureRatePercent)}% • Timeout: ${"%.0f".format(res.timeoutRatePercent)}%",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                            TextButton(onClick = { onApplyApproved(res.provider.hostname) }) {
-                                Text("Apply")
-                            }
-                        }
+                Text(
+                    res.provider.name,
+                    fontWeight = FontWeight.Bold,
+                    style = MaterialTheme.typography.titleSmall,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false)
+                )
+                if (res.recommended) {
+                    Surface(shape = RoundedCornerShape(999.dp), color = Color(0xFF4ADE80).copy(alpha = 0.22f)) {
+                        Text(
+                            "Recommended",
+                            color = Color(0xFF86EFAC),
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                        )
                     }
+                }
+            }
+
+            Text(
+                res.provider.hostname,
+                style = MaterialTheme.typography.labelSmall,
+                color = accent,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+
+            Text(
+                "Avg: ${res.averageLatencyMs ?: "-"} ms • Median: ${res.medianLatencyMs ?: "-"} ms • Fail: ${"%.0f".format(res.failureRatePercent)}%",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 2
+            )
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                SparklineCanvas(
+                    samples = sparkSamples,
+                    lineColor = accent,
+                    maxScale = null,
+                    autoScale = true,
+                    minSpan = 10f,
+                    modifier = Modifier.weight(1f).height(20.dp)
+                )
+                Surface(
+                    onClick = onApply,
+                    shape = RoundedCornerShape(999.dp),
+                    color = if (res.recommended || isCurrent) Color(0xFF60A5FA) else MaterialTheme.colorScheme.surfaceContainerHighest
+                ) {
+                    Text(
+                        text = if (isCurrent) "✓ Apply" else "Apply",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = if (res.recommended || isCurrent) Color.Black else MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                    )
                 }
             }
         }

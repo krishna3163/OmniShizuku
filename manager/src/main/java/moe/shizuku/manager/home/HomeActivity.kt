@@ -1672,7 +1672,7 @@ private fun HomeScreen(
                                     overflow = TextOverflow.Ellipsis
                                 )
                                 Text(
-                                    text = "v${moe.shizuku.manager.BuildConfig.VERSION_NAME}",
+                                    text = "v${moe.shizuku.manager.BuildConfig.VERSION_NAME.removePrefix("v")}",
                                     style = MaterialTheme.typography.labelSmall.copy(
                                         fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace
                                     ),

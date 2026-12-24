@@ -198,27 +198,34 @@ object AiExplainUtil {
         errorMsg: String
     ): String {
         val lower = trimmedLog.lowercase()
-        val hints = buildList {
-            if ("permission denied" in lower || "securityexception" in lower || "requires android.permission" in lower) {
-                add("• **Permission / Security error**: Ensure Shizuku is running, authorized for OmniShizuku, and the required runtime/ADB permission is granted.")
-            }
-            if ("binder" in lower && ("dead" in lower || "null" in lower || "not running" in lower)) {
-                add("• **Shizuku Binder disconnected**: Restart Shizuku (Wireless ADB or Root) from the Home tab and retry.")
-            }
-            if ("install_failed" in lower || "failed to install" in lower) {
-                add("• **APK/Package install failure**: Check if an incompatible signature, lower versionCode (downgrade), or missing ABI is blocking installation.")
-            }
-            if ("delete_failed" in lower || "uninstall" in lower && "fail" in lower) {
-                add("• **Uninstall blocked**: Protected system/device-admin packages cannot be removed without disabling Device Admin or using Canta/System App mode.")
-            }
-            if ("module.prop" in lower || "zip" in lower && ("invalid" in lower || "corrupt" in lower || "not found" in lower)) {
-                add("• **Module archive error**: Verify the ZIP contains a valid `module.prop` at its root and is not corrupted.")
-            }
-            if ("timeout" in lower || "timed out" in lower) {
-                add("• **Operation timed out**: The shell command or network call exceeded the timeout; check connectivity or retry.")
-            }
-            if ("unsatisfiedlinkerror" in lower || "classnotfoundexception" in lower || "nosuchmethoderror" in lower) {
-                add("• **Compatibility / API mismatch**: The binary or hidden API call is incompatible with this Android version or ABI.")
+        val isSuccessContext = "succeeded" in contextStr.lowercase() || "success" in contextStr.lowercase()
+        val hints = if (isSuccessContext) {
+            listOf("• **Operation completed successfully** — no error detected in the log.")
+        } else {
+            buildList {
+                if ("permission denied" in lower || "securityexception" in lower || "requires android.permission" in lower) {
+                    add("• **Permission / Security error**: Ensure Shizuku is running, authorized for OmniShizuku, and the required runtime/ADB permission is granted.")
+                }
+                if ("binder" in lower && ("dead" in lower || "null" in lower || "not running" in lower)) {
+                    add("• **Shizuku Binder disconnected**: Restart Shizuku (Wireless ADB or Root) from the Home tab and retry.")
+                }
+                if ("install_failed" in lower || "failed to install" in lower) {
+                    add("• **APK/Package install failure**: Check if an incompatible signature, lower versionCode (downgrade), or missing ABI is blocking installation.")
+                }
+                if ("delete_failed" in lower || ("uninstall" in lower && "fail" in lower)) {
+                    add("• **Uninstall blocked**: Protected system/device-admin packages cannot be removed without disabling Device Admin or using Canta/System App mode.")
+                }
+                if (("module.prop" in lower && ("not found" in lower || "missing" in lower || "invalid" in lower || "error" in lower || "fail" in lower)) ||
+                    ("zip" in lower && ("invalid" in lower || "corrupt" in lower || "not found" in lower))
+                ) {
+                    add("• **Module archive error**: Verify the ZIP contains a valid `module.prop` at its root and is not corrupted.")
+                }
+                if ("timeout" in lower || "timed out" in lower) {
+                    add("• **Operation timed out**: The shell command or network call exceeded the timeout; check connectivity or retry.")
+                }
+                if ("unsatisfiedlinkerror" in lower || "classnotfoundexception" in lower || "nosuchmethoderror" in lower) {
+                    add("• **Compatibility / API mismatch**: The binary or hidden API call is incompatible with this Android version or ABI.")
+                }
             }
         }
         return buildString {

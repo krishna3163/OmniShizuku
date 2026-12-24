@@ -458,6 +458,13 @@ fun LabsScreen(
                 LabCategory.SYSTEM_CONTROLS, "ghost network telephony sim presets scheduling diagnostics"
             ),
             LabEntry(
+                icon = Icons.Outlined.CellTower,
+                detail = Detail.SIGNAL_LOCK,
+                category = LabCategory.SYSTEM_CONTROLS,
+                searchTerms = "signal lock band lock cell lock plmn earfcn arfcn pci 4g lte 5g nr wcdma gsm volte vowifi radio hal modem at console",
+                labelString = "SignalLock"
+            ),
+            LabEntry(
                 R.string.tab_private_dns, Icons.Outlined.Dns, Detail.PRIVATE_DNS,
                 LabCategory.SYSTEM_CONTROLS, "dns domain name server"
             ),
@@ -831,48 +838,15 @@ fun LabsScreen(
 
     Column(modifier = Modifier.fillMaxSize()) {
         TopAppBar(
-            title = { Text(stringResource(R.string.tab_labs)) },
+            title = {
+                Text(
+                    text = stringResource(R.string.tab_labs),
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                )
+            },
             actions = {
-                // Offline indicator
-                if (!isOnline || isCacheStale) {
-                    androidx.compose.animation.AnimatedVisibility(
-                        visible = !isOnline || isCacheStale,
-                        enter = androidx.compose.animation.expandHorizontally(),
-                        exit = androidx.compose.animation.shrinkHorizontally()
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxHeight()
-                                .padding(horizontal = 8.dp)
-                                .background(
-                                    if (!isOnline) MaterialTheme.colorScheme.errorContainer
-                                    else MaterialTheme.colorScheme.secondaryContainer,
-                                    RoundedCornerShape(16.dp)
-                                )
-                                .padding(horizontal = 12.dp, vertical = 4.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                Icon(
-                                    imageVector = if (!isOnline) Icons.Outlined.CloudOff else Icons.Outlined.WarningAmber,
-                                    contentDescription = if (!isOnline) "Offline" else "Stale data",
-                                    tint = if (!isOnline) MaterialTheme.colorScheme.onErrorContainer
-                                    else MaterialTheme.colorScheme.onSecondaryContainer
-                                )
-                                Text(
-                                    text = if (!isOnline) stringResource(R.string.labs_offline_mode)
-                                    else stringResource(R.string.labs_cache_stale),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = if (!isOnline) MaterialTheme.colorScheme.onErrorContainer
-                                    else MaterialTheme.colorScheme.onSecondaryContainer
-                                )
-                            }
-                        }
-                    }
-                }
                 IconButton(onClick = { onOpenDetail(Detail.LABS_STORE) }) {
                     Icon(
                         imageVector = Icons.Outlined.Storefront,
@@ -910,6 +884,71 @@ fun LabsScreen(
                 }
             }
         )
+
+        androidx.compose.animation.AnimatedVisibility(
+            visible = !isOnline || isCacheStale,
+            enter = androidx.compose.animation.expandVertically(),
+            exit = androidx.compose.animation.shrinkVertically()
+        ) {
+            val containerColor = if (!isOnline) {
+                MaterialTheme.colorScheme.errorContainer
+            } else {
+                MaterialTheme.colorScheme.secondaryContainer
+            }
+            val contentColor = if (!isOnline) {
+                MaterialTheme.colorScheme.onErrorContainer
+            } else {
+                MaterialTheme.colorScheme.onSecondaryContainer
+            }
+            Surface(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 4.dp),
+                shape = RoundedCornerShape(12.dp),
+                color = containerColor,
+                contentColor = contentColor,
+                onClick = {
+                    scope.launch {
+                        LabsOfflineStoreRepository.syncIfNeeded(context)
+                        isOnline = LabsOfflineStoreRepository.isOnline(context)
+                        isCacheStale = LabsOfflineStoreRepository.isCacheStale(context)
+                        cacheAge = LabsOfflineStoreRepository.getCacheAge(context)
+                    }
+                }
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Icon(
+                        imageVector = if (!isOnline) Icons.Outlined.CloudOff else Icons.Outlined.WarningAmber,
+                        contentDescription = if (!isOnline) "Offline" else "Stale cache",
+                        modifier = Modifier.size(16.dp),
+                        tint = contentColor
+                    )
+                    Text(
+                        text = if (!isOnline) stringResource(R.string.labs_offline_mode)
+                        else stringResource(R.string.labs_cache_stale),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = contentColor,
+                        maxLines = 1,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
+                    )
+                    if (isOnline) {
+                        Text(
+                            text = "Tap to sync",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = contentColor.copy(alpha = 0.8f),
+                            maxLines = 1
+                        )
+                    }
+                }
+            }
+        }
 
         OutlinedTextField(
             value = query,
@@ -2264,6 +2303,7 @@ private fun LabsSuiteOverviewCard(
             "System UI Tuner" to Detail.SYSTEMUI_TUNER,
             "EnforceDoze" to Detail.ENFORCE_DOZE,
             "Ghost Network" to Detail.GHOST_NETWORK_CONTROLLER,
+            "SignalLock" to Detail.SIGNAL_LOCK,
             "Tethering" to Detail.TETHER,
             "Mixed Audio" to Detail.MIXED_AUDIO,
             "SoundMaster" to Detail.SOUND_MASTER,
