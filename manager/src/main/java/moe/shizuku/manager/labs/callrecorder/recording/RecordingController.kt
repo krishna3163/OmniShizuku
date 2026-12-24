@@ -380,6 +380,8 @@ object RecordingController {
     private fun startTicker() {
         tickerJob?.cancel()
         tickerJob = scope.launch {
+            var consecutiveZeroSamples = 0
+            var silenceWarned = false
             while (isActive) {
                 delay(120L)
                 mutex.withLock {
@@ -387,6 +389,30 @@ object RecordingController {
                     if (current is RecordingState.Recording && !current.isPaused && !isPaused) {
                         val elapsed = accumulatedElapsedMs + (System.currentTimeMillis() - lastResumeAtMs).coerceAtLeast(0L)
                         val amp = captureManager?.sampleNormalizedAmplitude() ?: 0f
+                        if (amp > 0f) {
+                            consecutiveZeroSamples = 0
+                        } else {
+                            consecutiveZeroSamples++
+                            // ~2.5s of pure digital silence usually means the OS/OEM muted this source during a call.
+                            if (consecutiveZeroSamples >= 21) {
+                                val failover = captureManager?.failoverNextSource()
+                                if (failover != null && failover.isSuccess) {
+                                    val outcome = failover.getOrThrow()
+                                    activeSource = outcome.usedSource
+                                    consecutiveZeroSamples = 0
+                                    _notice.value = outcome.fallbackNote
+                                    _state.value = current.copy(
+                                        elapsedMs = elapsed,
+                                        amplitudeNormalized = 0f,
+                                        audioSource = outcome.usedSource
+                                    )
+                                    return@withLock
+                                } else if (!silenceWarned) {
+                                    silenceWarned = true
+                                    _notice.value = "No audio detected — OS/OEM muted capture during this call. Enable Speakerphone or switch Audio Source."
+                                }
+                            }
+                        }
                         _state.value = current.copy(
                             elapsedMs = elapsed,
                             amplitudeNormalized = amp

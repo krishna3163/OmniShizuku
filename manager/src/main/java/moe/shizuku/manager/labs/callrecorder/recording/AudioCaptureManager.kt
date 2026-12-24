@@ -1,6 +1,7 @@
 package moe.shizuku.manager.labs.callrecorder.recording
 
 import android.content.Context
+import android.media.AudioManager
 import android.media.MediaRecorder
 import android.os.Build
 import moe.shizuku.manager.labs.callrecorder.domain.model.AudioQualityPreset
@@ -17,8 +18,10 @@ class AudioCaptureManager(private val context: Context) {
 
     private var recorder: MediaRecorder? = null
     private var activeFile: File? = null
-    private var actualSource: AudioSourceOption = AudioSourceOption.VOICE_COMMUNICATION
+    private var activeConfig: StartConfig? = null
+    private var actualSource: AudioSourceOption = AudioSourceOption.VOICE_RECOGNITION
     private var actualFormat: RecordingFormat = RecordingFormat.AAC_M4A
+    private val triedSources = mutableSetOf<AudioSourceOption>()
 
     data class StartConfig(
         val outputFile: File,
@@ -37,24 +40,41 @@ class AudioCaptureManager(private val context: Context) {
     @Synchronized
     fun start(config: StartConfig): Result<StartOutcome> {
         releaseInternal()
+        triedSources.clear()
+        activeConfig = config
 
         val resolvedFormat = config.format.resolveSupported(Build.VERSION.SDK_INT)
+        val audioMode = (context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager)?.mode
+        val inCellularCall = audioMode == AudioManager.MODE_IN_CALL
         val sourceCandidates = buildList {
-            add(config.audioSource)
-            if (config.audioSource != AudioSourceOption.VOICE_COMMUNICATION) {
-                add(AudioSourceOption.VOICE_COMMUNICATION)
-            }
-            if (config.audioSource != AudioSourceOption.MIC) {
+            if (inCellularCall && config.audioSource == AudioSourceOption.VOICE_COMMUNICATION) {
+                // Android's Telephony HAL silences VOICE_COMMUNICATION during cellular MODE_IN_CALL.
+                add(AudioSourceOption.VOICE_RECOGNITION)
                 add(AudioSourceOption.MIC)
+            }
+            add(config.audioSource)
+            if (AudioSourceOption.VOICE_RECOGNITION !in this) {
+                add(AudioSourceOption.VOICE_RECOGNITION)
+            }
+            if (AudioSourceOption.MIC !in this) {
+                add(AudioSourceOption.MIC)
+            }
+            if (AudioSourceOption.VOICE_COMMUNICATION !in this) {
+                add(AudioSourceOption.VOICE_COMMUNICATION)
             }
         }
 
         var lastError: Throwable? = null
         for ((index, candidate) in sourceCandidates.withIndex()) {
+            triedSources.add(candidate)
             val attempt = tryStartWith(config.outputFile, resolvedFormat, config.quality, candidate)
             if (attempt.isSuccess) {
                 val note = if (index > 0) {
-                    "${config.audioSource.displayName} was unavailable on this device; fell back to ${candidate.displayName}."
+                    if (inCellularCall && config.audioSource == AudioSourceOption.VOICE_COMMUNICATION) {
+                        "Cellular call active: switched from Voice Communication to ${candidate.displayName} to avoid call-audio muting."
+                    } else {
+                        "${config.audioSource.displayName} was unavailable on this device; fell back to ${candidate.displayName}."
+                    }
                 } else if (resolvedFormat != config.format) {
                     "${config.format.displayName} requires Android 10+; using ${resolvedFormat.displayName}."
                 } else {
@@ -74,6 +94,43 @@ class AudioCaptureManager(private val context: Context) {
 
         safeDelete(config.outputFile)
         return Result.failure(lastError ?: IllegalStateException("Unable to initialize MediaRecorder."))
+    }
+
+    /**
+     * Hot-swaps to an untried fallback audio source when the current source produces pure silence.
+     */
+    @Synchronized
+    fun failoverNextSource(): Result<StartOutcome>? {
+        val config = activeConfig ?: return null
+        val file = activeFile ?: return null
+        val candidates = listOf(
+            AudioSourceOption.VOICE_RECOGNITION,
+            AudioSourceOption.MIC,
+            AudioSourceOption.VOICE_COMMUNICATION
+        ).filter { it !in triedSources }
+        if (candidates.isEmpty()) return null
+
+        val prevSource = actualSource
+        val resolvedFormat = config.format.resolveSupported(Build.VERSION.SDK_INT)
+        releaseInternal()
+
+        var lastError: Throwable? = null
+        for (candidate in candidates) {
+            triedSources.add(candidate)
+            val attempt = tryStartWith(file, resolvedFormat, config.quality, candidate)
+            if (attempt.isSuccess) {
+                return Result.success(
+                    StartOutcome(
+                        file = file,
+                        usedSource = candidate,
+                        usedFormat = resolvedFormat,
+                        fallbackNote = "No audio detected on ${prevSource.displayName}; switched to ${candidate.displayName}."
+                    )
+                )
+            }
+            lastError = attempt.exceptionOrNull()
+        }
+        return Result.failure(lastError ?: IllegalStateException("All fallback audio sources failed."))
     }
 
     private fun tryStartWith(
