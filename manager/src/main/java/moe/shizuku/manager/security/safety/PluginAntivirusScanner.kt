@@ -80,7 +80,7 @@ object PluginAntivirusScanner {
         ScriptRule(
             ThreatSeverity.CRITICAL,
             "Destructive Command",
-            Regex("(?i)\\brm\\s+-[rf]*r[rf]*\\s+/(?:$|\\s|system\\b|data\\b|sdcard\\b|vendor\\b|product\\b|storage\\b)"),
+            Regex("(?i)\\brm\\s+-[rf]*r[rf]*\\s+/(?:$|\\s|[;|&]|(?:system|data|sdcard|vendor|product|storage)(?:/\\*?)?(?:$|\\s|[;|&]))"),
             "Attempts recursive filesystem wipe from root or critical partition",
         ),
         ScriptRule(
@@ -124,12 +124,6 @@ object PluginAntivirusScanner {
             "Crypto Miner / C2 Signature",
             Regex("(?i)(stratum\\+tcp://|xmrig|coinhive)"),
             "Matches cryptocurrency mining pool or payload signature",
-        ),
-        ScriptRule(
-            ThreatSeverity.CRITICAL,
-            "Remote Shell Pipe",
-            Regex("(?i)(curl|wget)\\s+[^\\n|]*\\|\\s*(sh|bash|ash)\\b"),
-            "Downloads and pipes remote script directly into a shell",
         ),
         ScriptRule(
             ThreatSeverity.LOW,
@@ -359,11 +353,12 @@ object PluginAntivirusScanner {
                             val read = zip.getInputStream(entry).use { readBoundedEntryBytes(it, cap) }
                             totalBytesRead += read.bytes.size
                             if (read.truncated) {
+                                val isWebAsset = !isApk && (lower.startsWith("webroot/") || lower.endsWith(".js") || lower.endsWith(".json") || lower.endsWith(".css"))
                                 findings += AntivirusFinding(
-                                    ThreatSeverity.HIGH,
+                                    if (isWebAsset) ThreatSeverity.LOW else ThreatSeverity.HIGH,
                                     "Oversized Entry",
                                     rawName,
-                                    "Text/script entry exceeded safe scan threshold ($MAX_TEXT_SCAN_BYTES bytes).",
+                                    "Text/script entry exceeded scan window ($MAX_TEXT_SCAN_BYTES bytes).",
                                 )
                             }
                             if (hasElfMagic(read.bytes)) {
@@ -383,12 +378,16 @@ object PluginAntivirusScanner {
                             val headerCap = minOf(1024L, remainingBudget)
                             val read = zip.getInputStream(entry).use { readBoundedEntryBytes(it, headerCap) }
                             totalBytesRead += read.bytes.size
-                            if (hasElfMagic(read.bytes) && isApk) {
+                            if (hasElfMagic(read.bytes)) {
                                 findings += AntivirusFinding(
                                     ThreatSeverity.HIGH,
                                     "Hidden Native Executable",
                                     rawName,
-                                    "Contains native ELF binary outside standard APK `lib/` directory.",
+                                    if (isApk) {
+                                        "Contains native ELF binary outside standard APK `lib/` directory."
+                                    } else {
+                                        "Contains native ELF binary outside standard module binary directories."
+                                    },
                                 )
                             }
                         }
@@ -600,7 +599,8 @@ object PluginAntivirusScanner {
         if (clean.startsWith("zygisk/") && clean.endsWith(".so")) return true
         if (clean.startsWith("bin/") || clean.startsWith("xbin/") ||
             clean.startsWith("system/bin/") || clean.startsWith("system/xbin/") ||
-            clean.startsWith("vendor/bin/") || clean.startsWith("tools/")
+            clean.startsWith("vendor/bin/") || clean.startsWith("tools/") ||
+            clean.startsWith("axbin/") || clean.startsWith("files/")
         ) return true
         if ((clean.startsWith("lib/") || clean.startsWith("lib64/") ||
                 clean.startsWith("libs/") || clean.startsWith("system/lib/") ||

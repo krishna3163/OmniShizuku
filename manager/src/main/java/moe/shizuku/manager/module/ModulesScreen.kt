@@ -776,53 +776,55 @@ fun ModulesScreen(
         )
     }
 
-    deleteTarget?.let { module ->
-        pendingRetryZipUri?.let { retryUri ->
-            OmniConfirmDialog(
-                title = "Module install warning",
-                message = pendingRetryZipError ?: "Installation reported a problem. Do you want to retry and install anyway?",
-                confirmLabel = "Install anyway",
-                dismissLabel = stringResource(android.R.string.cancel),
-                onConfirm = {
-                    val isAx = pendingRetryZipIsAx
-                    pendingRetryZipUri = null
-                    pendingRetryZipError = null
-                    authorizeModuleAction {
-                        liveLogHidden = false
-                        aiExplanation = null
-                        aiLoading = false
-                        AdbModuleManager.launchInstallFromUri(
-                            context = context,
-                            uri = retryUri,
-                            displayName = retryUri.lastPathSegment?.substringAfterLast('/') ?: "ZIP Module"
-                        ) { retryResult ->
-                            retryResult.onSuccess { module ->
-                                if (isAx || ModuleSettings.isAxManagerModule(module)) {
-                                    ModuleSettings.markAxManagerModule(module.id)
-                                }
-                                Toast.makeText(
-                                    context,
-                                    context.getString(R.string.modules_install_success, module.name),
-                                    Toast.LENGTH_SHORT
-                                ).show()
-                                reload()
-                            }.onFailure { err ->
-                                Toast.makeText(
-                                    context,
-                                    context.getString(R.string.modules_install_failed, err.message ?: err.javaClass.simpleName),
-                                    Toast.LENGTH_LONG
-                                ).show()
+    pendingRetryZipUri?.let { retryUri ->
+        val isAntivirusBlocked = pendingRetryZipError?.contains("Antivirus", ignoreCase = true) == true
+        OmniConfirmDialog(
+            title = if (isAntivirusBlocked) "Antivirus security warning" else "Module install warning",
+            message = pendingRetryZipError ?: "Installation reported a problem. Do you want to retry and install anyway?",
+            confirmLabel = "Install anyway",
+            dismissLabel = stringResource(android.R.string.cancel),
+            onConfirm = {
+                val isAx = pendingRetryZipIsAx
+                pendingRetryZipUri = null
+                pendingRetryZipError = null
+                authorizeModuleAction {
+                    liveLogHidden = false
+                    aiExplanation = null
+                    aiLoading = false
+                    AdbModuleManager.launchInstallFromUri(
+                        context = context,
+                        uri = retryUri,
+                        displayName = retryUri.lastPathSegment?.substringAfterLast('/') ?: "ZIP Module",
+                        allowAntivirusOverride = isAntivirusBlocked
+                    ) { retryResult ->
+                        retryResult.onSuccess { module ->
+                            if (isAx || ModuleSettings.isAxManagerModule(module)) {
+                                ModuleSettings.markAxManagerModule(module.id)
                             }
+                            Toast.makeText(
+                                context,
+                                context.getString(R.string.modules_install_success, module.name),
+                                Toast.LENGTH_SHORT
+                            ).show()
+                            reload()
+                        }.onFailure { err ->
+                            Toast.makeText(
+                                context,
+                                context.getString(R.string.modules_install_failed, err.message ?: err.javaClass.simpleName),
+                                Toast.LENGTH_LONG
+                            ).show()
                         }
                     }
-                },
-                onDismiss = {
-                    pendingRetryZipUri = null
-                    pendingRetryZipError = null
                 }
-            )
-        }
+            },
+            onDismiss = {
+                pendingRetryZipUri = null
+                pendingRetryZipError = null
+            }
+        )
+    }
 
+    deleteTarget?.let { module ->
         OmniConfirmDialog(
             title = stringResource(R.string.modules_delete_title),
             message = stringResource(R.string.modules_delete_message, module.name),

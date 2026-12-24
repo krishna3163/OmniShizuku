@@ -259,6 +259,17 @@ object AdbModuleManager {
                     onProgress(1.0f)
                     readModule(target) ?: module
                 }
+                if (installedModule.enabled &&
+                    installedModule.hasService &&
+                    ModuleSettings.canRunService(installedModule) &&
+                    ModuleSettings.canRunBackground(installedModule) &&
+                    Shizuku.pingBinder()
+                ) {
+                    val daemonRes = startBackgroundServiceDaemon(installedModule)
+                    if (daemonRes.exitCode == 0) {
+                        onLog("- Started background service daemon (${installedModule.id}).")
+                    }
+                }
                 notifyModulesChanged()
                 installedModule
             }
@@ -271,13 +282,22 @@ object AdbModuleManager {
         val disableFile = module.directory.resolve(DISABLE_FILE)
         if (enabled) {
             disableFile.delete()
+            if (module.hasService &&
+                ModuleSettings.canRunService(module) &&
+                ModuleSettings.canRunBackground(module) &&
+                Shizuku.pingBinder()
+            ) {
+                startBackgroundServiceDaemon(module.copy(enabled = true))
+            }
         } else {
             disableFile.writeText("disabled")
+            AxPluginRuntimeStaging.stopPluginProcesses(module.id)
         }
         notifyModulesChanged()
     }
 
     suspend fun delete(module: AdbModule) = withContext(Dispatchers.IO) {
+        AxPluginRuntimeStaging.stopPluginProcesses(module.id)
         ModuleSettings.setModuleTrusted(module.id, false)
         module.directory.deleteRecursively()
         notifyModulesChanged()
@@ -330,6 +350,7 @@ object AdbModuleManager {
         uri: Uri,
         displayName: String = "ZIP Module",
         deleteFile: File? = null,
+        allowAntivirusOverride: Boolean = false,
         onFinished: (Result<AdbModule>) -> Unit = {}
     ) {
         val appContext = context.applicationContext
@@ -352,7 +373,8 @@ object AdbModuleManager {
                     context = appContext,
                     uri = uri,
                     onLog = ::appendConsoleLine,
-                    onProgress = ::updateConsoleProgress
+                    onProgress = ::updateConsoleProgress,
+                    allowAntivirusOverride = allowAntivirusOverride
                 )
             }
             try {
@@ -463,6 +485,7 @@ object AdbModuleManager {
         title: String,
         zipUrl: String,
         axManagerSource: Boolean = false,
+        allowAntivirusOverride: Boolean = false,
         onFinished: (Result<AdbModule>) -> Unit = {}
     ) {
         val appContext = context.applicationContext
@@ -524,7 +547,8 @@ object AdbModuleManager {
                             context = appContext,
                             uri = Uri.fromFile(zipFile),
                             onLog = ::appendConsoleLine,
-                            onProgress = ::updateConsoleProgress
+                            onProgress = ::updateConsoleProgress,
+                            allowAntivirusOverride = allowAntivirusOverride
                         )
                         if (axManagerSource) {
                             ModuleSettings.markAxManagerModule(installed.id)
@@ -726,9 +750,73 @@ object AdbModuleManager {
             listModules(context)
                 .filter { it.enabled && it.hasService && ModuleSettings.canRunService(it) && ModuleSettings.canRunBackground(it) }
                 .mapNotNull { module ->
-                    runCatching { module to runService(module) }.getOrNull()
+                    runCatching { module to startBackgroundServiceDaemon(module) }.getOrNull()
                 }
         }
+
+    /**
+     * Launches a module's `service.sh` detached in the background (`nohup ... &`) so long-running
+     * AxManager/game-plugin daemons stay alive instead of being killed by [SCRIPT_TIMEOUT_SECONDS].
+     */
+    private fun startBackgroundServiceDaemon(module: AdbModule): ModuleActionResult {
+        if (!module.enabled) {
+            return ModuleActionResult(exitCode = -1, stdout = "", stderr = "Module is disabled.")
+        }
+        val script = module.serviceScript?.takeIf { it.isFile }
+            ?: return ModuleActionResult(exitCode = -1, stdout = "", stderr = "This module has no service script.")
+        val binder = Shizuku.getBinder()
+        if (binder == null || !binder.isBinderAlive) {
+            return ModuleActionResult(exitCode = -1, stdout = "", stderr = "OmniShizuku service is not running.")
+        }
+
+        AxPluginRuntimeStaging.stopPluginProcesses(module.id)
+        val service = IShizukuService.Stub.asInterface(binder)
+        val arch = android.os.Build.SUPPORTED_ABIS.firstOrNull() ?: "arm64-v8a"
+        val stagedDir = AxPluginRuntimeStaging.stagePluginIfPossible(module)
+        val effectiveModuleDir = stagedDir ?: module.directory.absolutePath
+        val effectiveScriptArg = if (stagedDir != null) {
+            val rel = runCatching { script.canonicalFile.toRelativeString(module.directory.canonicalFile).replace('\\', '/') }
+                .getOrDefault(script.name)
+            "$stagedDir/$rel"
+        } else {
+            script.absolutePath
+        }
+        val env = AxBridgeProtocol.buildEnvironmentMap(
+            moduleId = module.id,
+            moduleDir = effectiveModuleDir,
+            accessMode = ModuleSettings.getAccessMode(),
+            trusted = ModuleSettings.isModuleTrusted(module.id),
+            backgroundAllowed = ModuleSettings.canRunBackground(module),
+            arch = arch
+        ).map { (k, v) -> "$k=$v" }.toTypedArray()
+
+        val logPath = "$effectiveModuleDir/service_daemon.log"
+        val innerCmd = buildString {
+            appendLine(SHELL_HELPER_PRELUDE)
+            appendLine("cd \"\$MODDIR\" 2>/dev/null || true")
+            append("sh ")
+            append(AxBridgeProtocol.shellQuote(effectiveScriptArg))
+        }
+        val runnerScript = "nohup sh -c ${AxBridgeProtocol.shellQuote(innerCmd)} ${AxBridgeProtocol.shellQuote(effectiveScriptArg)} >${AxBridgeProtocol.shellQuote(logPath)} 2>&1 </dev/null &"
+
+        return try {
+            val remote = service.newProcess(
+                arrayOf("sh", "-c", runnerScript, effectiveScriptArg),
+                env,
+                effectiveModuleDir
+            )
+            runCatching { ParcelFileDescriptor.AutoCloseOutputStream(remote.getOutputStream()).close() }
+            runCatching { remote.getInputStream().close() }
+            runCatching { remote.getErrorStream().close() }
+            val finished = runCatching {
+                remote.waitForTimeout(10L, TimeUnit.SECONDS.name)
+            }.getOrDefault(false)
+            val exitCode = if (finished) runCatching { remote.exitValue() }.getOrDefault(0) else 0
+            ModuleActionResult(exitCode = exitCode, stdout = "Started background service daemon.", stderr = "")
+        } catch (e: Exception) {
+            ModuleActionResult(exitCode = -1, stdout = "", stderr = e.message ?: e::class.java.simpleName)
+        }
+    }
 
     fun resetServiceRunGuard() {
         servicesStartedForBinder = false
@@ -1356,6 +1444,15 @@ object AdbModuleManager {
         set_perm_recursive() {
             find "${'$'}1" -type d -exec chmod "${'$'}4" {} + 2>/dev/null || true
             find "${'$'}1" -type f -exec chmod "${'$'}5" {} + 2>/dev/null || true
+        }
+        command -v notify >/dev/null 2>&1 || notify() {
+            local TITLE="${'$'}{1:-${'$'}{AXERON_PLUGIN:-OmniShizuku}}"
+            local MSG="${'$'}{2:-${'$'}1}"
+            [ -z "${'$'}2" ] && TITLE="${'$'}{AXERON_PLUGIN:-OmniShizuku}"
+            cmd notification post -S bigtext -t "${'$'}TITLE" "axeron_${'$'}{AXERON_PLUGIN:-plugin}" "${'$'}MSG" >/dev/null 2>&1 || true
+        }
+        command -v toast >/dev/null 2>&1 || toast() {
+            notify "${'$'}{AXERON_PLUGIN:-OmniShizuku}" "${'$'}*"
         }
     """.trimIndent()
 

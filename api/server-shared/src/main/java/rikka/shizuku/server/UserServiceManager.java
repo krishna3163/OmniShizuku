@@ -125,10 +125,10 @@ public abstract class UserServiceManager {
         if (!className.matches("^[a-zA-Z0-9_.]+$")) {
             throw new IllegalArgumentException("Illegal characters in className: " + className);
         }
-        if (processNameSuffix != null && !processNameSuffix.matches("^[a-zA-Z0-9_.]+$")) {
+        if (processNameSuffix != null && !processNameSuffix.matches("^[a-zA-Z0-9_.-]+$")) {
             throw new IllegalArgumentException("Illegal characters in processNameSuffix: " + processNameSuffix);
         }
-        if (tag != null && !tag.matches("^[a-zA-Z0-9_.]+$")) {
+        if (tag != null && !tag.matches("^[a-zA-Z0-9_.-]+$")) {
             throw new IllegalArgumentException("Illegal characters in tag: " + tag);
         }
 
