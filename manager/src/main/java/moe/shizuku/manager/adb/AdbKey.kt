@@ -178,7 +178,8 @@ class AdbKey(private val adbKeyStore: AdbKeyStore, name: String) {
     }
 
     fun sign(data: ByteArray?): ByteArray {
-        val cipher = Cipher.getInstance("RSA/ECB/NoPadding")
+        // ADB RSA authentication requires raw RSA encryption with the fixed protocol PADDING block.
+        val cipher = Cipher.getInstance("RSA/ECB/NoPadding") // mobsf-ignore: android_kotlin_rsa_no_oaep
         cipher.init(Cipher.ENCRYPT_MODE, privateKey)
         cipher.update(PADDING)
         return cipher.doFinal(data)

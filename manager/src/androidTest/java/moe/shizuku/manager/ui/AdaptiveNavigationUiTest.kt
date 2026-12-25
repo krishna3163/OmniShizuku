@@ -1,12 +1,9 @@
 package moe.shizuku.manager.ui
 
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.wrapContentSize
-import androidx.compose.ui.Alignment
+import androidx.compose.ui.layout.layout
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Settings
@@ -42,16 +39,22 @@ class AdaptiveNavigationUiTest {
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .wrapContentSize(align = Alignment.TopStart, unbounded = true)
-                ) {
-                    Box(modifier = Modifier.requiredWidth(1024.dp).fillMaxHeight()) {
-                        OmniAdaptiveNavigationScaffoldV2(
-                            destinations = destinations,
-                            selectedId = "home",
-                            onSelect = {}
-                        ) { _, tier ->
-                            Text("Tier:${tier.name}")
+                        .layout { measurable, constraints ->
+                            val targetWidth = 1024.dp.roundToPx()
+                            val placeable = measurable.measure(
+                                constraints.copy(minWidth = targetWidth, maxWidth = targetWidth)
+                            )
+                            layout(constraints.maxWidth, placeable.height) {
+                                placeable.placeRelative(0, 0)
+                            }
                         }
+                ) {
+                    OmniAdaptiveNavigationScaffoldV2(
+                        destinations = destinations,
+                        selectedId = "home",
+                        onSelect = {}
+                    ) { _, tier ->
+                        Text("Tier:${tier.name}")
                     }
                 }
             }

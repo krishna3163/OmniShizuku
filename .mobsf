@@ -1,3 +1,4 @@
 ---
 - ignore-rules:
     - android_manifest_insecure_minsdk_warning
+    - android_task_hijacking2

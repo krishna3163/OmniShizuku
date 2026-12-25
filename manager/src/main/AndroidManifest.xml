@@ -875,6 +875,7 @@
             android:name=".labs.freezer.FreezerShortcutActivity"
             android:exported="true"
             android:permission="${applicationId}.permission.MANAGER"
+            android:taskAffinity=""
             android:theme="@android:style/Theme.Translucent.NoTitleBar" />
 
         <service
