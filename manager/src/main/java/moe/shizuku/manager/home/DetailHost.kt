@@ -18,6 +18,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -221,6 +222,34 @@ fun DetailHost(
                         bottomPadding = 0.dp,
                         onBack = onBack
                     )
+                    Detail.LOCATION_SIMULATION -> {
+                        val locContext = LocalContext.current
+                        var simState by remember {
+                            mutableStateOf(moe.shizuku.manager.labs.locationsimulation.LocationSimulationState())
+                        }
+                        var savedLocations by remember {
+                            mutableStateOf(emptyList<moe.shizuku.manager.labs.locationsimulation.SavedLocation>())
+                        }
+                        moe.shizuku.manager.labs.locationsimulation.LocationSimulationScreen(
+                            state = simState,
+                            savedLocations = savedLocations,
+                            onStartFixed = { coord, label ->
+                                moe.shizuku.manager.labs.locationsimulation.LocationSimulationService.startFixed(locContext, coord, label)
+                                simState = simState.copy(
+                                    status = moe.shizuku.manager.labs.locationsimulation.LocationSimulationStatus.ACTIVE,
+                                    activeCoordinate = coord,
+                                    activeLabel = label
+                                )
+                            },
+                            onStop = {
+                                moe.shizuku.manager.labs.locationsimulation.LocationSimulationService.stop(locContext)
+                                simState = moe.shizuku.manager.labs.locationsimulation.LocationSimulationState()
+                            },
+                            onSaveLocation = { loc ->
+                                savedLocations = savedLocations + loc
+                            }
+                        )
+                    }
                     Detail.SIGNAL_LOCK -> moe.shizuku.manager.labs.signallock.SignalLockScreen(
                         bottomPadding = 0.dp,
                         onBack = onBack

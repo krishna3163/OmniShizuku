@@ -30,16 +30,16 @@ object OmniTokens {
     @Composable fun brandPrimary() = MaterialTheme.colorScheme.primary
 
     /** Success green — enabled states, successful operations. */
-    @Composable fun semanticSuccess() = Color(0xFF4CAF50)
+    @Composable fun semanticSuccess() = OmniDesignTokens.colors.success
 
     /** Warning amber — cautions, attention needed. */
-    @Composable fun semanticWarning() = Color(0xFFFF9800)
+    @Composable fun semanticWarning() = OmniDesignTokens.colors.warning
 
     /** Error red — destructive actions, failures. */
-    @Composable fun semanticError() = Color(0xFFF44336)
+    @Composable fun semanticError() = OmniDesignTokens.colors.error
 
     /** Info blue — neutral information. */
-    @Composable fun semanticInfo() = Color(0xFF2196F3)
+    @Composable fun semanticInfo() = OmniDesignTokens.colors.info
 
     /** Status indicator: connected / success. */
     @Composable fun statusConnectedColor() = semanticSuccess()

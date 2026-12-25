@@ -98,6 +98,7 @@ public class ShizukuService extends Service<ShizukuUserServiceManager, ShizukuCl
     private final Handler mainHandler = new Handler(Looper.myLooper());
     private final ShizukuClientManager clientManager;
     private final ShizukuConfigManager configManager;
+    private final TimedLeaseTracker timedLeaseTracker = new TimedLeaseTracker();
     private volatile int managerAppId;
     private Runnable heartbeatRunnable;
 
@@ -391,6 +392,7 @@ public class ShizukuService extends Service<ShizukuUserServiceManager, ShizukuCl
 
         boolean allowed = data.getBoolean(REQUEST_PERMISSION_REPLY_ALLOWED);
         boolean onetime = data.getBoolean(REQUEST_PERMISSION_REPLY_IS_ONETIME);
+        long timedDurationMs = data.getLong(TimedLeaseTracker.EXTRA_PERMISSION_DURATION_MS, 0L);
 
         LOGGER.i("dispatchPermissionConfirmationResult: uid=%d, pid=%d, requestCode=%d, allowed=%s, onetime=%s",
                 requestUid, requestPid, requestCode, Boolean.toString(allowed), Boolean.toString(onetime));
@@ -409,8 +411,13 @@ public class ShizukuService extends Service<ShizukuUserServiceManager, ShizukuCl
             }
         }
 
-        if (!onetime) {
-            configManager.update(requestUid, packages, ConfigManager.MASK_PERMISSION, allowed ? ConfigManager.FLAG_ALLOWED : ConfigManager.FLAG_DENIED);
+        if (allowed && timedDurationMs > 0L) {
+            timedLeaseTracker.grant(requestUid, timedDurationMs);
+        } else {
+            timedLeaseTracker.revoke(requestUid);
+            if (!onetime) {
+                configManager.update(requestUid, packages, ConfigManager.MASK_PERMISSION, allowed ? ConfigManager.FLAG_ALLOWED : ConfigManager.FLAG_DENIED);
+            }
         }
 
         if (!onetime && allowed) {
@@ -432,6 +439,10 @@ public class ShizukuService extends Service<ShizukuUserServiceManager, ShizukuCl
     }
 
     private int getFlagsForUidInternal(int uid, int mask, boolean allowRuntimePermission) {
+        if ((mask & ConfigManager.MASK_PERMISSION) != 0 && timedLeaseTracker.isAuthorized(uid)) {
+            return ConfigManager.FLAG_ALLOWED;
+        }
+
         ShizukuConfig.PackageEntry entry = (ShizukuConfig.PackageEntry) configManager.find(uid);
         if (entry != null) {
             return entry.flags & mask;
@@ -483,6 +494,7 @@ public class ShizukuService extends Service<ShizukuUserServiceManager, ShizukuCl
                 if (allowed) {
                     record.allowed = true;
                 } else {
+                    timedLeaseTracker.revoke(uid);
                     record.allowed = false;
                     ActivityManagerApis.forceStopPackageNoThrow(record.packageName, UserHandleCompat.getUserId(record.uid));
                     onPermissionRevoked(record.packageName);

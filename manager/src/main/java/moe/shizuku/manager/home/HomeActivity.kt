@@ -86,8 +86,10 @@ import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -990,7 +992,7 @@ abstract class HomeActivity : AppActivity() {
                     OmniConfirmDialog(
                         title = stringResource(R.string.action_stop),
                         message = stringResource(R.string.dialog_stop_message),
-                        confirmLabel = stringResource(android.R.string.ok),
+                        confirmLabel = stringResource(R.string.action_stop),
                         onConfirm = {
                                     showStopDialog = false
                                     lifecycleScope.launch {
@@ -1151,7 +1153,7 @@ abstract class HomeActivity : AppActivity() {
         var showContextSearchSheet by remember { mutableStateOf(false) }
 
         val coreNavTabs = NavBarConfigStore.coreTabs(
-            homeTitle = stringResource(R.string.app_name),
+            homeTitle = "Home",
             modulesTitle = stringResource(R.string.modules_title),
             labsTitle = stringResource(R.string.tab_labs),
             computTitle = "Console",
@@ -1682,7 +1684,7 @@ private fun HomeScreen(
                         }
                     },
                     actions = {
-                        Surface(
+                        FilledTonalIconButton(
                             onClick = {
                                 if (!isCheckingUpdate) {
                                     isCheckingUpdate = true
@@ -1706,36 +1708,31 @@ private fun HomeScreen(
                                     }
                                 }
                             },
-                            shape = CircleShape,
-                            color = MaterialTheme.colorScheme.surfaceContainer,
-                            modifier = Modifier.size(40.dp)
+                            colors = IconButtonDefaults.filledTonalIconButtonColors(
+                                containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                                contentColor = MaterialTheme.colorScheme.onSurface
+                            )
                         ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(
-                                    imageVector = if (isCheckingUpdate) Icons.Rounded.CheckCircle else Icons.Rounded.SystemUpdate,
-                                    contentDescription = "Check for updates",
-                                    tint = MaterialTheme.colorScheme.onSurface,
-                                    modifier = Modifier.size(20.dp)
-                                )
-                            }
+                            Icon(
+                                imageVector = if (isCheckingUpdate) Icons.Rounded.CheckCircle else Icons.Rounded.SystemUpdate,
+                                contentDescription = "Check for updates",
+                                modifier = Modifier.size(20.dp)
+                            )
                         }
-                        Spacer(Modifier.width(6.dp))
-                        Surface(
+                        FilledTonalIconButton(
                             onClick = onOpenAppearance,
-                            shape = CircleShape,
-                            color = MaterialTheme.colorScheme.surfaceContainer,
-                            modifier = Modifier.size(40.dp)
+                            colors = IconButtonDefaults.filledTonalIconButtonColors(
+                                containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                                contentColor = MaterialTheme.colorScheme.onSurface
+                            )
                         ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Palette,
-                                    contentDescription = "Appearance",
-                                    tint = MaterialTheme.colorScheme.onSurface,
-                                    modifier = Modifier.size(20.dp)
-                                )
-                            }
+                            Icon(
+                                imageVector = Icons.Rounded.Palette,
+                                contentDescription = "Appearance",
+                                modifier = Modifier.size(20.dp)
+                            )
                         }
-                        Spacer(Modifier.width(8.dp))
+                        Spacer(Modifier.width(4.dp))
                     },
                     colors = TopAppBarDefaults.topAppBarColors(
                         containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.95f),
@@ -2694,7 +2691,7 @@ private fun AutomationBottomSheet(
                         IconButton(onClick = { copy(authToken) }) {
                             ShizukuIcon(
                                 icon = R.drawable.ic_content_copy_24,
-                                contentDescription = stringResource(R.string.automation_copied_to_clipboard),
+                                contentDescription = stringResource(android.R.string.copy),
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
@@ -2741,7 +2738,7 @@ private fun AutomationBottomSheet(
                         showRegenerateDialog = false
                     }
                 ) {
-                    Text(stringResource(android.R.string.ok))
+                    Text(stringResource(R.string.home_automation_regenerate_token))
                 }
             },
             dismissButton = {
@@ -2794,7 +2791,7 @@ private fun AutomationFieldRow(
                 IconButton(onClick = onCopy) {
                     ShizukuIcon(
                         icon = R.drawable.ic_content_copy_24,
-                        contentDescription = stringResource(R.string.automation_copied_to_clipboard),
+                        contentDescription = stringResource(android.R.string.copy),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }

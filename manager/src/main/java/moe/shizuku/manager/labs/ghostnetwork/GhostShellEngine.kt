@@ -20,9 +20,10 @@ data class GhostShellResult(
     val command: String,
     val stdout: String,
     val stderr: String,
-    val exitCode: Int
+    val exitCode: Int,
+    val status: GhostExecutionStatus = if (exitCode == 0) GhostExecutionStatus.SUCCESS else GhostExecutionStatus.COMMAND_FAILED
 ) {
-    val isSuccess: Boolean get() = exitCode == 0
+    val isSuccess: Boolean get() = status == GhostExecutionStatus.SUCCESS && exitCode == 0
 }
 
 data class GhostCommandPreset(
@@ -387,7 +388,16 @@ object GhostShellEngine {
             val result = when {
                 isShizukuReady() -> execViaShizuku(command)
                 isRootReady() -> execViaRoot(command)
-                else -> GhostShellResult(command, "", "No authorized Shizuku or Root provider", -1)
+                else -> GhostShellResult(
+                    command,
+                    "",
+                    "No authorized Shizuku or Root provider",
+                    -1,
+                    if (runCatching { Shizuku.pingBinder() }.getOrDefault(false))
+                        GhostExecutionStatus.PERMISSION_DENIED
+                    else
+                        GhostExecutionStatus.SHIZUKU_DISCONNECTED
+                )
             }
             if (recordLog) {
                 appendLog(
@@ -406,8 +416,13 @@ object GhostShellEngine {
         }
 
     private fun execViaShizuku(command: String): GhostShellResult {
-        var process: Process? = null
         return try {
+            if (!Shizuku.pingBinder()) {
+                return GhostShellResult(command, "", "Shizuku binder disconnected", -1, GhostExecutionStatus.SHIZUKU_DISCONNECTED)
+            }
+            if (Shizuku.checkSelfPermission() != PackageManager.PERMISSION_GRANTED) {
+                return GhostShellResult(command, "", "Shizuku permission denied", -1, GhostExecutionStatus.PERMISSION_DENIED)
+            }
             val method = Shizuku::class.java.getDeclaredMethod(
                 "newProcess",
                 Array<String>::class.java,
@@ -415,90 +430,80 @@ object GhostShellEngine {
                 String::class.java
             )
             method.isAccessible = true
-            process = method.invoke(null, arrayOf("sh", "-c", command), null, null) as? Process
-                ?: return GhostShellResult(command, "", "Shizuku.newProcess returned null", -1)
-            val proc = process!!
-            collectProcessResult(proc, command)
+            val proc = method.invoke(null, arrayOf("sh", "-c", command), null, null) as? Process
+                ?: return GhostShellResult(command, "", "Shizuku.newProcess returned null", -1, GhostExecutionStatus.PROCESS_START_FAILED)
+            GhostProcessCollector.collect(proc, command, timeoutMs = TIMEOUT_SECONDS * 1000L)
+        } catch (ce: CancellationException) {
+            throw ce
+        } catch (e: SecurityException) {
+            GhostShellResult(command, "", e.message ?: "SecurityException", -1, GhostExecutionStatus.PERMISSION_DENIED)
         } catch (e: Exception) {
-            GhostShellResult(command, "", e.message ?: e.javaClass.simpleName, -1)
-        } finally {
-            runCatching { process?.destroyForcibly() }
+            val status = if (!runCatching { Shizuku.pingBinder() }.getOrDefault(false)) {
+                GhostExecutionStatus.SHIZUKU_DISCONNECTED
+            } else {
+                GhostExecutionStatus.PROCESS_START_FAILED
+            }
+            GhostShellResult(command, "", e.message ?: e.javaClass.simpleName, -1, status)
         }
     }
 
     private fun execViaRoot(command: String): GhostShellResult {
-        var process: Process? = null
         return try {
-            process = ProcessBuilder("su", "-c", command).start()
-            val proc = process!!
-            collectProcessResult(proc, command)
+            val proc = ProcessBuilder("su", "-c", command).start()
+            GhostProcessCollector.collect(proc, command, timeoutMs = TIMEOUT_SECONDS * 1000L)
+        } catch (ce: CancellationException) {
+            throw ce
+        } catch (e: SecurityException) {
+            GhostShellResult(command, "", e.message ?: "SecurityException", -1, GhostExecutionStatus.PERMISSION_DENIED)
         } catch (e: Exception) {
-            GhostShellResult(command, "", e.message ?: e.javaClass.simpleName, -1)
-        } finally {
-            runCatching { process?.destroyForcibly() }
+            GhostShellResult(command, "", e.message ?: e.javaClass.simpleName, -1, GhostExecutionStatus.PROCESS_START_FAILED)
         }
     }
 
-    /**
-     * Drains [proc] stdout/stderr, waits up to [TIMEOUT_SECONDS], and safely resolves the exit code.
-     * On some Android/Shizuku remote process implementations, `waitFor(timeout, unit)` can return
-     * before `exitValue()` IPC has settled, throwing `IllegalThreadStateException("process hasn't exited")`.
-     */
-    private fun collectProcessResult(proc: Process, command: String): GhostShellResult {
-        val outBuf = StringBuilder()
-        val errBuf = StringBuilder()
-        val tOut = Thread {
-            runCatching { proc.inputStream.bufferedReader().use { outBuf.append(it.readText()) } }
-        }.apply { isDaemon = true; start() }
-        val tErr = Thread {
-            runCatching { proc.errorStream.bufferedReader().use { errBuf.append(it.readText()) } }
-        }.apply { isDaemon = true; start() }
-        val finished = proc.waitFor(TIMEOUT_SECONDS, TimeUnit.SECONDS)
-        if (!finished) {
-            proc.destroyForcibly()
-            return GhostShellResult(command, outBuf.toString().trim(), "Command timed out", -1)
-        }
-        tOut.join(1000)
-        tErr.join(1000)
-        val exitCode = resolveExitCode(proc)
-        return GhostShellResult(command, outBuf.toString().trim(), errBuf.toString().trim(), exitCode)
-    }
-
-    private fun resolveExitCode(proc: Process): Int {
-        repeat(10) { attempt ->
-            try {
-                return proc.exitValue()
-            } catch (_: IllegalThreadStateException) {
-                if (attempt == 0) {
-                    runCatching { proc.waitFor(250, TimeUnit.MILLISECONDS) }
-                } else {
-                    Thread.sleep(50)
-                }
-            }
-        }
-        return runCatching { proc.exitValue() }.getOrDefault(0)
-    }
-
-    suspend fun turnOn(context: Context, preset: GhostCommandPreset, simMode: GhostSimSlotMode): GhostTurnOutcome {
+        suspend fun turnOn(context: Context, preset: GhostCommandPreset, simMode: GhostSimSlotMode): GhostTurnOutcome {
         if (!isShizukuReady() && !isRootReady()) {
             return GhostTurnOutcome.Failure("Shizuku or Root is not ready.")
         }
+        if (!GhostNetworkManager.tryAcquireExecutionLock()) {
+            return GhostTurnOutcome.Failure("Another Ghost Network operation is already running.")
+        }
+        try {
+            return turnOnInternal(context, preset, simMode)
+        } finally {
+            GhostNetworkManager.releaseExecutionLock()
+        }
+    }
+
+    private suspend fun turnOnInternal(context: Context, preset: GhostCommandPreset, simMode: GhostSimSlotMode): GhostTurnOutcome {
         val cards = readSimCards()
         val slots = simMode.slots.filter { slot ->
             cards.isEmpty() || cards.getOrNull(slot)?.isEmpty != true
         }.ifEmpty { simMode.slots }
 
-        // 1. Capture original network masks per slot
+        // 1. Capture original network masks per slot — abort safely if capture fails on all slots
         preset.maskCaptureCommand?.let { capCmd ->
+            var capturedAny = false
+            val captureResults = mutableListOf<GhostShellResult>()
             for (slot in slots) {
                 val res = executeCommand(context, forSlot(capCmd, slot))
+                captureResults += res
                 val parsed = if (res.isSuccess) GhostNetworkMask.parse(res.stdout) else null
                 val existing = getSavedMask(context, slot)
-                val toSave = when {
-                    parsed == null || parsed == GhostNetworkMask.LTE_ONLY -> existing ?: GhostNetworkMask.FALLBACK_ALL
-                    else -> parsed
+                if (parsed != null && parsed != GhostNetworkMask.LTE_ONLY) {
+                    setSavedMask(context, slot, parsed)
+                    capturedAny = true
+                } else if (existing != null && res.isSuccess) {
+                    capturedAny = true
                 }
-                setSavedMask(context, slot, toSave)
+            }
+            if (!capturedAny) {
+                val detail = captureResults.firstOrNull { !it.isSuccess }
+                    ?.let { "${it.status}: ${(it.stderr.ifBlank { it.stdout }).take(120)}" }
+                    ?: "Could not verify original network mask"
+                return GhostTurnOutcome.Failure(
+                    "Aborted before changing network settings — failed to capture original mask ($detail).",
+                    captureResults
+                )
             }
         }
 
@@ -604,27 +609,40 @@ object GhostShellEngine {
         if (!isShizukuReady() && !isRootReady()) {
             return GhostTurnOutcome.Failure("Shizuku or Root is not ready.")
         }
-        val snap = getSnapshot(context)
-        val preset = snap?.let { findPreset(context, it.presetId) } ?: findPreset(context, getActivePresetId(context))
-        val slots = snap?.slots ?: getSimMode(context).slots
-        val offCommands = expandSlots(snap?.offCommands ?: preset?.offCommands.orEmpty(), slots)
-        val reEnables = snap?.disabledPackages.orEmpty()
-            .filter { pkg -> offCommands.none { PM_ENABLE.matchEntire(it)?.groupValues?.get(1) == pkg } }
-            .map { "pm enable $it" }
-
-        val results = mutableListOf<GhostShellResult>()
-        for (cmd in (reEnables + offCommands)) {
-            val resolved = resolveRestoreCommand(context, cmd, snap)
-            results += executeCommand(context, resolved)
+        if (!GhostNetworkManager.tryAcquireExecutionLock()) {
+            return GhostTurnOutcome.Failure("Another Ghost Network operation is already running.")
         }
+        try {
+            val snap = getSnapshot(context)
+            val preset = snap?.let { findPreset(context, it.presetId) } ?: findPreset(context, getActivePresetId(context))
+            val slots = snap?.slots ?: getSimMode(context).slots
+            val offCommands = expandSlots(snap?.offCommands ?: preset?.offCommands.orEmpty(), slots)
+            val reEnables = snap?.disabledPackages.orEmpty()
+                .filter { pkg -> offCommands.none { PM_ENABLE.matchEntire(it)?.groupValues?.get(1) == pkg } }
+                .map { "pm enable $it" }
 
-        setIsOn(context, false)
-        setSnapshot(context, null)
-        setAutoOffAtMs(context, 0L)
-        recordSessionEnd(context, System.currentTimeMillis())
+            val results = mutableListOf<GhostShellResult>()
+            for (cmd in (reEnables + offCommands)) {
+                val resolved = resolveRestoreCommand(context, cmd, snap)
+                results += executeCommand(context, resolved)
+            }
 
-        return if (results.all { it.isSuccess }) GhostTurnOutcome.Success(results)
-        else GhostTurnOutcome.Partial(results)
+            if (results.all { it.isSuccess }) {
+                setIsOn(context, false)
+                setSnapshot(context, null)
+                setAutoOffAtMs(context, 0L)
+                recordSessionEnd(context, System.currentTimeMillis())
+                return GhostTurnOutcome.Success(results)
+            }
+            // Keep recovery snapshot intact when restoration only partially succeeded or failed
+            return if (results.any { it.isSuccess }) {
+                GhostTurnOutcome.Partial(results)
+            } else {
+                GhostTurnOutcome.Failure("Restoration failed — saved recovery snapshot was preserved.", results)
+            }
+        } finally {
+            GhostNetworkManager.releaseExecutionLock()
+        }
     }
 
     suspend fun runDiagnostics(context: Context): GhostDiagnosticsReport {
@@ -663,7 +681,29 @@ object GhostShellEngine {
             "settings list system | grep -i -E \"^[^=]*(volte|ims|voicecall|videocall|wifi_call)[^=]*=\""
         )
         extraCmds.forEach { cmd ->
-            try { executeCommand(context, cmd) } catch (ce: CancellationException) { throw ce } catch (_: Exception) {}
+            try {
+                val diagRes = executeCommand(context, cmd, recordLog = false)
+                val normalized = if (GhostProcessCollector.isBenignGrepNoMatch(cmd, diagRes)) {
+                    diagRes.copy(exitCode = 0, status = GhostExecutionStatus.SUCCESS, stdout = "(no matches)")
+                } else {
+                    diagRes
+                }
+                appendLog(
+                    context,
+                    GhostCommandLogItem(
+                        timestampMs = System.currentTimeMillis(),
+                        command = GhostNetworkManager.redactTelephonyLog(cmd),
+                        output = GhostNetworkManager.redactTelephonyLog(
+                            (normalized.stdout + if (normalized.stderr.isNotBlank()) "\n${normalized.stderr}" else "").trim()
+                        ).take(800),
+                        exitCode = normalized.exitCode
+                    )
+                )
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (_: Exception) {
+                // Optional diagnostic command failure must not crash diagnostics refresh
+            }
         }
 
         val mobileDataLabel = detectMobileDataLabel(context)

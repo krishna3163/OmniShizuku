@@ -81,6 +81,7 @@ import moe.shizuku.manager.ui.components.communication.OmniStatusTone
 import moe.shizuku.manager.ui.theme.OmniDesignTokens
 import moe.shizuku.manager.ui.theme.OmniShapes
 import moe.shizuku.manager.ui.theme.OmniSpacing
+import moe.shizuku.manager.ui.theme.rememberReducedMotionEnabled
 import java.util.Locale
 
 @Composable
@@ -498,7 +499,7 @@ private fun TelemetryGridTile(
                 Spacer(Modifier.width(4.dp))
                 Text(
                     text = value,
-                    style = MaterialTheme.typography.labelSmall,
+                    style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
                     fontFamily = FontFamily.Monospace,
                     color = accentColor,
                     maxLines = 1
@@ -535,7 +536,7 @@ private fun TelemetryGridTile(
 
             Text(
                 text = footer,
-                style = MaterialTheme.typography.bodySmall,
+                style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
@@ -551,9 +552,10 @@ private fun StorageGridTile(
     storageFraction: Float,
     footer: String
 ) {
+    val reducedMotion = rememberReducedMotionEnabled()
     val animatedStorageFraction by animateFloatAsState(
         targetValue = storageFraction.coerceIn(0.02f, 1f),
-        animationSpec = tween(durationMillis = 500),
+        animationSpec = tween(durationMillis = if (reducedMotion) 0 else 500),
         label = "homeStorageProgress"
     )
     val accent = MaterialTheme.colorScheme.primary
@@ -595,7 +597,7 @@ private fun StorageGridTile(
                 Spacer(Modifier.width(4.dp))
                 Text(
                     text = "$storagePct%",
-                    style = MaterialTheme.typography.labelSmall,
+                    style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
                     fontFamily = FontFamily.Monospace,
                     color = accent,
                     maxLines = 1
@@ -627,7 +629,7 @@ private fun StorageGridTile(
 
             Text(
                 text = footer,
-                style = MaterialTheme.typography.bodySmall,
+                style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis

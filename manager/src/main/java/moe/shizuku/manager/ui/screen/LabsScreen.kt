@@ -459,6 +459,13 @@ fun LabsScreen(
                 LabCategory.SYSTEM_CONTROLS, "ghost network telephony sim presets scheduling diagnostics"
             ),
             LabEntry(
+                icon = Icons.Outlined.LocationOn,
+                detail = Detail.LOCATION_SIMULATION,
+                category = LabCategory.SYSTEM_CONTROLS,
+                searchTerms = "location simulation mock gps coordinates route saved",
+                labelString = "Location Simulation"
+            ),
+            LabEntry(
                 icon = Icons.Outlined.CellTower,
                 detail = Detail.SIGNAL_LOCK,
                 category = LabCategory.SYSTEM_CONTROLS,
@@ -2311,6 +2318,7 @@ private fun LabsSuiteOverviewCard(
             "System UI Tuner" to Detail.SYSTEMUI_TUNER,
             "EnforceDoze" to Detail.ENFORCE_DOZE,
             "Ghost Network" to Detail.GHOST_NETWORK_CONTROLLER,
+            "Location Simulation" to Detail.LOCATION_SIMULATION,
             "SignalLock" to Detail.SIGNAL_LOCK,
             "Tethering" to Detail.TETHER,
             "Mixed Audio" to Detail.MIXED_AUDIO,

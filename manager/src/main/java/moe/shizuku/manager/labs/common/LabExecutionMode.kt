@@ -51,7 +51,8 @@ enum class LabToolId(val displayName: String, val shortCode: String) {
     SOUND_MASTER("SoundMaster DSP", "soundmaster"),
     CALL_RECORDER("Call Recorder", "callrecorder"),
     QUICK_SETTINGS("Quick Settings Tiles", "quicksettings"),
-    GHOST_NETWORK_CONTROLLER("Ghost Network Controller", "ghostnetwork")
+    GHOST_NETWORK_CONTROLLER("Ghost Network Controller", "ghostnetwork"),
+    LOCATION_SIMULATION("Location Simulation", "locationsim")
 }
 
 data class EnvironmentSnapshot(
