@@ -160,6 +160,7 @@ import androidx.compose.foundation.layout.wrapContentSize
 
 /** The dot that says a feature named on a row is doing something. */
 private val ActiveDotSize = 10.dp
+private val VALID_PACKAGE_NAME_REGEX = Regex("""^[a-zA-Z][a-zA-Z0-9_]*(\.[a-zA-Z0-9_]+)+$""")
 
 /**
  * Deliberately not a theme role.
@@ -1638,7 +1639,7 @@ fun LabsScreen(
                                         hapticView.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
                                         pendingPluginAction = null
                                         val validPkg = pkgName?.takeIf {
-                                            Regex("""^[a-zA-Z][a-zA-Z0-9_]*(\.[a-zA-Z0-9_]+)+$""").matches(it)
+                                            VALID_PACKAGE_NAME_REGEX.matches(it)
                                         }
                                         if (isLauncherHidden && validPkg != null) {
                                             scope.launch(Dispatchers.IO) {

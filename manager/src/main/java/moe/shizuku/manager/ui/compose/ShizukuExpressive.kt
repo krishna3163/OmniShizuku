@@ -1190,13 +1190,16 @@ fun StepRow(
 
 @Composable
 fun MonospaceLog(text: String, modifier: Modifier = Modifier) {
+    val displayText = remember(text) {
+        if (text.length > 32_768) "...\n" + text.takeLast(32_768) else text
+    }
     Surface(
         modifier = modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.large,
         color = MaterialTheme.colorScheme.surfaceContainerHighest
     ) {
         Text(
-            text = text,
+            text = displayText,
             modifier = Modifier.padding(16.dp),
             style = MaterialTheme.typography.bodySmall,
             fontFamily = FontFamily.Monospace,

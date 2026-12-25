@@ -48,6 +48,7 @@ import moe.shizuku.manager.utils.ShizukuStateMachine
 import moe.shizuku.manager.security.SensitiveClipboard
 
 private const val PREFS = "local_shell"
+private val LOCAL_SHELL_REDACT_REGEX = Regex("""(?i)(token|password|passwd|secret|key|auth)=([^\s]+)""")
 
 /** Local shell preferences that do not require Shizuku. */
 object LocalShellManager {
@@ -120,7 +121,7 @@ fun LocalShellScreen(
     }
 
     fun redactCommand(raw: String): String =
-        raw.replace(Regex("""(?i)(token|password|passwd|secret|key|auth)=([^\s]+)"""), "$1=***")
+        raw.replace(LOCAL_SHELL_REDACT_REGEX, "$1=***")
 
     fun executeCommand(cmd: String) {
         val trimmed = cmd.trim()
