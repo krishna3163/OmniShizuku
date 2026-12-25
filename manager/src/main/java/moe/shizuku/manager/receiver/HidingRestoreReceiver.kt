@@ -39,6 +39,17 @@ class HidingRestoreReceiver : BroadcastReceiver() {
                         Hiding.reconcile()
                     }
 
+                    Hiding.ACTION_EXTEND_GRACE -> {
+                        Hiding.extendGrace(60_000L)
+                    }
+
+                    Hiding.ACTION_GRACE_EXPIRED -> {
+                        if (Hiding.graceDeadlineMs() <= System.currentTimeMillis()) {
+                            Hiding.clearGrace()
+                            Hiding.reconcile()
+                        }
+                    }
+
                     else -> return@thread
                 }
 

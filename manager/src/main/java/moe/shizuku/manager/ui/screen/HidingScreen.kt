@@ -4,6 +4,18 @@ import android.content.Context
 import android.net.ConnectivityManager
 import android.os.Build
 import android.provider.Settings
+import android.content.Intent
+import android.net.Uri
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.outlined.History
+import androidx.compose.material.icons.outlined.NotificationsActive
+import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material.icons.rounded.ArrowUpward
+import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.RadioButton
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -105,12 +117,48 @@ private data class CompatibilityRow(
     val rootRes: Int
 )
 
+private data class GraceAppRow(
+    val packageName: String,
+    val label: String,
+    val customGraceSeconds: Int?
+)
+
 private data class HidingOverviewSnapshot(
     val restartOnOpen: Boolean,
+    val gracePeriodSeconds: Int,
+    val countdownNotification: Boolean,
+    val canScheduleExactAlarms: Boolean,
     val modes: List<ModeRow>,
     val environment: List<EnvironmentReading>,
-    val appsWithRules: Int
+    val appsWithRules: Int,
+    val listedApps: List<GraceAppRow>
 )
+
+private val gracePresetsSeconds = listOf(0, 15, 30, 60, 120, 300, 600)
+
+@Composable
+private fun formatGraceDuration(seconds: Int): String = when {
+    seconds <= 0 -> stringResource(R.string.hiding_grace_off)
+    seconds == 60 -> stringResource(R.string.hiding_grace_one_minute)
+    seconds % 60 == 0 -> stringResource(R.string.hiding_grace_minutes, seconds / 60)
+    else -> stringResource(R.string.hiding_grace_seconds, seconds)
+}
+
+private fun openExactAlarmSettings(context: Context) {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
+    val intent = Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM).apply {
+        data = Uri.parse("package:${context.packageName}")
+        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    }
+    runCatching { context.startActivity(intent) }.onFailure {
+        runCatching {
+            context.startActivity(
+                Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            )
+        }
+    }
+}
 
 private val compatibilityRows = listOf(
     CompatibilityRow(
@@ -270,6 +318,12 @@ fun HidingScreen(
     var environment by remember { mutableStateOf<List<EnvironmentReading>>(emptyList()) }
     var appsWithRules by remember { mutableIntStateOf(0) }
     var restartOnOpen by remember { mutableStateOf(false) }
+    var gracePeriodSeconds by remember { mutableIntStateOf(Hiding.DEFAULT_GRACE_SECONDS) }
+    var countdownNotification by remember { mutableStateOf(true) }
+    var canScheduleExactAlarms by remember { mutableStateOf(true) }
+    var listedApps by remember { mutableStateOf<List<GraceAppRow>>(emptyList()) }
+    var showGraceDialog by remember { mutableStateOf(false) }
+    var editingAppGrace by remember { mutableStateOf<GraceAppRow?>(null) }
     var refresh by remember { mutableIntStateOf(0) }
 
     // Read whenever this screen is come back to. The switches here are not the only place a mode
@@ -285,6 +339,9 @@ fun HidingScreen(
             HidingGrants.ensureQuietly()
 
             val restart = Hiding.isRestartOnOpenEnabled()
+            val grace = Hiding.getGracePeriodSeconds()
+            val countdown = Hiding.isCountdownNotificationEnabled()
+            val exactAlarms = Hiding.canScheduleExactAlarms(context)
             val mapped = Signal.entries.map { signal ->
                 ModeRow(
                     signal = signal,
@@ -293,17 +350,37 @@ fun HidingScreen(
                     carriesSession = Hiding.carriesSession(signal)
                 )
             }
+            val uniquePackages = Signal.entries.flatMap(Hiding::appsFor).toSet()
+            val pm = context.packageManager
+            val appRows = uniquePackages.map { pkg ->
+                val label = runCatching {
+                    pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString()
+                }.getOrDefault(pkg)
+                GraceAppRow(
+                    packageName = pkg,
+                    label = label,
+                    customGraceSeconds = Hiding.getPerAppGraceSeconds(pkg)
+                )
+            }.sortedBy { it.label.lowercase() }
             HidingOverviewSnapshot(
                 restartOnOpen = restart,
+                gracePeriodSeconds = grace,
+                countdownNotification = countdown,
+                canScheduleExactAlarms = exactAlarms,
                 modes = mapped,
                 environment = readEnvironment(context),
-                appsWithRules = Signal.entries.flatMap(Hiding::appsFor).toSet().size
+                appsWithRules = uniquePackages.size,
+                listedApps = appRows
             )
         }
         restartOnOpen = loaded.restartOnOpen
+        gracePeriodSeconds = loaded.gracePeriodSeconds
+        countdownNotification = loaded.countdownNotification
+        canScheduleExactAlarms = loaded.canScheduleExactAlarms
         rows = loaded.modes
         environment = loaded.environment
         appsWithRules = loaded.appsWithRules
+        listedApps = loaded.listedApps
     }
 
     /**
@@ -407,6 +484,144 @@ fun HidingScreen(
         )
     }
 
+    if (showGraceDialog) {
+        AlertDialog(
+            onDismissRequest = { showGraceDialog = false },
+            title = { Text(stringResource(R.string.hiding_grace_period)) },
+            text = {
+                Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                    gracePresetsSeconds.forEach { preset ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    gracePeriodSeconds = preset
+                                    showGraceDialog = false
+                                    scope.launch {
+                                        withContext(Dispatchers.IO) {
+                                            Hiding.setGracePeriodSeconds(preset)
+                                        }
+                                        refresh++
+                                    }
+                                }
+                                .padding(vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            RadioButton(
+                                selected = gracePeriodSeconds == preset,
+                                onClick = {
+                                    gracePeriodSeconds = preset
+                                    showGraceDialog = false
+                                    scope.launch {
+                                        withContext(Dispatchers.IO) {
+                                            Hiding.setGracePeriodSeconds(preset)
+                                        }
+                                        refresh++
+                                    }
+                                }
+                            )
+                            Text(
+                                text = formatGraceDuration(preset),
+                                style = MaterialTheme.typography.bodyLarge,
+                                modifier = Modifier.padding(start = 8.dp)
+                            )
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showGraceDialog = false }) {
+                    Text(stringResource(android.R.string.cancel))
+                }
+            }
+        )
+    }
+
+    editingAppGrace?.let { app ->
+        val defaultLabel = formatGraceDuration(gracePeriodSeconds)
+        AlertDialog(
+            onDismissRequest = { editingAppGrace = null },
+            title = { Text(app.label) },
+            text = {
+                Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable {
+                                editingAppGrace = null
+                                scope.launch {
+                                    withContext(Dispatchers.IO) {
+                                        Hiding.setPerAppGraceSeconds(app.packageName, null)
+                                    }
+                                    refresh++
+                                }
+                            }
+                            .padding(vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        RadioButton(
+                            selected = app.customGraceSeconds == null,
+                            onClick = {
+                                editingAppGrace = null
+                                scope.launch {
+                                    withContext(Dispatchers.IO) {
+                                        Hiding.setPerAppGraceSeconds(app.packageName, null)
+                                    }
+                                    refresh++
+                                }
+                            }
+                        )
+                        Text(
+                            text = stringResource(R.string.hiding_grace_use_default, defaultLabel),
+                            style = MaterialTheme.typography.bodyLarge,
+                            modifier = Modifier.padding(start = 8.dp)
+                        )
+                    }
+                    gracePresetsSeconds.forEach { preset ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    editingAppGrace = null
+                                    scope.launch {
+                                        withContext(Dispatchers.IO) {
+                                            Hiding.setPerAppGraceSeconds(app.packageName, preset)
+                                        }
+                                        refresh++
+                                    }
+                                }
+                                .padding(vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            RadioButton(
+                                selected = app.customGraceSeconds == preset,
+                                onClick = {
+                                    editingAppGrace = null
+                                    scope.launch {
+                                        withContext(Dispatchers.IO) {
+                                            Hiding.setPerAppGraceSeconds(app.packageName, preset)
+                                        }
+                                        refresh++
+                                    }
+                                }
+                            )
+                            Text(
+                                text = formatGraceDuration(preset),
+                                style = MaterialTheme.typography.bodyLarge,
+                                modifier = Modifier.padding(start = 8.dp)
+                            )
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { editingAppGrace = null }) {
+                    Text(stringResource(android.R.string.cancel))
+                }
+            }
+        )
+    }
+
     Column(modifier = Modifier.fillMaxSize()) {
         TopAppBar(
             title = { Text(stringResource(R.string.tab_hiding)) },
@@ -498,26 +713,209 @@ fun HidingScreen(
 
                 item {
                     SegmentedCard {
-                        ListItem(
-                            headlineContent = { Text(stringResource(R.string.hiding_restart_on_open)) },
-                            supportingContent = {
-                                Text(stringResource(R.string.hiding_restart_on_open_summary))
-                            },
-                            trailingContent = {
-                                ExpressiveSwitch(
-                                    checked = restartOnOpen,
-                                    onCheckedChange = { checked ->
-                                        restartOnOpen = checked
-                                        scope.launch {
-                                            withContext(Dispatchers.IO) {
-                                                Hiding.setRestartOnOpen(checked)
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                            ListItem(
+                                leadingContent = {
+                                    Icon(
+                                        imageVector = Icons.Outlined.Refresh,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                },
+                                headlineContent = { Text(stringResource(R.string.hiding_restart_on_open)) },
+                                supportingContent = {
+                                    Text(stringResource(R.string.hiding_restart_on_open_summary))
+                                },
+                                trailingContent = {
+                                    ExpressiveSwitch(
+                                        checked = restartOnOpen,
+                                        onCheckedChange = { checked ->
+                                            restartOnOpen = checked
+                                            scope.launch {
+                                                withContext(Dispatchers.IO) {
+                                                    Hiding.setRestartOnOpen(checked)
+                                                }
+                                                refresh++
                                             }
-                                            refresh++
                                         }
+                                    )
+                                }
+                            )
+
+                            HorizontalDivider(
+                                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                            )
+
+                            ListItem(
+                                modifier = Modifier.clickable { showGraceDialog = true },
+                                leadingContent = {
+                                    Icon(
+                                        imageVector = Icons.Outlined.History,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                },
+                                headlineContent = { Text(stringResource(R.string.hiding_grace_period)) },
+                                supportingContent = {
+                                    val durationLabel = formatGraceDuration(gracePeriodSeconds)
+                                    Text(
+                                        text = if (gracePeriodSeconds <= 0) {
+                                            stringResource(R.string.hiding_grace_period_off_summary)
+                                        } else {
+                                            stringResource(R.string.hiding_grace_period_summary, durationLabel)
+                                        }
+                                    )
+                                },
+                                trailingContent = {
+                                    Icon(
+                                        imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            )
+
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !canScheduleExactAlarms) {
+                                HorizontalDivider(
+                                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                                )
+
+                                ListItem(
+                                    modifier = Modifier.clickable { openExactAlarmSettings(context) },
+                                    leadingContent = {
+                                        Icon(
+                                            imageVector = Icons.Outlined.Info,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    },
+                                    headlineContent = {
+                                        Text(
+                                            text = stringResource(R.string.hiding_exact_alarm_prompt),
+                                            color = MaterialTheme.colorScheme.error
+                                        )
+                                    },
+                                    trailingContent = {
+                                        Icon(
+                                            imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
                                     }
                                 )
                             }
-                        )
+
+                            HorizontalDivider(
+                                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                            )
+
+                            ListItem(
+                                leadingContent = {
+                                    Icon(
+                                        imageVector = Icons.Outlined.NotificationsActive,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                },
+                                headlineContent = { Text(stringResource(R.string.hiding_countdown_notification)) },
+                                supportingContent = {
+                                    Text(stringResource(R.string.hiding_countdown_notification_summary))
+                                },
+                                trailingContent = {
+                                    ExpressiveSwitch(
+                                        checked = countdownNotification,
+                                        onCheckedChange = { checked ->
+                                            countdownNotification = checked
+                                            scope.launch {
+                                                withContext(Dispatchers.IO) {
+                                                    Hiding.setCountdownNotificationEnabled(checked)
+                                                    HidingWatchService.refresh(context)
+                                                }
+                                                refresh++
+                                            }
+                                        }
+                                    )
+                                }
+                            )
+                        }
+                    }
+                }
+
+                item {
+                    Text(
+                        text = stringResource(R.string.hiding_grace_per_app),
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(start = 4.dp, top = 8.dp, bottom = 2.dp)
+                    )
+                }
+
+                if (listedApps.isEmpty()) {
+                    item {
+                        SegmentedCard {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.hiding_grace_per_app_empty),
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                FilledTonalIconButton(
+                                    onClick = {
+                                        scope.launch {
+                                            listState.animateScrollToItem(0)
+                                        }
+                                    },
+                                    shape = RoundedCornerShape(14.dp),
+                                    colors = IconButtonDefaults.filledTonalIconButtonColors(
+                                        containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                                        contentColor = MaterialTheme.colorScheme.onSecondaryContainer
+                                    )
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.ArrowUpward,
+                                        contentDescription = stringResource(R.string.hiding_scroll_to_top)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                } else {
+                    item {
+                        SegmentedCard {
+                            Column(modifier = Modifier.fillMaxWidth()) {
+                                listedApps.forEachIndexed { index, app ->
+                                    if (index > 0) {
+                                        HorizontalDivider(
+                                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                                        )
+                                    }
+                                    val defaultLabel = formatGraceDuration(gracePeriodSeconds)
+                                    val graceText = app.customGraceSeconds?.let {
+                                        formatGraceDuration(it)
+                                    } ?: stringResource(R.string.hiding_grace_use_default, defaultLabel)
+
+                                    ListItem(
+                                        modifier = Modifier.clickable { editingAppGrace = app },
+                                        headlineContent = { Text(app.label) },
+                                        supportingContent = { Text(graceText) },
+                                        trailingContent = {
+                                            Icon(
+                                                imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                                                contentDescription = null,
+                                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
             }
