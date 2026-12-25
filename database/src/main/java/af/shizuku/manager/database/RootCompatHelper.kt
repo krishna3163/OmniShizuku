@@ -86,27 +86,27 @@ object RootCompatHelper {
                     val target = "/data/data/$packageName/shared_prefs/$prefsFile.xml"
                     // Pass validated values as positional arguments (never interpolated into shell code).
                     val script = """
-                        TARGET="$1"
-                        PKG="$2"
-                        PREFS="$3"
-                        KEY="$4"
-                        VAL="$5"
-                        if [ -f "$TARGET" ]; then
-                            if grep -q "name=\"$KEY\"" "$TARGET"; then
-                                sed -i "s|<string name=\"$KEY\">.*</string>|<string name=\"$KEY\">$VAL</string>|" "$TARGET"
+                        TARGET="${'$'}1"
+                        PKG="${'$'}2"
+                        PREFS="${'$'}3"
+                        KEY="${'$'}4"
+                        VAL="${'$'}5"
+                        if [ -f "${'$'}TARGET" ]; then
+                            if grep -q "name=\"${'$'}KEY\"" "${'$'}TARGET"; then
+                                sed -i "s|<string name=\"${'$'}KEY\">.*</string>|<string name=\"${'$'}KEY\">${'$'}VAL</string>|" "${'$'}TARGET"
                             else
-                                sed -i "s|</map>|    <string name=\"$KEY\">$VAL</string>\n</map>|" "$TARGET"
+                                sed -i "s|</map>|    <string name=\"${'$'}KEY\">${'$'}VAL</string>\n</map>|" "${'$'}TARGET"
                             fi
-                        elif [ -d "/data/data/$PKG" ]; then
-                            mkdir -p "/data/data/$PKG/shared_prefs" 2>/dev/null
-                            if [ ! -f "$TARGET" ]; then
-                                printf '%s\n' "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\" ?><map><string name=\"$KEY\">$VAL</string></map>" > "$TARGET"
-                                chmod 660 "$TARGET" 2>/dev/null
+                        elif [ -d "/data/data/${'$'}PKG" ]; then
+                            mkdir -p "/data/data/${'$'}PKG/shared_prefs" 2>/dev/null
+                            if [ ! -f "${'$'}TARGET" ]; then
+                                printf '%s\n' "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\" ?><map><string name=\"${'$'}KEY\">${'$'}VAL</string></map>" > "${'$'}TARGET"
+                                chmod 660 "${'$'}TARGET" 2>/dev/null
                             fi
                         else
-                            run-as "$PKG" sh -c 'mkdir -p shared_prefs 2>/dev/null; F="shared_prefs/$1.xml"; K="$2"; V="$3"; if [ -f "$F" ]; then if grep -q "name=\"$K\"" "$F"; then sed -i "s|<string name=\"$K\">.*</string>|<string name=\"$K\">$V</string>|" "$F"; else sed -i "s|</map>|    <string name=\"$K\">$V</string>\n</map>|" "$F"; fi; else printf "%s\n" "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\" ?><map><string name=\"$K\">$V</string></map>" > "$F"; fi' _ "$PREFS" "$KEY" "$VAL" 2>/dev/null
+                            run-as "${'$'}PKG" sh -c 'mkdir -p shared_prefs 2>/dev/null; F="shared_prefs/${'$'}1.xml"; K="${'$'}2"; V="${'$'}3"; if [ -f "${'$'}F" ]; then if grep -q "name=\"${'$'}K\"" "${'$'}F"; then sed -i "s|<string name=\"${'$'}K\">.*</string>|<string name=\"${'$'}K\">${'$'}V</string>|" "${'$'}F"; else sed -i "s|</map>|    <string name=\"${'$'}K\">${'$'}V</string>\n</map>|" "${'$'}F"; fi; else printf "%s\n" "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\" ?><map><string name=\"${'$'}K\">${'$'}V</string></map>" > "${'$'}F"; fi' _ "${'$'}PREFS" "${'$'}KEY" "${'$'}VAL" 2>/dev/null
                         fi
-                        grep -q "name=\"$KEY\"" "$TARGET" 2>/dev/null || run-as "$PKG" grep -q "name=\"$KEY\"" "shared_prefs/$PREFS.xml" 2>/dev/null
+                        grep -q "name=\"${'$'}KEY\"" "${'$'}TARGET" 2>/dev/null || run-as "${'$'}PKG" grep -q "name=\"${'$'}KEY\"" "shared_prefs/${'$'}PREFS.xml" 2>/dev/null
                     """.trimIndent()
                     success = executePrivileged(arrayOf("sh", "-c", script, "_", target, packageName, prefsFile, prefsKey, escapedPath))
                 }
