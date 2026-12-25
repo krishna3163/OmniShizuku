@@ -67,6 +67,11 @@ object ActiveFeaturesRegistry {
             activeSet.add(Detail.CAFFEINATE)
         }
 
+        // 5b. Per-app Rotation
+        if (moe.shizuku.manager.tuner.RotationPerApp.isEnabled(context)) {
+            activeSet.add(Detail.ROTATION)
+        }
+
         // 6. Auto DND (Zen Mode)
         if (AutoDndManager.isEnabled(context)) {
             activeSet.add(Detail.AUTODND)
@@ -170,6 +175,10 @@ object ActiveFeaturesRegistry {
             }
             Detail.CAFFEINATE -> {
                 if (CaffeinateController.isActive.value) "Screen awake active" else null
+            }
+            Detail.ROTATION -> {
+                val count = moe.shizuku.manager.tuner.RotationPerApp.getConfiguredCount(context)
+                if (moe.shizuku.manager.tuner.RotationPerApp.isEnabled(context)) "$count configured" else null
             }
             Detail.AUTODND -> {
                 if (AutoDndManager.isEnabled(context)) "Auto DND active" else null
