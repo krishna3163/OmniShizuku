@@ -157,28 +157,34 @@ class AdbClient(private val host: String, private val port: Int, private val key
         try {
             plainInputStream.close()
         } catch (e: Throwable) {
+            Log.d(TAG, "Failed to close plainInputStream", e)
         }
         try {
             plainOutputStream.close()
         } catch (e: Throwable) {
+            Log.d(TAG, "Failed to close plainOutputStream", e)
         }
         try {
             socket.close()
         } catch (e: Exception) {
+            Log.d(TAG, "Failed to close socket", e)
         }
 
         if (useTls) {
             try {
                 tlsInputStream.close()
             } catch (e: Throwable) {
+                Log.d(TAG, "Failed to close tlsInputStream", e)
             }
             try {
                 tlsOutputStream.close()
             } catch (e: Throwable) {
+                Log.d(TAG, "Failed to close tlsOutputStream", e)
             }
             try {
                 tlsSocket.close()
             } catch (e: Exception) {
+                Log.d(TAG, "Failed to close tlsSocket", e)
             }
         }
     }

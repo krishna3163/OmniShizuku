@@ -160,6 +160,7 @@ class AdbKey(private val adbKeyStore: AdbKeyStore, name: String) {
                 val keyFactory = KeyFactory.getInstance("RSA")
                 privateKey = keyFactory.generatePrivate(PKCS8EncodedKeySpec(plaintext)) as RSAPrivateKey
             } catch (e: Exception) {
+                Log.w(TAG, "Failed to load stored RSA private key; regenerating", e)
             }
         }
         if (privateKey == null) {
@@ -219,6 +220,9 @@ class AdbKey(private val adbKeyStore: AdbKeyStore, name: String) {
         }
 
 
+    @Volatile
+    private var pinnedServerSha256: ByteArray? = null
+
     private fun verifyCertificateChain(chain: Array<out X509Certificate>?, pinServer: Boolean) {
         if (chain.isNullOrEmpty()) {
             throw CertificateException("Empty peer certificate chain")
@@ -227,13 +231,11 @@ class AdbKey(private val adbKeyStore: AdbKeyStore, name: String) {
         leaf.checkValidity()
         if (pinServer) {
             val digest = MessageDigest.getInstance("SHA-256").digest(leaf.encoded)
-            val fingerprint = digest.joinToString("") { "%02x".format(it) }
-            val pinnedKey = "adb_pinned_server_sha256"
-            val stored = adbKeyStore.get(pinnedKey)?.toString(Charsets.UTF_8)
-            if (stored.isNullOrBlank()) {
-                adbKeyStore.put(pinnedKey, fingerprint.toByteArray(Charsets.UTF_8))
-                Log.i(TAG, "Pinned wireless ADB server certificate fingerprint (TOFU)")
-            } else if (!MessageDigest.isEqual(stored.toByteArray(Charsets.UTF_8), fingerprint.toByteArray(Charsets.UTF_8))) {
+            val existing = pinnedServerSha256
+            if (existing == null) {
+                pinnedServerSha256 = digest
+                Log.i(TAG, "Pinned wireless ADB server certificate fingerprint for session (TOFU)")
+            } else if (!MessageDigest.isEqual(existing, digest)) {
                 throw CertificateException("Wireless ADB server certificate fingerprint mismatch")
             }
         }

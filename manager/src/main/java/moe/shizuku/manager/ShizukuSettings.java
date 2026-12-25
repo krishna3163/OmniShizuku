@@ -180,6 +180,7 @@ public class ShizukuSettings {
                 android.content.pm.PackageManager.DONT_KILL_APP
             );
         } catch (Throwable ignored) {
+            android.util.Log.w("ShizukuSettings", "Failed to update component enabled state", ignored);
         }
     }
 
