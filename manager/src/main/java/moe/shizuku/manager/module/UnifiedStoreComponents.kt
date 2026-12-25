@@ -127,43 +127,60 @@ data class UnifiedStoreItem(
     val popularityScore: Int = 0
 )
 
+private val SCRIPT_TAG_REGEX = Regex("""<script[^>]*>.*?</script>""", setOf(RegexOption.DOT_MATCHES_ALL, RegexOption.IGNORE_CASE))
+private val STYLE_TAG_REGEX = Regex("""<style[^>]*>.*?</style>""", setOf(RegexOption.DOT_MATCHES_ALL, RegexOption.IGNORE_CASE))
+private val BR_TAG_REGEX = Regex("""<br\s*/?>""", RegexOption.IGNORE_CASE)
+private val BLOCK_CLOSE_TAG_REGEX = Regex("""</(?:p|div|h[1-6]|li|tr|blockquote)>""", RegexOption.IGNORE_CASE)
+private val HTML_TAG_REGEX = Regex("""<[^>]+>""")
+private val MD_LINKED_BADGE_REGEX = Regex("""\[!\[[^\]]*]\([^)]*\)]\([^)]*\)""")
+private val MD_IMAGE_REGEX = Regex("""!\[[^\]]*]\([^)]*\)""")
+private val MD_LINK_REGEX = Regex("""\[([^\]]+)]\([^)]+\)""")
+private val MD_HEADING_REGEX = Regex("""^#{1,6}\s*""", RegexOption.MULTILINE)
+private val MD_BOLD_STAR_REGEX = Regex("""\*\*([^*]+)\*\*""")
+private val MD_BOLD_UNDER_REGEX = Regex("""__([^_]+)__""")
+private val MD_CODE_REGEX = Regex("""`([^`]+)`""")
+private val MD_TABLE_SEP_REGEX = Regex("""^[-:| ]{3,}$""")
+private val MD_FILENAME_REGEX = Regex("""^[\w.-]+\.md$""", RegexOption.IGNORE_CASE)
+private val MULTI_SPACE_REGEX = Regex("""[ \t]{2,}""")
+
 /**
  * Cleans HTML tags, markdown badge clutter, breadcrumb trails ("Home > ..."), and ad labels
  * from store descriptions and README snippets so store cards render clean readable text.
  */
 fun sanitizeStoreDescription(raw: String): String {
     if (raw.isBlank()) return ""
-    var text = raw
-        .replace(Regex("""<script[^>]*>.*?</script>""", setOf(RegexOption.DOT_MATCHES_ALL, RegexOption.IGNORE_CASE)), " ")
-        .replace(Regex("""<style[^>]*>.*?</style>""", setOf(RegexOption.DOT_MATCHES_ALL, RegexOption.IGNORE_CASE)), " ")
-        .replace(Regex("""<br\s*/?>""", RegexOption.IGNORE_CASE), "\n")
-        .replace(Regex("""</(?:p|div|h[1-6]|li|tr|blockquote)>""", RegexOption.IGNORE_CASE), "\n")
-        .replace(Regex("""<[^>]+>"""), " ")
-        .replace(Regex("""\[!\[[^\]]*]\([^)]*\)]\([^)]*\)"""), "")
-        .replace(Regex("""!\[[^\]]*]\([^)]*\)"""), "")
-        .replace(Regex("""\[([^\]]+)]\([^)]+\)"""), "$1")
+    val text = raw
+        .replace(SCRIPT_TAG_REGEX, " ")
+        .replace(STYLE_TAG_REGEX, " ")
+        .replace(BR_TAG_REGEX, "\n")
+        .replace(BLOCK_CLOSE_TAG_REGEX, "\n")
+        .replace(HTML_TAG_REGEX, " ")
+        .replace(MD_LINKED_BADGE_REGEX, "")
+        .replace(MD_IMAGE_REGEX, "")
+        .replace(MD_LINK_REGEX, "$1")
         .replace("&amp;", "&")
         .replace("&lt;", "<")
         .replace("&gt;", ">")
         .replace("&quot;", "\"")
         .replace("&#39;", "'")
         .replace("&nbsp;", " ")
-        .replace(Regex("""^#{1,6}\s*""", RegexOption.MULTILINE), "")
-        .replace(Regex("""\*\*([^*]+)\*\*"""), "$1")
-        .replace(Regex("""__([^_]+)__"""), "$1")
-        .replace(Regex("""`([^`]+)`"""), "$1")
+        .replace(MD_HEADING_REGEX, "")
+        .replace(MD_BOLD_STAR_REGEX, "$1")
+        .replace(MD_BOLD_UNDER_REGEX, "$1")
+        .replace(MD_CODE_REGEX, "$1")
 
-    val filteredLines = text.lines()
+    val filteredLines = text.lineSequence()
         .map { it.trim() }
         .filterNot { line ->
             line.isBlank() ||
                 line.equals("Advertisement", ignoreCase = true) ||
                 line.startsWith("Home >", ignoreCase = true) ||
                 line.startsWith("|") ||
-                Regex("""^[-:| ]{3,}$""").matches(line) ||
-                Regex("""^[\w.-]+\.md$""", RegexOption.IGNORE_CASE).matches(line)
+                MD_TABLE_SEP_REGEX.matches(line) ||
+                MD_FILENAME_REGEX.matches(line)
         }
-    return filteredLines.joinToString("\n\n").replace(Regex("""[ \t]{2,}"""), " ").trim()
+        .toList()
+    return filteredLines.joinToString("\n\n").replace(MULTI_SPACE_REGEX, " ").trim()
 }
 
 data class StoreInstallHistoryRecord(

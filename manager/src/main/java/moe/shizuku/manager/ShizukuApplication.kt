@@ -129,6 +129,8 @@ class ShizukuApplication : Application() {
         // Defer disk I/O and non-critical module initialization off the main thread
         // onto the shared background scope to keep cold startup fast.
         startupScope.launch {
+            runCatching { io.sentry.android.core.SentryAndroid.init(this@ShizukuApplication) }
+                .onFailure { Log.w("ShizukuApplication", "SentryAndroid init failed", it) }
             runCatching { moe.shizuku.manager.worker.AdbNetworkObserver.register(this@ShizukuApplication) }
             runCatching { getExternalFilesDir(null)?.mkdirs() }
             runCatching { getExternalMediaDirs()?.firstOrNull()?.mkdirs() }

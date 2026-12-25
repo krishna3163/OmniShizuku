@@ -186,6 +186,9 @@
             android:name="firebase_crashlytics_collection_enabled"
             android:value="false" />
         <meta-data
+            android:name="io.sentry.auto-init"
+            android:value="false" />
+        <meta-data
             android:name="io.sentry.dsn"
             android:value="https://cf2db274009e40cca3e305a0b132ff8b@app.glitchtip.com/30542" />
         <meta-data

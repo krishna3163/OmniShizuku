@@ -102,6 +102,12 @@ android {
                 arguments '-DANDROID_STL=none'
             }
         }
+        def abiFilterProp = providers.gradleProperty("abiFilter").orNull
+        if (abiFilterProp != null && !abiFilterProp.trim().isEmpty()) {
+            ndk {
+                abiFilters.addAll(abiFilterProp.split(',').collect { it.trim() }.findAll { !it.isEmpty() })
+            }
+        }
 
     }
     buildFeatures {
@@ -202,10 +208,15 @@ afterEvaluate {
 
         def copyApk = tasks.register("copy${buildTypeCapitalized}ManagerApk") {
             mustRunAfter("assemble${buildTypeCapitalized}")
+            def versionName = rootProject.ext.versionName
+            def versionPrefix = versionName.startsWith("v") ? versionName : "v${versionName}"
+            def compatTag = (project.findProperty('shizukuCompat')?.toString()?.toBoolean() ?: false) ? "-shizukuCompat" : ""
+            def apkDirProvider = layout.buildDirectory.dir("outputs/apk/${buildType}")
+            def outApkFile = rootProject.layout.projectDirectory.file("out/apk/omnishizuku-${versionPrefix}${compatTag}-${buildType}.apk")
+            inputs.files(apkDirProvider.map { fileTree(it) { include '*.apk' } })
+            outputs.file(outApkFile)
             doLast {
-                def versionName = rootProject.ext.versionName
-                def versionPrefix = versionName.startsWith("v") ? versionName : "v${versionName}"
-                def apkDir = layout.buildDirectory.dir("outputs/apk/${buildType}").get().asFile
+                def apkDir = apkDirProvider.get().asFile
                 def apk = fileTree(apkDir) { include '*.apk' }.files.find { it.name.endsWith('.apk') }
                 if (apk == null) {
                     throw new GradleException("Manager ${buildType} APK was not found")
@@ -213,10 +224,7 @@ afterEvaluate {
                 copy {
                     from apk
                     into rootProject.layout.projectDirectory.dir('out/apk')
-                    rename {
-                        def compatTag = (project.findProperty('shizukuCompat')?.toString()?.toBoolean() ?: false) ? "-shizukuCompat" : ""
-                        "omnishizuku-${versionPrefix}${compatTag}-${buildType}.apk"
-                    }
+                    rename { outApkFile.asFile.name }
                 }
                 if (buildType == 'release') {
                     def mapping = layout.buildDirectory.file("outputs/mapping/release/mapping.txt").get().asFile
