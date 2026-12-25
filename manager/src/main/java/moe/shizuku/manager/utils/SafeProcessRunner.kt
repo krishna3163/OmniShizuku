@@ -5,6 +5,7 @@ package moe.shizuku.manager.utils
 import java.io.ByteArrayOutputStream
 import java.io.InputStream
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 
 data class SafeProcessResult(
     val exitCode: Int,
@@ -37,13 +38,13 @@ object SafeProcessRunner {
         require(maxOutputBytes > 0) { "maxOutputBytes must be positive" }
 
         val process = ProcessBuilder(command).start()
-        var truncatedFlag = false
+        val truncatedFlag = AtomicBoolean(false)
         val stdoutBuf = ByteArrayOutputStream()
         val stderrBuf = ByteArrayOutputStream()
 
         val stdoutThread = Thread {
             if (drainBounded(process.inputStream, stdoutBuf, maxOutputBytes)) {
-                truncatedFlag = true
+                truncatedFlag.set(true)
             }
         }.apply {
             isDaemon = true
@@ -53,7 +54,7 @@ object SafeProcessRunner {
 
         val stderrThread = Thread {
             if (drainBounded(process.errorStream, stderrBuf, maxOutputBytes)) {
-                truncatedFlag = true
+                truncatedFlag.set(true)
             }
         }.apply {
             isDaemon = true
@@ -77,7 +78,7 @@ object SafeProcessRunner {
                 stdout = stdoutBuf.toString(Charsets.UTF_8.name()),
                 stderr = stderrBuf.toString(Charsets.UTF_8.name()),
                 timedOut = timedOut,
-                truncated = truncatedFlag
+                truncated = truncatedFlag.get()
             )
         } finally {
             if (process.isAlive) {

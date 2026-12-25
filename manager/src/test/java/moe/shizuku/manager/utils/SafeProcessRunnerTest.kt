@@ -37,7 +37,7 @@ class SafeProcessRunnerTest {
     @Test
     fun run_truncatesOversizedOutput() {
         val result = SafeProcessRunner.run(
-            command = listOf("sh", "-c", "printf '%0.sA' {1..2000} 2>/dev/null || yes A | head -n 500"),
+            command = listOf("sh", "-c", "printf '%2000s' ''"),
             maxOutputBytes = 64
         )
         assertTrue(result.truncated)
