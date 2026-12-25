@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.ui.Alignment
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Home
@@ -38,7 +39,11 @@ class AdaptiveNavigationUiTest {
     fun tabletExpandedWidth_showsExpandedTierAndAllDestinations() {
         composeRule.setContent {
             CompositionLocalProvider(LocalTelevision provides false) {
-                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopStart) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .wrapContentSize(align = Alignment.TopStart, unbounded = true)
+                ) {
                     Box(modifier = Modifier.requiredWidth(1024.dp).fillMaxHeight()) {
                         OmniAdaptiveNavigationScaffoldV2(
                             destinations = destinations,
