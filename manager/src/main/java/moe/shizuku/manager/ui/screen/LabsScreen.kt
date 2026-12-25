@@ -426,6 +426,10 @@ fun LabsScreen(
                 LabCategory.SYSTEM_CONTROLS, "screen resolution density"
             ),
             LabEntry(
+                R.string.tab_rotation, Icons.Outlined.ScreenRotation, Detail.ROTATION,
+                LabCategory.SYSTEM_CONTROLS, "per app screen rotation portrait landscape auto orientation"
+            ),
+            LabEntry(
                 R.string.tab_wifi_passwords, Icons.Outlined.Password, Detail.WIFI_PASSWORDS,
                 LabCategory.SYSTEM_CONTROLS, "wireless network credentials"
             ),

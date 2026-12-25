@@ -24,6 +24,7 @@ import moe.shizuku.manager.agy.AgyCliEngine
 import moe.shizuku.manager.dnd.AutoDndManager
 import moe.shizuku.manager.optimizer.OptimizerManager
 import moe.shizuku.manager.tuner.ImmersivePerApp
+import moe.shizuku.manager.tuner.RotationPerApp
 import moe.shizuku.manager.essentials.IslandService
 import moe.shizuku.manager.essentials.ShutUpController
 import rikka.shizuku.Shizuku
@@ -139,6 +140,10 @@ class EssentialsAccessibilityService : AccessibilityService() {
                 // SystemUI Tuner per-app immersive: one policy write per app change at most.
                 autoDndScope.launch {
                     runCatching { ImmersivePerApp.onForegroundPackage(this@EssentialsAccessibilityService, pkg) }
+                }
+                // Per-app screen rotation: cheap pref read when disabled, restores on leave.
+                autoDndScope.launch {
+                    runCatching { RotationPerApp.onForegroundPackage(this@EssentialsAccessibilityService, pkg) }
                 }
             }
         }

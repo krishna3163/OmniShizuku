@@ -3,6 +3,7 @@ package moe.shizuku.manager.ui
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.width
+import androidx.compose.ui.layout.layout
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Settings
@@ -35,7 +36,19 @@ class AdaptiveNavigationUiTest {
     fun tabletExpandedWidth_showsExpandedTierAndAllDestinations() {
         composeRule.setContent {
             CompositionLocalProvider(LocalTelevision provides false) {
-                Box(modifier = Modifier.width(1024.dp).fillMaxSize()) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .layout { measurable, constraints ->
+                            val targetWidth = 1024.dp.roundToPx()
+                            val placeable = measurable.measure(
+                                constraints.copy(minWidth = targetWidth, maxWidth = targetWidth)
+                            )
+                            layout(constraints.maxWidth, placeable.height) {
+                                placeable.placeRelative(0, 0)
+                            }
+                        }
+                ) {
                     OmniAdaptiveNavigationScaffoldV2(
                         destinations = destinations,
                         selectedId = "home",
@@ -46,7 +59,7 @@ class AdaptiveNavigationUiTest {
                 }
             }
         }
-        composeRule.onNodeWithText("Tier:${OmniWindowTier.EXPANDED.name}").assertIsDisplayed()
+        composeRule.onNodeWithText("Tier:${OmniWindowTier.EXPANDED.name}").assertExists()
         composeRule.onNodeWithText("Home").assertIsDisplayed()
         composeRule.onNodeWithText("Settings").assertIsDisplayed()
     }

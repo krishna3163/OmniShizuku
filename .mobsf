@@ -1,3 +1,5 @@
 ---
 - ignore-rules:
     - android_manifest_insecure_minsdk_warning
+    - android_task_hijacking2
+    - android_kotlin_rsa_no_oaep

@@ -1,6 +1,8 @@
 package moe.shizuku.manager.manage
 
 import android.app.ActivityManager
+import android.app.AlarmManager
+import android.content.Context
 import android.app.ApplicationExitInfo
 import android.app.AppOpsManager
 import android.app.usage.UsageEvents
@@ -145,9 +147,18 @@ object Hiding {
     private const val PREF_HIDDEN_SINCE = "hiding_since"
     private const val PREF_RESTART_ON_OPEN = "hiding_restart_on_open"
     private const val PREF_APPLIED_HIDDEN_KEYS = "hiding_applied_hidden_keys"
+    private const val PREF_GRACE_PERIOD_SECONDS = "hiding_grace_period_seconds"
+    private const val PREF_COUNTDOWN_NOTIFICATION = "hiding_countdown_notification"
+    private const val PREF_PREFIX_APP_GRACE = "hiding_app_grace_"
+    private const val PREF_GRACE_DEADLINE_MS = "hiding_grace_deadline_ms"
+    private const val PREF_GRACE_PACKAGE = "hiding_grace_package"
+
+    const val DEFAULT_GRACE_SECONDS = 60
 
     const val ACTION_RESTORE_HIDING = "moe.shizuku.manager.action.RESTORE_HIDING"
     const val ACTION_RESUME_HIDING = "moe.shizuku.manager.action.RESUME_HIDING"
+    const val ACTION_EXTEND_GRACE = "moe.shizuku.manager.action.EXTEND_HIDING_GRACE"
+    const val ACTION_GRACE_EXPIRED = "moe.shizuku.manager.action.HIDING_GRACE_EXPIRED"
 
     private fun originalsPref(signal: Signal) = "$PREF_PREFIX_ORIGINALS${signal.name}"
 
@@ -357,6 +368,86 @@ object Hiding {
         ShizukuSettings.getPreferences().edit().putBoolean(PREF_RESTART_ON_OPEN, enabled).apply()
     }
 
+    fun getGracePeriodSeconds(): Int =
+        ShizukuSettings.getPreferences().getInt(PREF_GRACE_PERIOD_SECONDS, DEFAULT_GRACE_SECONDS)
+            .coerceAtLeast(0)
+
+    fun setGracePeriodSeconds(seconds: Int) {
+        ShizukuSettings.getPreferences().edit()
+            .putInt(PREF_GRACE_PERIOD_SECONDS, seconds.coerceAtLeast(0))
+            .apply()
+    }
+
+    fun isCountdownNotificationEnabled(): Boolean =
+        ShizukuSettings.getPreferences().getBoolean(PREF_COUNTDOWN_NOTIFICATION, true)
+
+    fun setCountdownNotificationEnabled(enabled: Boolean) {
+        ShizukuSettings.getPreferences().edit()
+            .putBoolean(PREF_COUNTDOWN_NOTIFICATION, enabled)
+            .apply()
+    }
+
+    private fun appGracePref(packageName: String) = "$PREF_PREFIX_APP_GRACE$packageName"
+
+    fun getPerAppGraceSeconds(packageName: String): Int? {
+        val prefs = ShizukuSettings.getPreferences()
+        val key = appGracePref(packageName)
+        return if (prefs.contains(key)) prefs.getInt(key, DEFAULT_GRACE_SECONDS).coerceAtLeast(0) else null
+    }
+
+    fun setPerAppGraceSeconds(packageName: String, seconds: Int?) {
+        val editor = ShizukuSettings.getPreferences().edit()
+        val key = appGracePref(packageName)
+        if (seconds == null) {
+            editor.remove(key)
+        } else {
+            editor.putInt(key, seconds.coerceAtLeast(0))
+        }
+        editor.apply()
+    }
+
+    fun effectiveGraceSeconds(packageName: String): Int =
+        getPerAppGraceSeconds(packageName) ?: getGracePeriodSeconds()
+
+    fun graceDeadlineMs(): Long =
+        ShizukuSettings.getPreferences().getLong(PREF_GRACE_DEADLINE_MS, 0L)
+
+    fun gracePackage(): String? =
+        ShizukuSettings.getPreferences().getString(PREF_GRACE_PACKAGE, null)
+
+    fun clearGrace() {
+        ShizukuSettings.getPreferences().edit()
+            .remove(PREF_GRACE_DEADLINE_MS)
+            .remove(PREF_GRACE_PACKAGE)
+            .apply()
+    }
+
+    fun extendGrace(extraMillis: Long = 60_000L): Long {
+        val now = System.currentTimeMillis()
+        val base = maxOf(graceDeadlineMs(), now)
+        val updated = base + extraMillis
+        ShizukuSettings.getPreferences().edit()
+            .putLong(PREF_GRACE_DEADLINE_MS, updated)
+            .apply()
+        return updated
+    }
+
+    fun canScheduleExactAlarms(context: Context): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return true
+        return runCatching {
+            context.getSystemService(AlarmManager::class.java)?.canScheduleExactAlarms() ?: true
+        }.getOrDefault(true)
+    }
+
+    private fun startGrace(packageName: String, graceSeconds: Int): Long {
+        val deadline = System.currentTimeMillis() + graceSeconds * 1000L
+        ShizukuSettings.getPreferences().edit()
+            .putString(PREF_GRACE_PACKAGE, packageName)
+            .putLong(PREF_GRACE_DEADLINE_MS, deadline)
+            .apply()
+        return deadline
+    }
+
     // ---- the rule ----------------------------------------------------------------
 
     /**
@@ -485,7 +576,46 @@ object Hiding {
         // app to come to the front: a swipe out of recents does not always leave a pause behind
         // it, and the watch would go on hiding for an app that is not there. That is what DUMP
         // is for, and it is the only reason it is asked for.
-        val inFront = opening ?: foreground?.takeIf { !closedByUserSince(it, hiddenSince()) }
+        val rawInFront = opening ?: foreground?.takeIf { !closedByUserSince(it, hiddenSince()) }
+        val now = System.currentTimeMillis()
+        val activeSignals = Signal.entries.filter { isSignalEnabled(it) && appsFor(it).isNotEmpty() && !carriesSession(it) }
+        val rawMatchesRule = rawInFront != null && activeSignals.any { rawInFront in appsFor(it) }
+        val anyCurrentlyHidden = activeSignals.any { isHidden(it) }
+
+        val inFront = when {
+            rawMatchesRule -> {
+                clearGrace()
+                rawInFront
+            }
+            anyCurrentlyHidden -> {
+                val existingGracePkg = gracePackage()
+                val existingDeadline = graceDeadlineMs()
+                when {
+                    existingGracePkg != null && existingDeadline > now -> existingGracePkg
+                    existingGracePkg != null && existingDeadline > 0L -> {
+                        clearGrace()
+                        null
+                    }
+                    else -> {
+                        // Just left a listed app: start its grace period if configured.
+                        val matchingPkg = activeSignals.firstOrNull { isHidden(it) }?.let { sig ->
+                            appsFor(sig).firstOrNull { effectiveGraceSeconds(it) > 0 }
+                        }
+                        if (matchingPkg != null) {
+                            startGrace(matchingPkg, effectiveGraceSeconds(matchingPkg))
+                            matchingPkg
+                        } else {
+                            clearGrace()
+                            null
+                        }
+                    }
+                }
+            }
+            else -> {
+                clearGrace()
+                rawInFront
+            }
+        }
 
         Signal.entries.forEach { signal ->
             // A mode somebody switched off is put back and left alone, list and all: turning it
@@ -769,7 +899,10 @@ object Hiding {
     }
 
     /** Puts everything back, which is what anything that stops hiding does. */
-    fun restoreAll(): Boolean = Signal.entries.fold(true) { all, signal -> restore(signal) && all }
+    fun restoreAll(): Boolean {
+        clearGrace()
+        return Signal.entries.fold(true) { all, signal -> restore(signal) && all }
+    }
 
     /**
      * Whether a remembered value can be trusted as an original.
