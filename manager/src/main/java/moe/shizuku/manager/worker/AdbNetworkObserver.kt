@@ -116,26 +116,27 @@ object AdbNetworkObserver {
                 // network is back: REPLACE cancels the pending wait and starts a
                 // fresh attempt immediately, instead of KEEP no-op'ing, which would
                 // leave a delayed retry parked until its countdown has expired.
-                val state = withTimeout(5_000L) {
-                    val info = WorkManager.getInstance(app.applicationContext)
+                val info = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    if (!app.applicationContext.isUserUnlockedCompat()) return@withContext null
+                    WorkManager.getInstance(app.applicationContext)
                         .getWorkInfosForUniqueWork(AdbStartWorker.UNIQUE_WORK_NAME)
-                        .get()
+                        .get(5, java.util.concurrent.TimeUnit.SECONDS)
                         .firstOrNull()
-                    if (info?.state != WorkInfo.State.RUNNING) {
-
-                        AdbStartWorker.enqueue(app.applicationContext)
-                    }
-
-                    when (info?.state) {
-                        WorkInfo.State.RUNNING -> ShizukuReceiverStarter.WorkerState.RUNNING
-                        WorkInfo.State.BLOCKED -> ShizukuReceiverStarter.WorkerState.AWAITING_WIFI
-
-                        // Post-enqueue race:the fresh row may not be visible yet, or
-                        // the constraint hasn't flipped when we read, so fall back to
-                        // the worker's own environment-based guess, same as the worker
-                        // itself uses when it wakes.
-                        else -> AdbStartWorker.bannerStateFor(app.applicationContext)
                 }
+                if (!app.applicationContext.isUserUnlockedCompat()) return@launch
+                if (info?.state != WorkInfo.State.RUNNING) {
+                    AdbStartWorker.enqueue(app.applicationContext)
+                }
+
+                val state = when (info?.state) {
+                    WorkInfo.State.RUNNING -> ShizukuReceiverStarter.WorkerState.RUNNING
+                    WorkInfo.State.BLOCKED -> ShizukuReceiverStarter.WorkerState.AWAITING_WIFI
+
+                    // Post-enqueue race:the fresh row may not be visible yet, or
+                    // the constraint hasn't flipped when we read, so fall back to
+                    // the worker's own environment-based guess, same as the worker
+                    // itself uses when it wakes.
+                    else -> AdbStartWorker.bannerStateFor(app.applicationContext)
                 }
                 ShizukuReceiverStarter.updateNotification(app.applicationContext, state)
             } catch (e: Exception) {

@@ -62,17 +62,17 @@ object SmartPixelsEngine {
         getPrefs(context).getBoolean(KEY_DISABLE_ON_CAST, true)
 
     fun setEnabled(context: Context, enabled: Boolean) {
-        getPrefs(context).edit().putBoolean(KEY_ENABLED, enabled).commit()
+        getPrefs(context).edit().putBoolean(KEY_ENABLED, enabled).apply()
         EssentialsAccessibilityService.requestRefresh(context)
     }
 
     fun setIntensity(context: Context, intensity: Float) {
-        getPrefs(context).edit().putFloat(KEY_INTENSITY, intensity).commit()
+        getPrefs(context).edit().putFloat(KEY_INTENSITY, intensity).apply()
         EssentialsAccessibilityService.requestRefresh(context)
     }
 
     fun setDisableOnCast(context: Context, enabled: Boolean) {
-        getPrefs(context).edit().putBoolean(KEY_DISABLE_ON_CAST, enabled).commit()
+        getPrefs(context).edit().putBoolean(KEY_DISABLE_ON_CAST, enabled).apply()
         EssentialsAccessibilityService.requestRefresh(context)
     }
 }

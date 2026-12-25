@@ -79,37 +79,37 @@ object IslandEngine {
         getPrefs(context).getBoolean(KEY_NOTIF_PLUGIN, true)
 
     fun setEnabled(context: Context, enabled: Boolean) {
-        getPrefs(context).edit().putBoolean(KEY_ENABLED, enabled).commit()
+        getPrefs(context).edit().putBoolean(KEY_ENABLED, enabled).apply()
         EssentialsAccessibilityService.requestRefresh(context)
     }
 
     fun setPosition(context: Context, pos: CutoutPosition) {
-        getPrefs(context).edit().putString(KEY_POSITION, pos.name).commit()
+        getPrefs(context).edit().putString(KEY_POSITION, pos.name).apply()
         EssentialsAccessibilityService.requestRefresh(context)
     }
 
     fun setPillWidth(context: Context, width: Float) {
-        getPrefs(context).edit().putFloat(KEY_PILL_WIDTH, width).commit()
+        getPrefs(context).edit().putFloat(KEY_PILL_WIDTH, width).apply()
         EssentialsAccessibilityService.requestRefresh(context)
     }
 
     fun setMediaPlugin(context: Context, enabled: Boolean) {
-        getPrefs(context).edit().putBoolean(KEY_MEDIA_PLUGIN, enabled).commit()
+        getPrefs(context).edit().putBoolean(KEY_MEDIA_PLUGIN, enabled).apply()
         EssentialsAccessibilityService.requestRefresh(context)
     }
 
     fun setBatteryPlugin(context: Context, enabled: Boolean) {
-        getPrefs(context).edit().putBoolean(KEY_BATTERY_PLUGIN, enabled).commit()
+        getPrefs(context).edit().putBoolean(KEY_BATTERY_PLUGIN, enabled).apply()
         EssentialsAccessibilityService.requestRefresh(context)
     }
 
     fun setTimerPlugin(context: Context, enabled: Boolean) {
-        getPrefs(context).edit().putBoolean(KEY_TIMER_PLUGIN, enabled).commit()
+        getPrefs(context).edit().putBoolean(KEY_TIMER_PLUGIN, enabled).apply()
         EssentialsAccessibilityService.requestRefresh(context)
     }
 
     fun setNotificationsPlugin(context: Context, enabled: Boolean) {
-        getPrefs(context).edit().putBoolean(KEY_NOTIF_PLUGIN, enabled).commit()
+        getPrefs(context).edit().putBoolean(KEY_NOTIF_PLUGIN, enabled).apply()
         EssentialsAccessibilityService.requestRefresh(context)
     }
 }

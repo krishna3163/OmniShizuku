@@ -274,8 +274,10 @@
 # ------------------------------------------------------------------------------
 # Kotlinx Coroutines Main Dispatcher (ServiceLoader / FastServiceLoader safety)
 # ------------------------------------------------------------------------------
--keepnames class kotlinx.coroutines.internal.MainDispatcherFactory {}
--keepnames class kotlinx.coroutines.CoroutineExceptionHandler {}
+-keep class kotlinx.coroutines.internal.MainDispatcherFactory { *; }
+-keep class * implements kotlinx.coroutines.internal.MainDispatcherFactory { *; }
+-keep class kotlinx.coroutines.CoroutineExceptionHandler { *; }
+-keep class * implements kotlinx.coroutines.CoroutineExceptionHandler { *; }
 -keep class kotlinx.coroutines.android.AndroidDispatcherFactory { *; }
 -keep class kotlinx.coroutines.android.AndroidExceptionPreHandler { *; }
 -keepclassmembers class kotlinx.coroutines.** {

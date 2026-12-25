@@ -151,7 +151,7 @@ fun LogScreen(
                 windowInsets = WindowInsets(0.dp, 0.dp, 0.dp, 0.dp),
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null)
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
                     }
                 }
             )
@@ -355,12 +355,20 @@ private fun AppLogTab(bottomPadding: Dp) {
             // dialog to do it.
             IconButton(
                 onClick = {
-                    context.startActivity(
-                        android.content.Intent(
-                            context,
-                            moe.shizuku.manager.settings.BugReportDialogActivity::class.java
+                    runCatching {
+                        context.startActivity(
+                            android.content.Intent(
+                                context,
+                                moe.shizuku.manager.settings.BugReportDialogActivity::class.java
+                            )
                         )
-                    )
+                    }.onFailure {
+                        android.widget.Toast.makeText(
+                            context,
+                            "Unable to open bug report dialog",
+                            android.widget.Toast.LENGTH_SHORT
+                        ).show()
+                    }
                 }
             ) {
                 Icon(
@@ -644,7 +652,7 @@ private fun SavedTab(bottomPadding: Dp) {
                 verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
             ) {
                 IconButton(onClick = { viewing = null }) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null)
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
                 }
                 Text(open.file.name, style = MaterialTheme.typography.titleSmall, maxLines = 1)
                 Box(modifier = Modifier.weight(1f))

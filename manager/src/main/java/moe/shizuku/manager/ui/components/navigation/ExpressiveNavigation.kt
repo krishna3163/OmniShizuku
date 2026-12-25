@@ -1,14 +1,22 @@
 package moe.shizuku.manager.ui.components.navigation
 
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.displayCutoutPadding
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.LargeTopAppBar
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -35,6 +43,22 @@ data class OmniNavDestination(
     val label: String,
     val icon: @Composable () -> Unit
 )
+
+enum class OmniWindowTier {
+    COMPACT,
+    MEDIUM,
+    EXPANDED,
+    TELEVISION
+}
+
+fun resolveOmniWindowTier(widthDp: Int, isTelevision: Boolean): OmniWindowTier {
+    if (isTelevision) return OmniWindowTier.TELEVISION
+    return when {
+        widthDp >= 840 -> OmniWindowTier.EXPANDED
+        widthDp >= 600 -> OmniWindowTier.MEDIUM
+        else -> OmniWindowTier.COMPACT
+    }
+}
 
 @Composable
 fun OmniTopAppBar(
@@ -200,6 +224,125 @@ fun OmniAdaptiveNavigationScaffold(
                     },
                     content = content
                 )
+            }
+        }
+    }
+}
+
+@Composable
+fun OmniAdaptiveNavigationScaffoldV2(
+    destinations: List<OmniNavDestination>,
+    selectedId: String,
+    onSelect: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    topBar: @Composable () -> Unit = {},
+    floatingActionButton: @Composable () -> Unit = {},
+    snackbarHost: @Composable () -> Unit = {},
+    content: @Composable (PaddingValues, OmniWindowTier) -> Unit
+) {
+    val isTelevision = LocalTelevision.current
+    BoxWithConstraints(modifier = modifier.fillMaxSize()) {
+        val tier = resolveOmniWindowTier(maxWidth.value.toInt(), isTelevision)
+
+        when (tier) {
+            OmniWindowTier.EXPANDED -> {
+                PermanentNavigationDrawer(
+                    drawerContent = {
+                        PermanentDrawerSheet(
+                            modifier = Modifier
+                                .width(240.dp)
+                                .statusBarsPadding()
+                                .navigationBarsPadding()
+                                .displayCutoutPadding(),
+                            drawerContainerColor = MaterialTheme.colorScheme.surfaceContainerLow
+                        ) {
+                            Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                                destinations.forEach { dest ->
+                                    NavigationDrawerItem(
+                                        selected = dest.id == selectedId,
+                                        onClick = { onSelect(dest.id) },
+                                        icon = dest.icon,
+                                        label = { Text(dest.label) },
+                                        modifier = Modifier.padding(horizontal = OmniSpacing.Md, vertical = OmniSpacing.Xxs)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                ) {
+                    Scaffold(
+                        topBar = topBar,
+                        floatingActionButton = floatingActionButton,
+                        snackbarHost = snackbarHost
+                    ) { innerPadding ->
+                        Box(
+                            contentAlignment = Alignment.TopCenter,
+                            modifier = Modifier.fillMaxSize()
+                        ) {
+                            Box(modifier = Modifier.widthIn(max = 1200.dp).fillMaxSize()) {
+                                content(innerPadding, tier)
+                            }
+                        }
+                    }
+                }
+            }
+            OmniWindowTier.MEDIUM, OmniWindowTier.TELEVISION -> {
+                Scaffold(
+                    topBar = topBar,
+                    floatingActionButton = floatingActionButton,
+                    snackbarHost = snackbarHost
+                ) { innerPadding ->
+                    Row(modifier = Modifier.fillMaxSize()) {
+                        NavigationRail(
+                            modifier = Modifier
+                                .fillMaxHeight()
+                                .focusGroup()
+                                .statusBarsPadding()
+                                .navigationBarsPadding(),
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+                        ) {
+                            destinations.forEach { dest ->
+                                NavigationRailItem(
+                                    selected = dest.id == selectedId,
+                                    onClick = { onSelect(dest.id) },
+                                    icon = dest.icon,
+                                    label = { Text(dest.label) }
+                                )
+                            }
+                        }
+                        Box(
+                            contentAlignment = Alignment.TopCenter,
+                            modifier = Modifier.weight(1f).fillMaxSize()
+                        ) {
+                            Box(modifier = Modifier.widthIn(max = 1200.dp).fillMaxSize()) {
+                                content(innerPadding, tier)
+                            }
+                        }
+                    }
+                }
+            }
+            OmniWindowTier.COMPACT -> {
+                Scaffold(
+                    topBar = topBar,
+                    floatingActionButton = floatingActionButton,
+                    snackbarHost = snackbarHost,
+                    bottomBar = {
+                        NavigationBar(
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+                        ) {
+                            destinations.forEach { dest ->
+                                NavigationBarItem(
+                                    selected = dest.id == selectedId,
+                                    onClick = { onSelect(dest.id) },
+                                    icon = dest.icon,
+                                    label = { Text(dest.label) }
+                                )
+                            }
+                        }
+                    }
+                ) { innerPadding ->
+                    content(innerPadding, tier)
+                }
             }
         }
     }

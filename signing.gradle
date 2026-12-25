@@ -42,6 +42,6 @@ gradle.taskGraph.whenReady { taskGraph ->
     }
 }
 
-androidExtension.signingConfigs.sign.enableV1Signing = true
+androidExtension.signingConfigs.sign.enableV1Signing = false
 androidExtension.signingConfigs.sign.enableV2Signing = true
 androidExtension.signingConfigs.sign.enableV3Signing = true

@@ -200,8 +200,9 @@ class BootCompleteReceiver : BroadcastReceiver() {
     }
 
     private fun rootStart(context: Context) {
-        if (!com.topjohnwu.superuser.Shell.getShell().isRoot) {
-            com.topjohnwu.superuser.Shell.getCachedShell()?.close()
+        val isRoot = runCatching { com.topjohnwu.superuser.Shell.getShell().isRoot }.getOrDefault(false)
+        if (!isRoot) {
+            runCatching { com.topjohnwu.superuser.Shell.getCachedShell()?.close() }
             return
         }
         try {

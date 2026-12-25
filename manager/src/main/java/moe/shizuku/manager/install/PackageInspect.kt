@@ -77,22 +77,29 @@ object PackageInspect {
         val manager = context.packageManager
         val flags = PackageManager.GET_PERMISSIONS
 
-        // Named for the file rather than the package: a name that is the same for every read would
-        // be a collision if two packages were ever looked at at once, and this is called from a
-        // screen that can be left mid-read.
-        val copy = File(context.cacheDir, "inspect-${System.nanoTime()}.apk")
+        val directFile = File(path).takeIf { it.isFile && it.canRead() }
+        val copy = if (directFile == null) {
+            File(context.cacheDir, "inspect-${System.nanoTime()}.apk")
+        } else {
+            null
+        }
 
         try {
-            copyThroughDescriptor(path, copy)
-            val info = manager.getPackageArchiveInfo(copy.absolutePath, flags)
+            val targetPath = if (directFile != null) {
+                directFile.absolutePath
+            } else {
+                copyThroughDescriptor(path, copy!!)
+                copy.absolutePath
+            }
+            val info = manager.getPackageArchiveInfo(targetPath, flags)
                 ?: return@withContext null
 
             // The label lives in the package's own resources, so it is only readable once the
             // platform has been told where the package is - which is the copy, while it lasts.
             val application = info.applicationInfo
             if (application != null) {
-                application.sourceDir = copy.absolutePath
-                application.publicSourceDir = copy.absolutePath
+                application.sourceDir = targetPath
+                application.publicSourceDir = targetPath
             }
 
             Details(
@@ -110,7 +117,7 @@ object PackageInspect {
         } finally {
             // The copy exists to be parsed and nothing else; a cache full of other people's
             // packages is a cache that is never cleaned by anybody.
-            runCatching { copy.delete() }
+            if (copy != null) runCatching { copy.delete() }
         }
     }
 

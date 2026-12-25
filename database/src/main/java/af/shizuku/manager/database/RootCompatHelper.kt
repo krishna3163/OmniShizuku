@@ -71,34 +71,44 @@ object RootCompatHelper {
                 prefsEntry != null -> {
                     // Shizuku (UID 0 root or UID 2000 ADB shell) edits another app's shared_prefs.
                     val (prefsFile, prefsKey) = prefsEntry
+                    val safePkg = Regex("^[a-zA-Z0-9._]+$").matches(packageName)
+                    val safePrefs = Regex("^[a-zA-Z0-9._-]+$").matches(prefsFile)
+                    val safeKey = Regex("^[a-zA-Z0-9._-]+$").matches(prefsKey)
+                    if (!safePkg || !safePrefs || !safeKey || suPath.contains('\u0000') || suPath.contains('\n') || suPath.contains('|')) {
+                        Timber.w("autoSetup rejected unsafe arguments for package=%s prefs=%s", packageName, prefsFile)
+                        return@withContext false
+                    }
                     // Force-stop first: a running app periodically flushes its in-memory
                     // SharedPreferences to disk, which would overwrite the edit we are about to
                     // make. Stopping it ensures the on-disk file is stable before we touch it.
                     executePrivileged(arrayOf("am", "force-stop", packageName))
-                    val escapedPath = escapeShellSingleQuote(escapeSed(suPath))
-                    val escapedKey  = escapeSed(prefsKey)
+                    val escapedPath = escapeSed(suPath)
                     val target = "/data/data/$packageName/shared_prefs/$prefsFile.xml"
-                    // Replace existing value or append before </map> if key is absent.
-                    // Also try run-as if direct shell access is blocked by permission on non-root.
-                    val cmd = """
-                        if [ -f '$target' ]; then
-                            if grep -q 'name="$escapedKey"' '$target'; then
-                                sed -i 's|<string name="$escapedKey">.*</string>|<string name="$escapedKey">$escapedPath</string>|' '$target'
+                    // Pass validated values as positional arguments (never interpolated into shell code).
+                    val script = """
+                        TARGET="${'$'}1"
+                        PKG="${'$'}2"
+                        PREFS="${'$'}3"
+                        KEY="${'$'}4"
+                        VAL="${'$'}5"
+                        if [ -f "${'$'}TARGET" ]; then
+                            if grep -q "name=\"${'$'}KEY\"" "${'$'}TARGET"; then
+                                sed -i "s|<string name=\"${'$'}KEY\">.*</string>|<string name=\"${'$'}KEY\">${'$'}VAL</string>|" "${'$'}TARGET"
                             else
-                                sed -i 's|</map>|    <string name="$escapedKey">$escapedPath</string>\n</map>|' '$target'
+                                sed -i "s|</map>|    <string name=\"${'$'}KEY\">${'$'}VAL</string>\n</map>|" "${'$'}TARGET"
                             fi
-                        elif [ -d '/data/data/$packageName' ]; then
-                            mkdir -p '/data/data/$packageName/shared_prefs' 2>/dev/null
-                            if [ ! -f '$target' ]; then
-                                echo '<?xml version="1.0" encoding="utf-8" standalone="yes" ?><map><string name="$escapedKey">$escapedPath</string></map>' > '$target'
-                                chmod 660 '$target' 2>/dev/null
+                        elif [ -d "/data/data/${'$'}PKG" ]; then
+                            mkdir -p "/data/data/${'$'}PKG/shared_prefs" 2>/dev/null
+                            if [ ! -f "${'$'}TARGET" ]; then
+                                printf '%s\n' "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\" ?><map><string name=\"${'$'}KEY\">${'$'}VAL</string></map>" > "${'$'}TARGET"
+                                chmod 660 "${'$'}TARGET" 2>/dev/null
                             fi
                         else
-                            run-as $packageName sh -c "mkdir -p shared_prefs 2>/dev/null; if [ -f shared_prefs/$prefsFile.xml ]; then if grep -q 'name=\"$escapedKey\"' shared_prefs/$prefsFile.xml; then sed -i 's|<string name=\"$escapedKey\">.*</string>|<string name=\"$escapedKey\">$escapedPath</string>|' shared_prefs/$prefsFile.xml; else sed -i 's|</map>|    <string name=\"$escapedKey\">$escapedPath</string>\n</map>|' shared_prefs/$prefsFile.xml; fi; else echo '<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\" ?><map><string name=\"$escapedKey\">$escapedPath</string></map>' > shared_prefs/$prefsFile.xml; fi" 2>/dev/null
+                            run-as "${'$'}PKG" sh -c 'mkdir -p shared_prefs 2>/dev/null; F="shared_prefs/${'$'}1.xml"; K="${'$'}2"; V="${'$'}3"; if [ -f "${'$'}F" ]; then if grep -q "name=\"${'$'}K\"" "${'$'}F"; then sed -i "s|<string name=\"${'$'}K\">.*</string>|<string name=\"${'$'}K\">${'$'}V</string>|" "${'$'}F"; else sed -i "s|</map>|    <string name=\"${'$'}K\">${'$'}V</string>\n</map>|" "${'$'}F"; fi; else printf "%s\n" "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\" ?><map><string name=\"${'$'}K\">${'$'}V</string></map>" > "${'$'}F"; fi' _ "${'$'}PREFS" "${'$'}KEY" "${'$'}VAL" 2>/dev/null
                         fi
-                        grep -q 'name="$escapedKey"' '$target' 2>/dev/null || run-as $packageName grep -q 'name="$escapedKey"' shared_prefs/$prefsFile.xml 2>/dev/null
+                        grep -q "name=\"${'$'}KEY\"" "${'$'}TARGET" 2>/dev/null || run-as "${'$'}PKG" grep -q "name=\"${'$'}KEY\"" "shared_prefs/${'$'}PREFS.xml" 2>/dev/null
                     """.trimIndent()
-                    success = executePrivileged(arrayOf("sh", "-c", cmd))
+                    success = executePrivileged(arrayOf("sh", "-c", script, "_", target, packageName, prefsFile, prefsKey, escapedPath))
                 }
                 else -> {
                     // Not in either map — canAutoSetup() should be checked before calling this.
@@ -294,9 +304,24 @@ object RootCompatHelper {
         // Tier 3: Direct root shell fallback (if Shizuku is unavailable or rm failed, but device has root)
         if (File("/data/local/tmp/su").exists()) {
             try {
-                val p = Runtime.getRuntime().exec(arrayOf("su", "-c", "rm -f ${targets.joinToString(" ")}"))
-                try { p.waitFor() } finally { p.destroy() }
-            } catch (_: Exception) {}
+                val safeTargets = targets.filter { it.startsWith("/data/local/tmp/") && !it.contains("..") }
+                if (safeTargets.isNotEmpty()) {
+                    val quoted = safeTargets.joinToString(" ") { "'${it.replace("'", "'\"'\"'")}'" }
+                    val p = ProcessBuilder("su", "-c", "rm -f $quoted")
+                        .redirectErrorStream(true)
+                        .start()
+                    try {
+                        p.inputStream.bufferedReader().use { it.readText() }
+                        if (!p.waitFor(5, java.util.concurrent.TimeUnit.SECONDS)) {
+                            p.destroyForcibly()
+                        }
+                    } finally {
+                        p.destroy()
+                    }
+                }
+            } catch (e: Exception) {
+                Timber.w(e, "cleanupBridgeFromTmp Tier 3 su rm failed")
+            }
         }
 
         // Tier 4: In-place zeroing / truncation and permission stripping if file still exists
@@ -365,7 +390,23 @@ object RootCompatHelper {
      */
     suspend fun refreshGoogleWalletAttestation(context: Context? = null): WalletRefreshResult = withContext(Dispatchers.IO) {
         if (!isShizukuAvailable()) {
-            try { Runtime.getRuntime().exec(arrayOf("am", "force-stop", "com.google.android.apps.walletnfcrel")).waitFor() } catch (_: Exception) {}
+            try {
+                val p = ProcessBuilder("am", "force-stop", "com.google.android.apps.walletnfcrel")
+                    .redirectErrorStream(true)
+                    .start()
+                try {
+                    p.inputStream.bufferedReader().use { it.readText() }
+                    if (!p.waitFor(5, java.util.concurrent.TimeUnit.SECONDS)) {
+                        p.destroyForcibly()
+                    }
+                } finally {
+                    p.destroy()
+                }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Timber.w(e, "unprivileged force-stop Wallet failed")
+            }
             return@withContext WalletRefreshResult.FORCE_STOPPED_ONLY
         }
 
@@ -619,17 +660,22 @@ object RootCompatHelper {
 
         // Probe B — real app-exec flow (best-effort).
         val appExec = try {
-            val p = Runtime.getRuntime().exec(arrayOf("sh", "$tmpDir/su", "-c",
-                "echo APP_OK; grep -m1 '^Uid:' /proc/self/status"))
+            val p = ProcessBuilder(
+                "sh", "$tmpDir/su", "-c",
+                "echo APP_OK; grep -m1 '^Uid:' /proc/self/status"
+            )
+                .redirectErrorStream(true)
+                .start()
             try {
-                val out = p.inputStream.bufferedReader().readText()
-                val err = p.errorStream.bufferedReader().readText()
-                p.waitFor()
+                val out = p.inputStream.bufferedReader().use { it.readText() }
+                if (!p.waitFor(5, java.util.concurrent.TimeUnit.SECONDS)) {
+                    p.destroyForcibly()
+                }
                 if (out.contains("APP_OK")) {
                     val auid = Regex("Uid:\\s+(\\d+)").find(out)?.groupValues?.get(1)?.toIntOrNull()
                     "✅ ran end-to-end (uid ${auid ?: "?"})"
                 } else {
-                    "⚠️ didn't round-trip — an exec-style app may fail here:\n${(out + err).trim().take(220)}"
+                    "⚠️ didn't round-trip — an exec-style app may fail here:\n${out.trim().take(220)}"
                 }
             } finally {
                 p.destroy()

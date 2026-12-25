@@ -56,6 +56,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -68,7 +69,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.topjohnwu.superuser.Shell
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import moe.shizuku.manager.feature.plugin.LabPluginDefinition
@@ -473,6 +479,72 @@ object CuratedAppFeedStore {
     }
 }
 
+private object CuratedAppInstallController {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val _statusMessage = MutableStateFlow<String?>(null)
+    val statusMessage: StateFlow<String?> = _statusMessage.asStateFlow()
+
+    private val _pendingScan = MutableStateFlow<PreparedPluginScan.Scanned?>(null)
+    val pendingScan: StateFlow<PreparedPluginScan.Scanned?> = _pendingScan.asStateFlow()
+
+    fun dismissPendingScan() {
+        _pendingScan.value?.stagedFile?.delete()
+        _pendingScan.value = null
+    }
+
+    fun startDownload(context: Context, target: CuratedAppEntry) {
+        val appContext = context.applicationContext ?: context
+        scope.launch {
+            _statusMessage.value = "Preparing ${target.name}..."
+            when (val prep = CuratedAppFeedStore.prepareDownloadAndScan(appContext, target) { _statusMessage.value = it }) {
+                is PreparedPluginScan.Scanned -> {
+                    _statusMessage.value = null
+                    _pendingScan.value = prep
+                }
+                is PreparedPluginScan.FallbackBrowser -> {
+                    _statusMessage.value = null
+                    withContext(Dispatchers.Main) {
+                        CustomTabsHelper.launchUrlOrCopy(appContext, prep.url)
+                    }
+                }
+                is PreparedPluginScan.InstalledDirectly -> {
+                    _statusMessage.value = null
+                    withContext(Dispatchers.Main) {
+                        Toast.makeText(appContext, prep.message, Toast.LENGTH_SHORT).show()
+                    }
+                }
+                is PreparedPluginScan.Error -> {
+                    _statusMessage.value = null
+                    withContext(Dispatchers.Main) {
+                        Toast.makeText(appContext, prep.message, Toast.LENGTH_LONG).show()
+                    }
+                }
+            }
+        }
+    }
+
+    fun confirmInstall(context: Context, scanned: PreparedPluginScan.Scanned) {
+        val appContext = context.applicationContext ?: context
+        _pendingScan.value = null
+        scope.launch {
+            _statusMessage.value = "Installing ${scanned.plugin.name}..."
+            val res = LabPluginManager.installScannedFile(
+                context = appContext,
+                scanned = scanned,
+                allowUnsafeOverride = scanned.report.verdict == AntivirusVerdict.MALICIOUS,
+                onStatus = { _statusMessage.value = it }
+            )
+            _statusMessage.value = null
+            withContext(Dispatchers.Main) {
+                val msg = LabPluginManager.handleResultInUi(appContext, res) {}
+                if (!msg.isNullOrBlank()) {
+                    Toast.makeText(appContext, msg, Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
+    }
+}
+
 @Composable
 fun CuratedAppFeedView(
     kind: CuratedAppFeedKind,
@@ -486,8 +558,8 @@ fun CuratedAppFeedView(
     var selectedCategory by remember(kind) { mutableStateOf<String?>(null) }
     var onlyDirectApk by remember(kind) { mutableStateOf(false) }
     var selectedEntry by remember { mutableStateOf<CuratedAppEntry?>(null) }
-    var statusMessage by remember { mutableStateOf<String?>(null) }
-    var pendingScan by remember { mutableStateOf<PreparedPluginScan.Scanned?>(null) }
+    val statusMessage by CuratedAppInstallController.statusMessage.collectAsStateWithLifecycle()
+    val pendingScan by CuratedAppInstallController.pendingScan.collectAsStateWithLifecycle()
 
     fun load(force: Boolean = false) {
         scope.launch {
@@ -532,27 +604,7 @@ fun CuratedAppFeedView(
                 OmniPrimaryButton(onClick = {
                     val target = entry
                     selectedEntry = null
-                    scope.launch {
-                        statusMessage = "Preparing ${target.name}..."
-                        when (val prep = CuratedAppFeedStore.prepareDownloadAndScan(context, target) { statusMessage = it }) {
-                            is PreparedPluginScan.Scanned -> {
-                                statusMessage = null
-                                pendingScan = prep
-                            }
-                            is PreparedPluginScan.FallbackBrowser -> {
-                                statusMessage = null
-                                CustomTabsHelper.launchUrlOrCopy(context, prep.url)
-                            }
-                            is PreparedPluginScan.InstalledDirectly -> {
-                                statusMessage = null
-                                Toast.makeText(context, prep.message, Toast.LENGTH_SHORT).show()
-                            }
-                            is PreparedPluginScan.Error -> {
-                                statusMessage = null
-                                Toast.makeText(context, prep.message, Toast.LENGTH_LONG).show()
-                            }
-                        }
-                    }
+                    CuratedAppInstallController.startDownload(context, target)
                 }) {
                     Icon(Icons.Outlined.Download, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
@@ -577,27 +629,8 @@ fun CuratedAppFeedView(
     pendingScan?.let { scanned ->
         PluginAntivirusDialog(
             scanned = scanned,
-            onDismiss = {
-                scanned.stagedFile.delete()
-                pendingScan = null
-            },
-            onConfirmInstall = {
-                pendingScan = null
-                scope.launch {
-                    statusMessage = "Installing ${scanned.plugin.name}..."
-                    val res = LabPluginManager.installScannedFile(
-                        context = context,
-                        scanned = scanned,
-                        allowUnsafeOverride = scanned.report.verdict == AntivirusVerdict.MALICIOUS,
-                        onStatus = { statusMessage = it }
-                    )
-                    statusMessage = null
-                    val msg = LabPluginManager.handleResultInUi(context, res) {}
-                    if (!msg.isNullOrBlank()) {
-                        Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
-                    }
-                }
-            }
+            onDismiss = { CuratedAppInstallController.dismissPendingScan() },
+            onConfirmInstall = { CuratedAppInstallController.confirmInstall(context, scanned) }
         )
     }
 
@@ -606,27 +639,7 @@ fun CuratedAppFeedView(
     val palette = rememberStorePillPalette()
 
     fun triggerInstall(target: CuratedAppEntry) {
-        scope.launch {
-            statusMessage = "Preparing ${target.name}..."
-            when (val prep = CuratedAppFeedStore.prepareDownloadAndScan(context, target) { statusMessage = it }) {
-                is PreparedPluginScan.Scanned -> {
-                    statusMessage = null
-                    pendingScan = prep
-                }
-                is PreparedPluginScan.FallbackBrowser -> {
-                    statusMessage = null
-                    CustomTabsHelper.launchUrlOrCopy(context, prep.url)
-                }
-                is PreparedPluginScan.InstalledDirectly -> {
-                    statusMessage = null
-                    Toast.makeText(context, prep.message, Toast.LENGTH_SHORT).show()
-                }
-                is PreparedPluginScan.Error -> {
-                    statusMessage = null
-                    Toast.makeText(context, prep.message, Toast.LENGTH_LONG).show()
-                }
-            }
-        }
+        CuratedAppInstallController.startDownload(context, target)
     }
 
     val listState = rememberLazyListState()

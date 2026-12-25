@@ -15,6 +15,32 @@ data class ShizukuCaptureResult(val exitCode: Int, val stdout: String, val stder
  */
 object ShizukuProcessUtils {
 
+    private const val MAX_CAPTURE_BYTES = 1024 * 1024 // 1 MiB cap per stream
+
+    private fun readBounded(stream: java.io.InputStream, target: StringBuffer) {
+        val buf = ByteArray(8192)
+        val out = java.io.ByteArrayOutputStream()
+        var captured = 0
+        var truncated = false
+        stream.use { input ->
+            while (true) {
+                val read = input.read(buf)
+                if (read <= 0) break
+                val remaining = MAX_CAPTURE_BYTES - captured
+                if (remaining > 0) {
+                    val toWrite = minOf(read, remaining)
+                    out.write(buf, 0, toWrite)
+                    captured += toWrite
+                    if (toWrite < read) truncated = true
+                } else {
+                    truncated = true
+                }
+            }
+        }
+        target.append(out.toString(Charsets.UTF_8.name()))
+        if (truncated) target.append("\n[output truncated]")
+    }
+
     /**
      * Runs [cmd] via Shizuku's privileged process API, draining stdout/stderr on background
      * threads so a full pipe buffer can't hang the child. If [writeStdin] is given it's invoked
@@ -41,14 +67,14 @@ object ShizukuProcessUtils {
             val err = StringBuffer()
             val outT = Thread {
                 try {
-                    process.inputStream.bufferedReader().use { out.append(it.readText()) }
+                    readBounded(process.inputStream, out)
                 } catch (e: Exception) {
                     Timber.v(e, "runPrivilegedCapture: stdout drain failed")
                 }
             }.also { it.isDaemon = true }
             val errT = Thread {
                 try {
-                    process.errorStream.bufferedReader().use { err.append(it.readText()) }
+                    readBounded(process.errorStream, err)
                 } catch (e: Exception) {
                     Timber.v(e, "runPrivilegedCapture: stderr drain failed")
                 }

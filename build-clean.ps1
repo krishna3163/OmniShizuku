@@ -7,6 +7,7 @@
 .PARAMETER GradleArgs
     Additional arguments forwarded to gradlew.bat.
 #>
+[CmdletBinding(PositionalBinding = $false)]
 param(
     [ValidateSet("Debug", "Release")]
     [string]$Variant = "Debug",

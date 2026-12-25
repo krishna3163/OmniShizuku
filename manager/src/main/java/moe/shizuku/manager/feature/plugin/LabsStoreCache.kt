@@ -66,7 +66,7 @@ abstract class LabsStoreCacheDatabase : RoomDatabase() {
                     LabsStoreCacheDatabase::class.java,
                     "labs_store_cache.db"
                 )
-                    .fallbackToDestructiveMigration()
+                    .fallbackToDestructiveMigrationOnDowngrade(dropAllTables = true)
                     .build()
                 INSTANCE = instance
                 instance

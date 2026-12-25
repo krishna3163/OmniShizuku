@@ -145,12 +145,23 @@ public class ShizukuSettings {
         getPreferences().edit().putBoolean(Keys.KEY_AUTO_DISABLE_WIRELESS_DEBUGGING, enabled).apply();
     }
 
+    private static final Object BOOT_RECEIVER_LOCK = new Object();
+
     public static boolean getStartOnBootAdb() {
         return getPreferences().getBoolean(START_ON_BOOT_ADB, false);
     }
 
     public static void setStartOnBootAdb(boolean enabled) {
-        getPreferences().edit().putBoolean(START_ON_BOOT_ADB, enabled).apply();
+        synchronized (BOOT_RECEIVER_LOCK) {
+            getPreferences().edit().putBoolean(START_ON_BOOT_ADB, enabled).apply();
+        }
+    }
+
+    public static void setStartOnBootAdb(Context context, boolean enabled) {
+        synchronized (BOOT_RECEIVER_LOCK) {
+            getPreferences().edit().putBoolean(START_ON_BOOT_ADB, enabled).apply();
+            updateBootReceiver(context);
+        }
     }
 
     public static boolean getStartOnBoot() {
@@ -158,28 +169,36 @@ public class ShizukuSettings {
     }
 
     public static void setStartOnBoot(boolean enabled) {
-        getPreferences().edit().putBoolean(KEEP_START_ON_BOOT, enabled).apply();
+        synchronized (BOOT_RECEIVER_LOCK) {
+            getPreferences().edit().putBoolean(KEEP_START_ON_BOOT, enabled).apply();
+        }
     }
 
     public static void setStartOnBoot(Context context, boolean enabled) {
-        getPreferences().edit().putBoolean(KEEP_START_ON_BOOT, enabled).apply();
-        updateBootReceiver(context);
+        synchronized (BOOT_RECEIVER_LOCK) {
+            getPreferences().edit().putBoolean(KEEP_START_ON_BOOT, enabled).apply();
+            updateBootReceiver(context);
+        }
     }
 
     public static void updateBootReceiver(Context context) {
         if (context == null) return;
-        boolean needed = getPreferences().getBoolean(KEEP_START_ON_BOOT, false);
-        android.content.ComponentName bootCompleteReceiver = new android.content.ComponentName(
-            context.getPackageName(),
-            "moe.shizuku.manager.receiver.BootCompleteReceiver"
-        );
-        try {
-            context.getPackageManager().setComponentEnabledSetting(
-                bootCompleteReceiver,
-                needed ? android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_ENABLED : android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
-                android.content.pm.PackageManager.DONT_KILL_APP
+        synchronized (BOOT_RECEIVER_LOCK) {
+            boolean needed = getPreferences().getBoolean(KEEP_START_ON_BOOT, false)
+                    || getPreferences().getBoolean(START_ON_BOOT_ADB, false);
+            android.content.ComponentName bootCompleteReceiver = new android.content.ComponentName(
+                context.getPackageName(),
+                "moe.shizuku.manager.receiver.BootCompleteReceiver"
             );
-        } catch (Throwable ignored) {
+            try {
+                context.getPackageManager().setComponentEnabledSetting(
+                    bootCompleteReceiver,
+                    needed ? android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_ENABLED : android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+                    android.content.pm.PackageManager.DONT_KILL_APP
+                );
+            } catch (Throwable ignored) {
+                android.util.Log.w("ShizukuSettings", "Failed to update component enabled state", ignored);
+            }
         }
     }
 
@@ -623,7 +642,7 @@ public class ShizukuSettings {
     }
 
     public static void setCrashReportsEnabled(boolean enabled) {
-        getPreferences().edit().putBoolean(Keys.KEY_CRASH_REPORTS_ENABLED, enabled).commit();
+        getPreferences().edit().putBoolean(Keys.KEY_CRASH_REPORTS_ENABLED, enabled).apply();
     }
 
     public static boolean hasCrashReportsConsentPrompted() {
@@ -631,7 +650,7 @@ public class ShizukuSettings {
     }
 
     public static void setCrashReportsConsentPrompted(boolean prompted) {
-        getPreferences().edit().putBoolean(Keys.KEY_CRASH_REPORTS_CONSENT_PROMPTED, prompted).commit();
+        getPreferences().edit().putBoolean(Keys.KEY_CRASH_REPORTS_CONSENT_PROMPTED, prompted).apply();
     }
 
     public static boolean getAutoRestartAfterUpdate() {

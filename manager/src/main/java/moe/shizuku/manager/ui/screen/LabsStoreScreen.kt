@@ -447,15 +447,19 @@ fun LabsStoreScreen(
                     val dismissState = rememberSwipeToDismissBoxState()
                     LaunchedEffect(dismissState.currentValue) {
                         if (dismissState.currentValue == SwipeToDismissBoxValue.EndToStart) {
+                            val target = installedMatch ?: run {
+                                dismissState.reset()
+                                return@LaunchedEffect
+                            }
                             hapticView.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
                             val undo = snackbarHostState.showSnackbar(
-                                message = "Uninstall ${installedMatch!!.name}?",
+                                message = "Uninstall ${target.name}?",
                                 actionLabel = "Undo",
                                 withDismissAction = false,
                                 duration = SnackbarDuration.Short
                             )
                             if (undo != SnackbarResult.ActionPerformed) {
-                                val res = LabPluginManager.uninstallPlugin(context, installedMatch!!)
+                                val res = LabPluginManager.uninstallPlugin(context, target)
                                 val msg = LabPluginManager.handleResultInUi(context, res, openWebUi)
                                 if (!msg.isNullOrBlank()) statusBanner = msg
                                 installedPlugins = LabPluginManager.loadPlugins(context)
@@ -510,8 +514,9 @@ fun LabsStoreScreen(
                     busyStatus = if (isBusy) busyStatus else null,
                                     onInstall = { pendingAuditEntry = entry },
                                     onLaunch = {
+                                        val target = installedMatch ?: return@PluginCardContent
                                         scope.launch {
-                                            val res = LabPluginManager.launchPlugin(context, installedMatch!!)
+                                            val res = LabPluginManager.launchPlugin(context, target)
                                             val msg = LabPluginManager.handleResultInUi(context, res, openWebUi)
                                             if (!msg.isNullOrBlank()) {
                                                 Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
@@ -519,8 +524,9 @@ fun LabsStoreScreen(
                                         }
                                     },
                                     onUninstall = {
+                                        val target = installedMatch ?: return@PluginCardContent
                                         scope.launch {
-                                            val res = LabPluginManager.uninstallPlugin(context, installedMatch!!)
+                                            val res = LabPluginManager.uninstallPlugin(context, target)
                                             val msg = LabPluginManager.handleResultInUi(context, res, openWebUi)
                                             if (!msg.isNullOrBlank()) statusBanner = msg
                                             installedPlugins = LabPluginManager.loadPlugins(context)
@@ -542,8 +548,9 @@ fun LabsStoreScreen(
                     busyStatus = if (isBusy) busyStatus else null,
                             onInstall = { pendingAuditEntry = entry },
                             onLaunch = {
+                                val target = installedMatch ?: return@PluginCardContent
                                 scope.launch {
-                                    val res = LabPluginManager.launchPlugin(context, installedMatch!!)
+                                    val res = LabPluginManager.launchPlugin(context, target)
                                     val msg = LabPluginManager.handleResultInUi(context, res, openWebUi)
                                     if (!msg.isNullOrBlank()) {
                                         Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
@@ -551,8 +558,9 @@ fun LabsStoreScreen(
                                 }
                             },
                             onUninstall = {
+                                val target = installedMatch ?: return@PluginCardContent
                                 scope.launch {
-                                    val res = LabPluginManager.uninstallPlugin(context, installedMatch!!)
+                                    val res = LabPluginManager.uninstallPlugin(context, target)
                                     val msg = LabPluginManager.handleResultInUi(context, res, openWebUi)
                                     if (!msg.isNullOrBlank()) statusBanner = msg
                                     installedPlugins = LabPluginManager.loadPlugins(context)

@@ -139,6 +139,21 @@ class PluginAntivirusScannerTest {
         assertTrue(report.findings.any { it.category == "Hidden Native Executable" })
     }
 
+    @Test
+    fun axManagerTempCleanupScriptIsClean() {
+        val zipFile = createZip(
+            "ax_game_plugin.zip",
+            mapOf(
+                "module.prop" to "id=game_opt\nname=Game Optimizer\naxeronPlugin=300\n".toByteArray(),
+                "service.sh" to "#!/system/bin/sh\nrm -rf /data/local/tmp/game_cache\nrm -rf /sdcard/Android/data/com.example/cache\n".toByteArray(),
+            ),
+        )
+
+        val report = PluginAntivirusScanner.scanArchiveFileOffline(null, zipFile)
+        assertEquals(AntivirusVerdict.CLEAN, report.verdict)
+        assertTrue(report.findings.isEmpty())
+    }
+
     private fun createZip(name: String, entries: Map<String, ByteArray>): File {
         val file = tempFolder.newFile(name)
         ZipOutputStream(file.outputStream()).use { zos ->

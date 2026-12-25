@@ -98,7 +98,8 @@ public class ShizukuService extends Service<ShizukuUserServiceManager, ShizukuCl
     private final Handler mainHandler = new Handler(Looper.myLooper());
     private final ShizukuClientManager clientManager;
     private final ShizukuConfigManager configManager;
-    private final int managerAppId;
+    private final TimedLeaseTracker timedLeaseTracker = new TimedLeaseTracker();
+    private volatile int managerAppId;
     private Runnable heartbeatRunnable;
 
     public ShizukuService() {
@@ -217,9 +218,23 @@ public class ShizukuService extends Service<ShizukuUserServiceManager, ShizukuCl
         return new ShizukuConfigManager();
     }
 
+    private boolean isManagerUid(int callingUid) {
+        int appId = UserHandleCompat.getAppId(callingUid);
+        if (appId == UserHandleCompat.getAppId(managerAppId)) {
+            return true;
+        }
+        ApplicationInfo current = getManagerApplicationInfo();
+        if (current != null && appId == UserHandleCompat.getAppId(current.uid)) {
+            LOGGER.i("managerAppId updated after manager reinstall: %d -> %d", managerAppId, current.uid);
+            managerAppId = current.uid;
+            return true;
+        }
+        return false;
+    }
+
     @Override
     public boolean checkCallerManagerPermission(String func, int callingUid, int callingPid) {
-        return UserHandleCompat.getAppId(callingUid) == managerAppId;
+        return isManagerUid(callingUid);
     }
 
     private int checkCallingPermission() {
@@ -235,7 +250,7 @@ public class ShizukuService extends Service<ShizukuUserServiceManager, ShizukuCl
 
     @Override
     public boolean checkCallerPermission(String func, int callingUid, int callingPid, @Nullable ClientRecord clientRecord) {
-        if (UserHandleCompat.getAppId(callingUid) == managerAppId) {
+        if (isManagerUid(callingUid)) {
             return true;
         }
         if (clientRecord == null && checkCallingPermission() == PackageManager.PERMISSION_GRANTED) {
@@ -317,6 +332,9 @@ public class ShizukuService extends Service<ShizukuUserServiceManager, ShizukuCl
             reply.putBoolean(BIND_APPLICATION_PERMISSION_GRANTED, Objects.requireNonNull(clientRecord).allowed);
             reply.putBoolean(BIND_APPLICATION_SHOULD_SHOW_REQUEST_PERMISSION_RATIONALE, false);
         } else {
+            Objects.requireNonNull(clientRecord).allowed = true;
+            reply.putBoolean(BIND_APPLICATION_PERMISSION_GRANTED, true);
+            reply.putBoolean(BIND_APPLICATION_SHOULD_SHOW_REQUEST_PERMISSION_RATIONALE, false);
             try {
                 Android17Compat.grantRuntimePermission(MANAGER_APPLICATION_ID,
                         WRITE_SECURE_SETTINGS, UserHandleCompat.getUserId(callingUid));
@@ -363,7 +381,7 @@ public class ShizukuService extends Service<ShizukuUserServiceManager, ShizukuCl
 
     @Override
     public void dispatchPermissionConfirmationResult(int requestUid, int requestPid, int requestCode, Bundle data) throws RemoteException {
-        if (UserHandleCompat.getAppId(Binder.getCallingUid()) != managerAppId) {
+        if (!isManagerUid(Binder.getCallingUid())) {
             LOGGER.w("dispatchPermissionConfirmationResult called not from the manager package");
             return;
         }
@@ -374,6 +392,7 @@ public class ShizukuService extends Service<ShizukuUserServiceManager, ShizukuCl
 
         boolean allowed = data.getBoolean(REQUEST_PERMISSION_REPLY_ALLOWED);
         boolean onetime = data.getBoolean(REQUEST_PERMISSION_REPLY_IS_ONETIME);
+        long timedDurationMs = data.getLong(TimedLeaseTracker.EXTRA_PERMISSION_DURATION_MS, 0L);
 
         LOGGER.i("dispatchPermissionConfirmationResult: uid=%d, pid=%d, requestCode=%d, allowed=%s, onetime=%s",
                 requestUid, requestPid, requestCode, Boolean.toString(allowed), Boolean.toString(onetime));
@@ -392,8 +411,13 @@ public class ShizukuService extends Service<ShizukuUserServiceManager, ShizukuCl
             }
         }
 
-        if (!onetime) {
-            configManager.update(requestUid, packages, ConfigManager.MASK_PERMISSION, allowed ? ConfigManager.FLAG_ALLOWED : ConfigManager.FLAG_DENIED);
+        if (allowed && timedDurationMs > 0L) {
+            timedLeaseTracker.grant(requestUid, timedDurationMs);
+        } else {
+            timedLeaseTracker.revoke(requestUid);
+            if (!onetime) {
+                configManager.update(requestUid, packages, ConfigManager.MASK_PERMISSION, allowed ? ConfigManager.FLAG_ALLOWED : ConfigManager.FLAG_DENIED);
+            }
         }
 
         if (!onetime && allowed) {
@@ -415,6 +439,10 @@ public class ShizukuService extends Service<ShizukuUserServiceManager, ShizukuCl
     }
 
     private int getFlagsForUidInternal(int uid, int mask, boolean allowRuntimePermission) {
+        if ((mask & ConfigManager.MASK_PERMISSION) != 0 && timedLeaseTracker.isAuthorized(uid)) {
+            return ConfigManager.FLAG_ALLOWED;
+        }
+
         ShizukuConfig.PackageEntry entry = (ShizukuConfig.PackageEntry) configManager.find(uid);
         if (entry != null) {
             return entry.flags & mask;
@@ -442,7 +470,7 @@ public class ShizukuService extends Service<ShizukuUserServiceManager, ShizukuCl
 
     @Override
     public int getFlagsForUid(int uid, int mask) {
-        if (UserHandleCompat.getAppId(Binder.getCallingUid()) != managerAppId) {
+        if (!isManagerUid(Binder.getCallingUid())) {
             LOGGER.w("updateFlagsForUid is allowed to be called only from the manager");
             return 0;
         }
@@ -451,7 +479,7 @@ public class ShizukuService extends Service<ShizukuUserServiceManager, ShizukuCl
 
     @Override
     public void updateFlagsForUid(int uid, int mask, int value) throws RemoteException {
-        if (UserHandleCompat.getAppId(Binder.getCallingUid()) != managerAppId) {
+        if (!isManagerUid(Binder.getCallingUid())) {
             LOGGER.w("updateFlagsForUid is allowed to be called only from the manager");
             return;
         }
@@ -466,6 +494,7 @@ public class ShizukuService extends Service<ShizukuUserServiceManager, ShizukuCl
                 if (allowed) {
                     record.allowed = true;
                 } else {
+                    timedLeaseTracker.revoke(uid);
                     record.allowed = false;
                     ActivityManagerApis.forceStopPackageNoThrow(record.packageName, UserHandleCompat.getUserId(record.uid));
                     onPermissionRevoked(record.packageName);
@@ -532,7 +561,7 @@ public class ShizukuService extends Service<ShizukuUserServiceManager, ShizukuCl
     @Override
     public boolean onTransact(int code, Parcel data, Parcel reply, int flags) throws RemoteException {
         if (code == ServerConstants.BINDER_TRANSACTION_getApplications) {
-            if (UserHandleCompat.getAppId(Binder.getCallingUid()) != managerAppId
+            if (!isManagerUid(Binder.getCallingUid())
                     && checkCallingPermission() != PackageManager.PERMISSION_GRANTED) {
                 reply.writeException(new SecurityException("Permission denied"));
                 return true;
@@ -544,7 +573,7 @@ public class ShizukuService extends Service<ShizukuUserServiceManager, ShizukuCl
             result.writeToParcel(reply, android.os.Parcelable.PARCELABLE_WRITE_RETURN_VALUE);
             return true;
         } else if (code == ServerConstants.BINDER_TRANSACTION_setNightDogEnabled) {
-            if (UserHandleCompat.getAppId(Binder.getCallingUid()) != managerAppId) {
+            if (!isManagerUid(Binder.getCallingUid())) {
                 reply.writeException(new SecurityException("Permission denied"));
                 return true;
             }
@@ -556,7 +585,7 @@ public class ShizukuService extends Service<ShizukuUserServiceManager, ShizukuCl
             reply.writeNoException();
             return true;
         } else if (code == ServerConstants.BINDER_TRANSACTION_getNightDogEnabled) {
-            if (UserHandleCompat.getAppId(Binder.getCallingUid()) != managerAppId) {
+            if (!isManagerUid(Binder.getCallingUid())) {
                 reply.writeException(new SecurityException("Permission denied"));
                 return true;
             }

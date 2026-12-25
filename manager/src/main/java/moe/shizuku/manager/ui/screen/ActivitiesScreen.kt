@@ -307,7 +307,7 @@ fun ActivitiesScreen(bottomPadding: Dp, onBack: () -> Unit) {
                         }
                     }
                 ) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null)
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
                 }
             },
             actions = {

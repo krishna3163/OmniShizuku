@@ -10,7 +10,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Snackbar
 import androidx.compose.material3.SnackbarHost
@@ -75,14 +75,12 @@ fun OmniLinearProgress(
     modifier: Modifier = Modifier
 ) {
     if (progress != null) {
-        LinearProgressIndicator(
+        LinearWavyProgressIndicator(
             progress = { progress.coerceIn(0f, 1f) },
-            strokeCap = StrokeCap.Round,
             modifier = modifier.fillMaxWidth()
         )
     } else {
-        LinearProgressIndicator(
-            strokeCap = StrokeCap.Round,
+        LinearWavyProgressIndicator(
             modifier = modifier.fillMaxWidth()
         )
     }

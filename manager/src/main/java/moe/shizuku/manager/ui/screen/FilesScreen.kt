@@ -52,7 +52,7 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -265,7 +265,7 @@ fun FilesScreen(bottomPadding: Dp, onBack: () -> Unit) {
                 windowInsets = WindowInsets(0.dp, 0.dp, 0.dp, 0.dp),
                 navigationIcon = {
                     IconButton(onClick = { selected = emptySet() }) {
-                        Icon(Icons.Outlined.Close, contentDescription = null)
+                        Icon(Icons.Outlined.Close, contentDescription = "Close")
                     }
                 },
                 actions = {
@@ -278,7 +278,7 @@ fun FilesScreen(bottomPadding: Dp, onBack: () -> Unit) {
                         )
                     }
                     IconButton(onClick = { actionsMenu = true }) {
-                        Icon(Icons.Outlined.MoreVert, contentDescription = null)
+                        Icon(Icons.Outlined.MoreVert, contentDescription = "More options")
                     }
                     DropdownMenu(expanded = actionsMenu, onDismissRequest = { actionsMenu = false }) {
                         DropdownMenuItem(
@@ -381,7 +381,7 @@ fun FilesScreen(bottomPadding: Dp, onBack: () -> Unit) {
                 windowInsets = WindowInsets(0.dp, 0.dp, 0.dp, 0.dp),
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null)
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
                     }
                 },
                 actions = {
@@ -827,7 +827,7 @@ private fun ProgressDialog(progress: FileOperations.Progress, onCancel: () -> Un
                     // first part of the work, and a bar at zero would say it had not started.
                     LoadingIndicator()
                 } else {
-                    LinearProgressIndicator(
+                    LinearWavyProgressIndicator(
                         progress = { fraction },
                         modifier = Modifier
                             .fillMaxWidth()

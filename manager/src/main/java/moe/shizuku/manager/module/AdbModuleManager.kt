@@ -259,6 +259,17 @@ object AdbModuleManager {
                     onProgress(1.0f)
                     readModule(target) ?: module
                 }
+                if (installedModule.enabled &&
+                    installedModule.hasService &&
+                    ModuleSettings.canRunService(installedModule) &&
+                    ModuleSettings.canRunBackground(installedModule) &&
+                    Shizuku.pingBinder()
+                ) {
+                    val daemonRes = startBackgroundServiceDaemon(installedModule)
+                    if (daemonRes.exitCode == 0) {
+                        onLog("- Started background service daemon (${installedModule.id}).")
+                    }
+                }
                 notifyModulesChanged()
                 installedModule
             }
@@ -271,13 +282,22 @@ object AdbModuleManager {
         val disableFile = module.directory.resolve(DISABLE_FILE)
         if (enabled) {
             disableFile.delete()
+            if (module.hasService &&
+                ModuleSettings.canRunService(module) &&
+                ModuleSettings.canRunBackground(module) &&
+                Shizuku.pingBinder()
+            ) {
+                startBackgroundServiceDaemon(module.copy(enabled = true))
+            }
         } else {
             disableFile.writeText("disabled")
+            AxPluginRuntimeStaging.stopPluginProcesses(module.id)
         }
         notifyModulesChanged()
     }
 
     suspend fun delete(module: AdbModule) = withContext(Dispatchers.IO) {
+        AxPluginRuntimeStaging.stopPluginProcesses(module.id)
         ModuleSettings.setModuleTrusted(module.id, false)
         module.directory.deleteRecursively()
         notifyModulesChanged()
@@ -330,6 +350,7 @@ object AdbModuleManager {
         uri: Uri,
         displayName: String = "ZIP Module",
         deleteFile: File? = null,
+        allowAntivirusOverride: Boolean = false,
         onFinished: (Result<AdbModule>) -> Unit = {}
     ) {
         val appContext = context.applicationContext
@@ -352,7 +373,8 @@ object AdbModuleManager {
                     context = appContext,
                     uri = uri,
                     onLog = ::appendConsoleLine,
-                    onProgress = ::updateConsoleProgress
+                    onProgress = ::updateConsoleProgress,
+                    allowAntivirusOverride = allowAntivirusOverride
                 )
             }
             try {
@@ -451,6 +473,116 @@ object AdbModuleManager {
                         module = null,
                         succeeded = false,
                         exitCode = 1
+                    )
+                }
+            )
+            onFinished(result)
+        }
+    }
+
+    fun launchInstallFromUrl(
+        context: Context,
+        title: String,
+        zipUrl: String,
+        axManagerSource: Boolean = false,
+        allowAntivirusOverride: Boolean = false,
+        onFinished: (Result<AdbModule>) -> Unit = {}
+    ) {
+        val appContext = context.applicationContext
+        val safeFileName = title.replace(Regex("[^a-zA-Z0-9._-]"), "_").take(48).ifBlank { "plugin" }
+        beginConsoleSession(
+            moduleId = "install",
+            moduleName = title,
+            kind = ConsoleKind.INSTALL,
+            subtitle = "$safeFileName.zip",
+            initialBanner = buildString {
+                appendLine("*********************************************************")
+                appendLine("* OmniShizuku Module Installer")
+                appendLine("* Plugin: $title")
+                appendLine("* Source: $zipUrl")
+                appendLine("*********************************************************")
+            },
+            progress = 0.02f
+        )
+        operationScope.launch {
+            val result = runCatching {
+                withContext(Dispatchers.IO) {
+                    appendConsoleLine("- Downloading $title...")
+                    val client = moe.shizuku.manager.utils.SharedHttpClient.instance.newBuilder()
+                        .connectTimeout(15, TimeUnit.SECONDS)
+                        .readTimeout(30, TimeUnit.SECONDS)
+                        .build()
+                    val request = Request.Builder().url(zipUrl).build()
+                    val cacheDir = File(appContext.cacheDir, "module_zips").apply { mkdirs() }
+                    val zipFile = File(cacheDir, "$safeFileName-${System.currentTimeMillis()}.zip")
+                    try {
+                        client.newCall(request).execute().use { resp ->
+                            if (!resp.isSuccessful) throw IllegalStateException("Download failed: HTTP ${resp.code}")
+                            val body = resp.body ?: throw IllegalStateException("Empty response body")
+                            val total = body.contentLength()
+                            body.byteStream().use { input ->
+                                zipFile.outputStream().use { output ->
+                                    val buffer = ByteArray(8192)
+                                    var downloaded = 0L
+                                    var nextMilestone = 25
+                                    while (true) {
+                                        val read = input.read(buffer)
+                                        if (read <= 0) break
+                                        output.write(buffer, 0, read)
+                                        downloaded += read
+                                        if (total > 0L) {
+                                            val pct = ((downloaded * 100L) / total).toInt().coerceIn(0, 100)
+                                            updateConsoleProgress(0.05f + (pct / 100f) * 0.70f)
+                                            if (pct >= nextMilestone && nextMilestone <= 100) {
+                                                appendConsoleLine("  ↳ $pct% (${formatBytes(downloaded)} / ${formatBytes(total)})")
+                                                nextMilestone += 25
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        appendConsoleLine("- Downloaded ${zipFile.name} (${formatBytes(zipFile.length())})")
+                        val installed = install(
+                            context = appContext,
+                            uri = Uri.fromFile(zipFile),
+                            onLog = ::appendConsoleLine,
+                            onProgress = ::updateConsoleProgress,
+                            allowAntivirusOverride = allowAntivirusOverride
+                        )
+                        if (axManagerSource) {
+                            ModuleSettings.markAxManagerModule(installed.id)
+                            ModuleSettings.setModuleTrusted(installed.id, true)
+                        }
+                        installed
+                    } finally {
+                        runCatching { zipFile.delete() }
+                    }
+                }
+            }
+            result.fold(
+                onSuccess = { installed ->
+                    appendConsoleLine("---------------------------------------------------------")
+                    appendConsoleLine("[✓] Installed ${installed.name} (${installed.id})")
+                    appendConsoleLine("*********************************************************")
+                    completeConsoleSession(
+                        moduleId = installed.id,
+                        moduleName = installed.name,
+                        module = installed,
+                        succeeded = true,
+                        exitCode = 0
+                    )
+                },
+                onFailure = { err ->
+                    appendConsoleLine("---------------------------------------------------------")
+                    appendConsoleLine("[!] Install failed: ${err.message ?: err.javaClass.simpleName}")
+                    appendConsoleLine("*********************************************************")
+                    completeConsoleSession(
+                        moduleId = "install",
+                        moduleName = title,
+                        module = null,
+                        succeeded = false,
+                        exitCode = -1
                     )
                 }
             )
@@ -618,9 +750,73 @@ object AdbModuleManager {
             listModules(context)
                 .filter { it.enabled && it.hasService && ModuleSettings.canRunService(it) && ModuleSettings.canRunBackground(it) }
                 .mapNotNull { module ->
-                    runCatching { module to runService(module) }.getOrNull()
+                    runCatching { module to startBackgroundServiceDaemon(module) }.getOrNull()
                 }
         }
+
+    /**
+     * Launches a module's `service.sh` detached in the background (`nohup ... &`) so long-running
+     * AxManager/game-plugin daemons stay alive instead of being killed by [SCRIPT_TIMEOUT_SECONDS].
+     */
+    private fun startBackgroundServiceDaemon(module: AdbModule): ModuleActionResult {
+        if (!module.enabled) {
+            return ModuleActionResult(exitCode = -1, stdout = "", stderr = "Module is disabled.")
+        }
+        val script = module.serviceScript?.takeIf { it.isFile }
+            ?: return ModuleActionResult(exitCode = -1, stdout = "", stderr = "This module has no service script.")
+        val binder = Shizuku.getBinder()
+        if (binder == null || !binder.isBinderAlive) {
+            return ModuleActionResult(exitCode = -1, stdout = "", stderr = "OmniShizuku service is not running.")
+        }
+
+        AxPluginRuntimeStaging.stopPluginProcesses(module.id)
+        val service = IShizukuService.Stub.asInterface(binder)
+        val arch = android.os.Build.SUPPORTED_ABIS.firstOrNull() ?: "arm64-v8a"
+        val stagedDir = AxPluginRuntimeStaging.stagePluginIfPossible(module)
+        val effectiveModuleDir = stagedDir ?: module.directory.absolutePath
+        val effectiveScriptArg = if (stagedDir != null) {
+            val rel = runCatching { script.canonicalFile.toRelativeString(module.directory.canonicalFile).replace('\\', '/') }
+                .getOrDefault(script.name)
+            "$stagedDir/$rel"
+        } else {
+            script.absolutePath
+        }
+        val env = AxBridgeProtocol.buildEnvironmentMap(
+            moduleId = module.id,
+            moduleDir = effectiveModuleDir,
+            accessMode = ModuleSettings.getAccessMode(),
+            trusted = ModuleSettings.isModuleTrusted(module.id),
+            backgroundAllowed = ModuleSettings.canRunBackground(module),
+            arch = arch
+        ).map { (k, v) -> "$k=$v" }.toTypedArray()
+
+        val logPath = "$effectiveModuleDir/service_daemon.log"
+        val innerCmd = buildString {
+            appendLine(SHELL_HELPER_PRELUDE)
+            appendLine("cd \"\$MODDIR\" 2>/dev/null || true")
+            append("sh ")
+            append(AxBridgeProtocol.shellQuote(effectiveScriptArg))
+        }
+        val runnerScript = "nohup sh -c ${AxBridgeProtocol.shellQuote(innerCmd)} ${AxBridgeProtocol.shellQuote(effectiveScriptArg)} >${AxBridgeProtocol.shellQuote(logPath)} 2>&1 </dev/null &"
+
+        return try {
+            val remote = service.newProcess(
+                arrayOf("sh", "-c", runnerScript, effectiveScriptArg),
+                env,
+                effectiveModuleDir
+            )
+            runCatching { ParcelFileDescriptor.AutoCloseOutputStream(remote.getOutputStream()).close() }
+            runCatching { remote.getInputStream().close() }
+            runCatching { remote.getErrorStream().close() }
+            val finished = runCatching {
+                remote.waitForTimeout(10L, TimeUnit.SECONDS.name)
+            }.getOrDefault(false)
+            val exitCode = if (finished) runCatching { remote.exitValue() }.getOrDefault(0) else 0
+            ModuleActionResult(exitCode = exitCode, stdout = "Started background service daemon.", stderr = "")
+        } catch (e: Exception) {
+            ModuleActionResult(exitCode = -1, stdout = "", stderr = e.message ?: e::class.java.simpleName)
+        }
+    }
 
     fun resetServiceRunGuard() {
         servicesStartedForBinder = false
@@ -654,6 +850,7 @@ object AdbModuleManager {
         module.logsDir.mkdirs()
 
         val scriptContent = try {
+            require(script.length() <= 2L * 1024L * 1024L) { "Script exceeds 2 MiB limit" }
             val bytes = script.readBytes()
             var text = String(bytes, Charsets.UTF_8)
             if (text.startsWith("\uFEFF")) text = text.substring(1)
@@ -706,7 +903,8 @@ object AdbModuleManager {
             return ModuleActionResult(exitCode = -1, stdout = "", stderr = message)
         }
         val hasShizukuPermission = runCatching {
-            Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED
+            Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED ||
+                Shizuku.getUid() >= 0
         }.getOrDefault(false)
         if (!hasShizukuPermission) {
             val message = "Shizuku permission is not granted to OmniShizuku. Grant Shizuku permission to OmniShizuku and retry."
@@ -1211,6 +1409,7 @@ object AdbModuleManager {
                     "KSU" to "true"
                 )
             ).map { (k, v) -> "$k=$v" }.toTypedArray()
+            require(script.length() <= 2L * 1024L * 1024L) { "Script exceeds 2 MiB limit" }
             val scriptText = String(script.readBytes(), Charsets.UTF_8)
                 .removePrefix("\uFEFF")
                 .replace("\r\n", "\n")
@@ -1263,6 +1462,15 @@ object AdbModuleManager {
         set_perm_recursive() {
             find "${'$'}1" -type d -exec chmod "${'$'}4" {} + 2>/dev/null || true
             find "${'$'}1" -type f -exec chmod "${'$'}5" {} + 2>/dev/null || true
+        }
+        command -v notify >/dev/null 2>&1 || notify() {
+            local TITLE="${'$'}{1:-${'$'}{AXERON_PLUGIN:-OmniShizuku}}"
+            local MSG="${'$'}{2:-${'$'}1}"
+            [ -z "${'$'}2" ] && TITLE="${'$'}{AXERON_PLUGIN:-OmniShizuku}"
+            cmd notification post -S bigtext -t "${'$'}TITLE" "axeron_${'$'}{AXERON_PLUGIN:-plugin}" "${'$'}MSG" >/dev/null 2>&1 || true
+        }
+        command -v toast >/dev/null 2>&1 || toast() {
+            notify "${'$'}{AXERON_PLUGIN:-OmniShizuku}" "${'$'}*"
         }
     """.trimIndent()
 
@@ -1356,7 +1564,14 @@ object AdbModuleManager {
     }
 
     private fun readStreamTail(inputStream: java.io.InputStream): String {
-        return inputStream.bufferedReader(Charsets.UTF_8).use { reader ->
+        return java.io.BufferedReader(
+            java.io.InputStreamReader(
+                inputStream,
+                Charsets.UTF_8.newDecoder()
+                    .onMalformedInput(java.nio.charset.CodingErrorAction.REPLACE)
+                    .onUnmappableCharacter(java.nio.charset.CodingErrorAction.REPLACE)
+            )
+        ).use { reader ->
             val buffer = CharArray(8192)
             val tail = StringBuilder()
             while (true) {

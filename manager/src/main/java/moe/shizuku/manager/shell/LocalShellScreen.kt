@@ -10,6 +10,7 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.widget.Toast
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
@@ -47,6 +48,7 @@ import moe.shizuku.manager.utils.ShizukuStateMachine
 import moe.shizuku.manager.security.SensitiveClipboard
 
 private const val PREFS = "local_shell"
+private val LOCAL_SHELL_REDACT_REGEX = Regex("""(?i)(token|password|passwd|secret|key|auth)=([^\s]+)""")
 
 /** Local shell preferences that do not require Shizuku. */
 object LocalShellManager {
@@ -119,7 +121,7 @@ fun LocalShellScreen(
     }
 
     fun redactCommand(raw: String): String =
-        raw.replace(Regex("""(?i)(token|password|passwd|secret|key|auth)=([^\s]+)"""), "$1=***")
+        raw.replace(LOCAL_SHELL_REDACT_REGEX, "$1=***")
 
     fun executeCommand(cmd: String) {
         val trimmed = cmd.trim()
@@ -214,14 +216,18 @@ fun LocalShellScreen(
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             item {
-                Text(
-                    text = "Command Console",
-                    style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.Bold
-                )
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Icon(Icons.Outlined.Terminal, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
+                    Text(
+                        text = "Command Console",
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+                Spacer(Modifier.height(4.dp))
                 Text(
                     text = "Run shell commands directly in the local process sandbox or elevate through Shizuku ADB / Root.",
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
@@ -268,19 +274,31 @@ fun LocalShellScreen(
             item {
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
-                    shape = MaterialTheme.shapes.medium,
-                    color = if (shizukuRunning) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh
+                    shape = RoundedCornerShape(14.dp),
+                    color = if (shizukuRunning) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f) else MaterialTheme.colorScheme.surfaceContainerHigh,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
                 ) {
-                    Text(
-                        text = if (shizukuRunning) {
-                            "Shizuku is running. ADB and Root backends are available when granted."
-                        } else {
-                            "Shizuku is not running. Local Process still works in the app sandbox; elevated commands are unavailable."
-                        },
+                    Row(
                         modifier = Modifier.padding(12.dp),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = if (shizukuRunning) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Icon(
+                            Icons.Outlined.Info,
+                            contentDescription = null,
+                            tint = if (shizukuRunning) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Text(
+                            text = if (shizukuRunning) {
+                                "Shizuku is running. ADB and Root backends are available when granted."
+                            } else {
+                                "Shizuku is not running. Local Process still works in the app sandbox; elevated commands are unavailable."
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = if (shizukuRunning) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                 }
             }
 
@@ -293,6 +311,7 @@ fun LocalShellScreen(
                     placeholder = { Text("e.g. pm list packages, getprop, dumpsys") },
                     singleLine = false,
                     maxLines = 3,
+                    shape = RoundedCornerShape(16.dp),
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
                     keyboardActions = KeyboardActions(onSend = { executeCommand(commandText) }),
                     trailingIcon = {
@@ -374,24 +393,27 @@ fun LocalShellScreen(
 
             // Terminal Output Window
             item {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(MaterialTheme.colorScheme.surfaceContainerHighest)
-                        .padding(12.dp)
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(18.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
                 ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = "Terminal Output",
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
+                    Column(modifier = Modifier.padding(14.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Icon(Icons.Outlined.Terminal, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
+                                Text(
+                                    text = "Terminal Output",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                            }
 
                         Row(
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -427,7 +449,9 @@ fun LocalShellScreen(
                             value = outputFilter,
                             onValueChange = { outputFilter = it },
                             placeholder = { Text("Filter output...") },
+                            trailingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
                             singleLine = true,
+                            shape = RoundedCornerShape(14.dp),
                             modifier = Modifier.weight(1f)
                         )
                         if (isRunning) {
@@ -499,15 +523,19 @@ fun LocalShellScreen(
                     }
                 }
             }
+            }
 
             // Quick Presets
             item {
-                Spacer(modifier = Modifier.height(8.dp))
-                Text(
-                    text = "Quick Presets",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold
-                )
+                Spacer(modifier = Modifier.height(4.dp))
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Icon(Icons.Outlined.PlaylistPlay, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
+                    Text(
+                        text = "Quick Presets",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
                 Text(
                     text = "Tap any preset to load and execute it immediately.",
                     style = MaterialTheme.typography.bodySmall,
@@ -516,31 +544,58 @@ fun LocalShellScreen(
             }
 
             items(QUICK_PRESETS) { preset ->
-                SegmentedListItem(
-                    headlineContent = { Text(preset.title) },
-                    supportingContent = { Text("${preset.command} — ${preset.description}") },
-                    trailingContent = {
-                        Icon(
-                            Icons.Outlined.PlayCircleOutline,
-                            contentDescription = "Execute ${preset.title}",
-                            tint = OmniTokens.brandPrimary()
-                        )
-                    },
+                Surface(
                     onClick = {
                         commandText = preset.command
                         executeCommand(preset.command)
+                    },
+                    shape = RoundedCornerShape(16.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Text(preset.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                            Text(
+                                "${preset.command} — ${preset.description}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainerHighest,
+                            modifier = Modifier.size(34.dp)
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    Icons.Outlined.PlayArrow,
+                                    contentDescription = "Execute ${preset.title}",
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                        }
                     }
-                )
+                }
             }
 
             // IntentShell Section
             item {
-                Spacer(modifier = Modifier.height(12.dp))
-                Text(
-                    text = "IntentShell Settings",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold
-                )
+                Spacer(modifier = Modifier.height(6.dp))
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Icon(Icons.Outlined.VpnKey, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
+                    Text(
+                        text = "IntentShell Settings",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
                 Text(
                     text = "Execute raw adb commands on-demand through intents. Locks for 5 minutes after usage of a wrong access key.",
                     style = MaterialTheme.typography.bodySmall,
@@ -549,9 +604,11 @@ fun LocalShellScreen(
             }
 
             item {
-                Card(
+                Surface(
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(16.dp)
+                    shape = RoundedCornerShape(18.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
                 ) {
                     Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         OmniSwitchRow(

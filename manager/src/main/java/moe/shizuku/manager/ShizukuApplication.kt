@@ -5,6 +5,7 @@ import android.content.Context
 import android.os.Build
 import android.util.Log
 import androidx.appcompat.app.AppCompatDelegate
+import androidx.work.Configuration
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -20,7 +21,10 @@ import rikka.material.app.LocaleDelegate
 val application: ShizukuApplication
     get() = ShizukuApplication.application
 
-class ShizukuApplication : Application() {
+class ShizukuApplication : Application(), Configuration.Provider {
+
+    override val workManagerConfiguration: Configuration
+        get() = Configuration.Builder().build()
 
     override fun attachBaseContext(base: Context?) {
         super.attachBaseContext(base)
@@ -116,8 +120,10 @@ class ShizukuApplication : Application() {
         // Defer disk I/O, WorkManager SQLite init, Binder IPC, and non-critical module
         // initialization off the main thread onto the shared background scope to keep cold startup fast.
         startupScope.launch {
-            runCatching { io.sentry.android.core.SentryAndroid.init(this@ShizukuApplication) }
-                .onFailure { Log.w("ShizukuApplication", "SentryAndroid init failed", it) }
+            if (isUserUnlockedCompat()) {
+                runCatching { io.sentry.android.core.SentryAndroid.init(this@ShizukuApplication) }
+                    .onFailure { Log.w("ShizukuApplication", "SentryAndroid init failed", it) }
+            }
             runCatching { moe.shizuku.manager.service.WatchdogManager.reconcileService(this@ShizukuApplication) }
             runCatching { moe.shizuku.manager.service.SheveryNotificationManager.setup(this@ShizukuApplication) }
             runCatching { moe.shizuku.manager.service.StartupNotificationManager.setup(this@ShizukuApplication) }
@@ -129,7 +135,9 @@ class ShizukuApplication : Application() {
             }
             runCatching { moe.shizuku.manager.receiver.WatchdogAlarmReceiver.schedule(this@ShizukuApplication) }
             runCatching { ShizukuSettings.updateBootReceiver(this@ShizukuApplication) }
-            runCatching { moe.shizuku.manager.worker.AdbNetworkObserver.register(this@ShizukuApplication) }
+            if (isUserUnlockedCompat()) {
+                runCatching { moe.shizuku.manager.worker.AdbNetworkObserver.register(this@ShizukuApplication) }
+            }
             runCatching { getExternalFilesDir(null)?.mkdirs() }
             runCatching { getExternalMediaDirs()?.firstOrNull()?.mkdirs() }
             runCatching { moe.shizuku.manager.legacy.LegacyRishCompatibilityManager.init(this@ShizukuApplication) }

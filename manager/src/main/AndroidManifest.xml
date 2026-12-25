@@ -46,6 +46,7 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
     <uses-permission
         android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE"
         tools:targetApi="34" />
@@ -134,9 +135,9 @@
         android:label="@string/permission_group_label" />
 
     <permission
-        android:name="com.krishna.omnishizuku.permission.MANAGER"
+        android:name="${applicationId}.permission.MANAGER"
         android:protectionLevel="signature" />
-    <uses-permission android:name="com.krishna.omnishizuku.permission.MANAGER" />
+    <uses-permission android:name="${applicationId}.permission.MANAGER" />
 
 
     <permission
@@ -182,6 +183,18 @@
         <meta-data
             android:name="moe.shizuku.manager.STEALTH_LABEL"
             android:value="SheveryStealthLabelPlaceholder32" />
+
+        <!-- Disable eager WorkManagerInitializer so directBootAware startup does not access CE storage before unlock. -->
+        <provider
+            android:name="androidx.startup.InitializationProvider"
+            android:authorities="${applicationId}.androidx-startup"
+            android:exported="false"
+            tools:node="merge">
+            <meta-data
+                android:name="androidx.work.WorkManagerInitializer"
+                android:value="androidx.startup"
+                tools:node="remove" />
+        </provider>
         <meta-data
             android:name="firebase_crashlytics_collection_enabled"
             android:value="false" />
@@ -190,7 +203,7 @@
             android:value="false" />
         <meta-data
             android:name="io.sentry.dsn"
-            android:value="https://cf2db274009e40cca3e305a0b132ff8b@app.glitchtip.com/30542" />
+            android:value="${sentryDsn}" />
         <meta-data
             android:name="io.sentry.traces.sample-rate"
             android:value="0.01" />
@@ -386,6 +399,12 @@
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="Handles wireless ADB pairing flow, including mDNS discovery, user code entry, and TLS handshake with the remote device." />
         </service>
+
+        <service
+            android:name=".labs.locationsimulation.LocationSimulationService"
+            android:enabled="true"
+            android:exported="false"
+            android:foregroundServiceType="location" />
 
         <service
             android:name=".dhizuku.DhizukuService"
@@ -853,6 +872,7 @@
         <activity
             android:name=".labs.freezer.FreezerShortcutActivity"
             android:exported="true"
+            android:permission="${applicationId}.permission.MANAGER"
             android:theme="@android:style/Theme.Translucent.NoTitleBar" />
 
         <service
@@ -886,9 +906,10 @@
 
         <receiver
             android:name=".labs.enforcedoze.EnforceDozeAutomationReceiver"
-            android:exported="true">
+            android:exported="true"
+            android:permission="${applicationId}.permission.MANAGER">
             <intent-filter>
-                <action android:name="com.krishna.omnishizuku.ACTION_ENFORCE_DOZE" />
+                <action android:name="${applicationId}.ACTION_ENFORCE_DOZE" />
             </intent-filter>
         </receiver>
 
@@ -931,6 +952,7 @@
         <service android:name=".tile.CustomAppTile2Service" android:icon="@drawable/ic_tile_custom_app" android:label="Custom App 2" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE" android:exported="true"><intent-filter><action android:name="android.service.quicksettings.action.QS_TILE"/></intent-filter></service>
         <service android:name=".tile.CustomAppTile3Service" android:icon="@drawable/ic_tile_custom_app" android:label="Custom App 3" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE" android:exported="true"><intent-filter><action android:name="android.service.quicksettings.action.QS_TILE"/></intent-filter></service>
         <service android:name=".tile.CustomAppTile4Service" android:icon="@drawable/ic_tile_custom_app" android:label="Custom App 4" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE" android:exported="true"><intent-filter><action android:name="android.service.quicksettings.action.QS_TILE"/></intent-filter></service>
+        <service android:name=".optimizer.AxeronQuickBoostTileService" android:icon="@drawable/ic_tile_developer" android:label="Quick Boost" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE" android:exported="true"><intent-filter><action android:name="android.service.quicksettings.action.QS_TILE"/></intent-filter></service>
 
         <!-- Defer ML Kit cold-start ContentProvider initialization until GeminiNanoAssistantEngine runs on Dispatchers.IO -->
         <provider

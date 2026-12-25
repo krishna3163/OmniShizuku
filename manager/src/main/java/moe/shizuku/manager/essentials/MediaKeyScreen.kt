@@ -62,31 +62,31 @@ object VolumeSkipperEngine {
             ?: ButtonRemapController.ButtonAction.PREV_TRACK.name
 
     fun setEnabled(context: Context, enabled: Boolean) {
-        getPrefs(context).edit().putBoolean(ButtonRemapController.KEY_ENABLED, enabled).commit()
+        getPrefs(context).edit().putBoolean(ButtonRemapController.KEY_ENABLED, enabled).apply()
     }
 
     fun setDuration(context: Context, durationMs: Int) {
-        getPrefs(context).edit().putInt(ButtonRemapController.KEY_DURATION, durationMs).commit()
+        getPrefs(context).edit().putInt(ButtonRemapController.KEY_DURATION, durationMs).apply()
     }
 
     fun setHapticEnabled(context: Context, enabled: Boolean) {
-        getPrefs(context).edit().putBoolean(ButtonRemapController.KEY_HAPTIC, enabled).commit()
+        getPrefs(context).edit().putBoolean(ButtonRemapController.KEY_HAPTIC, enabled).apply()
     }
 
     fun setScreenOffOnly(context: Context, enabled: Boolean) {
-        getPrefs(context).edit().putBoolean(ButtonRemapController.KEY_SCREEN_OFF_ONLY, enabled).commit()
+        getPrefs(context).edit().putBoolean(ButtonRemapController.KEY_SCREEN_OFF_ONLY, enabled).apply()
     }
 
     fun setPauseOnVolumeDialog(context: Context, enabled: Boolean) {
-        getPrefs(context).edit().putBoolean(ButtonRemapController.KEY_PAUSE_DIALOG, enabled).commit()
+        getPrefs(context).edit().putBoolean(ButtonRemapController.KEY_PAUSE_DIALOG, enabled).apply()
     }
 
     fun setUpAction(context: Context, action: String) {
-        getPrefs(context).edit().putString(ButtonRemapController.KEY_ACTION_UP, action).commit()
+        getPrefs(context).edit().putString(ButtonRemapController.KEY_ACTION_UP, action).apply()
     }
 
     fun setDownAction(context: Context, action: String) {
-        getPrefs(context).edit().putString(ButtonRemapController.KEY_ACTION_DOWN, action).commit()
+        getPrefs(context).edit().putString(ButtonRemapController.KEY_ACTION_DOWN, action).apply()
     }
 
     fun performHaptic(context: Context) {

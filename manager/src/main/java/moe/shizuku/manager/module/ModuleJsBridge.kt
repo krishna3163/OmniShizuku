@@ -235,6 +235,7 @@ class ModuleJsBridge(
 
         @JavascriptInterface
         fun writeStream(handle: String?, content: String?): Boolean {
+            if (!isOriginValid()) return false
             val stream = handle?.let { openStreams[it] } ?: return false
             return runCatching {
                 stream.write((content ?: "").toByteArray(Charsets.UTF_8))
@@ -244,6 +245,7 @@ class ModuleJsBridge(
 
         @JavascriptInterface
         fun flushStream(handle: String?): Boolean {
+            if (!isOriginValid()) return false
             val stream = handle?.let { openStreams[it] } ?: return false
             return runCatching {
                 stream.flush()

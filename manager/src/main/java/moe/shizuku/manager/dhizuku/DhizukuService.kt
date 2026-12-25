@@ -2,7 +2,9 @@ package moe.shizuku.manager.dhizuku
 
 import android.app.admin.DevicePolicyManager
 import android.content.Context
+import android.os.Binder
 import android.os.Build
+import android.os.Process
 import android.os.SystemProperties
 import android.provider.Settings
 import android.util.Log
@@ -13,10 +15,28 @@ class DhizukuService(private val context: Context) : IDhizukuService.Stub() {
     companion object {
         private const val TAG = "DhizukuService"
         private const val COMMAND_TIMEOUT_SECONDS = 15L
+        private val ALLOWED_COMMAND_PREFIXES = listOf("pm ", "am ", "settings ", "cmd ", "dpm ", "svc ")
+        private val FORBIDDEN_SHELL_TOKENS = Regex("[;&|`\n\r><]|\\$\\(")
+    }
+
+    private fun enforceCallerAuthorized() {
+        val callingUid = Binder.getCallingUid()
+        val appUid = context.applicationInfo.uid
+        if (callingUid != Process.myUid() &&
+            callingUid != appUid &&
+            !DhizukuAuthManager.isGranted(context, callingUid)
+        ) {
+            throw SecurityException("Unauthorized caller UID $callingUid")
+        }
     }
 
     override fun runCommand(command: String?) {
+        enforceCallerAuthorized()
         val cmd = command?.trim()?.takeIf { it.isNotEmpty() && '\u0000' !in it } ?: return
+        if (ALLOWED_COMMAND_PREFIXES.none { cmd.startsWith(it) } || FORBIDDEN_SHELL_TOKENS.containsMatchIn(cmd)) {
+            Log.w(TAG, "Rejected disallowed Dhizuku command (length=${cmd.length})")
+            throw SecurityException("Disallowed Dhizuku command")
+        }
         try {
             Log.d(TAG, "Executing privileged Dhizuku command (length=${cmd.length})")
             execShellAndDrain(cmd, joinTimeoutMs = 5000L)
@@ -29,8 +49,8 @@ class DhizukuService(private val context: Context) : IDhizukuService.Stub() {
         val process = Runtime.getRuntime().exec(arrayOf("sh", "-c", cmd))
         try {
             runCatching { process.outputStream.close() }
-            val stdoutThread = Thread { runCatching { process.inputStream.use { it.readBytes() } } }.apply { isDaemon = true }
-            val stderrThread = Thread { runCatching { process.errorStream.use { it.readBytes() } } }.apply { isDaemon = true }
+            val stdoutThread = Thread { drainStream(process.inputStream) }.apply { isDaemon = true }
+            val stderrThread = Thread { drainStream(process.errorStream) }.apply { isDaemon = true }
             stdoutThread.start()
             stderrThread.start()
             val finished = process.waitFor(COMMAND_TIMEOUT_SECONDS, java.util.concurrent.TimeUnit.SECONDS)
@@ -43,12 +63,25 @@ class DhizukuService(private val context: Context) : IDhizukuService.Stub() {
             stderrThread.join(joinTimeoutMs)
             return process.exitValue()
         } finally {
-            runCatching { process.destroy() }
-            runCatching { process.destroyForcibly() }
+            if (process.isAlive) {
+                runCatching { process.destroyForcibly() }
+            }
+        }
+    }
+
+    private fun drainStream(stream: java.io.InputStream) {
+        runCatching {
+            stream.use { input ->
+                val buffer = ByteArray(4096)
+                while (input.read(buffer) != -1) {
+                    // discard output without allocating full byte arrays
+                }
+            }
         }
     }
 
     override fun enableAdb(): Boolean {
+        enforceCallerAuthorized()
         return try {
             val dpm = context.getSystemService(Context.DEVICE_POLICY_SERVICE) as DevicePolicyManager
             val admins = dpm.activeAdmins
@@ -95,6 +128,7 @@ class DhizukuService(private val context: Context) : IDhizukuService.Stub() {
     }
 
     override fun getAdbPort(): Int {
+        enforceCallerAuthorized()
         return try {
             var port = SystemProperties.getInt("service.adb.tcp.port", -1)
             if (port == -1) port = SystemProperties.getInt("persist.adb.tcp.port", -1)
@@ -115,6 +149,7 @@ class DhizukuService(private val context: Context) : IDhizukuService.Stub() {
     }
 
     override fun bindAdbTcp(port: Int): Boolean {
+        enforceCallerAuthorized()
         return try {
             val targetPort = if (port in 1024..65535) port else 5555
             Log.d(TAG, "Binding ADB TCP on port $targetPort")

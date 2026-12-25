@@ -93,6 +93,9 @@ object StubManager {
             if (privateApk == null) {
                 return@withContext Result(false, "none", "failed to extract ${type.assetName}")
             }
+            if (privateApk.length() > 64L * 1024L * 1024L) {
+                return@withContext Result(false, "none", "${type.assetName} exceeds 64 MiB limit")
+            }
             val apkBytes = privateApk.readBytes()
 
             var lastFailure: Result? = null
@@ -202,7 +205,7 @@ object StubManager {
                         output.close()
                     }
 
-                    val action = "${context.packageName}.STUB_INSTALL_STATUS_${SystemClock.elapsedRealtime()}"
+                    val action = "${context.packageName}.STUB_INSTALL_STATUS_${java.util.UUID.randomUUID()}"
                     val intent = Intent(action).setPackage(context.packageName)
                     val pendingIntent = PendingIntent.getBroadcast(
                         context,
@@ -225,7 +228,12 @@ object StubManager {
                                     i.getParcelableExtra(Intent.EXTRA_INTENT)
                                 }
                                 if (confirmIntent != null && SafeIntentUtils.isSafeInstallerIntent(context, confirmIntent)) {
-                                    context.startActivity(SafeIntentUtils.sanitizeInstallerIntent(confirmIntent))
+                                    val safeIntent = SafeIntentUtils.sanitizeInstallerIntent(confirmIntent).apply {
+                                        if (context !is android.app.Activity) {
+                                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                        }
+                                    }
+                                    context.startActivity(safeIntent)
                                     return
                                 }
                             }
@@ -271,7 +279,7 @@ object StubManager {
         return withContext(Dispatchers.IO) {
             try {
                 val packageInstaller = context.packageManager.packageInstaller
-                val action = "${context.packageName}.STUB_UNINSTALL_STATUS_${SystemClock.elapsedRealtime()}"
+                val action = "${context.packageName}.STUB_UNINSTALL_STATUS_${java.util.UUID.randomUUID()}"
                 val intent = Intent(action).setPackage(context.packageName)
                 val pendingIntent = PendingIntent.getBroadcast(
                     context,
@@ -293,7 +301,12 @@ object StubManager {
                                 i.getParcelableExtra(Intent.EXTRA_INTENT)
                             }
                             if (confirmIntent != null && SafeIntentUtils.isSafeInstallerIntent(context, confirmIntent)) {
-                                context.startActivity(SafeIntentUtils.sanitizeInstallerIntent(confirmIntent))
+                                val safeIntent = SafeIntentUtils.sanitizeInstallerIntent(confirmIntent).apply {
+                                    if (context !is android.app.Activity) {
+                                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                    }
+                                }
+                                context.startActivity(safeIntent)
                                 return
                             }
                         }

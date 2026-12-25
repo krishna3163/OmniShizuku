@@ -15,7 +15,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -57,7 +57,7 @@ fun AxPluginDownloadsScreen(
     val scope = rememberCoroutineScope()
     val downloads by remember(context) {
         PluginDownloadManager.observeDownloads(context)
-    }.collectAsState()
+    }.collectAsStateWithLifecycle()
 
     var pendingRemove by remember { mutableStateOf<PluginDownloadRecord?>(null) }
 

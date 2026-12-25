@@ -31,7 +31,7 @@ Run these from the repository root (`C:\Users\Krishna Kumar\OmniShizuku`):
 
 All scripts:
 - Use `.\gradlew.bat` (preserving project configuration and build caches).
-- Print wall-clock duration and generated APK paths.
+- Print wall-clock duration (and generated APK paths for APK build scripts, or the HTML profile path and summary for `build-benchmark.ps1`).
 - Save logs to `out\logs\`.
 
 ## 2. Low-End PC Best Practices

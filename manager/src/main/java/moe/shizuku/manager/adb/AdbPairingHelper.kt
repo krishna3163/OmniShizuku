@@ -25,7 +25,12 @@ object AdbPairingHelper {
             val activity = context.asActivity<FragmentActivity>()
             AdbPairDialogFragment().show(activity.supportFragmentManager)
         } else {
-            context.startActivity(Intent(context, AdbPairingTutorialActivity::class.java))
+            val intent = Intent(context, AdbPairingTutorialActivity::class.java).apply {
+                if (context !is android.app.Activity) {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+            }
+            context.startActivity(intent)
         }
     }
 }

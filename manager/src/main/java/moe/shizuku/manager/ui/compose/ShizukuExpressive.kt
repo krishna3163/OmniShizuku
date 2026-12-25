@@ -209,194 +209,238 @@ fun ExpressiveFloatingNavigationBar(
 ) {
     val navBarState = LocalFloatingNavBarVisible.current
     val haptic = LocalHapticFeedback.current
+    val reducedMotion = rememberReducedMotionEnabled()
     val isKeyboardVisible = WindowInsets.ime.asPaddingValues().calculateBottomPadding() > 0.dp
     AnimatedVisibility(
         visible = !isKeyboardVisible && navBarState.value,
         modifier = modifier,
-        enter = fadeIn(),
-        exit = fadeOut()
+        enter = fadeIn(animationSpec = tween(if (reducedMotion) 0 else 180)),
+        exit = fadeOut(animationSpec = tween(if (reducedMotion) 0 else 140))
     ) {
         BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-        val compactLayout = maxWidth < 400.dp || items.size >= 5
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .windowInsetsPadding(
-                    WindowInsets.navigationBars
-                        .union(WindowInsets.displayCutout)
-                        .only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal)
-                )
-                .padding(bottom = 14.dp, start = 10.dp, end = 10.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-        val buttonBounds = remember { mutableStateMapOf<Int, Rect>() }
-        val validSelection = selectedIndex in items.indices
-        val targetRect = if (validSelection) buttonBounds[selectedIndex] else null
+            val compactLayout = maxWidth < 400.dp || items.size >= 5
+            val pillState = rememberSlidingPillState()
+            val validSelection = selectedIndex in items.indices
+            val targetRect = if (validSelection) pillState.boundsFor(selectedIndex) else null
 
-        val pillAnimatedX by animateFloatAsState(
-            targetValue = targetRect?.left ?: 0f,
-            animationSpec = spring(
-                dampingRatio = Spring.DampingRatioNoBouncy,
-                stiffness = Spring.StiffnessMedium
-            ),
-            label = "pillX"
-        )
-        val pillAnimatedWidth by animateFloatAsState(
-            targetValue = targetRect?.width ?: 0f,
-            animationSpec = spring(
-                dampingRatio = Spring.DampingRatioNoBouncy,
-                stiffness = Spring.StiffnessMedium
-            ),
-            label = "pillWidth"
-        )
+            val pillAnimatedX by animateFloatAsState(
+                targetValue = targetRect?.left ?: 0f,
+                animationSpec = SlidingPillMotion.floatSpec(reducedMotion),
+                label = "navPillX"
+            )
+            val pillAnimatedWidth by animateFloatAsState(
+                targetValue = targetRect?.width ?: 0f,
+                animationSpec = SlidingPillMotion.floatSpec(reducedMotion),
+                label = "navPillWidth"
+            )
+            val dotAnimatedCenterX by animateFloatAsState(
+                targetValue = targetRect?.center?.x ?: 0f,
+                animationSpec = SlidingPillMotion.floatSpec(reducedMotion),
+                label = "navDotCenterX"
+            )
+            val indicatorAlpha by animateFloatAsState(
+                targetValue = if (validSelection && targetRect != null && targetRect.width > 0f) 1f else 0f,
+                animationSpec = SlidingPillMotion.dotAlphaSpec(reducedMotion),
+                label = "navPillAlpha"
+            )
 
-        val pillColor = MaterialTheme.colorScheme.primary
-        val rowScrollState = rememberScrollState()
+            // ColorOS-inspired translucent dark capsule with light blue/lavender active pill
+            val capsuleContainerColor = Color(0xCC181B24)
+            val capsuleBorderColor = Color(0x3DFFFFFF)
+            val activePillColor = Color(0xFF9EB9FF).copy(alpha = 0.28f)
+            val activePillBorderColor = Color(0xFFBFD2FF).copy(alpha = 0.45f)
+            val activeContentColor = Color(0xFFEAF0FF)
+            val inactiveContentColor = Color(0xFFB4BCD0)
+            val activeDotColor = Color(0xFFB9CEFF)
 
-        LaunchedEffect(selectedIndex, items.size) {
-            buttonBounds[selectedIndex]?.let { rect ->
-                val targetScroll = (rect.center.x - 160f).toInt().coerceAtLeast(0)
-                if (rowScrollState.maxValue > 0) {
-                    rowScrollState.animateScrollTo(targetScroll.coerceIn(0, rowScrollState.maxValue))
+            val rowScrollState = rememberScrollState()
+
+            LaunchedEffect(selectedIndex, items.size) {
+                pillState.boundsFor(selectedIndex)?.let { rect ->
+                    val targetScroll = (rect.center.x - 160f).toInt().coerceAtLeast(0)
+                    if (rowScrollState.maxValue > 0) {
+                        rowScrollState.animateScrollTo(targetScroll.coerceIn(0, rowScrollState.maxValue))
+                    }
                 }
             }
-        }
 
-        HorizontalFloatingToolbar(
-            expanded = true,
-            modifier = Modifier.weight(1f).then(
-                if (onLongPress != null) {
-                    Modifier.pointerInput(onLongPress) {
-                        awaitEachGesture {
-                            awaitFirstDown(requireUnconsumed = false)
-                            val longPressTimeout = viewConfiguration.longPressTimeoutMillis
-                            val upOrCancel = withTimeoutOrNull(longPressTimeout) {
-                                waitForUpOrCancellation()
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .windowInsetsPadding(
+                        WindowInsets.navigationBars
+                            .union(WindowInsets.displayCutout)
+                            .only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal)
+                    )
+                    .padding(bottom = 14.dp, start = 10.dp, end = 10.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Surface(
+                    shape = CircleShape,
+                    color = capsuleContainerColor,
+                    border = BorderStroke(1.dp, capsuleBorderColor),
+                    shadowElevation = 14.dp,
+                    tonalElevation = 6.dp,
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(62.dp)
+                        .then(
+                            if (onLongPress != null) {
+                                Modifier.pointerInput(onLongPress) {
+                                    awaitEachGesture {
+                                        awaitFirstDown(requireUnconsumed = false)
+                                        val longPressTimeout = viewConfiguration.longPressTimeoutMillis
+                                        val upOrCancel = withTimeoutOrNull(longPressTimeout) {
+                                            waitForUpOrCancellation()
+                                        }
+                                        if (upOrCancel == null) {
+                                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                            onLongPress()
+                                            waitForUpOrCancellation()
+                                        }
+                                    }
+                                }
+                            } else {
+                                Modifier
                             }
-                            if (upOrCancel == null) {
-                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                onLongPress()
-                                waitForUpOrCancellation()
+                        )
+                ) {
+                    CompositionLocalProvider(LocalRippleConfiguration provides null) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .horizontalScroll(rowScrollState)
+                                .padding(horizontal = 6.dp, vertical = 6.dp)
+                                .drawWithContent {
+                                    if (validSelection && pillAnimatedWidth > 0f && indicatorAlpha > 0f) {
+                                        val pillHeight = size.height - 6.dp.toPx()
+                                        val corner = CornerRadius(pillHeight / 2f)
+                                        drawRoundRect(
+                                            color = activePillColor.copy(alpha = activePillColor.alpha * indicatorAlpha),
+                                            topLeft = Offset(pillAnimatedX, 0f),
+                                            size = Size(pillAnimatedWidth, pillHeight),
+                                            cornerRadius = corner
+                                        )
+                                        drawRoundRect(
+                                            color = activePillBorderColor.copy(alpha = activePillBorderColor.alpha * indicatorAlpha),
+                                            topLeft = Offset(pillAnimatedX, 0f),
+                                            size = Size(pillAnimatedWidth, pillHeight),
+                                            cornerRadius = corner,
+                                            style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.dp.toPx())
+                                        )
+                                        val dotRadius = 2.5.dp.toPx()
+                                        drawCircle(
+                                            color = activeDotColor.copy(alpha = activeDotColor.alpha * indicatorAlpha),
+                                            radius = dotRadius,
+                                            center = Offset(dotAnimatedCenterX, size.height - dotRadius)
+                                        )
+                                    }
+                                    drawContent()
+                                },
+                            horizontalArrangement = Arrangement.SpaceEvenly,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            items.forEachIndexed { index, item ->
+                                val selected = index == selectedIndex
+                                val compactNav = items.size > 4
+                                val tabInteraction = remember { MutableInteractionSource() }
+                                val tabContentColor = if (selected) activeContentColor else inactiveContentColor
+                                ToggleButton(
+                                    checked = selected,
+                                    onCheckedChange = {
+                                        if (!selected) {
+                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                            onItemSelected(index)
+                                        }
+                                    },
+                                    contentPadding = if (compactNav || compactLayout) {
+                                        PaddingValues(horizontal = 10.dp, vertical = 0.dp)
+                                    } else {
+                                        PaddingValues(horizontal = 14.dp, vertical = 0.dp)
+                                    },
+                                    interactionSource = tabInteraction,
+                                    modifier = Modifier
+                                        .bounceScale(tabInteraction, pressedScale = BounceDefaults.PillPressedScale)
+                                        .height(44.dp)
+                                        .padding(bottom = 2.dp)
+                                        .widthIn(min = 42.dp, max = if (compactLayout) 144.dp else 192.dp)
+                                        .semantics { this.selected = selected; role = Role.Tab }
+                                        .slidingPillItem(pillState, index),
+                                    colors = ToggleButtonDefaults.colors(
+                                        checkedContainerColor = Color.Transparent,
+                                        checkedContentColor = tabContentColor,
+                                        containerColor = Color.Transparent,
+                                        contentColor = tabContentColor
+                                    ),
+                                    shapes = ToggleButtonShapes(
+                                        shape = CircleShape,
+                                        pressedShape = CircleShape,
+                                        checkedShape = CircleShape
+                                    )
+                                ) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Icon(
+                                            imageVector = item.icon,
+                                            contentDescription = item.title,
+                                            tint = tabContentColor
+                                        )
+                                        AnimatedVisibility(
+                                            visible = selected,
+                                            enter = expandHorizontally(
+                                                animationSpec = if (reducedMotion) androidx.compose.animation.core.snap()
+                                                else tween(SlidingPillMotion.STANDARD_DURATION_MS, easing = FastOutSlowInEasing)
+                                            ) + fadeIn(
+                                                animationSpec = if (reducedMotion) androidx.compose.animation.core.snap()
+                                                else tween(180)
+                                            ),
+                                            exit = shrinkHorizontally(
+                                                animationSpec = if (reducedMotion) androidx.compose.animation.core.snap()
+                                                else tween(SlidingPillMotion.STANDARD_DURATION_MS - 40, easing = FastOutSlowInEasing)
+                                            ) + fadeOut(
+                                                animationSpec = if (reducedMotion) androidx.compose.animation.core.snap()
+                                                else tween(120)
+                                            )
+                                        ) {
+                                            Text(
+                                                text = item.title,
+                                                maxLines = 1,
+                                                softWrap = false,
+                                                overflow = TextOverflow.Clip,
+                                                color = tabContentColor,
+                                                modifier = Modifier.padding(start = ButtonDefaults.IconSpacing),
+                                                style = MaterialTheme.typography.titleSmall.copy(
+                                                    fontWeight = FontWeight.SemiBold
+                                                )
+                                            )
+                                        }
+                                    }
+                                }
                             }
                         }
                     }
-                } else {
-                    Modifier
                 }
-            ),
-            colors = FloatingToolbarDefaults.vibrantFloatingToolbarColors(
-                toolbarContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                toolbarContentColor = MaterialTheme.colorScheme.onPrimaryContainer
-            )
-        ) {
-            CompositionLocalProvider(LocalRippleConfiguration provides null) {
-                Row(
-                    modifier = Modifier
-                        .horizontalScroll(rowScrollState)
-                        .drawWithContent {
-                            if (validSelection && pillAnimatedWidth > 0f) {
-                                drawRoundRect(
-                                    color = pillColor,
-                                    topLeft = Offset(pillAnimatedX, 0f),
-                                    size = Size(pillAnimatedWidth, size.height),
-                                    cornerRadius = CornerRadius(size.height / 2f)
-                                )
-                            }
-                            drawContent()
-                        },
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                items.forEachIndexed { index, item ->
-                    val selected = index == selectedIndex
-
-                    val compactNav = items.size > 4
-                    val tabInteraction = remember { MutableInteractionSource() }
-                    ToggleButton(
-                        checked = selected,
-                        onCheckedChange = {
-                            if (!selected) {
-                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                onItemSelected(index)
-                            }
-                        },
-                        contentPadding = if (compactNav || compactLayout) {
-                            PaddingValues(horizontal = 8.dp, vertical = 0.dp)
-                        } else {
-                            ButtonDefaults.ContentPadding
-                        },
-                        interactionSource = tabInteraction,
+                if (showSearchButton && onSearchClick != null) {
+                    val searchInteraction = remember { MutableInteractionSource() }
+                    FilledTonalIconButton(
+                        onClick = onSearchClick,
+                        interactionSource = searchInteraction,
                         modifier = Modifier
-                            .bounceScale(tabInteraction, pressedScale = BounceDefaults.PillPressedScale)
-                            .height(50.dp)
-                            .widthIn(min = 42.dp, max = if (compactLayout) 136.dp else 180.dp)
-                            .semantics { this.selected = selected; role = Role.Tab }
-                            .onGloballyPositioned { coords ->
-                                buttonBounds[index] = coords.boundsInParent()
-                            },
-                        colors = ToggleButtonDefaults.colors(
-                            checkedContainerColor = Color.Transparent,
-                            checkedContentColor = MaterialTheme.colorScheme.onPrimary,
-                            containerColor = Color.Transparent,
+                            .size(52.dp)
+                            .bounceScale(searchInteraction, pressedScale = BounceDefaults.IconPressedScale),
+                        shape = CircleShape,
+                        colors = IconButtonDefaults.filledTonalIconButtonColors(
+                            containerColor = MaterialTheme.colorScheme.primaryContainer,
                             contentColor = MaterialTheme.colorScheme.onPrimaryContainer
-                        ),
-                        shapes = ToggleButtonShapes(
-                            shape = CircleShape,
-                            pressedShape = CircleShape,
-                            checkedShape = CircleShape
                         )
                     ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(
-                                imageVector = item.icon,
-                                contentDescription = item.title
-                            )
-                            AnimatedVisibility(
-                                visible = selected,
-                                enter = expandHorizontally(
-                                    animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec()
-                                ),
-                                exit = shrinkHorizontally(
-                                    animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec()
-                                )
-                            ) {
-                                Text(
-                                    text = item.title,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.padding(start = ButtonDefaults.IconSpacing),
-                                    style = MaterialTheme.typography.titleSmall.copy(
-                                        fontWeight = FontWeight.Bold
-                                    )
-                                )
-                            }
-                        }
+                        Icon(
+                            imageVector = Icons.Rounded.Search,
+                            contentDescription = "Search"
+                        )
                     }
                 }
-                }
             }
-        }
-        if (showSearchButton && onSearchClick != null) {
-            val searchInteraction = remember { MutableInteractionSource() }
-            FilledTonalIconButton(
-                onClick = onSearchClick,
-                interactionSource = searchInteraction,
-                modifier = Modifier
-                    .size(52.dp)
-                    .bounceScale(searchInteraction, pressedScale = BounceDefaults.IconPressedScale),
-                shape = CircleShape,
-                colors = IconButtonDefaults.filledTonalIconButtonColors(
-                    containerColor = MaterialTheme.colorScheme.primaryContainer,
-                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer
-                )
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.Search,
-                    contentDescription = "Search"
-                )
-            }
-        }
-        }
         }
     }
 }
@@ -1190,13 +1234,16 @@ fun StepRow(
 
 @Composable
 fun MonospaceLog(text: String, modifier: Modifier = Modifier) {
+    val displayText = remember(text) {
+        if (text.length > 32_768) "...\n" + text.takeLast(32_768) else text
+    }
     Surface(
         modifier = modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.large,
         color = MaterialTheme.colorScheme.surfaceContainerHighest
     ) {
         Text(
-            text = text,
+            text = displayText,
             modifier = Modifier.padding(16.dp),
             style = MaterialTheme.typography.bodySmall,
             fontFamily = FontFamily.Monospace,

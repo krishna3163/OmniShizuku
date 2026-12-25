@@ -422,6 +422,7 @@ fun WallpaperLabsScreen(
                                 AndroidView(
                                     factory = { ctx ->
                                         VideoView(ctx).apply {
+                                            tag = uri
                                             setVideoURI(uri)
                                             setOnPreparedListener { mp ->
                                                 mp.isLooping = true
@@ -431,8 +432,12 @@ fun WallpaperLabsScreen(
                                         }
                                     },
                                     update = { vv ->
-                                        vv.setVideoURI(uri)
+                                        if (vv.tag != uri) {
+                                            vv.tag = uri
+                                            vv.setVideoURI(uri)
+                                        }
                                     },
+                                    onRelease = { it.stopPlayback() },
                                     modifier = Modifier.fillMaxSize()
                                 )
                             }

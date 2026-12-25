@@ -25,7 +25,7 @@ All changes were made on a separate Git branch (`perf/build-optimization-and-gli
 
 ### C. `manager/build.gradle`
 - Added proper `inputs.files(...)` and `outputs.file(...)` to `copy${buildTypeCapitalized}ManagerApk` so the task is `UP-TO-DATE` when the APK has not changed.
-- Added opt-in `-PabiFilter=<abi>` support (e.g. `-PabiFilter=arm64-v8a`) for fast local debug builds without changing default universal APK or release split behavior.
+- Added opt-in `-PabiFilter=<abi>` support (e.g. `-PabiFilter=arm64-v8a`) for fast local debug builds without changing default universal APK or release split behavior (note: `-Abi` sets `ndk.abiFilters` for CMake/JNI native libs).
 
 ### D. `local.properties` (gitignored)
 - Added `sdk.dir=C\:\\Users\\Krishna Kumar\\AppData\\Local\\Android\\Sdk` so Gradle wrapper commands work without manually exporting `ANDROID_HOME`.
@@ -46,8 +46,8 @@ Created:
 
 ## 3. Rollback Instructions
 
-To revert all build configuration changes:
+To revert the build configuration changes to their pre-PR revision (after stashing or committing any unrelated local edits):
 ```powershell
-git checkout -- gradle.properties build.gradle manager/build.gradle
+git checkout <pre-PR-commit> -- gradle.properties build.gradle manager/build.gradle
 ```
-And remove the untracked PowerShell scripts (`build-*.ps1`) and `local.properties` if desired.
+And remove the added PowerShell scripts (`build-*.ps1`) and `local.properties` if desired.

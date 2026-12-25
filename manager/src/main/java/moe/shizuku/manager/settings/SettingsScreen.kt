@@ -5,10 +5,8 @@ package moe.shizuku.manager.settings
 import android.content.ActivityNotFoundException
 import android.Manifest
 import android.app.Activity
-import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageManager
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.foundation.lazy.LazyListScope
@@ -79,7 +77,6 @@ import moe.shizuku.manager.ShizukuSettings.NIGHT_MODE
 import moe.shizuku.manager.app.ThemeHelper
 import moe.shizuku.manager.app.ThemeHelper.KEY_BLACK_NIGHT_THEME
 import moe.shizuku.manager.app.ThemeHelper.KEY_USE_SYSTEM_COLOR
-import moe.shizuku.manager.ktx.setComponentEnabled
 import moe.shizuku.manager.deviceowner.DeviceOwnerManager
 import moe.shizuku.manager.accessibility.AccessibilityManagerActivity
 import androidx.compose.material3.TextField
@@ -89,7 +86,6 @@ import moe.shizuku.manager.module.ModuleSettings
 import moe.shizuku.manager.stealth.StealthApkGenerator
 import moe.shizuku.manager.commandium.AiProviderRepository
 import moe.shizuku.manager.module.update.AppUpdateSettingsGroup
-import moe.shizuku.manager.receiver.BootCompleteReceiver
 import moe.shizuku.manager.adb.AdbArm
 import moe.shizuku.manager.adb.AdbStarter
 import moe.shizuku.manager.service.WatchdogManager
@@ -220,8 +216,6 @@ fun SettingsScreen(
 ) {
     val context = LocalContext.current
     val activity = context as? Activity
-    val packageManager = context.packageManager
-    val componentName = ComponentName(context.packageName, BootCompleteReceiver::class.java.name)
 
     val prefs = ShizukuSettings.getPreferences()
 
@@ -239,12 +233,8 @@ fun SettingsScreen(
         rooted = withContext(Dispatchers.IO) { EnvironmentUtils.isRooted() }
         if (!rooted && ShizukuSettings.getStartOnBoot()) {
             withContext(Dispatchers.IO) {
-                ShizukuSettings.setStartOnBoot(false)
+                ShizukuSettings.setStartOnBoot(context, false)
                 startOnBoot = false
-                packageManager.setComponentEnabled(
-                    componentName,
-                    ShizukuSettings.getStartOnBoot() || ShizukuSettings.getStartOnBootAdb()
-                )
             }
         }
     }
@@ -362,7 +352,7 @@ fun SettingsScreen(
     var showAgentModeDialog by remember { mutableStateOf(false) }
     var showAgentStepsDialog by remember { mutableStateOf(false) }
     var showAiManager by remember { mutableStateOf(false) }
-    var aiProvidersVersion by remember { mutableStateOf(0) }
+    var aiProvidersVersion by remember { androidx.compose.runtime.mutableIntStateOf(0) }
     var showMissingPermissionDialog by remember { mutableStateOf(false) }
     var connectorEnabled by remember { mutableStateOf(ModuleSettings.isConnectorEnabled()) }
     var authToken by remember { mutableStateOf(ShizukuSettings.getAuthToken()) }
@@ -649,7 +639,13 @@ fun SettingsScreen(
                     listState = sectionListState
                 ) {
                     when (current.section) {
-                        SettingsSection.APPLICATION -> applicationSectionContent(
+                        SettingsSection.APPLICATION -> {
+                            item {
+                                moe.shizuku.manager.telemetry.OmniTelemetrySettingsCard(
+                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
+                                )
+                            }
+                            applicationSectionContent(
                             rooted = rooted,
                             startOnBoot = startOnBoot,
                             adbStartOnBoot = adbStartOnBoot,
@@ -669,12 +665,8 @@ fun SettingsScreen(
                                 showStealthDialog = true
                             },
                             onStartOnBootChange = { enabled ->
-                                ShizukuSettings.setStartOnBoot(enabled)
+                                ShizukuSettings.setStartOnBoot(context, enabled)
                                 startOnBoot = ShizukuSettings.getStartOnBoot()
-                                packageManager.setComponentEnabled(
-                                    componentName,
-                                    ShizukuSettings.getStartOnBoot() || ShizukuSettings.getStartOnBootAdb()
-                                )
                                 if (enabled) {
                                     EnvironmentUtils.requestIgnoreBatteryOptimizations(context)
                                 }
@@ -683,12 +675,8 @@ fun SettingsScreen(
                                 if (enabled) {
                                     val hasPermission = AdbArm.canArm(context)
                                     if (hasPermission) {
-                                        ShizukuSettings.setStartOnBootAdb(true)
+                                        ShizukuSettings.setStartOnBootAdb(context, true)
                                         adbStartOnBoot = true
-                                        packageManager.setComponentEnabled(
-                                            componentName,
-                                            ShizukuSettings.getStartOnBoot() || ShizukuSettings.getStartOnBootAdb()
-                                        )
                                         if (!tcpMode) {
                                             Toast.makeText(
                                                 context,
@@ -700,12 +688,8 @@ fun SettingsScreen(
                                         showMissingPermissionDialog = true
                                     }
                                 } else {
-                                    ShizukuSettings.setStartOnBootAdb(false)
+                                    ShizukuSettings.setStartOnBootAdb(context, false)
                                     adbStartOnBoot = false
-                                    packageManager.setComponentEnabled(
-                                        componentName,
-                                        ShizukuSettings.getStartOnBoot() || ShizukuSettings.getStartOnBootAdb()
-                                    )
                                 }
                             },
                             onWatchdogChange = { enabled ->
@@ -741,6 +725,7 @@ fun SettingsScreen(
                                 }
                             }
                         )
+                        }
                         SettingsSection.APPEARANCE -> {
                             appearanceSectionContent(
                                 languageSummary = languageSummary,

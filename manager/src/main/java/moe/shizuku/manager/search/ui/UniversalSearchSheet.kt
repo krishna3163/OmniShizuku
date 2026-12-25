@@ -484,7 +484,7 @@ private fun AiInstallingCard(
                     Text("Cancel")
                 }
             }
-            LinearProgressIndicator(
+            LinearWavyProgressIndicator(
                 progress = { progress },
                 modifier = Modifier.fillMaxWidth()
             )

@@ -3,7 +3,10 @@ package moe.shizuku.manager.labs.enforcedoze
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.widget.Toast
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,17 +16,28 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.BatteryChargingFull
+import androidx.compose.material.icons.outlined.Bolt
+import androidx.compose.material.icons.outlined.Checklist
+import androidx.compose.material.icons.outlined.Dashboard
 import androidx.compose.material.icons.outlined.History
+import androidx.compose.material.icons.outlined.Layers
+import androidx.compose.material.icons.outlined.Power
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.Sensors
+import androidx.compose.material.icons.outlined.Shield
+import androidx.compose.material.icons.outlined.StopCircle
+import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -34,11 +48,12 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.PrimaryScrollableTabRow
 import androidx.compose.material3.Slider
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
-import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -57,8 +72,13 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import moe.shizuku.manager.ui.component.SparklineCanvas
+import moe.shizuku.manager.ui.component.appendHistorySample
+import moe.shizuku.manager.ui.theme.OmniDesignTokens
 import moe.shizuku.manager.labs.common.LabCapability
 import moe.shizuku.manager.labs.common.LabCapabilityBanner
 import moe.shizuku.manager.labs.common.LabConfirmationDialog
@@ -92,6 +112,19 @@ fun EnforceDozeScreen(
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
     var showHistory by remember { mutableStateOf(false) }
     var showSensorWarning by remember { mutableStateOf(false) }
+    val dozeBatteryHistory = remember { androidx.compose.runtime.mutableStateListOf<Float>() }
+    val dozeTempHistory = remember { androidx.compose.runtime.mutableStateListOf<Float>() }
+
+    LaunchedEffect(selectedTab) {
+        if (selectedTab != 0) return@LaunchedEffect
+        while (isActive) {
+            val snap = withContext(Dispatchers.IO) { EnforceDozeManager.readBatterySnapshot(context) }
+            battery = snap
+            if (snap.levelPercent >= 0) appendHistorySample(dozeBatteryHistory, snap.levelPercent.toFloat())
+            snap.temperatureCelsius?.let { appendHistorySample(dozeTempHistory, it) }
+            delay(3_000L)
+        }
+    }
 
     val historyEntries by LabOperationHistoryStore.entries.collectAsStateWithLifecycle()
     val dozeHistory = remember(historyEntries) { historyEntries.filter { it.toolId == LabToolId.ENFORCE_DOZE } }
@@ -172,9 +205,52 @@ fun EnforceDozeScreen(
                 Spacer(Modifier.height(8.dp))
             }
 
-            PrimaryScrollableTabRow(selectedTabIndex = selectedTab, edgePadding = 0.dp) {
-                listOf("Dashboard", "Whitelist", "Sensors & Net", "Advanced").forEachIndexed { idx, label ->
-                    Tab(selected = selectedTab == idx, onClick = { selectedTab = idx }, text = { Text(label) })
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState())
+                        .padding(4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    listOf(
+                        "Dashboard" to Icons.Outlined.Dashboard,
+                        "Whitelist" to Icons.Outlined.Checklist,
+                        "Sensors & Net" to Icons.Outlined.Sensors,
+                        "Advanced" to Icons.Outlined.Tune
+                    ).forEachIndexed { idx, (label, icon) ->
+                        val selected = selectedTab == idx
+                        Surface(
+                            onClick = { selectedTab = idx },
+                            shape = RoundedCornerShape(12.dp),
+                            color = if (selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Icon(
+                                    icon,
+                                    contentDescription = null,
+                                    tint = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Text(
+                                    label,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                                    color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1
+                                )
+                            }
+                        }
+                    }
                 }
             }
             Spacer(Modifier.height(8.dp))
@@ -189,6 +265,8 @@ fun EnforceDozeScreen(
                         config = config,
                         battery = battery,
                         status = dozeStatus,
+                        levelHistory = dozeBatteryHistory,
+                        tempHistory = dozeTempHistory,
                         onToggleEnabled = { enabled ->
                             config = EnforceDozeManager.updateConfig(context) { it.copy(enabled = enabled) }
                             EnforceDozeService.sync(context, enabled)
@@ -268,68 +346,201 @@ private fun DozeDashboardTab(
     config: EnforceDozeConfig,
     battery: BatterySnapshot,
     status: DozeSystemStatus?,
+    levelHistory: List<Float>,
+    tempHistory: List<Float>,
     onToggleEnabled: (Boolean) -> Unit,
     onForceIdle: () -> Unit,
     onUnforceIdle: () -> Unit
 ) {
-    val fmt = SimpleDateFormat("MMM d, HH:mm", Locale.getDefault())
+    val fmt = remember { SimpleDateFormat("MMM d, HH:mm", Locale.getDefault()) }
     Column(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        Card(
-            shape = RoundedCornerShape(16.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
+        Surface(
+            shape = RoundedCornerShape(20.dp),
+            color = MaterialTheme.colorScheme.surfaceContainerLow,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)),
+            modifier = Modifier.fillMaxWidth()
         ) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(14.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
+                verticalAlignment = Alignment.CenterVertically
             ) {
+                Surface(
+                    modifier = Modifier.size(40.dp),
+                    shape = RoundedCornerShape(12.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerHighest
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(Icons.Outlined.Shield, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
+                    }
+                }
+                Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     Text("EnforceDoze Service", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                    Text(
-                        if (config.enabled) "Active · ${config.screenOffDelaySeconds}s screen-off delay" else "Disabled",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Box(
+                            modifier = Modifier
+                                .size(8.dp)
+                                .clip(CircleShape)
+                                .background(if (config.enabled) OmniDesignTokens.colors.success else MaterialTheme.colorScheme.error)
+                        )
+                        Text(
+                            if (config.enabled) "Active · ${config.screenOffDelaySeconds}s screen-off delay" else "Disabled",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                 }
                 Switch(checked = config.enabled, onCheckedChange = onToggleEnabled)
             }
         }
 
-        Card(
-            shape = RoundedCornerShape(16.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
+        Surface(
+            shape = RoundedCornerShape(20.dp),
+            color = MaterialTheme.colorScheme.surfaceContainerLow,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)),
+            modifier = Modifier.fillMaxWidth()
         ) {
-            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Outlined.BatteryChargingFull, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                    Icon(Icons.Outlined.BatteryChargingFull, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
-                    Text("Android-Reported Battery & Doze Status", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                    Text("Live Battery & Doze Telemetry", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                 }
-                Text("Battery level: ${if (battery.levelPercent >= 0) "${battery.levelPercent}%" else "Unavailable"} (${battery.chargeSource})")
-                Text("Temperature: ${battery.temperatureCelsius?.let { "%.1f °C".format(it) } ?: "Unavailable"}")
-                Text("Battery Saver: ${if (battery.isBatterySaverOn) "On" else "Off"}")
-                Text("Deep Doze: ${status?.deepState ?: if (battery.isDeviceIdleMode) "IDLE" else "ACTIVE"}")
-                Text("Light Doze: ${status?.lightState ?: if (battery.isLightDeviceIdleMode) "IDLE" else "ACTIVE"}")
-                status?.nextMaintenanceWindow?.let { Text("Next maintenance window: $it") }
-                Text("Whitelisted apps: ${status?.whitelistedPackages?.size ?: 0}")
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Surface(
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(14.dp),
+                        color = OmniDesignTokens.colors.success.copy(alpha = 0.08f),
+                        border = BorderStroke(1.dp, OmniDesignTokens.colors.success.copy(alpha = 0.25f))
+                    ) {
+                        Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Text("Battery", style = MaterialTheme.typography.labelSmall)
+                                Text(
+                                    if (battery.levelPercent >= 0) "${battery.levelPercent}%" else "—",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = OmniDesignTokens.colors.success
+                                )
+                            }
+                            if (levelHistory.size >= 2) {
+                                SparklineCanvas(
+                                    samples = levelHistory,
+                                    lineColor = OmniDesignTokens.colors.success,
+                                    maxScale = 100f,
+                                    autoScale = true,
+                                    minSpan = 2f,
+                                    modifier = Modifier.fillMaxWidth().height(20.dp)
+                                )
+                            } else {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(8.dp)
+                                        .clip(CircleShape)
+                                        .background(OmniDesignTokens.colors.success.copy(alpha = 0.2f))
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxWidth((battery.levelPercent.coerceIn(0, 100) / 100f))
+                                            .height(8.dp)
+                                            .clip(CircleShape)
+                                            .background(OmniDesignTokens.colors.success)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    Surface(
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(14.dp),
+                        color = OmniDesignTokens.colors.warning.copy(alpha = 0.08f),
+                        border = BorderStroke(1.dp, OmniDesignTokens.colors.warning.copy(alpha = 0.25f))
+                    ) {
+                        Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Text("Thermal", style = MaterialTheme.typography.labelSmall)
+                                Text(
+                                    battery.temperatureCelsius?.let { "%.1f °C".format(it) } ?: "—",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = OmniDesignTokens.colors.warning
+                                )
+                            }
+                            if (tempHistory.size >= 2) {
+                                SparklineCanvas(
+                                    samples = tempHistory,
+                                    lineColor = OmniDesignTokens.colors.warning,
+                                    maxScale = 70f,
+                                    autoScale = true,
+                                    minSpan = 0.4f,
+                                    modifier = Modifier.fillMaxWidth().height(20.dp)
+                                )
+                            } else {
+                                val tempRatio = ((battery.temperatureCelsius ?: 25f) / 60f).coerceIn(0.1f, 1f)
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(8.dp)
+                                        .clip(CircleShape)
+                                        .background(OmniDesignTokens.colors.warning.copy(alpha = 0.2f))
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxWidth(tempRatio)
+                                            .height(8.dp)
+                                            .clip(CircleShape)
+                                            .background(OmniDesignTokens.colors.warning)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Icon(Icons.Outlined.Power, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(15.dp))
+                    Text("Source: ${battery.chargeSource} · Battery Saver: ${if (battery.isBatterySaverOn) "On" else "Off"}", style = MaterialTheme.typography.bodySmall)
+                }
+                val deep = status?.deepState ?: if (battery.isDeviceIdleMode) "IDLE" else "ACTIVE"
+                val light = status?.lightState ?: if (battery.isLightDeviceIdleMode) "IDLE" else "ACTIVE"
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Icon(Icons.Outlined.Shield, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(15.dp))
+                    Text("Deep Doze:", style = MaterialTheme.typography.bodySmall)
+                    Surface(shape = RoundedCornerShape(999.dp), color = Color(0xFF166534)) {
+                        Text(deep, style = MaterialTheme.typography.labelSmall, color = Color(0xFFDCFCE7), modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp))
+                    }
+                    Text("· Light Doze:", style = MaterialTheme.typography.bodySmall)
+                    Surface(shape = RoundedCornerShape(999.dp), color = Color(0xFF78350F)) {
+                        Text(light, style = MaterialTheme.typography.labelSmall, color = Color(0xFFFEF3C7), modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp))
+                    }
+                }
+                status?.nextMaintenanceWindow?.let { Text("Next maintenance window: $it", style = MaterialTheme.typography.bodySmall) }
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Icon(Icons.Outlined.Layers, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(15.dp))
+                    Text("Whitelisted apps: ${status?.whitelistedPackages?.size ?: 0}", style = MaterialTheme.typography.bodySmall)
+                }
                 config.lastActivationTimestampMs?.let {
-                    Text("Last forced activation: ${fmt.format(Date(it))}")
+                    Text("Last forced activation: ${fmt.format(Date(it))}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }
 
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = onForceIdle, modifier = Modifier.weight(1f)) {
+            Button(onClick = onForceIdle, shape = RoundedCornerShape(999.dp), modifier = Modifier.weight(1f)) {
+                Icon(Icons.Outlined.Bolt, contentDescription = null, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(6.dp))
                 Text("Force Idle Now")
             }
-            OutlinedButton(onClick = onUnforceIdle, modifier = Modifier.weight(1f)) {
+            OutlinedButton(onClick = onUnforceIdle, shape = RoundedCornerShape(999.dp), modifier = Modifier.weight(1f)) {
+                Icon(Icons.Outlined.StopCircle, contentDescription = null, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(6.dp))
                 Text("Exit Idle Safely")
             }
         }

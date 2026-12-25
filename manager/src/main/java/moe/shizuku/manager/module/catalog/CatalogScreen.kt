@@ -162,7 +162,7 @@ fun CatalogScreen(onNavigateUp: () -> Unit) {
     var pendingDangerModule by remember { mutableStateOf<DiscoveredModule?>(null) }
     var showDangerDialog by remember { mutableStateOf(false) }
     var dangerReason by remember { mutableStateOf<String?>(null) }
-    val client = remember { OkHttpClient() }
+    val client = remember { moe.shizuku.manager.utils.SharedHttpClient.instance }
 
     LaunchedEffect(token) {
         isLoading = true
@@ -214,7 +214,7 @@ fun CatalogScreen(onNavigateUp: () -> Unit) {
                     onBack = { detailModule = null },
                     onInstall = { showInstallDialog = activeModule },
                     onViewOnGitHub = {
-                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(activeModule.repoUrl)))
+                        moe.shizuku.manager.utils.CustomTabsHelper.launchUrlOrCopy(context, activeModule.repoUrl)
                     },
                     onRefreshInstalled = {
                         scope.launch { installedIds = AdbModuleManager.listModules(context).map { it.id }.toSet() }
@@ -251,7 +251,7 @@ fun CatalogScreen(onNavigateUp: () -> Unit) {
                     },
                     onInstall = { showInstallDialog = it },
                     onViewOnGitHub = {
-                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(it.repoUrl)))
+                        moe.shizuku.manager.utils.CustomTabsHelper.launchUrlOrCopy(context, it.repoUrl)
                     },
                     onEditToken = { showTokenDialog = true },
                     onNavigateUp = onNavigateUp
@@ -490,7 +490,7 @@ private fun ModuleDetailScreen(
     var readmeContent by remember { mutableStateOf<String?>(null) }
     var isLoadingReadme by remember { mutableStateOf(true) }
     var bannerUrl by remember { mutableStateOf<String?>(null) }
-    val client = remember { OkHttpClient() }
+    val client = remember { moe.shizuku.manager.utils.SharedHttpClient.instance }
 
     LaunchedEffect(module) {
         isLoadingReadme = true
@@ -924,7 +924,7 @@ private fun ReadmeText(content: String, modifier: Modifier = Modifier) {
                     }
                 }
                 t.startsWith("![") -> {
-                    val match = CATALOG_MD_IMAGE_REGEX.find(t)
+                    val match = MARKDOWN_IMAGE_REGEX.find(t)
                     if (match != null) {
                         val (_, alt, url) = match.groupValues
                         AsyncImage(
@@ -937,10 +937,10 @@ private fun ReadmeText(content: String, modifier: Modifier = Modifier) {
                         StyledText(parseInline(t, linkColor), MaterialTheme.typography.bodySmall)
                     }
                 }
-                CATALOG_ORDERED_LIST_PREFIX_REGEX.containsMatchIn(t) -> {
+                MARKDOWN_ORDERED_PREFIX_REGEX.containsMatchIn(t) -> {
                     val indent = (line.length - line.trimStart().length) / 2
                     val indentDp = (indent * 16).dp
-                    val match = CATALOG_ORDERED_LIST_ITEM_REGEX.find(t)
+                    val match = MARKDOWN_ORDERED_LINE_REGEX.find(t)
                     if (match != null) {
                         Row(modifier = Modifier.padding(start = indentDp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text("${match.groupValues[1]}.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -981,6 +981,11 @@ private fun ReadmeText(content: String, modifier: Modifier = Modifier) {
     }
 }
 
+private val MARKDOWN_IMAGE_REGEX = Regex("!\\[([^]]*)]\\(([^)]+)\\)")
+private val MARKDOWN_ORDERED_PREFIX_REGEX = Regex("^\\d+\\.\\s")
+private val MARKDOWN_ORDERED_LINE_REGEX = Regex("^(\\d+)\\.\\s*(.*)")
+private val MARKDOWN_LINK_REGEX = Regex("^\\[([^]]+)]\\(([^)]+)\\)")
+
 @Composable
 private fun StyledText(
     annotated: androidx.compose.ui.text.AnnotatedString,
@@ -1000,7 +1005,7 @@ private fun StyledText(
             style = if (colorSpecified) styleWithWeight.copy(color = color) else styleWithWeight,
             modifier = modifier.clickable {
                 annotated.getStringAnnotations("URL", 0, annotated.length).firstOrNull()?.let {
-                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(it.item)))
+                    moe.shizuku.manager.utils.CustomTabsHelper.launchUrlOrCopy(context, it.item)
                 }
             }
         )
@@ -1034,7 +1039,7 @@ private fun parseInline(text: String, linkColor: androidx.compose.ui.graphics.Co
                     i = end + 1
                 }
                 text.startsWith("[", i) -> {
-                    val match = CATALOG_INLINE_LINK_REGEX.find(text, i)
+                    val match = MARKDOWN_LINK_REGEX.find(text, i)
                     if (match != null) {
                         val label = match.groupValues[1]
                         val url = match.groupValues[2]
@@ -1046,13 +1051,8 @@ private fun parseInline(text: String, linkColor: androidx.compose.ui.graphics.Co
                         append(text[i]); i++
                     }
                 }
-                    else -> { append(text[i]); i++ }
+                else -> { append(text[i]); i++ }
             }
         }
     }
 }
-
-private val CATALOG_MD_IMAGE_REGEX = Regex("!\\[([^]]*)]\\(([^)]+)\\)")
-private val CATALOG_ORDERED_LIST_PREFIX_REGEX = Regex("^\\d+\\.\\s")
-private val CATALOG_ORDERED_LIST_ITEM_REGEX = Regex("^(\\d+)\\.\\s*(.*)")
-private val CATALOG_INLINE_LINK_REGEX = Regex("^\\[([^]]+)]\\(([^)]+)\\)")

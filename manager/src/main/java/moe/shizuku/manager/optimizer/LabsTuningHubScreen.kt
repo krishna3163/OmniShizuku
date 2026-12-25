@@ -71,7 +71,7 @@ private enum class LabsHubTab(
     SETTINGS("Settings", Icons.Filled.Settings, Icons.Outlined.Settings)
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun LabsTuningHubScreen(
     bottomPadding: Dp,
@@ -362,7 +362,7 @@ private fun DashboardTabContent(
 
         state.hardware?.let { hw ->
             item {
-                ExpressiveHubCard(cornerRadius = 22.dp) {
+                ExpressiveHubCard(cornerRadius = 22.dp, onClick = { onQuickAction("optimize_device") }) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                         HubIconBadge(Icons.Outlined.PhoneAndroid, size = 48.dp)
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -385,7 +385,7 @@ private fun DashboardTabContent(
                     rep.overallScore >= 55 -> Color(0xFFF59E0B)
                     else -> MaterialTheme.colorScheme.error
                 }
-                ExpressiveHubCard(cornerRadius = 22.dp) {
+                ExpressiveHubCard(cornerRadius = 22.dp, onClick = { onQuickAction("optimize_device") }) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Icon(Icons.Filled.AutoAwesome, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
@@ -417,7 +417,7 @@ private fun DashboardTabContent(
                                         Text(cat.categoryName.substringBefore(" "), style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                         Text("${cat.score}", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = barColor)
                                     }
-                                    LinearProgressIndicator(progress = { (cat.score / 100f).coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(50)), color = barColor, trackColor = barColor.copy(alpha = 0.16f))
+                                    LinearWavyProgressIndicator(progress = { (cat.score / 100f).coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(50)), color = barColor, trackColor = barColor.copy(alpha = 0.16f))
                                 }
                             }
                         }
@@ -527,7 +527,7 @@ private fun DashboardTabContent(
 
         item { HubSectionHeader("Quick Actions") }
         item {
-            if (state.quickActionBusy) LinearProgressIndicator(Modifier.fillMaxWidth().clip(RoundedCornerShape(50)))
+            if (state.quickActionBusy) LinearWavyProgressIndicator(Modifier.fillMaxWidth().clip(RoundedCornerShape(50)))
             ExpressiveHubCard {
                 QuickActionItem(Icons.Outlined.CleaningServices, "Debloat", "Surgically remove or manage pre-installed packages, safely") { onQuickAction("debloat") }
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))

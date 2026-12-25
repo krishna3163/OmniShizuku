@@ -80,7 +80,7 @@ object PluginAntivirusScanner {
         ScriptRule(
             ThreatSeverity.CRITICAL,
             "Destructive Command",
-            Regex("(?i)\\brm\\s+-[rf]*r[rf]*\\s+/(?:$|\\s|system\\b|data\\b|sdcard\\b|vendor\\b|product\\b|storage\\b)"),
+            Regex("(?i)\\brm\\s+-[rf]*r[rf]*\\s+/(?:$|\\s|[;|&]|(?:system|data|sdcard|vendor|product|storage)(?:/\\*?)?(?:$|\\s|[;|&]))"),
             "Attempts recursive filesystem wipe from root or critical partition",
         ),
         ScriptRule(
@@ -126,10 +126,10 @@ object PluginAntivirusScanner {
             "Matches cryptocurrency mining pool or payload signature",
         ),
         ScriptRule(
-            ThreatSeverity.MEDIUM,
-            "Privilege Escalation",
+            ThreatSeverity.LOW,
+            "Root / Magisk Compatibility Check",
             Regex("(?i)(^|\\s)(su\\s+-c|/data/adb)\\b"),
-            "Attempts root (`su`) execution or accesses `/data/adb` directly",
+            "References root (`su`) or `/data/adb` compatibility path",
         ),
         ScriptRule(
             ThreatSeverity.MEDIUM,
@@ -300,7 +300,8 @@ object PluginAntivirusScanner {
                     // Unexpected native ELF executables inside module ZIP or APK assets/raw.
                     // Never trust entry.size alone (-1L streaming entries or spoofed zip-bomb sizes):
                     // always stream through readBoundedEntryBytes with a cumulative cap.
-                    val expectElf = isApk && lower.startsWith("lib/") && lower.endsWith(".so")
+                    val expectElf = (isApk && lower.startsWith("lib/") && lower.endsWith(".so")) ||
+                        (!isApk && isExpectedModuleBinaryPath(lower))
                     val remainingBudget = (MAX_TOTAL_SCAN_BYTES - totalBytesRead).coerceAtLeast(0L)
                     if (remainingBudget == 0L) {
                         findings += AntivirusFinding(
@@ -352,11 +353,12 @@ object PluginAntivirusScanner {
                             val read = zip.getInputStream(entry).use { readBoundedEntryBytes(it, cap) }
                             totalBytesRead += read.bytes.size
                             if (read.truncated) {
+                                val isWebAsset = !isApk && (lower.startsWith("webroot/") || lower.endsWith(".js") || lower.endsWith(".json") || lower.endsWith(".css"))
                                 findings += AntivirusFinding(
-                                    ThreatSeverity.HIGH,
+                                    if (isWebAsset) ThreatSeverity.LOW else ThreatSeverity.HIGH,
                                     "Oversized Entry",
                                     rawName,
-                                    "Text/script entry exceeded safe scan threshold ($MAX_TEXT_SCAN_BYTES bytes).",
+                                    "Text/script entry exceeded scan window ($MAX_TEXT_SCAN_BYTES bytes).",
                                 )
                             }
                             if (hasElfMagic(read.bytes)) {
@@ -364,7 +366,7 @@ object PluginAntivirusScanner {
                                     ThreatSeverity.HIGH,
                                     "Hidden Native Executable",
                                     rawName,
-                                    "Contains native ELF binary outside standard APK `lib/` directory.",
+                                    "Contains native ELF binary disguised with a text/script extension.",
                                 )
                             } else {
                                 val text = read.bytes.toString(StandardCharsets.UTF_8)
@@ -381,7 +383,11 @@ object PluginAntivirusScanner {
                                     ThreatSeverity.HIGH,
                                     "Hidden Native Executable",
                                     rawName,
-                                    "Contains native ELF binary outside standard APK `lib/` directory.",
+                                    if (isApk) {
+                                        "Contains native ELF binary outside standard APK `lib/` directory."
+                                    } else {
+                                        "Contains native ELF binary outside standard module binary directories."
+                                    },
                                 )
                             }
                         }
@@ -427,7 +433,9 @@ object PluginAntivirusScanner {
             fileSizeBytes = file.length(),
             entriesScanned = entriesScanned,
             verdict = verdict,
-            findings = findings.distinctBy { "${it.severity}:${it.category}:${it.location}:${it.detail}" },
+            findings = findings
+                .distinctBy { "${it.severity}:${it.category}:${it.location}:${it.detail}" }
+                .sortedByDescending { severityRank(it.severity) },
             signerSha256 = signerSha256,
             isApk = isApk,
         )
@@ -581,6 +589,25 @@ object PluginAntivirusScanner {
             }
         }
         return BoundedReadResult(out.toByteArray(), truncated)
+    }
+
+    private fun severityRank(severity: ThreatSeverity): Int = severity.ordinal
+
+    private fun isExpectedModuleBinaryPath(lower: String): Boolean {
+        val clean = lower.trimStart('/')
+        if (clean == "meta-inf/com/google/android/update-binary") return true
+        if (clean.startsWith("zygisk/") && clean.endsWith(".so")) return true
+        if (clean.startsWith("bin/") || clean.startsWith("xbin/") ||
+            clean.startsWith("system/bin/") || clean.startsWith("system/xbin/") ||
+            clean.startsWith("vendor/bin/") || clean.startsWith("tools/") ||
+            clean.startsWith("axbin/") || clean.startsWith("files/")
+        ) return true
+        if ((clean.startsWith("lib/") || clean.startsWith("lib64/") ||
+                clean.startsWith("libs/") || clean.startsWith("system/lib/") ||
+                clean.startsWith("system/lib64/") || clean.startsWith("vendor/lib/") ||
+                clean.startsWith("vendor/lib64/")) && clean.endsWith(".so")
+        ) return true
+        return false
     }
 
     private fun hasElfMagic(bytes: ByteArray): Boolean =

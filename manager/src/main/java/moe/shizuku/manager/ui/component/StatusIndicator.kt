@@ -149,7 +149,7 @@ fun EmptyState(
                     contentColor = MaterialTheme.colorScheme.onPrimary
                 )
             ) {
-                Text(text = actionLabel!!)
+                actionLabel?.let { label -> Text(text = label) }
             }
         }
     }

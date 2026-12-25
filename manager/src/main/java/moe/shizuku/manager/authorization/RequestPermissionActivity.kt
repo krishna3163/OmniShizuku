@@ -289,8 +289,12 @@ class RequestPermissionActivity : AppActivity() {
             return
         }
 
-        @Suppress("DEPRECATION")
-        var ai: ApplicationInfo? = intent.getParcelableExtra("applicationInfo")
+        var ai: ApplicationInfo? = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
+            intent.getParcelableExtra("applicationInfo", ApplicationInfo::class.java)
+        } else {
+            @Suppress("DEPRECATION")
+            intent.getParcelableExtra("applicationInfo")
+        }
         if (ai == null && !callingPkg.isNullOrEmpty()) {
             ai = kotlin.runCatching {
                 packageManager.getApplicationInfo(callingPkg, 0)
@@ -408,30 +412,41 @@ class RequestPermissionActivity : AppActivity() {
                     runCatching { reportFullyDrawn() }
                 }
 
-                val appUiMeta by produceState(
-                    initialValue = Triple<CharSequence, ImageBitmap?, ImageBitmap?>(fallbackLabel, null, null),
+                var secondsRemaining by remember { mutableIntStateOf(20) }
+                var isAuthenticating by remember { mutableStateOf(false) }
+                var isDecisionPending by remember { mutableStateOf(false) }
+                val decisionClaimed = remember { java.util.concurrent.atomic.AtomicBoolean(false) }
+                val uiMeta by produceState(
+                    initialValue = Triple<CharSequence, ImageBitmap?, ImageBitmap?>(
+                        fallbackLabel,
+                        null,
+                        null
+                    ),
                     key1 = ai.packageName
                 ) {
                     value = withContext(Dispatchers.IO) {
                         val pm = packageManager
-                        val resolvedLabel = runCatching {
+                        val lbl = try {
                             ai.loadLabel(pm).takeIf { !it.isNullOrBlank() } ?: fallbackLabel
-                        }.getOrDefault(fallbackLabel)
-                        val resolvedAppBitmap = runCatching {
+                        } catch (_: Exception) {
+                            fallbackLabel
+                        }
+                        val appBmp = try {
                             ai.loadIcon(pm).toBitmap(width = 120, height = 120).asImageBitmap()
-                        }.getOrNull()
-                        val resolvedSheveryBitmap = runCatching {
+                        } catch (_: Exception) {
+                            null
+                        }
+                        val sheveryBmp = try {
                             pm.getApplicationIcon(packageName).toBitmap(width = 120, height = 120).asImageBitmap()
-                        }.getOrNull()
-                        Triple(resolvedLabel, resolvedAppBitmap, resolvedSheveryBitmap)
+                        } catch (_: Exception) {
+                            null
+                        }
+                        Triple(lbl, appBmp, sheveryBmp)
                     }
                 }
-                val label = appUiMeta.first
-                val appBitmap = appUiMeta.second
-                val sheveryBitmap = appUiMeta.third
-
-                var secondsRemaining by remember { mutableIntStateOf(20) }
-                var isAuthenticating by remember { mutableStateOf(false) }
+                val label = uiMeta.first
+                val appBitmap = uiMeta.second
+                val sheveryBitmap = uiMeta.third
                 val safetyInfo by produceState(
                     initialValue = AppSafetyInfo(
                         virusTotal = SafetyCheckStatus.Loading,
@@ -445,8 +460,10 @@ class RequestPermissionActivity : AppActivity() {
                 }
 
                 fun denyPermission() {
+                    if (isAuthenticating || !decisionClaimed.compareAndSet(false, true)) return
+                    isDecisionPending = true
                     lifecycleScope.launch {
-                        withContext(Dispatchers.IO) {
+                        withContext(Dispatchers.IO + kotlinx.coroutines.NonCancellable) {
                             if (isDhizuku) {
                                 DhizukuAuthManager.revoke(this@RequestPermissionActivity, uid)
                                 if (isOwner) {
@@ -469,26 +486,33 @@ class RequestPermissionActivity : AppActivity() {
                                 setShizukuResult(uid, pid, requestCode, allowed = false, onetime = true)
                             }
                         }
-                        setResult(RESULT_CANCELED)
-                        finish()
+                        if (!isFinishing && !isDestroyed) {
+                            setResult(RESULT_CANCELED)
+                            finish()
+                        }
                     }
                 }
 
-                LaunchedEffect(isAuthenticating) {
-                    if (!isAuthenticating) {
-                        while (secondsRemaining > 0) {
+                LaunchedEffect(isAuthenticating, isDecisionPending) {
+                    if (!isAuthenticating && !isDecisionPending) {
+                        while (secondsRemaining > 0 && !decisionClaimed.get()) {
                             delay(1000L)
                             secondsRemaining--
                         }
-                        denyPermission()
+                        if (!isAuthenticating && !isDecisionPending) {
+                            denyPermission()
+                        }
                     }
                 }
 
                 fun confirmPermission(onetime: Boolean) {
+                    if (isAuthenticating || isDecisionPending || decisionClaimed.get()) return
                     fun proceed() {
+                        if (!decisionClaimed.compareAndSet(false, true)) return
+                        isDecisionPending = true
                         lifecycleScope.launch {
                             var deniedErrorMessage: String? = null
-                            val success = withContext(Dispatchers.IO) {
+                            val success = withContext(Dispatchers.IO + kotlinx.coroutines.NonCancellable) {
                                 if (isDhizuku) {
                                     DhizukuAuthManager.grant(this@RequestPermissionActivity, uid, onetime = onetime)
                                     if (isOwner) {
@@ -532,20 +556,22 @@ class RequestPermissionActivity : AppActivity() {
                                     }
                                 }
                             }
-                            if (!success) {
-                                deniedErrorMessage?.let { msg ->
-                                    android.widget.Toast.makeText(
-                                        this@RequestPermissionActivity,
-                                        msg,
-                                        android.widget.Toast.LENGTH_SHORT
-                                    ).show()
+                            if (!isFinishing && !isDestroyed) {
+                                if (!success) {
+                                    deniedErrorMessage?.let { msg ->
+                                        android.widget.Toast.makeText(
+                                            this@RequestPermissionActivity,
+                                            msg,
+                                            android.widget.Toast.LENGTH_SHORT
+                                        ).show()
+                                    }
+                                    setResult(RESULT_CANCELED)
+                                    finish()
+                                    return@launch
                                 }
-                                setResult(RESULT_CANCELED)
+                                setResult(RESULT_OK)
                                 finish()
-                                return@launch
                             }
-                            setResult(RESULT_OK)
-                            finish()
                         }
                     }
 
@@ -557,7 +583,7 @@ class RequestPermissionActivity : AppActivity() {
                             subtitle = getString(R.string.security_action_permissions),
                             onResult = { authenticated ->
                                 isAuthenticating = false
-                                if (authenticated) {
+                                if (authenticated && !isFinishing && !isDestroyed) {
                                     proceed()
                                 }
                             }
@@ -568,14 +594,14 @@ class RequestPermissionActivity : AppActivity() {
                 }
 
                 BackHandler {
-                    if (!isAuthenticating) {
+                    if (!isAuthenticating && !isDecisionPending) {
                         denyPermission()
                     }
                 }
 
                 AlertDialog(
                     onDismissRequest = {
-                        if (!isAuthenticating) {
+                        if (!isAuthenticating && !isDecisionPending) {
                             denyPermission()
                         }
                     },
@@ -594,9 +620,10 @@ class RequestPermissionActivity : AppActivity() {
                                 border = BorderStroke(OmniTokens.hairlineWidth, OmniTokens.hairlineColor()),
                                 modifier = Modifier.size(54.dp)
                             ) {
-                                if (appBitmap != null) {
+                                val currentAppBitmap = appBitmap
+                                if (currentAppBitmap != null) {
                                     Image(
-                                        bitmap = appBitmap,
+                                        bitmap = currentAppBitmap,
                                         contentDescription = label.toString(),
                                         modifier = Modifier
                                             .fillMaxSize()
@@ -638,9 +665,10 @@ class RequestPermissionActivity : AppActivity() {
                                 border = BorderStroke(OmniTokens.hairlineWidth, OmniTokens.hairlineColor()),
                                 modifier = Modifier.size(54.dp)
                             ) {
-                                if (sheveryBitmap != null) {
+                                val currentSheveryBitmap = sheveryBitmap
+                                if (currentSheveryBitmap != null) {
                                     Image(
-                                        bitmap = sheveryBitmap,
+                                        bitmap = currentSheveryBitmap,
                                         contentDescription = stringResource(R.string.app_name),
                                         modifier = Modifier
                                             .fillMaxSize()
@@ -712,18 +740,21 @@ class RequestPermissionActivity : AppActivity() {
                         ) {
                             Button(
                                 onClick = { confirmPermission(onetime = false) },
+                                enabled = !isDecisionPending,
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Text(stringResource(R.string.grant_dialog_button_allow_always))
                             }
                             FilledTonalButton(
                                 onClick = { confirmPermission(onetime = true) },
+                                enabled = !isDecisionPending,
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Text(stringResource(R.string.grant_dialog_button_allow_once))
                             }
                             OutlinedButton(
                                 onClick = { denyPermission() },
+                                enabled = !isDecisionPending,
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Text("${stringResource(R.string.grant_dialog_button_deny)} (${secondsRemaining}s)")

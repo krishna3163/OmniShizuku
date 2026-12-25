@@ -424,17 +424,20 @@ object ShizukuReceiverStarter {
             else -> null
         }
         val msg = if (msgId != null) context.getString(msgId) else null
-        val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        nm.notify(NOTIFICATION_ID, buildNotification(context, msg, startMethod))
+        val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
+        runCatching {
+            nm.notify(NOTIFICATION_ID, buildNotification(context, msg, startMethod))
+        }
     }
 
     private fun rootStart(context: Context) {
-        if (!Shell.getShell().isRoot) {
+        val isRoot = runCatching { Shell.getShell().isRoot }.getOrDefault(false)
+        if (!isRoot) {
             // [start] has already dropped root when the device doesn't have it, so reaching
             // here means it was revoked in between. Say so instead of returning silently:
             // the card would otherwise sit on "starting" for a start that never happened.
             Diag.warn(AppConstants.TAG, "Root was revoked before the start could use it")
-            Shell.getCachedShell()?.close()
+            runCatching { Shell.getCachedShell()?.close() }
             StartStatusReporter.failed(context.getString(R.string.start_failed_root_unavailable))
             ShizukuStateMachine.markStartFailed()
             return

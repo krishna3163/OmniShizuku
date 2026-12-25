@@ -6,6 +6,7 @@
 .PARAMETER GradleArgs
     Additional arguments forwarded to gradlew.bat.
 #>
+[CmdletBinding(PositionalBinding = $false)]
 param(
     [string]$Abi = "",
     [Parameter(ValueFromRemainingArguments = $true)]

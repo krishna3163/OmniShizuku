@@ -152,8 +152,12 @@ class ModuleWebViewActivity : AppActivity() {
         connectionState = computeConnectionState()
 
         setContent {
-            androidx.compose.runtime.LaunchedEffect(Unit) {
-                runCatching { reportFullyDrawn() }
+            var reportedFullyDrawn by remember { mutableStateOf(false) }
+            val reportDrawnOnce = {
+                if (!reportedFullyDrawn) {
+                    reportedFullyDrawn = true
+                    runCatching { reportFullyDrawn() }
+                }
             }
             val trusted = ModuleSettings.isModuleTrusted(module.id)
             val webNetworkAllowed = ModuleSettings.canUseWebNetwork(module)
@@ -216,6 +220,11 @@ class ModuleWebViewActivity : AppActivity() {
                             Configuration.UI_MODE_NIGHT_YES
 
                         var webViewUnavailable by remember { mutableStateOf(false) }
+                        androidx.compose.runtime.LaunchedEffect(webViewUnavailable) {
+                            if (webViewUnavailable) {
+                                reportDrawnOnce()
+                            }
+                        }
                         if (webViewUnavailable) {
                             Box(
                                 modifier = Modifier.weight(1f).fillMaxWidth().padding(24.dp),
@@ -253,7 +262,15 @@ class ModuleWebViewActivity : AppActivity() {
                                             module = module,
                                             webView = this,
                                             commandReviewer = { request ->
-                                                runBlocking { confirmCommand(request) }
+                                                if (isFinishing || isDestroyed) {
+                                                    false
+                                                } else {
+                                                    runBlocking {
+                                                        kotlinx.coroutines.withTimeoutOrNull(15_000L) {
+                                                            confirmCommand(request)
+                                                        } ?: false
+                                                    }
+                                                }
                                             },
                                             onRequestFullScreen = { enable -> applyFullScreen(enable) },
                                             onRequestInsets = { enable ->
@@ -283,7 +300,8 @@ class ModuleWebViewActivity : AppActivity() {
                                         module = module,
                                         webNetworkAllowed = webNetworkAllowed,
                                         isDarkTheme = isDark,
-                                        onUrlActive = { url -> jsBridge?.updateCurrentUrl(url) }
+                                        onUrlActive = { url -> jsBridge?.updateCurrentUrl(url) },
+                                        onPageReady = { runOnUiThread { reportDrawnOnce() } }
                                     )
 
                                     val startUrl = LocalModuleWebViewClient.moduleUrl()
@@ -376,13 +394,13 @@ class ModuleWebViewActivity : AppActivity() {
             view.destroy()
         }
         webView = null
-        super.onDestroy()
         pendingCommands.forEach { pending ->
             if (pending.continuation.isActive) {
                 pending.continuation.resume(false)
             }
         }
         pendingCommands.clear()
+        super.onDestroy()
     }
 
     private suspend fun confirmCommand(request: ModuleCommandRequest): Boolean = suspendCancellableCoroutine { continuation ->
@@ -401,12 +419,18 @@ class ModuleWebViewActivity : AppActivity() {
         private val module: AdbModule,
         private val webNetworkAllowed: Boolean,
         private val isDarkTheme: Boolean,
-        private val onUrlActive: (String?) -> Unit
+        private val onUrlActive: (String?) -> Unit,
+        private val onPageReady: () -> Unit
     ) : WebViewClient() {
 
         override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
             super.onPageStarted(view, url, favicon)
             onUrlActive(url)
+        }
+
+        override fun onPageFinished(view: WebView?, url: String?) {
+            super.onPageFinished(view, url)
+            onPageReady()
         }
 
         override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {

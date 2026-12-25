@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import tempfile
 import unittest
+import xml.etree.ElementTree as ET
 import zipfile
 from pathlib import Path
 
@@ -56,6 +57,35 @@ class VerifyApkStaticTest(unittest.TestCase):
             )
             errors = verify_mapping_file(mapping)
             self.assertTrue(any("org.xmlpull.v1.XmlPullParser" in e for e in errors))
+
+    def test_no_unexpected_unprotected_exported_components(self) -> None:
+        android_ns = "{http://schemas.android.com/apk/res/android}"
+        allowed_unprotected = {
+            ".MainActivity",
+            ".authorization.RequestPermissionActivity",
+            ".legacy.ShellRequestHandlerActivity",
+            ".module.InstallZipModuleActivity",
+            ".install.InstallApkActivity",
+            ".accessibility.AccessibilityManagerActivity",
+            ".quicktiles.QuickActionDialogActivity",
+            ".receiver.BootCompleteReceiver",
+            ".accessibility.AccessibilityBootReceiver",
+            ".receiver.AutoDisableUsbDebuggingReceiver",
+            ".receiver.ShizukuReceiver",
+            ".labs.callrecorder.detection.CallStateBroadcastReceiver",
+            ".dhizuku.DhizukuProvider",
+        }
+        manifest = Path(__file__).resolve().parent.parent / "manager" / "src" / "main" / "AndroidManifest.xml"
+        root = ET.parse(manifest).getroot()
+        violations = []
+        for tag in ("activity", "service", "receiver", "provider"):
+            for elem in root.iter(tag):
+                name = elem.attrib.get(f"{android_ns}name", "")
+                exported = elem.attrib.get(f"{android_ns}exported", "")
+                perm = elem.attrib.get(f"{android_ns}permission", "")
+                if exported == "true" and not perm and name not in allowed_unprotected:
+                    violations.append(f"{tag}:{name}")
+        self.assertEqual([], violations, f"Unprotected exported components found: {violations}")
 
 
 if __name__ == "__main__":

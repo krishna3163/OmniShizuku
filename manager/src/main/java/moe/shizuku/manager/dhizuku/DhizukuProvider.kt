@@ -52,7 +52,14 @@ class DhizukuProvider : ContentProvider() {
 
         override fun getDelegatedScopes(packageName: String?): Array<String> {
             val ctx = context ?: return emptyArray()
+            val callingUid = Binder.getCallingUid()
             if (packageName.isNullOrEmpty()) return emptyArray()
+            if (!isCallerAuthorized()) {
+                val callerPackages = ctx.packageManager.getPackagesForUid(callingUid).orEmpty()
+                if (packageName !in callerPackages) {
+                    throw SecurityException("Dhizuku: Unauthorized getDelegatedScopes for $packageName from UID $callingUid")
+                }
+            }
             return DeviceOwnerManager.getDelegatedScopes(ctx, packageName).toTypedArray()
         }
 

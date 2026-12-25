@@ -10,6 +10,7 @@ import java.security.GeneralSecurityException
 
 object TokenStore {
     private const val PREFS_NAME = "catalog_token_prefs"
+    private const val ENCRYPTED_PREFS_NAME = "catalog_token_prefs_enc"
     private const val KEY_GITHUB_PAT = "github_pat"
     private const val TAG = "TokenStore"
 
@@ -19,7 +20,7 @@ object TokenStore {
     private fun createEncryptedPrefs(appContext: Context, masterKey: MasterKey): SharedPreferences {
         return EncryptedSharedPreferences.create(
             appContext,
-            PREFS_NAME,
+            ENCRYPTED_PREFS_NAME,
             masterKey,
             EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
             EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
@@ -64,7 +65,10 @@ object TokenStore {
 
         if (!legacyToken.isNullOrBlank()) {
             try {
-                fresh.edit().putString(KEY_GITHUB_PAT, legacyToken).apply()
+                val committed = fresh.edit().putString(KEY_GITHUB_PAT, legacyToken).commit()
+                if (!committed) {
+                    throw IOException("Failed to commit migrated token to encrypted prefs")
+                }
             } catch (e: Exception) {
                 Log.w(TAG, "Failed to persist migrated token into encrypted prefs", e)
                 throw e

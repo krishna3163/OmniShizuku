@@ -32,6 +32,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
+import moe.shizuku.manager.ui.compose.SlidingPillFilterChipRow
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -333,23 +334,12 @@ private fun DolphyQrPanel() {
 private fun DolphyUnifiedPluginsHost() {
     var showInstalled by remember { mutableStateOf(false) }
     Column(modifier = Modifier.fillMaxSize()) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 4.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            FilterChip(
-                selected = !showInstalled,
-                onClick = { showInstalled = false },
-                label = { Text("Plugin Store") }
-            )
-            FilterChip(
-                selected = showInstalled,
-                onClick = { showInstalled = true },
-                label = { Text("Installed Plugins") }
-            )
-        }
+        SlidingPillFilterChipRow(
+            chips = listOf("Plugin Store", "Installed Plugins"),
+            selectedIndex = if (showInstalled) 1 else 0,
+            onChipSelected = { idx -> showInstalled = idx == 1 },
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+        )
         DolphyPluginStoreAndInstalledSection(showInstalledOnly = showInstalled)
     }
 }

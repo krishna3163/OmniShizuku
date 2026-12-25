@@ -37,8 +37,20 @@ public class ForwardReceiver extends BroadcastReceiver {
         try {
             context.getPackageManager().getPackageInfo(SHEVERY_PACKAGE, 0);
             return SHEVERY_PACKAGE;
-        } catch (PackageManager.NameNotFoundException ignored) {
-            return null;
-        }
+        } catch (PackageManager.NameNotFoundException ignored) {}
+        // Support Stealth / Hex renamed OmniShizuku packages dynamically
+        try {
+            Intent query = new Intent("rikka.shizuku.intent.action.REQUEST_BINDER");
+            java.util.List<android.content.pm.ResolveInfo> infos =
+                    context.getPackageManager().queryBroadcastReceivers(query, 0);
+            if (infos != null) {
+                for (android.content.pm.ResolveInfo ri : infos) {
+                    if (ri.activityInfo != null && !context.getPackageName().equals(ri.activityInfo.packageName)) {
+                        return ri.activityInfo.packageName;
+                    }
+                }
+            }
+        } catch (Throwable ignored) {}
+        return null;
     }
 }

@@ -36,6 +36,8 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import androidx.lifecycle.lifecycleScope
 import androidx.compose.ui.res.stringResource
@@ -114,6 +116,7 @@ class AppDetailActivity : AppActivity() {
             }
             val isOneTime = remember(tick) { AuthorizationManager.isOneTime(uid) }
             var showAdbLimitedDialog by remember { mutableStateOf(false) }
+            val mutationMutex = remember { Mutex() }
 
             val initialLabel = applicationInfo.nonLocalizedLabel?.toString()?.takeIf { it.isNotBlank() } ?: pkgName
             val label by produceState(initialValue = initialLabel, applicationInfo) {
@@ -169,78 +172,84 @@ class AppDetailActivity : AppActivity() {
 
             fun applyGrant(value: Boolean) {
                 lifecycleScope.launch {
-                    val result = withContext(Dispatchers.IO) {
-                        try {
-                            if (value) {
-                                AuthorizationManager.grant(pkgName, uid)
-                            } else {
-                                AuthorizationManager.revoke(pkgName, uid)
+                    mutationMutex.withLock {
+                        val result = withContext(Dispatchers.IO) {
+                            try {
+                                if (value) {
+                                    AuthorizationManager.grant(pkgName, uid)
+                                } else {
+                                    AuthorizationManager.revoke(pkgName, uid)
+                                }
+                                null
+                            } catch (e: SecurityException) {
+                                val serverUid = runCatching { Shizuku.getUid() }.getOrNull()
+                                serverUid != null && serverUid != 0
                             }
-                            null
-                        } catch (e: SecurityException) {
-                            val serverUid = runCatching { Shizuku.getUid() }.getOrNull()
-                            serverUid != null && serverUid != 0
                         }
-                    }
-                    if (result == null) {
-                        granted = value
-                        permissionTick.intValue++
-                        setResult(RESULT_OK)
-                    } else if (result == true) {
-                        showAdbLimitedDialog = true
+                        if (result == null) {
+                            granted = value
+                            permissionTick.intValue++
+                            setResult(RESULT_OK)
+                        } else if (result == true) {
+                            showAdbLimitedDialog = true
+                        }
                     }
                 }
             }
 
             fun setSessionOnly(value: Boolean) {
                 lifecycleScope.launch {
-                    val result = withContext(Dispatchers.IO) {
-                        try {
-                            if (value) {
-                                // Drop the permanent grant, keep access for this session only.
-                                AuthorizationManager.revoke(pkgName, uid)
-                                AuthorizationManager.markOneTime(uid, true)
-                            } else {
-                                AuthorizationManager.grant(pkgName, uid)
+                    mutationMutex.withLock {
+                        val result = withContext(Dispatchers.IO) {
+                            try {
+                                if (value) {
+                                    // Drop the permanent grant, keep access for this session only.
+                                    AuthorizationManager.revoke(pkgName, uid)
+                                    AuthorizationManager.markOneTime(uid, true)
+                                } else {
+                                    AuthorizationManager.grant(pkgName, uid)
+                                }
+                                null
+                            } catch (_: SecurityException) {
+                                val serverUid = runCatching { Shizuku.getUid() }.getOrNull()
+                                serverUid != null && serverUid != 0
                             }
-                            null
-                        } catch (_: SecurityException) {
-                            val serverUid = runCatching { Shizuku.getUid() }.getOrNull()
-                            serverUid != null && serverUid != 0
                         }
-                    }
-                    if (result == null) {
-                        if (!value) {
-                            Toast.makeText(this@AppDetailActivity, R.string.app_management_made_permanent, Toast.LENGTH_SHORT).show()
+                        if (result == null) {
+                            if (!value) {
+                                Toast.makeText(this@AppDetailActivity, R.string.app_management_made_permanent, Toast.LENGTH_SHORT).show()
+                            }
+                            permissionTick.intValue++
+                            setResult(RESULT_OK)
+                        } else if (result == true) {
+                            showAdbLimitedDialog = true
                         }
-                        permissionTick.intValue++
-                        setResult(RESULT_OK)
-                    } else if (result == true) {
-                        showAdbLimitedDialog = true
                     }
                 }
             }
 
             fun setRuntimePermission(permission: String, value: Boolean) {
                 lifecycleScope.launch {
-                    val result = withContext(Dispatchers.IO) {
-                        try {
-                            if (value) {
-                                ShizukuSystemApis.grantRuntimePermission(pkgName, permission, userId)
-                            } else {
-                                ShizukuSystemApis.revokeRuntimePermission(pkgName, permission, userId)
+                    mutationMutex.withLock {
+                        val result = withContext(Dispatchers.IO) {
+                            try {
+                                if (value) {
+                                    ShizukuSystemApis.grantRuntimePermission(pkgName, permission, userId)
+                                } else {
+                                    ShizukuSystemApis.revokeRuntimePermission(pkgName, permission, userId)
+                                }
+                                null
+                            } catch (_: Exception) {
+                                val serverUid = runCatching { Shizuku.getUid() }.getOrNull()
+                                serverUid != null && serverUid != 0
                             }
-                            null
-                        } catch (_: Exception) {
-                            val serverUid = runCatching { Shizuku.getUid() }.getOrNull()
-                            serverUid != null && serverUid != 0
                         }
-                    }
-                    if (result == null) {
-                        permissionTick.intValue++
-                        setResult(RESULT_OK)
-                    } else if (result == true) {
-                        showAdbLimitedDialog = true
+                        if (result == null) {
+                            permissionTick.intValue++
+                            setResult(RESULT_OK)
+                        } else if (result == true) {
+                            showAdbLimitedDialog = true
+                        }
                     }
                 }
             }

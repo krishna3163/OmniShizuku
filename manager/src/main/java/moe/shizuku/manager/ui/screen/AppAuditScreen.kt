@@ -76,7 +76,7 @@ fun AppAuditScreen(
     var results by remember { mutableStateOf<List<AppAuditResult>>(emptyList()) }
     var unused by remember { mutableStateOf<List<UnusedApp>>(emptyList()) }
     var usageAccess by remember { mutableStateOf(false) }
-    var tab by remember { mutableStateOf(0) }
+    var tab by remember { androidx.compose.runtime.mutableIntStateOf(0) }
     var shareMenu by remember { mutableStateOf(false) }
     var report by remember { mutableStateOf("") }
 
@@ -84,8 +84,9 @@ fun AppAuditScreen(
         loading = true
         val data = withContext(Dispatchers.IO) {
             val apps = InstalledPackages.all(context, 0).filter {
-                it.applicationInfo != null &&
-                    (it.applicationInfo!!.flags and ApplicationInfo.FLAG_INSTALLED) != 0
+                it.applicationInfo?.let { info ->
+                    (info.flags and ApplicationInfo.FLAG_INSTALLED) != 0
+                } == true
             }.distinctBy { it.packageName }
             Triple(
                 AppAudit.audit(context, apps),
@@ -129,7 +130,7 @@ fun AppAuditScreen(
             },
             navigationIcon = {
                 IconButton(onClick = onBack) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null)
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
                 }
             },
             actions = {

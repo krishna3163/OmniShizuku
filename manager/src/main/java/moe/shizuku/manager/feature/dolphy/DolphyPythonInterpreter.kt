@@ -159,8 +159,9 @@ class DolphyPythonInterpreter(
                     if (onLoad is PyVal.FuncVal) {
                         runCatching { callCallable(onLoad.copy(boundSelf = inst), emptyList(), emptyMap()) }
                             .onFailure { err ->
-                                loadError = "on_plugin_load failed: ${err.message ?: err.javaClass.simpleName}"
-                                DolphyAuditLogStore.log(context, plugin.manifest.id, "LOAD_ERROR", loadError!!, isError = true)
+                                val msg = "on_plugin_load failed: ${err.message ?: err.javaClass.simpleName}"
+                                loadError = msg
+                                DolphyAuditLogStore.log(context, plugin.manifest.id, "LOAD_ERROR", msg, isError = true)
                             }
                     }
                     break
@@ -625,9 +626,9 @@ class DolphyPythonInterpreter(
         val api = PyVal.ObjectVal("DolphyApi")
         api.attrs["getDevice"] = PyVal.NativeFunc("getDevice") { _, _ -> deviceObj }
         api.attrs["getAndroid"] = PyVal.NativeFunc("getAndroid") { _, _ -> deviceObj }
-        api.attrs["wifiIsEnabled"] = deviceObj.attrs["wifiIsEnabled"]!!
-        api.attrs["wifiScanResultsJson"] = deviceObj.attrs["wifiScanResultsJson"]!!
-        api.attrs["pluginFilesDir"] = deviceObj.attrs["pluginFilesDir"]!!
+        deviceObj.attrs["wifiIsEnabled"]?.let { api.attrs["wifiIsEnabled"] = it }
+        deviceObj.attrs["wifiScanResultsJson"]?.let { api.attrs["wifiScanResultsJson"] = it }
+        deviceObj.attrs["pluginFilesDir"]?.let { api.attrs["pluginFilesDir"] = it }
         api.attrs["toast"] = PyVal.NativeFunc("toast") { a, _ ->
             val msg = pyToString(a.firstOrNull() ?: PyVal.StrVal(""))
             lastToast = msg
@@ -733,15 +734,19 @@ class DolphyPythonInterpreter(
             val children = extractChildren(kw["children"] ?: a.firstOrNull())
             PyVal.UiNodeVal(DolphyUiNode.ColumnNode(children))
         }
-        ui.attrs["lazy_column"] = ui.attrs["column"]!!
-        ui.attrs["segmented_list"] = ui.attrs["column"]!!
+        ui.attrs["column"]?.let {
+            ui.attrs["lazy_column"] = it
+            ui.attrs["segmented_list"] = it
+        }
 
         ui.attrs["row"] = PyVal.NativeFunc("row") { a, kw ->
             val children = extractChildren(kw["children"] ?: a.firstOrNull())
             PyVal.UiNodeVal(DolphyUiNode.RowNode(children))
         }
-        ui.attrs["lazy_row"] = ui.attrs["row"]!!
-        ui.attrs["button_group"] = ui.attrs["row"]!!
+        ui.attrs["row"]?.let {
+            ui.attrs["lazy_row"] = it
+            ui.attrs["button_group"] = it
+        }
 
         ui.attrs["card"] = PyVal.NativeFunc("card") { a, kw ->
             val children = extractChildren(kw["children"] ?: a.firstOrNull())
@@ -769,14 +774,14 @@ class DolphyPythonInterpreter(
             val id = registerCallback(cb, "btn")
             PyVal.UiNodeVal(DolphyUiNode.ButtonNode(id = id, label = label, enabled = enabled))
         }
-        ui.attrs["bounce_button"] = ui.attrs["button"]!!
+        ui.attrs["button"]?.let { ui.attrs["bounce_button"] = it }
         ui.attrs["top_action"] = PyVal.NativeFunc("top_action") { a, kw ->
             val label = pyToString(kw["label"] ?: kw["icon"] ?: a.getOrNull(0) ?: PyVal.StrVal("Action"))
             val cb = kw["on_click"] ?: a.getOrNull(1)
             val id = registerCallback(cb, "top")
             PyVal.UiNodeVal(DolphyUiNode.ButtonNode(id = id, label = label))
         }
-        ui.attrs["icon_button"] = ui.attrs["top_action"]!!
+        ui.attrs["top_action"]?.let { ui.attrs["icon_button"] = it }
 
         ui.attrs["switch"] = PyVal.NativeFunc("switch") { a, kw ->
             // Real Dolphy signature: switch(checked=False, on_change=None, title="", subtitle="", enabled=True)
@@ -806,7 +811,7 @@ class DolphyPythonInterpreter(
                 )
             )
         }
-        ui.attrs["checkbox"] = ui.attrs["switch"]!!
+        ui.attrs["switch"]?.let { ui.attrs["checkbox"] = it }
 
         ui.attrs["slider"] = PyVal.NativeFunc("slider") { a, kw ->
             // Real Dolphy signature: slider(value=0, on_change=None, minimum=0, maximum=100, title="", steps=0)
@@ -882,7 +887,7 @@ class DolphyPythonInterpreter(
             PyVal.UiNodeVal(DolphyUiNode.CardNode(children = children))
         }
 
-        ui.attrs["settings_row"] = ui.attrs["function_row"]!!
+        ui.attrs["function_row"]?.let { ui.attrs["settings_row"] = it }
         ui.attrs["chip"] = PyVal.NativeFunc("chip") { a, kw ->
             val label = pyToString(kw["text"] ?: kw["label"] ?: a.getOrNull(0) ?: PyVal.StrVal(""))
             val selected = isTruthy(kw["selected"] ?: a.getOrNull(1) ?: PyVal.BoolVal(false))
@@ -896,14 +901,14 @@ class DolphyPythonInterpreter(
         }
         ui.attrs["divider"] = PyVal.NativeFunc("divider") { _, _ -> PyVal.UiNodeVal(DolphyUiNode.DividerNode) }
         ui.attrs["spacer"] = PyVal.NativeFunc("spacer") { _, _ -> PyVal.UiNodeVal(DolphyUiNode.TextNode("")) }
-        ui.attrs["empty"] = ui.attrs["spacer"]!!
+        ui.attrs["spacer"]?.let { ui.attrs["empty"] = it }
         ui.attrs["icon"] = PyVal.NativeFunc("icon") { _, _ -> PyVal.UiNodeVal(DolphyUiNode.TextNode("")) }
         ui.attrs["circular_progress"] = PyVal.NativeFunc("circular_progress") { _, _ -> PyVal.UiNodeVal(DolphyUiNode.ProgressNode("Working...")) }
         ui.attrs["linear_progress"] = PyVal.NativeFunc("linear_progress") { a, kw ->
             val prog = (kw["progress"] ?: a.firstOrNull())?.let { toDouble(it).toFloat() }
             PyVal.UiNodeVal(DolphyUiNode.ProgressNode(progress = prog))
         }
-        ui.attrs["wavy_progress"] = ui.attrs["linear_progress"]!!
+        ui.attrs["linear_progress"]?.let { ui.attrs["wavy_progress"] = it }
 
         return ui
     }
@@ -1087,7 +1092,7 @@ class DolphyPythonInterpreter(
                 callee.params.forEachIndexed { idx, (pName, defExpr) ->
                     val valForParam = when {
                         idx < allPos.size -> allPos[idx]
-                        kwArgs.containsKey(pName) -> kwArgs[pName]!!
+                        pName in kwArgs -> kwArgs[pName] ?: PyVal.NoneVal
                         defExpr != null -> evalExpr(defExpr, callee.closure)
                         else -> PyVal.NoneVal
                     }
@@ -1463,8 +1468,9 @@ class DolphyPythonInterpreter(
             // Track brackets & triple quotes
             var i = 0
             while (i < trimmed.length) {
-                if (inTriple != null) {
-                    if (trimmed.startsWith(inTriple!!, i)) {
+                val activeTriple = inTriple
+                if (activeTriple != null) {
+                    if (trimmed.startsWith(activeTriple, i)) {
                         inTriple = null
                         i += 3
                         continue

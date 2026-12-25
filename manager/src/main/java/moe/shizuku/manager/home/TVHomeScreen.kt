@@ -18,12 +18,17 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -83,13 +88,19 @@ internal fun TVHomeScreen(
         buildDiagnostics(context, status, grantedCount, localNetworkPermissionState, isRooted)
     }
 
+    val initialFocusRequester = remember { FocusRequester() }
+    LaunchedEffect(Unit) {
+        runCatching { initialFocusRequester.requestFocus() }
+    }
+
     Row(modifier = Modifier.fillMaxSize()) {
 
         Column(
             modifier = Modifier
                 .width(300.dp)
                 .fillMaxSize()
-                .padding(32.dp),
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 36.dp, vertical = 28.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             TvText(
@@ -99,11 +110,13 @@ internal fun TVHomeScreen(
                 modifier = Modifier.padding(bottom = 24.dp)
             )
 
-            TvNavigationButton(
-                icon = R.drawable.ic_server_restart,
-                label = R.string.home_refresh,
-                onClick = onRefresh
-            )
+            Box(modifier = Modifier.focusRequester(initialFocusRequester)) {
+                TvNavigationButton(
+                    icon = R.drawable.ic_server_restart,
+                    label = R.string.home_refresh,
+                    onClick = onRefresh
+                )
+            }
             TvNavigationButton(
                 icon = R.drawable.ic_action_settings_24dp,
                 label = R.string.settings_title,

@@ -56,7 +56,7 @@ object ImmersivePerApp {
     }
 
     fun getPackages(context: Context): Set<String> =
-        prefs(context).getStringSet(KEY_PACKAGES, emptySet()) ?: emptySet()
+        prefs(context).getStringSet(KEY_PACKAGES, emptySet())?.toSet() ?: emptySet()
 
     fun toggleApp(context: Context, packageName: String) {
         val current = getPackages(context).toMutableSet()

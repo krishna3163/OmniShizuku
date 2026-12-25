@@ -287,19 +287,6 @@ object SystemUiTunerSuiteEngine {
             .apply()
     }
 
-    private fun runShizukuShell(command: String): Boolean {
-        if (!hasShizukuPermission()) return false
-        return runCatching {
-            val method = Shizuku::class.java.getDeclaredMethod(
-                "newProcess",
-                Array<String>::class.java,
-                Array<String>::class.java,
-                String::class.java
-            )
-            method.isAccessible = true
-            val process = method.invoke(null, arrayOf("sh", "-c", command), null, null) as? Process
-                ?: return false
-            process.waitFor() == 0
-        }.getOrDefault(false)
-    }
+    private fun runShizukuShell(command: String): Boolean =
+        moe.shizuku.manager.labs.common.LabsShellHelper.runShizukuShell(command)
 }

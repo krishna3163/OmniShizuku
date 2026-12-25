@@ -35,7 +35,7 @@ object MixedAudioFocusManager {
     val focusEvents: StateFlow<List<String>> = _focusEvents.asStateFlow()
 
     private var activeFocusRequest: AudioFocusRequest? = null
-    private val timeFmt = SimpleDateFormat("HH:mm:ss", Locale.getDefault())
+    private val timeFmt = ThreadLocal.withInitial { SimpleDateFormat("HH:mm:ss", Locale.getDefault()) }
 
     fun loadStore(context: Context): AudioFocusStateStore {
         val raw = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_STORE, null)
@@ -198,7 +198,7 @@ object MixedAudioFocusManager {
     }
 
     private fun logEvent(message: String) {
-        val stamp = timeFmt.format(Date())
+        val stamp = requireNotNull(timeFmt.get()).format(Date())
         _focusEvents.value = (listOf("[$stamp] $message") + _focusEvents.value).take(50)
     }
 

@@ -8,7 +8,7 @@ import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -46,7 +46,7 @@ fun RefreshBox(
     Box(modifier = modifier) {
         content()
         if (isRefreshing) {
-            LinearProgressIndicator(
+            LinearWavyProgressIndicator(
                 modifier = Modifier
                     .align(Alignment.TopCenter)
                     .fillMaxWidth()

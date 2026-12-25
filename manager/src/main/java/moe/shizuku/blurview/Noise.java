@@ -33,6 +33,9 @@ class Noise {
     @NonNull
     private static Bitmap getNoiseBitmap(Context context) {
         Bitmap bitmap = BitmapFactory.decodeResource(context.getResources(), moe.shizuku.manager.R.drawable.blue_noise);
+        if (bitmap == null) {
+            return Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888);
+        }
         Bitmap alphaBitmap = Bitmap.createBitmap(bitmap.getWidth(), bitmap.getHeight(), Bitmap.Config.ARGB_8888);
         Canvas canvas = new Canvas(alphaBitmap);
         Paint paint = new Paint();

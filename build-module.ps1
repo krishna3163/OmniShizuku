@@ -8,6 +8,7 @@
 .PARAMETER GradleArgs
     Additional arguments forwarded to gradlew.bat.
 #>
+[CmdletBinding(PositionalBinding = $false)]
 param(
     [string]$Module = ":manager",
     [string]$Task = "assembleDebug",

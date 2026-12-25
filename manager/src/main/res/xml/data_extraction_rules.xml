@@ -4,10 +4,34 @@
         <include
             domain="sharedpref"
             path="settings.xml" />
+        <exclude
+            domain="sharedpref"
+            path="catalog_token_prefs.xml" />
+        <exclude
+            domain="sharedpref"
+            path="catalog_token_prefs_enc.xml" />
+        <exclude
+            domain="sharedpref"
+            path="device_owner_prefs.xml" />
+        <exclude
+            domain="sharedpref"
+            path="shizuku_dhizuku_auth.xml" />
     </cloud-backup>
     <device-transfer>
         <include
             domain="sharedpref"
             path="settings.xml" />
+        <exclude
+            domain="sharedpref"
+            path="catalog_token_prefs.xml" />
+        <exclude
+            domain="sharedpref"
+            path="catalog_token_prefs_enc.xml" />
+        <exclude
+            domain="sharedpref"
+            path="device_owner_prefs.xml" />
+        <exclude
+            domain="sharedpref"
+            path="shizuku_dhizuku_auth.xml" />
     </device-transfer>
 </data-extraction-rules>

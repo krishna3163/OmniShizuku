@@ -25,8 +25,10 @@ import java.util.concurrent.Executors
  */
 class InstallZipModuleActivity : Activity() {
 
-    private val ioExecutor: ExecutorService = Executors.newSingleThreadExecutor()
+    private var copyExecutor: ExecutorService? = null
     private val mainHandler = Handler(Looper.getMainLooper())
+    @Volatile
+    private var pendingCachedFile: File? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -39,11 +41,23 @@ class InstallZipModuleActivity : Activity() {
 
         runCatching { reportFullyDrawn() }
 
+        // Copy off the main thread so large module ZIPs do not stall UI startup or trigger ANRs.
         val appContext = applicationContext
-        ioExecutor.execute {
+        val executor = Executors.newSingleThreadExecutor()
+        copyExecutor = executor
+        executor.execute {
             val cached = copyToCache(source)
+            if (cached != null && (isFinishing || isDestroyed)) {
+                runCatching { cached.delete() }
+                return@execute
+            }
+            pendingCachedFile = cached
             mainHandler.post {
-                if (isFinishing || isDestroyed) return@post
+                if (isFinishing || isDestroyed) {
+                    pendingCachedFile?.let { runCatching { it.delete() } }
+                    pendingCachedFile = null
+                    return@post
+                }
                 if (cached == null) {
                     Toast.makeText(
                         this,
@@ -54,6 +68,7 @@ class InstallZipModuleActivity : Activity() {
                     return@post
                 }
 
+                pendingCachedFile = null
                 startActivity(
                     Intent(appContext, MainActivity::class.java).apply {
                         putExtra(HomeActivity.EXTRA_ZIP_PATH, cached.absolutePath)
@@ -70,8 +85,11 @@ class InstallZipModuleActivity : Activity() {
     }
 
     override fun onDestroy() {
-        ioExecutor.shutdownNow()
+        copyExecutor?.shutdownNow()
+        copyExecutor = null
         mainHandler.removeCallbacksAndMessages(null)
+        pendingCachedFile?.let { runCatching { it.delete() } }
+        pendingCachedFile = null
         super.onDestroy()
     }
 
@@ -105,7 +123,7 @@ class InstallZipModuleActivity : Activity() {
     }
 
     private fun copyToCache(uri: Uri): File? {
-        val target = File(cacheDir, "shared_module_${System.currentTimeMillis()}.zip")
+        val target = File(cacheDir, "shared_module_${System.currentTimeMillis()}_${java.util.UUID.randomUUID()}.zip")
         var oversized = false
         return try {
             val input = if (uri.scheme.equals("file", ignoreCase = true)) {

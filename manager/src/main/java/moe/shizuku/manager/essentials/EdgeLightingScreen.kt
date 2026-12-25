@@ -103,43 +103,43 @@ object EdgeLightingEngine {
         getPrefs(context).getBoolean(KEY_FLASHLIGHT_PULSE_ENABLED, false)
 
     fun setEnabled(context: Context, enabled: Boolean) {
-        getPrefs(context).edit().putBoolean(KEY_ENABLED, enabled).commit()
+        getPrefs(context).edit().putBoolean(KEY_ENABLED, enabled).apply()
     }
 
     fun setStyle(context: Context, style: String) {
-        getPrefs(context).edit().putString(KEY_STYLE, style).commit()
+        getPrefs(context).edit().putString(KEY_STYLE, style).apply()
     }
 
     fun setThickness(context: Context, thickness: Float) {
-        getPrefs(context).edit().putFloat(KEY_THICKNESS, thickness).commit()
+        getPrefs(context).edit().putFloat(KEY_THICKNESS, thickness).apply()
     }
 
     fun setColor(context: Context, color: Long) {
-        getPrefs(context).edit().putLong(KEY_COLOR, color).commit()
+        getPrefs(context).edit().putLong(KEY_COLOR, color).apply()
     }
 
     fun setOnlyScreenOff(context: Context, enabled: Boolean) {
-        getPrefs(context).edit().putBoolean(KEY_ONLY_SCREEN_OFF, enabled).commit()
+        getPrefs(context).edit().putBoolean(KEY_ONLY_SCREEN_OFF, enabled).apply()
     }
 
     fun setSkipSilent(context: Context, enabled: Boolean) {
-        getPrefs(context).edit().putBoolean(KEY_SKIP_SILENT, enabled).commit()
+        getPrefs(context).edit().putBoolean(KEY_SKIP_SILENT, enabled).apply()
     }
 
     fun setSkipOngoing(context: Context, enabled: Boolean) {
-        getPrefs(context).edit().putBoolean(KEY_SKIP_ONGOING, enabled).commit()
+        getPrefs(context).edit().putBoolean(KEY_SKIP_ONGOING, enabled).apply()
     }
 
     fun setAppFilterEnabled(context: Context, enabled: Boolean) {
-        getPrefs(context).edit().putBoolean(KEY_APP_FILTER_ENABLED, enabled).commit()
+        getPrefs(context).edit().putBoolean(KEY_APP_FILTER_ENABLED, enabled).apply()
     }
 
     fun setSelectedApps(context: Context, packages: Set<String>) {
-        getPrefs(context).edit().putStringSet(KEY_SELECTED_APPS, packages.toSet()).commit()
+        getPrefs(context).edit().putStringSet(KEY_SELECTED_APPS, packages.toSet()).apply()
     }
 
     fun setFlashlightPulseEnabled(context: Context, enabled: Boolean) {
-        getPrefs(context).edit().putBoolean(KEY_FLASHLIGHT_PULSE_ENABLED, enabled).commit()
+        getPrefs(context).edit().putBoolean(KEY_FLASHLIGHT_PULSE_ENABLED, enabled).apply()
     }
 }
 

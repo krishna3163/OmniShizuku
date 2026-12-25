@@ -5,6 +5,7 @@ import android.content.SharedPreferences
 import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioTrack
+import android.media.audiofx.BassBoost
 import android.media.audiofx.DynamicsProcessing
 import android.media.audiofx.Equalizer
 import android.os.Build
@@ -431,6 +432,8 @@ object SoundMasterEngine {
 
     private var dynamicsProcessing: DynamicsProcessing? = null
     private var fallbackEqualizer: Equalizer? = null
+    private var systemBassBoost: BassBoost? = null
+    @Volatile private var activeConvolverIr: WavImpulseResponse? = null
 
     fun init(context: Context) {
         if (initialized) return
@@ -440,6 +443,13 @@ object SoundMasterEngine {
         if (!raw.isNullOrBlank()) {
             runCatching { json.decodeFromString<DspConfig>(raw) }
                 .onSuccess { _config.value = it }
+        }
+        _config.value.convolver.irPath?.let { path ->
+            val irFile = File(path)
+            if (irFile.isFile) {
+                runCatching { WavConvolver.parseWav(irFile.readBytes(), irFile.name) }
+                    .getOrNull()?.onSuccess { activeConvolverIr = it }
+            }
         }
         appendLog("SoundMaster DSP initialized (${_config.value.mode.label})")
         if (_config.value.mode == SoundMasterMode.SYSTEM_AUDIO) {
@@ -462,6 +472,7 @@ object SoundMasterEngine {
     fun applyPreset(context: Context, preset: EqPreset) {
         updateConfig(context) { cfg ->
             cfg.copy(
+                masterEnabled = true,
                 activePresetId = preset.id,
                 preampDb = preset.preampDb,
                 activeAutoEqName = null,
@@ -503,6 +514,7 @@ object SoundMasterEngine {
     fun applyAutoEqTarget(context: Context, target: AutoEqTarget) {
         updateConfig(context) { cfg ->
             cfg.copy(
+                masterEnabled = true,
                 eqBandMode = EqBandMode.PARAMETRIC,
                 activePresetId = "custom",
                 preampDb = target.preampDb.coerceIn(-12f, 6f),
@@ -517,8 +529,18 @@ object SoundMasterEngine {
         val raw = prefs(context).getString(KEY_PROFILE_PREFIX + profile.name, null)
         val restored = raw?.let { runCatching { json.decodeFromString<DspConfig>(it) }.getOrNull() }
         if (restored != null) {
-            _config.value = restored.copy(activeOutputProfile = profile)
-            prefs(context).edit().putString(KEY_CONFIG, json.encodeToString(_config.value)).apply()
+            val next = restored.copy(activeOutputProfile = profile)
+            _config.value = next
+            prefs(context).edit().putString(KEY_CONFIG, json.encodeToString(next)).apply()
+            if (next.mode == SoundMasterMode.SYSTEM_AUDIO) {
+                if (dynamicsProcessing == null && fallbackEqualizer == null) {
+                    attachSystemAudio(context)
+                } else {
+                    applyToSystemAudio()
+                }
+            } else {
+                detachSystemAudio()
+            }
             appendLog("Loaded saved profile for ${profile.label}")
         } else {
             updateConfig(context) { it.copy(activeOutputProfile = profile) }
@@ -531,9 +553,14 @@ object SoundMasterEngine {
     }
 
     fun loadConvolverWav(context: Context, file: File): Result<WavImpulseResponse> {
+        val maxWavBytes = 16L * 1024L * 1024L
+        if (file.length() > maxWavBytes) {
+            return Result.failure(IllegalArgumentException("WAV file exceeds 16 MiB limit (${file.length()} bytes)"))
+        }
         val bytes = runCatching { file.readBytes() }.getOrElse { return Result.failure(it) }
         val parsed = WavConvolver.parseWav(bytes, file.name)
         parsed.onSuccess { ir ->
+            activeConvolverIr = ir
             updateConfig(context) { cfg ->
                 cfg.copy(
                     convolver = cfg.convolver.copy(
@@ -580,17 +607,23 @@ object SoundMasterEngine {
             }
         }
 
-        // Fallback to standard Android Equalizer on session 0 if permitted
+        // Fallback to standard Android Equalizer + BassBoost on session 0 if permitted
         runCatching {
             fallbackEqualizer?.release()
+            systemBassBoost?.release()
             val eq = Equalizer(0, 0)
             eq.enabled = _config.value.masterEnabled
             fallbackEqualizer = eq
+            systemBassBoost = runCatching {
+                BassBoost(0, 0).apply {
+                    enabled = _config.value.masterEnabled && _config.value.bassBoost.enabled
+                }
+            }.getOrNull()
             _systemStatus.value = SystemAudioAttachmentStatus(
                 supported = true,
                 attached = true,
                 driverName = "Android Equalizer Effect (${eq.numberOfBands} bands)",
-                detail = "DynamicsProcessing unavailable on session 0; using standard Equalizer effect."
+                detail = "DynamicsProcessing unavailable on session 0; using Equalizer + BassBoost fallback."
             )
             applyToSystemAudio()
             appendLog("System Audio Mode: Fallback Equalizer attached on session 0")
@@ -612,12 +645,54 @@ object SoundMasterEngine {
             runCatching {
                 dp.enabled = cfg.masterEnabled
                 dp.setInputGainAllChannelsTo(cfg.preampDb)
-                val maxBands = dp.getConfig().postEqBandCount
-                val bands = cfg.bands.take(maxBands)
-                bands.forEachIndexed { idx, band ->
-                    val dpBand = DynamicsProcessing.EqBand(true, band.frequencyHz, band.gainDb)
+
+                // Wire Dynamic Bass Boost into DynamicsProcessing Pre-EQ so it works even on Motorola/OEM HALs
+                val preEqCount = dp.getConfig().preEqBandCount
+                val bassGainMax = if (cfg.bassBoost.enabled) {
+                    (cfg.bassBoost.strengthPercent / 100f) * cfg.bassBoost.driveDb
+                } else 0f
+                val cornerHz = cfg.bassBoost.frequencyHz.coerceIn(40f, 160f)
+                val bands = cfg.bands.take(preEqCount)
+                for (idx in 0 until preEqCount) {
+                    val freq = bands.getOrNull(idx)?.frequencyHz ?: (31f * (1 shl idx.coerceAtMost(9)))
+                    val bassGain = if (cfg.bassBoost.enabled && freq <= cornerHz * 2.2f) {
+                        val ratio = (freq / cornerHz).coerceAtLeast(0.25f)
+                        val shelfWeight = if (ratio <= 1f) 1f else (1f / (ratio * ratio)).coerceIn(0f, 1f)
+                        (bassGainMax * shelfWeight).coerceIn(0f, 15f)
+                    } else 0f
+                    dp.setPreEqBandAllChannelsTo(
+                        idx,
+                        DynamicsProcessing.EqBand(cfg.bassBoost.enabled && bassGain > 0.05f, freq, bassGain)
+                    )
+                }
+
+                // Wire Multi-Band Compressor (Dynamics)
+                val mbcCount = dp.getConfig().mbcBandCount
+                for (idx in 0 until mbcCount) {
+                    val freq = bands.getOrNull(idx)?.frequencyHz ?: 1000f
+                    val mbcBand = DynamicsProcessing.MbcBand(
+                        cfg.compressor.enabled,
+                        freq,
+                        cfg.compressor.attackMs.coerceIn(1f, 200f),
+                        cfg.compressor.releaseMs.coerceIn(10f, 1000f),
+                        cfg.compressor.ratio.coerceIn(1f, 20f),
+                        cfg.compressor.thresholdDb.coerceIn(-60f, 0f),
+                        cfg.compressor.kneeDb.coerceIn(0f, 24f),
+                        0f,
+                        -90f,
+                        0f,
+                        cfg.compressor.makeupGainDb.coerceIn(0f, 18f)
+                    )
+                    dp.setMbcBandAllChannelsTo(idx, mbcBand)
+                }
+
+                // Wire Post-EQ (Graphic / Parametric / AutoEQ bands)
+                val postEqCount = dp.getConfig().postEqBandCount
+                cfg.bands.take(postEqCount).forEachIndexed { idx, band ->
+                    val dpBand = DynamicsProcessing.EqBand(band.enabled, band.frequencyHz, band.gainDb)
                     dp.setPostEqBandAllChannelsTo(idx, dpBand)
                 }
+
                 val limiter = DynamicsProcessing.Limiter(
                     true,
                     cfg.limiter.enabled,
@@ -629,6 +704,8 @@ object SoundMasterEngine {
                     0f
                 )
                 dp.setLimiterAllChannelsTo(limiter)
+            }.onFailure { err ->
+                appendLog("System Audio update failed: ${err.message}")
             }
             return
         }
@@ -638,11 +715,25 @@ object SoundMasterEngine {
             val range = eq.bandLevelRange
             val minMb = range[0].toInt()
             val maxMb = range[1].toInt()
+            val bassMax = if (cfg.bassBoost.enabled) {
+                (cfg.bassBoost.strengthPercent / 100f) * cfg.bassBoost.driveDb
+            } else 0f
             for (i in 0 until eq.numberOfBands) {
                 val centerHz = eq.getCenterFreq(i.toShort()) / 1000f
                 val nearest = cfg.bands.minByOrNull { abs(it.frequencyHz - centerHz) }
-                val mb = ((nearest?.gainDb ?: 0f) * 100f).toInt().coerceIn(minMb, maxMb)
+                val bassExtra = if (cfg.bassBoost.enabled && centerHz <= cfg.bassBoost.frequencyHz * 2f) bassMax else 0f
+                val totalDb = (nearest?.gainDb ?: 0f) + bassExtra
+                val mb = (totalDb * 100f).toInt().coerceIn(minMb, maxMb)
                 eq.setBandLevel(i.toShort(), mb.toShort())
+            }
+        }
+        runCatching {
+            systemBassBoost?.let { bb ->
+                bb.enabled = cfg.masterEnabled && cfg.bassBoost.enabled
+                if (bb.strengthSupported) {
+                    val strength = (cfg.bassBoost.strengthPercent * 10).coerceIn(0, 1000).toShort()
+                    bb.setStrength(strength)
+                }
             }
         }
     }
@@ -652,6 +743,8 @@ object SoundMasterEngine {
         dynamicsProcessing = null
         runCatching { fallbackEqualizer?.release() }
         fallbackEqualizer = null
+        runCatching { systemBassBoost?.release() }
+        systemBassBoost = null
         _systemStatus.value = SystemAudioAttachmentStatus(
             supported = _systemStatus.value.supported,
             attached = false,
@@ -748,6 +841,8 @@ object SoundMasterEngine {
                     val preampLinear = 10.0.pow(cfg.preampDb / 20.0).toFloat()
                     var peak = 0f
                     var sumSq = 0.0
+                    val reverbDelaySamples = (sampleRate * 0.029f).toInt().coerceAtLeast(1)
+                    val reverbWet = if (cfg.spatial.enabled) (cfg.spatial.reverbWetPercent / 100f).coerceIn(0f, 0.6f) else 0f
 
                     for (i in 0 until bufferFrames) {
                         // Harmonic chord + sub-bass test signal for real-time EQ/Bass auditioning
@@ -765,14 +860,31 @@ object SoundMasterEngine {
                             for (f in filters) {
                                 s = f.process(s)
                             }
-                            if (cfg.spatial.enabled && cfg.spatial.analogWarmthPercent > 0) {
-                                val drive = 1f + (cfg.spatial.analogWarmthPercent / 50f)
-                                s = tanh((s * drive).toDouble()).toFloat() / drive
+                            if (cfg.spatial.enabled) {
+                                if (cfg.spatial.analogWarmthPercent > 0) {
+                                    val drive = 1f + (cfg.spatial.analogWarmthPercent / 50f)
+                                    s = tanh((s * drive).toDouble()).toFloat() / drive
+                                }
+                                if (reverbWet > 0.01f && i >= reverbDelaySamples / 8) {
+                                    val delayed = floatBuf[(i - (reverbDelaySamples / 8)).coerceAtLeast(0)]
+                                    s = s * (1f - reverbWet * 0.5f) + delayed * reverbWet
+                                }
                             }
                             s = compressor.process(s, cfg.compressor)
                             s = limiter.process(s, cfg.limiter)
                         }
                         floatBuf[i] = s
+                    }
+
+                    val ir = activeConvolverIr
+                    val processedBuf = if (cfg.masterEnabled && cfg.convolver.enabled && ir != null && ir.taps.isNotEmpty()) {
+                        WavConvolver.convolveDirect(floatBuf, ir.taps, cfg.convolver.wetMixPercent / 100f)
+                    } else {
+                        floatBuf
+                    }
+
+                    for (i in 0 until bufferFrames) {
+                        val s = processedBuf[i]
                         val a = abs(s)
                         if (a > peak) peak = a
                         sumSq += s * s
@@ -783,7 +895,7 @@ object SoundMasterEngine {
                     val peakDb = (20.0 * log10(max(1e-5f, peak).toDouble())).toFloat()
                     val rmsDb = (20.0 * log10(max(1e-5f, rms).toDouble())).toFloat()
                     _spectrum.value = SpectrumFrame(
-                        magnitudes = FftAnalyzer.computeSpectrum32(floatBuf),
+                        magnitudes = FftAnalyzer.computeSpectrum32(processedBuf),
                         peakDb = peakDb,
                         rmsDb = rmsDb,
                         sampleRateHz = sampleRate,
@@ -842,9 +954,14 @@ object SoundMasterEngine {
 
     private fun cfgModeLabel(): String = _config.value.eqBandMode.label
 
+    private val logTimeFormat = ThreadLocal.withInitial {
+        java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.US)
+    }
+
     private fun appendLog(msg: String) {
         val redacted = LogRedactor.redact(msg)
-        val entry = "[${java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.US).format(java.util.Date())}] $redacted"
+        val ts = logTimeFormat.get()?.format(java.util.Date()).orEmpty()
+        val entry = "[$ts] $redacted"
         _engineLogs.value = (listOf(entry) + _engineLogs.value).take(50)
     }
 

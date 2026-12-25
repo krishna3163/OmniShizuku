@@ -117,7 +117,6 @@ import com.hamondev.shevery.tasker.Command
 import com.hamondev.shevery.tasker.PluginContract
 import androidx.compose.runtime.livedata.observeAsState
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableFloatStateOf
 import moe.shizuku.manager.security.AuthManager
 import moe.shizuku.manager.security.SecuritySettings
 import androidx.compose.runtime.mutableStateOf
@@ -128,11 +127,11 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.blur
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import moe.shizuku.manager.ui.compose.scrollMotionBlur
@@ -154,7 +153,6 @@ import moe.shizuku.manager.ShizukuSettings
 import moe.shizuku.manager.settings.UsbDebuggingHideManager
 import moe.shizuku.manager.settings.UsbDebuggingHideService
 import moe.shizuku.manager.ui.theme.OmniTokens
-import kotlinx.coroutines.CancellationException
 import moe.shizuku.manager.settings.SettingsSection
 import moe.shizuku.manager.adb.AdbArm
 import moe.shizuku.manager.adb.AdbStarter
@@ -616,6 +614,10 @@ abstract class HomeActivity : AppActivity() {
                         mutableStateOf(ShizukuSettings.getStartupAnimation() != StartupAnimationPreset.OFF.id)
                     }
 
+                    BackHandler(enabled = unlocked && activeDetail == null && selectedTab != 0) {
+                        selectedTab = 0
+                    }
+
                     Box(
                         Modifier.fillMaxSize()
                     ) {
@@ -637,9 +639,6 @@ abstract class HomeActivity : AppActivity() {
                         )
                     } else if (activeDetail != null) {
                         val currentDetail = activeDetail
-                        BackHandler {
-                            activeDetail = null
-                        }
                         if (currentDetail != null) {
                             DetailHost(
                                 detail = currentDetail,
@@ -663,9 +662,6 @@ abstract class HomeActivity : AppActivity() {
                             )
                         }
                     } else {
-                        BackHandler(enabled = selectedTab != 0) {
-                            selectedTab = 0
-                        }
                         Box(Modifier.fillMaxSize()) {
                         Scaffold(
                         contentWindowInsets = WindowInsets(0.dp)
@@ -1144,7 +1140,7 @@ abstract class HomeActivity : AppActivity() {
         var showContextSearchSheet by remember { mutableStateOf(false) }
 
         val coreNavTabs = NavBarConfigStore.coreTabs(
-            homeTitle = stringResource(R.string.app_name),
+            homeTitle = "Home",
             modulesTitle = stringResource(R.string.modules_title),
             labsTitle = stringResource(R.string.tab_labs),
             computTitle = "Console",
@@ -1658,12 +1654,23 @@ private fun HomeScreen(
                                     .size(36.dp)
                                     .clip(RoundedCornerShape(10.dp))
                             )
-                            Text(
-                                text = stringResource(R.string.app_name),
-                                style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.SemiBold),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
+                            Column {
+                                Text(
+                                    text = stringResource(R.string.app_name),
+                                    style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.SemiBold),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = "v${moe.shizuku.manager.BuildConfig.VERSION_NAME.removePrefix("v")}",
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace
+                                    ),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
                         }
                     },
                     actions = {
@@ -1829,6 +1836,7 @@ private fun HomeScreen(
                 val url = pendingUrl.value
                 val upgradeSuppressed = ShizukuSettings.getPreferences().getBoolean("hide_upgrade_banner", false)
                 val showAppUpdateInstall = remember { mutableStateOf(false) }
+                val appUpdateState by moe.shizuku.manager.module.update.AppUpdateController.state.collectAsStateWithLifecycle()
                 if (!upgradeSuppressed && !version.isNullOrEmpty() && !url.isNullOrEmpty()) {
                     if (showAppUpdateInstall.value) {
                         SheveryAppUpdateDialog(
@@ -1847,10 +1855,23 @@ private fun HomeScreen(
                             onDismiss = { showAppUpdateInstall.value = false },
                         )
                     }
+                    val updateCardBody = when (appUpdateState.phase) {
+                        moe.shizuku.manager.module.update.AppUpdatePhase.Downloading -> {
+                            val pct = if (appUpdateState.progress >= 0f) {
+                                "${(appUpdateState.progress.coerceIn(0f, 1f) * 100).toInt()}%"
+                            } else {
+                                "…"
+                            }
+                            "Downloading update in background ($pct). Tap to view."
+                        }
+                        moe.shizuku.manager.module.update.AppUpdatePhase.Installing ->
+                            "Installing update in background… Tap to view."
+                        else -> ctx.getString(R.string.home_update_available_body)
+                    }
                     HomeCard(
                         icon = R.drawable.ic_outline_info_24,
                         title = ctx.getString(R.string.home_update_available_title, version),
-                        body = ctx.getString(R.string.home_update_available_body),
+                        body = updateCardBody,
                         enabled = true,
                         onClick = { showAppUpdateInstall.value = true },
                         trailing = {
