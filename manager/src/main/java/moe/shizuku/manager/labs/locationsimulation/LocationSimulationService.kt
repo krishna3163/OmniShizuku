@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package moe.shizuku.manager.labs.locationsimulation
 
+import android.Manifest
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -9,14 +10,18 @@ import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
 import androidx.core.app.NotificationCompat
+import androidx.core.content.ContextCompat
 import moe.shizuku.manager.R
 
 /**
  * Foreground service hosting transparent mock-location simulation with an ongoing notification
- * and a functional Stop action. Never silently resumes with invalid or missing coordinates.
+ * and a functional Stop action. Never silently resumes with invalid or missing coordinates,
+ * and fails closed without crashing when Android 14+ location FGS prerequisites are missing.
  */
 class LocationSimulationService : Service() {
     private lateinit var engine: LocationSimulationEngine
@@ -42,11 +47,15 @@ class LocationSimulationService : Service() {
                 val lon = intent.getDoubleExtra(EXTRA_LON, Double.NaN)
                 val label = intent.getStringExtra(EXTRA_LABEL).orEmpty()
                 val coord = SimulatedCoordinate(lat, lon)
-                if (!coord.isValid) {
+                if (!coord.isValid || !hasLocationPermission(this)) {
                     stopSelf()
                     return START_NOT_STICKY
                 }
-                startForeground(NOTIFICATION_ID, buildNotification("Simulating ${label.ifBlank { "%.4f, %.4f".format(lat, lon) }}"))
+                val contentText = "Simulating ${label.ifBlank { "%.4f, %.4f".format(lat, lon) }}"
+                if (!startForegroundSafely(contentText)) {
+                    stopSelf()
+                    return START_NOT_STICKY
+                }
                 val state = controller.startFixed(coord, label)
                 if (state.status != LocationSimulationStatus.ACTIVE) {
                     stopForeground(STOP_FOREGROUND_REMOVE)
@@ -64,6 +73,26 @@ class LocationSimulationService : Service() {
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
+
+    private fun startForegroundSafely(contentText: String): Boolean {
+        val notification = buildNotification(contentText)
+        return try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                startForeground(
+                    NOTIFICATION_ID,
+                    notification,
+                    ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION
+                )
+            } else {
+                startForeground(NOTIFICATION_ID, notification)
+            }
+            true
+        } catch (_: SecurityException) {
+            false
+        } catch (_: IllegalStateException) {
+            false
+        }
+    }
 
     private fun ensureChannel() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -104,23 +133,36 @@ class LocationSimulationService : Service() {
         const val EXTRA_LON = "extra_lon"
         const val EXTRA_LABEL = "extra_label"
 
-        fun startFixed(context: Context, coordinate: SimulatedCoordinate, label: String = "") {
-            if (!coordinate.isValid) return
+        fun hasLocationPermission(context: Context): Boolean {
+            val fine = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION)
+            val coarse = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION)
+            return fine == PackageManager.PERMISSION_GRANTED || coarse == PackageManager.PERMISSION_GRANTED
+        }
+
+        fun startFixed(context: Context, coordinate: SimulatedCoordinate, label: String = ""): Boolean {
+            if (!coordinate.isValid || !hasLocationPermission(context)) return false
             val intent = Intent(context, LocationSimulationService::class.java)
                 .setAction(ACTION_START_FIXED)
                 .putExtra(EXTRA_LAT, coordinate.latitude)
                 .putExtra(EXTRA_LON, coordinate.longitude)
                 .putExtra(EXTRA_LABEL, label)
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                context.startForegroundService(intent)
-            } else {
-                context.startService(intent)
+            return try {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    context.startForegroundService(intent)
+                } else {
+                    context.startService(intent)
+                }
+                true
+            } catch (_: SecurityException) {
+                false
+            } catch (_: IllegalStateException) {
+                false
             }
         }
 
         fun stop(context: Context) {
             val intent = Intent(context, LocationSimulationService::class.java).setAction(ACTION_STOP)
-            context.startService(intent)
+            runCatching { context.startService(intent) }
         }
     }
 }
