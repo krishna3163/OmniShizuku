@@ -2,7 +2,9 @@ package moe.shizuku.manager.dhizuku
 
 import android.app.admin.DevicePolicyManager
 import android.content.Context
+import android.os.Binder
 import android.os.Build
+import android.os.Process
 import android.os.SystemProperties
 import android.provider.Settings
 import android.util.Log
@@ -15,7 +17,19 @@ class DhizukuService(private val context: Context) : IDhizukuService.Stub() {
         private const val COMMAND_TIMEOUT_SECONDS = 15L
     }
 
+    private fun enforceCallerAuthorized() {
+        val callingUid = Binder.getCallingUid()
+        val appUid = context.applicationInfo.uid
+        if (callingUid != Process.myUid() &&
+            callingUid != appUid &&
+            !DhizukuAuthManager.isGranted(context, callingUid)
+        ) {
+            throw SecurityException("Unauthorized caller UID $callingUid")
+        }
+    }
+
     override fun runCommand(command: String?) {
+        enforceCallerAuthorized()
         val cmd = command?.trim()?.takeIf { it.isNotEmpty() && '\u0000' !in it } ?: return
         try {
             Log.d(TAG, "Executing privileged Dhizuku command (length=${cmd.length})")
@@ -60,6 +74,7 @@ class DhizukuService(private val context: Context) : IDhizukuService.Stub() {
     }
 
     override fun enableAdb(): Boolean {
+        enforceCallerAuthorized()
         return try {
             val dpm = context.getSystemService(Context.DEVICE_POLICY_SERVICE) as DevicePolicyManager
             val admins = dpm.activeAdmins
@@ -106,6 +121,7 @@ class DhizukuService(private val context: Context) : IDhizukuService.Stub() {
     }
 
     override fun getAdbPort(): Int {
+        enforceCallerAuthorized()
         return try {
             var port = SystemProperties.getInt("service.adb.tcp.port", -1)
             if (port == -1) port = SystemProperties.getInt("persist.adb.tcp.port", -1)
@@ -126,6 +142,7 @@ class DhizukuService(private val context: Context) : IDhizukuService.Stub() {
     }
 
     override fun bindAdbTcp(port: Int): Boolean {
+        enforceCallerAuthorized()
         return try {
             val targetPort = if (port in 1024..65535) port else 5555
             Log.d(TAG, "Binding ADB TCP on port $targetPort")
