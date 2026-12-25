@@ -1,5 +1,6 @@
 package moe.shizuku.manager.service
 
+import android.app.AlarmManager
 import android.app.Notification
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -230,6 +231,7 @@ class HidingWatchService : Service() {
     }
 
     override fun onDestroy() {
+        syncGraceAlarm(0L)
         running.set(false)
         holding.set(null)
         scope.cancel()
@@ -310,6 +312,7 @@ class HidingWatchService : Service() {
                 }
             }
 
+            syncGraceAlarm(Hiding.graceDeadlineMs())
             notify(notification(hidingFor, paused = false, forcingDark = ForceDark.isApplied()))
             logState(hidingFor)
             askForTheServerBack(hidingFor)
@@ -467,6 +470,36 @@ class HidingWatchService : Service() {
             return builder.build()
         }
 
+        val deadline = Hiding.graceDeadlineMs()
+        val remainingMs = deadline - System.currentTimeMillis()
+        if (remainingMs > 0L && Hiding.isCountdownNotificationEnabled()) {
+            val remainingSec = ((remainingMs + 999L) / 1000L).toInt()
+            val formatted = if (remainingSec >= 60) {
+                val mins = remainingSec / 60
+                val secs = remainingSec % 60
+                if (secs == 0) "${mins}m" else "${mins}m ${secs}s"
+            } else {
+                "${remainingSec}s"
+            }
+            builder
+                .setContentTitle(getString(R.string.hiding_countdown_title))
+                .setContentText(getString(R.string.hiding_countdown_text, formatted))
+                .setWhen(deadline)
+                .setShowWhen(true)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                builder
+                    .setUsesChronometer(true)
+                    .setChronometerCountDown(true)
+            }
+            broadcast(Hiding.ACTION_RESTORE_HIDING, 0)?.let { restoreIntent ->
+                builder.addAction(0, getString(R.string.hiding_restore_now), restoreIntent)
+            }
+            broadcast(Hiding.ACTION_EXTEND_GRACE, 2)?.let { extendIntent ->
+                builder.addAction(0, getString(R.string.hiding_extend_one_minute), extendIntent)
+            }
+            return builder.build()
+        }
+
         builder
             .setContentTitle(getString(R.string.hiding_notification_title))
             .setContentText(getString(R.string.hiding_notification_text))
@@ -475,6 +508,26 @@ class HidingWatchService : Service() {
         }
 
         return builder.build()
+    }
+
+    private fun syncGraceAlarm(deadlineMs: Long) {
+        val manager = getSystemService(AlarmManager::class.java) ?: return
+        val pi = broadcast(Hiding.ACTION_GRACE_EXPIRED, 3) ?: return
+        if (deadlineMs <= System.currentTimeMillis()) {
+            runCatching { manager.cancel(pi) }
+            return
+        }
+        runCatching {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !manager.canScheduleExactAlarms()) {
+                manager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, deadlineMs, pi)
+            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                manager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, deadlineMs, pi)
+            } else {
+                manager.setExact(AlarmManager.RTC_WAKEUP, deadlineMs, pi)
+            }
+        }.onFailure {
+            Diag.warn(TAG, "failed to schedule hiding grace alarm", it)
+        }
     }
 
     private fun broadcast(action: String, requestCode: Int): PendingIntent? =
