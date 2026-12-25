@@ -233,25 +233,20 @@ fun ExpressiveFloatingNavigationBar(
                 animationSpec = SlidingPillMotion.floatSpec(reducedMotion),
                 label = "navPillWidth"
             )
-            val dotAnimatedCenterX by animateFloatAsState(
-                targetValue = targetRect?.center?.x ?: 0f,
-                animationSpec = SlidingPillMotion.floatSpec(reducedMotion),
-                label = "navDotCenterX"
-            )
             val indicatorAlpha by animateFloatAsState(
                 targetValue = if (validSelection && targetRect != null && targetRect.width > 0f) 1f else 0f,
                 animationSpec = SlidingPillMotion.dotAlphaSpec(reducedMotion),
                 label = "navPillAlpha"
             )
 
-            // ColorOS-inspired translucent dark capsule with light blue/lavender active pill
-            val capsuleContainerColor = Color(0xCC181B24)
-            val capsuleBorderColor = Color(0x3DFFFFFF)
-            val activePillColor = Color(0xFF9EB9FF).copy(alpha = 0.28f)
-            val activePillBorderColor = Color(0xFFBFD2FF).copy(alpha = 0.45f)
-            val activeContentColor = Color(0xFFEAF0FF)
-            val inactiveContentColor = Color(0xFFB4BCD0)
-            val activeDotColor = Color(0xFFB9CEFF)
+            // ColorOS-inspired translucent floating capsule styled dynamically with Material 3 colors
+            val colorScheme = MaterialTheme.colorScheme
+            val capsuleContainerColor = colorScheme.surfaceContainerHigh.copy(alpha = 0.90f)
+            val capsuleBorderColor = colorScheme.outlineVariant.copy(alpha = 0.55f)
+            val activePillColor = colorScheme.primaryContainer.copy(alpha = 0.85f)
+            val activePillBorderColor = colorScheme.primary.copy(alpha = 0.35f)
+            val activeContentColor = colorScheme.onPrimaryContainer
+            val inactiveContentColor = colorScheme.onSurfaceVariant
 
             val rowScrollState = rememberScrollState()
 
@@ -314,7 +309,7 @@ fun ExpressiveFloatingNavigationBar(
                                 .padding(horizontal = 6.dp, vertical = 6.dp)
                                 .drawWithContent {
                                     if (validSelection && pillAnimatedWidth > 0f && indicatorAlpha > 0f) {
-                                        val pillHeight = size.height - 6.dp.toPx()
+                                        val pillHeight = size.height
                                         val corner = CornerRadius(pillHeight / 2f)
                                         drawRoundRect(
                                             color = activePillColor.copy(alpha = activePillColor.alpha * indicatorAlpha),
@@ -328,12 +323,6 @@ fun ExpressiveFloatingNavigationBar(
                                             size = Size(pillAnimatedWidth, pillHeight),
                                             cornerRadius = corner,
                                             style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.dp.toPx())
-                                        )
-                                        val dotRadius = 2.5.dp.toPx()
-                                        drawCircle(
-                                            color = activeDotColor.copy(alpha = activeDotColor.alpha * indicatorAlpha),
-                                            radius = dotRadius,
-                                            center = Offset(dotAnimatedCenterX, size.height - dotRadius)
                                         )
                                     }
                                     drawContent()
@@ -362,8 +351,7 @@ fun ExpressiveFloatingNavigationBar(
                                     interactionSource = tabInteraction,
                                     modifier = Modifier
                                         .bounceScale(tabInteraction, pressedScale = BounceDefaults.PillPressedScale)
-                                        .height(44.dp)
-                                        .padding(bottom = 2.dp)
+                                        .height(46.dp)
                                         .widthIn(min = 42.dp, max = if (compactLayout) 144.dp else 192.dp)
                                         .semantics { this.selected = selected; role = Role.Tab }
                                         .slidingPillItem(pillState, index),
@@ -422,22 +410,25 @@ fun ExpressiveFloatingNavigationBar(
                 }
                 if (showSearchButton && onSearchClick != null) {
                     val searchInteraction = remember { MutableInteractionSource() }
-                    FilledTonalIconButton(
+                    Surface(
                         onClick = onSearchClick,
                         interactionSource = searchInteraction,
-                        modifier = Modifier
-                            .size(52.dp)
-                            .bounceScale(searchInteraction, pressedScale = BounceDefaults.IconPressedScale),
                         shape = CircleShape,
-                        colors = IconButtonDefaults.filledTonalIconButtonColors(
-                            containerColor = MaterialTheme.colorScheme.primaryContainer,
-                            contentColor = MaterialTheme.colorScheme.onPrimaryContainer
-                        )
+                        color = capsuleContainerColor,
+                        border = BorderStroke(1.dp, capsuleBorderColor),
+                        shadowElevation = 14.dp,
+                        tonalElevation = 6.dp,
+                        modifier = Modifier
+                            .size(62.dp)
+                            .bounceScale(searchInteraction, pressedScale = BounceDefaults.IconPressedScale)
                     ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Search,
-                            contentDescription = "Search"
-                        )
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = Icons.Rounded.Search,
+                                contentDescription = "Search",
+                                tint = inactiveContentColor
+                            )
+                        }
                     }
                 }
             }

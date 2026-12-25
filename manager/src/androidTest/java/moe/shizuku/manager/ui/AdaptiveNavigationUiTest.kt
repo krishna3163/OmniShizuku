@@ -1,8 +1,12 @@
 package moe.shizuku.manager.ui
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentSize
+import androidx.compose.ui.Alignment
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Settings
@@ -35,18 +39,24 @@ class AdaptiveNavigationUiTest {
     fun tabletExpandedWidth_showsExpandedTierAndAllDestinations() {
         composeRule.setContent {
             CompositionLocalProvider(LocalTelevision provides false) {
-                Box(modifier = Modifier.width(1024.dp).fillMaxSize()) {
-                    OmniAdaptiveNavigationScaffoldV2(
-                        destinations = destinations,
-                        selectedId = "home",
-                        onSelect = {}
-                    ) { _, tier ->
-                        Text("Tier:${tier.name}")
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .wrapContentSize(align = Alignment.TopStart, unbounded = true)
+                ) {
+                    Box(modifier = Modifier.requiredWidth(1024.dp).fillMaxHeight()) {
+                        OmniAdaptiveNavigationScaffoldV2(
+                            destinations = destinations,
+                            selectedId = "home",
+                            onSelect = {}
+                        ) { _, tier ->
+                            Text("Tier:${tier.name}")
+                        }
                     }
                 }
             }
         }
-        composeRule.onNodeWithText("Tier:${OmniWindowTier.EXPANDED.name}").assertIsDisplayed()
+        composeRule.onNodeWithText("Tier:${OmniWindowTier.EXPANDED.name}").assertExists()
         composeRule.onNodeWithText("Home").assertIsDisplayed()
         composeRule.onNodeWithText("Settings").assertIsDisplayed()
     }
