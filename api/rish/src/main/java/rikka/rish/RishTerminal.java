@@ -37,6 +37,7 @@ public class RishTerminal {
     private FileDescriptor[] stderr;
     private int ttyFd = -1;
     private int exitCode;
+    private volatile boolean closed;
 
     public RishTerminal(String[] argv) throws ErrnoException, RemoteException {
         this.argv = argv;
@@ -87,21 +88,29 @@ public class RishTerminal {
     public void start() {
         Log.d(TAG, "start");
 
-        ttyFd = start(tty, getFd(stdin, 1), getFd(stdout, 0), getFd(stdout, 0));
+        ttyFd = start(tty, getFd(stdin, 1), getFd(stdout, 0), stderr != null ? getFd(stderr, 0) : getFd(stdout, 0));
 
         if (ttyFd != -1) {
-            new Thread(() -> {
-                while (true) {
+            Thread watcher = new Thread(() -> {
+                while (!closed) {
                     Log.d(TAG, "waitForWindowSizeChange");
 
                     try {
                         long size = waitForWindowSizeChange(ttyFd);
+                        if (closed) {
+                            break;
+                        }
                         setWindowSize(size);
                     } catch (Throwable e) {
-                        Log.w(TAG, Log.getStackTraceString(e));
+                        if (!closed) {
+                            Log.w(TAG, Log.getStackTraceString(e));
+                        }
+                        break;
                     }
                 }
-            }).start();
+            }, "RishWindowWatcher");
+            watcher.setDaemon(true);
+            watcher.start();
         }
     }
 
@@ -114,7 +123,7 @@ public class RishTerminal {
         try {
             data.writeInterfaceToken(RishConfig.getInterfaceToken());
             data.writeLong(size);
-            RishConfig.getBinder().transact(RishConfig.getTransactionCode(RishConfig.TRANSACTION_setWindowSize), data, null, 0);
+            RishConfig.getBinder().transact(RishConfig.getTransactionCode(RishConfig.TRANSACTION_setWindowSize), data, reply, 0);
             reply.readException();
         } finally {
             data.recycle();
@@ -130,7 +139,7 @@ public class RishTerminal {
 
         try {
             data.writeInterfaceToken(RishConfig.getInterfaceToken());
-            RishConfig.getBinder().transact(RishConfig.getTransactionCode(RishConfig.TRANSACTION_getExitCode), data, null, 0);
+            RishConfig.getBinder().transact(RishConfig.getTransactionCode(RishConfig.TRANSACTION_getExitCode), data, reply, 0);
             reply.readException();
             return reply.readInt();
         } finally {
@@ -143,6 +152,7 @@ public class RishTerminal {
         Log.d(TAG, "waitFor");
 
         waitForProcessExit();
+        closed = true;
         try {
             exitCode = requestExitCode();
         } catch (Throwable e) {

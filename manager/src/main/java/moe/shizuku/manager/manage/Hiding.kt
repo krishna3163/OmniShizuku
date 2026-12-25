@@ -261,7 +261,7 @@ object Hiding {
      * wrong.
      */
     private fun closedByUserSince(packageName: String, sinceMillis: Long): Boolean {
-        if (sinceMillis == 0L) return false
+        if (sinceMillis <= 0L || sinceMillis > System.currentTimeMillis()) return false
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return false
 
         return runCatching {

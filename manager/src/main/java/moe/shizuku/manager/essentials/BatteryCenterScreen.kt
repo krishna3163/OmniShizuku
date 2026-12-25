@@ -37,6 +37,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import moe.shizuku.manager.ui.component.SparklineCanvas
 import moe.shizuku.manager.ui.component.appendHistorySample
+import moe.shizuku.manager.essentials.protection.BatteryProtectionManager
+import moe.shizuku.manager.essentials.protection.DeviceBatteryProfile
+import moe.shizuku.manager.essentials.protection.UniversalBatteryProtectionCard
+import moe.shizuku.manager.ui.compose.SlidingPillFilterChipRow
 import moe.shizuku.manager.ui.theme.OmniDesignTokens
 import com.sameerasw.essentials.utils.DeviceUtils
 import com.sameerasw.essentials.utils.battery.BatteryInfoUtil
@@ -286,6 +290,31 @@ fun BatteryCenterScreen(
                 )
             }
             item { OverviewCard(stats) }
+            item {
+                val (_, protectionCapability) = remember(stats.level, stats.isCharging, guardEnabled, guardLimitPercent) {
+                    BatteryProtectionManager.detectRuntimeCapability(context)
+                }
+                val shizukuPermitted = remember(stats.level, stats.isCharging) {
+                    runCatching { ChargingModeUtil.hasPermission(context) }.getOrDefault(false)
+                }
+                val deviceProfile = remember(shizukuPermitted) {
+                    DeviceBatteryProfile.fromRuntime(
+                        shizukuAvailable = shizukuPermitted,
+                        shizukuPermissionGranted = shizukuPermitted,
+                        rootAvailable = false
+                    )
+                }
+                UniversalBatteryProtectionCard(
+                    profile = deviceProfile,
+                    capability = protectionCapability,
+                    selectedThresholdPercent = guardLimitPercent,
+                    onThresholdSelected = { threshold ->
+                        guardLimitPercent = threshold
+                        BatteryGuardPrefs.setLimitPercent(context, threshold)
+                    },
+                    lastVerifiedLabel = protectionCapability.status.label
+                )
+            }
             item { TelemetryCard(stats, levelHistory, wattsHistory, tempHistory, currentHistory) }
 
             item {
@@ -773,18 +802,13 @@ private fun GuardCard(
                 Switch(checked = enabled, onCheckedChange = onEnabled)
             }
 
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(
-                    selected = mode == GuardMode.ALERT,
-                    onClick = { onMode(GuardMode.ALERT) },
-                    label = { Text("Alert only") }
-                )
-                FilterChip(
-                    selected = mode == GuardMode.PROTECTION,
-                    onClick = { onMode(GuardMode.PROTECTION) },
-                    label = { Text("Protection") }
-                )
-            }
+            SlidingPillFilterChipRow(
+                chips = listOf("Alert only", "Protection"),
+                selectedIndex = if (mode == GuardMode.ALERT) 0 else 1,
+                onChipSelected = { idx ->
+                    onMode(if (idx == 0) GuardMode.ALERT else GuardMode.PROTECTION)
+                }
+            )
             Text(
                 if (mode == GuardMode.ALERT) {
                     "Only notifications. Nothing is changed on the device."
