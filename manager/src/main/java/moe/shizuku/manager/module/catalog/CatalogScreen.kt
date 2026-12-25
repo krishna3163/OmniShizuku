@@ -924,7 +924,7 @@ private fun ReadmeText(content: String, modifier: Modifier = Modifier) {
                     }
                 }
                 t.startsWith("![") -> {
-                    val match = Regex("!\\[([^]]*)]\\(([^)]+)\\)").find(t)
+                    val match = MARKDOWN_IMAGE_REGEX.find(t)
                     if (match != null) {
                         val (_, alt, url) = match.groupValues
                         AsyncImage(
@@ -937,10 +937,10 @@ private fun ReadmeText(content: String, modifier: Modifier = Modifier) {
                         StyledText(parseInline(t, linkColor), MaterialTheme.typography.bodySmall)
                     }
                 }
-                Regex("^\\d+\\.\\s").containsMatchIn(t) -> {
+                MARKDOWN_ORDERED_PREFIX_REGEX.containsMatchIn(t) -> {
                     val indent = (line.length - line.trimStart().length) / 2
                     val indentDp = (indent * 16).dp
-                    val match = Regex("^(\\d+)\\.\\s*(.*)").find(t)
+                    val match = MARKDOWN_ORDERED_LINE_REGEX.find(t)
                     if (match != null) {
                         Row(modifier = Modifier.padding(start = indentDp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text("${match.groupValues[1]}.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -980,6 +980,11 @@ private fun ReadmeText(content: String, modifier: Modifier = Modifier) {
         }
     }
 }
+
+private val MARKDOWN_IMAGE_REGEX = Regex("!\\[([^]]*)]\\(([^)]+)\\)")
+private val MARKDOWN_ORDERED_PREFIX_REGEX = Regex("^\\d+\\.\\s")
+private val MARKDOWN_ORDERED_LINE_REGEX = Regex("^(\\d+)\\.\\s*(.*)")
+private val MARKDOWN_LINK_REGEX = Regex("^\\[([^]]+)]\\(([^)]+)\\)")
 
 @Composable
 private fun StyledText(
@@ -1034,7 +1039,7 @@ private fun parseInline(text: String, linkColor: androidx.compose.ui.graphics.Co
                     i = end + 1
                 }
                 text.startsWith("[", i) -> {
-                    val match = Regex("^\\[([^]]+)]\\(([^)]+)\\)").find(text, i)
+                    val match = MARKDOWN_LINK_REGEX.find(text, i)
                     if (match != null) {
                         val label = match.groupValues[1]
                         val url = match.groupValues[2]
