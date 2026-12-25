@@ -610,37 +610,6 @@ object PluginAntivirusScanner {
         return false
     }
 
-    private fun isExpectedModuleBinaryPath(lowerPath: String): Boolean {
-        val stripped = if (lowerPath.count { it == '/' } >= 2) {
-            lowerPath.substringAfter('/')
-        } else {
-            lowerPath
-        }
-        val candidates = listOf(lowerPath, stripped)
-        return candidates.any { p ->
-            p.startsWith("bin/") ||
-                p.startsWith("xbin/") ||
-                p.startsWith("libs/") ||
-                p.startsWith("lib/") ||
-                p.startsWith("jni/") ||
-                p.startsWith("system/bin/") ||
-                p.startsWith("system/xbin/") ||
-                p.startsWith("system/lib/") ||
-                p.startsWith("system/lib64/") ||
-                p.startsWith("vendor/bin/") ||
-                p.startsWith("vendor/lib") ||
-                p.endsWith(".so")
-        }
-    }
-
-    private fun severityRank(severity: ThreatSeverity): Int = when (severity) {
-        ThreatSeverity.CRITICAL -> 4
-        ThreatSeverity.HIGH -> 3
-        ThreatSeverity.MEDIUM -> 2
-        ThreatSeverity.LOW -> 1
-        ThreatSeverity.INFO -> 0
-    }
-
     private fun hasElfMagic(bytes: ByteArray): Boolean =
         bytes.size >= 4 &&
             bytes[0] == 0x7F.toByte() &&

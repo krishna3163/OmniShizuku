@@ -8,7 +8,6 @@ import android.media.AudioTrack
 import android.media.audiofx.BassBoost
 import android.media.audiofx.DynamicsProcessing
 import android.media.audiofx.Equalizer
-import android.media.audiofx.Virtualizer
 import android.os.Build
 import android.os.Process
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -434,7 +433,6 @@ object SoundMasterEngine {
     private var dynamicsProcessing: DynamicsProcessing? = null
     private var fallbackEqualizer: Equalizer? = null
     private var systemBassBoost: BassBoost? = null
-    private var systemVirtualizer: Virtualizer? = null
     @Volatile private var activeConvolverIr: WavImpulseResponse? = null
 
     fun init(context: Context) {
@@ -524,11 +522,6 @@ object SoundMasterEngine {
                 bands = target.filters.mapIndexed { i, b -> b.copy(index = i) }
             )
         }
-        if (_config.value.mode == SoundMasterMode.SYSTEM_AUDIO &&
-            dynamicsProcessing == null && fallbackEqualizer == null
-        ) {
-            attachSystemAudio(context)
-        }
         appendLog("Applied AutoEQ profile: ${target.brand} ${target.model} (${target.source})")
     }
 
@@ -600,10 +593,6 @@ object SoundMasterEngine {
                 val dp = DynamicsProcessing(0, 0, dpConfig)
                 dp.enabled = _config.value.masterEnabled
                 dynamicsProcessing = dp
-                systemBassBoost?.release()
-                systemBassBoost = runCatching { BassBoost(0, 0) }.getOrNull()
-                systemVirtualizer?.release()
-                systemVirtualizer = runCatching { Virtualizer(0, 0) }.getOrNull()
                 _systemStatus.value = SystemAudioAttachmentStatus(
                     supported = true,
                     attached = true,
@@ -651,38 +640,11 @@ object SoundMasterEngine {
 
     private fun applyToSystemAudio() {
         val cfg = _config.value
-        runCatching {
-            systemBassBoost?.let { bb ->
-                bb.enabled = cfg.masterEnabled && cfg.bassBoost.enabled
-                if (bb.strengthSupported) {
-                    val strength = (cfg.bassBoost.strengthPercent.coerceIn(0, 100) * 10).toShort()
-                    bb.setStrength(strength)
-                }
-            }
-        }
-        runCatching {
-            systemVirtualizer?.let { vz ->
-                val wantSpatial = cfg.masterEnabled && cfg.stereoWidth > 1.05f
-                vz.enabled = wantSpatial
-                if (vz.strengthSupported) {
-                    val strength = ((cfg.stereoWidth - 1f).coerceIn(0f, 1f) * 1000f).toInt().toShort()
-                    vz.setStrength(strength)
-                }
-            }
-        }
         val dp = dynamicsProcessing
         if (dp != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             runCatching {
                 dp.enabled = cfg.masterEnabled
                 dp.setInputGainAllChannelsTo(cfg.preampDb)
-
-                val sortedBands = cfg.bands.sortedBy { it.frequencyHz }
-                fun cutoffFor(idx: Int, count: Int, prevFreq: Float): Float {
-                    val raw = sortedBands.getOrNull(idx)?.frequencyHz
-                    val minAllowed = prevFreq + 10f
-                    return if (raw != null && raw > minAllowed) raw
-                    else (minAllowed + ((20000f - minAllowed) / (count - idx).coerceAtLeast(1))).coerceAtMost(20000f)
-                }
 
                 // Wire Dynamic Bass Boost into DynamicsProcessing Pre-EQ so it works even on Motorola/OEM HALs
                 val preEqCount = dp.getConfig().preEqBandCount
@@ -690,10 +652,9 @@ object SoundMasterEngine {
                     (cfg.bassBoost.strengthPercent / 100f) * cfg.bassBoost.driveDb
                 } else 0f
                 val cornerHz = cfg.bassBoost.frequencyHz.coerceIn(40f, 160f)
-                var prevPreFreq = 10f
+                val bands = cfg.bands.take(preEqCount)
                 for (idx in 0 until preEqCount) {
-                    val freq = cutoffFor(idx, preEqCount, prevPreFreq)
-                    prevPreFreq = freq
+                    val freq = bands.getOrNull(idx)?.frequencyHz ?: (31f * (1 shl idx.coerceAtMost(9)))
                     val bassGain = if (cfg.bassBoost.enabled && freq <= cornerHz * 2.2f) {
                         val ratio = (freq / cornerHz).coerceAtLeast(0.25f)
                         val shelfWeight = if (ratio <= 1f) 1f else (1f / (ratio * ratio)).coerceIn(0f, 1f)
@@ -707,10 +668,8 @@ object SoundMasterEngine {
 
                 // Wire Multi-Band Compressor (Dynamics)
                 val mbcCount = dp.getConfig().mbcBandCount
-                var prevMbcFreq = 10f
                 for (idx in 0 until mbcCount) {
-                    val freq = cutoffFor(idx, mbcCount, prevMbcFreq)
-                    prevMbcFreq = freq
+                    val freq = bands.getOrNull(idx)?.frequencyHz ?: 1000f
                     val mbcBand = DynamicsProcessing.MbcBand(
                         cfg.compressor.enabled,
                         freq,
@@ -729,12 +688,8 @@ object SoundMasterEngine {
 
                 // Wire Post-EQ (Graphic / Parametric / AutoEQ bands)
                 val postEqCount = dp.getConfig().postEqBandCount
-                var prevPostFreq = 10f
-                for (idx in 0 until postEqCount) {
-                    val band = sortedBands.getOrNull(idx)
-                    val freq = cutoffFor(idx, postEqCount, prevPostFreq)
-                    prevPostFreq = freq
-                    val dpBand = DynamicsProcessing.EqBand(band?.enabled ?: false, freq, band?.gainDb ?: 0f)
+                cfg.bands.take(postEqCount).forEachIndexed { idx, band ->
+                    val dpBand = DynamicsProcessing.EqBand(band.enabled, band.frequencyHz, band.gainDb)
                     dp.setPostEqBandAllChannelsTo(idx, dpBand)
                 }
 
@@ -790,8 +745,6 @@ object SoundMasterEngine {
         fallbackEqualizer = null
         runCatching { systemBassBoost?.release() }
         systemBassBoost = null
-        runCatching { systemVirtualizer?.release() }
-        systemVirtualizer = null
         _systemStatus.value = SystemAudioAttachmentStatus(
             supported = _systemStatus.value.supported,
             attached = false,

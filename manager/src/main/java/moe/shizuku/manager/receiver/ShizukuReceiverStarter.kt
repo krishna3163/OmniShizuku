@@ -424,8 +424,10 @@ object ShizukuReceiverStarter {
             else -> null
         }
         val msg = if (msgId != null) context.getString(msgId) else null
-        val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        nm.notify(NOTIFICATION_ID, buildNotification(context, msg, startMethod))
+        val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
+        runCatching {
+            nm.notify(NOTIFICATION_ID, buildNotification(context, msg, startMethod))
+        }
     }
 
     private fun rootStart(context: Context) {
