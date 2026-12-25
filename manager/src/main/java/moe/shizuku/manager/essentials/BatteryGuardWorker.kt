@@ -503,6 +503,8 @@ class BatteryGuardWorker(
             BatteryGuardPrefs.setLastAlertMs(applicationContext, now, alert)
         } catch (_: SecurityException) {
             return
+        } catch (_: IllegalStateException) {
+            return
         }
     }
 

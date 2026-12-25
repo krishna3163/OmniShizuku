@@ -242,7 +242,10 @@ val installerReceiver =
                         intent.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)
                     }
                     if (confirmationIntent != null && SafeIntentUtils.isSafeInstallerIntent(context, confirmationIntent)) {
-                        context.startActivity(SafeIntentUtils.sanitizeInstallerIntent(confirmationIntent))
+                        val safeIntent = SafeIntentUtils.sanitizeInstallerIntent(confirmationIntent).apply {
+                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        }
+                        context.startActivity(safeIntent)
                     }
                 }
 

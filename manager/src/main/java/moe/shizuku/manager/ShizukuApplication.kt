@@ -134,6 +134,7 @@ class ShizukuApplication : Application(), Configuration.Provider {
         // onto the shared background scope to keep cold startup fast.
         startupScope.launch {
             if (isUserUnlockedCompat()) {
+                runCatching { io.sentry.android.core.SentryAndroid.init(this@ShizukuApplication) }
                 runCatching { moe.shizuku.manager.worker.AdbNetworkObserver.register(this@ShizukuApplication) }
             }
             runCatching { getExternalFilesDir(null)?.mkdirs() }

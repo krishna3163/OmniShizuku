@@ -326,10 +326,12 @@ private class ViewModel(context: Context, root: Boolean, dhizuku: Boolean, host:
         postResult()
 
         viewModelScope.launch(Dispatchers.IO) {
-            if (!Shell.getShell().isRoot) {
-                Shell.getCachedShell()?.close()
+            val firstTryRoot = runCatching { Shell.getShell().isRoot }.getOrDefault(false)
+            if (!firstTryRoot) {
+                runCatching { Shell.getCachedShell()?.close() }
                 appendLine("\nCan't open root shell, try again...")
-                if (!Shell.getShell().isRoot) {
+                val secondTryRoot = runCatching { Shell.getShell().isRoot }.getOrDefault(false)
+                if (!secondTryRoot) {
                     appendLine("\nStill not :(")
                     postResult(NotRootedException())
                     return@launch

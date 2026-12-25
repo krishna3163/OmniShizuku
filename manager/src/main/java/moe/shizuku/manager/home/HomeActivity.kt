@@ -610,6 +610,18 @@ abstract class HomeActivity : AppActivity() {
                         mutableStateOf(ShizukuSettings.getStartupAnimation() != StartupAnimationPreset.OFF.id)
                     }
 
+                    PredictiveBackHandler(enabled = unlocked && activeDetail == null && selectedTab != 0) { progress ->
+                        try {
+                            progress.collect { event ->
+                                tabBackProgress = event.progress
+                            }
+                            tabBackProgress = 0f
+                            selectedTab = 0
+                        } catch (_: CancellationException) {
+                            tabBackProgress = 0f
+                        }
+                    }
+
                     Box(
                         Modifier
                             .fillMaxSize()
@@ -638,9 +650,6 @@ abstract class HomeActivity : AppActivity() {
                         )
                     } else if (activeDetail != null) {
                         val currentDetail = activeDetail
-                        BackHandler {
-                            activeDetail = null
-                        }
                         if (currentDetail != null) {
                             DetailHost(
                                 detail = currentDetail,
@@ -664,17 +673,6 @@ abstract class HomeActivity : AppActivity() {
                             )
                         }
                     } else {
-                        PredictiveBackHandler(enabled = selectedTab != 0) { progress ->
-                            try {
-                                progress.collect { event ->
-                                    tabBackProgress = event.progress
-                                }
-                                tabBackProgress = 0f
-                                selectedTab = 0
-                            } catch (e: CancellationException) {
-                                tabBackProgress = 0f
-                            }
-                        }
                         Box(Modifier.fillMaxSize()) {
                         Scaffold(
                         contentWindowInsets = WindowInsets(0.dp)

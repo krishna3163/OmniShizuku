@@ -228,7 +228,12 @@ object StubManager {
                                     i.getParcelableExtra(Intent.EXTRA_INTENT)
                                 }
                                 if (confirmIntent != null && SafeIntentUtils.isSafeInstallerIntent(context, confirmIntent)) {
-                                    context.startActivity(SafeIntentUtils.sanitizeInstallerIntent(confirmIntent))
+                                    val safeIntent = SafeIntentUtils.sanitizeInstallerIntent(confirmIntent).apply {
+                                        if (context !is android.app.Activity) {
+                                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                        }
+                                    }
+                                    context.startActivity(safeIntent)
                                     return
                                 }
                             }
@@ -296,7 +301,12 @@ object StubManager {
                                 i.getParcelableExtra(Intent.EXTRA_INTENT)
                             }
                             if (confirmIntent != null && SafeIntentUtils.isSafeInstallerIntent(context, confirmIntent)) {
-                                context.startActivity(SafeIntentUtils.sanitizeInstallerIntent(confirmIntent))
+                                val safeIntent = SafeIntentUtils.sanitizeInstallerIntent(confirmIntent).apply {
+                                    if (context !is android.app.Activity) {
+                                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                    }
+                                }
+                                context.startActivity(safeIntent)
                                 return
                             }
                         }
