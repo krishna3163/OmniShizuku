@@ -305,6 +305,12 @@ fun StoreCategoryView(
     }
 }
 
+private val DETAIL_IMG_REGEX = Regex("""<img[^>]+(?:data-src|src)=["'](https?://[^"']+)["']""", RegexOption.IGNORE_CASE)
+private val DETAIL_VERSION_REGEX = Regex("""(?i)Version\s*\n+\s*([^\n]+)""")
+private val DETAIL_SIZE_REGEX = Regex("""(?i)Size\s*\n+\s*([^\n]+)""")
+private val DETAIL_UPDATED_REGEX = Regex("""(?i)Updated\s*\n+\s*([^\n]+)""")
+private val DETAIL_AUTHOR_REGEX = Regex("""(?i)\bby\s+(@?[A-Za-z0-9_.-]+)""")
+
 @Composable
 fun StoreItemDetailDialog(
     item: StoreCategoryItem,
@@ -323,12 +329,12 @@ fun StoreItemDetailDialog(
         }
     }
 
-    val cleanNotes = remember(loadedHtml, item.summary) {
-        val cleaned = sanitizeStoreDescription(loadedHtml)
-        if (cleaned.isNotBlank()) cleaned else sanitizeStoreDescription(item.summary)
+    val sanitizedHtml = remember(loadedHtml) { sanitizeStoreDescription(loadedHtml) }
+    val cleanNotes = remember(sanitizedHtml, item.summary) {
+        sanitizedHtml.ifBlank { sanitizeStoreDescription(item.summary) }
     }
     val photos = remember(loadedHtml) {
-        Regex("""<img[^>]+(?:data-src|src)=["'](https?://[^"']+)["']""", RegexOption.IGNORE_CASE)
+        DETAIL_IMG_REGEX
             .findAll(loadedHtml)
             .map { it.groupValues[1].trim() }
             .filterNot {
@@ -341,17 +347,17 @@ fun StoreItemDetailDialog(
             .take(6)
             .toList()
     }
-    val metaVersion = remember(loadedHtml) {
-        Regex("""(?i)Version\s*\n+\s*([^\n]+)""").find(sanitizeStoreDescription(loadedHtml))?.groupValues?.get(1)?.trim()
+    val metaVersion = remember(sanitizedHtml) {
+        DETAIL_VERSION_REGEX.find(sanitizedHtml)?.groupValues?.get(1)?.trim()
     }
-    val metaSize = remember(loadedHtml) {
-        Regex("""(?i)Size\s*\n+\s*([^\n]+)""").find(sanitizeStoreDescription(loadedHtml))?.groupValues?.get(1)?.trim()
+    val metaSize = remember(sanitizedHtml) {
+        DETAIL_SIZE_REGEX.find(sanitizedHtml)?.groupValues?.get(1)?.trim()
     }
-    val metaUpdated = remember(loadedHtml) {
-        Regex("""(?i)Updated\s*\n+\s*([^\n]+)""").find(sanitizeStoreDescription(loadedHtml))?.groupValues?.get(1)?.trim()
+    val metaUpdated = remember(sanitizedHtml) {
+        DETAIL_UPDATED_REGEX.find(sanitizedHtml)?.groupValues?.get(1)?.trim()
     }
-    val metaAuthor = remember(loadedHtml, item.summary) {
-        Regex("""(?i)\bby\s+(@?[A-Za-z0-9_.-]+)""").find(sanitizeStoreDescription(loadedHtml))?.groupValues?.get(1)
+    val metaAuthor = remember(sanitizedHtml, item.summary) {
+        DETAIL_AUTHOR_REGEX.find(sanitizedHtml)?.groupValues?.get(1)
             ?: item.summary.substringBefore(" · ").ifBlank { "Community" }
     }
 

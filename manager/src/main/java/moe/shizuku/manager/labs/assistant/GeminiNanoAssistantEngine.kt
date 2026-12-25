@@ -123,6 +123,9 @@ class GeminiNanoAssistantEngine(
     private fun ensureClientLocked(): GenerativeModelFutures {
         val existing = modelFutures
         if (existing != null) return existing
+        runCatching {
+            com.google.mlkit.common.sdkinternal.MlKitContext.initializeIfNeeded(context.applicationContext)
+        }
         val model = Generation.getClient()
         generativeModel = model
         return GenerativeModelFutures.from(model).also { modelFutures = it }

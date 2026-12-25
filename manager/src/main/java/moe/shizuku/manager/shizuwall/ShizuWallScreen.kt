@@ -113,7 +113,7 @@ fun ShizuWallScreen(
     var loading by remember { mutableStateOf(true) }
     var searchQuery by rememberSaveable { mutableStateOf("") }
     var activeFilter by rememberSaveable { mutableStateOf(ShizuWallFilter.ALL) }
-    var selectedAppForTrackers by remember { mutableStateOf<PackageInfo?>(null) }
+    var selectedAppForTrackers by remember { mutableStateOf<ShizuWallAppItem?>(null) }
     var scanningTrackersFor by remember { mutableStateOf<String?>(null) }
 
     val listState = rememberLazyListState()
@@ -413,14 +413,14 @@ fun ShizuWallScreen(
                                                 val res = TrackerScanner.scan(context, pkg.packageName)
                                                 if (res is TrackerScanner.ScanResult.Success) {
                                                     trackersMap = trackersMap + (pkg.packageName to res.trackers)
-                                                    selectedAppForTrackers = pkg
+                                                    selectedAppForTrackers = item
                                                 } else {
                                                     Toast.makeText(context, "No trackers detected", Toast.LENGTH_SHORT).show()
                                                 }
                                                 scanningTrackersFor = null
                                             }
                                         } else {
-                                            selectedAppForTrackers = pkg
+                                            selectedAppForTrackers = item
                                         }
                                     }
                                 ) {
@@ -464,13 +464,13 @@ fun ShizuWallScreen(
     }
 
     // Tracker details dialog
-    selectedAppForTrackers?.let { pkg ->
-        val trackers = trackersMap[pkg.packageName].orEmpty()
+    selectedAppForTrackers?.let { appItem ->
+        val trackers = trackersMap[appItem.pkg.packageName].orEmpty()
         androidx.compose.material3.AlertDialog(
             onDismissRequest = { selectedAppForTrackers = null },
             title = {
                 Text(
-                    text = "${pkg.applicationInfo?.loadLabel(pm) ?: pkg.packageName} Trackers",
+                    text = "${appItem.label} Trackers",
                     fontWeight = FontWeight.Bold
                 )
             },

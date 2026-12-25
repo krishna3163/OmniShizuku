@@ -21,6 +21,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -28,10 +29,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.drawable.toBitmap
+import androidx.lifecycle.lifecycleScope
 import com.rosan.dhizuku.aidl.IDhizukuRequestPermissionListener
 import com.rosan.dhizuku.shared.DhizukuVariables
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import moe.shizuku.manager.Helps
 import moe.shizuku.manager.MainActivity
@@ -401,15 +404,20 @@ class RequestPermissionActivity : AppActivity() {
         }
 
         val isOwner = DeviceOwnerManager.isOwner(this)
+        val fallbackLabel = ai.packageName ?: "UID $uid"
 
         setContent {
             ShizukuExpressiveTheme {
-                val pm = packageManager
-                val fallbackLabel = ai.packageName ?: "UID $uid"
+                LaunchedEffect(Unit) {
+                    runCatching { reportFullyDrawn() }
+                }
+
                 var secondsRemaining by remember { mutableIntStateOf(20) }
                 var isAuthenticating by remember { mutableStateOf(false) }
+                var isDecisionPending by remember { mutableStateOf(false) }
+                val decisionClaimed = remember { java.util.concurrent.atomic.AtomicBoolean(false) }
                 val uiMeta by produceState(
-                    initialValue = Triple<CharSequence, androidx.compose.ui.graphics.ImageBitmap?, androidx.compose.ui.graphics.ImageBitmap?>(
+                    initialValue = Triple<CharSequence, ImageBitmap?, ImageBitmap?>(
                         fallbackLabel,
                         null,
                         null
@@ -417,6 +425,7 @@ class RequestPermissionActivity : AppActivity() {
                     key1 = ai.packageName
                 ) {
                     value = withContext(Dispatchers.IO) {
+                        val pm = packageManager
                         val lbl = try {
                             ai.loadLabel(pm).takeIf { !it.isNullOrBlank() } ?: fallbackLabel
                         } catch (_: Exception) {
@@ -451,89 +460,119 @@ class RequestPermissionActivity : AppActivity() {
                 }
 
                 fun denyPermission() {
-                    if (isDhizuku) {
-                        DhizukuAuthManager.revoke(this@RequestPermissionActivity, uid)
-                        if (isOwner) {
-                            runCatching {
-                                DeviceOwnerManager.setDelegatedScopes(
-                                    this@RequestPermissionActivity,
-                                    ai.packageName,
-                                    emptyList()
-                                )
-                            }.onFailure { e ->
-                                LOGGER.w(e, "Failed to revoke delegated scopes")
+                    if (isAuthenticating || !decisionClaimed.compareAndSet(false, true)) return
+                    isDecisionPending = true
+                    lifecycleScope.launch {
+                        withContext(Dispatchers.IO + kotlinx.coroutines.NonCancellable) {
+                            if (isDhizuku) {
+                                DhizukuAuthManager.revoke(this@RequestPermissionActivity, uid)
+                                if (isOwner) {
+                                    runCatching {
+                                        DeviceOwnerManager.setDelegatedScopes(
+                                            this@RequestPermissionActivity,
+                                            ai.packageName,
+                                            emptyList()
+                                        )
+                                    }.onFailure { e ->
+                                        LOGGER.w(e, "Failed to revoke delegated scopes")
+                                    }
+                                }
+                                runCatching {
+                                    dhizukuListener?.onRequestPermission(PackageManager.PERMISSION_DENIED)
+                                }.onFailure { e ->
+                                    LOGGER.w(e, "Failed to deliver denied result to Dhizuku listener")
+                                }
+                            } else {
+                                setShizukuResult(uid, pid, requestCode, allowed = false, onetime = true)
                             }
                         }
-                        runCatching {
-                            dhizukuListener?.onRequestPermission(PackageManager.PERMISSION_DENIED)
-                        }.onFailure { e ->
-                            LOGGER.w(e, "Failed to deliver denied result to Dhizuku listener")
+                        if (!isFinishing && !isDestroyed) {
+                            setResult(RESULT_CANCELED)
+                            finish()
                         }
-                    } else {
-                        setShizukuResult(uid, pid, requestCode, allowed = false, onetime = true)
                     }
-                    setResult(RESULT_CANCELED)
-                    finish()
                 }
 
-                LaunchedEffect(isAuthenticating) {
-                    if (!isAuthenticating) {
-                        while (secondsRemaining > 0) {
+                LaunchedEffect(isAuthenticating, isDecisionPending) {
+                    if (!isAuthenticating && !isDecisionPending) {
+                        while (secondsRemaining > 0 && !decisionClaimed.get()) {
                             delay(1000L)
                             secondsRemaining--
                         }
-                        denyPermission()
+                        if (!isAuthenticating && !isDecisionPending) {
+                            denyPermission()
+                        }
                     }
                 }
 
                 fun confirmPermission(onetime: Boolean) {
+                    if (isAuthenticating || isDecisionPending || decisionClaimed.get()) return
                     fun proceed() {
-                        if (isDhizuku) {
-                            DhizukuAuthManager.grant(this@RequestPermissionActivity, uid, onetime = onetime)
-                            if (isOwner) {
-                                try {
-                                    DeviceOwnerManager.setDelegatedScopes(
-                                        this@RequestPermissionActivity,
-                                        ai.packageName,
-                                        DeviceOwnerManager.ALL_SCOPES.map { it.scopeName }
-                                    )
-                                } catch (e: Throwable) {
-                                    LOGGER.w(e, "Failed to delegate scopes")
-                                }
-                            }
-                            runCatching {
-                                dhizukuListener?.onRequestPermission(PackageManager.PERMISSION_GRANTED)
-                            }.onFailure { e ->
-                                LOGGER.w(e, "Failed to deliver granted result to Dhizuku listener")
-                            }
-                        } else {
-                            if (onetime) {
-                                AuthorizationManager.markOneTime(uid, true)
-                                setShizukuResult(uid, pid, requestCode, allowed = true, onetime = true)
-                            } else {
-                                val granted = try {
-                                    AuthorizationManager.grant(ai.packageName, uid)
+                        if (!decisionClaimed.compareAndSet(false, true)) return
+                        isDecisionPending = true
+                        lifecycleScope.launch {
+                            var deniedErrorMessage: String? = null
+                            val success = withContext(Dispatchers.IO + kotlinx.coroutines.NonCancellable) {
+                                if (isDhizuku) {
+                                    DhizukuAuthManager.grant(this@RequestPermissionActivity, uid, onetime = onetime)
+                                    if (isOwner) {
+                                        try {
+                                            DeviceOwnerManager.setDelegatedScopes(
+                                                this@RequestPermissionActivity,
+                                                ai.packageName,
+                                                DeviceOwnerManager.ALL_SCOPES.map { it.scopeName }
+                                            )
+                                        } catch (e: Throwable) {
+                                            LOGGER.w(e, "Failed to delegate scopes")
+                                        }
+                                    }
+                                    runCatching {
+                                        dhizukuListener?.onRequestPermission(PackageManager.PERMISSION_GRANTED)
+                                    }.onFailure { e ->
+                                        LOGGER.w(e, "Failed to deliver granted result to Dhizuku listener")
+                                    }
                                     true
-                                } catch (e: SecurityException) {
-                                    LOGGER.w(e, "Failed to grant persistent Shizuku permission to ${ai.packageName} (UID $uid)")
-                                    android.widget.Toast.makeText(
-                                        this@RequestPermissionActivity,
-                                        e.localizedMessage ?: "Permission grant denied by active service",
-                                        android.widget.Toast.LENGTH_SHORT
-                                    ).show()
-                                    false
+                                } else {
+                                    if (onetime) {
+                                        AuthorizationManager.markOneTime(uid, true)
+                                        setShizukuResult(uid, pid, requestCode, allowed = true, onetime = true)
+                                        true
+                                    } else {
+                                        val granted = try {
+                                            AuthorizationManager.grant(ai.packageName, uid)
+                                            true
+                                        } catch (e: SecurityException) {
+                                            LOGGER.w(e, "Failed to grant persistent Shizuku permission to ${ai.packageName} (UID $uid)")
+                                            deniedErrorMessage = e.localizedMessage ?: "Permission grant denied by active service"
+                                            false
+                                        }
+                                        if (!granted) {
+                                            setShizukuResult(uid, pid, requestCode, allowed = false, onetime = true)
+                                            false
+                                        } else {
+                                            setShizukuResult(uid, pid, requestCode, allowed = true, onetime = false)
+                                            true
+                                        }
+                                    }
                                 }
-                                if (!granted) {
-                                    setShizukuResult(uid, pid, requestCode, allowed = false, onetime = true)
+                            }
+                            if (!isFinishing && !isDestroyed) {
+                                if (!success) {
+                                    deniedErrorMessage?.let { msg ->
+                                        android.widget.Toast.makeText(
+                                            this@RequestPermissionActivity,
+                                            msg,
+                                            android.widget.Toast.LENGTH_SHORT
+                                        ).show()
+                                    }
                                     setResult(RESULT_CANCELED)
                                     finish()
-                                    return
+                                    return@launch
                                 }
-                                setShizukuResult(uid, pid, requestCode, allowed = true, onetime = false)
+                                setResult(RESULT_OK)
+                                finish()
                             }
                         }
-                        setResult(RESULT_OK)
-                        finish()
                     }
 
                     if (SecuritySettings.isActionProtected(SecuritySettings.ProtectedAction.PERMISSIONS)) {
@@ -544,7 +583,7 @@ class RequestPermissionActivity : AppActivity() {
                             subtitle = getString(R.string.security_action_permissions),
                             onResult = { authenticated ->
                                 isAuthenticating = false
-                                if (authenticated) {
+                                if (authenticated && !isFinishing && !isDestroyed) {
                                     proceed()
                                 }
                             }
@@ -555,14 +594,14 @@ class RequestPermissionActivity : AppActivity() {
                 }
 
                 BackHandler {
-                    if (!isAuthenticating) {
+                    if (!isAuthenticating && !isDecisionPending) {
                         denyPermission()
                     }
                 }
 
                 AlertDialog(
                     onDismissRequest = {
-                        if (!isAuthenticating) {
+                        if (!isAuthenticating && !isDecisionPending) {
                             denyPermission()
                         }
                     },
@@ -701,18 +740,21 @@ class RequestPermissionActivity : AppActivity() {
                         ) {
                             Button(
                                 onClick = { confirmPermission(onetime = false) },
+                                enabled = !isDecisionPending,
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Text(stringResource(R.string.grant_dialog_button_allow_always))
                             }
                             FilledTonalButton(
                                 onClick = { confirmPermission(onetime = true) },
+                                enabled = !isDecisionPending,
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Text(stringResource(R.string.grant_dialog_button_allow_once))
                             }
                             OutlinedButton(
                                 onClick = { denyPermission() },
+                                enabled = !isDecisionPending,
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Text("${stringResource(R.string.grant_dialog_button_deny)} (${secondsRemaining}s)")
