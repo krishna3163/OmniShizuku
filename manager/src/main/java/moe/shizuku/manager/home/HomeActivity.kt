@@ -1151,7 +1151,7 @@ abstract class HomeActivity : AppActivity() {
         var showContextSearchSheet by remember { mutableStateOf(false) }
 
         val coreNavTabs = NavBarConfigStore.coreTabs(
-            homeTitle = stringResource(R.string.app_name),
+            homeTitle = "Home",
             modulesTitle = stringResource(R.string.modules_title),
             labsTitle = stringResource(R.string.tab_labs),
             computTitle = "Console",
