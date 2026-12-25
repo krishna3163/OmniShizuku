@@ -48,7 +48,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Tab
 import androidx.compose.material3.TopAppBar
 import moe.shizuku.manager.ui.component.RefreshBox
 import moe.shizuku.manager.ui.component.TelevisionRefreshButton
@@ -180,6 +182,8 @@ fun ManageScreen(
     // The audit and its app rows share this screen's navigation, so opening an app from the
     // audit lands on the same detail page the list uses.
     var auditOpen by rememberSaveable { mutableStateOf(false) }
+    var selectedTab by rememberSaveable { mutableIntStateOf(0) }
+    var selectedOpName by rememberSaveable { mutableStateOf<String?>(null) }
     var runningPackages by remember { mutableStateOf<Set<String>?>(null) }
     var privilegedPackages by remember { mutableStateOf(emptySet<String>()) }
     var specialPackages by remember { mutableStateOf(emptySet<String>()) }
@@ -341,6 +345,17 @@ fun ManageScreen(
         return
     }
 
+    val activeOp = selectedOpName?.let { name -> batchOps.firstOrNull { it.name == name } }
+    if (activeOp != null) {
+        AppOpPerAppDetailScreen(
+            op = activeOp,
+            apps = apps,
+            bottomPadding = bottomPadding,
+            onBack = { selectedOpName = null }
+        )
+        return
+    }
+
     if (open != null) {
         BackHandler { openPackage = null }
         AppDetailScreen(
@@ -422,6 +437,20 @@ fun ManageScreen(
         // sits against one edge, the last against the other, and what is left over is spent
         // between them. It used to scroll, which meant the last filter was half off the screen
         // on a phone and the row looked like it had more in it than it did.
+        PrimaryTabRow(selectedTabIndex = selectedTab) {
+            Tab(selected = selectedTab == 0, onClick = { selectedTab = 0 }, text = { Text("Per-app") })
+            Tab(selected = selectedTab == 1, onClick = { selectedTab = 1 }, text = { Text("Per-permission") })
+        }
+
+        if (selectedTab == 1) {
+            AppOpsPerPermissionView(
+                apps = apps,
+                bottomPadding = bottomPadding,
+                onSelectOp = { op -> selectedOpName = op.name }
+            )
+            return@Column
+        }
+
         val listState = rememberSaveable(saver = LazyListState.Saver) { LazyListState() }
         val headerExpanded = rememberScrollHeaderExpanded(listState = listState, forceExpanded = query.isNotBlank())
         CollapsingScrollHeader(visible = headerExpanded) {
