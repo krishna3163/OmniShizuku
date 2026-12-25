@@ -931,6 +931,12 @@
         <service android:name=".tile.CustomAppTile2Service" android:icon="@drawable/ic_tile_custom_app" android:label="Custom App 2" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE" android:exported="true"><intent-filter><action android:name="android.service.quicksettings.action.QS_TILE"/></intent-filter></service>
         <service android:name=".tile.CustomAppTile3Service" android:icon="@drawable/ic_tile_custom_app" android:label="Custom App 3" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE" android:exported="true"><intent-filter><action android:name="android.service.quicksettings.action.QS_TILE"/></intent-filter></service>
         <service android:name=".tile.CustomAppTile4Service" android:icon="@drawable/ic_tile_custom_app" android:label="Custom App 4" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE" android:exported="true"><intent-filter><action android:name="android.service.quicksettings.action.QS_TILE"/></intent-filter></service>
+
+        <!-- Defer ML Kit cold-start ContentProvider initialization until GeminiNanoAssistantEngine runs on Dispatchers.IO -->
+        <provider
+            android:name="com.google.mlkit.common.internal.MlKitInitProvider"
+            android:authorities="${applicationId}.mlkitinitprovider"
+            tools:node="remove" />
     </application>
 
 

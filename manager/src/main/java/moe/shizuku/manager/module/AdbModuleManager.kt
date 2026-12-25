@@ -774,6 +774,24 @@ object AdbModuleManager {
                 )
             }
             return ModuleActionResult(exitCode = -1, stdout = "", stderr = message)
+        } catch (e: IllegalStateException) {
+            val message = "OmniShizuku client not attached yet: ${e.message ?: "IllegalStateException"}"
+            if (live) {
+                val snapshot = synchronized(streamingBuffer) {
+                    streamingBuffer.appendBounded("[!] $message\n")
+                    streamingBuffer.toString()
+                }
+                updateLiveOutput(
+                    module = module,
+                    text = snapshot.takeLast(MAX_OUTPUT_CHARS),
+                    running = false,
+                    kind = kind,
+                    subtitle = script.name,
+                    succeeded = false,
+                    exitCode = -1
+                )
+            }
+            return ModuleActionResult(exitCode = -1, stdout = "", stderr = message)
         } catch (e: RemoteException) {
             val message = "OmniShizuku service disconnected: ${e.message ?: e::class.java.simpleName}"
             if (live) {
