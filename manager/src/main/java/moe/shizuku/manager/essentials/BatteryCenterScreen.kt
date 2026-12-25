@@ -41,6 +41,7 @@ import moe.shizuku.manager.essentials.protection.BatteryProtectionManager
 import moe.shizuku.manager.essentials.protection.DeviceBatteryProfile
 import moe.shizuku.manager.essentials.protection.UniversalBatteryProtectionCard
 import moe.shizuku.manager.ui.compose.SlidingPillFilterChipRow
+import moe.shizuku.manager.ui.compose.SlidingPillTabBar
 import moe.shizuku.manager.ui.theme.OmniDesignTokens
 import com.sameerasw.essentials.utils.DeviceUtils
 import com.sameerasw.essentials.utils.battery.BatteryInfoUtil
@@ -87,16 +88,28 @@ fun BatteryCenterScreen(
     var sessions by remember { mutableStateOf<List<ChargeSession>>(emptyList()) }
     var drain by remember { mutableStateOf(DrainRates(null, null, 0)) }
     var calibration by remember { mutableStateOf<String?>(null) }
+    var selectedTab by remember { mutableIntStateOf(0) }
+    var usageRange by remember { mutableStateOf(BatteryUsageRange.SINCE_UNPLUGGED) }
+    var usageSnapshot by remember { mutableStateOf(BatteryUsageSnapshot()) }
 
     val levelHistory = remember { mutableStateListOf<Float>() }
     val wattsHistory = remember { mutableStateListOf<Float>() }
     val tempHistory = remember { mutableStateListOf<Float>() }
     val currentHistory = remember { mutableStateListOf<Float>() }
 
+    fun refreshUsage(currentStats: RealBatteryStats = stats, currentRange: BatteryUsageRange = usageRange) {
+        scope.launch {
+            usageSnapshot = withContext(Dispatchers.IO) {
+                BatteryUsageReader.readUsage(context, currentStats, drain, currentRange)
+            }
+        }
+    }
+
     fun refreshAnalytics() {
         sessions = BatteryAnalytics.sessions(context)
         drain = BatteryAnalytics.drainRates(context)
         calibration = BatteryAnalytics.calibrationWarning(context)
+        refreshUsage()
     }
 
     LaunchedEffect(Unit) {
@@ -114,7 +127,11 @@ fun BatteryCenterScreen(
             runCatching {
                 withContext(Dispatchers.IO) { BatteryCenterEngine.getBatteryStats(context) }
             }.onSuccess { sampled ->
+                val firstSample = levelHistory.isEmpty()
                 stats = sampled
+                if (firstSample) {
+                    refreshUsage(sampled, usageRange)
+                }
                 if (levelHistory.isEmpty()) {
                     appendHistorySample(levelHistory, sampled.level.toFloat().coerceIn(0f, 100f))
                     appendHistorySample(wattsHistory, sampled.powerWatts.coerceAtLeast(0f))
@@ -172,190 +189,220 @@ fun BatteryCenterScreen(
             )
         }
     ) { innerPadding ->
-        LazyColumn(
+        Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
-                .padding(horizontal = 16.dp),
-            contentPadding = PaddingValues(top = 8.dp, bottom = bottomPadding + 24.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            item {
-                Text(
-                    "Configure battery health telemetry and guardian tools without requiring root.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-            item { OverviewCard(stats) }
-            item {
-                val (_, protectionCapability) = remember(stats.level, stats.isCharging, guardEnabled, guardLimitPercent) {
-                    BatteryProtectionManager.detectRuntimeCapability(context)
-                }
-                val shizukuPermitted = remember(stats.level, stats.isCharging) {
-                    runCatching { ChargingModeUtil.hasPermission(context) }.getOrDefault(false)
-                }
-                val deviceProfile = remember(shizukuPermitted) {
-                    DeviceBatteryProfile.fromRuntime(
-                        shizukuAvailable = shizukuPermitted,
-                        shizukuPermissionGranted = shizukuPermitted,
-                        rootAvailable = false
-                    )
-                }
-                UniversalBatteryProtectionCard(
-                    profile = deviceProfile,
-                    capability = protectionCapability,
-                    selectedThresholdPercent = guardLimitPercent,
-                    onThresholdSelected = { threshold ->
-                        guardLimitPercent = threshold
-                        BatteryGuardPrefs.setLimitPercent(context, threshold)
-                    },
-                    lastVerifiedLabel = protectionCapability.status.label
-                )
-            }
-            item { TelemetryCard(stats, levelHistory, wattsHistory, tempHistory, currentHistory) }
-
-            item {
-                GuardCard(
-                    enabled = guardEnabled,
-                    mode = mode,
-                    onEnabled = { enabled ->
-                        guardEnabled = enabled
-                        BatteryGuardPrefs.setEnabled(context, enabled)
-                        if (enabled) BatteryGuardWorker.schedule(context)
-                        else BatteryGuardWorker.cancel(context)
-                    },
-                    onMode = {
-                        mode = it
-                        BatteryGuardPrefs.setMode(context, it)
-                    },
-                    limitPercent = guardLimitPercent,
-                    onLimit = {
-                        guardLimitPercent = it
-                        BatteryGuardPrefs.setLimitPercent(context, it)
-                    },
-                    maxTempC = guardMaxTempC,
-                    onMaxTemp = {
-                        guardMaxTempC = it
-                        BatteryGuardPrefs.setMaxTempC(context, it)
-                    },
-                    lowPercent = lowPercent,
-                    onLowPercent = {
-                        lowPercent = it
-                        BatteryGuardPrefs.setLowPercent(context, it)
-                    },
-                    slowWatts = slowWatts,
-                    onSlowWatts = {
-                        slowWatts = it
-                        BatteryGuardPrefs.setSlowChargeWatts(context, it)
-                    },
-                    alertLow = alertLow,
-                    onAlertLow = {
-                        alertLow = it
-                        BatteryGuardPrefs.setAlertEnabled(context, "low", it)
-                    },
-                    alertFull = alertFull,
-                    onAlertFull = {
-                        alertFull = it
-                        BatteryGuardPrefs.setAlertEnabled(context, "full", it)
-                    },
-                    alertDisconnect = alertDisconnect,
-                    onAlertDisconnect = {
-                        alertDisconnect = it
-                        BatteryGuardPrefs.setAlertEnabled(context, "disconnect", it)
-                    },
-                    alertSlow = alertSlow,
-                    onAlertSlow = {
-                        alertSlow = it
-                        BatteryGuardPrefs.setAlertEnabled(context, "slow", it)
-                    },
-                    alertOvernight = alertOvernight,
-                    onAlertOvernight = {
-                        alertOvernight = it
-                        BatteryGuardPrefs.setAlertEnabled(context, "overnight", it)
-                    }
-                )
-            }
-
-            item {
-                AnalyticsCard(
-                    drain = drain,
-                    sessions = sessions,
-                    calibration = calibration,
-                    onClear = {
-                        BatteryAnalytics.clear(context)
-                        refreshAnalytics()
-                    }
-                )
-            }
-
-            item {
-                ProtectionCard(
-                    saverAutomation = saverAutomation,
-                    onSaverAutomation = {
-                        saverAutomation = it
-                        BatteryGuardPrefs.setSaverAutomationEnabled(context, it)
-                    },
-                    saverPercent = saverPercent,
-                    onSaverPercent = {
-                        saverPercent = it
-                        BatteryGuardPrefs.setSaverPercent(context, it)
-                    },
-                    supportsPixelChargingMode = supportsPixelChargingMode,
-                    chargeLimitEnabled = chargeLimitEnabled,
-                    chargeLimitAllowed = chargeModeAllowed,
-                    onChargeLimit = { enabled ->
-                        scope.launch {
-                            val requestedMode = if (enabled) ChargingMode.LIMITED else ChargingMode.OFF
-                            val isLimited = withContext(Dispatchers.IO) {
-                                ChargingModeUtil.setMode(context, requestedMode)
-                                ChargingModeUtil.getMode(context) == ChargingMode.LIMITED
-                            }
-                            chargeLimitEnabled = isLimited
+            SlidingPillTabBar(
+                tabs = listOf("Overview", "Charging", "Apps", "Health"),
+                selectedIndex = selectedTab,
+                onTabSelected = { selectedTab = it },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 8.dp)
+            )
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 16.dp),
+                contentPadding = PaddingValues(top = 4.dp, bottom = bottomPadding + 24.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                when (selectedTab) {
+                    0 -> {
+                        item { BatteryHeroOverviewCard(stats = stats, usage = usageSnapshot) }
+                        item {
+                            BatteryStatsSinceUnpluggedSection(
+                                usage = usageSnapshot,
+                                selectedRange = usageRange,
+                                onRangeSelected = { range ->
+                                    usageRange = range
+                                    refreshUsage(stats, range)
+                                },
+                                onRefresh = { refreshUsage(stats, usageRange) }
+                            )
                         }
                     }
-                )
-            }
-
-            item {
-                Card(
-                    shape = RoundedCornerShape(20.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(
-                        modifier = Modifier.padding(20.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text("Monitoring", fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                            Surface(
-                                shape = CircleShape,
-                                color = if (guardEnabled) OmniDesignTokens.colors.success.copy(alpha = 0.16f)
-                                else MaterialTheme.colorScheme.secondaryContainer
-                            ) {
-                                Text(
-                                    if (guardEnabled) "Active · ${drain.samples} samples" else "Screen-only · ${drain.samples} samples",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = if (guardEnabled) OmniDesignTokens.colors.success else MaterialTheme.colorScheme.onSecondaryContainer,
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                    1 -> {
+                        item {
+                            val (_, protectionCapability) = remember(stats.level, stats.isCharging, guardEnabled, guardLimitPercent) {
+                                BatteryProtectionManager.detectRuntimeCapability(context)
+                            }
+                            val shizukuPermitted = remember(stats.level, stats.isCharging) {
+                                runCatching { ChargingModeUtil.hasPermission(context) }.getOrDefault(false)
+                            }
+                            val deviceProfile = remember(shizukuPermitted) {
+                                DeviceBatteryProfile.fromRuntime(
+                                    shizukuAvailable = shizukuPermitted,
+                                    shizukuPermissionGranted = shizukuPermitted,
+                                    rootAvailable = false
                                 )
                             }
+                            UniversalBatteryProtectionCard(
+                                profile = deviceProfile,
+                                capability = protectionCapability,
+                                selectedThresholdPercent = guardLimitPercent,
+                                onThresholdSelected = { threshold ->
+                                    guardLimitPercent = threshold
+                                    BatteryGuardPrefs.setLimitPercent(context, threshold)
+                                },
+                                lastVerifiedLabel = protectionCapability.status.label
+                            )
                         }
-                        Text(
-                            "Background guard checks every ~15 min (batched by Android in deep sleep). Live telemetry above polls every 3s while open.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Text(
-                            "Tracked: ${sessions.size} charge sessions (max 40) · ${drain.samples} readings (max 200). Health is shown when published by kernel.",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                        item { TelemetryCard(stats, levelHistory, wattsHistory, tempHistory, currentHistory) }
+                        item {
+                            GuardCard(
+                                enabled = guardEnabled,
+                                mode = mode,
+                                onEnabled = { enabled ->
+                                    guardEnabled = enabled
+                                    BatteryGuardPrefs.setEnabled(context, enabled)
+                                    if (enabled) BatteryGuardWorker.schedule(context)
+                                    else BatteryGuardWorker.cancel(context)
+                                },
+                                onMode = {
+                                    mode = it
+                                    BatteryGuardPrefs.setMode(context, it)
+                                },
+                                limitPercent = guardLimitPercent,
+                                onLimit = {
+                                    guardLimitPercent = it
+                                    BatteryGuardPrefs.setLimitPercent(context, it)
+                                },
+                                maxTempC = guardMaxTempC,
+                                onMaxTemp = {
+                                    guardMaxTempC = it
+                                    BatteryGuardPrefs.setMaxTempC(context, it)
+                                },
+                                lowPercent = lowPercent,
+                                onLowPercent = {
+                                    lowPercent = it
+                                    BatteryGuardPrefs.setLowPercent(context, it)
+                                },
+                                slowWatts = slowWatts,
+                                onSlowWatts = {
+                                    slowWatts = it
+                                    BatteryGuardPrefs.setSlowChargeWatts(context, it)
+                                },
+                                alertLow = alertLow,
+                                onAlertLow = {
+                                    alertLow = it
+                                    BatteryGuardPrefs.setAlertEnabled(context, "low", it)
+                                },
+                                alertFull = alertFull,
+                                onAlertFull = {
+                                    alertFull = it
+                                    BatteryGuardPrefs.setAlertEnabled(context, "full", it)
+                                },
+                                alertDisconnect = alertDisconnect,
+                                onAlertDisconnect = {
+                                    alertDisconnect = it
+                                    BatteryGuardPrefs.setAlertEnabled(context, "disconnect", it)
+                                },
+                                alertSlow = alertSlow,
+                                onAlertSlow = {
+                                    alertSlow = it
+                                    BatteryGuardPrefs.setAlertEnabled(context, "slow", it)
+                                },
+                                alertOvernight = alertOvernight,
+                                onAlertOvernight = {
+                                    alertOvernight = it
+                                    BatteryGuardPrefs.setAlertEnabled(context, "overnight", it)
+                                }
+                            )
+                        }
+                        item {
+                            ProtectionCard(
+                                saverAutomation = saverAutomation,
+                                onSaverAutomation = {
+                                    saverAutomation = it
+                                    BatteryGuardPrefs.setSaverAutomationEnabled(context, it)
+                                },
+                                saverPercent = saverPercent,
+                                onSaverPercent = {
+                                    saverPercent = it
+                                    BatteryGuardPrefs.setSaverPercent(context, it)
+                                },
+                                supportsPixelChargingMode = supportsPixelChargingMode,
+                                chargeLimitEnabled = chargeLimitEnabled,
+                                chargeLimitAllowed = chargeModeAllowed,
+                                onChargeLimit = { enabled ->
+                                    scope.launch {
+                                        val requestedMode = if (enabled) ChargingMode.LIMITED else ChargingMode.OFF
+                                        val isLimited = withContext(Dispatchers.IO) {
+                                            ChargingModeUtil.setMode(context, requestedMode)
+                                            ChargingModeUtil.getMode(context) == ChargingMode.LIMITED
+                                        }
+                                        chargeLimitEnabled = isLimited
+                                    }
+                                }
+                            )
+                        }
+                    }
+                    2 -> {
+                        item {
+                            BatteryAppsUsageTab(
+                                usage = usageSnapshot,
+                                onRefresh = { refreshUsage(stats, usageRange) }
+                            )
+                        }
+                    }
+                    else -> {
+                        item { OverviewCard(stats) }
+                        item {
+                            AnalyticsCard(
+                                drain = drain,
+                                sessions = sessions,
+                                calibration = calibration,
+                                onClear = {
+                                    BatteryAnalytics.clear(context)
+                                    refreshAnalytics()
+                                }
+                            )
+                        }
+                        item {
+                            Card(
+                                shape = RoundedCornerShape(20.dp),
+                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(20.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text("Monitoring", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                                        Surface(
+                                            shape = CircleShape,
+                                            color = if (guardEnabled) OmniDesignTokens.colors.success.copy(alpha = 0.16f)
+                                            else MaterialTheme.colorScheme.secondaryContainer
+                                        ) {
+                                            Text(
+                                                if (guardEnabled) "Active · ${drain.samples} samples" else "Screen-only · ${drain.samples} samples",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = if (guardEnabled) OmniDesignTokens.colors.success else MaterialTheme.colorScheme.onSecondaryContainer,
+                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                            )
+                                        }
+                                    }
+                                    Text(
+                                        "Background guard checks every ~15 min (batched by Android in deep sleep). Live telemetry above polls every 1.5s while open.",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    Text(
+                                        "Tracked: ${sessions.size} charge sessions (max 40) · ${drain.samples} readings (max 200). Health is shown when published by kernel.",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
             }
