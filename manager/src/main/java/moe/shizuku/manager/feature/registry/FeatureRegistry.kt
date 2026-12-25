@@ -34,6 +34,7 @@ object FeatureRegistry {
         definition(Detail.OPTIMIZER, FeatureCategory.APP_MANAGEMENT, "Performance profiles", "optimizer gaming dexopt"),
         definition(Detail.POWER, FeatureCategory.SYSTEM_CONTROLS, "Power controls", "reboot recovery bootloader fastboot fastbootd download mode safe mode soft reboot lock screen sleep shutdown"),
         definition(Detail.DISPLAY, FeatureCategory.SYSTEM_CONTROLS, "Display manager", "resolution density refresh rate"),
+        definition(Detail.ROTATION, FeatureCategory.SYSTEM_CONTROLS, "Rotation", "per app screen rotation auto portrait landscape orientation"),
         definition(Detail.WIFI_PASSWORDS, FeatureCategory.SYSTEM_CONTROLS, "Wi-Fi passwords", "wireless networks credentials"),
         definition(Detail.SYSTEMUI_TUNER, FeatureCategory.SYSTEM_CONTROLS, "System UI tuner", "status bar icons clock seconds quick settings navigation immersive per app system ui"),
         definition(Detail.ENFORCE_DOZE, FeatureCategory.SYSTEM_CONTROLS, "Doze controller", "idle doze battery"),

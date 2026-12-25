@@ -1311,6 +1311,7 @@ Wi-Fi is required for the first restart because OmniShizuku must connect to the 
     <string name="power_lock">Lock screen</string>
     <string name="power_lock_summary">Lock the phone now, as if its screen lock had timed out.</string>
     <string name="tab_display">Display</string>
+    <string name="tab_rotation">Rotation</string>
     <string name="display_description">Change the screen resolution, density, and refresh rate. If the screen becomes hard to use, tap Reset next to the setting.</string>
     <string name="display_needs_shizuku">Start Shizuku to view or change these settings.</string>
     <string name="display_resolution">Resolution</string>

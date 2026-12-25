@@ -34,6 +34,7 @@ enum class Detail(
     ACTIVITIES,
     POWER,
     DISPLAY,
+    ROTATION,
     WIFI_PASSWORDS,
     FILES,
     INSTALL,
