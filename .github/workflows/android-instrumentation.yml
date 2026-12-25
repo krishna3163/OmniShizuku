@@ -54,8 +54,8 @@ jobs:
           export RELEASE_STORE_PASSWORD="androidtest"
           export RELEASE_KEY_ALIAS="ci-release-test"
           export RELEASE_KEY_PASSWORD="androidtest"
-          ./gradlew :shell:assembleDebug :stub:assembleDebug :manager:assembleDebug :manager:assembleDebugAndroidTest -PdisableAbiSplits=true --stacktrace --no-daemon
-          ./gradlew :shell:assembleRelease :stub:assembleRelease :manager:assembleRelease -PdisableAbiSplits=true --stacktrace --no-daemon
+          ./gradlew :shell:assembleDebug :stub:assembleDebug :manager:assembleDebug :manager:assembleDebugAndroidTest -PdisableAbiSplits=true "-Dorg.gradle.jvmargs=-Xmx4096m -XX:MaxMetaspaceSize=768m -XX:+UseG1GC -Dfile.encoding=UTF-8" "-Dkotlin.daemon.jvmargs=-Xmx3072m -XX:MaxMetaspaceSize=768m -XX:+UseG1GC" -Dorg.gradle.workers.max=4 --stacktrace --no-daemon
+          ./gradlew :shell:assembleRelease :stub:assembleRelease :manager:assembleRelease -PdisableAbiSplits=true "-Dorg.gradle.jvmargs=-Xmx4096m -XX:MaxMetaspaceSize=768m -XX:+UseG1GC -Dfile.encoding=UTF-8" "-Dkotlin.daemon.jvmargs=-Xmx3072m -XX:MaxMetaspaceSize=768m -XX:+UseG1GC" -Dorg.gradle.workers.max=4 --stacktrace --no-daemon
           rm -f -- "$TEST_KS"
 
       - name: Stage Release APK & run static R8 audit

@@ -18,9 +18,17 @@ New-Item -ItemType Directory -Force -Path $LogDir | Out-Null
 $Timestamp = Get-Date -Format "yyyyMMdd-HHmmss"
 $LogFile = Join-Path $LogDir "build-release-$Timestamp.log"
 
-$ArgsList = @(":manager:assembleRelease", "--console=plain")
+$ArgsList = @(":manager:assembleRelease", "--console=plain", "--no-daemon", "--max-workers=1")
 if ($GradleArgs) {
     $ArgsList += $GradleArgs
+}
+$HasGradleJvmArgs = $ArgsList | Where-Object { $_ -like "-Dorg.gradle.jvmargs=*" }
+if (-not $HasGradleJvmArgs) {
+    $ArgsList += "-Dorg.gradle.jvmargs=-Xmx2560m -XX:MaxMetaspaceSize=512m -XX:+UseG1GC -XX:SoftRefLRUPolicyMSPerMB=0 -Dfile.encoding=UTF-8"
+}
+$HasKotlinJvmArgs = $ArgsList | Where-Object { $_ -like "-Dkotlin.daemon.jvmargs=*" }
+if (-not $HasKotlinJvmArgs) {
+    $ArgsList += "-Dkotlin.daemon.jvmargs=-Xmx1792m -XX:MaxMetaspaceSize=512m -XX:+UseG1GC"
 }
 
 Write-Host "=== OmniShizuku Release Build ===" -ForegroundColor Cyan

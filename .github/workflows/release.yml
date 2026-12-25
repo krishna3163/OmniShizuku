@@ -176,14 +176,14 @@ jobs:
       - name: Run manager unit tests
         env:
           OMNI_VERSION_NAME: ${{ inputs.tag }}
-        run: ./gradlew :manager:testDebugUnitTest "-PomniVersionName=${OMNI_VERSION_NAME}" --stacktrace --no-daemon
+        run: ./gradlew :manager:testDebugUnitTest "-PomniVersionName=${OMNI_VERSION_NAME}" "-Dorg.gradle.jvmargs=-Xmx4096m -XX:MaxMetaspaceSize=768m -XX:+UseG1GC -Dfile.encoding=UTF-8" "-Dkotlin.daemon.jvmargs=-Xmx3072m -XX:MaxMetaspaceSize=768m -XX:+UseG1GC" -Dorg.gradle.workers.max=4 --stacktrace --no-daemon
 
       - name: Build debug APK
         env:
           OMNI_VERSION_NAME: ${{ inputs.tag }}
         run: |
           chmod +x gradlew 2>/dev/null || true
-          ./gradlew :shell:assembleDebug :stub:assembleDebug :manager:assembleDebug "-PomniVersionName=${OMNI_VERSION_NAME}" --stacktrace --no-daemon
+          ./gradlew :shell:assembleDebug :stub:assembleDebug :manager:assembleDebug "-PomniVersionName=${OMNI_VERSION_NAME}" "-Dorg.gradle.jvmargs=-Xmx4096m -XX:MaxMetaspaceSize=768m -XX:+UseG1GC -Dfile.encoding=UTF-8" "-Dkotlin.daemon.jvmargs=-Xmx3072m -XX:MaxMetaspaceSize=768m -XX:+UseG1GC" -Dorg.gradle.workers.max=4 --stacktrace --no-daemon
 
       - name: Verify debug APK signature
         run: |
@@ -222,8 +222,8 @@ jobs:
           RELEASE_STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
         run: |
           chmod +x gradlew 2>/dev/null || true
-          ./gradlew :shell:assembleRelease :stub:assembleRelease :manager:assembleRelease "-PomniVersionName=${OMNI_VERSION_NAME}" --stacktrace --no-daemon
-          ./gradlew :manager:bundleRelease "-PomniVersionName=${OMNI_VERSION_NAME}" --stacktrace --no-daemon
+          ./gradlew :shell:assembleRelease :stub:assembleRelease :manager:assembleRelease "-PomniVersionName=${OMNI_VERSION_NAME}" "-Dorg.gradle.jvmargs=-Xmx4096m -XX:MaxMetaspaceSize=768m -XX:+UseG1GC -Dfile.encoding=UTF-8" "-Dkotlin.daemon.jvmargs=-Xmx3072m -XX:MaxMetaspaceSize=768m -XX:+UseG1GC" -Dorg.gradle.workers.max=4 --stacktrace --no-daemon
+          ./gradlew :manager:bundleRelease "-PomniVersionName=${OMNI_VERSION_NAME}" "-Dorg.gradle.jvmargs=-Xmx4096m -XX:MaxMetaspaceSize=768m -XX:+UseG1GC -Dfile.encoding=UTF-8" "-Dkotlin.daemon.jvmargs=-Xmx3072m -XX:MaxMetaspaceSize=768m -XX:+UseG1GC" -Dorg.gradle.workers.max=4 --stacktrace --no-daemon
 
       - name: Verify signed release APKs and AAB
         run: |
@@ -263,7 +263,7 @@ jobs:
           RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
           RELEASE_STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
         run: |
-          ./gradlew :manager:assembleRelease -PshizukuCompat=true "-PomniVersionName=${OMNI_VERSION_NAME}" --stacktrace --no-daemon
+          ./gradlew :manager:assembleRelease -PshizukuCompat=true "-PomniVersionName=${OMNI_VERSION_NAME}" "-Dorg.gradle.jvmargs=-Xmx4096m -XX:MaxMetaspaceSize=768m -XX:+UseG1GC -Dfile.encoding=UTF-8" "-Dkotlin.daemon.jvmargs=-Xmx3072m -XX:MaxMetaspaceSize=768m -XX:+UseG1GC" -Dorg.gradle.workers.max=4 --stacktrace --no-daemon
           APKSIGNER="$ANDROID_SDK_ROOT/build-tools/37.0.0/apksigner"
           COMPAT_APK=$(ls manager/build/outputs/apk/release/*universal-release.apk | head -n 1)
           test -f "$COMPAT_APK"

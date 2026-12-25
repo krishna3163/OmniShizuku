@@ -73,12 +73,12 @@ jobs:
         run: |
           set -e -o pipefail
           chmod +x gradlew 2>/dev/null || true
-          ./gradlew :shell:assembleDebug :stub:assembleDebug :manager:assembleDebug "-PomniVersionName=${OMNI_VERSION_NAME}" --stacktrace --no-daemon 2>&1 | tee build-debug.log
+          ./gradlew :shell:assembleDebug :stub:assembleDebug :manager:assembleDebug "-PomniVersionName=${OMNI_VERSION_NAME}" "-Dorg.gradle.jvmargs=-Xmx4096m -XX:MaxMetaspaceSize=768m -XX:+UseG1GC -Dfile.encoding=UTF-8" "-Dkotlin.daemon.jvmargs=-Xmx3072m -XX:MaxMetaspaceSize=768m -XX:+UseG1GC" -Dorg.gradle.workers.max=4 --stacktrace --no-daemon 2>&1 | tee build-debug.log
 
       - name: Run unit tests across host modules
         env:
           OMNI_VERSION_NAME: ${{ steps.version.outputs.version }}
-        run: ./gradlew :manager:testDebugUnitTest "-PomniVersionName=${OMNI_VERSION_NAME}" --stacktrace --no-daemon
+        run: ./gradlew :manager:testDebugUnitTest "-PomniVersionName=${OMNI_VERSION_NAME}" "-Dorg.gradle.jvmargs=-Xmx4096m -XX:MaxMetaspaceSize=768m -XX:+UseG1GC -Dfile.encoding=UTF-8" "-Dkotlin.daemon.jvmargs=-Xmx3072m -XX:MaxMetaspaceSize=768m -XX:+UseG1GC" -Dorg.gradle.workers.max=4 --stacktrace --no-daemon
 
       - name: Configure release signing
         id: release_signing
@@ -113,7 +113,7 @@ jobs:
         run: |
           set -e -o pipefail
           set -x
-          ./gradlew :shell:assembleRelease :stub:assembleRelease :manager:assembleRelease "-PomniVersionName=${OMNI_VERSION_NAME}" --stacktrace --no-daemon 2>&1 | tee build-release.log
+          ./gradlew :shell:assembleRelease :stub:assembleRelease :manager:assembleRelease "-PomniVersionName=${OMNI_VERSION_NAME}" "-Dorg.gradle.jvmargs=-Xmx4096m -XX:MaxMetaspaceSize=768m -XX:+UseG1GC -Dfile.encoding=UTF-8" "-Dkotlin.daemon.jvmargs=-Xmx3072m -XX:MaxMetaspaceSize=768m -XX:+UseG1GC" -Dorg.gradle.workers.max=4 --stacktrace --no-daemon 2>&1 | tee build-release.log
           APKSIGNER="$ANDROID_SDK_ROOT/build-tools/37.0.0/apksigner"
           test -x "$APKSIGNER"
           shopt -s nullglob
@@ -144,7 +144,7 @@ jobs:
           else
             python3 scripts/verify_apk_static.py --apk "$TARGET_APK"
           fi
-          ./gradlew :manager:bundleRelease "-PomniVersionName=${OMNI_VERSION_NAME}" --stacktrace --no-daemon 2>&1 | tee -a build-release.log || echo "::warning::AAB bundle step skipped or failed cleanly; signed APKs remain available."
+          ./gradlew :manager:bundleRelease "-PomniVersionName=${OMNI_VERSION_NAME}" "-Dorg.gradle.jvmargs=-Xmx4096m -XX:MaxMetaspaceSize=768m -XX:+UseG1GC -Dfile.encoding=UTF-8" "-Dkotlin.daemon.jvmargs=-Xmx3072m -XX:MaxMetaspaceSize=768m -XX:+UseG1GC" -Dorg.gradle.workers.max=4 --stacktrace --no-daemon 2>&1 | tee -a build-release.log || echo "::warning::AAB bundle step skipped or failed cleanly; signed APKs remain available."
 
       - name: Upload signed release APKs and AAB
         if: github.event_name != 'pull_request' && steps.release_signing.outputs.configured == 'true'
@@ -168,7 +168,7 @@ jobs:
         run: |
           set -e -o pipefail
           rm -f -- manager/build/outputs/apk/release/*.apk
-          ./gradlew :manager:assembleRelease -PshizukuCompat=true "-PomniVersionName=${OMNI_VERSION_NAME}" --stacktrace --no-daemon 2>&1 | tee -a build-release.log
+          ./gradlew :manager:assembleRelease -PshizukuCompat=true "-PomniVersionName=${OMNI_VERSION_NAME}" "-Dorg.gradle.jvmargs=-Xmx4096m -XX:MaxMetaspaceSize=768m -XX:+UseG1GC -Dfile.encoding=UTF-8" "-Dkotlin.daemon.jvmargs=-Xmx3072m -XX:MaxMetaspaceSize=768m -XX:+UseG1GC" -Dorg.gradle.workers.max=4 --stacktrace --no-daemon 2>&1 | tee -a build-release.log
           APKSIGNER="$ANDROID_SDK_ROOT/build-tools/37.0.0/apksigner"
           test -x "$APKSIGNER"
           shopt -s nullglob
