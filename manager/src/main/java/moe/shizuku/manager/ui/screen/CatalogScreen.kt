@@ -1441,8 +1441,8 @@ private fun CatalogMetric(value: String, label: String, modifier: Modifier = Mod
 }
 
 private fun apkFileName(repo: ModuleRepo): String {
-    val app = repo.name.replace(Regex("[^A-Za-z0-9._-]"), "_")
-    val version = repo.release?.tag.orEmpty().replace(Regex("[^A-Za-z0-9._-]"), "_")
+    val app = repo.name.replace(CATALOG_SAFE_FILE_REGEX, "_")
+    val version = repo.release?.tag.orEmpty().replace(CATALOG_SAFE_FILE_REGEX, "_")
     return listOf(app, version).filter { it.isNotBlank() }.joinToString("-") + ".apk"
 }
 
@@ -1487,10 +1487,10 @@ private suspend fun awaitDownload(
 private fun extractReadmeScreenshots(readme: String, fullName: String, branch: String): List<String> {
     if (readme.isBlank()) return emptyList()
     val rawUrls = buildList {
-        Regex("""<img[^>]+src=["']([^"']+)["']""", RegexOption.IGNORE_CASE).findAll(readme).forEach {
+        CATALOG_README_IMG_TAG_REGEX.findAll(readme).forEach {
             add(it.groupValues[1].trim())
         }
-        Regex("""!\[[^\]]*]\(([^)\s]+)(?:\s+"[^"]*")?\)""").findAll(readme).forEach {
+        CATALOG_README_MD_IMG_REGEX.findAll(readme).forEach {
             add(it.groupValues[1].trim())
         }
     }
@@ -1513,3 +1513,10 @@ private fun extractReadmeScreenshots(readme: String, fullName: String, branch: S
 
 private const val CATALOG_PREFERENCES = "shizuku_store"
 private const val CATALOG_FAVORITES = "favorite_repositories"
+private val CATALOG_SAFE_FILE_REGEX by lazy(LazyThreadSafetyMode.PUBLICATION) { Regex("[^A-Za-z0-9._-]") }
+private val CATALOG_README_IMG_TAG_REGEX by lazy(LazyThreadSafetyMode.PUBLICATION) {
+    Regex("""<img[^>]+src=["']([^"']+)["']""", RegexOption.IGNORE_CASE)
+}
+private val CATALOG_README_MD_IMG_REGEX by lazy(LazyThreadSafetyMode.PUBLICATION) {
+    Regex("""!\[[^\]]*]\(([^)\s]+)(?:\s+"[^"]*")?\)""")
+}

@@ -191,14 +191,14 @@ object MagiskModuleStore {
     suspend fun fetchPostHtml(link: String): String = withContext(Dispatchers.IO) {
         detailCache[link]?.let { return@withContext it }
         val html = runCatching { fetchUrl(link) }.getOrDefault("")
-        val article = Regex("""<article[^>]*>(.*?)</article>""", RegexOption.DOT_MATCHES_ALL)
+        val article = MAGISK_ARTICLE_REGEX
             .find(html)?.groupValues?.get(1)
-            ?: Regex("""<main[^>]*>(.*?)</main>""", RegexOption.DOT_MATCHES_ALL)
+            ?: MAGISK_MAIN_REGEX
                 .find(html)?.groupValues?.get(1)
             ?: html
         val cleaned = article
-            .replace(Regex("""<script[^>]*>.*?</script>""", RegexOption.DOT_MATCHES_ALL), "")
-            .replace(Regex("""<style[^>]*>.*?</style>""", RegexOption.DOT_MATCHES_ALL), "")
+            .replace(MAGISK_SCRIPT_REGEX, "")
+            .replace(MAGISK_STYLE_REGEX, "")
         if (cleaned.isNotBlank()) {
             detailCache[link] = cleaned
         }
@@ -221,24 +221,20 @@ object MagiskModuleStore {
     private fun parseCategoryHtml(html: String, slug: String): List<StoreCategoryItem> {
         val results = mutableListOf<StoreCategoryItem>()
         val seenUrls = mutableSetOf<String>()
-        val articleRegex = Regex("""<article[^>]*>(.*?)</article>""", RegexOption.DOT_MATCHES_ALL)
-        val linkTitleRegex = Regex("""<a[^>]+href="(https://www\.magiskmodule\.com/[^"]+)"[^>]*>(.*?)</a>""", RegexOption.DOT_MATCHES_ALL)
-        val imgRegex = Regex("""<img[^>]+(?:data-src|src)="([^"]+)"[^>]*>""", RegexOption.IGNORE_CASE)
-        val pRegex = Regex("""<p[^>]*>(.*?)</p>""", RegexOption.DOT_MATCHES_ALL)
 
-        val blocks = articleRegex.findAll(html).map { it.groupValues[1] }.toList()
+        val blocks = MAGISK_ARTICLE_REGEX.findAll(html).map { it.groupValues[1] }.toList()
         for (block in blocks) {
-            val headingMatch = Regex("""<h[1-4][^>]*>(.*?)</h[1-4]>""", RegexOption.DOT_MATCHES_ALL).find(block)
-            val linkMatch = (headingMatch?.let { linkTitleRegex.find(it.groupValues[1]) })
-                ?: linkTitleRegex.find(block)
+            val headingMatch = MAGISK_HEADING_REGEX.find(block)
+            val linkMatch = (headingMatch?.let { MAGISK_LINK_TITLE_REGEX.find(it.groupValues[1]) })
+                ?: MAGISK_LINK_TITLE_REGEX.find(block)
                 ?: continue
             val link = linkMatch.groupValues[1]
             val canonical = AxCatalogReliability.normalizeUrl(link)
             if (!seenUrls.add(canonical)) continue
             val title = stripHtml(linkMatch.groupValues[2])
             if (title.isBlank()) continue
-            val img = imgRegex.find(block)?.groupValues?.get(1)
-            val summary = pRegex.find(block)?.groupValues?.get(1)?.let { stripHtml(it) }.orEmpty()
+            val img = MAGISK_IMG_REGEX.find(block)?.groupValues?.get(1)
+            val summary = MAGISK_P_REGEX.find(block)?.groupValues?.get(1)?.let { stripHtml(it) }.orEmpty()
             results.add(
                 StoreCategoryItem(
                     id = AxCatalogReliability.stableCatalogId(canonical),
@@ -259,4 +255,29 @@ object MagiskModuleStore {
             .toString()
             .trim()
     }
+}
+
+private val MAGISK_ARTICLE_REGEX by lazy(LazyThreadSafetyMode.PUBLICATION) {
+    Regex("""<article[^>]*>(.*?)</article>""", RegexOption.DOT_MATCHES_ALL)
+}
+private val MAGISK_MAIN_REGEX by lazy(LazyThreadSafetyMode.PUBLICATION) {
+    Regex("""<main[^>]*>(.*?)</main>""", RegexOption.DOT_MATCHES_ALL)
+}
+private val MAGISK_SCRIPT_REGEX by lazy(LazyThreadSafetyMode.PUBLICATION) {
+    Regex("""<script[^>]*>.*?</script>""", RegexOption.DOT_MATCHES_ALL)
+}
+private val MAGISK_STYLE_REGEX by lazy(LazyThreadSafetyMode.PUBLICATION) {
+    Regex("""<style[^>]*>.*?</style>""", RegexOption.DOT_MATCHES_ALL)
+}
+private val MAGISK_LINK_TITLE_REGEX by lazy(LazyThreadSafetyMode.PUBLICATION) {
+    Regex("""<a[^>]+href="(https://www\.magiskmodule\.com/[^"]+)"[^>]*>(.*?)</a>""", RegexOption.DOT_MATCHES_ALL)
+}
+private val MAGISK_IMG_REGEX by lazy(LazyThreadSafetyMode.PUBLICATION) {
+    Regex("""<img[^>]+(?:data-src|src)="([^"]+)"[^>]*>""", RegexOption.IGNORE_CASE)
+}
+private val MAGISK_P_REGEX by lazy(LazyThreadSafetyMode.PUBLICATION) {
+    Regex("""<p[^>]*>(.*?)</p>""", RegexOption.DOT_MATCHES_ALL)
+}
+private val MAGISK_HEADING_REGEX by lazy(LazyThreadSafetyMode.PUBLICATION) {
+    Regex("""<h[1-4][^>]*>(.*?)</h[1-4]>""", RegexOption.DOT_MATCHES_ALL)
 }
