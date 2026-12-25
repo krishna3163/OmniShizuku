@@ -71,34 +71,44 @@ object RootCompatHelper {
                 prefsEntry != null -> {
                     // Shizuku (UID 0 root or UID 2000 ADB shell) edits another app's shared_prefs.
                     val (prefsFile, prefsKey) = prefsEntry
+                    val safePkg = Regex("^[a-zA-Z0-9._]+$").matches(packageName)
+                    val safePrefs = Regex("^[a-zA-Z0-9._-]+$").matches(prefsFile)
+                    val safeKey = Regex("^[a-zA-Z0-9._-]+$").matches(prefsKey)
+                    if (!safePkg || !safePrefs || !safeKey || suPath.contains('\u0000') || suPath.contains('\n') || suPath.contains('|')) {
+                        Timber.w("autoSetup rejected unsafe arguments for package=%s prefs=%s", packageName, prefsFile)
+                        return@withContext false
+                    }
                     // Force-stop first: a running app periodically flushes its in-memory
                     // SharedPreferences to disk, which would overwrite the edit we are about to
                     // make. Stopping it ensures the on-disk file is stable before we touch it.
                     executePrivileged(arrayOf("am", "force-stop", packageName))
-                    val escapedPath = escapeShellSingleQuote(escapeSed(suPath))
-                    val escapedKey  = escapeSed(prefsKey)
+                    val escapedPath = escapeSed(suPath)
                     val target = "/data/data/$packageName/shared_prefs/$prefsFile.xml"
-                    // Replace existing value or append before </map> if key is absent.
-                    // Also try run-as if direct shell access is blocked by permission on non-root.
-                    val cmd = """
-                        if [ -f '$target' ]; then
-                            if grep -q 'name="$escapedKey"' '$target'; then
-                                sed -i 's|<string name="$escapedKey">.*</string>|<string name="$escapedKey">$escapedPath</string>|' '$target'
+                    // Pass validated values as positional arguments (never interpolated into shell code).
+                    val script = """
+                        TARGET="$1"
+                        PKG="$2"
+                        PREFS="$3"
+                        KEY="$4"
+                        VAL="$5"
+                        if [ -f "$TARGET" ]; then
+                            if grep -q "name=\"$KEY\"" "$TARGET"; then
+                                sed -i "s|<string name=\"$KEY\">.*</string>|<string name=\"$KEY\">$VAL</string>|" "$TARGET"
                             else
-                                sed -i 's|</map>|    <string name="$escapedKey">$escapedPath</string>\n</map>|' '$target'
+                                sed -i "s|</map>|    <string name=\"$KEY\">$VAL</string>\n</map>|" "$TARGET"
                             fi
-                        elif [ -d '/data/data/$packageName' ]; then
-                            mkdir -p '/data/data/$packageName/shared_prefs' 2>/dev/null
-                            if [ ! -f '$target' ]; then
-                                echo '<?xml version="1.0" encoding="utf-8" standalone="yes" ?><map><string name="$escapedKey">$escapedPath</string></map>' > '$target'
-                                chmod 660 '$target' 2>/dev/null
+                        elif [ -d "/data/data/$PKG" ]; then
+                            mkdir -p "/data/data/$PKG/shared_prefs" 2>/dev/null
+                            if [ ! -f "$TARGET" ]; then
+                                printf '%s\n' "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\" ?><map><string name=\"$KEY\">$VAL</string></map>" > "$TARGET"
+                                chmod 660 "$TARGET" 2>/dev/null
                             fi
                         else
-                            run-as $packageName sh -c "mkdir -p shared_prefs 2>/dev/null; if [ -f shared_prefs/$prefsFile.xml ]; then if grep -q 'name=\"$escapedKey\"' shared_prefs/$prefsFile.xml; then sed -i 's|<string name=\"$escapedKey\">.*</string>|<string name=\"$escapedKey\">$escapedPath</string>|' shared_prefs/$prefsFile.xml; else sed -i 's|</map>|    <string name=\"$escapedKey\">$escapedPath</string>\n</map>|' shared_prefs/$prefsFile.xml; fi; else echo '<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\" ?><map><string name=\"$escapedKey\">$escapedPath</string></map>' > shared_prefs/$prefsFile.xml; fi" 2>/dev/null
+                            run-as "$PKG" sh -c 'mkdir -p shared_prefs 2>/dev/null; F="shared_prefs/$1.xml"; K="$2"; V="$3"; if [ -f "$F" ]; then if grep -q "name=\"$K\"" "$F"; then sed -i "s|<string name=\"$K\">.*</string>|<string name=\"$K\">$V</string>|" "$F"; else sed -i "s|</map>|    <string name=\"$K\">$V</string>\n</map>|" "$F"; fi; else printf "%s\n" "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\" ?><map><string name=\"$K\">$V</string></map>" > "$F"; fi' _ "$PREFS" "$KEY" "$VAL" 2>/dev/null
                         fi
-                        grep -q 'name="$escapedKey"' '$target' 2>/dev/null || run-as $packageName grep -q 'name="$escapedKey"' shared_prefs/$prefsFile.xml 2>/dev/null
+                        grep -q "name=\"$KEY\"" "$TARGET" 2>/dev/null || run-as "$PKG" grep -q "name=\"$KEY\"" "shared_prefs/$PREFS.xml" 2>/dev/null
                     """.trimIndent()
-                    success = executePrivileged(arrayOf("sh", "-c", cmd))
+                    success = executePrivileged(arrayOf("sh", "-c", script, "_", target, packageName, prefsFile, prefsKey, escapedPath))
                 }
                 else -> {
                     // Not in either map — canAutoSetup() should be checked before calling this.

@@ -20,6 +20,7 @@ import java.net.Socket
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.security.*
+import java.security.cert.CertificateException
 import java.security.cert.CertificateFactory
 import java.security.cert.X509Certificate
 import java.security.interfaces.RSAPrivateKey
@@ -218,33 +219,53 @@ class AdbKey(private val adbKeyStore: AdbKeyStore, name: String) {
         }
 
 
+    private fun verifyCertificateChain(chain: Array<out X509Certificate>?, pinServer: Boolean) {
+        if (chain.isNullOrEmpty()) {
+            throw CertificateException("Empty peer certificate chain")
+        }
+        val leaf = chain[0]
+        leaf.checkValidity()
+        if (pinServer) {
+            val digest = MessageDigest.getInstance("SHA-256").digest(leaf.encoded)
+            val fingerprint = digest.joinToString("") { "%02x".format(it) }
+            val pinnedKey = "adb_pinned_server_sha256"
+            val stored = adbKeyStore.get(pinnedKey)?.toString(Charsets.UTF_8)
+            if (stored.isNullOrBlank()) {
+                adbKeyStore.put(pinnedKey, fingerprint.toByteArray(Charsets.UTF_8))
+                Log.i(TAG, "Pinned wireless ADB server certificate fingerprint (TOFU)")
+            } else if (!MessageDigest.isEqual(stored.toByteArray(Charsets.UTF_8), fingerprint.toByteArray(Charsets.UTF_8))) {
+                throw CertificateException("Wireless ADB server certificate fingerprint mismatch")
+            }
+        }
+    }
+
     private val trustManager
         get() =
             @RequiresApi(Build.VERSION_CODES.R)
             object : X509ExtendedTrustManager() {
 
-                @SuppressLint("TrustAllX509TrustManager")
                 override fun checkClientTrusted(chain: Array<out X509Certificate>?, authType: String?, socket: Socket?) {
+                    verifyCertificateChain(chain, pinServer = false)
                 }
 
-                @SuppressLint("TrustAllX509TrustManager")
                 override fun checkClientTrusted(chain: Array<out X509Certificate>?, authType: String?, engine: SSLEngine?) {
+                    verifyCertificateChain(chain, pinServer = false)
                 }
 
-                @SuppressLint("TrustAllX509TrustManager")
                 override fun checkClientTrusted(chain: Array<out X509Certificate>?, authType: String?) {
+                    verifyCertificateChain(chain, pinServer = false)
                 }
 
-                @SuppressLint("TrustAllX509TrustManager")
                 override fun checkServerTrusted(chain: Array<out X509Certificate>?, authType: String?, socket: Socket?) {
+                    verifyCertificateChain(chain, pinServer = true)
                 }
 
-                @SuppressLint("TrustAllX509TrustManager")
                 override fun checkServerTrusted(chain: Array<out X509Certificate>?, authType: String?, engine: SSLEngine?) {
+                    verifyCertificateChain(chain, pinServer = true)
                 }
 
-                @SuppressLint("TrustAllX509TrustManager")
                 override fun checkServerTrusted(chain: Array<out X509Certificate>?, authType: String?) {
+                    verifyCertificateChain(chain, pinServer = true)
                 }
 
                 override fun getAcceptedIssuers(): Array<X509Certificate> {

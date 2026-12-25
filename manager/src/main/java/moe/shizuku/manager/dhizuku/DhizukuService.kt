@@ -15,6 +15,8 @@ class DhizukuService(private val context: Context) : IDhizukuService.Stub() {
     companion object {
         private const val TAG = "DhizukuService"
         private const val COMMAND_TIMEOUT_SECONDS = 15L
+        private val ALLOWED_COMMAND_PREFIXES = listOf("pm ", "am ", "settings ", "cmd ", "dpm ", "svc ")
+        private val FORBIDDEN_SHELL_TOKENS = Regex("[;&|`\n\r><]|\\$\\(")
     }
 
     private fun enforceCallerAuthorized() {
@@ -31,6 +33,10 @@ class DhizukuService(private val context: Context) : IDhizukuService.Stub() {
     override fun runCommand(command: String?) {
         enforceCallerAuthorized()
         val cmd = command?.trim()?.takeIf { it.isNotEmpty() && '\u0000' !in it } ?: return
+        if (ALLOWED_COMMAND_PREFIXES.none { cmd.startsWith(it) } || FORBIDDEN_SHELL_TOKENS.containsMatchIn(cmd)) {
+            Log.w(TAG, "Rejected disallowed Dhizuku command (length=${cmd.length})")
+            throw SecurityException("Disallowed Dhizuku command")
+        }
         try {
             Log.d(TAG, "Executing privileged Dhizuku command (length=${cmd.length})")
             execShellAndDrain(cmd, joinTimeoutMs = 5000L)
@@ -57,8 +63,9 @@ class DhizukuService(private val context: Context) : IDhizukuService.Stub() {
             stderrThread.join(joinTimeoutMs)
             return process.exitValue()
         } finally {
-            runCatching { process.destroy() }
-            runCatching { process.destroyForcibly() }
+            if (process.isAlive) {
+                runCatching { process.destroyForcibly() }
+            }
         }
     }
 
