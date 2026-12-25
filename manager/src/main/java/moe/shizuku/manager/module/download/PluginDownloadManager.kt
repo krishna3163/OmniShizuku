@@ -145,6 +145,7 @@ object PluginDownloadManager {
         downloadId: String,
         policy: ExistingWorkPolicy
     ) {
+        if (!appContext.isUserUnlockedCompat()) return
         val constraints = Constraints.Builder()
             .setRequiredNetworkType(NetworkType.CONNECTED)
             .build()

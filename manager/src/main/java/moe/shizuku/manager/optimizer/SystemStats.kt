@@ -120,8 +120,20 @@ object SystemStats {
             cores.add(CoreClock(index, current, max))
         }
 
+        // On Android 8+ SELinux blocks /proc/stat for untrusted_app, so readCpuTimes() returns 0.
+        // Fall back to live cpufreq utilization across cores so CPU telemetry still updates.
+        val effectiveUsage = if (total > 0L) {
+            usage
+        } else {
+            val ratios = cores.mapNotNull { c ->
+                val max = c.maxMhz?.takeIf { it > 0 } ?: return@mapNotNull null
+                ((c.currentMhz.toFloat() / max.toFloat()) * 100f).coerceIn(0f, 100f)
+            }
+            if (ratios.isNotEmpty()) ratios.average().toInt().coerceIn(0, 100) else 0
+        }
+
         return CpuState(
-            usagePercent = usage,
+            usagePercent = effectiveUsage,
             cores = cores.sortedBy { it.index },
             governor = readText("$CPU_ROOT/cpu0/cpufreq/scaling_governor")
         )

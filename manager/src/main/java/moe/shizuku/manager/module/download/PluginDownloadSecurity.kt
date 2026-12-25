@@ -3,6 +3,8 @@ package moe.shizuku.manager.module.download
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
+import java.nio.file.Files
+import java.nio.file.LinkOption
 
 sealed class RedirectResolution {
     data class Follow(val nextUrl: String) : RedirectResolution()
@@ -58,8 +60,13 @@ object PluginDownloadSecurity {
      * directory (never equal to [root] itself and never escaping via `..` or symlinks).
      */
     fun isStrictlyWithinDirectory(root: File, candidate: File): Boolean = runCatching {
-        val canonicalRoot = root.canonicalFile.path.trimEnd(File.separatorChar) + File.separatorChar
-        val canonicalCandidate = candidate.canonicalFile.path
-        canonicalCandidate.startsWith(canonicalRoot)
+        val rootPath = root.canonicalFile.toPath().let {
+            if (Files.exists(it)) it.toRealPath() else it.normalize()
+        }
+        val candidatePath = candidate.toPath().let {
+            if (Files.exists(it, LinkOption.NOFOLLOW_LINKS)) it.toRealPath()
+            else candidate.canonicalFile.toPath().normalize()
+        }
+        candidatePath != rootPath && candidatePath.startsWith(rootPath)
     }.getOrDefault(false)
 }

@@ -286,8 +286,12 @@ class RequestPermissionActivity : AppActivity() {
             return
         }
 
-        @Suppress("DEPRECATION")
-        var ai: ApplicationInfo? = intent.getParcelableExtra("applicationInfo")
+        var ai: ApplicationInfo? = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
+            intent.getParcelableExtra("applicationInfo", ApplicationInfo::class.java)
+        } else {
+            @Suppress("DEPRECATION")
+            intent.getParcelableExtra("applicationInfo")
+        }
         if (ai == null && !callingPkg.isNullOrEmpty()) {
             ai = kotlin.runCatching {
                 packageManager.getApplicationInfo(callingPkg, 0)
@@ -398,28 +402,42 @@ class RequestPermissionActivity : AppActivity() {
 
         val isOwner = DeviceOwnerManager.isOwner(this)
 
-        val pm = packageManager
-        val label = try {
-            ai.loadLabel(pm).takeIf { !it.isNullOrBlank() } ?: (ai.packageName ?: "UID $uid")
-        } catch (_: Exception) {
-            ai.packageName ?: "UID $uid"
-        }
-        val appBitmap = try {
-            ai.loadIcon(pm).toBitmap(width = 120, height = 120).asImageBitmap()
-        } catch (_: Exception) {
-            null
-        }
-
-        val sheveryBitmap = try {
-            packageManager.getApplicationIcon(packageName).toBitmap(width = 120, height = 120).asImageBitmap()
-        } catch (_: Exception) {
-            null
-        }
-
         setContent {
             ShizukuExpressiveTheme {
+                val pm = packageManager
+                val fallbackLabel = ai.packageName ?: "UID $uid"
                 var secondsRemaining by remember { mutableIntStateOf(20) }
                 var isAuthenticating by remember { mutableStateOf(false) }
+                val uiMeta by produceState(
+                    initialValue = Triple<CharSequence, androidx.compose.ui.graphics.ImageBitmap?, androidx.compose.ui.graphics.ImageBitmap?>(
+                        fallbackLabel,
+                        null,
+                        null
+                    ),
+                    key1 = ai.packageName
+                ) {
+                    value = withContext(Dispatchers.IO) {
+                        val lbl = try {
+                            ai.loadLabel(pm).takeIf { !it.isNullOrBlank() } ?: fallbackLabel
+                        } catch (_: Exception) {
+                            fallbackLabel
+                        }
+                        val appBmp = try {
+                            ai.loadIcon(pm).toBitmap(width = 120, height = 120).asImageBitmap()
+                        } catch (_: Exception) {
+                            null
+                        }
+                        val sheveryBmp = try {
+                            pm.getApplicationIcon(packageName).toBitmap(width = 120, height = 120).asImageBitmap()
+                        } catch (_: Exception) {
+                            null
+                        }
+                        Triple(lbl, appBmp, sheveryBmp)
+                    }
+                }
+                val label = uiMeta.first
+                val appBitmap = uiMeta.second
+                val sheveryBitmap = uiMeta.third
                 val safetyInfo by produceState(
                     initialValue = AppSafetyInfo(
                         virusTotal = SafetyCheckStatus.Loading,
@@ -563,9 +581,10 @@ class RequestPermissionActivity : AppActivity() {
                                 border = BorderStroke(OmniTokens.hairlineWidth, OmniTokens.hairlineColor()),
                                 modifier = Modifier.size(54.dp)
                             ) {
-                                if (appBitmap != null) {
+                                val currentAppBitmap = appBitmap
+                                if (currentAppBitmap != null) {
                                     Image(
-                                        bitmap = appBitmap,
+                                        bitmap = currentAppBitmap,
                                         contentDescription = label.toString(),
                                         modifier = Modifier
                                             .fillMaxSize()
@@ -607,9 +626,10 @@ class RequestPermissionActivity : AppActivity() {
                                 border = BorderStroke(OmniTokens.hairlineWidth, OmniTokens.hairlineColor()),
                                 modifier = Modifier.size(54.dp)
                             ) {
-                                if (sheveryBitmap != null) {
+                                val currentSheveryBitmap = sheveryBitmap
+                                if (currentSheveryBitmap != null) {
                                     Image(
-                                        bitmap = sheveryBitmap,
+                                        bitmap = currentSheveryBitmap,
                                         contentDescription = stringResource(R.string.app_name),
                                         modifier = Modifier
                                             .fillMaxSize()

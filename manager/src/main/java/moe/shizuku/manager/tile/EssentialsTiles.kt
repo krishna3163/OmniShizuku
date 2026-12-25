@@ -28,9 +28,11 @@ private object TileShellHelper {
         return shizukuOk || rootOk
     }
 
+    private val tileExecutor = java.util.concurrent.Executors.newFixedThreadPool(2)
+
     fun runPrivilegedAsync(cmd: String, onDone: () -> Unit = {}) {
         if (!hasPrivilegedBridge()) return
-        Thread {
+        tileExecutor.execute {
             runCatching {
                 if (runCatching { Shizuku.pingBinder() }.getOrDefault(false)) {
                     AgyCliEngine.executePrivilegedShell(cmd)
@@ -39,7 +41,7 @@ private object TileShellHelper {
                 }
             }
             mainHandler.post { onDone() }
-        }.apply { isDaemon = true }.start()
+        }
     }
 }
 

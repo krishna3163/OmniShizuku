@@ -6,11 +6,24 @@ import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.File
+import java.net.URLDecoder
+import java.net.URLEncoder
 import java.util.concurrent.TimeUnit
+
+data class AutoEqIndexEntry(
+    val id: String,
+    val name: String,
+    val source: String,
+    val relativeDir: String
+)
 
 object AutoEqRepository {
     const val ATTRIBUTION_TEXT =
-        "AutoEQ target profiles follow the open-source jaakkopasanen/AutoEq ParametricEQ format (MIT License)."
+        "AutoEQ Preset Store powered by krishna3163/AutoEq (based on jaakkopasanen/AutoEq, MIT License)."
+    const val REPO_RAW_BASE =
+        "https://raw.githubusercontent.com/krishna3163/AutoEq/master/results"
+    private const val INDEX_URL = "$REPO_RAW_BASE/INDEX.md"
+    private val INDEX_LINE_REGEX = Regex("""^-\s+\[(.+?)\]\(\./(.+?)\)\s+by\s+(.+)$""")
 
     private val client by lazy {
         OkHttpClient.Builder()
@@ -228,12 +241,14 @@ object AutoEqRepository {
         if (cacheFile.exists() && cacheFile.length() > 0) {
             val cached = runCatching { cacheFile.readText() }.getOrNull()
             if (!cached.isNullOrBlank()) {
-                return@withContext parseParametricEqText(cached, modelName, "AutoEQ", "jaakkopasanen/AutoEq (cached)")
+                return@withContext parseParametricEqText(cached, modelName, "AutoEQ", "krishna3163/AutoEq (cached)")
             }
         }
 
-        val encodedPath = cleanPath.replace(" ", "%20")
-        val url = "https://raw.githubusercontent.com/jaakkopasanen/AutoEq/master/results/$encodedPath"
+        val encodedPath = cleanPath.split('/').joinToString("/") { seg ->
+            URLEncoder.encode(seg, "UTF-8").replace("+", "%20")
+        }
+        val url = "$REPO_RAW_BASE/$encodedPath"
         runCatching {
             val req = Request.Builder()
                 .url(url)
@@ -244,13 +259,87 @@ object AutoEqRepository {
                     error("HTTP ${resp.code} from AutoEQ repository")
                 }
                 val body = resp.body?.string().orEmpty()
-                val parsed = parseParametricEqText(body, modelName, "AutoEQ", "jaakkopasanen/AutoEq")
+                val parsed = parseParametricEqText(body, modelName, "AutoEQ", "krishna3163/AutoEq")
                 if (parsed.isSuccess) {
                     cacheFile.writeText(body)
                 }
                 parsed.getOrThrow()
             }
         }
+    }
+
+    fun parseIndexMarkdown(raw: String): List<AutoEqIndexEntry> {
+        val entries = ArrayList<AutoEqIndexEntry>(6500)
+        val seen = HashSet<String>(6500)
+        for (rawLine in raw.lineSequence()) {
+            val line = rawLine.trim()
+            val match = INDEX_LINE_REGEX.matchEntire(line) ?: continue
+            val name = match.groupValues[1].trim()
+            val encodedDir = match.groupValues[2].trim().trimEnd('/')
+            val source = match.groupValues[3].trim()
+            val decodedDir = runCatching {
+                URLDecoder.decode(encodedDir.replace("+", "%2B"), "UTF-8")
+            }.getOrDefault(encodedDir)
+            if (name.isBlank() || decodedDir.isBlank() || decodedDir.contains("..")) continue
+            if (!seen.add(decodedDir)) continue
+            entries.add(
+                AutoEqIndexEntry(
+                    id = "idx_${decodedDir.hashCode()}",
+                    name = name,
+                    source = source,
+                    relativeDir = decodedDir
+                )
+            )
+        }
+        return entries
+    }
+
+    fun hasCachedIndex(context: Context): Boolean {
+        val file = File(context.filesDir, "autoeq_cache/INDEX.md")
+        return file.isFile && file.length() > 0L
+    }
+
+    suspend fun loadOrFetchIndex(
+        context: Context,
+        forceRefresh: Boolean = false
+    ): Result<List<AutoEqIndexEntry>> = withContext(Dispatchers.IO) {
+        val cacheDir = File(context.filesDir, "autoeq_cache").apply { mkdirs() }
+        val cacheFile = File(cacheDir, "INDEX.md")
+
+        if (!forceRefresh && cacheFile.isFile && cacheFile.length() > 0L) {
+            val cached = runCatching { cacheFile.readText() }.getOrNull()
+            if (!cached.isNullOrBlank()) {
+                val parsed = parseIndexMarkdown(cached)
+                if (parsed.isNotEmpty()) return@withContext Result.success(parsed)
+            }
+        }
+
+        runCatching {
+            val req = Request.Builder()
+                .url(INDEX_URL)
+                .header("User-Agent", "OmniShizuku-SoundMaster")
+                .build()
+            client.newCall(req).execute().use { resp ->
+                if (!resp.isSuccessful) error("HTTP ${resp.code} fetching AutoEQ catalog")
+                val body = resp.body?.string().orEmpty()
+                val parsed = parseIndexMarkdown(body)
+                require(parsed.isNotEmpty()) { "Empty AutoEQ catalog" }
+                cacheFile.writeText(body)
+                parsed
+            }
+        }
+    }
+
+    suspend fun fetchIndexEntry(
+        context: Context,
+        entry: AutoEqIndexEntry
+    ): Result<AutoEqTarget> {
+        val folderName = entry.relativeDir.substringAfterLast('/')
+        val parametricPath = "${entry.relativeDir}/$folderName ParametricEQ.txt"
+        val primary = fetchFromGitHubAutoEq(context, parametricPath, entry.name)
+        if (primary.isSuccess) return primary
+        val fixedPath = "${entry.relativeDir}/$folderName FixedBandEQ.txt"
+        return fetchFromGitHubAutoEq(context, fixedPath, entry.name)
     }
 
     private fun profile(

@@ -335,6 +335,7 @@ fun CatalogScreen(
     var installing by remember { mutableStateOf<String?>(null) }
     var downloading by remember { mutableStateOf<String?>(null) }
     var transferProgress by remember { mutableStateOf<Float?>(null) }
+    var installedPackages by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     var downloadPrompt by remember { mutableStateOf<ModuleRepo?>(null) }
     var installOutcome by remember { mutableStateOf<String?>(null) }
     var refreshing by remember { mutableStateOf(false) }
@@ -437,7 +438,21 @@ fun CatalogScreen(
                 }
                     ?: throw ModuleCatalogException(context.getString(R.string.catalog_install_failed))
                 staged = path
+                val stagedPkgName = runCatching {
+                    @Suppress("DEPRECATION")
+                    if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
+                        context.packageManager.getPackageArchiveInfo(
+                            path,
+                            android.content.pm.PackageManager.PackageInfoFlags.of(0)
+                        )?.packageName
+                    } else {
+                        context.packageManager.getPackageArchiveInfo(path, 0)?.packageName
+                    }
+                }.getOrNull()
                 outcome = AppInstall.install(path, AppInstall.Options())
+                if (outcome is AppInstall.Outcome.Done && !stagedPkgName.isNullOrBlank()) {
+                    installedPackages = installedPackages + (repo.fullName to stagedPkgName)
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -507,18 +522,50 @@ fun CatalogScreen(
     }
 
     if (detailRepos.isNotEmpty()) {
+        var uninstallingRepoKey by remember { mutableStateOf<String?>(null) }
         CatalogDetailsPager(
             repos = detailRepos,
             initialPage = detailInitialPage,
             installing = installing,
             downloading = downloading,
+            uninstalling = uninstallingRepoKey,
             transferProgress = transferProgress,
             onBack = { detailRepos = emptyList() },
             onInstall = { repo -> repo.release?.apkUrl?.takeIf { it.isNotBlank() }?.let { installApk(repo, it) } },
             onDownload = { repo -> downloadPrompt = repo },
             isFavorite = { repo -> repo.fullName.lowercase(Locale.ROOT) in favoriteIds },
             onToggleFavorite = ::toggleFavorite,
-            onOpenGitHub = { repo -> CustomTabsHelper.launchUrlOrCopy(context, repo.htmlUrl) }
+            onOpenGitHub = { repo -> CustomTabsHelper.launchUrlOrCopy(context, repo.htmlUrl) },
+            installedPackageName = { repo -> installedPackages[repo.fullName] },
+            onOpenInstalled = { pkgName ->
+                val launch = context.packageManager.getLaunchIntentForPackage(pkgName)
+                if (launch != null) {
+                    launch.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                    context.startActivity(launch)
+                } else {
+                    installOutcome = "No launcher activity found for $pkgName"
+                }
+            },
+            onUninstallInstalled = { repo, pkgName ->
+                if (uninstallingRepoKey == null) {
+                    uninstallingRepoKey = repo.fullName
+                    scope.launch {
+                        try {
+                            val res = withContext(Dispatchers.IO) {
+                                moe.shizuku.manager.debloater.CantaPackageOperations.uninstall(context, pkgName)
+                            }
+                            if (res.success) {
+                                installedPackages = installedPackages - repo.fullName
+                                installOutcome = "Uninstalled ${repo.name}"
+                            } else {
+                                installOutcome = res.message.ifBlank { "Uninstall failed for $pkgName" }
+                            }
+                        } finally {
+                            uninstallingRepoKey = null
+                        }
+                    }
+                }
+            }
         )
     } else {
         val listState = rememberLazyListState()
@@ -533,7 +580,7 @@ fun CatalogScreen(
                 navigationIcon = {
                     if (!embedded) {
                         IconButton(onClick = onBack) {
-                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null)
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
                         }
                     }
                 },
@@ -1029,6 +1076,7 @@ private fun CatalogDetailsPager(
     initialPage: Int,
     installing: String?,
     downloading: String?,
+    uninstalling: String? = null,
     transferProgress: Float? = null,
     onBack: () -> Unit,
     onInstall: (ModuleRepo) -> Unit,
@@ -1036,6 +1084,9 @@ private fun CatalogDetailsPager(
     isFavorite: (ModuleRepo) -> Boolean,
     onToggleFavorite: (ModuleRepo) -> Unit,
     onOpenGitHub: (ModuleRepo) -> Unit,
+    installedPackageName: (ModuleRepo) -> String? = { null },
+    onOpenInstalled: (String) -> Unit = {},
+    onUninstallInstalled: (ModuleRepo, String) -> Unit = { _, _ -> },
 ) {
     val pagerState = rememberPagerState(initialPage = initialPage, pageCount = { repos.size })
     val view = LocalView.current
@@ -1071,7 +1122,7 @@ private fun CatalogDetailsPager(
             title = { Text(repos.getOrNull(pagerState.currentPage)?.name.orEmpty(), maxLines = 1) },
             navigationIcon = {
                 IconButton(onClick = onBack) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null)
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
                 }
             },
             actions = {
@@ -1082,7 +1133,9 @@ private fun CatalogDetailsPager(
                             putExtra(Intent.EXTRA_SUBJECT, current.name)
                             putExtra(Intent.EXTRA_TEXT, current.name + "\n" + current.htmlUrl)
                         }
-                        context.startActivity(Intent.createChooser(share, current.name))
+                        runCatching {
+                            context.startActivity(Intent.createChooser(share, current.name))
+                        }
                     }) {
                         Icon(Icons.Filled.Share, contentDescription = "Share app")
                     }
@@ -1110,6 +1163,7 @@ private fun CatalogDetailsPager(
             var expandedReadme by remember(repo.fullName) { mutableStateOf(false) }
             val isInstalling = installing == repo.fullName
             val isDownloading = downloading == repo.fullName
+            val isUninstalling = uninstalling == repo.fullName
             val release = repo.release
             val owner = repo.owner?.login?.takeIf { it.isNotBlank() } ?: repo.fullName.substringBefore('/')
 
@@ -1207,16 +1261,43 @@ private fun CatalogDetailsPager(
                     }
                 }
 
-                // Full-width pill Install & Download actions (matching Per-App Language screenshot layout)
+                // Full-width pill Install / Open / Uninstall & Download actions
                 item {
+                    val installedPkg = installedPackageName(repo)
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OmniPrimaryButton(
-                            onClick = { onInstall(repo) },
-                            modifier = Modifier.fillMaxWidth(),
-                            enabled = !release?.apkUrl.isNullOrBlank() && !isInstalling && !isDownloading
-                        ) {
-                            Icon(Icons.Filled.SystemUpdate, contentDescription = null)
-                            Text(if (isInstalling) "Installing…" else "Install", Modifier.padding(start = 8.dp))
+                        if (!installedPkg.isNullOrBlank() && !isInstalling && !isDownloading) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                OmniPrimaryButton(
+                                    onClick = { onOpenInstalled(installedPkg) },
+                                    modifier = Modifier.weight(1f),
+                                    enabled = !isUninstalling
+                                ) {
+                                    Icon(Icons.AutoMirrored.Outlined.OpenInNew, contentDescription = null)
+                                    Text("Open", Modifier.padding(start = 6.dp))
+                                }
+                                OmniTonalButton(
+                                    onClick = { onUninstallInstalled(repo, installedPkg) },
+                                    modifier = Modifier.weight(1f),
+                                    enabled = !isUninstalling
+                                ) {
+                                    Text(if (isUninstalling) "Uninstalling…" else "Uninstall")
+                                }
+                            }
+                            if (isUninstalling) {
+                                OmniLinearProgress(progress = null, modifier = Modifier.fillMaxWidth())
+                            }
+                        } else {
+                            OmniPrimaryButton(
+                                onClick = { onInstall(repo) },
+                                modifier = Modifier.fillMaxWidth(),
+                                enabled = !release?.apkUrl.isNullOrBlank() && !isInstalling && !isDownloading
+                            ) {
+                                Icon(Icons.Filled.SystemUpdate, contentDescription = null)
+                                Text(if (isInstalling) "Installing…" else "Install", Modifier.padding(start = 8.dp))
+                            }
                         }
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -1239,9 +1320,7 @@ private fun CatalogDetailsPager(
                             }
                         }
                     }
-                    if (isInstalling || isDownloading) {
-                        LinearWavyProgressIndicator(Modifier.fillMaxWidth().padding(top = 10.dp))
-                    } else if (release?.apkUrl.isNullOrBlank()) {
+                    if (!isInstalling && !isDownloading && release?.apkUrl.isNullOrBlank()) {
                         Text(
                             "No APK release asset is listed. You can still inspect the source repository.",
                             style = MaterialTheme.typography.bodySmall,

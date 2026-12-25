@@ -192,10 +192,6 @@ internal fun HomeLiveDeviceInfoSection(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-                OmniStatusBadge(
-                    label = "Live",
-                    tone = OmniStatusTone.SUCCESS
-                )
             }
 
             // Hardware Resources Grid
@@ -260,7 +256,7 @@ internal fun HomeLiveDeviceInfoSection(
                         samples = tempHistory.toList(),
                         maxScale = 70f,
                         autoScale = true,
-                        minSpan = 2f,
+                        minSpan = 0.2f,
                         footer = if (tempC >= 42.0) "Warm state" else "Normal range"
                     )
                     StorageGridTile(
@@ -328,7 +324,7 @@ internal fun HomeLiveDeviceInfoSection(
                         samples = historyTemps,
                         maxScale = 70f,
                         autoScale = true,
-                        minSpan = 2f,
+                        minSpan = 0.4f,
                         footer = if (historyTemps.size >= 2) {
                             String.format(Locale.US, "%.0f–%.0f °C", historyTemps.min(), historyTemps.max())
                         } else {
@@ -770,10 +766,6 @@ internal fun HomeDiagnosticsCard(
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.weight(1f)
-                )
-                OmniStatusBadge(
-                    label = if (status.isRunning) "Running" else "Stopped",
-                    tone = if (status.isRunning) OmniStatusTone.SUCCESS else OmniStatusTone.WARNING
                 )
             }
 

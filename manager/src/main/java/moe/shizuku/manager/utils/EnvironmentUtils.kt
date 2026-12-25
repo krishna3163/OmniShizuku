@@ -77,7 +77,7 @@ object EnvironmentUtils {
 
     @JvmStatic
     fun isRooted(): Boolean {
-        return Shell.getShell().isRoot
+        return runCatching { Shell.getShell().isRoot }.getOrDefault(false)
     }
 
     fun getAdbTcpPort(): Int {

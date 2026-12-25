@@ -2,6 +2,15 @@ package moe.shizuku.manager.essentials
 
 import android.content.Context
 import android.os.BatteryManager
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -15,11 +24,24 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import moe.shizuku.manager.ui.component.SparklineCanvas
+import moe.shizuku.manager.ui.component.appendHistorySample
+import moe.shizuku.manager.essentials.protection.BatteryProtectionManager
+import moe.shizuku.manager.essentials.protection.DeviceBatteryProfile
+import moe.shizuku.manager.essentials.protection.UniversalBatteryProtectionCard
+import moe.shizuku.manager.ui.compose.SlidingPillFilterChipRow
+import moe.shizuku.manager.ui.theme.OmniDesignTokens
 import com.sameerasw.essentials.utils.DeviceUtils
 import com.sameerasw.essentials.utils.battery.BatteryInfoUtil
 import com.sameerasw.essentials.utils.battery.ChargingMode
@@ -31,108 +53,6 @@ import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
-
-data class RealBatteryStats(
-    val level: Int = 0,
-    val isCharging: Boolean = false,
-    val statusLabel: String = "Unknown",
-    /** Positive while charging, negative while discharging, as the fuel gauge reports it. */
-    val currentMa: Int = 0,
-    val powerWatts: Float = 0f,
-    val temperatureCelsius: Float = 0f,
-    val voltageMv: Int = 0,
-    val health: String = "Unknown",
-    val technology: String = "Li-ion",
-    val cycleCount: Int = -1,
-    /** Estimated full-charge capacity, when the kernel or the vendor publishes it. */
-    val capacityMah: Int? = null,
-    val designCapacityMah: Int? = null,
-    val healthPercent: Int? = null,
-    val chargeTimeRemainingMs: Long? = null,
-    val estimatedRemainingMs: Long? = null
-) {
-    val wearPercent: Int? get() = healthPercent?.let { (100 - it).coerceIn(0, 100) }
-}
-
-/**
- * Battery Center & Guard engine.
- *
- * Everything is read through Android's own battery service, with the power_supply sysfs and
- * `dumpsys battery` values that Essentials already parses for capacity and cycle count. Health is
- * only shown as a percentage when the device publishes state of health or both the present and the
- * design capacity; otherwise the screen says it is unavailable rather than guessing from the age of
- * the phone.
- */
-object BatteryCenterEngine {
-    fun getBatteryStats(context: Context): RealBatteryStats {
-        val basic = BatteryInfoUtil.getBasicDetails(context)
-        val details = BatteryInfoUtil.fetchAdvancedDetails(context, basic)
-        val level = if (details.scale > 0) (details.level * 100 / details.scale).coerceAtLeast(0) else 0
-        val isCharging = details.status == BatteryManager.BATTERY_STATUS_CHARGING ||
-            details.status == BatteryManager.BATTERY_STATUS_FULL
-
-        val health = when (details.health) {
-            BatteryManager.BATTERY_HEALTH_GOOD -> "Good"
-            BatteryManager.BATTERY_HEALTH_OVERHEAT -> "Overheat"
-            BatteryManager.BATTERY_HEALTH_DEAD -> "Dead"
-            BatteryManager.BATTERY_HEALTH_OVER_VOLTAGE -> "Over voltage"
-            BatteryManager.BATTERY_HEALTH_UNSPECIFIED_FAILURE -> "Failure"
-            BatteryManager.BATTERY_HEALTH_COLD -> "Cold"
-            else -> "Unknown"
-        }
-
-        val voltage = if (details.voltageNow != null && details.voltageNow > 0) {
-            (details.voltageNow / 1000).toInt()
-        } else {
-            details.voltage
-        }
-        val currentMa = details.currentNowMa ?: 0
-        val watts = kotlin.math.abs(currentMa) * voltage / 1_000_000f
-
-        val capacity = details.chargeFull?.takeIf { it > 0 }?.div(1000)?.toInt()
-        val design = details.chargeFullDesign?.takeIf { it > 0 }?.div(1000)?.toInt()
-        val healthPercent = details.stateOfHealth?.takeIf { it in 1..100 }
-            ?: if (capacity != null && design != null && design > 0) {
-                ((capacity.toLong() * 100) / design).toInt().coerceIn(1, 100)
-            } else {
-                null
-            }
-
-        // Discharge time from the charge actually left and the current the gauge reports. It is an
-        // estimate at the present draw, not a promise: the draw changes as soon as the screen does.
-        val remainingMs = if (!isCharging && currentMa < 0 && capacity != null && capacity > 0) {
-            val mahLeft = capacity.toLong() * level / 100
-            val hours = mahLeft.toDouble() / -currentMa
-            (hours * 3_600_000).toLong().takeIf { it in 1..172_800_000 }
-        } else {
-            null
-        }
-
-        return RealBatteryStats(
-            level = level,
-            isCharging = isCharging,
-            statusLabel = when (details.status) {
-                BatteryManager.BATTERY_STATUS_CHARGING -> "Charging"
-                BatteryManager.BATTERY_STATUS_FULL -> "Full"
-                BatteryManager.BATTERY_STATUS_DISCHARGING -> "Discharging"
-                BatteryManager.BATTERY_STATUS_NOT_CHARGING -> "Not charging"
-                else -> "Unknown"
-            },
-            currentMa = currentMa,
-            powerWatts = watts,
-            temperatureCelsius = details.temperature / 10f,
-            voltageMv = voltage,
-            health = health,
-            technology = details.technology,
-            cycleCount = details.cycleCount ?: -1,
-            capacityMah = capacity,
-            designCapacityMah = design,
-            healthPercent = healthPercent,
-            chargeTimeRemainingMs = details.chargeTimeRemainingMs,
-            estimatedRemainingMs = remainingMs
-        )
-    }
-}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -168,6 +88,11 @@ fun BatteryCenterScreen(
     var drain by remember { mutableStateOf(DrainRates(null, null, 0)) }
     var calibration by remember { mutableStateOf<String?>(null) }
 
+    val levelHistory = remember { mutableStateListOf<Float>() }
+    val wattsHistory = remember { mutableStateListOf<Float>() }
+    val tempHistory = remember { mutableStateListOf<Float>() }
+    val currentHistory = remember { mutableStateListOf<Float>() }
+
     fun refreshAnalytics() {
         sessions = BatteryAnalytics.sessions(context)
         drain = BatteryAnalytics.drainRates(context)
@@ -175,17 +100,33 @@ fun BatteryCenterScreen(
     }
 
     LaunchedEffect(Unit) {
-        val chargeModeState = withContext(Dispatchers.IO) {
-            ChargingModeUtil.hasPermission(context) to
-                (ChargingModeUtil.getMode(context) == ChargingMode.LIMITED)
-        }
+        val chargeModeState = runCatching {
+            withContext(Dispatchers.IO) {
+                ChargingModeUtil.hasPermission(context) to
+                    (ChargingModeUtil.getMode(context) == ChargingMode.LIMITED)
+            }
+        }.getOrDefault(false to false)
         chargeModeAllowed = chargeModeState.first
         chargeLimitEnabled = chargeModeState.second
         if (guardEnabled) BatteryGuardWorker.schedule(context)
         refreshAnalytics()
         while (true) {
-            stats = withContext(Dispatchers.IO) { BatteryCenterEngine.getBatteryStats(context) }
-            delay(3_000L)
+            runCatching {
+                withContext(Dispatchers.IO) { BatteryCenterEngine.getBatteryStats(context) }
+            }.onSuccess { sampled ->
+                stats = sampled
+                if (levelHistory.isEmpty()) {
+                    appendHistorySample(levelHistory, sampled.level.toFloat().coerceIn(0f, 100f))
+                    appendHistorySample(wattsHistory, sampled.powerWatts.coerceAtLeast(0f))
+                    appendHistorySample(tempHistory, sampled.temperatureCelsius)
+                    appendHistorySample(currentHistory, kotlin.math.abs(sampled.currentMa).toFloat())
+                }
+                appendHistorySample(levelHistory, sampled.level.toFloat().coerceIn(0f, 100f))
+                appendHistorySample(wattsHistory, sampled.powerWatts.coerceAtLeast(0f))
+                appendHistorySample(tempHistory, sampled.temperatureCelsius)
+                appendHistorySample(currentHistory, kotlin.math.abs(sampled.currentMa).toFloat())
+            }
+            delay(1_500L)
         }
     }
 
@@ -239,8 +180,40 @@ fun BatteryCenterScreen(
             contentPadding = PaddingValues(top = 8.dp, bottom = bottomPadding + 24.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
+            item {
+                Text(
+                    "Configure battery health telemetry and guardian tools without requiring root.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
             item { OverviewCard(stats) }
-            item { TelemetryCard(stats) }
+            item {
+                val (_, protectionCapability) = remember(stats.level, stats.isCharging, guardEnabled, guardLimitPercent) {
+                    BatteryProtectionManager.detectRuntimeCapability(context)
+                }
+                val shizukuPermitted = remember(stats.level, stats.isCharging) {
+                    runCatching { ChargingModeUtil.hasPermission(context) }.getOrDefault(false)
+                }
+                val deviceProfile = remember(shizukuPermitted) {
+                    DeviceBatteryProfile.fromRuntime(
+                        shizukuAvailable = shizukuPermitted,
+                        shizukuPermissionGranted = shizukuPermitted,
+                        rootAvailable = false
+                    )
+                }
+                UniversalBatteryProtectionCard(
+                    profile = deviceProfile,
+                    capability = protectionCapability,
+                    selectedThresholdPercent = guardLimitPercent,
+                    onThresholdSelected = { threshold ->
+                        guardLimitPercent = threshold
+                        BatteryGuardPrefs.setLimitPercent(context, threshold)
+                    },
+                    lastVerifiedLabel = protectionCapability.status.label
+                )
+            }
+            item { TelemetryCard(stats, levelHistory, wattsHistory, tempHistory, currentHistory) }
 
             item {
                 GuardCard(
@@ -352,16 +325,34 @@ fun BatteryCenterScreen(
                 ) {
                     Column(
                         modifier = Modifier.padding(20.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Text("Monitoring", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text("Monitoring", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                            Surface(
+                                shape = CircleShape,
+                                color = if (guardEnabled) OmniDesignTokens.colors.success.copy(alpha = 0.16f)
+                                else MaterialTheme.colorScheme.secondaryContainer
+                            ) {
+                                Text(
+                                    if (guardEnabled) "Active · ${drain.samples} samples" else "Screen-only · ${drain.samples} samples",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = if (guardEnabled) OmniDesignTokens.colors.success else MaterialTheme.colorScheme.onSecondaryContainer,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                )
+                            }
+                        }
                         Text(
-                            "Android batches background work: the guard runs about every 15 minutes, and more rarely in deep sleep. Alerts are not real-time; the live readings above only update while this screen is open.",
+                            "Background guard checks every ~15 min (batched by Android in deep sleep). Live telemetry above polls every 3s while open.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         Text(
-                            "History keeps the last ${40} charge sessions and 200 readings. Health is an estimate: it is only shown when this device publishes state of health or both capacities.",
+                            "Tracked: ${sessions.size} charge sessions (max 40) · ${drain.samples} readings (max 200). Health is shown when published by kernel.",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -374,73 +365,171 @@ fun BatteryCenterScreen(
 
 @Composable
 private fun OverviewCard(stats: RealBatteryStats) {
-    Card(
-        shape = RoundedCornerShape(24.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = if (stats.isCharging) MaterialTheme.colorScheme.primaryContainer
-            else MaterialTheme.colorScheme.surfaceVariant
+    val infiniteTransition = rememberInfiniteTransition(label = "batteryCircleAnim")
+    val chargingAngle by infiniteTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = 360f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 2200, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
         ),
-        modifier = Modifier.fillMaxWidth()
+        label = "chargingSweep"
+    )
+    val pulseAlpha by infiniteTransition.animateFloat(
+        initialValue = 0.28f,
+        targetValue = 0.72f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = if (stats.isCharging) 1100 else 2400, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "pulseAlpha"
+    )
+    val accentColor = if (stats.isCharging) Color(0xFF4ADE80) else Color(0xFF6EE7B7)
+    val levelSweep = (stats.level.coerceIn(0, 100) / 100f) * 360f
+
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 4.dp),
+        contentAlignment = Alignment.Center
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(6.dp)
+        Box(
+            modifier = Modifier.size(248.dp),
+            contentAlignment = Alignment.Center
         ) {
-            Box(
-                modifier = Modifier
-                    .size(72.dp)
-                    .clip(CircleShape)
-                    .background(
-                        if (stats.isCharging) MaterialTheme.colorScheme.primary
-                        else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.2f)
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                val center = Offset(size.width / 2f, size.height / 2f)
+                val outerRadius = size.minDimension / 2f - 4.dp.toPx()
+
+                // Soft radial glow background
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(
+                            accentColor.copy(alpha = if (stats.isCharging) 0.22f * pulseAlpha else 0.14f),
+                            Color(0xFF1A2428).copy(alpha = 0.85f),
+                            Color.Transparent
+                        ),
+                        center = center,
+                        radius = outerRadius + 8.dp.toPx()
                     ),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    if (stats.isCharging) Icons.Outlined.BatteryChargingFull else Icons.Outlined.BatteryStd,
-                    contentDescription = null,
-                    tint = if (stats.isCharging) MaterialTheme.colorScheme.onPrimary
-                    else MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(40.dp)
+                    radius = outerRadius,
+                    center = center
                 )
+
+                val ringStroke = 5.dp.toPx()
+                val arcSize = Size((outerRadius - ringStroke) * 2f, (outerRadius - ringStroke) * 2f)
+                val topLeft = Offset(center.x - (outerRadius - ringStroke), center.y - (outerRadius - ringStroke))
+
+                // Base track ring
+                drawArc(
+                    color = Color.White.copy(alpha = 0.10f),
+                    startAngle = 0f,
+                    sweepAngle = 360f,
+                    useCenter = false,
+                    topLeft = topLeft,
+                    size = arcSize,
+                    style = Stroke(width = ringStroke)
+                )
+
+                if (stats.isCharging) {
+                    // Charging: level arc + rotating energized sweep arc
+                    drawArc(
+                        color = accentColor.copy(alpha = 0.45f),
+                        startAngle = -90f,
+                        sweepAngle = levelSweep,
+                        useCenter = false,
+                        topLeft = topLeft,
+                        size = arcSize,
+                        style = Stroke(width = ringStroke, cap = StrokeCap.Round)
+                    )
+                    drawArc(
+                        brush = Brush.sweepGradient(
+                            colors = listOf(Color.Transparent, accentColor, Color(0xFF38BDF8), Color.Transparent)
+                        ),
+                        startAngle = chargingAngle - 90f,
+                        sweepAngle = 110f,
+                        useCenter = false,
+                        topLeft = topLeft,
+                        size = arcSize,
+                        style = Stroke(width = ringStroke + 1.5.dp.toPx(), cap = StrokeCap.Round)
+                    )
+                } else {
+                    // Discharging: calm breathing level arc
+                    drawArc(
+                        color = accentColor.copy(alpha = 0.35f + 0.45f * pulseAlpha),
+                        startAngle = -90f,
+                        sweepAngle = levelSweep,
+                        useCenter = false,
+                        topLeft = topLeft,
+                        size = arcSize,
+                        style = Stroke(width = ringStroke, cap = StrokeCap.Round)
+                    )
+                }
             }
 
-            Text("${stats.level}%", fontWeight = FontWeight.Black, fontSize = 48.sp)
-            Text(
-                buildString {
-                    append(stats.statusLabel)
-                    if (stats.powerWatts > 0f) append(" · ${"%.1f".format(stats.powerWatts)} W")
-                },
-                fontWeight = FontWeight.SemiBold,
-                fontSize = 16.sp,
-                color = MaterialTheme.colorScheme.primary
-            )
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(5.dp),
+                modifier = Modifier.padding(horizontal = 20.dp)
+            ) {
+                Surface(
+                    modifier = Modifier.size(38.dp),
+                    shape = CircleShape,
+                    color = Color.White.copy(alpha = 0.12f)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            if (stats.isCharging) Icons.Outlined.BatteryChargingFull else Icons.Outlined.BatteryStd,
+                            contentDescription = null,
+                            tint = if (stats.isCharging) accentColor else Color.White.copy(alpha = 0.9f),
+                            modifier = Modifier.size(22.dp)
+                        )
+                    }
+                }
 
-            Text(
-                when {
-                    stats.isCharging && stats.chargeTimeRemainingMs != null ->
-                        "About ${minutes(stats.chargeTimeRemainingMs)} to full"
-                    !stats.isCharging && stats.estimatedRemainingMs != null ->
-                        "About ${duration(stats.estimatedRemainingMs)} left at this draw"
-                    stats.isCharging -> "Charging; the phone has not estimated a finish time"
-                    else -> "Running on battery"
-                },
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-
-            Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
                 Text(
-                    stats.healthPercent?.let { "Health $it%" } ?: "Health unavailable",
-                    style = MaterialTheme.typography.labelMedium,
+                    "${stats.level}%",
+                    fontWeight = FontWeight.Black,
+                    fontSize = 44.sp,
+                    color = accentColor
+                )
+
+                Surface(
+                    shape = RoundedCornerShape(999.dp),
+                    color = accentColor.copy(alpha = 0.18f)
+                ) {
+                    Text(
+                        buildString {
+                            append(stats.statusLabel)
+                            if (stats.powerWatts > 0f) append(" · ${"%.1f".format(stats.powerWatts)} W")
+                        },
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 12.sp,
+                        color = accentColor,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
+                    )
+                }
+
+                Text(
+                    when {
+                        stats.isCharging && stats.chargeTimeRemainingMs != null ->
+                            "About ${minutes(stats.chargeTimeRemainingMs)} to full"
+                        !stats.isCharging && stats.estimatedRemainingMs != null ->
+                            "About ${duration(stats.estimatedRemainingMs)} left at this draw"
+                        stats.isCharging -> "Charging · live telemetry active"
+                        else -> "Running on battery"
+                    },
+                    style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+
                 Text(
-                    stats.capacityMah?.let { "$it mAh" } ?: "Capacity unavailable",
-                    style = MaterialTheme.typography.labelMedium,
+                    buildString {
+                        append(stats.healthPercent?.let { "Health $it%" } ?: "Health unavailable")
+                        append("  ·  ")
+                        append(stats.capacityMah?.let { "$it mAh" } ?: "Capacity unavailable")
+                    },
+                    style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
@@ -449,7 +538,13 @@ private fun OverviewCard(stats: RealBatteryStats) {
 }
 
 @Composable
-private fun TelemetryCard(stats: RealBatteryStats) {
+private fun TelemetryCard(
+    stats: RealBatteryStats,
+    levelHistory: List<Float>,
+    wattsHistory: List<Float>,
+    tempHistory: List<Float>,
+    currentHistory: List<Float>
+) {
     Card(
         shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
@@ -460,7 +555,43 @@ private fun TelemetryCard(stats: RealBatteryStats) {
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Text("Hardware telemetry", fontWeight = FontWeight.Bold, fontSize = 16.sp)
-            TelemetryRow("Battery health", stats.health)
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                BatterySparkTile(
+                    modifier = Modifier.weight(1f),
+                    label = "Power",
+                    value = "${"%.1f".format(stats.powerWatts)} W",
+                    samples = wattsHistory,
+                    color = MaterialTheme.colorScheme.primary,
+                    minSpan = 1f
+                )
+                BatterySparkTile(
+                    modifier = Modifier.weight(1f),
+                    label = "Temperature",
+                    value = "${"%.1f".format(stats.temperatureCelsius)} °C",
+                    samples = tempHistory,
+                    color = OmniDesignTokens.colors.warning,
+                    minSpan = 0.4f
+                )
+            }
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                BatterySparkTile(
+                    modifier = Modifier.weight(1f),
+                    label = "Current",
+                    value = "${stats.currentMa} mA",
+                    samples = currentHistory,
+                    color = OmniDesignTokens.colors.success,
+                    minSpan = 50f
+                )
+                BatterySparkTile(
+                    modifier = Modifier.weight(1f),
+                    label = "Level",
+                    value = "${stats.level}%",
+                    samples = levelHistory,
+                    color = MaterialTheme.colorScheme.tertiary,
+                    minSpan = 2f
+                )
+            }
+            TelemetryRow("Battery health", stats.health, badgeColor = if (stats.health == "Good") OmniDesignTokens.colors.success else OmniDesignTokens.colors.warning)
             TelemetryRow("Temperature", "${"%.1f".format(stats.temperatureCelsius)} °C")
             TelemetryRow("Voltage", "${stats.voltageMv} mV")
             TelemetryRow("Current", "${stats.currentMa} mA")
@@ -480,20 +611,42 @@ private fun TelemetryCard(stats: RealBatteryStats) {
             )
             TelemetryRow(
                 "Wear",
-                stats.wearPercent?.let { "$it% from the design capacity" } ?: "Not available"
+                stats.wearPercent?.let { "$it% from design capacity" } ?: "Not available",
+                valueColor = OmniDesignTokens.colors.warning
             )
         }
     }
 }
 
 @Composable
-private fun TelemetryRow(label: String, value: String) {
+private fun TelemetryRow(
+    label: String,
+    value: String,
+    badgeColor: Color? = null,
+    valueColor: Color = Color.Unspecified
+) {
     Row(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(label, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(value, fontWeight = FontWeight.SemiBold)
+        Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (badgeColor != null) {
+            Surface(
+                shape = RoundedCornerShape(999.dp),
+                color = badgeColor
+            ) {
+                Text(
+                    value,
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = Color.Black,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 2.dp)
+                )
+            }
+        } else {
+            Text(value, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, color = valueColor)
+        }
     }
 }
 
@@ -547,18 +700,13 @@ private fun GuardCard(
                 Switch(checked = enabled, onCheckedChange = onEnabled)
             }
 
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(
-                    selected = mode == GuardMode.ALERT,
-                    onClick = { onMode(GuardMode.ALERT) },
-                    label = { Text("Alert only") }
-                )
-                FilterChip(
-                    selected = mode == GuardMode.PROTECTION,
-                    onClick = { onMode(GuardMode.PROTECTION) },
-                    label = { Text("Protection") }
-                )
-            }
+            SlidingPillFilterChipRow(
+                chips = listOf("Alert only", "Protection"),
+                selectedIndex = if (mode == GuardMode.ALERT) 0 else 1,
+                onChipSelected = { idx ->
+                    onMode(if (idx == 0) GuardMode.ALERT else GuardMode.PROTECTION)
+                }
+            )
             Text(
                 if (mode == GuardMode.ALERT) {
                     "Only notifications. Nothing is changed on the device."
@@ -666,6 +814,28 @@ private fun AnalyticsCard(
             HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
 
             Text("Charging sessions", fontWeight = FontWeight.Medium)
+            if (sessions.size >= 2) {
+                val peakWattsSeries = sessions.take(12).reversed().map { it.peakWatts }
+                val peakTempSeries = sessions.take(12).reversed().map { it.peakTempC }
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    BatterySparkTile(
+                        modifier = Modifier.weight(1f),
+                        label = "Session Peak W",
+                        value = "${"%.1f".format(peakWattsSeries.last())} W",
+                        samples = peakWattsSeries,
+                        color = MaterialTheme.colorScheme.primary,
+                        minSpan = 1f
+                    )
+                    BatterySparkTile(
+                        modifier = Modifier.weight(1f),
+                        label = "Session Peak °C",
+                        value = "${"%.1f".format(peakTempSeries.last())} °C",
+                        samples = peakTempSeries,
+                        color = OmniDesignTokens.colors.warning,
+                        minSpan = 0.5f
+                    )
+                }
+            }
             if (sessions.isEmpty()) {
                 Text(
                     "None recorded yet. A session is recorded when charging starts and finished when the cable comes out.",
@@ -673,8 +843,8 @@ private fun AnalyticsCard(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
+            val time = remember { SimpleDateFormat("d MMM HH:mm", Locale.getDefault()) }
             sessions.take(6).forEach { session ->
-                val time = SimpleDateFormat("d MMM HH:mm", Locale.getDefault())
                 Text(
                     buildString {
                         append("${session.startLevel}% → ${session.endLevel}%")
@@ -690,6 +860,59 @@ private fun AnalyticsCard(
             }
 
             TextButton(onClick = onClear) { Text("Clear history") }
+        }
+    }
+}
+
+@Composable
+private fun BatterySparkTile(
+    modifier: Modifier = Modifier,
+    label: String,
+    value: String,
+    samples: List<Float>,
+    color: Color,
+    minSpan: Float
+) {
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(14.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
+    ) {
+        Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Surface(
+                    shape = RoundedCornerShape(999.dp),
+                    color = color.copy(alpha = 0.16f)
+                ) {
+                    Text(
+                        value,
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = color,
+                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                    )
+                }
+            }
+            if (samples.size >= 2) {
+                SparklineCanvas(
+                    samples = samples,
+                    lineColor = color,
+                    maxScale = null,
+                    autoScale = true,
+                    minSpan = minSpan,
+                    modifier = Modifier.fillMaxWidth().height(24.dp)
+                )
+            } else {
+                Box(modifier = Modifier.fillMaxWidth().height(24.dp), contentAlignment = Alignment.CenterStart) {
+                    Box(modifier = Modifier.fillMaxWidth().height(2.dp).clip(CircleShape).background(color.copy(alpha = 0.35f)))
+                }
+            }
         }
     }
 }

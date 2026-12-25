@@ -5,9 +5,11 @@ import kotlin.math.max
 internal data class CpuCounters(val totalTicks: Long, val idleTicks: Long)
 
 internal object HomeMetricsCalculator {
+    private val WHITESPACE_REGEX = Regex("\\s+")
+
     fun parseCpuCounters(stat: String): CpuCounters? {
         val cpuLine = stat.lineSequence().firstOrNull { it.startsWith("cpu ") } ?: return null
-        val values = cpuLine.trim().split(Regex("\\s+")).drop(1).map { it.toLongOrNull() ?: return null }
+        val values = cpuLine.trim().split(WHITESPACE_REGEX).drop(1).map { it.toLongOrNull() ?: return null }
         if (values.size < 4 || values.any { it < 0L }) return null
         // Guest and guest_nice are already included in user and nice respectively.
         val total = values.take(8).fold(0L) { sum, value -> Math.addExact(sum, value) }

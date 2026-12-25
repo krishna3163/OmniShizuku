@@ -23,7 +23,8 @@ import java.io.FileOutputStream
 
 object WallpaperApplyManager {
 
-    private val httpClient by lazy { OkHttpClient() }
+    private val httpClient: OkHttpClient
+        get() = moe.shizuku.manager.utils.SharedHttpClient.instance
 
     fun queryCompatibility(context: Context): WallpaperCompatibilityInfo {
         val wm = WallpaperManager.getInstance(context)
@@ -133,7 +134,7 @@ object WallpaperApplyManager {
             if (!file.exists()) {
                 error("No previous wallpaper backup is available")
             }
-            val bitmap = BitmapFactory.decodeFile(file.absolutePath)
+            val bitmap = WallpaperImageProcessor.decodeSampledBitmap(file)
                 ?: error("Previous wallpaper backup could not be decoded")
             try {
                 val wm = WallpaperManager.getInstance(context)
@@ -172,16 +173,25 @@ object WallpaperApplyManager {
         }
     }
 
-    private fun loadBitmapFromUrlOrPath(urlOrPath: String): Bitmap? {
+    private suspend fun loadBitmapFromUrlOrPath(urlOrPath: String): Bitmap? {
         val localFile = File(urlOrPath)
         if (localFile.exists()) {
-            return BitmapFactory.decodeFile(localFile.absolutePath)
+            return WallpaperImageProcessor.decodeSampledBitmap(localFile)
         }
         val req = Request.Builder().url(urlOrPath).build()
         httpClient.newCall(req).execute().use { resp ->
             if (!resp.isSuccessful) return null
-            val bytes = resp.body.bytes()
-            return BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+            val tempFile = File.createTempFile("wp_dl_", ".tmp")
+            return try {
+                resp.body.byteStream().use { input ->
+                    tempFile.outputStream().use { output ->
+                        input.copyTo(output)
+                    }
+                }
+                WallpaperImageProcessor.decodeSampledBitmap(tempFile)
+            } finally {
+                runCatching { tempFile.delete() }
+            }
         }
     }
 }

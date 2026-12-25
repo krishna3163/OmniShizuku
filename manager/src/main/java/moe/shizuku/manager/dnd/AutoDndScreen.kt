@@ -2,10 +2,12 @@ package moe.shizuku.manager.dnd
 
 import android.app.TimePickerDialog
 import android.widget.Toast
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
@@ -15,6 +17,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
@@ -103,10 +106,11 @@ fun AutoDndScreen(
         ) {
             // Master Switch Card
             item {
-                Card(
+                Surface(
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(12.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
+                    shape = RoundedCornerShape(20.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
                 ) {
                     Row(
                         modifier = Modifier
@@ -114,21 +118,29 @@ fun AutoDndScreen(
                             .padding(16.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
+                        Surface(
+                            modifier = Modifier.size(40.dp),
+                            shape = CircleShape,
+                            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.18f)
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(Icons.Outlined.Bedtime, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
+                            }
+                        }
+                        Spacer(Modifier.width(12.dp))
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 "Auto DND Interruption Guard",
                                 fontWeight = FontWeight.Bold,
-                                fontSize = 16.sp,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer
+                                fontSize = 15.sp
                             )
-                            Spacer(Modifier.height(4.dp))
+                            Spacer(Modifier.height(2.dp))
                             Text(
                                 "Active Zen State: ${zenModeNames[currentZen] ?: "Mode $currentZen"}",
-                                fontSize = 13.sp,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer
+                                fontSize = 12.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
-
                         Switch(
                             checked = enabled,
                             onCheckedChange = { checked ->
@@ -142,15 +154,19 @@ fun AutoDndScreen(
 
             // Schedule Card
             item {
-                Card(
+                Surface(
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(12.dp)
+                    shape = RoundedCornerShape(20.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
                 ) {
                     Column(modifier = Modifier.padding(16.dp)) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
+                            Icon(Icons.Outlined.EventAvailable, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
+                            Spacer(Modifier.width(10.dp))
                             Column(modifier = Modifier.weight(1f)) {
                                 Text("DND Schedule", fontWeight = FontWeight.Bold, fontSize = 15.sp)
                                 Text(
@@ -173,23 +189,34 @@ fun AutoDndScreen(
                             )
                         }
 
-                        Spacer(Modifier.height(10.dp))
+                        Spacer(Modifier.height(12.dp))
 
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             val dayLabels = listOf("M", "T", "W", "T", "F", "S", "S")
                             dayLabels.forEachIndexed { bit, label ->
                                 val selected = (scheduleDays and (1 shl bit)) != 0
-                                FilterChip(
-                                    selected = selected,
+                                Surface(
+                                    modifier = Modifier.weight(1f),
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = if (selected && scheduleEnabled) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
                                     onClick = {
-                                        val updated = scheduleDays xor (1 shl bit)
-                                        scheduleDays = updated
-                                        AutoDndManager.setScheduleDays(context, updated)
-                                        AutoDndScheduler.reschedule(context)
-                                    },
-                                    label = { Text(label, fontSize = 12.sp) },
-                                    enabled = scheduleEnabled
-                                )
+                                        if (scheduleEnabled) {
+                                            val updated = scheduleDays xor (1 shl bit)
+                                            scheduleDays = updated
+                                            AutoDndManager.setScheduleDays(context, updated)
+                                            AutoDndScheduler.reschedule(context)
+                                        }
+                                    }
+                                ) {
+                                    Box(modifier = Modifier.padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
+                                        Text(
+                                            label,
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = if (selected && scheduleEnabled) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                }
                             }
                         }
 
@@ -205,8 +232,11 @@ fun AutoDndScreen(
                                     }
                                 },
                                 enabled = scheduleEnabled,
+                                shape = RoundedCornerShape(999.dp),
                                 modifier = Modifier.weight(1f)
                             ) {
+                                Icon(Icons.Outlined.Schedule, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(6.dp))
                                 Text("Start ${formatMinuteOfDay(scheduleStart)}")
                             }
                             OutlinedButton(
@@ -218,8 +248,11 @@ fun AutoDndScreen(
                                     }
                                 },
                                 enabled = scheduleEnabled,
+                                shape = RoundedCornerShape(999.dp),
                                 modifier = Modifier.weight(1f)
                             ) {
+                                Icon(Icons.Outlined.Schedule, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(6.dp))
                                 Text("End ${formatMinuteOfDay(scheduleEnd)}")
                             }
                         }
@@ -228,8 +261,8 @@ fun AutoDndScreen(
 
                         val activeNow = scheduleEnabled && AutoDndManager.isScheduleActiveNow(context)
                         Text(
-                            if (activeNow) "Inside the window now - DND profile is applied"
-                            else "Outside the window - normal interruptions are restored",
+                            if (activeNow) "Inside the window now · DND profile is applied"
+                            else "Outside the window · normal interruptions are restored",
                             fontSize = 12.sp,
                             color = if (activeNow) MaterialTheme.colorScheme.primary
                             else MaterialTheme.colorScheme.onSurfaceVariant
@@ -240,23 +273,28 @@ fun AutoDndScreen(
 
             // Target Zen Mode Selection Card
             item {
-                Card(
+                Surface(
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(12.dp)
+                    shape = RoundedCornerShape(20.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
                 ) {
                     Column(modifier = Modifier.padding(16.dp)) {
-                        Text(
-                            "Triggered DND Profile",
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 15.sp
-                        )
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Icon(Icons.Outlined.DoNotDisturbOn, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
+                            Text(
+                                "Triggered DND Profile",
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 15.sp
+                            )
+                        }
                         Spacer(Modifier.height(8.dp))
 
                         listOf(
-                            1 to "Priority Only (Permits stars & callers)",
-                            2 to "Total Silence (Zero sounds, lights, vibration)",
-                            3 to "Alarms Only (Permits morning alarms)"
-                        ).forEach { (mode, label) ->
+                            Triple(1, "Priority Only", "Permits stars & callers"),
+                            Triple(2, "Total Silence", "Zero sounds, lights, vibration"),
+                            Triple(3, "Alarms Only", "Permits morning alarms")
+                        ).forEach { (mode, title, subtitle) ->
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -275,13 +313,17 @@ fun AutoDndScreen(
                                     }
                                 )
                                 Spacer(Modifier.width(8.dp))
-                                Text(label, fontSize = 14.sp)
+                                Column {
+                                    Text(title, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                                    Text(subtitle, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
                             }
                         }
 
                         Spacer(Modifier.height(10.dp))
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Button(
+                                shape = RoundedCornerShape(999.dp),
                                 onClick = {
                                     scope.launch {
                                         val ok = AutoDndManager.setZenMode(targetZen)
@@ -293,10 +335,13 @@ fun AutoDndScreen(
                                 },
                                 modifier = Modifier.weight(1f)
                             ) {
+                                Icon(Icons.Outlined.Bedtime, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(6.dp))
                                 Text("Engage Now")
                             }
 
                             OutlinedButton(
+                                shape = RoundedCornerShape(999.dp),
                                 onClick = {
                                     scope.launch {
                                         val ok = AutoDndManager.setZenMode(0)
@@ -308,6 +353,8 @@ fun AutoDndScreen(
                                 },
                                 modifier = Modifier.weight(1f)
                             ) {
+                                Icon(Icons.Outlined.PowerSettingsNew, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(6.dp))
                                 Text("Turn Off")
                             }
                         }
@@ -321,18 +368,11 @@ fun AutoDndScreen(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
+                    Icon(Icons.Outlined.SportsEsports, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
+                    Spacer(Modifier.width(10.dp))
                     Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            "TRIGGER APPS (GAMES, CAMERA, NAVIGATION)",
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = OmniTokens.brandPrimary()
-                        )
-                        Text(
-                            "App rules need the Essentials accessibility service to see the foreground app",
-                            fontSize = 11.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                        Text("Trigger Apps", fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                        Text("(Games, Camera, Navigation)", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     Switch(
                         checked = appRules,
@@ -342,6 +382,12 @@ fun AutoDndScreen(
                         }
                     )
                 }
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    "App rules need the Essentials accessibility service to see the foreground app.",
+                    fontSize = 11.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
 
             item {
@@ -350,11 +396,13 @@ fun AutoDndScreen(
                         value = newAppPkg,
                         onValueChange = { newAppPkg = it },
                         placeholder = { Text("Package (e.g. com.dts.freefireth)") },
+                        shape = RoundedCornerShape(14.dp),
                         modifier = Modifier.weight(1f),
                         singleLine = true
                     )
                     Spacer(Modifier.width(8.dp))
-                    Button(
+                    FilledTonalButton(
+                        shape = RoundedCornerShape(999.dp),
                         onClick = {
                             if (newAppPkg.isNotBlank()) {
                                 val updated = selectedApps + newAppPkg.trim()
@@ -364,6 +412,8 @@ fun AutoDndScreen(
                             }
                         }
                     ) {
+                        Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(4.dp))
                         Text("Add")
                     }
                 }

@@ -253,8 +253,19 @@ object DolphyPluginManager {
         require(relative.startsWith("$BUNDLED_EXAMPLES_DIR/") && !relative.contains("..")) {
             "Unsafe bundled plugin asset path"
         }
-        val bytes = context.assets.open(relative).use { it.readBytes() }
-        require(bytes.size <= DolphyPluginManifestParser.MAX_PLUGIN_BYTES) { "Bundled plugin exceeds 5 MB limit" }
+        val bytes = context.assets.open(relative).use { input ->
+            val out = java.io.ByteArrayOutputStream()
+            val buf = ByteArray(8192)
+            var total = 0
+            while (true) {
+                val n = input.read(buf)
+                if (n <= 0) break
+                total += n
+                require(total <= DolphyPluginManifestParser.MAX_PLUGIN_BYTES) { "Bundled plugin exceeds 5 MB limit" }
+                out.write(buf, 0, n)
+            }
+            out.toByteArray()
+        }
         val sha256 = DolphyPluginManifestParser.computeSha256(bytes)
         bytes.toString(Charsets.UTF_8) to sha256
     }

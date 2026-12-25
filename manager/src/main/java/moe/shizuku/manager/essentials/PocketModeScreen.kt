@@ -78,22 +78,22 @@ object PocketModeEngine {
         getPrefs(context).getBoolean(KEY_LOCK_ONLY, false)
 
     fun setEnabled(context: Context, enabled: Boolean) {
-        getPrefs(context).edit().putBoolean(KEY_ENABLED, enabled).commit()
+        getPrefs(context).edit().putBoolean(KEY_ENABLED, enabled).apply()
         syncHost(context, enabled)
     }
 
     fun setUseLight(context: Context, useLight: Boolean) {
-        getPrefs(context).edit().putBoolean(KEY_USE_LIGHT, useLight).commit()
+        getPrefs(context).edit().putBoolean(KEY_USE_LIGHT, useLight).apply()
         syncHost(context, isEnabled(context))
     }
 
     fun setTriggerDelay(context: Context, delaySeconds: Float) {
-        getPrefs(context).edit().putFloat(KEY_TRIGGER_DELAY, delaySeconds).commit()
+        getPrefs(context).edit().putFloat(KEY_TRIGGER_DELAY, delaySeconds).apply()
         syncHost(context, isEnabled(context))
     }
 
     fun setLockOnly(context: Context, lockOnly: Boolean) {
-        getPrefs(context).edit().putBoolean(KEY_LOCK_ONLY, lockOnly).commit()
+        getPrefs(context).edit().putBoolean(KEY_LOCK_ONLY, lockOnly).apply()
         syncHost(context, isEnabled(context))
     }
 

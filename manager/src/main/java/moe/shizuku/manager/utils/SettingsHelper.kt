@@ -1,6 +1,8 @@
 package moe.shizuku.manager.utils
 
+import android.app.Activity
 import android.content.Context
+import android.content.ContextWrapper
 import android.content.Intent
 import android.net.Uri
 import android.util.Log
@@ -46,9 +48,18 @@ object SettingsHelper {
         return pm.isIgnoringBatteryOptimizations(context.packageName)
     }
 
+    private tailrec fun Context.hasActivityContext(): Boolean = when (this) {
+        is Activity -> true
+        is ContextWrapper -> baseContext.hasActivityContext()
+        else -> false
+    }
+
     fun requestIgnoreBatteryOptimizations(context: Context, launcher: ActivityResultLauncher<Intent>? = null) {
         val intent = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
             setData(Uri.parse("package:" + context.packageName))
+            if (!context.hasActivityContext()) {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
         }
         if (launcher != null) {
             launcher.launch(intent)

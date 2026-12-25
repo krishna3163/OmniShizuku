@@ -142,8 +142,14 @@ object BackupRestoreUtil {
         var allowedAppsCount = 0
         val moduleIds = linkedSetOf<String>()
 
-        var entry = zipInputStream.nextEntry
-        while (entry != null) {
+        var entry = try {
+            zipInputStream.nextEntry
+        } catch (t: Throwable) {
+            runCatching { zipInputStream.close() }
+            throw t
+        }
+        try {
+            while (entry != null) {
             entryCount++
             require(entryCount <= MAX_ENTRIES) { "Backup archive exceeds maximum entry limit ($MAX_ENTRIES)" }
             val cleanName = sanitizeEntryName(entry.name)
@@ -187,6 +193,9 @@ object BackupRestoreUtil {
 
             zipInputStream.closeEntry()
             entry = zipInputStream.nextEntry
+        }
+        } finally {
+            runCatching { zipInputStream.close() }
         }
 
         require(hasSettings || hasAllowedApps || moduleIds.isNotEmpty()) {
@@ -340,6 +349,7 @@ object BackupRestoreUtil {
                 throw t
             }
         } finally {
+            runCatching { zipInputStream.close() }
             stagingDir.deleteRecursively()
         }
     }

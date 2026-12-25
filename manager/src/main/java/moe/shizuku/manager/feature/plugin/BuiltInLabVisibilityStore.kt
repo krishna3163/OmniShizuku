@@ -16,7 +16,7 @@ object BuiltInLabVisibilityStore {
     private const val KEY_DISABLED_DETAILS = "disabled_details"
 
     fun loadDisabled(context: Context): Set<Detail> =
-        parseDisabled(prefs(context).getStringSet(KEY_DISABLED_DETAILS, emptySet()).orEmpty())
+        parseDisabled(prefs(context).getStringSet(KEY_DISABLED_DETAILS, emptySet())?.toSet().orEmpty())
 
     fun isDisabled(context: Context, detail: Detail): Boolean =
         detail in loadDisabled(context)

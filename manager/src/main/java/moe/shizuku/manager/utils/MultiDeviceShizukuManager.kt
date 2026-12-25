@@ -186,17 +186,33 @@ object MultiDeviceShizukuManager {
         }
     }
 
+    private val ADB_ADDRESS_REGEX = Regex("""^[a-zA-Z0-9.\-:\[\]]+:\d{1,5}$""")
+
+    internal fun isValidAdbAddress(address: String): Boolean {
+        val trimmed = address.trim()
+        return trimmed.isNotEmpty() && !trimmed.startsWith("-") && ADB_ADDRESS_REGEX.matches(trimmed)
+    }
+
+    private fun runAdbCommand(action: String, address: String): Pair<Boolean, String> {
+        if (!isValidAdbAddress(address)) return false to ""
+        val process = ProcessBuilder("adb", action, address.trim())
+            .redirectErrorStream(true)
+            .start()
+        val output = process.inputStream.bufferedReader().use { it.readText() }
+        val finished = process.waitFor(10, java.util.concurrent.TimeUnit.SECONDS)
+        if (!finished) {
+            process.destroyForcibly()
+            return false to output
+        }
+        return (process.exitValue() == 0) to output
+    }
+
     /**
      * Attempts to connect to a remote Shizuku device via ADB TCP/IP.
      */
     suspend fun connectToDevice(context: Context, device: ShizukuDevice): Boolean = withContext(Dispatchers.IO) {
         return@withContext try {
-            // Use ADB to connect to the device
-            val adbCmd = "adb connect ${device.address}"
-            val process = Runtime.getRuntime().exec(adbCmd)
-            val output = process.inputStream.bufferedReader().readText()
-            process.waitFor()
-            
+            val (_, output) = runAdbCommand("connect", device.address)
             val success = "connected to" in output.lowercase() || "already connected" in output.lowercase()
             if (success) {
                 updateDevice(context, device.id) { it.copy(paired = true, lastConnected = System.currentTimeMillis()) }
@@ -212,11 +228,11 @@ object MultiDeviceShizukuManager {
      */
     suspend fun disconnectDevice(context: Context, device: ShizukuDevice): Boolean = withContext(Dispatchers.IO) {
         return@withContext try {
-            val adbCmd = "adb disconnect ${device.address}"
-            val process = Runtime.getRuntime().exec(adbCmd)
-            process.waitFor()
-            updateDevice(context, device.id) { it.copy(paired = false) }
-            true
+            val (ok, _) = runAdbCommand("disconnect", device.address)
+            if (ok) {
+                updateDevice(context, device.id) { it.copy(paired = false) }
+            }
+            ok
         } catch (e: Exception) {
             false
         }

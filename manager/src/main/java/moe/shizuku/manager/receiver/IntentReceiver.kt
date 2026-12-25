@@ -16,6 +16,7 @@ import android.util.Log
 class IntentReceiver : BroadcastReceiver() {
 
     companion object {
+        private val executor = java.util.concurrent.Executors.newFixedThreadPool(2)
         const val ACTION_EXECUTE = "com.krishna.omnishizuku.execute"
         const val ACTION_EXECUTE_LEGACY = "com.legendsayantan.adbtools.execute"
         const val EXTRA_KEY = "key"
@@ -59,7 +60,7 @@ class IntentReceiver : BroadcastReceiver() {
         val responseAction = intent.getStringExtra(EXTRA_RESPONSE)
 
         val pendingResult = goAsync()
-        Thread {
+        executor.execute {
             try {
                 val output = runShellCommand(command)
                 if (responseAction != null && output != null) {
@@ -74,7 +75,7 @@ class IntentReceiver : BroadcastReceiver() {
             } finally {
                 pendingResult.finish()
             }
-        }.apply { isDaemon = true }.start()
+        }
     }
 
     private fun postErrorNotification(context: Context, title: String, message: String) {

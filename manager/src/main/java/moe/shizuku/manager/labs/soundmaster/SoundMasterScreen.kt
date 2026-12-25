@@ -8,6 +8,8 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -44,6 +46,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -72,7 +75,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
@@ -120,8 +126,27 @@ fun SoundMasterScreen(
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
     var selectedBandIndex by rememberSaveable { mutableIntStateOf(0) }
     var autoEqQuery by rememberSaveable { mutableStateOf("") }
+    var autoEqSourceFilter by rememberSaveable { mutableStateOf("All") }
+    var previousAutoEqConfig by remember { mutableStateOf<DspConfig?>(null) }
+    var autoEqIndex by remember { mutableStateOf<List<AutoEqIndexEntry>>(emptyList()) }
+    var loadingAutoEqIndex by remember { mutableStateOf(false) }
+    var autoEqError by remember { mutableStateOf<String?>(null) }
+    var autoEqDisplayLimit by rememberSaveable { mutableIntStateOf(120) }
+    var applyingAutoEqId by remember { mutableStateOf<String?>(null) }
     var showImportDialog by remember { mutableStateOf(false) }
     var showGitHubDialog by remember { mutableStateOf(false) }
+    var useGraphicFaders by rememberSaveable { mutableStateOf(true) }
+
+    LaunchedEffect(selectedTab) {
+        if (selectedTab == 3 && autoEqIndex.isEmpty() && !loadingAutoEqIndex) {
+            loadingAutoEqIndex = true
+            autoEqError = null
+            AutoEqRepository.loadOrFetchIndex(context, forceRefresh = false)
+                .onSuccess { autoEqIndex = it }
+                .onFailure { autoEqError = it.message ?: "Failed to load AutoEQ catalog" }
+            loadingAutoEqIndex = false
+        }
+    }
 
     val wavPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         if (uri != null) {
@@ -342,8 +367,109 @@ fun SoundMasterScreen(
                             }
                         }
 
-                        // Band Sliders
-                        items(config.bands, key = { it.index }) { band ->
+                        // Graphic EQ Faders vs List Toggle + Band Controls
+                        item {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    "Graphic Equalizer (${config.bands.size} Bands)",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    FilterChip(
+                                        selected = useGraphicFaders,
+                                        onClick = { useGraphicFaders = true },
+                                        label = { Text("Console", fontSize = 11.sp) }
+                                    )
+                                    FilterChip(
+                                        selected = !useGraphicFaders,
+                                        onClick = { useGraphicFaders = false },
+                                        label = { Text("Sliders", fontSize = 11.sp) }
+                                    )
+                                }
+                            }
+                        }
+
+                        if (useGraphicFaders) {
+                            item {
+                                GraphicEqConsoleCard(
+                                    bands = config.bands,
+                                    selectedBandIndex = selectedBandIndex,
+                                    masterEnabled = config.masterEnabled,
+                                    onSelectBand = { selectedBandIndex = it },
+                                    onBandGainChange = { idx, g -> SoundMasterEngine.updateBand(context, idx, g) }
+                                )
+                            }
+                            val selectedBand = config.bands.firstOrNull { it.index == selectedBandIndex } ?: config.bands.firstOrNull()
+                            if (selectedBand != null) {
+                                item {
+                                    Card(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        shape = RoundedCornerShape(14.dp),
+                                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
+                                    ) {
+                                        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                horizontalArrangement = Arrangement.SpaceBetween,
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                Text(
+                                                    "Band ${selectedBand.index + 1}: ${SoundMasterPresets.formatFreq(selectedBand.frequencyHz)} Hz (${selectedBand.filterType.label})",
+                                                    style = MaterialTheme.typography.bodyMedium,
+                                                    fontWeight = FontWeight.SemiBold
+                                                )
+                                                Text(
+                                                    "${if (selectedBand.gainDb >= 0f) "+" else ""}${"%.1f".format(selectedBand.gainDb)} dB",
+                                                    fontFamily = FontFamily.Monospace,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = MaterialTheme.colorScheme.primary
+                                                )
+                                            }
+                                            Slider(
+                                                value = selectedBand.gainDb,
+                                                onValueChange = { g -> SoundMasterEngine.updateBand(context, selectedBand.index, g) },
+                                                valueRange = -15f..15f
+                                            )
+                                            if (config.eqBandMode == EqBandMode.PARAMETRIC) {
+                                                Row(
+                                                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                                ) {
+                                                    listOf(
+                                                        BiquadFilterType.PEAK,
+                                                        BiquadFilterType.LOW_SHELF,
+                                                        BiquadFilterType.HIGH_SHELF,
+                                                        BiquadFilterType.LOW_PASS,
+                                                        BiquadFilterType.HIGH_PASS,
+                                                        BiquadFilterType.NOTCH
+                                                    ).forEach { ft ->
+                                                        FilterChip(
+                                                            selected = selectedBand.filterType == ft,
+                                                            onClick = { SoundMasterEngine.updateBand(context, selectedBand.index, selectedBand.gainDb, filterType = ft) },
+                                                            label = { Text(ft.label, fontSize = 11.sp) }
+                                                        )
+                                                    }
+                                                }
+                                                LabeledSliderRow(
+                                                    label = "Q Factor",
+                                                    valueText = "${"%.2f".format(selectedBand.q)}",
+                                                    value = selectedBand.q,
+                                                    range = 0.3f..10f,
+                                                    onValueChange = { q -> SoundMasterEngine.updateBand(context, selectedBand.index, selectedBand.gainDb, q = q) }
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        } else {
+                            // Band Sliders
+                            items(config.bands, key = { it.index }) { band ->
                             val isSelected = band.index == selectedBandIndex
                             Card(
                                 modifier = Modifier
@@ -408,6 +534,7 @@ fun SoundMasterScreen(
                                     }
                                 }
                             }
+                        }
                         }
                     }
 
@@ -629,26 +756,77 @@ fun SoundMasterScreen(
                     }
 
                     3 -> {
-                        // AutoEQ Header & Search
+                        // AutoEQ Preset Store Header & Search
                         item {
                             Card(
                                 modifier = Modifier.fillMaxWidth(),
-                                shape = RoundedCornerShape(14.dp),
+                                shape = RoundedCornerShape(16.dp),
                                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
                             ) {
                                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            "AutoEQ Preset Store",
+                                            style = MaterialTheme.typography.titleSmall,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                        Surface(
+                                            shape = RoundedCornerShape(8.dp),
+                                            color = MaterialTheme.colorScheme.primaryContainer
+                                        ) {
+                                            Text(
+                                                if (loadingAutoEqIndex) "Syncing..."
+                                                else "${AutoEqRepository.OFFLINE_PROFILES.size + autoEqIndex.size} Presets",
+                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                                fontWeight = FontWeight.SemiBold
+                                            )
+                                        }
+                                    }
                                     Text(
-                                        AutoEqRepository.ATTRIBUTION_TEXT,
+                                        "${AutoEqRepository.ATTRIBUTION_TEXT} Tap any preset for one-click automatic setup.",
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                     if (config.activeAutoEqName != null) {
-                                        Text(
-                                            "Active Target: ${config.activeAutoEqName}",
-                                            style = MaterialTheme.typography.labelMedium,
-                                            color = MaterialTheme.colorScheme.primary,
-                                            fontWeight = FontWeight.Bold
-                                        )
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Text(
+                                                "Active Target: ${config.activeAutoEqName}",
+                                                style = MaterialTheme.typography.labelMedium,
+                                                color = MaterialTheme.colorScheme.primary,
+                                                fontWeight = FontWeight.Bold,
+                                                modifier = Modifier.weight(1f)
+                                            )
+                                            if (previousAutoEqConfig != null) {
+                                                TextButton(
+                                                    onClick = {
+                                                        val prev = previousAutoEqConfig ?: return@TextButton
+                                                        SoundMasterEngine.updateConfig(context) { prev }
+                                                        previousAutoEqConfig = null
+                                                        Toast.makeText(context, "Reverted previous EQ", Toast.LENGTH_SHORT).show()
+                                                    }
+                                                ) {
+                                                    Text("Undo")
+                                                }
+                                            }
+                                        }
+                                        if (config.bands.isNotEmpty()) {
+                                            AutoEqPreviewCurve(
+                                                bands = config.bands,
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .height(34.dp)
+                                            )
+                                        }
                                     }
                                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                         OutlinedButton(
@@ -660,13 +838,44 @@ fun SoundMasterScreen(
                                             Text("Paste EQ Text", fontSize = 12.sp)
                                         }
                                         OutlinedButton(
-                                            onClick = { showGitHubDialog = true },
+                                            onClick = {
+                                                if (!loadingAutoEqIndex) {
+                                                    scope.launch {
+                                                        loadingAutoEqIndex = true
+                                                        autoEqError = null
+                                                        val res = AutoEqRepository.loadOrFetchIndex(context, forceRefresh = true)
+                                                        loadingAutoEqIndex = false
+                                                        res.onSuccess { list ->
+                                                            autoEqIndex = list
+                                                            autoEqError = null
+                                                            Toast.makeText(context, "Loaded ${list.size} AutoEQ presets", Toast.LENGTH_SHORT).show()
+                                                        }.onFailure { err ->
+                                                            autoEqError = err.message ?: "Sync failed"
+                                                            Toast.makeText(context, "Sync failed: ${err.message}", Toast.LENGTH_LONG).show()
+                                                        }
+                                                    }
+                                                }
+                                            },
                                             modifier = Modifier.weight(1f)
                                         ) {
-                                            Icon(Icons.Outlined.CloudDownload, contentDescription = null, modifier = Modifier.size(16.dp))
+                                            if (loadingAutoEqIndex) {
+                                                CircularProgressIndicator(modifier = Modifier.size(14.dp), strokeWidth = 2.dp)
+                                            } else {
+                                                Icon(Icons.Outlined.CloudDownload, contentDescription = null, modifier = Modifier.size(16.dp))
+                                            }
                                             Spacer(Modifier.width(6.dp))
-                                            Text("Fetch GitHub", fontSize = 12.sp)
+                                            Text(
+                                                if (autoEqIndex.isEmpty()) "Load All Presets" else "Sync (${autoEqIndex.size})",
+                                                fontSize = 12.sp
+                                            )
                                         }
+                                    }
+                                    if (autoEqError != null && autoEqIndex.isEmpty()) {
+                                        Text(
+                                            text = "Catalog sync error: $autoEqError",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.error
+                                        )
                                     }
                                     OutlinedTextField(
                                         value = autoEqQuery,
@@ -676,23 +885,106 @@ fun SoundMasterScreen(
                                         singleLine = true,
                                         modifier = Modifier.fillMaxWidth()
                                     )
+                                    val sources = listOf("All", "oratory1990", "crinacle", "Rtings", "Innerfidelity", "Headphone.com")
+                                    Row(
+                                        modifier = Modifier.horizontalScroll(rememberScrollState()),
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        sources.forEach { src ->
+                                            FilterChip(
+                                                selected = autoEqSourceFilter == src,
+                                                onClick = { autoEqSourceFilter = src },
+                                                label = { Text(src, fontSize = 11.sp) }
+                                            )
+                                        }
+                                    }
                                 }
                             }
                         }
 
-                        val filteredTargets = AutoEqRepository.OFFLINE_PROFILES.filter {
-                            autoEqQuery.isBlank() ||
-                                it.model.contains(autoEqQuery, ignoreCase = true) ||
-                                it.brand.contains(autoEqQuery, ignoreCase = true)
+                        val queryTokens = autoEqQuery.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
+                        val filteredTargets = AutoEqRepository.OFFLINE_PROFILES.filter { target ->
+                            val matchesSource = autoEqSourceFilter == "All" ||
+                                target.source.contains(autoEqSourceFilter, ignoreCase = true)
+                            val searchable = "${target.brand} ${target.model} ${target.source}"
+                            val matchesQuery = queryTokens.all { tok -> searchable.contains(tok, ignoreCase = true) }
+                            matchesSource && matchesQuery
                         }
                         items(filteredTargets, key = { it.id }) { target ->
+                            fun applyOffline() {
+                                previousAutoEqConfig = config
+                                SoundMasterEngine.applyAutoEqTarget(context, target)
+                                Toast.makeText(context, "Applied ${target.brand} ${target.model}", Toast.LENGTH_SHORT).show()
+                            }
                             Card(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clickable {
+                                    .clickable { applyOffline() },
+                                shape = RoundedCornerShape(12.dp),
+                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
+                            ) {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(14.dp),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Column(Modifier.weight(1f)) {
+                                            Text("${target.brand} ${target.model}", fontWeight = FontWeight.SemiBold)
+                                            Text(
+                                                "${target.source} • ${target.filters.size} filters • Preamp ${target.preampDb} dB",
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
+                                        TextButton(onClick = { applyOffline() }) {
+                                            Text("Apply")
+                                        }
+                                    }
+                                    AutoEqPreviewCurve(
+                                        bands = target.filters,
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .height(24.dp)
+                                    )
+                                }
+                            }
+                        }
+
+                        val allMatchingIndex = autoEqIndex.filter { entry ->
+                            val matchesSource = autoEqSourceFilter == "All" ||
+                                entry.source.contains(autoEqSourceFilter, ignoreCase = true)
+                            val searchable = "${entry.name} ${entry.source}"
+                            val matchesQuery = queryTokens.all { tok -> searchable.contains(tok, ignoreCase = true) }
+                            matchesSource && matchesQuery
+                        }
+                        val filteredIndex = allMatchingIndex.take(autoEqDisplayLimit)
+                        items(filteredIndex, key = { "${it.id}_${it.relativeDir}" }) { entry ->
+                            val isApplying = applyingAutoEqId == entry.id
+                            fun applyEntry() {
+                                if (applyingAutoEqId != null) return
+                                scope.launch {
+                                    applyingAutoEqId = entry.id
+                                    val res = AutoEqRepository.fetchIndexEntry(context, entry)
+                                    applyingAutoEqId = null
+                                    res.onSuccess { target ->
+                                        previousAutoEqConfig = config
                                         SoundMasterEngine.applyAutoEqTarget(context, target)
-                                        Toast.makeText(context, "Applied ${target.brand} ${target.model}", Toast.LENGTH_SHORT).show()
-                                    },
+                                        Toast.makeText(context, "Applied ${entry.name}", Toast.LENGTH_SHORT).show()
+                                    }.onFailure { err ->
+                                        Toast.makeText(context, "Failed: ${err.message}", Toast.LENGTH_LONG).show()
+                                    }
+                                }
+                            }
+                            Card(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable { applyEntry() },
                                 shape = RoundedCornerShape(12.dp),
                                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
                             ) {
@@ -704,16 +996,31 @@ fun SoundMasterScreen(
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Column(Modifier.weight(1f)) {
-                                        Text("${target.brand} ${target.model}", fontWeight = FontWeight.SemiBold)
+                                        Text(entry.name, fontWeight = FontWeight.SemiBold)
                                         Text(
-                                            "${target.source} • ${target.filters.size} filters • Preamp ${target.preampDb} dB",
+                                            "AutoEQ • ${entry.source}",
                                             style = MaterialTheme.typography.bodySmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
                                     }
-                                    TextButton(onClick = { SoundMasterEngine.applyAutoEqTarget(context, target) }) {
-                                        Text("Apply")
+                                    TextButton(onClick = { applyEntry() }, enabled = !isApplying) {
+                                        if (isApplying) {
+                                            CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                                        } else {
+                                            Text("Apply")
+                                        }
                                     }
+                                }
+                            }
+                        }
+                        if (allMatchingIndex.size > filteredIndex.size) {
+                            item {
+                                val remaining = allMatchingIndex.size - filteredIndex.size
+                                OutlinedButton(
+                                    onClick = { autoEqDisplayLimit += 120 },
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Text("Load More Presets ($remaining remaining)")
                                 }
                             }
                         }
@@ -969,15 +1276,36 @@ private fun EqCurveAndSpectrumCard(
                         }
                     }
 
-                    // Combined Frequency Response Curve
+                    // Combined Frequency Response Curve + Gradient Fill
                     val minLog = ln(20.0).toFloat()
                     val maxLog = ln(20000.0).toFloat()
                     val path = Path()
+                    val fillPath = Path()
+                    var lastX = 0f
                     curvePoints.forEachIndexed { idx, (freq, db) ->
                         val x = ((ln(freq.toDouble()).toFloat() - minLog) / (maxLog - minLog)) * w
                         val y = ((15f - db.coerceIn(-15f, 15f)) / 30f) * h
-                        if (idx == 0) path.moveTo(x, y) else path.lineTo(x, y)
+                        if (idx == 0) {
+                            path.moveTo(x, y)
+                            fillPath.moveTo(x, midY)
+                            fillPath.lineTo(x, y)
+                        } else {
+                            path.lineTo(x, y)
+                            fillPath.lineTo(x, y)
+                        }
+                        lastX = x
                     }
+                    fillPath.lineTo(lastX, midY)
+                    fillPath.close()
+                    drawPath(
+                        path = fillPath,
+                        brush = Brush.verticalGradient(
+                            colors = listOf(
+                                (if (config.masterEnabled) primaryColor else Color.Gray).copy(alpha = 0.24f),
+                                Color.Transparent
+                            )
+                        )
+                    )
                     drawPath(
                         path = path,
                         color = if (config.masterEnabled) primaryColor else Color.Gray,
@@ -993,6 +1321,148 @@ private fun EqCurveAndSpectrumCard(
                             color = if (selected) primaryColor else primaryColor.copy(alpha = 0.75f),
                             radius = if (selected) 9f else 6f,
                             center = Offset(x, y)
+                        )
+                    }
+                }
+            }
+            Spacer(Modifier.height(4.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                listOf("20 Hz", "100 Hz", "1 kHz", "10 kHz", "20 kHz").forEach { lbl ->
+                    Text(
+                        lbl,
+                        style = MaterialTheme.typography.labelSmall,
+                        fontSize = 10.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun GraphicEqConsoleCard(
+    bands: List<EqBand>,
+    selectedBandIndex: Int,
+    masterEnabled: Boolean,
+    onSelectBand: (Int) -> Unit,
+    onBandGainChange: (Int, Float) -> Unit
+) {
+    val primaryColor = if (masterEnabled) MaterialTheme.colorScheme.primary else Color.Gray
+    val trackColor = MaterialTheme.colorScheme.surfaceVariant
+    val centerLineColor = MaterialTheme.colorScheme.outlineVariant
+    val faderWidth = if (bands.size <= 10) 44.dp else 38.dp
+
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
+    ) {
+        Column(Modifier.padding(12.dp)) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                bands.forEach { band ->
+                    val isSelected = band.index == selectedBandIndex
+                    val gainText = "${if (band.gainDb >= 0f) "+" else ""}${"%.1f".format(band.gainDb)}"
+                    Column(
+                        modifier = Modifier
+                            .width(faderWidth)
+                            .background(
+                                if (isSelected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f)
+                                else Color.Transparent,
+                                RoundedCornerShape(10.dp)
+                            )
+                            .clickable { onSelectBand(band.index) }
+                            .padding(vertical = 6.dp, horizontal = 2.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Text(
+                            gainText,
+                            fontSize = 10.sp,
+                            fontFamily = FontFamily.Monospace,
+                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+                            color = if (abs(band.gainDb) > 0.1f) primaryColor else MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1
+                        )
+                        Spacer(Modifier.height(4.dp))
+                        Box(
+                            modifier = Modifier
+                                .width(28.dp)
+                                .height(148.dp)
+                                .pointerInput(band.index) {
+                                    detectTapGestures { offset ->
+                                        onSelectBand(band.index)
+                                        val h = size.height.toFloat().coerceAtLeast(1f)
+                                        val yNorm = (offset.y / h).coerceIn(0f, 1f)
+                                        onBandGainChange(band.index, (15f - yNorm * 30f).coerceIn(-15f, 15f))
+                                    }
+                                }
+                                .pointerInput(band.index) {
+                                    detectVerticalDragGestures { change, _ ->
+                                        change.consume()
+                                        onSelectBand(band.index)
+                                        val h = size.height.toFloat().coerceAtLeast(1f)
+                                        val yNorm = (change.position.y / h).coerceIn(0f, 1f)
+                                        onBandGainChange(band.index, (15f - yNorm * 30f).coerceIn(-15f, 15f))
+                                    }
+                                }
+                        ) {
+                            Canvas(modifier = Modifier.fillMaxSize()) {
+                                val cx = size.width / 2f
+                                val pad = 8.dp.toPx()
+                                val trackH = size.height - pad * 2f
+                                val midY = pad + trackH / 2f
+                                val trackW = 6.dp.toPx()
+
+                                // Track background
+                                drawRoundRect(
+                                    color = trackColor,
+                                    topLeft = Offset(cx - trackW / 2f, pad),
+                                    size = Size(trackW, trackH),
+                                    cornerRadius = CornerRadius(trackW / 2f, trackW / 2f)
+                                )
+                                // 0 dB center tick
+                                drawLine(
+                                    color = centerLineColor,
+                                    start = Offset(cx - 10.dp.toPx(), midY),
+                                    end = Offset(cx + 10.dp.toPx(), midY),
+                                    strokeWidth = 1.5f
+                                )
+                                // Active gain bar from 0 dB to thumb
+                                val norm = ((15f - band.gainDb.coerceIn(-15f, 15f)) / 30f)
+                                val thumbY = pad + norm * trackH
+                                val barTop = minOf(midY, thumbY)
+                                val barHeight = abs(thumbY - midY)
+                                if (barHeight > 1f) {
+                                    drawRoundRect(
+                                        color = primaryColor.copy(alpha = 0.85f),
+                                        topLeft = Offset(cx - trackW / 2f, barTop),
+                                        size = Size(trackW, barHeight),
+                                        cornerRadius = CornerRadius(trackW / 2f, trackW / 2f)
+                                    )
+                                }
+                                // Thumb knob
+                                drawCircle(
+                                    color = primaryColor,
+                                    radius = if (isSelected) 7.dp.toPx() else 5.5.dp.toPx(),
+                                    center = Offset(cx, thumbY)
+                                )
+                            }
+                        }
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            SoundMasterPresets.formatFreq(band.frequencyHz),
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1
                         )
                     }
                 }
@@ -1052,6 +1522,65 @@ private fun LabeledSliderRow(
             value = value.coerceIn(range.start, range.endInclusive),
             onValueChange = onValueChange,
             valueRange = range
+        )
+    }
+}
+
+@Composable
+private fun AutoEqPreviewCurve(
+    bands: List<EqBand>,
+    modifier: Modifier = Modifier
+) {
+    val lineColor = MaterialTheme.colorScheme.primary
+    val zeroColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+    androidx.compose.foundation.Canvas(modifier = modifier) {
+        val midY = size.height / 2f
+        drawLine(
+            color = zeroColor,
+            start = androidx.compose.ui.geometry.Offset(0f, midY),
+            end = androidx.compose.ui.geometry.Offset(size.width, midY),
+            strokeWidth = 1.dp.toPx()
+        )
+        if (bands.isEmpty()) return@Canvas
+        val steps = 40
+        val minLog = kotlin.math.ln(20.0)
+        val maxLog = kotlin.math.ln(20000.0)
+        val path = androidx.compose.ui.graphics.Path()
+        for (i in 0..steps) {
+            val t = i.toFloat() / steps
+            val freq = kotlin.math.exp(minLog + t * (maxLog - minLog))
+            var gainDb = 0.0
+            for (b in bands) {
+                if (!b.enabled) continue
+                val ratio = kotlin.math.ln((freq / b.frequencyHz.coerceAtLeast(1f)).coerceIn(0.01, 100.0))
+                val width = (1.0 / b.q.coerceIn(0.2f, 12f).toDouble())
+                gainDb += when (b.filterType) {
+                    BiquadFilterType.LOW_SHELF -> {
+                        val s = 1.0 / (1.0 + kotlin.math.exp(ratio * 2.5))
+                        b.gainDb * s
+                    }
+                    BiquadFilterType.HIGH_SHELF -> {
+                        val s = 1.0 / (1.0 + kotlin.math.exp(-ratio * 2.5))
+                        b.gainDb * s
+                    }
+                    else -> {
+                        val bell = kotlin.math.exp(-(ratio * ratio) / (2.0 * width * width))
+                        b.gainDb * bell
+                    }
+                }
+            }
+            val norm = (gainDb.toFloat() / 12f).coerceIn(-1f, 1f)
+            val x = t * size.width
+            val y = midY - norm * (midY - 2.dp.toPx())
+            if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
+        }
+        drawPath(
+            path = path,
+            color = lineColor,
+            style = androidx.compose.ui.graphics.drawscope.Stroke(
+                width = 1.8.dp.toPx(),
+                cap = androidx.compose.ui.graphics.StrokeCap.Round
+            )
         )
     }
 }

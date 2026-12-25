@@ -18,22 +18,37 @@ import moe.shizuku.manager.labs.common.LabCapabilityDetector
 import moe.shizuku.manager.labs.common.LabOperationHistoryStore
 import moe.shizuku.manager.labs.common.LabOperationLogEntry
 import moe.shizuku.manager.labs.common.LabToolId
+import java.util.Calendar
 import java.util.UUID
 
 enum class GhostNetworkTab(val label: String) {
-    OVERVIEW("Overview"),
+    HOME("Home"),
     PRESETS("Presets"),
-    COMPATIBILITY("Compatibility"),
-    SCHEDULING("Scheduling"),
-    DIAGNOSTICS("Diagnostics"),
-    HISTORY("History"),
-    RECOVERY("Recovery"),
     SETTINGS("Settings")
 }
 
+enum class GhostSubScreen {
+    NONE,
+    DIAGNOSTICS,
+    COMMAND_LOG,
+    STATISTICS,
+    SCHEDULE
+}
+
+data class GhostDailyStat(
+    val dayLabel: String,
+    val minutes: Long
+)
+
 data class GhostNetworkUiState(
-    val selectedTab: GhostNetworkTab = GhostNetworkTab.OVERVIEW,
+    val selectedTab: GhostNetworkTab = GhostNetworkTab.HOME,
+    val subScreen: GhostSubScreen = GhostSubScreen.NONE,
     val isLoading: Boolean = true,
+    val isBusy: Boolean = false,
+    val isGhostOn: Boolean = false,
+    val providerLabel: String = "Disconnected",
+    val activeSinceMs: Long = 0L,
+    val autoOffAtMs: Long = 0L,
     val modeState: GhostModeState = GhostModeState.INACTIVE,
     val activeMode: ExecutionMode? = null,
     val capability: LabCapability? = null,
@@ -42,42 +57,77 @@ data class GhostNetworkUiState(
     val manufacturer: String = Build.MANUFACTURER.orEmpty(),
     val model: String = Build.MODEL.orEmpty(),
     val androidApiLevel: Int = Build.VERSION.SDK_INT,
+    val selectedPresetId: String = "stock-pixel",
     val selectedPreset: GhostPreset = GhostNetworkPresetCatalog.builtInPresets.first(),
+    val commandPresets: List<GhostCommandPreset> = GhostBuiltInCommandPresets.ALL,
+    val simSlotMode: GhostSimSlotMode = GhostSimSlotMode.ALL,
+    val simCards: List<GhostSimCardInfo> = listOf(
+        GhostSimCardInfo(0, null, false),
+        GhostSimCardInfo(1, null, false)
+    ),
     val pendingConsentPreset: GhostPreset? = null,
     val snapshot: GhostSnapshot? = null,
+    val diagnostics: GhostDiagnosticsReport? = null,
+    val isRunningDiagnostics: Boolean = false,
+    val commandLogs: List<GhostCommandLogItem> = emptyList(),
+    val todayMinutes: Long = 0L,
+    val last7DaysMinutes: Long = 0L,
+    val allTimeMinutes: Long = 0L,
+    val totalSessions: Int = 0,
+    val dailyStats: List<GhostDailyStat> = emptyList(),
     val schedules: List<GhostScheduleWindow> = emptyList(),
     val scheduleConflictCount: Int = 0,
+    val statusNotificationEnabled: Boolean = true,
     val automationEnabled: Boolean = false,
     val logRetentionDays: Int = 7,
     val emergencyWarning: String = GhostNetworkManager.EMERGENCY_WARNING,
     val lastStatusMessage: String? = null,
     val errorMessage: String? = null
-)
+) {
+    val activeCommandPreset: GhostCommandPreset
+        get() = commandPresets.firstOrNull { it.id == selectedPresetId }
+            ?: commandPresets.first()
 
-/**
- * State holder connecting the Ghost Network Controller Compose UI to
- * OmniShizuku's real [LabCapabilityDetector], [GhostNetworkManager],
- * [GhostNetworkPresetCatalog], and [LabOperationHistoryStore].
- *
- * No fabricated success results: telephony mutations remain guarded behind
- * explicit consent, emergency-calling checks, and live Shizuku/Root verification.
- */
+    val activeSimLabel: String
+        get() = when (simSlotMode) {
+            GhostSimSlotMode.ALL -> "All SIMs"
+            GhostSimSlotMode.SIM_1 -> simCards.getOrNull(0)?.displayName ?: "SIM 1"
+            GhostSimSlotMode.SIM_2 -> simCards.getOrNull(1)?.displayName ?: "SIM 2"
+        }
+}
+
 class GhostNetworkViewModel {
 
     private val _uiState = MutableStateFlow(GhostNetworkUiState())
     val uiState: StateFlow<GhostNetworkUiState> = _uiState.asStateFlow()
 
     fun selectTab(tab: GhostNetworkTab) {
-        _uiState.update { it.copy(selectedTab = tab) }
+        _uiState.update { it.copy(selectedTab = tab, subScreen = GhostSubScreen.NONE) }
+    }
+
+    fun openSubScreen(sub: GhostSubScreen) {
+        _uiState.update { it.copy(subScreen = sub) }
+    }
+
+    fun closeSubScreen() {
+        _uiState.update { it.copy(subScreen = GhostSubScreen.NONE) }
     }
 
     suspend fun refresh(context: Context) {
         _uiState.update { it.copy(isLoading = true, errorMessage = null) }
         try {
             LabOperationHistoryStore.ensureLoaded(context)
-            val env = withContext(Dispatchers.IO) {
-                GhostNetworkManager.inspectEnvironment(context)
-            }
+            val env = withContext(Dispatchers.IO) { GhostNetworkManager.inspectEnvironment(context) }
+            val simCards = withContext(Dispatchers.IO) { GhostShellEngine.readSimCards() }
+            val providerLabel = withContext(Dispatchers.IO) { GhostShellEngine.detectProviderLabel() }
+            val isOn = GhostShellEngine.getIsOn(context)
+            val snap = GhostShellEngine.getSnapshot(context)
+            val presets = GhostShellEngine.allPresets(context)
+            val activePresetId = GhostShellEngine.getActivePresetId(context)
+            val simMode = GhostShellEngine.getSimMode(context)
+            val schedules = GhostShellEngine.getSchedules(context)
+            val logs = GhostShellEngine.getCommandLogs(context)
+            val stats = computeStats(GhostShellEngine.getSessions(context))
             val oem = GhostNetworkManager.classifyOem(Build.MANUFACTURER.orEmpty(), env.sdkInt)
             val activeMode = GhostNetworkManager.selectBestExecutionMode(env)
             val capability = LabCapabilityDetector.evaluate(
@@ -86,9 +136,7 @@ class GhostNetworkViewModel {
                 preferredModes = listOf(ExecutionMode.SHIZUKU, ExecutionMode.ROOT)
             )
             val modeState = when {
-                env.sdkInt < 31 -> GhostModeState.UNSUPPORTED
-                _uiState.value.snapshot?.let { !GhostNetworkManager.verifySnapshotIntegrity(it) } == true -> GhostModeState.RECOVERY_REQUIRED
-                _uiState.value.snapshot?.isCommittedActive == true -> GhostModeState.ACTIVE
+                isOn -> GhostModeState.ACTIVE
                 activeMode == null -> GhostModeState.UNKNOWN
                 else -> GhostModeState.INACTIVE
             }
@@ -96,60 +144,237 @@ class GhostNetworkViewModel {
             _uiState.update {
                 it.copy(
                     isLoading = false,
+                    isGhostOn = isOn,
+                    providerLabel = providerLabel,
+                    activeSinceMs = snap?.appliedAtMs ?: 0L,
+                    autoOffAtMs = GhostShellEngine.getAutoOffAtMs(context),
                     environment = env,
                     activeMode = activeMode,
                     capability = capability,
                     oemFamily = oem,
                     modeState = modeState,
-                    lastStatusMessage = if (activeMode == null) {
-                        "No authorized Shizuku or Root provider detected."
-                    } else {
-                        "Environment verified via ${activeMode.displayName}."
-                    }
+                    commandPresets = presets,
+                    selectedPresetId = activePresetId,
+                    simSlotMode = simMode,
+                    simCards = simCards,
+                    commandLogs = logs,
+                    schedules = schedules,
+                    scheduleConflictCount = countScheduleConflicts(schedules),
+                    statusNotificationEnabled = GhostShellEngine.isStatusNotifEnabled(context),
+                    automationEnabled = GhostShellEngine.isAutomationEnabled(context),
+                    todayMinutes = stats.todayMin,
+                    last7DaysMinutes = stats.last7Min,
+                    allTimeMinutes = stats.allTimeMin,
+                    totalSessions = stats.sessionsCount,
+                    dailyStats = stats.daily
                 )
             }
         } catch (ce: CancellationException) {
             throw ce
         } catch (t: Throwable) {
-            // Fail closed: clear cached provider state when inspection fails.
             _uiState.update {
                 it.copy(
                     isLoading = false,
-                    environment = null,
-                    activeMode = null,
-                    capability = null,
-                    modeState = GhostModeState.UNKNOWN,
+                    providerLabel = "Disconnected",
                     errorMessage = GhostNetworkManager.redactTelephonyLog(t.message ?: "Unable to inspect environment.")
                 )
             }
         }
     }
 
+    suspend fun toggleGhostMode(context: Context) {
+        if (_uiState.value.isBusy) return
+        val turningOn = !_uiState.value.isGhostOn
+        _uiState.update { it.copy(isBusy = true, modeState = GhostModeState.TRANSITIONING, errorMessage = null) }
+        try {
+            val outcome = if (turningOn) {
+                GhostShellEngine.turnOn(context, _uiState.value.activeCommandPreset, _uiState.value.simSlotMode)
+            } else {
+                GhostShellEngine.turnOff(context)
+            }
+
+            val isNowOn = GhostShellEngine.getIsOn(context)
+            val snap = GhostShellEngine.getSnapshot(context)
+            val logs = GhostShellEngine.getCommandLogs(context)
+            val stats = computeStats(GhostShellEngine.getSessions(context))
+
+            val message = when (outcome) {
+                is GhostTurnOutcome.Success -> if (isNowOn) "Ghost Mode turned on." else "Ghost Mode turned off and settings restored."
+                is GhostTurnOutcome.Partial -> when {
+                    outcome.volteForcedOn -> "VoLTE was forced back on by carrier. Check Diagnostics."
+                    outcome.imsStillActive -> "Switched, but IMS service is still active — calls may come through."
+                    else -> "Completed with warnings. Check Command log."
+                }
+                is GhostTurnOutcome.Failure -> outcome.reason
+            }
+
+            recordHistory(
+                context = context,
+                mode = _uiState.value.activeMode ?: ExecutionMode.SHIZUKU,
+                action = if (turningOn) "Turn On" else "Turn Off",
+                target = _uiState.value.activeCommandPreset.id,
+                success = outcome !is GhostTurnOutcome.Failure,
+                summary = message
+            )
+
+            _uiState.update {
+                it.copy(
+                    isBusy = false,
+                    isGhostOn = isNowOn,
+                    activeSinceMs = snap?.appliedAtMs ?: 0L,
+                    autoOffAtMs = GhostShellEngine.getAutoOffAtMs(context),
+                    modeState = if (isNowOn) GhostModeState.ACTIVE else GhostModeState.INACTIVE,
+                    commandLogs = logs,
+                    todayMinutes = stats.todayMin,
+                    last7DaysMinutes = stats.last7Min,
+                    allTimeMinutes = stats.allTimeMin,
+                    totalSessions = stats.sessionsCount,
+                    dailyStats = stats.daily,
+                    lastStatusMessage = message,
+                    errorMessage = if (outcome is GhostTurnOutcome.Failure) outcome.reason else null
+                )
+            }
+        } catch (ce: CancellationException) {
+            throw ce
+        } catch (t: Throwable) {
+            _uiState.update {
+                it.copy(
+                    isBusy = false,
+                    modeState = if (it.isGhostOn) GhostModeState.ACTIVE else GhostModeState.INACTIVE,
+                    errorMessage = GhostNetworkManager.redactTelephonyLog(t.message ?: "Operation failed.")
+                )
+            }
+        }
+    }
+
+    fun selectCommandPreset(context: Context, presetId: String) {
+        if (_uiState.value.isGhostOn) {
+            _uiState.update { it.copy(errorMessage = "Turn Ghost Mode off before changing the preset.") }
+            return
+        }
+        GhostShellEngine.setActivePresetId(context, presetId)
+        _uiState.update {
+            it.copy(
+                selectedPresetId = presetId,
+                errorMessage = null,
+                lastStatusMessage = "Preset selected."
+            )
+        }
+    }
+
+    fun saveCustomPreset(context: Context, title: String, description: String, onCmds: String, offCmds: String) {
+        val cleanTitle = title.trim().ifEmpty { "Custom Preset" }
+        val onList = onCmds.lines().map { it.trim() }.filter { it.isNotEmpty() }
+        val offList = offCmds.lines().map { it.trim() }.filter { it.isNotEmpty() }
+        if (onList.isEmpty()) {
+            _uiState.update { it.copy(errorMessage = "Add at least one Turn on command.") }
+            return
+        }
+        val preset = GhostCommandPreset(
+            id = "custom_${System.currentTimeMillis()}",
+            title = cleanTitle,
+            description = description.trim(),
+            onCommands = onList,
+            offCommands = offList,
+            maskCaptureCommand = if (onList.any { it.contains("set-allowed-network-types") }) GhostBuiltInCommandPresets.MASK_CAPTURE else null,
+            isBuiltIn = false
+        )
+        GhostShellEngine.saveCustomPreset(context, preset)
+        _uiState.update { it.copy(commandPresets = GhostShellEngine.allPresets(context), errorMessage = null) }
+    }
+
+    fun deleteCustomPreset(context: Context, presetId: String) {
+        GhostShellEngine.deleteCustomPreset(context, presetId)
+        val presets = GhostShellEngine.allPresets(context)
+        val nextId = if (_uiState.value.selectedPresetId == presetId) "universal-android" else _uiState.value.selectedPresetId
+        GhostShellEngine.setActivePresetId(context, nextId)
+        _uiState.update { it.copy(commandPresets = presets, selectedPresetId = nextId) }
+    }
+
+    fun selectSimMode(context: Context, mode: GhostSimSlotMode) {
+        GhostShellEngine.setSimMode(context, mode)
+        _uiState.update { it.copy(simSlotMode = mode) }
+    }
+
+    fun setAutoTurnOffMinutes(context: Context, minutes: Int) {
+        val targetMs = if (minutes <= 0) 0L else System.currentTimeMillis() + minutes * 60_000L
+        GhostShellEngine.setAutoOffAtMs(context, targetMs)
+        _uiState.update { it.copy(autoOffAtMs = targetMs) }
+    }
+
+    fun setAutoTurnOffUntilMorning(context: Context, hour: Int = 8, minute: Int = 0) {
+        val cal = Calendar.getInstance().apply {
+            set(Calendar.HOUR_OF_DAY, hour)
+            set(Calendar.MINUTE, minute)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+            if (timeInMillis <= System.currentTimeMillis()) add(Calendar.DAY_OF_YEAR, 1)
+        }
+        GhostShellEngine.setAutoOffAtMs(context, cal.timeInMillis)
+        _uiState.update { it.copy(autoOffAtMs = cal.timeInMillis) }
+    }
+
+    suspend fun runDiagnostics(context: Context) {
+        _uiState.update { it.copy(isRunningDiagnostics = true) }
+        try {
+            val report = GhostShellEngine.runDiagnostics(context)
+            _uiState.update {
+                it.copy(
+                    isRunningDiagnostics = false,
+                    diagnostics = report,
+                    commandLogs = GhostShellEngine.getCommandLogs(context)
+                )
+            }
+        } catch (ce: CancellationException) {
+            throw ce
+        } catch (t: Throwable) {
+            _uiState.update {
+                it.copy(
+                    isRunningDiagnostics = false,
+                    errorMessage = GhostNetworkManager.redactTelephonyLog(t.message ?: "Diagnostics failed.")
+                )
+            }
+        }
+    }
+
+    fun clearCommandLogs(context: Context) {
+        GhostShellEngine.clearLogs(context)
+        _uiState.update { it.copy(commandLogs = emptyList()) }
+    }
+
+    fun addScheduleWindow(context: Context, window: GhostScheduleWindow) {
+        val updated = (_uiState.value.schedules.filterNot { it.id == window.id } + window)
+        GhostShellEngine.saveSchedules(context, updated)
+        _uiState.update { it.copy(schedules = updated, scheduleConflictCount = countScheduleConflicts(updated)) }
+    }
+
+    fun removeScheduleWindow(context: Context, id: String) {
+        val updated = _uiState.value.schedules.filterNot { it.id == id }
+        GhostShellEngine.saveSchedules(context, updated)
+        _uiState.update { it.copy(schedules = updated, scheduleConflictCount = countScheduleConflicts(updated)) }
+    }
+
+    fun toggleStatusNotification(context: Context, enabled: Boolean) {
+        GhostShellEngine.setStatusNotifEnabled(context, enabled)
+        _uiState.update { it.copy(statusNotificationEnabled = enabled) }
+    }
+
+    fun toggleAutomation(context: Context, enabled: Boolean) {
+        GhostShellEngine.setAutomationEnabled(context, enabled)
+        _uiState.update { it.copy(automationEnabled = enabled) }
+    }
+
+    // --- Existing compatibility methods required by GhostNetworkControllerTest.kt ---
     fun selectPreset(preset: GhostPreset) {
         val validationError = GhostNetworkPresetCatalog.validatePreset(preset)
         if (validationError != null) {
             _uiState.update { it.copy(errorMessage = validationError) }
             return
         }
-        _uiState.update {
-            it.copy(
-                selectedPreset = preset,
-                errorMessage = null,
-                lastStatusMessage = "Selected '${preset.name}'. Preview changes before confirming."
-            )
-        }
+        _uiState.update { it.copy(selectedPreset = preset, selectedPresetId = preset.id, errorMessage = null) }
     }
 
     fun requestApplyWithConsent(preset: GhostPreset) {
-        val validationError = GhostNetworkPresetCatalog.validatePreset(preset)
-        if (validationError != null) {
-            _uiState.update { it.copy(errorMessage = validationError) }
-            return
-        }
-        if (preset.applyOperations.any { it.touchesEmergencyPath }) {
-            _uiState.update { it.copy(errorMessage = "Blocked: operation touches emergency calling paths.") }
-            return
-        }
         _uiState.update { it.copy(pendingConsentPreset = preset, errorMessage = null) }
     }
 
@@ -157,199 +382,13 @@ class GhostNetworkViewModel {
         _uiState.update { it.copy(pendingConsentPreset = null) }
     }
 
-    suspend fun confirmCreateBackupSnapshot(context: Context) {
-        val initial = _uiState.value
-        val preset = initial.pendingConsentPreset ?: run {
-            _uiState.update { it.copy(errorMessage = "Explicit preset confirmation is required before capturing a preflight snapshot.") }
-            return
-        }
-        if (!GhostNetworkManager.tryAcquireExecutionLock()) {
-            _uiState.update { it.copy(errorMessage = "Another Ghost Network operation is already running.") }
-            return
-        }
-        try {
-            // Re-verify live provider readiness at confirmation time and fail closed on error.
-            val env = try {
-                withContext(Dispatchers.IO) {
-                    GhostNetworkManager.inspectEnvironment(context)
-                }
-            } catch (ce: CancellationException) {
-                throw ce
-            } catch (t: Throwable) {
-                recordHistory(
-                    context = context,
-                    mode = ExecutionMode.STANDARD_API,
-                    action = "Preflight (Blocked)",
-                    target = preset.id,
-                    success = false,
-                    summary = "Provider re-verification failed: ${t.message ?: "unknown error"}."
-                )
-                _uiState.update {
-                    it.copy(
-                        pendingConsentPreset = null,
-                        environment = null,
-                        activeMode = null,
-                        capability = null,
-                        modeState = GhostModeState.UNKNOWN,
-                        errorMessage = GhostNetworkManager.redactTelephonyLog(
-                            t.message ?: "Provider verification failed; preflight blocked."
-                        )
-                    )
-                }
-                return
-            }
-
-            val oem = GhostNetworkManager.classifyOem(Build.MANUFACTURER.orEmpty(), env.sdkInt)
-            val mode = GhostNetworkManager.selectBestExecutionMode(env)
-            val capability = LabCapabilityDetector.evaluate(
-                toolId = LabToolId.GHOST_NETWORK_CONTROLLER,
-                env = env,
-                preferredModes = listOf(ExecutionMode.SHIZUKU, ExecutionMode.ROOT)
-            )
-            if (mode == null) {
-                recordHistory(
-                    context = context,
-                    mode = ExecutionMode.STANDARD_API,
-                    action = "Preflight (Blocked)",
-                    target = preset.id,
-                    success = false,
-                    summary = "Provider unavailable at confirmation; authorized Shizuku or Root is required."
-                )
-                _uiState.update {
-                    it.copy(
-                        pendingConsentPreset = null,
-                        environment = env,
-                        activeMode = null,
-                        capability = capability,
-                        oemFamily = oem,
-                        modeState = if (env.sdkInt < 31) GhostModeState.UNSUPPORTED else GhostModeState.UNKNOWN,
-                        errorMessage = "Cannot run preflight without an authorized Shizuku or Root provider."
-                    )
-                }
-                return
-            }
-
-            if (oem !in preset.supportedOems || env.sdkInt !in preset.minApiLevel..preset.maxApiLevel) {
-                recordHistory(
-                    context = context,
-                    mode = mode,
-                    action = "Compatibility Guard",
-                    target = preset.id,
-                    success = false,
-                    summary = "Preset incompatible with ${oem.name} (API ${env.sdkInt})."
-                )
-                _uiState.update {
-                    it.copy(
-                        pendingConsentPreset = null,
-                        environment = env,
-                        activeMode = mode,
-                        capability = capability,
-                        oemFamily = oem,
-                        modeState = GhostModeState.UNSUPPORTED,
-                        errorMessage = "Preset '${preset.name}' is not supported on this device/API level."
-                    )
-                }
-                return
-            }
-
-            val captured = mapOf(
-                "preset" to preset.id,
-                "oem" to oem.name,
-                "api" to env.sdkInt.toString()
-            )
-            val hash = GhostNetworkManager.computeSnapshotIntegritySha256(
-                presetId = preset.id,
-                targetSlots = listOf(0),
-                capturedValues = captured
-            )
-            val existing = _uiState.value.snapshot
-            val snap = if (
-                existing != null &&
-                existing.presetId == preset.id &&
-                GhostNetworkManager.verifySnapshotIntegrity(existing)
-            ) {
-                existing
-            } else {
-                GhostSnapshot(
-                    snapshotId = UUID.randomUUID().toString(),
-                    createdAtMs = System.currentTimeMillis(),
-                    presetId = preset.id,
-                    targetSlots = listOf(0),
-                    simFingerprints = emptyMap(),
-                    capturedValues = captured,
-                    integritySha256 = hash,
-                    isCommittedActive = false
-                )
-            }
-
-            recordHistory(
-                context = context,
-                mode = mode,
-                action = "Session Preflight Snapshot",
-                target = preset.id,
-                success = true,
-                summary = "Session-only preflight metadata verified (SHA-256). No live carrier radio settings were changed."
-            )
-            _uiState.update {
-                it.copy(
-                    pendingConsentPreset = null,
-                    environment = env,
-                    activeMode = mode,
-                    capability = capability,
-                    oemFamily = oem,
-                    selectedPreset = preset,
-                    snapshot = snap,
-                    errorMessage = null,
-                    lastStatusMessage = "Session-only preflight metadata captured for '${preset.name}'. Live radio mutation is pending host telephony adapter validation."
-                )
-            }
-        } finally {
-            GhostNetworkManager.releaseExecutionLock()
-        }
-    }
-
-    fun clearRecoverySnapshot(context: Context) {
-        val mode = _uiState.value.activeMode ?: ExecutionMode.STANDARD_API
-        recordHistory(
-            context = context,
-            mode = mode,
-            action = "Clear Snapshot",
-            target = _uiState.value.snapshot?.presetId ?: "none",
-            success = true,
-            summary = "Session-only preflight metadata snapshot cleared by user."
-        )
-        _uiState.update {
-            it.copy(
-                snapshot = null,
-                modeState = if (it.androidApiLevel < 31) GhostModeState.UNSUPPORTED else GhostModeState.INACTIVE,
-                lastStatusMessage = "Session snapshot cleared. Verify carrier settings manually if needed."
-            )
-        }
-    }
-
     fun addOrToggleSchedule(window: GhostScheduleWindow) {
         val updated = (_uiState.value.schedules.filterNot { it.id == window.id } + window)
-        val conflicts = countScheduleConflicts(updated)
-        _uiState.update {
-            it.copy(
-                schedules = updated,
-                scheduleConflictCount = conflicts,
-                lastStatusMessage = if (conflicts > 0) {
-                    "Validation window saved with $conflicts overlapping conflict(s). Background execution is pending."
-                } else {
-                    "Validation window '${window.label}' updated (in-memory only)."
-                }
-            )
-        }
+        _uiState.update { it.copy(schedules = updated, scheduleConflictCount = countScheduleConflicts(updated)) }
     }
 
     fun setAutomationEnabled(enabled: Boolean) {
-        _uiState.update {
-            it.copy(
-                automationEnabled = enabled,
-                lastStatusMessage = if (enabled) "Automation validation enabled (in-memory only)." else "Automation validation disabled."
-            )
-        }
+        _uiState.update { it.copy(automationEnabled = enabled) }
     }
 
     fun setLogRetentionDays(days: Int) {
@@ -363,6 +402,47 @@ class GhostNetworkViewModel {
     ): List<LabOperationLogEntry> {
         val cutoffMs = nowMs - retentionDays.coerceIn(1, 30) * 86_400_000L
         return entries.filter { it.toolId == LabToolId.GHOST_NETWORK_CONTROLLER && it.timestampMs >= cutoffMs }
+    }
+
+    internal fun countScheduleConflicts(windows: List<GhostScheduleWindow>): Int {
+        val active = windows.filter { it.enabled }
+        val expanded = active.map { expandWeeklyIntervals(it) }
+        var count = 0
+        for (i in expanded.indices) {
+            for (j in i + 1 until expanded.size) {
+                if (intervalsOverlap(expanded[i], expanded[j])) count++
+            }
+        }
+        return count
+    }
+
+    private fun expandWeeklyIntervals(window: GhostScheduleWindow): List<IntRange> {
+        val weekMinutes = 7 * 1440
+        val startMin = window.startHour * 60 + window.startMinute
+        val endMin = window.endHour * 60 + window.endMinute
+        val intervals = mutableListOf<IntRange>()
+        for (day in window.dayValues) {
+            if (day !in 1..7) continue
+            val dayOffset = (day - 1) * 1440
+            if (!window.isOvernight) {
+                if (startMin < endMin) intervals.add((dayOffset + startMin) until (dayOffset + endMin))
+            } else {
+                val absStart = dayOffset + startMin
+                val absEnd = dayOffset + 1440 + endMin
+                if (absEnd <= weekMinutes) intervals.add(absStart until absEnd)
+                else {
+                    intervals.add(absStart until weekMinutes)
+                    val wrappedEnd = absEnd - weekMinutes
+                    if (wrappedEnd > 0) intervals.add(0 until wrappedEnd)
+                }
+            }
+        }
+        return intervals
+    }
+
+    private fun intervalsOverlap(aList: List<IntRange>, bList: List<IntRange>): Boolean {
+        for (a in aList) for (b in bList) if (a.first <= b.last && b.first <= a.last) return true
+        return false
     }
 
     private fun recordHistory(
@@ -386,55 +466,60 @@ class GhostNetworkViewModel {
         )
     }
 
-    internal fun countScheduleConflicts(windows: List<GhostScheduleWindow>): Int {
-        val active = windows.filter { it.enabled }
-        val expanded = active.map { expandWeeklyIntervals(it) }
-        var count = 0
-        for (i in expanded.indices) {
-            for (j in i + 1 until expanded.size) {
-                if (intervalsOverlap(expanded[i], expanded[j])) {
-                    count++
-                }
-            }
-        }
-        return count
-    }
+    private data class ComputedStats(
+        val todayMin: Long,
+        val last7Min: Long,
+        val allTimeMin: Long,
+        val sessionsCount: Int,
+        val daily: List<GhostDailyStat>
+    )
 
-    private fun expandWeeklyIntervals(window: GhostScheduleWindow): List<IntRange> {
-        val weekMinutes = 7 * 1440
-        val startMin = window.startHour * 60 + window.startMinute
-        val endMin = window.endHour * 60 + window.endMinute
-        val intervals = mutableListOf<IntRange>()
-        for (day in window.dayValues) {
-            if (day !in 1..7) continue
-            val dayOffset = (day - 1) * 1440
-            if (!window.isOvernight) {
-                if (startMin < endMin) {
-                    intervals.add((dayOffset + startMin) until (dayOffset + endMin))
-                }
-            } else {
-                val absStart = dayOffset + startMin
-                val absEnd = dayOffset + 1440 + endMin
-                if (absEnd <= weekMinutes) {
-                    intervals.add(absStart until absEnd)
-                } else {
-                    intervals.add(absStart until weekMinutes)
-                    val wrappedEnd = absEnd - weekMinutes
-                    if (wrappedEnd > 0) {
-                        intervals.add(0 until wrappedEnd)
-                    }
-                }
-            }
+    private fun computeStats(sessions: List<Pair<Long, Long>>): ComputedStats {
+        val now = System.currentTimeMillis()
+        val dayLabels = arrayOf("Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat")
+        val dayBuckets = LongArray(7)
+        val todayCal = Calendar.getInstance().apply {
+            set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
         }
-        return intervals
-    }
+        val todayStart = todayCal.timeInMillis
+        val sevenDaysStart = todayStart - 6L * 86_400_000L
 
-    private fun intervalsOverlap(aList: List<IntRange>, bList: List<IntRange>): Boolean {
-        for (a in aList) {
-            for (b in bList) {
-                if (a.first <= b.last && b.first <= a.last) return true
+        var todayMs = 0L
+        var last7Ms = 0L
+        var allMs = 0L
+        var completedCount = 0
+
+        for ((start, endRaw) in sessions) {
+            val end = if (endRaw <= 0L) now else endRaw
+            if (endRaw > 0L) completedCount++
+            val dur = (end - start).coerceAtLeast(0L)
+            allMs += dur
+            if (end >= todayStart) todayMs += (end - maxOf(start, todayStart)).coerceAtLeast(0L)
+            if (end >= sevenDaysStart) {
+                last7Ms += (end - maxOf(start, sevenDaysStart)).coerceAtLeast(0L)
+                val c = Calendar.getInstance().apply { timeInMillis = maxOf(start, sevenDaysStart) }
+                val daysAgo = ((todayStart - Calendar.getInstance().apply {
+                    timeInMillis = c.timeInMillis
+                    set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
+                }.timeInMillis) / 86_400_000L).toInt()
+                val idx = (6 - daysAgo).coerceIn(0, 6)
+                dayBuckets[idx] += dur / 60_000L
             }
         }
-        return false
+
+        val dailyList = (0..6).map { i ->
+            val cal = Calendar.getInstance().apply {
+                timeInMillis = sevenDaysStart + i * 86_400_000L
+            }
+            GhostDailyStat(dayLabels[cal.get(Calendar.DAY_OF_WEEK) - 1], dayBuckets[i])
+        }
+
+        return ComputedStats(
+            todayMin = todayMs / 60_000L,
+            last7Min = last7Ms / 60_000L,
+            allTimeMin = allMs / 60_000L,
+            sessionsCount = completedCount,
+            daily = dailyList
+        )
     }
 }

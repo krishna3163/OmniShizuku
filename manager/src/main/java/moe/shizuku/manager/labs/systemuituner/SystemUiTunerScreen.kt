@@ -195,9 +195,9 @@ fun SystemUiTunerScreen(
                 0 -> StatusBarTab(
                     snapshot = snapshot,
                     demoMode = demoMode,
-                    onToggleIcon = { slotKey, visible ->
+                    onToggleIcon = { slot, visible ->
                         val currentHidden = snapshot.iconBlacklist.split(',').filter { it.isNotBlank() }.toMutableSet()
-                        if (visible) currentHidden.remove(slotKey) else currentHidden.add(slotKey)
+                        if (visible) currentHidden.removeAll(slot.allKeys.toSet()) else currentHidden.addAll(slot.allKeys)
                         scope.launch {
                             val res = SystemUiTunerManager.setIconBlacklist(context, currentHidden)
                             Toast.makeText(context, tunerMsg(res), Toast.LENGTH_SHORT).show()
@@ -315,7 +315,7 @@ fun SystemUiTunerScreen(
 private fun StatusBarTab(
     snapshot: SystemUiSnapshot,
     demoMode: Boolean,
-    onToggleIcon: (String, Boolean) -> Unit,
+    onToggleIcon: (StatusBarIconSlot, Boolean) -> Unit,
     onToggleClockSeconds: (Boolean) -> Unit,
     onToggleBatteryPercent: (Boolean) -> Unit,
     onToggleDemoMode: (Boolean) -> Unit
@@ -337,9 +337,9 @@ private fun StatusBarTab(
             fontWeight = FontWeight.Bold
         )
         StatusBarIconSlot.entries.forEach { slot ->
-            val visible = slot.key !in hidden
+            val visible = slot.allKeys.none { it in hidden }
             TunerSwitchRow(slot.label, visible) { isVisible ->
-                onToggleIcon(slot.key, isVisible)
+                onToggleIcon(slot, isVisible)
             }
         }
     }

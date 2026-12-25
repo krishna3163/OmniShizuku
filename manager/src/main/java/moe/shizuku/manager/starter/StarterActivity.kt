@@ -82,8 +82,10 @@ class StarterActivity : AppActivity() {
         super.onCreate(savedInstanceState)
         moe.shizuku.manager.service.WatchdogManager.isStarterActive = true
 
-        // Arm adbd before the start flow: WRITE_SECURE_SETTINGS or Device Owner.
-        AdbArm.arm(this)
+        // Arm adbd off the main thread before the start flow: WRITE_SECURE_SETTINGS or Device Owner.
+        lifecycleScope.launch(Dispatchers.IO) {
+            runCatching { AdbArm.arm(applicationContext) }
+        }
 
         viewModel.output.observe(this) {
             val output = it.data.orEmpty().trim()
@@ -324,10 +326,12 @@ private class ViewModel(context: Context, root: Boolean, dhizuku: Boolean, host:
         postResult()
 
         viewModelScope.launch(Dispatchers.IO) {
-            if (!Shell.getShell().isRoot) {
-                Shell.getCachedShell()?.close()
+            val firstTryRoot = runCatching { Shell.getShell().isRoot }.getOrDefault(false)
+            if (!firstTryRoot) {
+                runCatching { Shell.getCachedShell()?.close() }
                 appendLine("\nCan't open root shell, try again...")
-                if (!Shell.getShell().isRoot) {
+                val secondTryRoot = runCatching { Shell.getShell().isRoot }.getOrDefault(false)
+                if (!secondTryRoot) {
                     appendLine("\nStill not :(")
                     postResult(NotRootedException())
                     return@launch

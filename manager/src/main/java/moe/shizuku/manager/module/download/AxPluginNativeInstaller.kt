@@ -46,7 +46,8 @@ object DefaultShizukuAccessChecker : ShizukuAccessChecker {
     }.getOrDefault(false)
 
     override fun hasPermission(): Boolean = runCatching {
-        Shizuku.pingBinder() && Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED
+        Shizuku.pingBinder() &&
+            (Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED || Shizuku.getUid() >= 0)
     }.getOrDefault(false)
 }
 

@@ -15,9 +15,11 @@ import android.provider.Settings
 import android.view.HapticFeedbackConstants
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -49,6 +51,11 @@ import androidx.compose.material.icons.outlined.Launch
 import androidx.compose.material.icons.outlined.Link
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Remove
+import androidx.compose.material.icons.outlined.Devices
+import androidx.compose.material.icons.outlined.MonitorHeart
+import androidx.compose.material.icons.outlined.Radar
+import androidx.compose.material.icons.outlined.Shield
+import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.Usb
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
@@ -164,75 +171,80 @@ fun MultiDeviceShizukuScreen(
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             // Current Shizuku Status
-            Card(
+            Surface(
                 modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(
-                    containerColor = if (ShizukuStateMachine.isRunning()) {
-                        androidx.compose.material3.MaterialTheme.colorScheme.primaryContainer
-                    } else {
-                        androidx.compose.material3.MaterialTheme.colorScheme.errorContainer
-                    }
-                )
+                shape = RoundedCornerShape(20.dp),
+                color = if (ShizukuStateMachine.isRunning()) {
+                    Color(0xFF1F2A38)
+                } else {
+                    androidx.compose.material3.MaterialTheme.colorScheme.errorContainer
+                },
+                border = BorderStroke(1.dp, androidx.compose.material3.MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
             ) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(16.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Surface(
+                        modifier = Modifier.size(40.dp),
+                        shape = CircleShape,
+                        color = if (ShizukuStateMachine.isRunning()) Color(0xFF22C55E).copy(alpha = 0.2f) else Color.White.copy(alpha = 0.14f)
                     ) {
-                        Icon(
-                            imageVector = if (ShizukuStateMachine.isRunning()) Icons.Outlined.CheckCircle else Icons.Outlined.Close,
-                            contentDescription = null,
-                            tint = if (ShizukuStateMachine.isRunning()) {
-                                androidx.compose.material3.MaterialTheme.colorScheme.onPrimaryContainer
-                            } else {
-                                androidx.compose.material3.MaterialTheme.colorScheme.onErrorContainer
-                            }
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = if (ShizukuStateMachine.isRunning()) Icons.Outlined.Shield else Icons.Outlined.Close,
+                                contentDescription = null,
+                                tint = if (ShizukuStateMachine.isRunning()) Color(0xFF4ADE80) else androidx.compose.material3.MaterialTheme.colorScheme.onErrorContainer,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                    }
+                    Spacer(Modifier.width(12.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        val statusTextColor = if (ShizukuStateMachine.isRunning()) {
+                            Color.White
+                        } else {
+                            androidx.compose.material3.MaterialTheme.colorScheme.onErrorContainer
+                        }
+                        Text(
+                            text = if (ShizukuStateMachine.isRunning()) "Shizuku Running" else "Shizuku Stopped",
+                            style = androidx.compose.material3.MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = statusTextColor
                         )
-                        Spacer(Modifier.width(12.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = if (ShizukuStateMachine.isRunning()) "Shizuku Running" else "Shizuku Stopped",
-                                style = androidx.compose.material3.MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.SemiBold,
-                                color = if (ShizukuStateMachine.isRunning()) {
-                                    androidx.compose.material3.MaterialTheme.colorScheme.onPrimaryContainer
-                                } else {
-                                    androidx.compose.material3.MaterialTheme.colorScheme.onErrorContainer
-                                }
-                            )
-                            Text(
-                                text = "Local server status",
-                                style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
-                                color = if (ShizukuStateMachine.isRunning()) {
-                                    androidx.compose.material3.MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.7f)
-                                } else {
-                                    androidx.compose.material3.MaterialTheme.colorScheme.onErrorContainer.copy(alpha = 0.7f)
-                                }
-                            )
-                        }
-                        OmniOutlinedButton(onClick = {
-                            view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
-                            // Open Shizuku settings
-                        }) {
-                            Text("Manage")
-                        }
+                        Text(
+                            text = "Local server status",
+                            style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
+                            color = statusTextColor.copy(alpha = 0.7f)
+                        )
+                    }
+                    OmniOutlinedButton(onClick = {
+                        view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                        showHealthDialog = true
+                    }) {
+                        Icon(Icons.Outlined.Tune, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("Manage")
                     }
                 }
             }
 
             // Health Summary
-            Card(
+            Surface(
                 modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(
-                    containerColor = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerHigh
-                )
+                shape = RoundedCornerShape(20.dp),
+                color = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerLow,
+                border = BorderStroke(1.dp, androidx.compose.material3.MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
-                    Text("Health Monitor", style = androidx.compose.material3.MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                    Spacer(Modifier.height(8.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Icon(Icons.Outlined.MonitorHeart, contentDescription = null, tint = androidx.compose.material3.MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
+                        Text("Health Monitor", style = androidx.compose.material3.MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    }
+                    Spacer(Modifier.height(12.dp))
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(16.dp)
+                        horizontalArrangement = Arrangement.SpaceEvenly
                     ) {
                         HealthStatItem(
                             label = "Total Runtime",
@@ -251,32 +263,41 @@ fun MultiDeviceShizukuScreen(
                             isError = healthStats.crashCount > 0
                         )
                     }
-                    Spacer(Modifier.height(8.dp))
+                    Spacer(Modifier.height(12.dp))
                     OmniLinearProgress(
                         progress = (healthStats.averageUptimeMinutes / 60f).coerceIn(0f, 1f),
                         modifier = Modifier.fillMaxWidth()
                     )
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        text = healthStats.currentSessionStart?.let { 
-                            val duration = (System.currentTimeMillis() - it) / 1000
-                            "Current session: ${duration / 3600}h ${(duration % 3600) / 60}m"
-                        } ?: "No active session",
-                        style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
-                        color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                    Spacer(Modifier.height(8.dp))
+                    Surface(
+                        shape = RoundedCornerShape(999.dp),
+                        color = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerHigh
+                    ) {
+                        Text(
+                            text = healthStats.currentSessionStart?.let {
+                                val duration = (System.currentTimeMillis() - it) / 1000
+                                "Current session: ${duration / 3600}h ${(duration % 3600) / 60}m"
+                            } ?: "No active session",
+                            style = androidx.compose.material3.MaterialTheme.typography.labelSmall,
+                            color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                        )
+                    }
                 }
             }
 
             // Connected Devices
-            Text("Connected Devices", style = androidx.compose.material3.MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-            
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Icon(Icons.Outlined.Devices, contentDescription = null, tint = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
+                Text("Connected Devices", style = androidx.compose.material3.MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            }
+
             if (devices.isEmpty()) {
-                Card(
+                Surface(
                     modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(
-                        containerColor = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerHigh
-                    )
+                    shape = RoundedCornerShape(20.dp),
+                    color = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerLow,
+                    border = BorderStroke(1.dp, androidx.compose.material3.MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
                 ) {
                     Column(
                         modifier = Modifier
@@ -284,26 +305,28 @@ fun MultiDeviceShizukuScreen(
                             .padding(24.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        Icon(Icons.Outlined.Link, contentDescription = null, tint = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(48.dp))
-                        Spacer(Modifier.height(16.dp))
+                        Icon(Icons.Outlined.Link, contentDescription = null, tint = androidx.compose.material3.MaterialTheme.colorScheme.primary, modifier = Modifier.size(44.dp))
+                        Spacer(Modifier.height(14.dp))
                         Text(
                             text = "No devices configured",
-                            style = androidx.compose.material3.MaterialTheme.typography.bodyLarge,
-                            color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant
+                            style = androidx.compose.material3.MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold
                         )
-                        Spacer(Modifier.height(8.dp))
+                        Spacer(Modifier.height(6.dp))
                         Text(
                             text = "Add a Shizuku device via USB, wireless ADB, or TCP/IP",
                             style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
-                            color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+                            color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         Spacer(Modifier.height(16.dp))
                         OmniTonalButton(
-                            onClick = { 
+                            onClick = {
                                 view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
-                                showAddDeviceDialog = true 
+                                showAddDeviceDialog = true
                             }
                         ) {
+                            Icon(Icons.Outlined.Link, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(6.dp))
                             Text("Add First Device")
                         }
                     }
@@ -352,11 +375,11 @@ fun MultiDeviceShizukuScreen(
             }
 
             // Discover Devices Section
-            Card(
+            Surface(
                 modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(
-                    containerColor = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerHigh
-                )
+                shape = RoundedCornerShape(20.dp),
+                color = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerLow,
+                border = BorderStroke(1.dp, androidx.compose.material3.MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     Row(
@@ -364,7 +387,18 @@ fun MultiDeviceShizukuScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("Discover Devices", style = androidx.compose.material3.MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Surface(
+                                modifier = Modifier.size(36.dp),
+                                shape = CircleShape,
+                                color = androidx.compose.material3.MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(Icons.Outlined.Radar, contentDescription = null, tint = androidx.compose.material3.MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
+                                }
+                            }
+                            Text("Discover Devices", style = androidx.compose.material3.MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                        }
                         if (discovering) {
                             CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
                         } else {
@@ -383,8 +417,8 @@ fun MultiDeviceShizukuScreen(
                                     }
                                 }
                             ) {
-                                Icon(Icons.Outlined.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
-                                Spacer(Modifier.width(8.dp))
+                                Icon(Icons.Outlined.Radar, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(6.dp))
                                 Text("Scan Network")
                             }
                         }

@@ -80,7 +80,10 @@ enum class Detail(
     WALLPAPER,
     WALLPAPER_LABS,
     SETTINGS_ASSISTANT,
-    GHOST_NETWORK_CONTROLLER;
+    GHOST_NETWORK_CONTROLLER,
+    LOCATION_SIMULATION,
+    SIGNAL_LOCK,
+    OMNI_PLUS_SUITE;
 
     companion object {
         fun of(feature: AppToggleFeature): Detail? = entries.firstOrNull { it.feature == feature }

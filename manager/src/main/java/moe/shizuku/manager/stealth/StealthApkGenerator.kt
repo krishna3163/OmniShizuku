@@ -465,6 +465,8 @@ object StealthApkGenerator {
         taskerSuffixUtf16: ByteArray,
         appName: String
     ): ByteArray {
+        val maxEntryBytes = 64L * 1024L * 1024L
+        require(entry.size <= maxEntryBytes) { "APK entry ${entry.name} exceeds 64 MiB limit" }
         val raw = zf.getInputStream(entry).use { it.readBytes() }
         // Never modify nested compatibility stub APKs so their signatures stay intact
         if (entry.name.startsWith("assets/") && entry.name.endsWith(".apk", ignoreCase = true)) {

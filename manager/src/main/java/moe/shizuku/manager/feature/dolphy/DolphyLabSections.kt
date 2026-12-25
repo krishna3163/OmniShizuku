@@ -52,7 +52,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -318,7 +318,7 @@ fun DolphyPluginStoreAndInstalledSection(
         }
 
         if (loadingCatalog || previewLoading) {
-            LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+            LinearWavyProgressIndicator(modifier = Modifier.fillMaxWidth())
         }
         if (catalogWarning != null && !showInstalledOnly) {
             Text(
@@ -823,8 +823,8 @@ private fun RenderDolphyUiNode(
         }
         is DolphyUiNode.ProgressNode -> Column {
             if (node.label != null) Text(node.label, style = MaterialTheme.typography.bodySmall)
-            if (node.progress != null) LinearProgressIndicator(progress = { node.progress }, modifier = Modifier.fillMaxWidth())
-            else LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+            if (node.progress != null) LinearWavyProgressIndicator(progress = { node.progress }, modifier = Modifier.fillMaxWidth())
+            else LinearWavyProgressIndicator(modifier = Modifier.fillMaxWidth())
         }
         DolphyUiNode.DividerNode -> HorizontalDivider()
     }

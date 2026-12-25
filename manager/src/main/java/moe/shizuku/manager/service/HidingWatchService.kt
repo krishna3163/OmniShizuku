@@ -166,6 +166,7 @@ class HidingWatchService : Service() {
         super.onCreate()
         running.set(true)
         channel()
+        ensureForeground()
 
         // Asked for once, quietly, the first time the watch runs. Both are shell commands, so
         // there is no dialog to show and nothing for the user to decide: a list was switched on,
@@ -180,15 +181,19 @@ class HidingWatchService : Service() {
     }
 
     private fun ensureForeground() {
-        val notification = notification(
+        val built = notification(
             hidingFor = holding.get(),
             paused = Hiding.isPaused(),
             forcingDark = ForceDark.isApplied()
         )
-        if (notification == null) {
-            Diag.warn(TAG, "failed to build foreground notification for HidingWatchService")
-            stopSelf()
-            return
+        val shouldStop = built == null
+        val foregroundNotification = built ?: NotificationCompat.Builder(this, CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_system_icon)
+            .setContentTitle(getString(R.string.app_name))
+            .setOngoing(true)
+            .build()
+        if (shouldStop) {
+            Diag.warn(TAG, "failed to build foreground notification for HidingWatchService; using fallback")
         }
         // The special-use type arrived with Android 14 (API 34); below it the single-argument call
         // is used to prevent foregroundServiceType compatibility crashes.
@@ -196,14 +201,18 @@ class HidingWatchService : Service() {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
                 startForeground(
                     NOTIFICATION_ID,
-                    notification,
+                    foregroundNotification,
                     ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
                 )
             } else {
-                startForeground(NOTIFICATION_ID, notification)
+                startForeground(NOTIFICATION_ID, foregroundNotification)
             }
         }.onFailure { err ->
             Diag.warn(TAG, "failed to promote HidingWatchService to foreground", err)
+            stopSelf()
+            return
+        }
+        if (shouldStop) {
             stopSelf()
         }
     }

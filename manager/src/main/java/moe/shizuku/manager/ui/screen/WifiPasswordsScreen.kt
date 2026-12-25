@@ -338,7 +338,7 @@ fun WifiPasswordsScreen(bottomPadding: Dp, onBack: () -> Unit) {
             windowInsets = WindowInsets(0.dp, 0.dp, 0.dp, 0.dp),
             navigationIcon = {
                 IconButton(onClick = onBack) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null)
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
                 }
             },
             actions = {
@@ -812,7 +812,8 @@ fun WifiPasswordsScreen(bottomPadding: Dp, onBack: () -> Unit) {
             text = {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     qrBitmap?.let { bitmap ->
-                        Image(bitmap.asImageBitmap(), contentDescription = "Wi-Fi QR code for ${network.ssid}", modifier = Modifier.size(240.dp))
+                        val imageBitmap = remember(bitmap) { bitmap.asImageBitmap() }
+                        Image(imageBitmap, contentDescription = "Wi-Fi QR code for ${network.ssid}", modifier = Modifier.size(240.dp))
                     } ?: run {
                         Text("Could not create a QR code for this network.")
                     }
@@ -1148,7 +1149,7 @@ private fun SearchField(query: String, onQuery: (String) -> Unit) {
         trailingIcon = {
             if (query.isNotEmpty()) {
                 IconButton(onClick = { onQuery("") }) {
-                    Icon(Icons.Filled.Close, contentDescription = null)
+                    Icon(Icons.Filled.Close, contentDescription = "Clear search")
                 }
             }
         },
@@ -1256,7 +1257,20 @@ private fun writeFile(context: Context, uri: Uri, bytes: ByteArray): Boolean = r
 }.getOrDefault(false)
 
 private fun readFile(context: Context, uri: Uri): ByteArray? = runCatching {
-    context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+    val maxBytes = 8 * 1024 * 1024
+    context.contentResolver.openInputStream(uri)?.use { input ->
+        val out = java.io.ByteArrayOutputStream()
+        val buf = ByteArray(8192)
+        var total = 0
+        while (true) {
+            val n = input.read(buf)
+            if (n <= 0) break
+            total += n
+            require(total <= maxBytes) { "File exceeds 8 MiB limit" }
+            out.write(buf, 0, n)
+        }
+        out.toByteArray()
+    }
 }.getOrNull()
 
 private fun copyPassword(context: Context, label: String, value: String): Boolean =

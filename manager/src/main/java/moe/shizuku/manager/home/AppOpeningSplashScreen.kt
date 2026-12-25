@@ -445,6 +445,10 @@ private fun CustomSplashAnimation(
                 onAnimationEnd()
             }
         }
+        LaunchedEffect(resolvedPath) {
+            delay(3500)
+            onAnimationEnd()
+        }
         val surfaceColor = MaterialTheme.colorScheme.surface
         com.airbnb.lottie.compose.LottieAnimation(
             composition = composition,

@@ -145,22 +145,8 @@ internal object QuickTilesActionHelpers {
      * Executes a shell command via Shizuku if binder is alive and permission granted.
      * Uses reflection on Shizuku.newProcess so compilation stays resilient across Shizuku API versions.
      */
-    fun runShizukuShell(command: String): Boolean {
-        if (!isShizukuReady()) return false
-        return runCatching {
-            val method = Shizuku::class.java.getDeclaredMethod(
-                "newProcess",
-                Array<String>::class.java,
-                Array<String>::class.java,
-                String::class.java
-            )
-            method.isAccessible = true
-            val process = method.invoke(null, arrayOf("sh", "-c", command), null, null) as? Process
-                ?: return false
-            val exitCode = process.waitFor()
-            exitCode == 0
-        }.getOrDefault(false)
-    }
+    fun runShizukuShell(command: String): Boolean =
+        moe.shizuku.manager.labs.common.LabsShellHelper.runShizukuShell(command)
 
     fun toast(context: Context, message: String) {
         runCatching {

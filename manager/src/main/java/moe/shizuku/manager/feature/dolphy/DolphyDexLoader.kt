@@ -38,10 +38,14 @@ class DolphyDexLoader(
         }
     }
 
+    @Synchronized
     fun loadDexBase64(alias: String, base64Data: String, expectedSha256: String?): Boolean {
         requireDexPermission()
         require(alias.isNotBlank()) { "DEX alias must not be blank" }
         val raw = Base64.decode(base64Data.trim(), Base64.DEFAULT)
+        if (raw.isEmpty() || raw.size > MAX_DEX_BYTES) {
+            throw SecurityException("DEX payload size out of allowed bounds (${raw.size} bytes)")
+        }
         val actualSha = computeSha256(raw)
         verifySha256(actualSha, expectedSha256)
 
@@ -49,6 +53,9 @@ class DolphyDexLoader(
         val baseDir = File(context.codeCacheDir, "dolphy_dex/$safePluginId").apply { mkdirs() }
         val optDir = File(baseDir, "opt").apply { mkdirs() }
         val dexFile = File(baseDir, "${alias.replace(Regex("[^a-zA-Z0-9._-]"), "_")}_$actualSha.dex")
+        if (!dexFile.canonicalPath.startsWith(baseDir.canonicalPath + File.separator)) {
+            throw SecurityException("Rejected DEX path outside plugin cache directory")
+        }
 
         if (!dexFile.exists() || dexFile.length() != raw.size.toLong()) {
             dexFile.writeBytes(raw)
@@ -71,6 +78,7 @@ class DolphyDexLoader(
         return true
     }
 
+    @Synchronized
     fun newInstance(alias: String, className: String, vararg args: Any?): Int {
         requireDexPermission()
         val loader = loaders[alias]
@@ -88,6 +96,7 @@ class DolphyDexLoader(
         return handle
     }
 
+    @Synchronized
     fun invoke(handle: Int, methodName: String, vararg args: Any?): Any? {
         requireDexPermission()
         val target = instances[handle]
@@ -97,6 +106,7 @@ class DolphyDexLoader(
         return method.invoke(target, *args)
     }
 
+    @Synchronized
     fun close() {
         instances.clear()
         loaders.clear()
@@ -114,15 +124,23 @@ class DolphyDexLoader(
     }
 
     companion object {
+        const val MAX_DEX_BYTES = 16 * 1024 * 1024
+
         fun computeSha256(bytes: ByteArray): String {
             val digest = MessageDigest.getInstance("SHA-256").digest(bytes)
             return digest.joinToString("") { "%02x".format(it) }
         }
 
         fun verifySha256(actualSha256: String, expectedSha256: String?) {
-            if (!expectedSha256.isNullOrBlank() && !actualSha256.equals(expectedSha256.trim(), ignoreCase = true)) {
+            val expected = expectedSha256?.trim()?.lowercase()
+            if (expected.isNullOrBlank()) {
+                throw SecurityException("DEX SHA-256 digest is required and cannot be blank")
+            }
+            val actualBytes = actualSha256.trim().lowercase().toByteArray(Charsets.UTF_8)
+            val expectedBytes = expected.toByteArray(Charsets.UTF_8)
+            if (!MessageDigest.isEqual(actualBytes, expectedBytes)) {
                 throw SecurityException(
-                    "DEX SHA-256 verification failed: expected ${expectedSha256.take(12)}…, got ${actualSha256.take(12)}…"
+                    "DEX SHA-256 verification failed: expected ${expected.take(12)}…, got ${actualSha256.take(12)}…"
                 )
             }
         }

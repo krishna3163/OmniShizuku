@@ -261,12 +261,14 @@ class EssentialsAccessibilityService : AccessibilityService() {
             instance?.smartPixels?.setScreenCaptureActive(active)
         }
 
+        private val lockExecutor = java.util.concurrent.Executors.newSingleThreadExecutor()
+
         fun lockScreenNow(): Boolean {
             if (instance?.performLockAction() == true) return true
             if (runCatching { Shizuku.pingBinder() }.getOrDefault(false)) {
-                Thread {
+                lockExecutor.execute {
                     runCatching { AgyCliEngine.executePrivilegedShell("input keyevent 26") }
-                }.apply { isDaemon = true }.start()
+                }
                 return true
             }
             return false

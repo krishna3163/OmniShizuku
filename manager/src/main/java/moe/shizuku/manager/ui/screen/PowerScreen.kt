@@ -3,26 +3,52 @@ package moe.shizuku.manager.ui.screen
 import android.os.Build
 import android.widget.Toast
 import androidx.annotation.StringRes
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.outlined.Bolt
+import androidx.compose.material.icons.outlined.Build
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.PlayArrow
+import androidx.compose.material.icons.outlined.PowerSettingsNew
+import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material.icons.outlined.RestartAlt
+import androidx.compose.material.icons.outlined.ScreenLockPortrait
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.Shield
+import androidx.compose.material.icons.outlined.Terminal
+import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -378,7 +404,7 @@ fun PowerScreen(bottomPadding: Dp, onBack: () -> Unit) {
             windowInsets = WindowInsets(0.dp, 0.dp, 0.dp, 0.dp),
             navigationIcon = {
                 IconButton(onClick = onBack) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null)
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
                 }
             }
         )
@@ -401,22 +427,36 @@ fun PowerScreen(bottomPadding: Dp, onBack: () -> Unit) {
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 item {
-                    Text(
-                        text = stringResource(
-                            when {
-                                running -> R.string.power_description
-                                rooted -> R.string.power_needs_shizuku_rooted
-                                else -> R.string.power_needs_shizuku
-                            }
-                        ),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = if (running || rooted) {
-                            MaterialTheme.colorScheme.onSurfaceVariant
-                        } else {
-                            MaterialTheme.colorScheme.error
-                        },
-                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp)
-                    )
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(16.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerLow,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Icon(
+                                Icons.Outlined.Info,
+                                contentDescription = null,
+                                tint = if (running || rooted) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Text(
+                                text = stringResource(
+                                    when {
+                                        running -> R.string.power_description
+                                        rooted -> R.string.power_needs_shizuku_rooted
+                                        else -> R.string.power_needs_shizuku
+                                    }
+                                ),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = if (running || rooted) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error
+                            )
+                        }
+                    }
                 }
 
                 PowerSection.entries.forEach { section ->
@@ -426,41 +466,134 @@ fun PowerScreen(bottomPadding: Dp, onBack: () -> Unit) {
                     if (actions.isEmpty()) return@forEach
 
                     item {
-                        Text(
-                            text = stringResource(section.titleRes),
-                            style = MaterialTheme.typography.titleSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
                             modifier = Modifier.padding(start = 4.dp, top = 8.dp)
-                        )
+                        ) {
+                            Icon(
+                                if (section == PowerSection.MAIN) Icons.Outlined.Bolt else Icons.Outlined.Settings,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Text(
+                                text = stringResource(section.titleRes),
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
                     }
 
                     item {
-                        SegmentedColumn(modifier = Modifier.fillMaxWidth()) {
-                            actions.forEach { action ->
-                                val reason = unavailableReason(action, running, rooted, admin)
-                                item {
-                                    SegmentedListItem(
-                                        headlineContent = { Text(stringResource(action.titleRes)) },
-                                        // A row that cannot act is shown as one, with the
-                                        // reason under it: a tap that does nothing is worse than
-                                        // a row that says why it cannot.
-                                        supportingContent = {
-                                            Column {
-                                                Text(stringResource(action.summaryRes))
-                                                reason?.let {
-                                                    Text(
-                                                        text = stringResource(it),
-                                                        color = MaterialTheme.colorScheme.error
-                                                    )
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            actions.chunked(2).forEach { rowActions ->
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    rowActions.forEach { action ->
+                                        val reason = unavailableReason(action, running, rooted, admin)
+                                        val enabled = reason == null
+                                        val (actionIcon, accent) = powerActionVisual(action)
+                                        Surface(
+                                            modifier = Modifier.weight(1f),
+                                            shape = RoundedCornerShape(18.dp),
+                                            color = accent.copy(alpha = 0.08f),
+                                            border = BorderStroke(1.dp, accent.copy(alpha = 0.35f)),
+                                            onClick = {
+                                                if (enabled) {
+                                                    if (action.confirmRes != null) confirming = action
+                                                    else send(action)
                                                 }
                                             }
-                                        },
-                                        enabled = reason == null,
-                                        onClick = {
-                                            if (action.confirmRes != null) confirming = action
-                                            else send(action)
+                                        ) {
+                                            Column(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .padding(14.dp),
+                                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                                            ) {
+                                                Row(
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                                ) {
+                                                    Surface(
+                                                        modifier = Modifier.size(34.dp),
+                                                        shape = RoundedCornerShape(10.dp),
+                                                        color = accent.copy(alpha = 0.22f)
+                                                    ) {
+                                                        Box(contentAlignment = Alignment.Center) {
+                                                            Icon(actionIcon, contentDescription = null, tint = accent, modifier = Modifier.size(18.dp))
+                                                        }
+                                                    }
+                                                    Text(
+                                                        text = stringResource(action.titleRes),
+                                                        style = MaterialTheme.typography.titleSmall,
+                                                        fontWeight = FontWeight.Bold,
+                                                        maxLines = 2
+                                                    )
+                                                }
+                                                Text(
+                                                    text = stringResource(action.summaryRes),
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                    maxLines = 3
+                                                )
+                                                if (reason != null) {
+                                                    Surface(
+                                                        shape = RoundedCornerShape(10.dp),
+                                                        color = Color(0xFF78350F).copy(alpha = 0.45f),
+                                                        modifier = Modifier.fillMaxWidth()
+                                                    ) {
+                                                        Row(
+                                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+                                                            verticalAlignment = Alignment.CenterVertically,
+                                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                                        ) {
+                                                            Icon(Icons.Outlined.WarningAmber, contentDescription = null, tint = Color(0xFFFBBF24), modifier = Modifier.size(14.dp))
+                                                            Text(
+                                                                text = stringResource(reason),
+                                                                style = MaterialTheme.typography.labelSmall,
+                                                                color = Color(0xFFFEF3C7)
+                                                            )
+                                                        }
+                                                    }
+                                                } else if (action == PowerAction.POWER_OFF) {
+                                                    Button(
+                                                        onClick = {
+                                                            if (action.confirmRes != null) confirming = action
+                                                            else send(action)
+                                                        },
+                                                        shape = RoundedCornerShape(999.dp),
+                                                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFEF4444), contentColor = Color.White),
+                                                        modifier = Modifier.fillMaxWidth()
+                                                    ) {
+                                                        Icon(Icons.Outlined.PlayArrow, contentDescription = null, modifier = Modifier.size(16.dp))
+                                                        Spacer(Modifier.width(4.dp))
+                                                        Text("Run")
+                                                    }
+                                                } else {
+                                                    FilledTonalButton(
+                                                        onClick = {
+                                                            if (action.confirmRes != null) confirming = action
+                                                            else send(action)
+                                                        },
+                                                        shape = RoundedCornerShape(999.dp),
+                                                        modifier = Modifier.fillMaxWidth()
+                                                    ) {
+                                                        Icon(Icons.Outlined.PlayArrow, contentDescription = null, modifier = Modifier.size(16.dp))
+                                                        Spacer(Modifier.width(4.dp))
+                                                        Text("Run")
+                                                    }
+                                                }
+                                            }
                                         }
-                                    )
+                                    }
+                                    if (rowActions.size == 1) {
+                                        Spacer(modifier = Modifier.weight(1f))
+                                    }
                                 }
                             }
                         }
@@ -475,4 +608,18 @@ fun PowerScreen(bottomPadding: Dp, onBack: () -> Unit) {
             )
         }
     }
+}
+
+private fun powerActionVisual(action: PowerAction): Pair<ImageVector, Color> = when (action) {
+    PowerAction.REBOOT -> Icons.Outlined.RestartAlt to Color(0xFF8B5CF6)
+    PowerAction.RECOVERY -> Icons.Outlined.Build to Color(0xFF60A5FA)
+    PowerAction.BOOTLOADER -> Icons.Outlined.Terminal to Color(0xFF38BDF8)
+    PowerAction.RESTART_SYSTEM_UI -> Icons.Outlined.Refresh to Color(0xFF34D399)
+    PowerAction.LOCK -> Icons.Outlined.Lock to Color(0xFF818CF8)
+    PowerAction.SCREEN_OFF -> Icons.Outlined.ScreenLockPortrait to Color(0xFF60A5FA)
+    PowerAction.POWER_OFF -> Icons.Outlined.PowerSettingsNew to Color(0xFFEF4444)
+    PowerAction.SOFT_REBOOT -> Icons.Outlined.RestartAlt to Color(0xFFA78BFA)
+    PowerAction.FASTBOOTD -> Icons.Outlined.Terminal to Color(0xFF38BDF8)
+    PowerAction.SAFE_MODE -> Icons.Outlined.Shield to Color(0xFF34D399)
+    PowerAction.DOWNLOAD -> Icons.Outlined.Bolt to Color(0xFF60A5FA)
 }

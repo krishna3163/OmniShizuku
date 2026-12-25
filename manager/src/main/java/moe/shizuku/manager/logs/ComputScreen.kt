@@ -509,18 +509,16 @@ fun ComputScreen(
 
             if (hasFailed && !cancelled && ModuleSettings.isComputAiExplainEnabled()) {
                 val apiKey = ModuleSettings.getComputApiKey()
-                if (apiKey.isNotBlank()) {
-                    scope.launch {
-                        isExplaining = true
-                        showGeminiSection = true
-                        aiExplanation = AiExplainUtil.explainFailure(
-                            contextStr = "OmniShizuku Comput Console Shell Command Execution",
-                            inputDetail = cmd,
-                            outputLog = result,
-                            apiKey = apiKey
-                        )
-                        isExplaining = false
-                    }
+                scope.launch {
+                    isExplaining = true
+                    showGeminiSection = true
+                    aiExplanation = AiExplainUtil.explainFailure(
+                        contextStr = "OmniShizuku Comput Console Shell Command Execution",
+                        inputDetail = cmd,
+                        outputLog = result,
+                        apiKey = apiKey
+                    )
+                    isExplaining = false
                 }
             }
         }
@@ -549,18 +547,16 @@ fun ComputScreen(
 
                 if (hasFailed && ModuleSettings.isComputAiExplainEnabled()) {
                     val apiKey = ModuleSettings.getComputApiKey()
-                    if (apiKey.isNotBlank()) {
-                        scope.launch {
-                            isExplaining = true
-                            showGeminiSection = true
-                            aiExplanation = AiExplainUtil.explainFailure(
-                                contextStr = "OmniShizuku Macro Command Execution ($macroName - $cmd)",
-                                inputDetail = cmd,
-                                outputLog = result,
-                                apiKey = apiKey
-                            )
-                            isExplaining = false
-                        }
+                    scope.launch {
+                        isExplaining = true
+                        showGeminiSection = true
+                        aiExplanation = AiExplainUtil.explainFailure(
+                            contextStr = "OmniShizuku Macro Command Execution ($macroName - $cmd)",
+                            inputDetail = cmd,
+                            outputLog = result,
+                            apiKey = apiKey
+                        )
+                        isExplaining = false
                     }
                 }
             }
@@ -1023,20 +1019,7 @@ fun ComputScreen(
                     showGeminiSection = showGeminiSection,
                     isExplaining = isExplaining,
                     onToggleGemini = {
-                        val activeKey = moe.shizuku.manager.commandium.AiProviderRepository.getActiveKey()
-                        if (activeKey.isBlank()) {
-                            scope.launch {
-                                val action = snackbarHostState.showSnackbar(
-                                    message = context.getString(R.string.comput_ai_no_active_toast),
-                                    actionLabel = "Configure",
-                                    withDismissAction = true,
-                                    duration = SnackbarDuration.Long
-                                )
-                                if (action == SnackbarResult.ActionPerformed) {
-                                    showAiManager = true
-                                }
-                            }
-                        } else if (!showGeminiSection && aiExplanation.isBlank() && !isExplaining) {
+                        if (!showGeminiSection && aiExplanation.isBlank() && !isExplaining) {
                             triggerGeminiExplanation()
                         } else {
                             showGeminiSection = !showGeminiSection

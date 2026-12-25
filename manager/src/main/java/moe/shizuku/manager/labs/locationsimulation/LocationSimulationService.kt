@@ -1,0 +1,126 @@
+// SPDX-FileCopyrightText: 2026 Krishna Kumar
+// SPDX-License-Identifier: GPL-3.0-only
+package moe.shizuku.manager.labs.locationsimulation
+
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.app.Service
+import android.content.Context
+import android.content.Intent
+import android.os.Build
+import android.os.IBinder
+import androidx.core.app.NotificationCompat
+import moe.shizuku.manager.R
+
+/**
+ * Foreground service hosting transparent mock-location simulation with an ongoing notification
+ * and a functional Stop action. Never silently resumes with invalid or missing coordinates.
+ */
+class LocationSimulationService : Service() {
+    private lateinit var engine: LocationSimulationEngine
+    private lateinit var controller: LocationSimulationController
+
+    override fun onCreate() {
+        super.onCreate()
+        engine = LocationSimulationEngine(this)
+        controller = LocationSimulationController(engine)
+        ensureChannel()
+    }
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        when (intent?.action) {
+            ACTION_STOP -> {
+                controller.stop()
+                stopForeground(STOP_FOREGROUND_REMOVE)
+                stopSelf()
+                return START_NOT_STICKY
+            }
+            ACTION_START_FIXED -> {
+                val lat = intent.getDoubleExtra(EXTRA_LAT, Double.NaN)
+                val lon = intent.getDoubleExtra(EXTRA_LON, Double.NaN)
+                val label = intent.getStringExtra(EXTRA_LABEL).orEmpty()
+                val coord = SimulatedCoordinate(lat, lon)
+                if (!coord.isValid) {
+                    stopSelf()
+                    return START_NOT_STICKY
+                }
+                startForeground(NOTIFICATION_ID, buildNotification("Simulating ${label.ifBlank { "%.4f, %.4f".format(lat, lon) }}"))
+                val state = controller.startFixed(coord, label)
+                if (state.status != LocationSimulationStatus.ACTIVE) {
+                    stopForeground(STOP_FOREGROUND_REMOVE)
+                    stopSelf()
+                }
+                return START_NOT_STICKY
+            }
+            else -> return START_NOT_STICKY
+        }
+    }
+
+    override fun onDestroy() {
+        controller.stop()
+        super.onDestroy()
+    }
+
+    override fun onBind(intent: Intent?): IBinder? = null
+
+    private fun ensureChannel() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val nm = getSystemService(NotificationManager::class.java) ?: return
+            nm.createNotificationChannel(
+                NotificationChannel(
+                    CHANNEL_ID,
+                    "Location Simulation",
+                    NotificationManager.IMPORTANCE_LOW
+                )
+            )
+        }
+    }
+
+    private fun buildNotification(contentText: String): Notification {
+        val stopIntent = Intent(this, LocationSimulationService::class.java).setAction(ACTION_STOP)
+        val stopPending = PendingIntent.getService(
+            this,
+            0,
+            stopIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        return NotificationCompat.Builder(this, CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_system_icon)
+            .setContentTitle("OmniShizuku Location Simulation")
+            .setContentText(contentText)
+            .setOngoing(true)
+            .addAction(0, "Stop", stopPending)
+            .build()
+    }
+
+    companion object {
+        private const val CHANNEL_ID = "omni_location_simulation"
+        private const val NOTIFICATION_ID = 4912
+        const val ACTION_START_FIXED = "moe.shizuku.manager.action.LOCATION_SIM_START_FIXED"
+        const val ACTION_STOP = "moe.shizuku.manager.action.LOCATION_SIM_STOP"
+        const val EXTRA_LAT = "extra_lat"
+        const val EXTRA_LON = "extra_lon"
+        const val EXTRA_LABEL = "extra_label"
+
+        fun startFixed(context: Context, coordinate: SimulatedCoordinate, label: String = "") {
+            if (!coordinate.isValid) return
+            val intent = Intent(context, LocationSimulationService::class.java)
+                .setAction(ACTION_START_FIXED)
+                .putExtra(EXTRA_LAT, coordinate.latitude)
+                .putExtra(EXTRA_LON, coordinate.longitude)
+                .putExtra(EXTRA_LABEL, label)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                context.startForegroundService(intent)
+            } else {
+                context.startService(intent)
+            }
+        }
+
+        fun stop(context: Context) {
+            val intent = Intent(context, LocationSimulationService::class.java).setAction(ACTION_STOP)
+            context.startService(intent)
+        }
+    }
+}

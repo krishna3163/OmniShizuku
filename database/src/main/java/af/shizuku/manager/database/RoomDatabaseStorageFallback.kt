@@ -36,7 +36,7 @@ internal fun <T : RoomDatabase> buildRoomDatabaseWithStorageFallback(
         }
         if (parent == null || parent.exists()) {
             return Room.databaseBuilder(ctx, klass, databaseName)
-                .fallbackToDestructiveMigration()
+                .fallbackToDestructiveMigrationOnDowngrade(dropAllTables = true)
                 .apply { if (migrations.isNotEmpty()) addMigrations(*migrations) }
                 .build()
         }
@@ -45,6 +45,6 @@ internal fun <T : RoomDatabase> buildRoomDatabaseWithStorageFallback(
 
     Timber.tag(logTag).e("All storage contexts failed; falling back to in-memory database")
     return Room.inMemoryDatabaseBuilder(context.applicationContext, klass)
-        .fallbackToDestructiveMigration()
+        .fallbackToDestructiveMigrationOnDowngrade(dropAllTables = true)
         .build()
 }

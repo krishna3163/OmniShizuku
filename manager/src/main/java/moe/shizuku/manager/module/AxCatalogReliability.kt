@@ -173,7 +173,7 @@ object AxCatalogReliability {
             ".rar", ".7z", ".tar", ".gz" ->
                 CatalogAssetKind.UNSUPPORTED_ARCHIVE to CatalogCompatibilityStatus.UNSUPPORTED_FORMAT
             ".bin", ".dll", ".lua", ".data", "" -> {
-                if (lower.startsWith("http://") || lower.startsWith("https://")) {
+                if (moe.shizuku.manager.utils.UrlSecurity.isAllowedNetworkUrl(lower)) {
                     CatalogAssetKind.INFO_PAGE_NOT_ARCHIVE to CatalogCompatibilityStatus.NOT_TESTED
                 } else {
                     CatalogAssetKind.BINARY_UNSUPPORTED to CatalogCompatibilityStatus.UNSUPPORTED_FORMAT
@@ -223,7 +223,7 @@ object AxCatalogReliability {
             }
             val name = obj.optString("name").trim()
             val url = obj.optString("url").trim()
-            if (name.isEmpty() || url.isEmpty() || !(url.startsWith("https://") || url.startsWith("http://"))) {
+            if (name.isEmpty() || url.isEmpty() || !moe.shizuku.manager.utils.UrlSecurity.isAllowedNetworkUrl(url)) {
                 skipped++
                 continue
             }

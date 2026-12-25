@@ -94,7 +94,8 @@ android {
         buildConfigField "boolean", "SHIZUKU_COMPAT_BUILD", "${isShizukuCompat}"
         manifestPlaceholders = [
             glitchtipRelease: "${versionName}+${versionCode}",
-            glitchtipEnvironment: resolvedChannel.toLowerCase(java.util.Locale.ROOT)
+            glitchtipEnvironment: resolvedChannel.toLowerCase(java.util.Locale.ROOT),
+            sentryDsn: System.getenv("SENTRY_DSN") ?: (findProperty("sentryDsn")?.toString() ?: "")
         ]
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         externalNativeBuild {
@@ -308,11 +309,12 @@ dependencies {
     implementation 'androidx.browser:browser:1.10.0'
     implementation 'androidx.core:core-ktx:1.19.0-rc01'
     implementation 'androidx.fragment:fragment-ktx:1.9.1'
-    implementation 'androidx.lifecycle:lifecycle-runtime-compose:2.11.0-rc01'
-    implementation 'androidx.lifecycle:lifecycle-process:2.11.0-rc01'
-    implementation 'androidx.lifecycle:lifecycle-viewmodel-ktx:2.11.0-rc01'
-    implementation 'androidx.lifecycle:lifecycle-viewmodel-compose:2.8.7'
-    implementation 'androidx.lifecycle:lifecycle-livedata-ktx:2.11.0-rc01'
+    def lifecycle_version = "2.11.0-rc01"
+    implementation "androidx.lifecycle:lifecycle-runtime-compose:$lifecycle_version"
+    implementation "androidx.lifecycle:lifecycle-process:$lifecycle_version"
+    implementation "androidx.lifecycle:lifecycle-viewmodel-ktx:$lifecycle_version"
+    implementation "androidx.lifecycle:lifecycle-viewmodel-compose:$lifecycle_version"
+    implementation "androidx.lifecycle:lifecycle-livedata-ktx:$lifecycle_version"
     implementation 'androidx.preference:preference-ktx:1.2.1'
     implementation 'androidx.work:work-runtime-ktx:2.12.0'
 

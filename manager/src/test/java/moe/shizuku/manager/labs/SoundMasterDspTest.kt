@@ -1,6 +1,7 @@
 package moe.shizuku.manager.labs
 
 import moe.shizuku.manager.labs.soundmaster.AutoEqRepository
+import moe.shizuku.manager.labs.soundmaster.BassBoostConfig
 import moe.shizuku.manager.labs.soundmaster.BiquadFilter
 import moe.shizuku.manager.labs.soundmaster.BiquadFilterType
 import moe.shizuku.manager.labs.soundmaster.BrickwallLimiter
@@ -9,6 +10,8 @@ import moe.shizuku.manager.labs.soundmaster.DynamicRangeCompressor
 import moe.shizuku.manager.labs.soundmaster.EqBandMode
 import moe.shizuku.manager.labs.soundmaster.FftAnalyzer
 import moe.shizuku.manager.labs.soundmaster.LimiterConfig
+import moe.shizuku.manager.labs.soundmaster.OutputProfileType
+import moe.shizuku.manager.labs.soundmaster.SoundMasterEngine
 import moe.shizuku.manager.labs.soundmaster.SoundMasterPresets
 import moe.shizuku.manager.labs.soundmaster.WavConvolver
 import org.junit.Assert.assertEquals
@@ -120,5 +123,39 @@ class SoundMasterDspTest {
         assertEquals(2, target.filters.size)
         assertEquals(BiquadFilterType.LOW_SHELF, target.filters[0].filterType)
         assertEquals(3200f, target.filters[1].frequencyHz, 0.01f)
+    }
+
+    @Test
+    fun dynamicBassBoost_boostsSubBassAndCurveReflectsGain() {
+        val flatBands = SoundMasterPresets.createBands(EqBandMode.BANDS_10, SoundMasterPresets.FLAT.gains10BandDb)
+        val bassCfg = BassBoostConfig(enabled = true, strengthPercent = 100, frequencyHz = 90f, driveDb = 8.0f)
+        val curve = SoundMasterEngine.computeCombinedCurve(flatBands, bassCfg, preampDb = 0f)
+        val subBassDb = curve.first { it.first >= 40f }.second
+        val trebleDb = curve.last { it.first <= 10000f }.second
+        assertTrue("Expected sub-bass boost > 4 dB, got $subBassDb", subBassDb > 4.0f)
+        assertTrue("Expected sub-bass > treble, got sub=$subBassDb treble=$trebleDb", subBassDb > trebleDb + 3.0f)
+    }
+
+    @Test
+    fun wavConvolver_convolveDirectAppliesImpulseWetMix() {
+        val input = floatArrayOf(1f, 0f, 0f, 0f)
+        val ir = floatArrayOf(0.5f, 0.25f)
+        val out = WavConvolver.convolveDirect(input, ir, wetMix = 1.0f)
+        assertEquals(0.5f, out[0], 1e-4f)
+        assertEquals(0.25f, out[1], 1e-4f)
+    }
+
+    @Test
+    fun autoEqRepository_usesKrishnaRepoAndParsesIndexMarkdown() {
+        assertTrue(AutoEqRepository.REPO_RAW_BASE.contains("krishna3163/AutoEq"))
+        val md = """
+            # Index
+            - [1MORE Quad Driver](./oratory1990/in-ear/1MORE%20Quad%20Driver) by oratory1990
+            - [Sony WH-1000XM5](./oratory1990/over-ear/Sony%20WH-1000XM5) by oratory1990
+        """.trimIndent()
+        val entries = AutoEqRepository.parseIndexMarkdown(md)
+        assertEquals(2, entries.size)
+        assertEquals("oratory1990/in-ear/1MORE Quad Driver", entries[0].relativeDir)
+        assertEquals(4, OutputProfileType.entries.size)
     }
 }

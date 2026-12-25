@@ -155,7 +155,7 @@ data class CallRecordEntry(
 data class RecordingSettings(
     val format: RecordingFormat = RecordingFormat.AAC_M4A,
     val quality: AudioQualityPreset = AudioQualityPreset.STANDARD,
-    val audioSource: AudioSourceOption = AudioSourceOption.VOICE_COMMUNICATION,
+    val audioSource: AudioSourceOption = AudioSourceOption.VOICE_RECOGNITION,
     val autoRecordEnabled: Boolean = false,
     val detectIncoming: Boolean = true,
     val detectOutgoing: Boolean = true,

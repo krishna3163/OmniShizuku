@@ -17,6 +17,9 @@ import androidx.work.WorkerParameters
 import com.sameerasw.essentials.utils.battery.ChargingMode
 import com.sameerasw.essentials.utils.battery.ChargingModeUtil
 import com.sameerasw.essentials.utils.DeviceUtils
+import moe.shizuku.manager.essentials.protection.BatteryProtectionManager
+import moe.shizuku.manager.essentials.protection.BatteryThresholdMonitor
+import moe.shizuku.manager.essentials.protection.ProtectionStatus
 import moe.shizuku.manager.R
 import moe.shizuku.manager.ktx.isUserUnlockedCompat
 import moe.shizuku.manager.utils.runShellCommand
@@ -369,28 +372,42 @@ class BatteryGuardWorker(
         val maxTemp = BatteryGuardPrefs.getMaxTempC(applicationContext)
         val protection = BatteryGuardPrefs.getMode(applicationContext) == GuardMode.PROTECTION
 
-        if (stats.isCharging && stats.level >= limit) {
-            val limitApplied = if (
-                protection && DeviceUtils.isGoogleDevice() &&
-                ChargingModeUtil.hasPermission(applicationContext)
-            ) {
-                runCatching {
-                    ChargingModeUtil.setMode(applicationContext, ChargingMode.LIMITED)
-                    ChargingModeUtil.getMode(applicationContext) == ChargingMode.LIMITED
-                }.getOrDefault(false)
+        val (_, capability) = BatteryProtectionManager.detectRuntimeCapability(applicationContext)
+        val evaluation = BatteryThresholdMonitor.evaluate(
+            levelPercent = stats.level,
+            isCharging = stats.isCharging,
+            temperatureC = stats.temperatureCelsius,
+            limitPercent = limit,
+            maxTempC = maxTemp,
+            lowPercent = BatteryGuardPrefs.getLowPercent(applicationContext),
+            protectionRequested = protection,
+            capability = capability
+        )
+
+        if (evaluation.shouldNotifyLimit) {
+            val verifiedStatus = if (evaluation.shouldApplyLimitAction) {
+                BatteryProtectionManager.tryApplyProtectionAndVerify(
+                    context = applicationContext,
+                    expectedMode = ChargingMode.LIMITED,
+                    targetLimitPercent = limit
+                )
             } else {
-                false
+                capability.status
             }
             notifyIfNotCooldown(
                 alert = "charge",
                 title = "Charge limit: ${stats.level}% reached",
-                body = when {
-                    limitApplied ->
-                        "Target limit ($limit%) reached. Charging was limited on this device; unplugging also preserves battery health."
-                    protection ->
-                        "Target limit ($limit%) reached. This phone does not allow an app to stop charging; unplug it."
-                    else ->
-                        "Target limit ($limit%) reached. Unplug your charger to preserve battery health."
+                body = when (verifiedStatus) {
+                    ProtectionStatus.HARDWARE_PROTECTION_ACTIVE,
+                    ProtectionStatus.SYSTEM_PROTECTION_ACTIVE ->
+                        "Target limit ($limit%) reached (${verifiedStatus.label}). Charging was limited on this device."
+                    ProtectionStatus.VERIFICATION_FAILED ->
+                        "Target limit ($limit%) reached, but charging protection could not be verified. Please unplug."
+                    ProtectionStatus.PERMISSION_REQUIRED ->
+                        "Target limit ($limit%) reached. Grant Shizuku permission to enable system charging control, or unplug."
+                    ProtectionStatus.MONITORING_ONLY,
+                    ProtectionStatus.UNSUPPORTED_DEVICE ->
+                        "Target limit ($limit%) reached (Monitoring Only). This device does not expose a verified charging-stop interface; please unplug."
                 }
             )
         }
@@ -502,6 +519,8 @@ class BatteryGuardWorker(
             nm.notify(notificationId(alert), notif)
             BatteryGuardPrefs.setLastAlertMs(applicationContext, now, alert)
         } catch (_: SecurityException) {
+            return
+        } catch (_: IllegalStateException) {
             return
         }
     }

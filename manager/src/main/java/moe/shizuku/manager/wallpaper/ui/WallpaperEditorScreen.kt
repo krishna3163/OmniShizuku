@@ -113,7 +113,7 @@ fun WallpaperEditorScreen(
                     .build()
                 val res = loader.execute(req)
                 (res as? SuccessResult)?.drawable?.let { (it as? BitmapDrawable)?.bitmap }
-                    ?: BitmapFactory.decodeFile(wallpaper.imgSrc)
+                    ?: WallpaperImageProcessor.decodeSampledBitmap(File(wallpaper.imgSrc), maxDimension = 1600)
             }
         }
         sourceBitmap = loaded
@@ -198,8 +198,9 @@ fun WallpaperEditorScreen(
         ) {
             val displayBmp = if (showOriginal) sourceBitmap else editedBitmap
             if (displayBmp != null) {
+                val imageBitmap = remember(displayBmp) { displayBmp.asImageBitmap() }
                 Image(
-                    bitmap = displayBmp.asImageBitmap(),
+                    bitmap = imageBitmap,
                     contentDescription = "Edited preview",
                     contentScale = ContentScale.Fit,
                     modifier = Modifier.fillMaxSize()

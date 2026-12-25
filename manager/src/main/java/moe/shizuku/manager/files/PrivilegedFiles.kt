@@ -138,7 +138,12 @@ object PrivilegedFiles {
      * where the server is running and this app is the only thing on it that could use it. The
      * state machine is the app's own answer to whether the binder is there.
      */
-    fun isAvailable(): Boolean = ShizukuStateMachine.isRunning()
+    fun isAvailable(): Boolean =
+        ShizukuStateMachine.isRunning() &&
+            Shizuku.pingBinder() &&
+            runCatching {
+                Shizuku.checkSelfPermission() == android.content.pm.PackageManager.PERMISSION_GRANTED
+            }.getOrDefault(false)
 
     @Throws(IOException::class)
     fun list(path: String): List<Entry> = call { it.list(path) }.let(::parse)
