@@ -250,10 +250,14 @@ class ModuleWebViewActivity : AppActivity() {
                                             module = module,
                                             webView = this,
                                             commandReviewer = { request ->
-                                                runBlocking {
-                                                    kotlinx.coroutines.withTimeoutOrNull(30_000L) {
-                                                        confirmCommand(request)
-                                                    } ?: false
+                                                if (isFinishing || isDestroyed) {
+                                                    false
+                                                } else {
+                                                    runBlocking {
+                                                        kotlinx.coroutines.withTimeoutOrNull(15_000L) {
+                                                            confirmCommand(request)
+                                                        } ?: false
+                                                    }
                                                 }
                                             },
                                             onRequestFullScreen = { enable -> applyFullScreen(enable) },

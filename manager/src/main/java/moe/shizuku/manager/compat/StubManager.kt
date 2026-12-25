@@ -205,7 +205,7 @@ object StubManager {
                         output.close()
                     }
 
-                    val action = "${context.packageName}.STUB_INSTALL_STATUS_${SystemClock.elapsedRealtime()}"
+                    val action = "${context.packageName}.STUB_INSTALL_STATUS_${java.util.UUID.randomUUID()}"
                     val intent = Intent(action).setPackage(context.packageName)
                     val pendingIntent = PendingIntent.getBroadcast(
                         context,
@@ -279,7 +279,7 @@ object StubManager {
         return withContext(Dispatchers.IO) {
             try {
                 val packageInstaller = context.packageManager.packageInstaller
-                val action = "${context.packageName}.STUB_UNINSTALL_STATUS_${SystemClock.elapsedRealtime()}"
+                val action = "${context.packageName}.STUB_UNINSTALL_STATUS_${java.util.UUID.randomUUID()}"
                 val intent = Intent(action).setPackage(context.packageName)
                 val pendingIntent = PendingIntent.getBroadcast(
                     context,
