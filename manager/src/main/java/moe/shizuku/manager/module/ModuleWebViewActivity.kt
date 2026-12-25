@@ -152,6 +152,13 @@ class ModuleWebViewActivity : AppActivity() {
         connectionState = computeConnectionState()
 
         setContent {
+            var reportedFullyDrawn by remember { mutableStateOf(false) }
+            val reportDrawnOnce = {
+                if (!reportedFullyDrawn) {
+                    reportedFullyDrawn = true
+                    runCatching { reportFullyDrawn() }
+                }
+            }
             val trusted = ModuleSettings.isModuleTrusted(module.id)
             val webNetworkAllowed = ModuleSettings.canUseWebNetwork(module)
             val exposeBridge = module.enabled &&
@@ -213,6 +220,11 @@ class ModuleWebViewActivity : AppActivity() {
                             Configuration.UI_MODE_NIGHT_YES
 
                         var webViewUnavailable by remember { mutableStateOf(false) }
+                        androidx.compose.runtime.LaunchedEffect(webViewUnavailable) {
+                            if (webViewUnavailable) {
+                                reportDrawnOnce()
+                            }
+                        }
                         if (webViewUnavailable) {
                             Box(
                                 modifier = Modifier.weight(1f).fillMaxWidth().padding(24.dp),
@@ -288,7 +300,8 @@ class ModuleWebViewActivity : AppActivity() {
                                         module = module,
                                         webNetworkAllowed = webNetworkAllowed,
                                         isDarkTheme = isDark,
-                                        onUrlActive = { url -> jsBridge?.updateCurrentUrl(url) }
+                                        onUrlActive = { url -> jsBridge?.updateCurrentUrl(url) },
+                                        onPageReady = { runOnUiThread { reportDrawnOnce() } }
                                     )
 
                                     val startUrl = LocalModuleWebViewClient.moduleUrl()
@@ -406,12 +419,18 @@ class ModuleWebViewActivity : AppActivity() {
         private val module: AdbModule,
         private val webNetworkAllowed: Boolean,
         private val isDarkTheme: Boolean,
-        private val onUrlActive: (String?) -> Unit
+        private val onUrlActive: (String?) -> Unit,
+        private val onPageReady: () -> Unit
     ) : WebViewClient() {
 
         override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
             super.onPageStarted(view, url, favicon)
             onUrlActive(url)
+        }
+
+        override fun onPageFinished(view: WebView?, url: String?) {
+            super.onPageFinished(view, url)
+            onPageReady()
         }
 
         override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {

@@ -6,7 +6,7 @@ import android.content.Intent
 import android.graphics.BitmapFactory
 import android.net.Uri
 import android.view.HapticFeedbackConstants
-import androidx.activity.compose.PredictiveBackHandler
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -78,7 +78,6 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -88,7 +87,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
@@ -1092,17 +1090,7 @@ private fun CatalogDetailsPager(
     val view = LocalView.current
     val context = LocalContext.current
     var previousPage by remember { mutableIntStateOf(initialPage) }
-    var backProgress by remember { mutableFloatStateOf(0f) }
-
-    PredictiveBackHandler { events ->
-        try {
-            events.collect { event -> backProgress = event.progress }
-            backProgress = 0f
-            onBack()
-        } catch (e: CancellationException) {
-            backProgress = 0f
-        }
-    }
+    BackHandler(onBack = onBack)
     LaunchedEffect(pagerState.currentPage) {
         if (previousPage != pagerState.currentPage) {
             view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
@@ -1111,12 +1099,7 @@ private fun CatalogDetailsPager(
     }
 
     Column(
-        modifier = Modifier.fillMaxSize().graphicsLayer {
-            scaleX = 1f - backProgress * 0.06f
-            scaleY = 1f - backProgress * 0.06f
-            translationX = size.width * backProgress * 0.08f
-            alpha = 1f - backProgress * 0.12f
-        }
+        modifier = Modifier.fillMaxSize()
     ) {
         TopAppBar(
             title = { Text(repos.getOrNull(pagerState.currentPage)?.name.orEmpty(), maxLines = 1) },
@@ -1458,8 +1441,8 @@ private fun CatalogMetric(value: String, label: String, modifier: Modifier = Mod
 }
 
 private fun apkFileName(repo: ModuleRepo): String {
-    val app = repo.name.replace(Regex("[^A-Za-z0-9._-]"), "_")
-    val version = repo.release?.tag.orEmpty().replace(Regex("[^A-Za-z0-9._-]"), "_")
+    val app = repo.name.replace(CATALOG_SAFE_FILE_REGEX, "_")
+    val version = repo.release?.tag.orEmpty().replace(CATALOG_SAFE_FILE_REGEX, "_")
     return listOf(app, version).filter { it.isNotBlank() }.joinToString("-") + ".apk"
 }
 
@@ -1504,10 +1487,10 @@ private suspend fun awaitDownload(
 private fun extractReadmeScreenshots(readme: String, fullName: String, branch: String): List<String> {
     if (readme.isBlank()) return emptyList()
     val rawUrls = buildList {
-        Regex("""<img[^>]+src=["']([^"']+)["']""", RegexOption.IGNORE_CASE).findAll(readme).forEach {
+        CATALOG_README_IMG_TAG_REGEX.findAll(readme).forEach {
             add(it.groupValues[1].trim())
         }
-        Regex("""!\[[^\]]*]\(([^)\s]+)(?:\s+"[^"]*")?\)""").findAll(readme).forEach {
+        CATALOG_README_MD_IMG_REGEX.findAll(readme).forEach {
             add(it.groupValues[1].trim())
         }
     }
@@ -1530,3 +1513,10 @@ private fun extractReadmeScreenshots(readme: String, fullName: String, branch: S
 
 private const val CATALOG_PREFERENCES = "shizuku_store"
 private const val CATALOG_FAVORITES = "favorite_repositories"
+private val CATALOG_SAFE_FILE_REGEX by lazy(LazyThreadSafetyMode.PUBLICATION) { Regex("[^A-Za-z0-9._-]") }
+private val CATALOG_README_IMG_TAG_REGEX by lazy(LazyThreadSafetyMode.PUBLICATION) {
+    Regex("""<img[^>]+src=["']([^"']+)["']""", RegexOption.IGNORE_CASE)
+}
+private val CATALOG_README_MD_IMG_REGEX by lazy(LazyThreadSafetyMode.PUBLICATION) {
+    Regex("""!\[[^\]]*]\(([^)\s]+)(?:\s+"[^"]*")?\)""")
+}

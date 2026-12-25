@@ -1,7 +1,9 @@
 package moe.shizuku.manager.utils;
 
+import android.app.Activity;
 import android.content.ActivityNotFoundException;
 import android.content.Context;
+import android.content.ContextWrapper;
 import android.content.Intent;
 import android.content.res.Configuration;
 import android.net.Uri;
@@ -55,8 +57,22 @@ public class CustomTabsHelper {
         return launchUrl(context, createBuilder().build(), uri);
     }
 
+    private static boolean hasActivityContext(Context context) {
+        Context current = context;
+        while (current instanceof ContextWrapper) {
+            if (current instanceof Activity) {
+                return true;
+            }
+            current = ((ContextWrapper) current).getBaseContext();
+        }
+        return false;
+    }
+
     private static boolean launchUrl(Context context, CustomTabsIntent customTabsIntent, Uri uri) {
         try {
+            if (!hasActivityContext(context)) {
+                customTabsIntent.intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            }
             customTabsIntent.launchUrl(context, uri);
             return true;
         } catch (ActivityNotFoundException e) {
@@ -69,6 +85,9 @@ public class CustomTabsHelper {
         if (!launchHelp(context, uri)) {
             Intent intent = new Intent(Intent.ACTION_VIEW);
             intent.setData(uri);
+            if (!hasActivityContext(context)) {
+                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            }
 
             try {
                 context.startActivity(intent);

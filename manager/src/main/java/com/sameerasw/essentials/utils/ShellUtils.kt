@@ -13,7 +13,9 @@ object ShellUtils {
     fun isAvailable(context: Context): Boolean = Shizuku.pingBinder()
 
     fun hasPermission(context: Context): Boolean =
-        Shizuku.pingBinder() && Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED
+        runCatching {
+            Shizuku.pingBinder() && Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED
+        }.getOrDefault(false)
 
     @Suppress("UNUSED_PARAMETER")
     fun runCommand(

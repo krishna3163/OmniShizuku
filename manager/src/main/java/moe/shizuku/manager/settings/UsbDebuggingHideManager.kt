@@ -17,6 +17,7 @@ object UsbDebuggingHideManager {
     private const val KEY_LOCK_WHEN_DEVICE_LOCKED = "usb_debugging_lock_when_device_locked"
 
     private val stateRef = AtomicReference(UsbDebuggingSnapshot())
+    private val targetLock = Any()
 
     val snapshot: UsbDebuggingSnapshot
         get() = stateRef.get()
@@ -27,11 +28,12 @@ object UsbDebuggingHideManager {
     private fun storage(): UsbDebuggingJournalStorage =
         SharedPreferencesJournalStorage(ShizukuSettings.getPreferences())
 
-    fun targetPackages(): Set<String> =
+    fun targetPackages(): Set<String> = synchronized(targetLock) {
         ShizukuSettings.getPreferences()
             .getStringSet(KEY_TARGET_PACKAGES, emptySet())
             .orEmpty()
             .toSet()
+    }
 
     fun isLockscreenRestrictionEnabled(): Boolean =
         ShizukuSettings.getPreferences().getBoolean(KEY_LOCK_WHEN_DEVICE_LOCKED, false)
@@ -49,22 +51,38 @@ object UsbDebuggingHideManager {
     }
 
     fun setTarget(context: Context, packageName: String, enabled: Boolean) {
-        val targets = targetPackages().toMutableSet()
-        if (enabled) targets.add(packageName) else targets.remove(packageName)
-        ShizukuSettings.getPreferences().edit()
-            .putStringSet(KEY_TARGET_PACKAGES, targets)
-            .apply()
+        synchronized(targetLock) {
+            val targets = ShizukuSettings.getPreferences()
+                .getStringSet(KEY_TARGET_PACKAGES, emptySet())
+                .orEmpty()
+                .toMutableSet()
+            if (enabled) targets.add(packageName) else targets.remove(packageName)
+            ShizukuSettings.getPreferences().edit()
+                .putStringSet(KEY_TARGET_PACKAGES, targets)
+                .apply()
+        }
         UsbDebuggingHideService.refresh(context)
     }
 
     fun retainInstalledTargets(context: Context, installedPackages: Set<String>) {
-        val targets = targetPackages()
-        val retained = targets intersect installedPackages
-        if (targets == retained) return
-        ShizukuSettings.getPreferences().edit()
-            .putStringSet(KEY_TARGET_PACKAGES, retained)
-            .apply()
-        UsbDebuggingHideService.refresh(context)
+        val changed = synchronized(targetLock) {
+            val targets = ShizukuSettings.getPreferences()
+                .getStringSet(KEY_TARGET_PACKAGES, emptySet())
+                .orEmpty()
+                .toSet()
+            val retained = targets intersect installedPackages
+            if (targets == retained) {
+                false
+            } else {
+                ShizukuSettings.getPreferences().edit()
+                    .putStringSet(KEY_TARGET_PACKAGES, retained)
+                    .apply()
+                true
+            }
+        }
+        if (changed) {
+            UsbDebuggingHideService.refresh(context)
+        }
     }
 
     fun hasUsageAccess(context: Context): Boolean = runCatching {

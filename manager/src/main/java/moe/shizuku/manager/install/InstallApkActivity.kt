@@ -169,6 +169,7 @@ class InstallApkActivity : ComponentActivity() {
         var state by remember { mutableStateOf<PopupState>(PopupState.Loading) }
 
         LaunchedEffect(uri) {
+            runCatching { reportFullyDrawn() }
             state = PopupState.Loading
             val (staged, status) = withContext(Dispatchers.IO) {
                 val pkg = copyAndInspect(uri)

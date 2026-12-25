@@ -58,10 +58,14 @@ object ModuleWebUi {
      * named in a refusal instead of being rounded off. The rest of the options are refused by name
      * for the same reason - see [unsupportedOption].
      */
+    private val UNSUPPORTED_OPTION_MATCHERS by lazy(LazyThreadSafetyMode.PUBLICATION) {
+        listOf("stdin", "cwd", "env", "envVars", "workingDirectory")
+            .map { name -> name to Regex("\"\\s*$name\\s*\"") }
+    }
+
     internal fun unsupportedOption(optionsJson: String?): String? {
         val json = optionsJson?.takeIf { it.isNotBlank() } ?: return null
-        return listOf("stdin", "cwd", "env", "envVars", "workingDirectory")
-            .firstOrNull { name -> Regex("\"\\s*$name\\s*\"").containsMatchIn(json) }
+        return UNSUPPORTED_OPTION_MATCHERS.firstOrNull { (_, pattern) -> pattern.containsMatchIn(json) }?.first
     }
 
     sealed interface Options {

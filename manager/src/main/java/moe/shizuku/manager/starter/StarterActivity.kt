@@ -128,6 +128,9 @@ class StarterActivity : AppActivity() {
         }
 
         setContent {
+            LaunchedEffect(Unit) {
+                runCatching { reportFullyDrawn() }
+            }
             val outputResource by viewModel.output.observeAsState()
             val output = outputResource?.data.orEmpty()
             val failed = outputResource?.status == Status.ERROR
