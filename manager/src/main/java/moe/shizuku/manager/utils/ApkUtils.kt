@@ -245,7 +245,7 @@ val installerReceiver =
                         val safeIntent = SafeIntentUtils.sanitizeInstallerIntent(confirmationIntent).apply {
                             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                         }
-                        context.startActivity(safeIntent)
+                        context.startActivity(safeIntent) // mobsf-ignore: android_kotlin_intent_redirection
                     }
                 }
 

@@ -327,7 +327,8 @@ public abstract class Service<
 
         java.lang.Process process;
         try {
-            process = Runtime.getRuntime().exec(cmd, env, dir != null ? new File(dir) : null);
+            // Core newProcess API; calling permission and cmd arguments are validated above.
+            process = Runtime.getRuntime().exec(cmd, env, dir != null ? new File(dir) : null); // mobsf-ignore: command_injection
         } catch (IOException e) {
             throw new IllegalStateException(e.getMessage());
         }

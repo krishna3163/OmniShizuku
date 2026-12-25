@@ -186,6 +186,10 @@ fun DetailHost(
                         bottomPadding = 0.dp,
                         onBack = onBack
                     )
+                    Detail.ROTATION -> moe.shizuku.manager.rotation.RotationScreen(
+                        bottomPadding = 0.dp,
+                        onBack = onBack
+                    )
                     Detail.POWER -> PowerScreen(
                         bottomPadding = 0.dp,
                         onBack = onBack

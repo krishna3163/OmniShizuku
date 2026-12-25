@@ -101,6 +101,12 @@ fun EssentialsScreen(
                         summary = "Forces dark themes across all installed applications",
                         icon = Icons.Outlined.DarkMode,
                         detail = Detail.FORCE_DARK
+                    ),
+                    EssentialItem(
+                        title = "Rotation",
+                        summary = "Per-app Auto, Portrait, and Landscape rotation rules",
+                        icon = Icons.Outlined.ScreenRotation,
+                        detail = Detail.ROTATION
                     )
                 )
             ),
