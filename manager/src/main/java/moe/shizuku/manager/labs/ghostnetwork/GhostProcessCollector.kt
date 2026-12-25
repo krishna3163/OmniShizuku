@@ -61,6 +61,16 @@ object GhostProcessCollector {
                     break
                 }
                 sleepFn(pollIntervalMs.coerceAtLeast(1L))
+            } catch (e: IllegalStateException) {
+                // Android Binder cannot serialize IllegalThreadStateException across IPC, so
+                // ShizukuRemoteProcess.exitValue() throws IllegalStateException("process hasn't exited")
+                // while the remote shell process is still running.
+                if (!isProcessNotExitedError(e)) throw e
+                if (nowNanos() >= deadlineNanos) {
+                    timedOut = true
+                    break
+                }
+                sleepFn(pollIntervalMs.coerceAtLeast(1L))
             } catch (_: InterruptedException) {
                 Thread.currentThread().interrupt()
                 runCatching { proc.destroyForcibly() }
@@ -125,6 +135,13 @@ object GhostProcessCollector {
     fun isBenignGrepNoMatch(command: String, result: GhostShellResult): Boolean =
         command.contains("| grep") && result.exitCode == 1 && result.status == GhostExecutionStatus.COMMAND_FAILED &&
             result.stderr.isBlank()
+
+    private fun isProcessNotExitedError(e: IllegalStateException): Boolean {
+        val msg = e.message ?: return false
+        return msg.contains("hasn't exited", ignoreCase = true) ||
+            msg.contains("not exited", ignoreCase = true) ||
+            msg.contains("still running", ignoreCase = true)
+    }
 
     private fun joinQuietly(thread: Thread, timeoutMs: Long) {
         try {

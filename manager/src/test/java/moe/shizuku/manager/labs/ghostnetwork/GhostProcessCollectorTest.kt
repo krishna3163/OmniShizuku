@@ -58,6 +58,34 @@ class GhostProcessCollectorTest {
     }
 
     @Test
+    fun completesAfterBinderIllegalStateExceptionWithoutDestroyingProcess() {
+        val calls = AtomicInteger(0)
+        val proc = FakeProcess(stdout = "0000111111101111111", stderr = "") {
+            if (calls.incrementAndGet() < 4) throw IllegalStateException("process hasn't exited")
+            0
+        }
+        val res = GhostProcessCollector.collect(
+            proc = proc,
+            command = "cmd phone get-allowed-network-types-for-users -s 0",
+            timeoutMs = 2000,
+            pollIntervalMs = 1
+        )
+        assertTrue(res.isSuccess)
+        assertEquals(GhostExecutionStatus.SUCCESS, res.status)
+        assertEquals(0, res.exitCode)
+        assertEquals("0000111111101111111", res.stdout)
+        assertFalse("Completed process must not be destroyed", proc.destroyed.get())
+    }
+
+    @Test(expected = IllegalStateException::class)
+    fun rethrowsUnrelatedIllegalStateException() {
+        val proc = FakeProcess {
+            throw IllegalStateException("binder already closed")
+        }
+        GhostProcessCollector.collect(proc, "cmd phone get-allowed-network-types-for-users -s 0", sleepFn = {})
+    }
+
+    @Test
     fun timesOutAndDestroysHungProcessWithoutReturningZero() {
         var fakeNow = 0L
         val proc = FakeProcess(stdout = "partial", stderr = "") {
