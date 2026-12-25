@@ -305,11 +305,21 @@ fun StoreCategoryView(
     }
 }
 
-private val DETAIL_IMG_REGEX = Regex("""<img[^>]+(?:data-src|src)=["'](https?://[^"']+)["']""", RegexOption.IGNORE_CASE)
-private val DETAIL_VERSION_REGEX = Regex("""(?i)Version\s*\n+\s*([^\n]+)""")
-private val DETAIL_SIZE_REGEX = Regex("""(?i)Size\s*\n+\s*([^\n]+)""")
-private val DETAIL_UPDATED_REGEX = Regex("""(?i)Updated\s*\n+\s*([^\n]+)""")
-private val DETAIL_AUTHOR_REGEX = Regex("""(?i)\bby\s+(@?[A-Za-z0-9_.-]+)""")
+private val DETAIL_IMG_REGEX by lazy(LazyThreadSafetyMode.PUBLICATION) {
+    Regex("""<img[^>]+(?:data-src|src)=["'](https?://[^"']+)["']""", RegexOption.IGNORE_CASE)
+}
+private val DETAIL_VERSION_REGEX by lazy(LazyThreadSafetyMode.PUBLICATION) {
+    Regex("""(?i)Version\s*\n+\s*([^\n]+)""")
+}
+private val DETAIL_SIZE_REGEX by lazy(LazyThreadSafetyMode.PUBLICATION) {
+    Regex("""(?i)Size\s*\n+\s*([^\n]+)""")
+}
+private val DETAIL_UPDATED_REGEX by lazy(LazyThreadSafetyMode.PUBLICATION) {
+    Regex("""(?i)Updated\s*\n+\s*([^\n]+)""")
+}
+private val DETAIL_AUTHOR_REGEX by lazy(LazyThreadSafetyMode.PUBLICATION) {
+    Regex("""(?i)\bby\s+(@?[A-Za-z0-9_.-]+)""")
+}
 
 @Composable
 fun StoreItemDetailDialog(

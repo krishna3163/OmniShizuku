@@ -127,21 +127,33 @@ data class UnifiedStoreItem(
     val popularityScore: Int = 0
 )
 
-private val SCRIPT_TAG_REGEX = Regex("""<script[^>]*>.*?</script>""", setOf(RegexOption.DOT_MATCHES_ALL, RegexOption.IGNORE_CASE))
-private val STYLE_TAG_REGEX = Regex("""<style[^>]*>.*?</style>""", setOf(RegexOption.DOT_MATCHES_ALL, RegexOption.IGNORE_CASE))
-private val BR_TAG_REGEX = Regex("""<br\s*/?>""", RegexOption.IGNORE_CASE)
-private val BLOCK_CLOSE_TAG_REGEX = Regex("""</(?:p|div|h[1-6]|li|tr|blockquote)>""", RegexOption.IGNORE_CASE)
-private val HTML_TAG_REGEX = Regex("""<[^>]+>""")
-private val MD_LINKED_BADGE_REGEX = Regex("""\[!\[[^\]]*]\([^)]*\)]\([^)]*\)""")
-private val MD_IMAGE_REGEX = Regex("""!\[[^\]]*]\([^)]*\)""")
-private val MD_LINK_REGEX = Regex("""\[([^\]]+)]\([^)]+\)""")
-private val MD_HEADING_REGEX = Regex("""^#{1,6}\s*""", RegexOption.MULTILINE)
-private val MD_BOLD_STAR_REGEX = Regex("""\*\*([^*]+)\*\*""")
-private val MD_BOLD_UNDER_REGEX = Regex("""__([^_]+)__""")
-private val MD_CODE_REGEX = Regex("""`([^`]+)`""")
-private val MD_TABLE_SEP_REGEX = Regex("""^[-:| ]{3,}$""")
-private val MD_FILENAME_REGEX = Regex("""^[\w.-]+\.md$""", RegexOption.IGNORE_CASE)
-private val MULTI_SPACE_REGEX = Regex("""[ \t]{2,}""")
+private val SCRIPT_TAG_REGEX by lazy(LazyThreadSafetyMode.PUBLICATION) {
+    Regex("""<script[^>]*>.*?</script>""", setOf(RegexOption.DOT_MATCHES_ALL, RegexOption.IGNORE_CASE))
+}
+private val STYLE_TAG_REGEX by lazy(LazyThreadSafetyMode.PUBLICATION) {
+    Regex("""<style[^>]*>.*?</style>""", setOf(RegexOption.DOT_MATCHES_ALL, RegexOption.IGNORE_CASE))
+}
+private val BR_TAG_REGEX by lazy(LazyThreadSafetyMode.PUBLICATION) { Regex("""<br\s*/?>""", RegexOption.IGNORE_CASE) }
+private val BLOCK_CLOSE_TAG_REGEX by lazy(LazyThreadSafetyMode.PUBLICATION) {
+    Regex("""</(?:p|div|h[1-6]|li|tr|blockquote)>""", RegexOption.IGNORE_CASE)
+}
+private val HTML_TAG_REGEX by lazy(LazyThreadSafetyMode.PUBLICATION) { Regex("""<[^>]+>""") }
+private val MD_LINKED_BADGE_REGEX by lazy(LazyThreadSafetyMode.PUBLICATION) {
+    Regex("""\[!\[[^\]]*]\([^)]*\)]\([^)]*\)""")
+}
+private val MD_IMAGE_REGEX by lazy(LazyThreadSafetyMode.PUBLICATION) { Regex("""!\[[^\]]*]\([^)]*\)""") }
+private val MD_LINK_REGEX by lazy(LazyThreadSafetyMode.PUBLICATION) { Regex("""\[([^\]]+)]\([^)]+\)""") }
+private val MD_HEADING_REGEX by lazy(LazyThreadSafetyMode.PUBLICATION) {
+    Regex("""^#{1,6}\s*""", RegexOption.MULTILINE)
+}
+private val MD_BOLD_STAR_REGEX by lazy(LazyThreadSafetyMode.PUBLICATION) { Regex("""\*\*([^*]+)\*\*""") }
+private val MD_BOLD_UNDER_REGEX by lazy(LazyThreadSafetyMode.PUBLICATION) { Regex("""__([^_]+)__""") }
+private val MD_CODE_REGEX by lazy(LazyThreadSafetyMode.PUBLICATION) { Regex("""`([^`]+)`""") }
+private val MD_TABLE_SEP_REGEX by lazy(LazyThreadSafetyMode.PUBLICATION) { Regex("""^[-:| ]{3,}$""") }
+private val MD_FILENAME_REGEX by lazy(LazyThreadSafetyMode.PUBLICATION) {
+    Regex("""^[\w.-]+\.md$""", RegexOption.IGNORE_CASE)
+}
+private val MULTI_SPACE_REGEX by lazy(LazyThreadSafetyMode.PUBLICATION) { Regex("""[ \t]{2,}""") }
 
 /**
  * Cleans HTML tags, markdown badge clutter, breadcrumb trails ("Home > ..."), and ad labels
@@ -933,7 +945,7 @@ fun UnifiedStoreDetailSheet(
                 Text("Compatibility: $it", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
             }
 
-            item.releaseNotes?.let { sanitizeStoreDescription(it) }?.takeIf { it.isNotBlank() }?.let { notes ->
+            item.releaseNotes?.let { notesRaw -> remember(notesRaw) { sanitizeStoreDescription(notesRaw) } }?.takeIf { it.isNotBlank() }?.let { notes ->
                 Surface(
                     shape = RoundedCornerShape(14.dp),
                     color = MaterialTheme.colorScheme.surfaceContainer,

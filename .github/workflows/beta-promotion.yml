@@ -164,8 +164,14 @@ jobs:
             :manager:testDebugUnitTest \
             :shell:assembleDebug :stub:assembleDebug :manager:assembleDebug \
             :shell:assembleRelease :stub:assembleRelease :manager:assembleRelease \
-            "-PomniVersionName=${OMNI_VERSION_NAME}" --stacktrace --no-daemon
-          ./gradlew :manager:bundleRelease "-PomniVersionName=${OMNI_VERSION_NAME}" --stacktrace --no-daemon
+            "-PomniVersionName=${OMNI_VERSION_NAME}" \
+            "-Dorg.gradle.jvmargs=-Xmx4096m -XX:MaxMetaspaceSize=768m -XX:+UseG1GC -Dfile.encoding=UTF-8" \
+            "-Dkotlin.daemon.jvmargs=-Xmx3072m -XX:MaxMetaspaceSize=768m -XX:+UseG1GC" \
+            -Dorg.gradle.workers.max=4 --stacktrace --no-daemon
+          ./gradlew :manager:bundleRelease "-PomniVersionName=${OMNI_VERSION_NAME}" \
+            "-Dorg.gradle.jvmargs=-Xmx4096m -XX:MaxMetaspaceSize=768m -XX:+UseG1GC -Dfile.encoding=UTF-8" \
+            "-Dkotlin.daemon.jvmargs=-Xmx3072m -XX:MaxMetaspaceSize=768m -XX:+UseG1GC" \
+            -Dorg.gradle.workers.max=4 --stacktrace --no-daemon
 
       - name: Verify signed APKs and AAB
         run: |

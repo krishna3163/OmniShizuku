@@ -158,10 +158,17 @@ object CuratedAppFeedStore {
     private val cache = mutableMapOf<CuratedAppFeedKind, List<CuratedAppEntry>>()
     private const val CACHE_TTL_MS = 6L * 60L * 60L * 1000L
 
-    private val rowRegex = Regex("""^\|\s*([^|]+)\s*\|\s*([^|]+)\s*\|\s*([^|]+)\s*\|\s*(.+)\s*\|?\s*$""")
-    private val headingRegex = Regex("""^#{2,3}\s+(.+)$""")
-    private val markdownUrlRegex = Regex("""\((https?://[^)]+)\)""")
-    private val githubRepoRegex = Regex("""github\.com/([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)""", RegexOption.IGNORE_CASE)
+    private val rowRegex by lazy(LazyThreadSafetyMode.PUBLICATION) {
+        Regex("""^\|\s*([^|]+)\s*\|\s*([^|]+)\s*\|\s*([^|]+)\s*\|\s*(.+)\s*\|?\s*$""")
+    }
+    private val headingRegex by lazy(LazyThreadSafetyMode.PUBLICATION) { Regex("""^#{2,3}\s+(.+)$""") }
+    private val headingCleanRegex by lazy(LazyThreadSafetyMode.PUBLICATION) { Regex("""[^\w\s&/+()-]""") }
+    private val markdownUrlRegex by lazy(LazyThreadSafetyMode.PUBLICATION) { Regex("""\((https?://[^)]+)\)""") }
+    private val mdLinkTitleRegex by lazy(LazyThreadSafetyMode.PUBLICATION) { Regex("""\[([^\]]+)]\(https?://[^)]+\)""") }
+    private val safeFileBaseRegex by lazy(LazyThreadSafetyMode.PUBLICATION) { Regex("[^A-Za-z0-9._-]") }
+    private val githubRepoRegex by lazy(LazyThreadSafetyMode.PUBLICATION) {
+        Regex("""github\.com/([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)""", RegexOption.IGNORE_CASE)
+    }
 
     suspend fun loadFeed(
         context: Context,
@@ -332,7 +339,7 @@ object CuratedAppFeedStore {
             val heading = headingRegex.find(line)
             if (heading != null) {
                 val cleanHeading = heading.groupValues[1]
-                    .replace(Regex("""[^\w\s&/+()-]"""), "")
+                    .replace(headingCleanRegex, "")
                     .trim()
                 if (cleanHeading.isNotBlank()) category = cleanHeading
                 continue
@@ -352,7 +359,7 @@ object CuratedAppFeedStore {
                 ?: markdownUrlRegex.find(col4)?.groupValues?.get(1)
                 ?: continue
             val cleanName = col1
-                .replace(Regex("""\[([^\]]+)]\(https?://[^)]+\)"""), "$1")
+                .replace(mdLinkTitleRegex, "$1")
                 .replace("*", "")
                 .replace("⭐", "")
                 .trim()
@@ -364,8 +371,8 @@ object CuratedAppFeedStore {
                 ReadmeAppRow(
                     name = cleanName,
                     url = url,
-                    description = col2.replace(Regex("""\[([^\]]+)]\(https?://[^)]+\)"""), "$1").trim(),
-                    license = col3.replace(Regex("""\[([^\]]+)]\(https?://[^)]+\)"""), "$1").trim(),
+                    description = col2.replace(mdLinkTitleRegex, "$1").trim(),
+                    license = col3.replace(mdLinkTitleRegex, "$1").trim(),
                     category = category,
                     githubRepo = ghRepo?.removeSuffix(".git")
                 )
@@ -426,7 +433,7 @@ object CuratedAppFeedStore {
         }
 
         val scanDir = File(context.cacheDir, "av_scan").apply { mkdirs() }
-        val safeBase = entry.id.replace(Regex("[^A-Za-z0-9._-]"), "_")
+        val safeBase = entry.id.replace(safeFileBaseRegex, "_")
         val stagedFile = File(scanDir, "$safeBase.apk")
 
         return@withContext runCatching {

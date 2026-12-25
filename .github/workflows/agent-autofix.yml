@@ -106,3 +106,28 @@ jobs:
           gh api --method POST -H "Accept: application/vnd.github+json" \
             "repos/$REPO/issues/$ISSUE/assignees" --input - <<<"$PAYLOAD"
           echo "Assigned Copilot coding agent to issue #$ISSUE."
+
+  close-resolved-tasks:
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      (github.event.workflow_run.head_branch == 'dev' || github.event.workflow_run.head_branch == 'main')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Close stale CI auto-fix issues for passing workflows
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          BRANCH: ${{ github.event.workflow_run.head_branch }}
+          SHA: ${{ github.event.workflow_run.head_sha }}
+          RUN_URL: ${{ github.event.workflow_run.html_url }}
+          WORKFLOW: ${{ github.event.workflow_run.name }}
+        run: |
+          set -euo pipefail
+          PREFIX="[CI Auto-Fix] ${WORKFLOW} failed at "
+          NUMBERS="$(gh issue list --repo "$REPO" --label "ci-regression" --state open --limit 200 --json number,title \
+            | jq -r --arg prefix "$PREFIX" '.[] | select(.title | startswith($prefix)) | .number')"
+          for NUM in $NUMBERS; do
+            gh issue close "$NUM" --repo "$REPO" --reason completed \
+              --comment "Resolved: **${WORKFLOW}** passed on \`${BRANCH}\` at \`${SHA:0:8}\` (${RUN_URL})." || true
+          done
