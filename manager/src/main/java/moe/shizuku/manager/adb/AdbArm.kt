@@ -163,7 +163,7 @@ object AdbArm {
             Settings.Global.putInt(context.contentResolver, key, value)
             true
         } catch (e: Throwable) {
-            Log.e(TAG, "writing $key=$value failed", e)
+            Log.e(TAG, "writing $key failed", e)
             false
         }
     }

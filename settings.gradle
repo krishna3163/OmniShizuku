@@ -5,7 +5,9 @@ pluginManagement {
             url = uri("https://maven-central.storage-download.googleapis.com/maven2")
         }
         mavenCentral()
-        maven { url = uri("https://maven.aliyun.com/repository/public") }
+        if (providers.gradleProperty("useAliyunMirror").orNull == "true") {
+            maven { url = uri("https://maven.aliyun.com/repository/public") }
+        }
         gradlePluginPortal()
         if (providers.gradleProperty("useMavenLocal").orNull == "true") {
             mavenLocal()
@@ -44,10 +46,12 @@ dependencyResolutionManagement {
                 excludeGroup("com.github.topjohnwu.libsu")
             }
         }
-        maven {
-            url = uri("https://maven.aliyun.com/repository/public")
-            content {
-                excludeGroup("com.github.topjohnwu.libsu")
+        if (providers.gradleProperty("useAliyunMirror").orNull == "true") {
+            maven {
+                url = uri("https://maven.aliyun.com/repository/public")
+                content {
+                    excludeGroup("com.github.topjohnwu.libsu")
+                }
             }
         }
         if (providers.gradleProperty("useMavenLocal").orNull == "true") {
