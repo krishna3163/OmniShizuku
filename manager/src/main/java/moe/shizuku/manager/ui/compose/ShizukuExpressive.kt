@@ -244,14 +244,15 @@ fun ExpressiveFloatingNavigationBar(
                 label = "navPillAlpha"
             )
 
-            // ColorOS-inspired translucent dark capsule with light blue/lavender active pill
-            val capsuleContainerColor = Color(0xCC181B24)
-            val capsuleBorderColor = Color(0x3DFFFFFF)
-            val activePillColor = Color(0xFF9EB9FF).copy(alpha = 0.28f)
-            val activePillBorderColor = Color(0xFFBFD2FF).copy(alpha = 0.45f)
-            val activeContentColor = Color(0xFFEAF0FF)
-            val inactiveContentColor = Color(0xFFB4BCD0)
-            val activeDotColor = Color(0xFFB9CEFF)
+            // ColorOS-inspired translucent floating capsule styled dynamically with Material 3 colors
+            val colorScheme = MaterialTheme.colorScheme
+            val capsuleContainerColor = colorScheme.surfaceContainerHigh.copy(alpha = 0.90f)
+            val capsuleBorderColor = colorScheme.outlineVariant.copy(alpha = 0.55f)
+            val activePillColor = colorScheme.primaryContainer.copy(alpha = 0.85f)
+            val activePillBorderColor = colorScheme.primary.copy(alpha = 0.35f)
+            val activeContentColor = colorScheme.onPrimaryContainer
+            val inactiveContentColor = colorScheme.onSurfaceVariant
+            val activeDotColor = colorScheme.primary
 
             val rowScrollState = rememberScrollState()
 
