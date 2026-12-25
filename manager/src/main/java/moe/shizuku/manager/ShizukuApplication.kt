@@ -102,22 +102,9 @@ class ShizukuApplication : Application() {
         }
 
         moe.shizuku.manager.service.WatchdogManager.init(this)
-        moe.shizuku.manager.service.WatchdogManager.reconcileService(this)
         moe.shizuku.manager.notifications.NotificationLifecycleOwner.init(this)
-        moe.shizuku.manager.service.SheveryNotificationManager.setup(this)
-        moe.shizuku.manager.service.StartupNotificationManager.setup(this)
-        moe.shizuku.manager.module.update.SheveryAutoUpdateWorker.maybeSchedule(this)
         registerActivityLifecycleCallbacks(moe.shizuku.manager.security.AuthManager)
-
-        if (ShizukuSettings.getWatchdog() && isUserUnlockedCompat()) {
-            moe.shizuku.manager.service.WatchdogService.start(this)
-        }
         moe.shizuku.manager.receiver.UserUnlockedStarter.registerIfLocked(this)
-        moe.shizuku.manager.receiver.WatchdogAlarmReceiver.schedule(this)
-
-        // Keep boot receiver registration synchronous so startup cannot race against
-        // a newer user toggle in SettingsScreen.
-        ShizukuSettings.updateBootReceiver(this)
 
         // Restore pending assistant settings immediately on a dedicated coroutine so
         // unrelated startup work cannot widen the overwrite window.
@@ -126,11 +113,22 @@ class ShizukuApplication : Application() {
                 .onFailure { Log.w("ShizukuApplication", "Failed to restore pending assistant settings", it) }
         }
 
-        // Defer disk I/O and non-critical module initialization off the main thread
-        // onto the shared background scope to keep cold startup fast.
+        // Defer disk I/O, WorkManager SQLite init, Binder IPC, and non-critical module
+        // initialization off the main thread onto the shared background scope to keep cold startup fast.
         startupScope.launch {
             runCatching { io.sentry.android.core.SentryAndroid.init(this@ShizukuApplication) }
                 .onFailure { Log.w("ShizukuApplication", "SentryAndroid init failed", it) }
+            runCatching { moe.shizuku.manager.service.WatchdogManager.reconcileService(this@ShizukuApplication) }
+            runCatching { moe.shizuku.manager.service.SheveryNotificationManager.setup(this@ShizukuApplication) }
+            runCatching { moe.shizuku.manager.service.StartupNotificationManager.setup(this@ShizukuApplication) }
+            runCatching { moe.shizuku.manager.module.update.SheveryAutoUpdateWorker.maybeSchedule(this@ShizukuApplication) }
+            runCatching {
+                if (ShizukuSettings.getWatchdog() && isUserUnlockedCompat()) {
+                    moe.shizuku.manager.service.WatchdogService.start(this@ShizukuApplication)
+                }
+            }
+            runCatching { moe.shizuku.manager.receiver.WatchdogAlarmReceiver.schedule(this@ShizukuApplication) }
+            runCatching { ShizukuSettings.updateBootReceiver(this@ShizukuApplication) }
             runCatching { moe.shizuku.manager.worker.AdbNetworkObserver.register(this@ShizukuApplication) }
             runCatching { getExternalFilesDir(null)?.mkdirs() }
             runCatching { getExternalMediaDirs()?.firstOrNull()?.mkdirs() }

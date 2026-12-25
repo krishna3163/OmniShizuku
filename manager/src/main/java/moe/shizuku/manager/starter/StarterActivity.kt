@@ -82,8 +82,10 @@ class StarterActivity : AppActivity() {
         super.onCreate(savedInstanceState)
         moe.shizuku.manager.service.WatchdogManager.isStarterActive = true
 
-        // Arm adbd before the start flow: WRITE_SECURE_SETTINGS or Device Owner.
-        AdbArm.arm(this)
+        // Arm adbd off the main thread: WRITE_SECURE_SETTINGS or Device Owner.
+        lifecycleScope.launch(Dispatchers.IO) {
+            runCatching { AdbArm.arm(applicationContext) }
+        }
 
         viewModel.output.observe(this) {
             val output = it.data.orEmpty().trim()
@@ -126,6 +128,9 @@ class StarterActivity : AppActivity() {
         }
 
         setContent {
+            LaunchedEffect(Unit) {
+                runCatching { reportFullyDrawn() }
+            }
             val outputResource by viewModel.output.observeAsState()
             val output = outputResource?.data.orEmpty()
             val failed = outputResource?.status == Status.ERROR

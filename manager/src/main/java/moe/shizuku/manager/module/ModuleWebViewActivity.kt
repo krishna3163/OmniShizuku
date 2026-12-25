@@ -152,6 +152,9 @@ class ModuleWebViewActivity : AppActivity() {
         connectionState = computeConnectionState()
 
         setContent {
+            androidx.compose.runtime.LaunchedEffect(Unit) {
+                runCatching { reportFullyDrawn() }
+            }
             val trusted = ModuleSettings.isModuleTrusted(module.id)
             val webNetworkAllowed = ModuleSettings.canUseWebNetwork(module)
             val exposeBridge = module.enabled &&

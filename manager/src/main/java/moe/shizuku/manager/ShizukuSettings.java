@@ -381,6 +381,9 @@ public class ShizukuSettings {
 
     @StartMethod
     public static int getStartMethod() {
+        if (getPreferences().contains(Keys.KEY_START_METHOD)) {
+            return getPreferences().getInt(Keys.KEY_START_METHOD, StartMethod.WIRELESS);
+        }
         int defaultMethod = EnvironmentUtils.isRooted()
                 ? StartMethod.ROOT
                 : StartMethod.WIRELESS;

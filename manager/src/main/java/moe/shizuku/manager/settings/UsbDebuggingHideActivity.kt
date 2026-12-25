@@ -30,6 +30,14 @@ import moe.shizuku.manager.ui.compose.SwitchSettingsRow
 
 private data class HideTargetApp(val packageName: String, val label: String)
 
+private data class HideScreenState(
+    val apps: List<HideTargetApp>,
+    val targets: Set<String>,
+    val lockscreenRestriction: Boolean,
+    val usageAccess: Boolean,
+    val canChangeSetting: Boolean
+)
+
 class UsbDebuggingHideActivity : AppActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -38,26 +46,35 @@ class UsbDebuggingHideActivity : AppActivity() {
             val context = LocalContext.current
             var refresh by remember { mutableStateOf(0) }
             var apps by remember { mutableStateOf(emptyList<HideTargetApp>()) }
-            var targets by remember { mutableStateOf(UsbDebuggingHideManager.targetPackages()) }
-            var lockscreenRestriction by remember {
-                mutableStateOf(UsbDebuggingHideManager.isLockscreenRestrictionEnabled())
-            }
-            var usageAccess by remember { mutableStateOf(UsbDebuggingHideManager.hasUsageAccess(context)) }
-            var canChangeSetting by remember { mutableStateOf(AdbArm.canArm(context)) }
+            var targets by remember { mutableStateOf(emptySet<String>()) }
+            var lockscreenRestriction by remember { mutableStateOf(false) }
+            var usageAccess by remember { mutableStateOf(false) }
+            var canChangeSetting by remember { mutableStateOf(false) }
             LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
-                usageAccess = UsbDebuggingHideManager.hasUsageAccess(context)
-                canChangeSetting = AdbArm.canArm(context)
-                lockscreenRestriction = UsbDebuggingHideManager.isLockscreenRestrictionEnabled()
-                UsbDebuggingHideService.refresh(context)
                 refresh++
             }
             androidx.compose.runtime.LaunchedEffect(refresh) {
-                apps = withContext(Dispatchers.IO) { loadTargetApps() }
-                UsbDebuggingHideManager.retainInstalledTargets(
-                    context,
-                    apps.map { it.packageName }.toSet()
-                )
-                targets = UsbDebuggingHideManager.targetPackages()
+                runCatching { reportFullyDrawn() }
+                val loaded = withContext(Dispatchers.IO) {
+                    val loadedApps = loadTargetApps()
+                    UsbDebuggingHideManager.retainInstalledTargets(
+                        context,
+                        loadedApps.map { it.packageName }.toSet()
+                    )
+                    UsbDebuggingHideService.refresh(context)
+                    HideScreenState(
+                        loadedApps,
+                        UsbDebuggingHideManager.targetPackages(),
+                        UsbDebuggingHideManager.isLockscreenRestrictionEnabled(),
+                        UsbDebuggingHideManager.hasUsageAccess(context),
+                        AdbArm.canArm(context)
+                    )
+                }
+                apps = loaded.apps
+                targets = loaded.targets
+                lockscreenRestriction = loaded.lockscreenRestriction
+                usageAccess = loaded.usageAccess
+                canChangeSetting = loaded.canChangeSetting
             }
 
             ShizukuExpressiveTheme {

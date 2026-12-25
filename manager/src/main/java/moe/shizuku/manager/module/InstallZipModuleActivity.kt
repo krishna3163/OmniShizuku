@@ -5,11 +5,15 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.widget.Toast
 import moe.shizuku.manager.MainActivity
 import moe.shizuku.manager.R
 import moe.shizuku.manager.home.HomeActivity
 import java.io.File
+import java.util.concurrent.ExecutorService
+import java.util.concurrent.Executors
 
 /**
  * Entry point behind the "Install ZIP Module" label.
@@ -21,6 +25,9 @@ import java.io.File
  */
 class InstallZipModuleActivity : Activity() {
 
+    private val ioExecutor: ExecutorService = Executors.newSingleThreadExecutor()
+    private val mainHandler = Handler(Looper.getMainLooper())
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
@@ -30,28 +37,42 @@ class InstallZipModuleActivity : Activity() {
             return
         }
 
-        val cached = copyToCache(source)
-        if (cached == null) {
-            Toast.makeText(
-                this,
-                getString(R.string.modules_install_failed, getString(R.string.modules_zip_unreadable)),
-                Toast.LENGTH_LONG
-            ).show()
-            finish()
-            return
-        }
+        runCatching { reportFullyDrawn() }
 
-        startActivity(
-            Intent(this, MainActivity::class.java).apply {
-                putExtra(HomeActivity.EXTRA_ZIP_PATH, cached.absolutePath)
-                addFlags(
-                    Intent.FLAG_ACTIVITY_NEW_TASK or
-                        Intent.FLAG_ACTIVITY_CLEAR_TOP or
-                        Intent.FLAG_ACTIVITY_SINGLE_TOP
+        val appContext = applicationContext
+        ioExecutor.execute {
+            val cached = copyToCache(source)
+            mainHandler.post {
+                if (isFinishing || isDestroyed) return@post
+                if (cached == null) {
+                    Toast.makeText(
+                        this,
+                        getString(R.string.modules_install_failed, getString(R.string.modules_zip_unreadable)),
+                        Toast.LENGTH_LONG
+                    ).show()
+                    finish()
+                    return@post
+                }
+
+                startActivity(
+                    Intent(appContext, MainActivity::class.java).apply {
+                        putExtra(HomeActivity.EXTRA_ZIP_PATH, cached.absolutePath)
+                        addFlags(
+                            Intent.FLAG_ACTIVITY_NEW_TASK or
+                                Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                                Intent.FLAG_ACTIVITY_SINGLE_TOP
+                        )
+                    }
                 )
+                finish()
             }
-        )
-        finish()
+        }
+    }
+
+    override fun onDestroy() {
+        ioExecutor.shutdownNow()
+        mainHandler.removeCallbacksAndMessages(null)
+        super.onDestroy()
     }
 
     private fun resolveZipUri(intent: Intent?): Uri? {

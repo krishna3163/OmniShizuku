@@ -6,7 +6,7 @@ import android.content.Intent
 import android.graphics.BitmapFactory
 import android.net.Uri
 import android.view.HapticFeedbackConstants
-import androidx.activity.compose.PredictiveBackHandler
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -1041,17 +1041,7 @@ private fun CatalogDetailsPager(
     val view = LocalView.current
     val context = LocalContext.current
     var previousPage by remember { mutableIntStateOf(initialPage) }
-    var backProgress by remember { mutableFloatStateOf(0f) }
-
-    PredictiveBackHandler { events ->
-        try {
-            events.collect { event -> backProgress = event.progress }
-            backProgress = 0f
-            onBack()
-        } catch (e: CancellationException) {
-            backProgress = 0f
-        }
-    }
+    BackHandler(onBack = onBack)
     LaunchedEffect(pagerState.currentPage) {
         if (previousPage != pagerState.currentPage) {
             view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
@@ -1060,12 +1050,7 @@ private fun CatalogDetailsPager(
     }
 
     Column(
-        modifier = Modifier.fillMaxSize().graphicsLayer {
-            scaleX = 1f - backProgress * 0.06f
-            scaleY = 1f - backProgress * 0.06f
-            translationX = size.width * backProgress * 0.08f
-            alpha = 1f - backProgress * 0.12f
-        }
+        modifier = Modifier.fillMaxSize()
     ) {
         TopAppBar(
             title = { Text(repos.getOrNull(pagerState.currentPage)?.name.orEmpty(), maxLines = 1) },

@@ -109,13 +109,21 @@ class InstallApkActivity : ComponentActivity() {
         var state by remember { mutableStateOf<PopupState>(PopupState.Loading) }
 
         LaunchedEffect(uri) {
+            runCatching { reportFullyDrawn() }
             state = PopupState.Loading
-            val staged = withContext(Dispatchers.IO) { copyAndInspect(uri) }
-            if (staged == null) {
-                state = PopupState.Error(getString(R.string.install_could_not_read))
+            val result = withContext(Dispatchers.IO) {
+                val staged = copyAndInspect(uri)
+                if (staged == null) {
+                    null
+                } else {
+                    val (ready, note) = checkShizukuStatus()
+                    Triple(staged, ready, note)
+                }
+            }
+            state = if (result == null) {
+                PopupState.Error(getString(R.string.install_could_not_read))
             } else {
-                val (ready, note) = checkShizukuStatus()
-                state = PopupState.Ready(staged, ready, note)
+                PopupState.Ready(result.first, result.second, result.third)
             }
         }
 

@@ -45,6 +45,9 @@ class QuickActionDialogActivity : ComponentActivity() {
 
         setContent {
             ShizukuTheme {
+                androidx.compose.runtime.LaunchedEffect(Unit) {
+                    runCatching { reportFullyDrawn() }
+                }
                 val isUsb = componentName.contains("Usb", ignoreCase = true)
                 val isCaffeinate = componentName.contains("Caffeinate", ignoreCase = true)
                 QuickActionDialog(

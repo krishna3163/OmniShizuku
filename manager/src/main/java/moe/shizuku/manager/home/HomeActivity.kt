@@ -30,7 +30,6 @@ import android.view.Menu
 import android.view.WindowManager
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
-import androidx.activity.compose.PredictiveBackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.DrawableRes
@@ -404,12 +403,18 @@ abstract class HomeActivity : AppActivity() {
                 }
             }
 
+            LaunchedEffect(Unit) {
+                runCatching { reportFullyDrawn() }
+            }
+
             val isTargetAutomation = remember(intent) {
                 intent?.getStringExtra(PluginContract.EXTRA_TARGET_SECTION) ==
                     PluginContract.TARGET_SECTION_AUTOMATION
             }
             var selectedTab by rememberSaveable { mutableIntStateOf(if (isTargetAutomation) 4 else 0) }
-            var tabBackProgress by remember { mutableFloatStateOf(0f) }
+            val isRooted by produceState(initialValue = false) {
+                value = withContext(Dispatchers.IO) { EnvironmentUtils.isRooted() }
+            }
             var settingsTargetSection by remember {
                 mutableStateOf(if (isTargetAutomation) SettingsSection.AUTOMATION else null)
             }
@@ -612,14 +617,7 @@ abstract class HomeActivity : AppActivity() {
                     }
 
                     Box(
-                        Modifier
-                            .fillMaxSize()
-                            .graphicsLayer {
-                                scaleX = 1f - tabBackProgress * 0.04f
-                                scaleY = 1f - tabBackProgress * 0.04f
-                                translationX = size.width * tabBackProgress * 0.08f
-                                alpha = 1f - tabBackProgress * 0.08f
-                            }
+                        Modifier.fillMaxSize()
                     ) {
                         if (!unlocked) {
                         LockedScreen(
@@ -665,16 +663,8 @@ abstract class HomeActivity : AppActivity() {
                             )
                         }
                     } else {
-                        PredictiveBackHandler(enabled = selectedTab != 0) { progress ->
-                            try {
-                                progress.collect { event ->
-                                    tabBackProgress = event.progress
-                                }
-                                tabBackProgress = 0f
-                                selectedTab = 0
-                            } catch (e: CancellationException) {
-                                tabBackProgress = 0f
-                            }
+                        BackHandler(enabled = selectedTab != 0) {
+                            selectedTab = 0
                         }
                         Box(Modifier.fillMaxSize()) {
                         Scaffold(
@@ -742,7 +732,7 @@ abstract class HomeActivity : AppActivity() {
                                     grantedResource = grantedResource,
                                     localNetworkPermissionState = localNetworkPermissionState,
                                     isPrimaryUser = UserHandleCompat.myUserId() == 0,
-                                    isRooted = EnvironmentUtils.isRooted(),
+                                    isRooted = isRooted,
                                     onSettings = { selectedTab = 4 },
                                     onAbout = {
                                         startActivity(Intent(this@HomeActivity, moe.shizuku.manager.about.AboutActivity::class.java))
@@ -1327,11 +1317,14 @@ abstract class HomeActivity : AppActivity() {
 
     override fun onResume() {
         super.onResume()
-        val locked = getSystemService(android.app.KeyguardManager::class.java)?.isKeyguardLocked == true
-        if (!locked || !UsbDebuggingHideManager.isLockscreenRestrictionEnabled()) {
-            UsbDebuggingHideManager.restore(this)
+        val appContext = applicationContext
+        lifecycleScope.launch(Dispatchers.IO) {
+            val locked = getSystemService(android.app.KeyguardManager::class.java)?.isKeyguardLocked == true
+            if (!locked || !UsbDebuggingHideManager.isLockscreenRestrictionEnabled()) {
+                UsbDebuggingHideManager.restore(appContext)
+            }
+            UsbDebuggingHideService.refresh(appContext)
         }
-        UsbDebuggingHideService.refresh(this)
         if (SecuritySettings.isActionProtected(SecuritySettings.ProtectedAction.APP_OPEN) && !AuthManager.isAppOpenSessionValid()) {
             isAppUnlocked.value = false
         }

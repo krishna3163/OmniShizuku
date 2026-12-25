@@ -35,8 +35,10 @@ Write-Host "Command : .\gradlew.bat $($ArgsList -join ' ')"
 Write-Host "Log file: $LogFile"
 
 $Stopwatch = [System.Diagnostics.Stopwatch]::StartNew()
-& .\gradlew.bat @ArgsList 2>&1 | Tee-Object -FilePath $LogFile
+$ErrorActionPreference = "Continue"
+& .\gradlew.bat @ArgsList 2>&1 | ForEach-Object { "$_" } | Tee-Object -FilePath $LogFile
 $ExitCode = $LASTEXITCODE
+$ErrorActionPreference = "Stop"
 $Stopwatch.Stop()
 
 Write-Host ""
