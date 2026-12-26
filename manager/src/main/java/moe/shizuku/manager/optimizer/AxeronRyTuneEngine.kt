@@ -1,5 +1,7 @@
 package moe.shizuku.manager.optimizer
 
+import moe.shizuku.manager.essentials.BatteryCenterEngine
+
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
@@ -516,10 +518,11 @@ object AxeronRyTuneEngine {
         val (_, sysOut) = runTraced(
             tag = "battery_sysfs",
             command = buildString {
-                append("echo CYC=$(cat /sys/class/power_supply/battery/cycle_count 2>/dev/null); ")
-                append("echo FULL=$(cat /sys/class/power_supply/battery/charge_full 2>/dev/null); ")
-                append("echo DESIGN=$(cat /sys/class/power_supply/battery/charge_full_design 2>/dev/null); ")
-                append("echo CUR=$(cat /sys/class/power_supply/battery/current_now 2>/dev/null)")
+                append("echo CYC=$(cat /sys/class/power_supply/battery/cycle_count /sys/class/power_supply/bms/cycle_count /sys/class/power_supply/battery/battery_cycle 2>/dev/null | head -n1); ")
+                append("echo FULL=$(cat /sys/class/power_supply/battery/charge_full /sys/class/power_supply/bms/charge_full /sys/class/power_supply/battery/fg_fullcapnom /sys/class/power_supply/battery/batt_full_capacity 2>/dev/null | head -n1); ")
+                append("echo DESIGN=$(cat /sys/class/power_supply/battery/charge_full_design /sys/class/power_supply/bms/charge_full_design /sys/class/power_supply/battery/design_capacity 2>/dev/null | head -n1); ")
+                append("echo SOH=$(cat /sys/class/power_supply/battery/state_of_health /sys/class/power_supply/bms/soh /sys/class/power_supply/battery/fg_asoc /sys/class/power_supply/battery/battery_soh 2>/dev/null | head -n1); ")
+                append("echo CUR=$(cat /sys/class/power_supply/battery/current_now 2>/dev/null | head -n1)")
             }
         )
         val sysMap = sysOut.lineSequence()
@@ -532,9 +535,10 @@ object AxeronRyTuneEngine {
         val cycleCount = sysMap["CYC"]?.toIntOrNull()?.takeIf { it >= 0 }
         val fullRaw = sysMap["FULL"]?.toLongOrNull()?.takeIf { it > 0 }
         val designRaw = sysMap["DESIGN"]?.toLongOrNull()?.takeIf { it > 0 }
-        val fullMah = fullRaw?.let { normalizeMah(it) }
-        val designMah = designRaw?.let { normalizeMah(it) }
-        val healthPct = if (fullMah != null && designMah != null && designMah > 0) {
+        val sohRaw = sysMap["SOH"]?.toIntOrNull()?.takeIf { it in 1..100 }
+        val fullMah = fullRaw?.let { BatteryCenterEngine.normalizeToMah(it) }
+        val designMah = designRaw?.let { BatteryCenterEngine.normalizeToMah(it) }
+        val healthPct = sohRaw ?: if (fullMah != null && designMah != null && designMah > 0) {
             ((fullMah * 100f) / designMah).toInt().coerceIn(1, 100)
         } else null
         val wearPct = healthPct?.let { (100 - it).coerceIn(0, 99) }
