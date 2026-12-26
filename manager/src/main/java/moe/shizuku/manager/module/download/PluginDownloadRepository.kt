@@ -1,5 +1,8 @@
 package moe.shizuku.manager.module.download
 
+import moe.shizuku.manager.ai.diagnostics.DiagnosticModule
+import moe.shizuku.manager.ai.diagnostics.OmniErrorCollector
+
 import android.content.Context
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -139,6 +142,15 @@ class PluginDownloadRepository(
         errorMessage: String,
         retryCount: Int
     ): PluginDownloadRecord? = update(downloadId) { current ->
+        runCatching {
+            OmniErrorCollector.capture(
+                module = DiagnosticModule.DOWNLOAD_MANAGER,
+                operation = "plugin_download",
+                message = errorMessage,
+                errorCode = "DOWNLOAD_FAILED",
+                targetPackage = current.pluginId
+            )
+        }
         current.copy(
             status = PluginDownloadStatus.FAILED,
             errorMessage = errorMessage,

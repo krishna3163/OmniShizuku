@@ -92,6 +92,9 @@ import moe.shizuku.manager.ui.components.actions.OmniOutlinedButton
 import moe.shizuku.manager.ui.components.actions.OmniTextButton
 import moe.shizuku.manager.ui.components.actions.OmniTonalButton
 import moe.shizuku.manager.ui.components.communication.OmniLinearProgress
+import moe.shizuku.manager.module.ui.FullScreenImageViewer
+import moe.shizuku.manager.module.ui.ImageViewerState
+import moe.shizuku.manager.module.ui.ScreenshotGallery
 import moe.shizuku.manager.ui.compose.BounceDefaults
 import moe.shizuku.manager.ui.compose.BouncyAssistChip
 import moe.shizuku.manager.ui.compose.GlassPillDefaults
@@ -850,6 +853,7 @@ fun UnifiedStoreDetailSheet(
 ) {
     var confirmUninstall by remember { mutableStateOf(false) }
     var expandSummary by remember { mutableStateOf(false) }
+    var imageViewerState by remember { mutableStateOf<ImageViewerState?>(null) }
     val cleanSummary = remember(item.summary) { sanitizeStoreDescription(item.summary) }
     val photos = remember(item.screenshotUrls, item.bannerUrl) {
         (item.screenshotUrls + listOfNotNull(item.bannerUrl))
@@ -1014,22 +1018,20 @@ fun UnifiedStoreDetailSheet(
 
             // Skip screenshots completely if no photos exist
             if (photos.isNotEmpty()) {
-                LazyRow(
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    items(photos) { photoUrl ->
-                        AsyncImage(
-                            model = photoUrl,
-                            contentDescription = null,
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier
-                                .width(156.dp)
-                                .height(260.dp)
-                                .clip(RoundedCornerShape(14.dp))
-                        )
+                ScreenshotGallery(
+                    images = photos,
+                    itemWidth = 156.dp,
+                    itemHeight = 260.dp,
+                    onImageClick = { idx ->
+                        imageViewerState = ImageViewerState(images = photos, initialIndex = idx)
                     }
-                }
+                )
+            }
+            imageViewerState?.let { viewerState ->
+                FullScreenImageViewer(
+                    state = viewerState,
+                    onDismiss = { imageViewerState = null }
+                )
             }
 
             if (!item.projectUrl.isNullOrBlank()) {

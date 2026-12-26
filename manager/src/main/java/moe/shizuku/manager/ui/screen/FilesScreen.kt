@@ -1,7 +1,9 @@
 package moe.shizuku.manager.ui.screen
 
 import android.content.Context
+import kotlinx.coroutines.ensureActive
 import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Intent
 import android.net.Uri
 import android.os.ParcelFileDescriptor
@@ -44,6 +46,10 @@ import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.SelectAll
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.Link
+import androidx.compose.material.icons.outlined.NoteAdd
+import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Sort
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
@@ -80,6 +86,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import java.io.File
+import java.security.MessageDigest
 import java.text.DateFormat
 import java.util.Date
 import java.util.concurrent.atomic.AtomicBoolean
@@ -124,6 +131,10 @@ private sealed interface Ask {
     data class Archive(override val initial: String) : Ask {
         override val title = R.string.files_dialog_compress
     }
+
+    data class NewFile(override val initial: String = "") : Ask {
+        override val title = R.string.files_action_new_file
+    }
 }
 
 /**
@@ -157,6 +168,9 @@ fun FilesScreen(bottomPadding: Dp, onBack: () -> Unit) {
     var showHidden by remember { mutableStateOf(false) }
     var sortMenu by remember { mutableStateOf(false) }
     var preview by remember { mutableStateOf<Preview?>(null) }
+    var searchOpen by remember { mutableStateOf(false) }
+    var searchQuery by remember { mutableStateOf("") }
+    var detailsEntry by remember { mutableStateOf<Pair<String, PrivilegedFiles.Entry>?>(null) }
 
     // Selected by full path rather than by name: two folders in one pane can hold the same name,
     // and a selection that survives a rename has to be about the file, not the row.
@@ -220,10 +234,14 @@ fun FilesScreen(bottomPadding: Dp, onBack: () -> Unit) {
     }
 
     // A selection belongs to the folder it was made in; nothing below this is about the old one.
-    LaunchedEffect(path) { selected = emptySet() }
+    LaunchedEffect(path) { selected = emptySet(); searchQuery = "" }
 
-    val shown = remember(entries, sort, descending, showHidden) {
-        val visible = entries.orEmpty().filter { showHidden || !it.name.startsWith(".") }
+    val shown = remember(entries, sort, descending, showHidden, searchQuery) {
+        val q = searchQuery.trim()
+        val visible = entries.orEmpty().filter { entry ->
+            (showHidden || !entry.name.startsWith(".")) &&
+                (q.isEmpty() || entry.name.contains(q, ignoreCase = true))
+        }
         val by = when (sort) {
             Sort.NAME -> compareBy<PrivilegedFiles.Entry> { it.name.lowercase() }
             Sort.SIZE -> compareBy { it.size }
@@ -330,6 +348,32 @@ fun FilesScreen(bottomPadding: Dp, onBack: () -> Unit) {
                             )
                         }
                         DropdownMenuItem(
+                            text = { Text("Copy path") },
+                            leadingIcon = { Icon(Icons.Outlined.Link, contentDescription = null) },
+                            onClick = {
+                                actionsMenu = false
+                                val pathsText = selectedPaths().joinToString("\n")
+                                val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                                cm?.setPrimaryClip(ClipData.newPlainText("File path", pathsText))
+                                Toast.makeText(context, "Path copied", Toast.LENGTH_SHORT).show()
+                            }
+                        )
+                        if (selected.size == 1) {
+                            DropdownMenuItem(
+                                text = { Text("Details & SHA-256") },
+                                leadingIcon = { Icon(Icons.Outlined.Info, contentDescription = null) },
+                                onClick = {
+                                    actionsMenu = false
+                                    val onlyPath = selectedPaths().firstOrNull() ?: return@DropdownMenuItem
+                                    val entry = shown.firstOrNull { join(path, it.name) == onlyPath }
+                                        ?: entries.orEmpty().firstOrNull { join(path, it.name) == onlyPath }
+                                    if (entry != null) {
+                                        detailsEntry = onlyPath to entry
+                                    }
+                                }
+                            )
+                        }
+                        DropdownMenuItem(
                             text = { Text(stringResource(R.string.files_action_copy)) },
                             leadingIcon = { Icon(Icons.Outlined.ContentCopy, contentDescription = null) },
                             onClick = {
@@ -360,7 +404,7 @@ fun FilesScreen(bottomPadding: Dp, onBack: () -> Unit) {
                                             archive,
                                             join(
                                                 path,
-                                                archive.substringAfterLast('/').removeSuffix(".zip")
+                                                archive.substringAfterLast('/').replace(Regex("\\.zip$", RegexOption.IGNORE_CASE), "")
                                             ),
                                             report,
                                             cancelled
@@ -410,6 +454,15 @@ fun FilesScreen(bottomPadding: Dp, onBack: () -> Unit) {
                                 )
                             )
                         }
+                    }
+                    IconButton(onClick = {
+                        searchOpen = !searchOpen
+                        if (!searchOpen) searchQuery = ""
+                    }) {
+                        Icon(
+                            if (searchOpen) Icons.Outlined.Close else Icons.Outlined.Search,
+                            contentDescription = "Search files"
+                        )
                     }
                     IconButton(onClick = { ask = Ask.Folder() }) {
                         Icon(
@@ -462,6 +515,18 @@ fun FilesScreen(bottomPadding: Dp, onBack: () -> Unit) {
                             },
                             onClick = { showHidden = !showHidden; sortMenu = false }
                         )
+                        DropdownMenuItem(
+                            text = { Text("New file") },
+                            leadingIcon = { Icon(Icons.Outlined.NoteAdd, contentDescription = null) },
+                            onClick = { sortMenu = false; ask = Ask.NewFile() }
+                        )
+                        if (clipboard != null) {
+                            DropdownMenuItem(
+                                text = { Text("Clear clipboard (${clipboard?.first?.size ?: 0})") },
+                                leadingIcon = { Icon(Icons.Outlined.Close, contentDescription = null) },
+                                onClick = { clipboard = null; sortMenu = false }
+                            )
+                        }
                     }
                     IconButton(onClick = { version++ }) {
                         Icon(
@@ -503,6 +568,26 @@ fun FilesScreen(bottomPadding: Dp, onBack: () -> Unit) {
                     modifier = Modifier.clickable { path = destination }
                 )
             }
+        }
+
+        if (searchOpen) {
+            OutlinedTextField(
+                value = searchQuery,
+                onValueChange = { searchQuery = it },
+                placeholder = { Text("Filter current folder...") },
+                singleLine = true,
+                leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
+                trailingIcon = {
+                    if (searchQuery.isNotEmpty()) {
+                        IconButton(onClick = { searchQuery = "" }) {
+                            Icon(Icons.Outlined.Close, contentDescription = "Clear search")
+                        }
+                    }
+                },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 4.dp)
+            )
         }
 
         Row(
@@ -685,6 +770,76 @@ fun FilesScreen(bottomPadding: Dp, onBack: () -> Unit) {
                             FileOperations.compress(sources, target, report, cancelled)
                         }
                     }
+
+                    is Ask.NewFile -> start(FileOperations.Stage.MOVING) { _, _ ->
+                        runCatching {
+                            PrivilegedFiles.openWrite(join(path, trimmed)).use { }
+                            FileOperations.Outcome.Done
+                        }.getOrElse {
+                            FileOperations.Outcome.Failed(it.message ?: "could not create $trimmed")
+                        }
+                    }
+                }
+            }
+        )
+    }
+
+    detailsEntry?.let { (fullPath, entry) ->
+        var sha256 by remember(fullPath) { mutableStateOf<String?>(if (entry.directory) "N/A (directory)" else null) }
+        LaunchedEffect(fullPath, entry.directory) {
+            if (!entry.directory) {
+                sha256 = withContext(Dispatchers.IO) {
+                    runCatching {
+                        val digest = MessageDigest.getInstance("SHA-256")
+                        val buffer = ByteArray(32 * 1024)
+                        PrivilegedFiles.openRead(fullPath).use { descriptor ->
+                            ParcelFileDescriptor.AutoCloseInputStream(descriptor).use { input ->
+                                while (true) {
+                                    ensureActive()
+                                    val read = input.read(buffer)
+                                    if (read <= 0) break
+                                    digest.update(buffer, 0, read)
+                                }
+                            }
+                        }
+                        digest.digest().joinToString("") { "%02x".format(it) }
+                    }.getOrElse { "Error: ${it.message ?: "unreadable"}" }
+                }
+            }
+        }
+        AlertDialog(
+            onDismissRequest = { detailsEntry = null },
+            title = { Text(entry.name, maxLines = 2, overflow = TextOverflow.Ellipsis) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("Path: $fullPath", style = MaterialTheme.typography.bodySmall)
+                    Text("Type: ${if (entry.directory) "Folder" else mimeOf(entry.name)}", style = MaterialTheme.typography.bodySmall)
+                    Text("Size: ${entry.size} bytes", style = MaterialTheme.typography.bodySmall)
+                    Text(
+                        "Modified: ${DateFormat.getDateTimeInstance().format(Date(entry.modified))}",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    Text(
+                        text = "SHA-256: ${sha256 ?: "Calculating..."}",
+                        style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace)
+                    )
+                }
+            },
+            confirmButton = {
+                PillButton(
+                    enabled = sha256 != null && !entry.directory && !sha256.orEmpty().startsWith("Error:"),
+                    onClick = {
+                        val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                        cm?.setPrimaryClip(ClipData.newPlainText("SHA-256", sha256.orEmpty()))
+                        Toast.makeText(context, "SHA-256 copied", Toast.LENGTH_SHORT).show()
+                    }
+                ) {
+                    Text("Copy SHA-256")
+                }
+            },
+            dismissButton = {
+                PillButtonQuiet(onClick = { detailsEntry = null }) {
+                    Text("Close")
                 }
             }
         )

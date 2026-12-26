@@ -487,6 +487,13 @@ fun LabsScreen(
                 labelString = "Plus Suite & Experimental"
             ),
             LabEntry(
+                icon = Icons.Outlined.Speed,
+                detail = Detail.GAME_BOOST,
+                category = LabCategory.SYSTEM_CONTROLS,
+                searchTerms = "game boost optimize preset refresh rate animation blur touch dns vulkan recording heat alert",
+                labelString = "Game Boost & Optimize"
+            ),
+            LabEntry(
                 R.string.tab_private_dns, Icons.Outlined.Dns, Detail.PRIVATE_DNS,
                 LabCategory.SYSTEM_CONTROLS, "dns domain name server"
             ),

@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -208,29 +209,52 @@ fun DetailHost(
                     )
                     Detail.LOCATION_SIMULATION -> {
                         val locContext = LocalContext.current
-                        var simState by remember {
-                            mutableStateOf(moe.shizuku.manager.labs.locationsimulation.LocationSimulationState())
+                        val locRepo = remember(locContext) {
+                            moe.shizuku.manager.labs.locationsimulation.LocationSimulationRepository(locContext)
                         }
-                        var savedLocations by remember {
-                            mutableStateOf(emptyList<moe.shizuku.manager.labs.locationsimulation.SavedLocation>())
+                        val simState by moe.shizuku.manager.labs.locationsimulation.LocationSimulationStateStore.state.collectAsState()
+                        var savedLocations by remember(locRepo) {
+                            mutableStateOf(locRepo.loadSavedLocations())
                         }
                         moe.shizuku.manager.labs.locationsimulation.LocationSimulationScreen(
                             state = simState,
                             savedLocations = savedLocations,
                             onStartFixed = { coord, label ->
-                                moe.shizuku.manager.labs.locationsimulation.LocationSimulationService.startFixed(locContext, coord, label)
-                                simState = simState.copy(
-                                    status = moe.shizuku.manager.labs.locationsimulation.LocationSimulationStatus.ACTIVE,
-                                    activeCoordinate = coord,
-                                    activeLabel = label
-                                )
+                                val started = moe.shizuku.manager.labs.locationsimulation.LocationSimulationService.startFixed(locContext, coord, label)
+                                if (!started) {
+                                    moe.shizuku.manager.labs.locationsimulation.LocationSimulationStateStore.update(
+                                        moe.shizuku.manager.labs.locationsimulation.LocationSimulationState(
+                                            status = moe.shizuku.manager.labs.locationsimulation.LocationSimulationStatus.ERROR,
+                                            errorMessage = "Could not start Location Simulation service."
+                                        )
+                                    )
+                                }
                             },
                             onStop = {
                                 moe.shizuku.manager.labs.locationsimulation.LocationSimulationService.stop(locContext)
-                                simState = moe.shizuku.manager.labs.locationsimulation.LocationSimulationState()
                             },
                             onSaveLocation = { loc ->
-                                savedLocations = savedLocations + loc
+                                locRepo.saveLocation(loc)
+                                savedLocations = locRepo.loadSavedLocations()
+                            },
+                            onStartRoute = { start, end, speedMps, label ->
+                                val started = moe.shizuku.manager.labs.locationsimulation.LocationSimulationService.startRoute(locContext, start, end, speedMps, label)
+                                if (!started) {
+                                    moe.shizuku.manager.labs.locationsimulation.LocationSimulationStateStore.update(
+                                        moe.shizuku.manager.labs.locationsimulation.LocationSimulationState(
+                                            status = moe.shizuku.manager.labs.locationsimulation.LocationSimulationStatus.ERROR,
+                                            mode = moe.shizuku.manager.labs.locationsimulation.LocationSimulationMode.ROUTE,
+                                            errorMessage = "Could not start Route Simulation service."
+                                        )
+                                    )
+                                }
+                            },
+                            onPause = {
+                                moe.shizuku.manager.labs.locationsimulation.LocationSimulationService.pause(locContext)
+                            },
+                            onDeleteLocation = { id ->
+                                locRepo.deleteLocation(id)
+                                savedLocations = locRepo.loadSavedLocations()
                             }
                         )
                     }
@@ -240,6 +264,9 @@ fun DetailHost(
                     )
                     Detail.OMNI_PLUS_SUITE -> moe.shizuku.manager.plusfeatures.OmniPlusSettingsScreen(
                         onBack = onBack
+                    )
+                    Detail.GAME_BOOST -> moe.shizuku.manager.labs.gameboost.GameBoostScreen(
+                        onNavigateUp = onBack
                     )
                     Detail.PRIVATE_DNS -> PrivateDnsScreen(bottomPadding = 0.dp, onBack = onBack)
                     Detail.FREEZER -> moe.shizuku.manager.labs.freezer.FreezerScreen(

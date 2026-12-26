@@ -2,6 +2,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package moe.shizuku.manager.labs.ghostnetwork
 
+import moe.shizuku.manager.ai.diagnostics.DiagnosticModule
+import moe.shizuku.manager.ai.diagnostics.OmniErrorCollector
+
 import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
@@ -177,7 +180,7 @@ object GhostBuiltInCommandPresets {
             onCommands = listOf(
                 IMS_DISABLE,
                 setMask(GhostNetworkMask.LTE_ONLY),
-                "$PM_DISABLE $IMS_PACKAGES_PLACEHOLDER$IGNORE_ERR"
+                "$PM_DISABLE $IMS_PACKAGES_PLACEHOLDER"
             ),
             offCommands = listOf(
                 setMask(MASK_PLACEHOLDER),
@@ -436,14 +439,33 @@ object GhostShellEngine {
         } catch (ce: CancellationException) {
             throw ce
         } catch (e: SecurityException) {
+            runCatching {
+                OmniErrorCollector.capture(
+                    module = DiagnosticModule.GHOST_NETWORK,
+                    operation = "shizuku_shell",
+                    message = e.message ?: "SecurityException",
+                    errorCode = GhostExecutionStatus.PERMISSION_DENIED.name,
+                    throwable = e
+                )
+            }
             GhostShellResult(command, "", e.message ?: "SecurityException", -1, GhostExecutionStatus.PERMISSION_DENIED)
         } catch (e: Exception) {
-            val status = if (!runCatching { Shizuku.pingBinder() }.getOrDefault(false)) {
-                GhostExecutionStatus.SHIZUKU_DISCONNECTED
-            } else {
-                GhostExecutionStatus.PROCESS_START_FAILED
+            val root = if (e is java.lang.reflect.InvocationTargetException) e.targetException ?: e else e
+            val status = when {
+                root is SecurityException -> GhostExecutionStatus.PERMISSION_DENIED
+                !runCatching { Shizuku.pingBinder() }.getOrDefault(false) -> GhostExecutionStatus.SHIZUKU_DISCONNECTED
+                else -> GhostExecutionStatus.PROCESS_START_FAILED
             }
-            GhostShellResult(command, "", e.message ?: e.javaClass.simpleName, -1, status)
+            runCatching {
+                OmniErrorCollector.capture(
+                    module = DiagnosticModule.GHOST_NETWORK,
+                    operation = "shizuku_shell",
+                    message = root.message ?: root.javaClass.simpleName,
+                    errorCode = status.name,
+                    throwable = root
+                )
+            }
+            GhostShellResult(command, "", root.message ?: root.javaClass.simpleName, -1, status)
         }
     }
 
@@ -487,7 +509,7 @@ object GhostShellEngine {
             for (slot in slots) {
                 val res = executeCommand(context, forSlot(capCmd, slot))
                 captureResults += res
-                val parsed = if (res.isSuccess) GhostNetworkMask.parse(res.stdout) else null
+                val parsed = if (res.isSuccess) GhostNetworkMask.parse(res.stdout.ifBlank { res.stderr }) else null
                 val existing = getSavedMask(context, slot)
                 if (parsed != null && parsed != GhostNetworkMask.LTE_ONLY) {
                     setSavedMask(context, slot, parsed)
@@ -509,7 +531,7 @@ object GhostShellEngine {
 
         // 2. Expand slot placeholders & discover bound IMS packages
         val expanded = expandSlots(preset.onCommands, slots)
-        val resolved = resolveImsPackages(context, expanded, slots)
+        val resolved = resolveImsPackages(context, expanded, slots, includeSamsung = preset.id == "universal-android")
 
         // 3. Capture original settings values
         val originals = mutableMapOf<String, String?>()
@@ -545,7 +567,14 @@ object GhostShellEngine {
             }
         }
 
-        val changed = results.any { it.isSuccess }
+        val changed = results.any { r ->
+            if (!r.isSuccess) return@any false
+            val combined = (r.stderr + "\n" + r.stdout).lowercase()
+            !combined.contains("securityexception") &&
+                !combined.contains("permission denied") &&
+                !combined.contains("not allowed") &&
+                !combined.contains("cannot disable")
+        }
         if (!changed) {
             val firstErr = results.firstOrNull { !it.isSuccess }
                 ?.let { (it.stderr.ifBlank { it.stdout }).trim() }
@@ -732,10 +761,15 @@ object GhostShellEngine {
                 }
         }.distinct()
 
-    private suspend fun resolveImsPackages(context: Context, commands: List<String>, slots: List<Int>): List<String> {
+    private suspend fun resolveImsPackages(
+        context: Context,
+        commands: List<String>,
+        slots: List<Int>,
+        includeSamsung: Boolean = false
+    ): List<String> {
         if (commands.none { it.contains(GhostBuiltInCommandPresets.IMS_PACKAGES_PLACEHOLDER) }) return commands
         val discovered = discoverImsPackages(context, slots)
-            .filterNot { it in GhostBuiltInCommandPresets.SAMSUNG_IMS_PACKAGES }
+            .let { list -> if (includeSamsung) list else list.filterNot { it in GhostBuiltInCommandPresets.SAMSUNG_IMS_PACKAGES } }
         return commands.flatMap { cmd ->
             if (!cmd.contains(GhostBuiltInCommandPresets.IMS_PACKAGES_PLACEHOLDER)) listOf(cmd)
             else discovered.map { pkg -> cmd.replace(GhostBuiltInCommandPresets.IMS_PACKAGES_PLACEHOLDER, pkg) }

@@ -32,7 +32,11 @@ data class ChangelogRelease(
     val installed: Boolean = false,
     val preRelease: Boolean = false,
     val timestampOrder: Int,
-    val items: List<ChangelogItem>
+    val items: List<ChangelogItem>,
+    val publishedAtMs: Long = 0L,
+    val publishedDateLabel: String? = null,
+    val htmlUrl: String? = null,
+    val isLatest: Boolean = false
 )
 
 data class ChangelogItem(
@@ -194,8 +198,12 @@ object OmniPlusValidators {
             if (items.isEmpty()) null else release.copy(items = items)
         }
         return when (sort) {
-            ChangelogSort.NEWEST_FIRST -> filtered.sortedByDescending { it.timestampOrder }
-            ChangelogSort.OLDEST_FIRST -> filtered.sortedBy { it.timestampOrder }
+            ChangelogSort.NEWEST_FIRST -> filtered.sortedWith(
+                compareByDescending<ChangelogRelease> { it.publishedAtMs }.thenByDescending { it.timestampOrder }
+            )
+            ChangelogSort.OLDEST_FIRST -> filtered.sortedWith(
+                compareBy<ChangelogRelease> { it.publishedAtMs }.thenBy { it.timestampOrder }
+            )
         }
     }
 }

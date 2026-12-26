@@ -293,7 +293,7 @@ fun BatteryStatsSinceUnpluggedSection(
                             append("${usage.screenOnMah} mAh")
                         }
                     }.ifBlank { "—" }
-                    UsageStatRow("Usage", screenOnUsage)
+                    UsageStatRow("Usage", screenOnUsage.ifBlank { "—" })
                     UsageStatRow(
                         "Average temperature",
                         usage.avgScreenOnTempC?.let { "%.1f°C".format(it) } ?: "—"
@@ -352,7 +352,7 @@ fun BatteryStatsSinceUnpluggedSection(
                             append("${usage.screenOffMah} mAh")
                         }
                     }.ifBlank { "—" }
-                    UsageStatRow("Usage", screenOffUsage)
+                    UsageStatRow("Usage", screenOffUsage.ifBlank { "—" })
                     UsageStatRow(
                         "Average temperature",
                         usage.avgScreenOffTempC?.let { "%.1f°C".format(it) } ?: "—"

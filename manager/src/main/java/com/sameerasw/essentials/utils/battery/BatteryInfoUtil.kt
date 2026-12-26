@@ -150,26 +150,28 @@ object BatteryInfoUtil {
         var serialNum: String? = null
         var partStat: Int? = null
 
-        if (android.os.Build.VERSION.SDK_INT >= 34 && hasStatsPerm && bm != null) {
-            // Property IDs: 10: SoH %, 7: Mfg date, 8: First usage date, 11: Serial number, 12: Part status
-            val soh = bm.getIntProperty(10)
+        if (android.os.Build.VERSION.SDK_INT >= 34 && bm != null) {
+            // Property ID 10 (SoH %) may be readable on some Android 14+ builds without BATTERY_STATS.
+            val soh = runCatching { bm.getIntProperty(10) }.getOrDefault(Int.MIN_VALUE)
             if (soh in 1..100) stateOfHealth = soh
 
-            val mfg = bm.getLongProperty(7)
-            if (mfg > 0 && mfg != Long.MIN_VALUE) mfgDate = mfg
+            if (hasStatsPerm) {
+                val mfg = runCatching { bm.getLongProperty(7) }.getOrDefault(Long.MIN_VALUE)
+                if (mfg > 0 && mfg != Long.MIN_VALUE) mfgDate = mfg
 
-            val firstUse = bm.getLongProperty(8)
-            if (firstUse > 0 && firstUse != Long.MIN_VALUE) firstUseDate = firstUse
+                val firstUse = runCatching { bm.getLongProperty(8) }.getOrDefault(Long.MIN_VALUE)
+                if (firstUse > 0 && firstUse != Long.MIN_VALUE) firstUseDate = firstUse
 
-            try {
-                val getStringPropMethod =
-                    bm.javaClass.getMethod("getStringProperty", Int::class.javaPrimitiveType)
-                serialNum = getStringPropMethod.invoke(bm, 11) as? String
-            } catch (e: Exception) {
+                try {
+                    val getStringPropMethod =
+                        bm.javaClass.getMethod("getStringProperty", Int::class.javaPrimitiveType)
+                    serialNum = getStringPropMethod.invoke(bm, 11) as? String
+                } catch (_: Exception) {
+                }
+
+                val part = runCatching { bm.getIntProperty(12) }.getOrDefault(Int.MIN_VALUE)
+                if (part > 0 && part != Int.MIN_VALUE) partStat = part
             }
-
-            val part = bm.getIntProperty(12)
-            if (part > 0 && part != Integer.MIN_VALUE) partStat = part
         }
 
         return BatteryDetails(
@@ -203,45 +205,110 @@ object BatteryInfoUtil {
     ): BatteryDetails {
         if (!ShellUtils.hasPermission(context)) return basic
 
+        val sysfsValues = readSysfsBatch(
+            context,
+            "/sys/class/power_supply/battery/charge_full",
+            "/sys/class/power_supply/bms/charge_full",
+            "/sys/class/power_supply/battery/fg_fullcapnom",
+            "/sys/class/power_supply/battery/batt_full_capacity",
+            "/sys/class/power_supply/battery/charge_full_estimate",
+            "/sys/class/power_supply/battery/full_charge_capacity",
+            "/sys/class/power_supply/battery/charge_full_design",
+            "/sys/class/power_supply/bms/charge_full_design",
+            "/sys/class/power_supply/battery/design_capacity",
+            "/sys/class/power_supply/battery/charge_design_full",
+            "/sys/class/power_supply/battery/batt_design_capacity",
+            "/sys/class/power_supply/battery/current_now",
+            "/sys/class/power_supply/battery/voltage_now",
+            "/sys/class/power_supply/battery/state_of_health",
+            "/sys/class/power_supply/bms/soh",
+            "/sys/class/power_supply/battery/fg_asoc",
+            "/sys/class/power_supply/battery/health_soh",
+            "/sys/class/power_supply/battery/battery_soh",
+            "/sys/class/power_supply/battery/soh",
+            "/sys/class/power_supply/battery/cycle_count",
+            "/sys/class/power_supply/bms/cycle_count",
+            "/sys/class/power_supply/battery/battery_cycle",
+            "/efs/FactoryApp/batt_discharge_level"
+        )
+
         var chargeFull: Long? =
-            readSysfsLong(context, "/sys/class/power_supply/battery/charge_full")
+            firstPositive(
+                sysfsValues,
+                "/sys/class/power_supply/battery/charge_full",
+                "/sys/class/power_supply/bms/charge_full",
+                "/sys/class/power_supply/battery/fg_fullcapnom",
+                "/sys/class/power_supply/battery/batt_full_capacity",
+                "/sys/class/power_supply/battery/charge_full_estimate",
+                "/sys/class/power_supply/battery/full_charge_capacity"
+            )
         var chargeFullDesign: Long? =
-            readSysfsLong(context, "/sys/class/power_supply/battery/charge_full_design")
-        var currentNow: Long? =
-            readSysfsLong(context, "/sys/class/power_supply/battery/current_now")
-        var voltageNow: Long? =
-            readSysfsLong(context, "/sys/class/power_supply/battery/voltage_now")
+            firstPositive(
+                sysfsValues,
+                "/sys/class/power_supply/battery/charge_full_design",
+                "/sys/class/power_supply/bms/charge_full_design",
+                "/sys/class/power_supply/battery/design_capacity",
+                "/sys/class/power_supply/battery/charge_design_full",
+                "/sys/class/power_supply/battery/batt_design_capacity"
+            )
+        val currentNow: Long? = sysfsValues["/sys/class/power_supply/battery/current_now"]
+        val voltageNow: Long? = sysfsValues["/sys/class/power_supply/battery/voltage_now"]
 
         val dumpsysOutput = ShellUtils.runCommandWithOutput(context, "dumpsys battery", notifyOnError = false)
         val dumpsysMap = parseDumpsysBattery(dumpsysOutput)
 
-        // SAMSUNG SPECIFIC: mSavedBattery... fields
+        // OEM / Android 14+ cycle count & State of Health lookups
         val samsungCycleCount =
             (
-                dumpsysMap["mSavedBatteryUsage"]?.cleanNumericValue()?.toIntOrNull()
-                    ?: dumpsysMap["mUsage"]?.cleanNumericValue()?.toIntOrNull()
+                dumpsysMap.getIgnoreCase("mSavedBatteryUsage", "mUsage")
+                    ?.cleanNumericValue()?.toIntOrNull()
             )?.let {
                 if (it > 10000) it / 100 else it // Handle cumulative percentage vs cycles
-            } ?: dumpsysMap["mSavedBatteryCycle"]?.cleanNumericValue()?.toIntOrNull()
-                ?: dumpsysMap["mCycle"]?.cleanNumericValue()?.toIntOrNull()
-                ?: dumpsysMap["CycleCount"]?.cleanNumericValue()?.toIntOrNull()
-                ?: readSysfsLong(context, "/sys/class/power_supply/battery/cycle_count")?.toInt()
-                ?: readSysfsLong(context, "/efs/FactoryApp/batt_discharge_level")
+            } ?: dumpsysMap.getIgnoreCase("mSavedBatteryCycle", "mCycle", "CycleCount", "Cycle count", "cycle_count")
+                ?.cleanNumericValue()?.toIntOrNull()
+                ?: firstPositive(
+                    sysfsValues,
+                    "/sys/class/power_supply/battery/cycle_count",
+                    "/sys/class/power_supply/bms/cycle_count",
+                    "/sys/class/power_supply/battery/battery_cycle"
+                )?.toInt()
+                ?: sysfsValues["/efs/FactoryApp/batt_discharge_level"]
                     ?.toInt()
                     ?.let { if (it > 0) it / 100 else null }
-                ?: readSysfsLong(context, "/sys/class/power_supply/battery/battery_cycle")?.toInt()
 
         val samsungSoH =
-            dumpsysMap["mSavedBatteryAsoc"]?.cleanNumericValue()?.toIntOrNull()
-                ?: dumpsysMap["mAsoc"]?.cleanNumericValue()?.toIntOrNull()
-                ?: readSysfsLong(context, "/sys/class/power_supply/battery/fg_asoc")?.toInt()
+            dumpsysMap.getIgnoreCase(
+                "mSavedBatteryAsoc",
+                "mAsoc",
+                "mSavedBatteryBsoh",
+                "State of health",
+                "state_of_health",
+                "SoH"
+            )?.cleanNumericValue()?.toIntOrNull()?.takeIf { it in 1..100 }
+                ?: firstPositive(
+                    sysfsValues,
+                    "/sys/class/power_supply/battery/state_of_health",
+                    "/sys/class/power_supply/bms/soh",
+                    "/sys/class/power_supply/battery/fg_asoc",
+                    "/sys/class/power_supply/battery/health_soh",
+                    "/sys/class/power_supply/battery/battery_soh",
+                    "/sys/class/power_supply/battery/soh"
+                )?.toInt()?.takeIf { it in 1..100 }
 
         if (chargeFull == null) {
-            dumpsysMap["mSavedBatteryMax"]
-                ?.cleanNumericValue()
-                ?.toDoubleOrNull()
-                ?.toLong()
-                ?.let { chargeFull = it * 1000 }
+            dumpsysMap.getIgnoreCase(
+                "mSavedBatteryMax",
+                "Full charge capacity",
+                "Estimated battery capacity"
+            )?.cleanNumericValue()?.toDoubleOrNull()?.toLong()?.takeIf { it > 0 }?.let { raw ->
+                chargeFull = if (raw > 50_000L) raw else raw * 1000L
+            }
+        }
+        if (chargeFullDesign == null) {
+            dumpsysMap.getIgnoreCase("Design capacity", "charge_full_design")
+                ?.cleanNumericValue()?.toDoubleOrNull()?.toLong()?.takeIf { it > 0 }?.let { raw ->
+                    chargeFullDesign = if (raw > 50_000L) raw else raw * 1000L
+                }
         }
 
         val chargeCounter =
@@ -288,7 +355,7 @@ object BatteryInfoUtil {
             voltageNow = voltageNow,
             batteryChargingEnforceLevel = enforceLevel,
             cycleCount = samsungCycleCount?.takeIf { it > 0 } ?: basic.cycleCount,
-            stateOfHealth = samsungSoH?.takeIf { it > 0 } ?: basic.stateOfHealth,
+            stateOfHealth = samsungSoH?.takeIf { it in 1..100 } ?: basic.stateOfHealth?.takeIf { it in 1..100 },
             serialNumber = samsungSerial ?: basic.serialNumber,
             partStatus = samsungPartStatus ?: basic.partStatus,
             thermalInfo = ThermalUtil.getThermalInfo(context),
@@ -302,6 +369,37 @@ object BatteryInfoUtil {
             if (trimmed.startsWith("battery_charging_enforce_level=")) {
                 return trimmed.substringAfter("=").trim().toIntOrNull()
             }
+        }
+        return null
+    }
+
+    private fun readSysfsBatch(
+        context: Context,
+        vararg paths: String,
+    ): Map<String, Long> {
+        val script = paths.joinToString(" ") { p ->
+            """[ -r "$p" ] && echo "$p=$(cat "$p" 2>/dev/null)";"""
+        }
+        val out = ShellUtils.runCommandWithOutput(context, script, notifyOnError = false)
+            ?: return emptyMap()
+        val result = mutableMapOf<String, Long>()
+        out.lineSequence().forEach { line ->
+            val eq = line.indexOf('=')
+            if (eq > 0) {
+                val key = line.substring(0, eq).trim()
+                val value = line.substring(eq + 1).trim().cleanNumericValue().toDoubleOrNull()?.toLong()
+                if (value != null) result[key] = value
+            }
+        }
+        return result
+    }
+
+    private fun firstPositive(map: Map<String, Long>, vararg paths: String): Long? =
+        paths.firstNotNullOfOrNull { p -> map[p]?.takeIf { it > 0L } }
+
+    private fun Map<String, String>.getIgnoreCase(vararg keys: String): String? {
+        keys.forEach { target ->
+            entries.firstOrNull { it.key.equals(target, ignoreCase = true) }?.value?.let { return it }
         }
         return null
     }

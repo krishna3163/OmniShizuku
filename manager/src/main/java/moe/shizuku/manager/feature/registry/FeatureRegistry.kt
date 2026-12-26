@@ -42,6 +42,7 @@ object FeatureRegistry {
         definition(Detail.LOCATION_SIMULATION, FeatureCategory.SYSTEM_CONTROLS, "Location Simulation", "mock location gps route simulation labs"),
         definition(Detail.SIGNAL_LOCK, FeatureCategory.SYSTEM_CONTROLS, "SignalLock", "signal lock band lock cell lock plmn earfcn arfcn pci lte 5g nr wcdma gsm volte vowifi radio hal modem at console"),
         definition(Detail.OMNI_PLUS_SUITE, FeatureCategory.SYSTEM_CONTROLS, "Plus Suite & Experimental", "omni plus suite startup root compat experimental", experimental = true),
+        definition(Detail.GAME_BOOST, FeatureCategory.SYSTEM_CONTROLS, "Game Boost & Optimize", "game boost optimize preset refresh rate animation blur touch dns vulkan recording heat alert"),
         definition(Detail.PRIVATE_DNS, FeatureCategory.SYSTEM_CONTROLS, "Private DNS", "dns hostname resolver"),
         definition(Detail.AUDIO_MASTER, FeatureCategory.SYSTEM_CONTROLS, "Audio stream master", "volume media ring alarm notification"),
         definition(Detail.TETHER, FeatureCategory.SYSTEM_CONTROLS, "Tethering", "hotspot network sharing"),
@@ -145,7 +146,7 @@ object FeatureRegistry {
             Detail.APP_OPS, Detail.FIREWALL, Detail.AUTOSTART, Detail.HIDING,
             Detail.FORCE_DARK, Detail.DEBLOATER, Detail.FREEZER, Detail.OPTIMIZER,
             Detail.POWER, Detail.DISPLAY, Detail.WIFI_PASSWORDS, Detail.SYSTEMUI_TUNER,
-            Detail.ENFORCE_DOZE, Detail.GHOST_NETWORK_CONTROLLER, Detail.SIGNAL_LOCK, Detail.PRIVATE_DNS, Detail.TETHER, Detail.MIXED_AUDIO,
+            Detail.ENFORCE_DOZE, Detail.GHOST_NETWORK_CONTROLLER, Detail.SIGNAL_LOCK, Detail.GAME_BOOST, Detail.PRIVATE_DNS, Detail.TETHER, Detail.MIXED_AUDIO,
             Detail.SOUND_MASTER, Detail.UNIVERSAL_PIP, Detail.SECURITY, Detail.THEME_PATCHER,
             Detail.SHIZUWALL, Detail.DFROOT, Detail.SHELL,
             Detail.LOCAL_SHELL, Detail.FILES, Detail.INSTALL

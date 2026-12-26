@@ -10,6 +10,8 @@ import android.os.SystemClock
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import moe.shizuku.manager.utils.runShellCommand
+import rikka.shizuku.Shizuku
 
 /** One core's clock, as the kernel reports it. */
 data class CoreClock(val index: Int, val currentMhz: Int, val maxMhz: Int?)
@@ -211,7 +213,7 @@ object SystemStats {
 
     /** (used, original) from zram's mm_stat, in kilobytes, when zram is in use. */
     private fun readZram(): Pair<Long, Long>? {
-        val fields = readText("/sys/block/zram0/mm_stat")
+        val fields = readTextWithShellFallback("/sys/block/zram0/mm_stat")
             ?.split(Regex("\\s+"))
             ?.mapNotNull { it.toLongOrNull() }
             ?: return null
@@ -223,7 +225,7 @@ object SystemStats {
     }
 
     private fun readPressure(): Float? {
-        val line = readText("/proc/pressure/memory") ?: return null
+        val line = readTextWithShellFallback("/proc/pressure/memory") ?: return null
         val avg10 = line.substringAfter("avg10=", "").substringBefore(' ')
         return avg10.toFloatOrNull()
     }
@@ -233,7 +235,11 @@ object SystemStats {
         File("/sys/class/thermal").listFiles()?.forEach { dir ->
             if (!dir.name.startsWith("thermal_zone")) return@forEach
             val value = readLong("${dir.path}/temp") ?: return@forEach
-            val celsius = if (value > 1000) value / 1000f else value.toFloat()
+            val celsius = when {
+                value >= 10_000L -> value / 1000f
+                value in 150L..1_500L -> value / 10f
+                else -> value.toFloat()
+            }
             // -40 and 0 are how an empty or absent sensor reads, not a temperature.
             if (celsius <= 0f || celsius > 150f) return@forEach
             val name = readText("${dir.path}/type") ?: dir.name
@@ -290,12 +296,12 @@ object SystemStats {
 
     /** The governors this kernel offers for the CPU, from cpufreq's own list. */
     fun availableCpuGovernors(): List<String> =
-        readText("$CPU_ROOT/cpu0/cpufreq/scaling_available_governors")
+        readTextWithShellFallback("$CPU_ROOT/cpu0/cpufreq/scaling_available_governors")
             ?.split(Regex("\\s+"))
             ?.filter { it.isNotBlank() }
             ?: emptyList()
 
-    fun currentCpuGovernor(): String? = readText("$CPU_ROOT/cpu0/cpufreq/scaling_governor")
+    fun currentCpuGovernor(): String? = readTextWithShellFallback("$CPU_ROOT/cpu0/cpufreq/scaling_governor")
 
     fun hasGpuDevfreq(): Boolean = readGpu().currentMhz != null
 
@@ -311,6 +317,15 @@ object SystemStats {
         val text = File(path).readText().trim()
         text.ifEmpty { null }
     }.getOrNull()
+
+    private fun readTextWithShellFallback(path: String): String? {
+        readText(path)?.let { return it }
+        val shizukuUp = runCatching { Shizuku.pingBinder() }.getOrDefault(false)
+        if (!shizukuUp) return null
+        return runCatching {
+            runShellCommand("cat '$path' 2>/dev/null")?.trim()?.ifEmpty { null }
+        }.getOrNull()
+    }
 
     private fun readLong(path: String): Long? = readText(path)?.toLongOrNull()
 }

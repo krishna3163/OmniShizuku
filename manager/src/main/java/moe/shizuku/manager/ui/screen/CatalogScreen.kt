@@ -104,6 +104,9 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import coil.compose.AsyncImage
+import moe.shizuku.manager.module.ui.FullScreenImageViewer
+import moe.shizuku.manager.module.ui.ImageViewerState
+import moe.shizuku.manager.module.ui.ScreenshotGallery
 import moe.shizuku.manager.module.sanitizeStoreDescription
 import moe.shizuku.manager.R
 import moe.shizuku.manager.files.PrivilegedFiles
@@ -537,12 +540,19 @@ fun CatalogScreen(
             onOpenGitHub = { repo -> CustomTabsHelper.launchUrlOrCopy(context, repo.htmlUrl) },
             installedPackageName = { repo -> installedPackages[repo.fullName] },
             onOpenInstalled = { pkgName ->
-                val launch = context.packageManager.getLaunchIntentForPackage(pkgName)
-                if (launch != null) {
-                    launch.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
-                    context.startActivity(launch)
-                } else {
-                    installOutcome = "No launcher activity found for $pkgName"
+                when (val state = moe.shizuku.manager.module.postinstall.InstalledPackageDetector.resolveApkState(context, pkgName)) {
+                    is moe.shizuku.manager.module.postinstall.StoreInstallationState.InstalledLaunchable -> {
+                        if (!moe.shizuku.manager.module.postinstall.AppLaunchManager.launchApp(context, state.packageName)) {
+                            installOutcome = "Unable to launch $pkgName"
+                        }
+                    }
+                    is moe.shizuku.manager.module.postinstall.StoreInstallationState.InstalledNonLaunchable -> {
+                        moe.shizuku.manager.module.postinstall.AppLaunchManager.openAppInfo(context, state.packageName)
+                        installOutcome = "Opened App Info (no launcher activity) for $pkgName"
+                    }
+                    else -> {
+                        installOutcome = "Package $pkgName is not currently installed"
+                    }
                 }
             },
             onUninstallInstalled = { repo, pkgName ->
@@ -1381,21 +1391,20 @@ private fun CatalogDetailsPager(
                 // Skip screenshots carousel completely when no screenshots exist in README
                 if (screenshots.isNotEmpty()) {
                     item {
-                        LazyRow(
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            items(screenshots) { shotUrl ->
-                                AsyncImage(
-                                    model = shotUrl,
-                                    contentDescription = null,
-                                    contentScale = ContentScale.Crop,
-                                    modifier = Modifier
-                                        .width(156.dp)
-                                        .height(276.dp)
-                                        .clip(RoundedCornerShape(14.dp))
-                                )
+                        var viewerState by remember { mutableStateOf<ImageViewerState?>(null) }
+                        ScreenshotGallery(
+                            images = screenshots,
+                            itemWidth = 156.dp,
+                            itemHeight = 276.dp,
+                            onImageClick = { idx ->
+                                viewerState = ImageViewerState(images = screenshots, initialIndex = idx)
                             }
+                        )
+                        viewerState?.let { active ->
+                            FullScreenImageViewer(
+                                state = active,
+                                onDismiss = { viewerState = null }
+                            )
                         }
                     }
                 }

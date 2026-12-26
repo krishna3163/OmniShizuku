@@ -1,5 +1,7 @@
 package moe.shizuku.manager.optimizer
 
+import moe.shizuku.manager.essentials.BatteryCenterEngine
+
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
@@ -516,10 +518,11 @@ object AxeronRyTuneEngine {
         val (_, sysOut) = runTraced(
             tag = "battery_sysfs",
             command = buildString {
-                append("echo CYC=$(cat /sys/class/power_supply/battery/cycle_count 2>/dev/null); ")
-                append("echo FULL=$(cat /sys/class/power_supply/battery/charge_full 2>/dev/null); ")
-                append("echo DESIGN=$(cat /sys/class/power_supply/battery/charge_full_design 2>/dev/null); ")
-                append("echo CUR=$(cat /sys/class/power_supply/battery/current_now 2>/dev/null)")
+                append("echo CYC=$(cat /sys/class/power_supply/battery/cycle_count /sys/class/power_supply/bms/cycle_count /sys/class/power_supply/battery/battery_cycle 2>/dev/null | head -n1); ")
+                append("echo FULL=$(cat /sys/class/power_supply/battery/charge_full /sys/class/power_supply/bms/charge_full /sys/class/power_supply/battery/fg_fullcapnom /sys/class/power_supply/battery/batt_full_capacity 2>/dev/null | head -n1); ")
+                append("echo DESIGN=$(cat /sys/class/power_supply/battery/charge_full_design /sys/class/power_supply/bms/charge_full_design /sys/class/power_supply/battery/design_capacity 2>/dev/null | head -n1); ")
+                append("echo SOH=$(cat /sys/class/power_supply/battery/state_of_health /sys/class/power_supply/bms/soh /sys/class/power_supply/battery/fg_asoc /sys/class/power_supply/battery/battery_soh 2>/dev/null | head -n1); ")
+                append("echo CUR=$(cat /sys/class/power_supply/battery/current_now 2>/dev/null | head -n1)")
             }
         )
         val sysMap = sysOut.lineSequence()
@@ -532,9 +535,10 @@ object AxeronRyTuneEngine {
         val cycleCount = sysMap["CYC"]?.toIntOrNull()?.takeIf { it >= 0 }
         val fullRaw = sysMap["FULL"]?.toLongOrNull()?.takeIf { it > 0 }
         val designRaw = sysMap["DESIGN"]?.toLongOrNull()?.takeIf { it > 0 }
-        val fullMah = fullRaw?.let { normalizeMah(it) }
-        val designMah = designRaw?.let { normalizeMah(it) }
-        val healthPct = if (fullMah != null && designMah != null && designMah > 0) {
+        val sohRaw = sysMap["SOH"]?.toIntOrNull()?.takeIf { it in 1..100 }
+        val fullMah = fullRaw?.let { BatteryCenterEngine.normalizeToMah(it) }
+        val designMah = designRaw?.let { BatteryCenterEngine.normalizeToMah(it) }
+        val healthPct = sohRaw ?: if (fullMah != null && designMah != null && designMah > 0) {
             ((fullMah * 100f) / designMah).toInt().coerceIn(1, 100)
         } else null
         val wearPct = healthPct?.let { (100 - it).coerceIn(0, 99) }
@@ -580,25 +584,54 @@ object AxeronRyTuneEngine {
     // Per-App Ops Quick Controller
     // -------------------------------------------------------------------------
 
+    private val appOpModeRegex = Regex("""^[^:]+:\s*(allow|ignore|deny|default)\b""", RegexOption.IGNORE_CASE)
+
+    private fun parseAppOpMode(line: String?): AxeronAppOpMode {
+        if (line.isNullOrBlank()) return AxeronAppOpMode.DEFAULT
+        val token = appOpModeRegex.find(line.trim())?.groupValues?.get(1)?.lowercase()
+            ?: return AxeronAppOpMode.DEFAULT
+        return when (token) {
+            "ignore" -> AxeronAppOpMode.IGNORE
+            "deny" -> AxeronAppOpMode.DENY
+            "allow" -> AxeronAppOpMode.ALLOW
+            else -> AxeronAppOpMode.DEFAULT
+        }
+    }
+
     suspend fun getAppOps(packageName: String): List<AxeronAppOpEntry> = withContext(Dispatchers.IO) {
         val (_, out) = runTraced("get_appops", "cmd appops get $packageName")
         managedAppOps.map { base ->
             val line = out.lineSequence().firstOrNull { it.trim().startsWith("${base.opCode}:") }
-            val mode = when {
-                line == null -> AxeronAppOpMode.DEFAULT
-                line.contains("ignore") -> AxeronAppOpMode.IGNORE
-                line.contains("deny") -> AxeronAppOpMode.DENY
-                line.contains("allow") -> AxeronAppOpMode.ALLOW
-                else -> AxeronAppOpMode.DEFAULT
-            }
-            base.copy(currentMode = mode)
+            base.copy(currentMode = parseAppOpMode(line))
         }
     }
 
     suspend fun setAppOp(packageName: String, opCode: String, mode: AxeronAppOpMode): AxeronCommandOutcome =
         withContext(Dispatchers.IO) {
             val (ok, out) = runTraced("set_appop", "cmd appops set $packageName $opCode ${mode.cliValue}")
-            AxeronCommandOutcome(ok, if (ok) "$opCode -> ${mode.label} for $packageName." else out, out)
+            if (!ok) {
+                return@withContext AxeronCommandOutcome(false, out, out)
+            }
+            val (verifyOk, verifyOut) = runTraced("verify_appop", "cmd appops get $packageName $opCode")
+            if (!verifyOk) {
+                return@withContext AxeronCommandOutcome(
+                    ok = false,
+                    message = "Set $opCode -> ${mode.label}, but failed to verify: $verifyOut",
+                    rawOutput = verifyOut
+                )
+            }
+            val line = verifyOut.lineSequence().firstOrNull { it.trim().startsWith("$opCode:") }
+            val actualMode = parseAppOpMode(line)
+            val verified = actualMode == mode || (mode == AxeronAppOpMode.DEFAULT && line == null)
+            AxeronCommandOutcome(
+                ok = verified,
+                message = if (verified) {
+                    "$opCode -> ${mode.label} for $packageName."
+                } else {
+                    "$opCode did not change (requested ${mode.label}, read back ${actualMode.label})."
+                },
+                rawOutput = verifyOut
+            )
         }
 
     suspend fun resetAppOps(packageName: String): AxeronCommandOutcome = withContext(Dispatchers.IO) {

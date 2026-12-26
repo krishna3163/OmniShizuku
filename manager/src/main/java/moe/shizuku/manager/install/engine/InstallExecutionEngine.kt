@@ -9,6 +9,8 @@ import com.topjohnwu.superuser.Shell
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import moe.shizuku.manager.dhizuku.DhizukuAuthManager
+import moe.shizuku.manager.ai.diagnostics.DiagnosticModule
+import moe.shizuku.manager.ai.diagnostics.OmniErrorCollector
 import moe.shizuku.manager.files.PrivilegedFiles
 import moe.shizuku.manager.install.AppInstall
 import moe.shizuku.manager.module.StoreHistoryStore
@@ -441,6 +443,18 @@ object InstallExecutionEngine {
             status = reason.label,
             backend = backend.title
         )
+        if (reason != InstallFailureReason.SUCCESS && reason != InstallFailureReason.USER_CANCELLED) {
+            runCatching {
+                OmniErrorCollector.capture(
+                    module = DiagnosticModule.APP_INSTALLER,
+                    operation = "install_${backend.name.lowercase()}",
+                    message = message,
+                    errorCode = reason.name,
+                    logs = logs,
+                    targetPackage = resolvedPkg,
+                )
+            }
+        }
         return InstallExecutionResult(
             success = reason == InstallFailureReason.SUCCESS,
             reason = reason,
