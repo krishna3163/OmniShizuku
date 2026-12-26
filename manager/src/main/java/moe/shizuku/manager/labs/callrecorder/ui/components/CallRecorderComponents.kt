@@ -54,6 +54,8 @@ import androidx.compose.ui.unit.dp
 import moe.shizuku.manager.labs.callrecorder.domain.model.CallRecordEntry
 import moe.shizuku.manager.labs.callrecorder.domain.model.DiagnosticLevel
 import moe.shizuku.manager.labs.callrecorder.domain.model.PlaybackState
+import moe.shizuku.manager.ui.compose.GlassPillSurface
+import androidx.compose.ui.graphics.SolidColor
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -106,20 +108,21 @@ fun AnimatedRecordingWaveform(
 @Composable
 fun DiagnosticBadge(level: DiagnosticLevel, modifier: Modifier = Modifier) {
     val (bg, fg) = when (level) {
-        DiagnosticLevel.SUPPORTED -> Color(0xFF16A34A).copy(alpha = 0.14f) to Color(0xFF15803D)
-        DiagnosticLevel.BEST_EFFORT -> MaterialTheme.colorScheme.primary.copy(alpha = 0.16f) to MaterialTheme.colorScheme.primary
-        DiagnosticLevel.EXPERIMENTAL -> Color(0xFFD97706).copy(alpha = 0.16f) to Color(0xFFB45309)
-        DiagnosticLevel.ACTION_NEEDED -> Color(0xFFEAB308).copy(alpha = 0.20f) to Color(0xFF854D0E)
-        DiagnosticLevel.UNAVAILABLE -> MaterialTheme.colorScheme.error.copy(alpha = 0.14f) to MaterialTheme.colorScheme.error
+        DiagnosticLevel.SUPPORTED -> Color(0xFF16A34A).copy(alpha = 0.16f) to Color(0xFF15803D)
+        DiagnosticLevel.BEST_EFFORT -> MaterialTheme.colorScheme.primary.copy(alpha = 0.18f) to MaterialTheme.colorScheme.primary
+        DiagnosticLevel.EXPERIMENTAL -> Color(0xFFD97706).copy(alpha = 0.18f) to Color(0xFFB45309)
+        DiagnosticLevel.ACTION_NEEDED -> Color(0xFFEAB308).copy(alpha = 0.22f) to Color(0xFF854D0E)
+        DiagnosticLevel.UNAVAILABLE -> MaterialTheme.colorScheme.error.copy(alpha = 0.16f) to MaterialTheme.colorScheme.error
     }
-    Surface(
-        color = bg,
-        contentColor = fg,
-        shape = RoundedCornerShape(999.dp),
+    GlassPillSurface(
+        containerColor = bg,
+        borderBrush = SolidColor(fg.copy(alpha = 0.35f)),
+        tonalElevation = 1.dp,
         modifier = modifier
     ) {
         Text(
             text = level.label,
+            color = fg,
             style = MaterialTheme.typography.labelSmall,
             fontWeight = FontWeight.SemiBold,
             maxLines = 1,

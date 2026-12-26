@@ -11,6 +11,7 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -38,17 +39,17 @@ import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
-import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
+import moe.shizuku.manager.ui.compose.BouncyFilterChip
+import moe.shizuku.manager.ui.compose.SlidingPillFilterChipRow
+import moe.shizuku.manager.ui.compose.SlidingPillTabBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -173,21 +174,15 @@ internal fun LabsPluginHubDialog(
                     .heightIn(max = 460.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                PrimaryTabRow(selectedTabIndex = selectedTab) {
-                    tabs.forEachIndexed { index, title ->
-                        Tab(
-                            selected = selectedTab == index,
-                            onClick = { selectedTab = index },
-                            text = {
-                                Text(
-                                    text = title,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-                        )
-                    }
-                }
+                SlidingPillTabBar(
+                    tabs = tabs,
+                    selectedIndex = selectedTab,
+                    onTabSelected = { selectedTab = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    scrollable = tabs.size > 3,
+                    showIndicatorDot = true,
+                    itemHeight = 38.dp
+                )
 
                 if (!statusMessage.isNullOrBlank()) {
                     Surface(
@@ -386,93 +381,66 @@ private fun PluginsTabContent(
 
         // Filter chips
         Spacer(Modifier.height(8.dp))
-        Row(
-            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            FilterChip(
-                selected = filterCategory == FilterCategory.ALL,
-                onClick = { filterCategory = FilterCategory.ALL },
-                label = { Text("All Categories") }
-            )
-            FilterChip(
-                selected = filterCategory == FilterCategory.ADB_MODULES,
-                onClick = { filterCategory = FilterCategory.ADB_MODULES },
-                label = { Text("ADB Modules") }
-            )
-            FilterChip(
-                selected = filterCategory == FilterCategory.PLUGIN_APK,
-                onClick = { filterCategory = FilterCategory.PLUGIN_APK },
-                label = { Text("Plugin APKs") }
-            )
-            FilterChip(
-                selected = filterCategory == FilterCategory.SHORTCUTS,
-                onClick = { filterCategory = FilterCategory.SHORTCUTS },
-                label = { Text("Shortcuts") }
-            )
-        }
+        val catFilters = listOf(
+            FilterCategory.ALL to "All Categories",
+            FilterCategory.ADB_MODULES to "ADB Modules",
+            FilterCategory.PLUGIN_APK to "Plugin APKs",
+            FilterCategory.SHORTCUTS to "Shortcuts"
+        )
+        SlidingPillFilterChipRow(
+            chips = catFilters.map { it.second },
+            selectedIndex = catFilters.indexOfFirst { it.first == filterCategory }.coerceAtLeast(0),
+            onChipSelected = { idx -> filterCategory = catFilters[idx].first },
+            scrollable = true,
+            contentPadding = PaddingValues(0.dp),
+            modifier = Modifier.fillMaxWidth()
+        )
         Spacer(Modifier.height(4.dp))
-        Row(
-            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            FilterChip(
-                selected = filterInstalled == FilterInstalled.ALL,
-                onClick = { filterInstalled = FilterInstalled.ALL },
-                label = { Text("All") }
-            )
-            FilterChip(
-                selected = filterInstalled == FilterInstalled.INSTALLED,
-                onClick = { filterInstalled = FilterInstalled.INSTALLED },
-                label = { Text("Installed") }
-            )
-            FilterChip(
-                selected = filterInstalled == FilterInstalled.NOT_INSTALLED,
-                onClick = { filterInstalled = FilterInstalled.NOT_INSTALLED },
-                label = { Text("Not Installed") }
-            )
-        }
+        val installedFilters = listOf(
+            FilterInstalled.ALL to "All",
+            FilterInstalled.INSTALLED to "Installed",
+            FilterInstalled.NOT_INSTALLED to "Not Installed"
+        )
+        SlidingPillFilterChipRow(
+            chips = installedFilters.map { it.second },
+            selectedIndex = installedFilters.indexOfFirst { it.first == filterInstalled }.coerceAtLeast(0),
+            onChipSelected = { idx -> filterInstalled = installedFilters[idx].first },
+            scrollable = false,
+            contentPadding = PaddingValues(0.dp),
+            modifier = Modifier.fillMaxWidth()
+        )
         Spacer(Modifier.height(4.dp))
-        Row(
-            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            FilterChip(
-                selected = filterType == FilterType.ALL,
-                onClick = { filterType = FilterType.ALL },
-                label = { Text("All Types") }
-            )
-            FilterChip(
-                selected = filterType == FilterType.CURATED,
-                onClick = { filterType = FilterType.CURATED },
-                label = { Text("Curated") }
-            )
-            FilterChip(
-                selected = filterType == FilterType.CUSTOM,
-                onClick = { filterType = FilterType.CUSTOM },
-                label = { Text("Custom") }
-            )
-            FilterChip(
-                selected = filterType == FilterType.MANIFEST,
-                onClick = { filterType = FilterType.MANIFEST },
-                label = { Text("Manifest") }
-            )
-        }
+        val typeFilters = listOf(
+            FilterType.ALL to "All Types",
+            FilterType.CURATED to "Curated",
+            FilterType.CUSTOM to "Custom",
+            FilterType.MANIFEST to "Manifest"
+        )
+        SlidingPillFilterChipRow(
+            chips = typeFilters.map { it.second },
+            selectedIndex = typeFilters.indexOfFirst { it.first == filterType }.coerceAtLeast(0),
+            onChipSelected = { idx -> filterType = typeFilters[idx].first },
+            scrollable = true,
+            contentPadding = PaddingValues(0.dp),
+            modifier = Modifier.fillMaxWidth()
+        )
 
         Spacer(Modifier.height(4.dp))
         Row(
-            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text("Sort:", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            PluginSortOption.entries.forEach { option ->
-                FilterChip(
-                    selected = sortOption == option,
-                    onClick = { sortOption = option },
-                    label = { Text(option.label) }
-                )
-            }
+            val sortOptions = PluginSortOption.entries
+            SlidingPillFilterChipRow(
+                chips = sortOptions.map { it.label },
+                selectedIndex = sortOptions.indexOf(sortOption).coerceAtLeast(0),
+                onChipSelected = { idx -> sortOption = sortOptions[idx] },
+                scrollable = true,
+                contentPadding = PaddingValues(0.dp),
+                modifier = Modifier.weight(1f)
+            )
         }
     }
 
@@ -922,15 +890,15 @@ private fun AddPluginTabContent(
 ) {
     val view = LocalView.current
     var mode by remember { mutableStateOf(AddPluginMode.APK) }
-    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        AddPluginMode.entries.forEach { option ->
-            FilterChip(
-                selected = mode == option,
-                onClick = { mode = option },
-                label = { Text(option.label, maxLines = 1) }
-            )
-        }
-    }
+    val addModes = AddPluginMode.entries
+    SlidingPillFilterChipRow(
+        chips = addModes.map { it.label },
+        selectedIndex = addModes.indexOf(mode).coerceAtLeast(0),
+        onChipSelected = { idx -> mode = addModes[idx] },
+        scrollable = addModes.size > 3,
+        contentPadding = PaddingValues(0.dp),
+        modifier = Modifier.fillMaxWidth()
+    )
 
     if (mode == AddPluginMode.SHORTCUT) {
         var label by remember { mutableStateOf("") }
@@ -968,25 +936,23 @@ private fun AddPluginTabContent(
             singleLine = true,
             label = { Text(stringResource(R.string.labs_custom_description)) }
         )
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            CustomLabAction.entries.forEach { option ->
-                FilterChip(
-                    selected = action == option,
-                    onClick = { action = option },
-                    label = {
-                        Text(
-                            stringResource(
-                                when (option) {
-                                    CustomLabAction.APP -> R.string.labs_custom_kind_app
-                                    CustomLabAction.URL -> R.string.labs_custom_kind_url
-                                    CustomLabAction.SHELL -> R.string.labs_custom_kind_shell
-                                }
-                            )
-                        )
+        val customActions = CustomLabAction.entries
+        SlidingPillFilterChipRow(
+            chips = customActions.map { option ->
+                stringResource(
+                    when (option) {
+                        CustomLabAction.APP -> R.string.labs_custom_kind_app
+                        CustomLabAction.URL -> R.string.labs_custom_kind_url
+                        CustomLabAction.SHELL -> R.string.labs_custom_kind_shell
                     }
                 )
-            }
-        }
+            },
+            selectedIndex = customActions.indexOf(action).coerceAtLeast(0),
+            onChipSelected = { idx -> action = customActions[idx] },
+            scrollable = false,
+            contentPadding = PaddingValues(0.dp),
+            modifier = Modifier.fillMaxWidth()
+        )
         OutlinedTextField(
             value = target,
             onValueChange = { target = it },
@@ -1092,7 +1058,7 @@ private fun AddPluginTabContent(
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     allPluginDefs.forEach { dep ->
-                        FilterChip(
+                        BouncyFilterChip(
                             selected = dep.id in selectedDependencies,
                             onClick = {
                                 selectedDependencies = if (dep.id in selectedDependencies) {

@@ -1,9 +1,16 @@
 package moe.shizuku.manager.labs.signallock
 
 import android.widget.Toast
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkHorizontally
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -44,11 +51,13 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearWavyProgressIndicator
+import androidx.compose.material3.LocalRippleConfiguration
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -56,6 +65,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -66,6 +76,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.SpanStyle
@@ -81,6 +92,11 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import moe.shizuku.manager.ui.compose.GlassPillDefaults
+import moe.shizuku.manager.ui.compose.GlassPillSurface
+import moe.shizuku.manager.ui.compose.SlidingPillRow
+import moe.shizuku.manager.ui.compose.bounceScale
+import moe.shizuku.manager.ui.compose.slidingPillItem
 
 private val SignalMint = Color(0xFF4EE08A)
 private val SignalLavender = Color(0xFFD6CEFF)
@@ -354,12 +370,10 @@ private fun SignalLockTopBar(
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             Box {
-                Surface(
-                    shape = RoundedCornerShape(50),
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(50))
-                        .clickable { simMenuExpanded = true }
+                GlassPillSurface(
+                    shape = CircleShape,
+                    onClick = { simMenuExpanded = true },
+                    tonalElevation = 4.dp
                 ) {
                     Row(
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
@@ -413,6 +427,7 @@ private fun SignalLockTopBar(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun FloatingPillBottomBar(
     selectedTab: SignalLockTab,
@@ -421,50 +436,67 @@ private fun FloatingPillBottomBar(
 ) {
     Surface(
         modifier = modifier,
-        shape = RoundedCornerShape(32.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        shape = CircleShape,
+        color = GlassPillDefaults.containerColor(0.86f),
         tonalElevation = 8.dp,
-        shadowElevation = 10.dp
+        shadowElevation = 10.dp,
+        border = BorderStroke(1.dp, GlassPillDefaults.containerBorderBrush())
     ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            SignalLockTab.entries.forEach { tab ->
-                val selected = tab == selectedTab
-                val icon: ImageVector = when (tab) {
-                    SignalLockTab.HOME -> Icons.Outlined.Home
-                    SignalLockTab.BANDS -> Icons.Outlined.Tune
-                    SignalLockTab.CELL_LOCK -> Icons.Outlined.CellTower
-                    SignalLockTab.TOOLS -> Icons.Outlined.Build
-                    SignalLockTab.SETTINGS -> Icons.Outlined.Settings
-                }
-                Surface(
-                    shape = RoundedCornerShape(50),
-                    color = if (selected) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(50))
-                        .clickable { onSelect(tab) }
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = if (selected) 14.dp else 12.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+        CompositionLocalProvider(LocalRippleConfiguration provides null) {
+            SlidingPillRow(
+                selectedIndex = SignalLockTab.entries.indexOf(selectedTab).coerceAtLeast(0),
+                modifier = Modifier
+                    .background(GlassPillDefaults.glassSheenBrush())
+                    .padding(horizontal = 8.dp, vertical = 6.dp),
+                pillColor = GlassPillDefaults.activePillColor(useSecondary = true, alpha = 0.85f),
+                pillBorderColor = GlassPillDefaults.activePillBorderColor(useSecondary = true, alpha = 0.40f),
+                showIndicatorDot = false,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) { pillState ->
+                SignalLockTab.entries.forEachIndexed { index, tab ->
+                    val selected = tab == selectedTab
+                    val interactionSource = remember { MutableInteractionSource() }
+                    val icon: ImageVector = when (tab) {
+                        SignalLockTab.HOME -> Icons.Outlined.Home
+                        SignalLockTab.BANDS -> Icons.Outlined.Tune
+                        SignalLockTab.CELL_LOCK -> Icons.Outlined.CellTower
+                        SignalLockTab.TOOLS -> Icons.Outlined.Build
+                        SignalLockTab.SETTINGS -> Icons.Outlined.Settings
+                    }
+                    Box(
+                        modifier = Modifier
+                            .slidingPillItem(pillState, index)
+                            .clip(CircleShape)
+                            .bounceScale(interactionSource)
+                            .clickable(
+                                interactionSource = interactionSource,
+                                indication = null
+                            ) { onSelect(tab) }
                     ) {
-                        Icon(
-                            imageVector = icon,
-                            contentDescription = tab.label,
-                            tint = if (selected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(20.dp)
-                        )
-                        if (selected) {
-                            Text(
-                                text = tab.label,
-                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-                                color = MaterialTheme.colorScheme.onSecondaryContainer,
-                                maxLines = 1
+                        Row(
+                            modifier = Modifier.padding(horizontal = if (selected) 14.dp else 12.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Icon(
+                                imageVector = icon,
+                                contentDescription = tab.label,
+                                tint = if (selected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(20.dp)
                             )
+                            AnimatedVisibility(
+                                visible = selected,
+                                enter = fadeIn() + expandHorizontally(),
+                                exit = fadeOut() + shrinkHorizontally()
+                            ) {
+                                Text(
+                                    text = tab.label,
+                                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                    maxLines = 1
+                                )
+                            }
                         }
                     }
                 }
@@ -673,12 +705,14 @@ private fun SignalBandsTab(
                 ) {
                     NetworkModePreset.entries.forEach { preset ->
                         val selected = preset == state.activeMode
-                        Surface(
-                            shape = RoundedCornerShape(50),
-                            color = if (selected) SignalLavender else MaterialTheme.colorScheme.surfaceContainerHigh,
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(50))
-                                .clickable { onSelectMode(preset) }
+                        GlassPillSurface(
+                            shape = CircleShape,
+                            containerColor = if (selected) SignalLavender.copy(alpha = 0.88f) else GlassPillDefaults.containerColor(0.70f),
+                            borderBrush = SolidColor(
+                                if (selected) SignalLavender else GlassPillDefaults.containerBorderColor(0.50f)
+                            ),
+                            tonalElevation = if (selected) 4.dp else 1.dp,
+                            onClick = { onSelectMode(preset) }
                         ) {
                             Text(
                                 text = preset.label,
@@ -1419,9 +1453,13 @@ private fun MetricReadout(label: String, value: String, color: Color) {
 
 @Composable
 private fun MiniPill(text: String, active: Boolean) {
-    Surface(
-        shape = RoundedCornerShape(50),
-        color = if (active) SignalMint.copy(alpha = 0.16f) else MaterialTheme.colorScheme.surfaceContainerHigh
+    GlassPillSurface(
+        shape = CircleShape,
+        containerColor = if (active) SignalMint.copy(alpha = 0.18f) else GlassPillDefaults.containerColor(0.72f),
+        borderBrush = SolidColor(
+            if (active) SignalMint.copy(alpha = 0.45f) else GlassPillDefaults.containerBorderColor(0.45f)
+        ),
+        tonalElevation = 1.dp
     ) {
         Text(
             text = text,
@@ -1471,7 +1509,11 @@ private fun CellRowCard(
                         style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold)
                     )
                     if (tagLabel != null) {
-                        Surface(shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+                        GlassPillSurface(
+                            shape = CircleShape,
+                            containerColor = GlassPillDefaults.containerColor(0.72f),
+                            tonalElevation = 1.dp
+                        ) {
                             Text(
                                 text = tagLabel,
                                 style = MaterialTheme.typography.labelSmall,
@@ -1488,9 +1530,11 @@ private fun CellRowCard(
                     overflow = TextOverflow.Ellipsis
                 )
             }
-            Surface(
-                shape = RoundedCornerShape(50),
-                color = rsrpColor(cell.rsrpDbm).copy(alpha = 0.16f)
+            GlassPillSurface(
+                shape = CircleShape,
+                containerColor = rsrpColor(cell.rsrpDbm).copy(alpha = 0.18f),
+                borderBrush = SolidColor(rsrpColor(cell.rsrpDbm).copy(alpha = 0.40f)),
+                tonalElevation = 1.dp
             ) {
                 Text(
                     text = "${cell.rsrpDbm} dBm",

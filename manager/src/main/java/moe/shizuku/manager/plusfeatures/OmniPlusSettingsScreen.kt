@@ -2,6 +2,7 @@ package moe.shizuku.manager.plusfeatures
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -15,16 +16,13 @@ import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
-import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
@@ -44,6 +42,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import moe.shizuku.manager.utils.runShellCommand
+import moe.shizuku.manager.ui.compose.SlidingPillFilterChipRow
+import moe.shizuku.manager.ui.compose.SlidingPillTabBar
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -106,15 +106,17 @@ fun OmniPlusSettingsScreen(onBack: () -> Unit) {
                 .fillMaxSize()
                 .padding(padding)
         ) {
-            PrimaryTabRow(selectedTabIndex = selectedTab) {
-                tabs.forEachIndexed { idx, title ->
-                    Tab(
-                        selected = selectedTab == idx,
-                        onClick = { selectedTab = idx },
-                        text = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) }
-                    )
-                }
-            }
+            SlidingPillTabBar(
+                tabs = tabs,
+                selectedIndex = selectedTab,
+                onTabSelected = { selectedTab = it },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                scrollable = tabs.size > 3,
+                showIndicatorDot = true,
+                itemHeight = 40.dp
+            )
 
             statusMessage?.let { msg ->
                 Surface(
@@ -247,28 +249,28 @@ fun OmniPlusSettingsScreen(onBack: () -> Unit) {
 
                         item { PlusSection("Dock style") }
                         item {
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                DockStyle.entries.forEach { d ->
-                                    FilterChip(
-                                        selected = experimental.dockStyle == d,
-                                        onClick = { updateExp(experimental.copy(dockStyle = d)) },
-                                        label = { Text(d.label) }
-                                    )
-                                }
-                            }
+                            val dockStyles = DockStyle.entries
+                            SlidingPillFilterChipRow(
+                                chips = dockStyles.map { it.label },
+                                selectedIndex = dockStyles.indexOf(experimental.dockStyle).coerceAtLeast(0),
+                                onChipSelected = { idx -> updateExp(experimental.copy(dockStyle = dockStyles[idx])) },
+                                scrollable = dockStyles.size > 3,
+                                contentPadding = PaddingValues(0.dp),
+                                modifier = Modifier.fillMaxWidth()
+                            )
                         }
 
                         item { PlusSection("Navigation bar corners") }
                         item {
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                NavBarCorners.entries.forEach { n ->
-                                    FilterChip(
-                                        selected = experimental.navBarCorners == n,
-                                        onClick = { updateExp(experimental.copy(navBarCorners = n)) },
-                                        label = { Text(n.label, maxLines = 1, overflow = TextOverflow.Ellipsis) }
-                                    )
-                                }
-                            }
+                            val corners = NavBarCorners.entries
+                            SlidingPillFilterChipRow(
+                                chips = corners.map { it.label },
+                                selectedIndex = corners.indexOf(experimental.navBarCorners).coerceAtLeast(0),
+                                onChipSelected = { idx -> updateExp(experimental.copy(navBarCorners = corners[idx])) },
+                                scrollable = corners.size > 3,
+                                contentPadding = PaddingValues(0.dp),
+                                modifier = Modifier.fillMaxWidth()
+                            )
                         }
 
                         item { PlusSection("Features in development") }

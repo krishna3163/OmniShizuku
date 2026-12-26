@@ -12,6 +12,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -27,6 +28,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -56,6 +58,9 @@ import androidx.core.graphics.drawable.toBitmap
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import moe.shizuku.manager.R
+import moe.shizuku.manager.ui.compose.BounceDefaults
+import moe.shizuku.manager.ui.compose.GlassPillDefaults
+import moe.shizuku.manager.ui.compose.bounceScale
 import moe.shizuku.manager.utils.UserHandleCompat
 
 /**
@@ -142,20 +147,37 @@ fun AppFilterChip(
     enabled: Boolean = true,
     onClick: () -> Unit
 ) {
+    val interactionSource = remember { MutableInteractionSource() }
     Surface(
         modifier = modifier
-            .height(34.dp)
-            .clip(MaterialTheme.shapes.large)
-            .selectable(selected = selected, enabled = enabled, role = Role.Tab, onClick = onClick),
-        shape = MaterialTheme.shapes.large,
+            .height(36.dp)
+            .bounceScale(
+                interactionSource = interactionSource,
+                enabled = enabled,
+                pressedScale = BounceDefaults.PillPressedScale
+            )
+            .clip(CircleShape)
+            .selectable(
+                selected = selected,
+                enabled = enabled,
+                role = Role.Tab,
+                interactionSource = interactionSource,
+                indication = androidx.compose.foundation.LocalIndication.current,
+                onClick = onClick
+            ),
+        shape = CircleShape,
         color = if (selected) {
-            MaterialTheme.colorScheme.secondaryContainer
+            GlassPillDefaults.activePillColor(useSecondary = true)
         } else {
-            Color.Transparent
+            GlassPillDefaults.containerColor(alpha = 0.72f)
         },
         border = BorderStroke(
             1.dp,
-            if (selected) Color.Transparent else MaterialTheme.colorScheme.outlineVariant
+            if (selected) {
+                GlassPillDefaults.activePillBorderColor(useSecondary = true)
+            } else {
+                GlassPillDefaults.containerBorderColor(alpha = 0.50f)
+            }
         )
     ) {
         Row(

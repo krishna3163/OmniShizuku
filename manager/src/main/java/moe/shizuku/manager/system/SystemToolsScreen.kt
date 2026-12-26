@@ -41,6 +41,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import moe.shizuku.manager.shell.LocalShellScreen
+import moe.shizuku.manager.ui.compose.SlidingPillOption
+import moe.shizuku.manager.ui.compose.SlidingPillTabBar
 import moe.shizuku.manager.ui.screen.LogScreen
 import moe.shizuku.manager.ui.screen.ShellScreen
 import moe.shizuku.manager.ui.screen.TerminalScreen
@@ -98,53 +100,17 @@ fun SystemToolsScreen(
             }
         }
 
-        // Compact Material 3 pill-style tab bar (scrollable on narrow screens, fills width cleanly).
-        Surface(
+        // Translucent glassmorphism sliding pill tab bar
+        SlidingPillTabBar(
+            items = SystemToolTab.entries.map { SlidingPillOption(it.label, it.icon) },
+            selectedIndex = selectedTab,
+            onTabSelected = { selectedTab = it },
+            scrollable = true,
+            showIndicatorDot = true,
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp),
-            shape = CircleShape,
-            color = MaterialTheme.colorScheme.surfaceContainerHigh
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState())
-                    .padding(4.dp),
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                SystemToolTab.entries.forEachIndexed { index, tab ->
-                    val selected = selectedTab == index
-                    Surface(
-                        modifier = Modifier.clickable { selectedTab = index },
-                        shape = CircleShape,
-                        color = if (selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.Center
-                        ) {
-                            Icon(
-                                imageVector = tab.icon,
-                                contentDescription = null,
-                                tint = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Spacer(Modifier.width(6.dp))
-                            Text(
-                                text = tab.label,
-                                style = MaterialTheme.typography.labelMedium,
-                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                    }
-                }
-            }
-        }
+                .padding(horizontal = 16.dp)
+        )
 
         Spacer(Modifier.height(6.dp))
 

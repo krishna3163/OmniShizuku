@@ -33,6 +33,16 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import moe.shizuku.manager.ui.compose.SlidingPillFilterChipRow
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkHorizontally
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import moe.shizuku.manager.ui.compose.GlassPillDefaults
+import moe.shizuku.manager.ui.compose.SlidingPillRow
+import moe.shizuku.manager.ui.compose.bounceScale
+import moe.shizuku.manager.ui.compose.slidingPillItem
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -185,56 +195,72 @@ fun DolphyScreen(
                     .align(Alignment.BottomCenter)
                     .navigationBarsPadding()
                     .padding(horizontal = 16.dp, vertical = 12.dp),
-                shape = RoundedCornerShape(32.dp),
-                color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.96f),
+                shape = CircleShape,
+                color = GlassPillDefaults.containerColor(0.86f),
                 tonalElevation = 6.dp,
                 shadowElevation = 10.dp,
                 border = BorderStroke(
                     1.dp,
-                    MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
+                    GlassPillDefaults.containerBorderBrush()
                 )
             ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    DolphyHostTab.entries.forEach { tab ->
-                        val selected = activeTab == tab
-                        Surface(
-                            shape = RoundedCornerShape(24.dp),
-                            color = if (selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(24.dp))
-                                .clickable { activeTab = tab }
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(
-                                    horizontal = if (selected) 14.dp else 11.dp,
-                                    vertical = 10.dp
-                                ),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                CompositionLocalProvider(LocalRippleConfiguration provides null) {
+                    SlidingPillRow(
+                        selectedIndex = DolphyHostTab.entries.indexOf(activeTab).coerceAtLeast(0),
+                        modifier = Modifier
+                            .background(GlassPillDefaults.glassSheenBrush())
+                            .padding(horizontal = 8.dp, vertical = 6.dp),
+                        pillColor = GlassPillDefaults.activePillColor(useSecondary = false, alpha = 0.85f),
+                        pillBorderColor = GlassPillDefaults.activePillBorderColor(useSecondary = false, alpha = 0.40f),
+                        showIndicatorDot = false,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) { pillState ->
+                        DolphyHostTab.entries.forEachIndexed { index, tab ->
+                            val selected = activeTab == tab
+                            val interactionSource = remember { MutableInteractionSource() }
+                            Box(
+                                modifier = Modifier
+                                    .slidingPillItem(pillState, index)
+                                    .clip(CircleShape)
+                                    .bounceScale(interactionSource)
+                                    .clickable(
+                                        interactionSource = interactionSource,
+                                        indication = null
+                                    ) { activeTab = tab }
                             ) {
-                                Icon(
-                                    imageVector = tab.icon,
-                                    contentDescription = tab.title,
-                                    modifier = Modifier.size(20.dp),
-                                    tint = if (selected) {
-                                        MaterialTheme.colorScheme.onPrimaryContainer
-                                    } else {
-                                        MaterialTheme.colorScheme.onSurfaceVariant
-                                    }
-                                )
-                                if (selected) {
-                                    Text(
-                                        text = tab.title,
-                                        style = MaterialTheme.typography.labelMedium,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
+                                Row(
+                                    modifier = Modifier.padding(
+                                        horizontal = if (selected) 14.dp else 11.dp,
+                                        vertical = 10.dp
+                                    ),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = tab.icon,
+                                        contentDescription = tab.title,
+                                        modifier = Modifier.size(20.dp),
+                                        tint = if (selected) {
+                                            MaterialTheme.colorScheme.onPrimaryContainer
+                                        } else {
+                                            MaterialTheme.colorScheme.onSurfaceVariant
+                                        }
                                     )
+                                    AnimatedVisibility(
+                                        visible = selected,
+                                        enter = fadeIn() + expandHorizontally(),
+                                        exit = fadeOut() + shrinkHorizontally()
+                                    ) {
+                                        Text(
+                                            text = tab.title,
+                                            style = MaterialTheme.typography.labelMedium,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -261,21 +287,15 @@ private fun DolphyToolsTab(
     )
 
     Column(modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
-        Row(
+        SlidingPillFilterChipRow(
+            chips = sections.map { it.second },
+            selectedIndex = sections.indexOfFirst { it.first == selectedSection }.coerceAtLeast(0),
+            onChipSelected = { idx -> onSelectSection(sections[idx].first) },
             modifier = Modifier
                 .fillMaxWidth()
-                .horizontalScroll(rememberScrollState())
                 .padding(vertical = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            sections.forEach { (sec, label) ->
-                FilterChip(
-                    selected = selectedSection == sec,
-                    onClick = { onSelectSection(sec) },
-                    label = { Text(label) }
-                )
-            }
-        }
+            scrollable = true
+        )
 
         when (selectedSection) {
             DolphySection.BLUETOOTH -> DolphyBlePanel(context)

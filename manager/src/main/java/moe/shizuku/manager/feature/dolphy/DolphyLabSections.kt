@@ -48,7 +48,6 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -58,6 +57,10 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
+import moe.shizuku.manager.ui.compose.BouncyFilterChip
+import moe.shizuku.manager.ui.compose.SlidingPillFilterChipRow
+import moe.shizuku.manager.ui.compose.SlidingPillOption
+import moe.shizuku.manager.ui.compose.SlidingPillTabBar
 import androidx.compose.material3.Slider
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.DropdownMenu
@@ -167,11 +170,11 @@ fun DolphyDashboardSection(
                         modifier = Modifier.horizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        FilterChip(selected = false, onClick = { onNavigateTab(1) }, label = { Text("Hardware Tools") })
-                        FilterChip(selected = false, onClick = { onNavigateTab(2) }, label = { Text("Plugin Store") })
-                        FilterChip(selected = false, onClick = { onNavigateTab(3) }, label = { Text("Installed (${installed.size})") })
-                        FilterChip(selected = false, onClick = { onNavigateTab(4) }, label = { Text("NFC & Wordlists") })
-                        FilterChip(selected = false, onClick = { onNavigateTab(5) }, label = { Text("AI & Dev Tools") })
+                        BouncyFilterChip(selected = false, onClick = { onNavigateTab(1) }, label = { Text("Hardware Tools") })
+                        BouncyFilterChip(selected = false, onClick = { onNavigateTab(2) }, label = { Text("Plugin Store") })
+                        BouncyFilterChip(selected = false, onClick = { onNavigateTab(3) }, label = { Text("Installed (${installed.size})") })
+                        BouncyFilterChip(selected = false, onClick = { onNavigateTab(4) }, label = { Text("NFC & Wordlists") })
+                        BouncyFilterChip(selected = false, onClick = { onNavigateTab(5) }, label = { Text("AI & Dev Tools") })
                     }
                 }
             }
@@ -837,23 +840,18 @@ fun DolphyNfcAndWordlistsSection() {
     var subTab by rememberSaveable { mutableIntStateOf(0) }
 
     Column(Modifier.fillMaxSize()) {
-        Row(
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            FilterChip(
-                selected = subTab == 0,
-                onClick = { subTab = 0 },
-                leadingIcon = { Icon(Icons.Outlined.Nfc, contentDescription = null, modifier = Modifier.size(16.dp)) },
-                label = { Text("NFC/RFID Reference") }
-            )
-            FilterChip(
-                selected = subTab == 1,
-                onClick = { subTab = 1 },
-                leadingIcon = { Icon(Icons.Outlined.TextSnippet, contentDescription = null, modifier = Modifier.size(16.dp)) },
-                label = { Text("Wordlists & Packs") }
-            )
-        }
+        SlidingPillTabBar(
+            items = listOf(
+                SlidingPillOption("NFC/RFID Reference", Icons.Outlined.Nfc),
+                SlidingPillOption("Wordlists & Packs", Icons.Outlined.TextSnippet)
+            ),
+            selectedIndex = subTab,
+            onTabSelected = { subTab = it },
+            scrollable = false,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 8.dp)
+        )
 
         if (subTab == 0) {
             var nfcQuery by rememberSaveable { mutableStateOf("") }
@@ -878,15 +876,15 @@ fun DolphyNfcAndWordlistsSection() {
                         modifier = Modifier.fillMaxWidth()
                     )
                     Spacer(Modifier.height(6.dp))
-                    Row(
-                        modifier = Modifier.horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        FilterChip(selected = selectedCat == null, onClick = { selectedCat = null }, label = { Text("All") })
-                        categories.forEach { cat ->
-                            FilterChip(selected = selectedCat == cat, onClick = { selectedCat = cat }, label = { Text(cat) })
-                        }
-                    }
+                    val nfcCatChips = listOf("All") + categories
+                    SlidingPillFilterChipRow(
+                        chips = nfcCatChips,
+                        selectedIndex = if (selectedCat == null) 0 else (categories.indexOf(selectedCat) + 1).coerceAtLeast(0),
+                        onChipSelected = { idx -> selectedCat = if (idx == 0) null else categories.getOrNull(idx - 1) },
+                        scrollable = true,
+                        contentPadding = PaddingValues(0.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    )
                 }
                 items(cards, key = { it.id }) { card ->
                     Card(
@@ -975,7 +973,7 @@ fun DolphyNfcAndWordlistsSection() {
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         wordlists.forEach { wl ->
-                            FilterChip(
+                            BouncyFilterChip(
                                 selected = selectedWordlist?.id == wl.id,
                                 onClick = {
                                     selectedWordlist = wl

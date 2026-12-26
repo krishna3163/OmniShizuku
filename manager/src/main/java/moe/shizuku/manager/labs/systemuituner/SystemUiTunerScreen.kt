@@ -31,12 +31,10 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.PrimaryScrollableTabRow
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
-import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -65,6 +63,7 @@ import moe.shizuku.manager.labs.common.LabOperationHistoryStore
 import moe.shizuku.manager.labs.common.LabOperationResult
 import moe.shizuku.manager.labs.common.LabToolId
 import moe.shizuku.manager.ui.component.LabToolScaffold
+import moe.shizuku.manager.ui.compose.SlidingPillTabBar
 import java.util.UUID
 
 @Composable
@@ -184,11 +183,13 @@ fun SystemUiTunerScreen(
                 Spacer(Modifier.height(8.dp))
             }
 
-            PrimaryScrollableTabRow(selectedTabIndex = selectedTab, edgePadding = 0.dp) {
-                listOf("Status Bar", "Display & Nav", "Quick Settings", "Profiles").forEachIndexed { idx, label ->
-                    Tab(selected = selectedTab == idx, onClick = { selectedTab = idx }, text = { Text(label) })
-                }
-            }
+            SlidingPillTabBar(
+                tabs = listOf("Status Bar", "Display & Nav", "Quick Settings", "Profiles"),
+                selectedIndex = selectedTab,
+                onTabSelected = { selectedTab = it },
+                scrollable = true,
+                modifier = Modifier.fillMaxWidth()
+            )
             Spacer(Modifier.height(8.dp))
 
             when (selectedTab) {
