@@ -366,7 +366,7 @@ dependencies {
     implementation 'io.sentry:sentry-android:8.68.0'
     implementation 'org.jetbrains.kotlinx:kotlinx-serialization-json:1.11.0'
     implementation 'androidx.security:security-crypto:1.1.0-beta01'
-    implementation 'androidx.biometric:biometric:1.4.0-alpha07'
+    implementation 'androidx.biometric:biometric:1.4.0'
     implementation 'io.coil-kt:coil-compose:2.7.0'
     implementation 'io.coil-kt:coil-gif:2.7.0'
     implementation 'io.github.you-apps:wallpaper-apis:17.1'
