@@ -146,7 +146,7 @@ object FeatureRegistry {
             Detail.APP_OPS, Detail.FIREWALL, Detail.AUTOSTART, Detail.HIDING,
             Detail.FORCE_DARK, Detail.DEBLOATER, Detail.FREEZER, Detail.OPTIMIZER,
             Detail.POWER, Detail.DISPLAY, Detail.WIFI_PASSWORDS, Detail.SYSTEMUI_TUNER,
-            Detail.ENFORCE_DOZE, Detail.GHOST_NETWORK_CONTROLLER, Detail.SIGNAL_LOCK, Detail.PRIVATE_DNS, Detail.TETHER, Detail.MIXED_AUDIO,
+            Detail.ENFORCE_DOZE, Detail.GHOST_NETWORK_CONTROLLER, Detail.SIGNAL_LOCK, Detail.GAME_BOOST, Detail.PRIVATE_DNS, Detail.TETHER, Detail.MIXED_AUDIO,
             Detail.SOUND_MASTER, Detail.UNIVERSAL_PIP, Detail.SECURITY, Detail.THEME_PATCHER,
             Detail.SHIZUWALL, Detail.DFROOT, Detail.SHELL,
             Detail.LOCAL_SHELL, Detail.FILES, Detail.INSTALL

@@ -432,8 +432,13 @@ class LocationSimulationEngine(context: Context) {
                 }
             )
         }
-        lm.setTestProviderEnabled(providerName, true)
-        registeredProviders += providerName
+        try {
+            lm.setTestProviderEnabled(providerName, true)
+            registeredProviders += providerName
+        } catch (t: Throwable) {
+            runCatching { lm.removeTestProvider(providerName) }
+            throw t
+        }
     }
 }
 

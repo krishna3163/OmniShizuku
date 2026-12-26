@@ -190,7 +190,7 @@ class SheveryUpdateChecker private constructor() {
                 Result.success(releases)
             }
         } catch (e: Exception) {
-            Log.e(TAG, "Failed to fetch OmniShizuku releases", e)
+            Log.e(TAG, "Failed to fetch OmniShizuku releases (${e.javaClass.simpleName})")
             Result.failure(e)
         }
     }

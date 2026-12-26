@@ -293,12 +293,24 @@ object AIProviderManager {
         }
         val provider = AIProviderRegistry.resolve(config)
         val apiKey = getApiKey(config.id)
+        val useStream = request.stream && prefs.streamingEnabled && provider.capabilities.supportsStreaming
         val enriched = request.copy(
             model = request.model?.ifBlank { null } ?: config.selectedModel.ifBlank { prefs.defaultModel },
             temperature = request.temperature ?: config.temperature ?: prefs.temperature,
             maxTokens = request.maxTokens ?: config.maxTokens ?: prefs.maxResponseTokens,
-            stream = true,
+            stream = useStream,
         )
+        if (!useStream) {
+            return kotlinx.coroutines.flow.flow {
+                val res = provider.generate(enriched, apiKey)
+                res.onSuccess {
+                    emit(AIStreamEvent.Delta(it.text))
+                    emit(AIStreamEvent.Completed(it))
+                }.onFailure { err ->
+                    emit(AIStreamEvent.Failed(AIErrorHandler.normalize(err, config.displayName)))
+                }
+            }
+        }
         return provider.stream(enriched, apiKey)
     }
 }

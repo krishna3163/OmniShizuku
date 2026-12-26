@@ -80,6 +80,10 @@ class OmniDiagnosticEngineTest {
             DiagnosticCategory.NETWORK_UNAVAILABLE,
             ErrorClassifier.classify(DiagnosticModule.NETWORK_HTTP, "", "offline", UnknownHostException()).first,
         )
+        assertEquals(
+            DiagnosticCategory.UNKNOWN,
+            ErrorClassifier.classify(DiagnosticModule.AX_PLUGIN, "", "unexpected plugin error").first,
+        )
     }
 
     @Test

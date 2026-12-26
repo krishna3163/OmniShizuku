@@ -367,9 +367,11 @@ object BatteryUsageReader {
         var onCount = 0
         var offSum = 0.0
         var offCount = 0
+        val screenOnToken = Regex("""(?<!\S)\+screen(?!\S)""")
+        val screenOffToken = Regex("""(?<!\S)-screen(?!\S)""")
         for (line in lines) {
-            if (line.contains("+screen")) screenOn = true
-            else if (line.contains("-screen")) screenOn = false
+            if (screenOnToken.containsMatchIn(line)) screenOn = true
+            else if (screenOffToken.containsMatchIn(line)) screenOn = false
             val rawTemp = HISTORY_TEMP_REGEX.find(line)?.groupValues?.get(1)?.toDoubleOrNull() ?: continue
             val tempC = rawTemp / 10.0
             if (tempC !in 0.0..85.0) continue

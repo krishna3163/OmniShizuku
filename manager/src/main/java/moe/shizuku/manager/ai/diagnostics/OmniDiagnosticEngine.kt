@@ -12,6 +12,7 @@ import moe.shizuku.manager.ai.provider.AIMessage
 import moe.shizuku.manager.ai.provider.AIProviderManager
 import moe.shizuku.manager.ai.provider.AIRequest
 import moe.shizuku.manager.ai.provider.AIRole
+import java.net.URI
 import java.util.UUID
 
 /**
@@ -32,30 +33,47 @@ object DiagnosticHistoryRepository {
 
     @Synchronized
     fun ensureLoaded() {
-        if (loaded) return
+        if (loaded) {
+            val current = _reports.value
+            val pruned = purgeExpired(current)
+            if (pruned.size != current.size) {
+                _reports.value = pruned
+                persist(pruned)
+            }
+            return
+        }
         val raw = prefs().getString(PREF_KEY, null)
         val parsed = raw?.let {
             runCatching { json.decodeFromString<List<DiagnosticReport>>(it) }.getOrNull()
         } ?: emptyList()
-        _reports.value = purgeExpired(parsed)
+        val pruned = purgeExpired(parsed)
+        _reports.value = pruned
+        if (pruned.size != parsed.size) {
+            persist(pruned)
+        }
         loaded = true
     }
 
     @Synchronized
     fun record(report: DiagnosticReport): DiagnosticReport {
         ensureLoaded()
-        val dedupKey = "${report.error.module.name}|${report.error.operation}|${report.error.category.name}|${report.error.errorCode}"
+        val dedupKey = "${report.error.module.name}|${report.error.operation}|${report.error.category.name}|${report.error.errorCode}|${report.error.targetPackage}"
         val current = _reports.value.toMutableList()
         val existingIdx = current.indexOfFirst {
-            "${it.error.module.name}|${it.error.operation}|${it.error.category.name}|${it.error.errorCode}" == dedupKey &&
+            "${it.error.module.name}|${it.error.operation}|${it.error.category.name}|${it.error.errorCode}|${it.error.targetPackage}" == dedupKey &&
                 (report.error.timestampMs - it.error.timestampMs) < 5 * 60 * 1000L
         }
         val stored = if (existingIdx >= 0) {
             val prev = current.removeAt(existingIdx)
+            val inputsMatch = prev.error.sanitizedMessage == report.error.sanitizedMessage &&
+                prev.error.sanitizedLogs == report.error.sanitizedLogs &&
+                prev.error.httpStatus == report.error.httpStatus
+            val mergedAi = report.aiDiagnosis ?: prev.aiDiagnosis.takeIf { inputsMatch }
             prev.copy(
-                error = report.error,
+                error = report.error.copy(id = prev.error.id),
                 localDiagnosis = report.localDiagnosis,
-                aiDiagnosis = report.aiDiagnosis ?: prev.aiDiagnosis,
+                aiDiagnosis = mergedAi,
+                status = if (mergedAi != null) DiagnosticResolutionStatus.ANALYZED else DiagnosticResolutionStatus.NEW,
                 occurrenceCount = prev.occurrenceCount + 1,
             )
         } else {
@@ -179,7 +197,12 @@ object OmniDiagnosticManager {
         }
         val activeConfig = AIProviderManager.getDefaultConfig()
             ?: return Result.failure(AIException(AIErrorCode.MISSING_CONFIGURATION, "No AI provider configured."))
-        if (!activeConfig.type.isLocal && !prefs.cloudAiPrivacyConsent) {
+        val effectiveUrl = if (activeConfig.useProxyBackend && activeConfig.proxyBaseUrl.isNotBlank()) {
+            activeConfig.proxyBaseUrl
+        } else {
+            activeConfig.baseUrl
+        }
+        if (!isLoopbackDestination(effectiveUrl) && !prefs.cloudAiPrivacyConsent) {
             return Result.failure(
                 AIException(
                     AIErrorCode.PERMISSION_DENIED,
@@ -204,9 +227,23 @@ object OmniDiagnosticManager {
         }
     }
 
+    private fun isLoopbackDestination(url: String): Boolean = runCatching {
+        val host = URI(url.trim()).host?.lowercase().orEmpty()
+        host == "localhost" || host == "127.0.0.1" || host == "::1" || host == "10.0.2.2"
+    }.getOrDefault(false)
+
     private fun parseStructuredReply(text: String, source: String): DiagnosticExplanation {
         val what = text.substringAfter("WHAT_HAPPENED:", "").substringBefore("WHY_IT_HAPPENED:").trim()
             .ifBlank { text.lineSequence().firstOrNull()?.trim().orEmpty() }
+        val destructiveTerms = listOf("uninstall", "delete", "remove", "reset", "wipe", "clear data", "factory", "format", "rm -", "pm clear")
+        fun classifyRecommendationSafety(line: String): FixSafetyLevel {
+            val lower = line.lowercase()
+            return if (destructiveTerms.any { lower.contains(it) }) {
+                FixSafetyLevel.POTENTIALLY_DESTRUCTIVE
+            } else {
+                FixSafetyLevel.INFORMATIONAL
+            }
+        }
         val why = text.substringAfter("WHY_IT_HAPPENED:", "").substringBefore("HOW_TO_FIX:").trim()
             .ifBlank { "See technical details for context." }
         val fixBlock = text.substringAfter("HOW_TO_FIX:", "").trim()
@@ -218,7 +255,7 @@ object OmniDiagnosticManager {
                 FixRecommendation(
                     title = "Step ${idx + 1}",
                     description = line,
-                    safetyLevel = FixSafetyLevel.SAFE_MANUAL_ACTION,
+                    safetyLevel = classifyRecommendationSafety(line),
                 )
             }
             .ifEmpty {

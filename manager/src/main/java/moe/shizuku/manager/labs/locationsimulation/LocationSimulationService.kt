@@ -57,6 +57,13 @@ class LocationSimulationService : Service() {
                 controller.pause()
                 return START_NOT_STICKY
             }
+            ACTION_RESUME -> {
+                isPaused = false
+                if (activeRouteWaypoints.size >= 2 && tickRunnable == null) {
+                    startRouteLoop()
+                }
+                return START_NOT_STICKY
+            }
             ACTION_START_FIXED -> {
                 cancelLoop()
                 isPaused = false
@@ -158,7 +165,14 @@ class LocationSimulationService : Service() {
 
     override fun onDestroy() {
         cancelLoop()
-        controller.stop()
+        val currentStatus = LocationSimulationStateStore.state.value.status
+        if (currentStatus == LocationSimulationStatus.ERROR ||
+            currentStatus == LocationSimulationStatus.PERMISSION_REQUIRED
+        ) {
+            engine.stop()
+        } else {
+            controller.stop()
+        }
         super.onDestroy()
     }
 
@@ -285,6 +299,7 @@ class LocationSimulationService : Service() {
         const val ACTION_START_FIXED = "moe.shizuku.manager.action.LOCATION_SIM_START_FIXED"
         const val ACTION_START_ROUTE = "moe.shizuku.manager.action.LOCATION_SIM_START_ROUTE"
         const val ACTION_PAUSE = "moe.shizuku.manager.action.LOCATION_SIM_PAUSE"
+        const val ACTION_RESUME = "moe.shizuku.manager.action.LOCATION_SIM_RESUME"
         const val ACTION_STOP = "moe.shizuku.manager.action.LOCATION_SIM_STOP"
         const val EXTRA_LAT = "extra_lat"
         const val EXTRA_LON = "extra_lon"
@@ -336,6 +351,11 @@ class LocationSimulationService : Service() {
 
         fun pause(context: Context) {
             val intent = Intent(context, LocationSimulationService::class.java).setAction(ACTION_PAUSE)
+            runCatching { context.startService(intent) }
+        }
+
+        fun resume(context: Context) {
+            val intent = Intent(context, LocationSimulationService::class.java).setAction(ACTION_RESUME)
             runCatching { context.startService(intent) }
         }
 

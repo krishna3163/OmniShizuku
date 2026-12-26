@@ -10,11 +10,13 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
+import okhttp3.ResponseBody
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.BufferedReader
 import java.io.InputStreamReader
 import java.net.SocketTimeoutException
+import java.net.URI
 import java.net.UnknownHostException
 import java.util.concurrent.TimeUnit
 
@@ -27,7 +29,26 @@ internal fun buildAiHttpClient(timeoutSeconds: Int): OkHttpClient {
         .connectTimeout(15, TimeUnit.SECONDS)
         .readTimeout(bounded, TimeUnit.SECONDS)
         .writeTimeout(30, TimeUnit.SECONDS)
+        .followRedirects(false)
+        .followSslRedirects(false)
         .build()
+}
+
+private fun isLoopbackHost(url: String): Boolean = runCatching {
+    val host = URI(url.trim()).host?.lowercase().orEmpty()
+    host == "localhost" || host == "127.0.0.1" || host == "::1" || host == "10.0.2.2"
+}.getOrDefault(false)
+
+internal fun readBoundedBody(body: ResponseBody?, maxBytes: Int = MAX_RESPONSE_BYTES): String {
+    if (body == null) return ""
+    val source = body.source()
+    source.request((maxBytes + 1).toLong())
+    val buffer = source.buffer
+    val size = buffer.size
+    if (size > maxBytes) {
+        throw AIException(AIErrorCode.MALFORMED_RESPONSE, "Provider response exceeded $maxBytes byte safety limit.")
+    }
+    return buffer.clone().readString(Charsets.UTF_8)
 }
 
 internal fun Request.Builder.applyProviderAuth(
@@ -66,8 +87,16 @@ internal fun validateRequestPreconditions(config: AIProviderConfig, apiKey: Stri
     if (!config.enabled) {
         throw AIException(AIErrorCode.PROVIDER_DISABLED, "${config.displayName} is disabled.")
     }
-    if (effectiveBaseUrl(config).isBlank()) {
+    val baseUrl = effectiveBaseUrl(config)
+    if (baseUrl.isBlank()) {
         throw AIException(AIErrorCode.MISSING_CONFIGURATION, "API base URL is missing for ${config.displayName}.")
+    }
+    val scheme = runCatching { URI(baseUrl).scheme?.lowercase().orEmpty() }.getOrDefault("")
+    if (scheme != "https" && !(scheme == "http" && isLoopbackHost(baseUrl))) {
+        throw AIException(
+            AIErrorCode.MISSING_CONFIGURATION,
+            "HTTPS is required for remote AI endpoints (${config.displayName}). HTTP is only allowed for local loopback hosts.",
+        )
     }
     if (config.type.requiresApiKey && config.authFormat != AIAuthFormat.NONE && apiKey.isBlank()) {
         throw AIException(AIErrorCode.INVALID_API_KEY, "API key is missing for ${config.displayName}.")
@@ -119,7 +148,7 @@ class OpenAICompatibleProviderAdapter(
                     .build()
 
                 client.newCall(httpReq).execute().use { resp ->
-                    val raw = resp.body?.string().orEmpty().take(MAX_RESPONSE_BYTES)
+                    val raw = readBoundedBody(resp.body)
                     if (!resp.isSuccessful) {
                         throw AIErrorHandler.fromHttpStatus(resp.code, raw, config.displayName)
                     }
@@ -198,6 +227,10 @@ class OpenAICompatibleProviderAdapter(
                         val data = line.removePrefix("data:").trim()
                         if (data == "[DONE]" || data.isEmpty()) break
                         val obj = runCatching { JSONObject(data) }.getOrNull() ?: continue
+                        obj.optJSONObject("error")?.let { errObj ->
+                            val msg = errObj.optString("message").ifBlank { errObj.toString() }
+                            throw AIException(AIErrorCode.UNKNOWN_ERROR, "${config.displayName} stream error: $msg")
+                        }
                         val choice = obj.optJSONArray("choices")?.optJSONObject(0) ?: continue
                         val delta = choice.optJSONObject("delta")?.optString("content").orEmpty()
                         if (delta.isNotEmpty()) {
@@ -238,7 +271,7 @@ class OpenAICompatibleProviderAdapter(
                     .applyProviderAuth(config, apiKey)
                     .build()
                 client.newCall(req).execute().use { resp ->
-                    val raw = resp.body?.string().orEmpty().take(MAX_RESPONSE_BYTES)
+                    val raw = readBoundedBody(resp.body)
                     if (!resp.isSuccessful) {
                         throw AIErrorHandler.fromHttpStatus(resp.code, raw, config.displayName)
                     }
@@ -272,12 +305,44 @@ class OpenAICompatibleProviderAdapter(
             },
             onFailure = { t ->
                 val ex = AIErrorHandler.normalize(t, config.displayName)
-                AIConnectionResult(
-                    success = false,
-                    message = ex.message,
-                    latencyMs = System.currentTimeMillis() - started,
-                    errorCode = ex.code,
-                )
+                val fallbackAllowed = (ex.httpStatus == 404 || ex.httpStatus == 405 || ex.httpStatus == 501) &&
+                    config.selectedModel.isNotBlank()
+                if (fallbackAllowed) {
+                    val genRes = generate(
+                        AIRequest(
+                            messages = listOf(AIMessage(AIRole.USER, "Reply with OK")),
+                            model = config.selectedModel,
+                            maxTokens = 8,
+                        ),
+                        apiKey,
+                    )
+                    genRes.fold(
+                        onSuccess = {
+                            AIConnectionResult(
+                                success = true,
+                                message = "Connected (${config.selectedModel})",
+                                discoveredModelCount = 0,
+                                latencyMs = System.currentTimeMillis() - started,
+                            )
+                        },
+                        onFailure = { genErr ->
+                            val norm = AIErrorHandler.normalize(genErr, config.displayName)
+                            AIConnectionResult(
+                                success = false,
+                                message = norm.message,
+                                latencyMs = System.currentTimeMillis() - started,
+                                errorCode = norm.code,
+                            )
+                        },
+                    )
+                } else {
+                    AIConnectionResult(
+                        success = false,
+                        message = ex.message,
+                        latencyMs = System.currentTimeMillis() - started,
+                        errorCode = ex.code,
+                    )
+                }
             },
         )
     }
@@ -340,7 +405,7 @@ class GeminiNativeProviderAdapter(
                     .applyProviderAuth(config, apiKey)
                     .build()
                 client.newCall(httpReq).execute().use { resp ->
-                    val raw = resp.body?.string().orEmpty().take(MAX_RESPONSE_BYTES)
+                    val raw = readBoundedBody(resp.body)
                     if (!resp.isSuccessful) {
                         throw AIErrorHandler.fromHttpStatus(resp.code, raw, config.displayName)
                     }
@@ -411,6 +476,10 @@ class GeminiNativeProviderAdapter(
                         val data = line.removePrefix("data:").trim()
                         if (data.isEmpty()) continue
                         val root = runCatching { JSONObject(data) }.getOrNull() ?: continue
+                        root.optJSONObject("error")?.let { errObj ->
+                            val msg = errObj.optString("message").ifBlank { errObj.toString() }
+                            throw AIException(AIErrorCode.UNKNOWN_ERROR, "${config.displayName} stream error: $msg")
+                        }
                         val parts = root.optJSONArray("candidates")?.optJSONObject(0)
                             ?.optJSONObject("content")?.optJSONArray("parts") ?: continue
                         for (i in 0 until parts.length()) {
@@ -450,7 +519,7 @@ class GeminiNativeProviderAdapter(
                     .applyProviderAuth(config, apiKey)
                     .build()
                 client.newCall(req).execute().use { resp ->
-                    val raw = resp.body?.string().orEmpty().take(MAX_RESPONSE_BYTES)
+                    val raw = readBoundedBody(resp.body)
                     if (!resp.isSuccessful) {
                         throw AIErrorHandler.fromHttpStatus(resp.code, raw, config.displayName)
                     }
@@ -458,6 +527,13 @@ class GeminiNativeProviderAdapter(
                     val list = buildList {
                         for (i in 0 until arr.length()) {
                             val o = arr.optJSONObject(i) ?: continue
+                            val methods = o.optJSONArray("supportedGenerationMethods")
+                            val supportsGenerate = if (methods != null && methods.length() > 0) {
+                                (0 until methods.length()).any { methods.optString(it) == "generateContent" }
+                            } else {
+                                true
+                            }
+                            if (!supportsGenerate) continue
                             val name = o.optString("name").removePrefix("models/").trim()
                             val display = o.optString("displayName", name)
                             if (name.isNotEmpty()) {
@@ -542,7 +618,7 @@ class AnthropicClaudeProviderAdapter(
                     .applyProviderAuth(config, apiKey)
                     .build()
                 client.newCall(httpReq).execute().use { resp ->
-                    val raw = resp.body?.string().orEmpty().take(MAX_RESPONSE_BYTES)
+                    val raw = readBoundedBody(resp.body)
                     if (!resp.isSuccessful) {
                         throw AIErrorHandler.fromHttpStatus(resp.code, raw, config.displayName)
                     }
@@ -610,6 +686,11 @@ class AnthropicClaudeProviderAdapter(
                         if (!line.startsWith("data:")) continue
                         val data = line.removePrefix("data:").trim()
                         val obj = runCatching { JSONObject(data) }.getOrNull() ?: continue
+                        if (obj.optString("type") == "error") {
+                            val errObj = obj.optJSONObject("error")
+                            val msg = errObj?.optString("message")?.ifBlank { null } ?: obj.toString()
+                            throw AIException(AIErrorCode.UNKNOWN_ERROR, "${config.displayName} stream error: $msg")
+                        }
                         if (obj.optString("type") == "content_block_delta") {
                             val delta = obj.optJSONObject("delta")?.optString("text").orEmpty()
                             if (delta.isNotEmpty()) {
@@ -732,7 +813,7 @@ class CohereProviderAdapter(
                     .applyProviderAuth(config, apiKey)
                     .build()
                 client.newCall(httpReq).execute().use { resp ->
-                    val raw = resp.body?.string().orEmpty().take(MAX_RESPONSE_BYTES)
+                    val raw = readBoundedBody(resp.body)
                     if (!resp.isSuccessful) {
                         throw AIErrorHandler.fromHttpStatus(resp.code, raw, config.displayName)
                     }

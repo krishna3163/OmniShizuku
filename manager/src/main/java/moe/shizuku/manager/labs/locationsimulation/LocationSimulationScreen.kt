@@ -50,6 +50,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import moe.shizuku.manager.ui.compose.SlidingPillTabBar
+import java.util.Locale
 
 /**
  * Native Material 3 Location Simulation Lab screen matching OmniShizuku's design system.
@@ -282,18 +283,18 @@ fun LocationSimulationScreen(
                     onMapTap = { tapped ->
                         if (selectedTab == 1) {
                             if (routeTapSetsEnd) {
-                                routeEndLat = "%.6f".format(tapped.latitude)
-                                routeEndLon = "%.6f".format(tapped.longitude)
+                                routeEndLat = "%.6f".format(Locale.ROOT, tapped.latitude)
+                                routeEndLon = "%.6f".format(Locale.ROOT, tapped.longitude)
                                 routeError = null
                             } else {
-                                routeStartLat = "%.6f".format(tapped.latitude)
-                                routeStartLon = "%.6f".format(tapped.longitude)
+                                routeStartLat = "%.6f".format(Locale.ROOT, tapped.latitude)
+                                routeStartLon = "%.6f".format(Locale.ROOT, tapped.longitude)
                                 routeError = null
                             }
                             routeTapSetsEnd = !routeTapSetsEnd
                         } else {
-                            latText = "%.6f".format(tapped.latitude)
-                            lonText = "%.6f".format(tapped.longitude)
+                            latText = "%.6f".format(Locale.ROOT, tapped.latitude)
+                            lonText = "%.6f".format(Locale.ROOT, tapped.longitude)
                             validationError = null
                         }
                     }

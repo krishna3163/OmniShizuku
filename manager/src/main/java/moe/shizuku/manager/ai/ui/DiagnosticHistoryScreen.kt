@@ -12,7 +12,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.DeleteSweep
 import androidx.compose.material3.AlertDialog
@@ -153,17 +155,28 @@ fun DiagnosticHistoryScreen(
             onDismissRequest = { selected = null },
             title = { Text(current.error.title) },
             text = {
+                Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
                 OmniAIErrorExplanationCard(
                     report = current,
                     isAnalyzingAi = isAnalyzing,
                     aiErrorMessage = aiError,
                     onRetryAiAnalysis = {
+                        if (isAnalyzing) return@OmniAIErrorExplanationCard
+                        val targetId = current.error.id
                         scope.launch {
                             isAnalyzing = true
                             aiError = null
                             OmniDiagnosticEngine.enrichWithAi(current)
-                                .onSuccess { ai -> selected = current.copy(aiDiagnosis = ai) }
-                                .onFailure { err -> aiError = err.message ?: "AI analysis failed." }
+                                .onSuccess { ai ->
+                                    if (selected?.error?.id == targetId) {
+                                        selected = current.copy(aiDiagnosis = ai)
+                                    }
+                                }
+                                .onFailure { err ->
+                                    if (selected?.error?.id == targetId) {
+                                        aiError = err.message ?: "AI analysis failed."
+                                    }
+                                }
                             isAnalyzing = false
                         }
                     },
@@ -175,6 +188,7 @@ fun DiagnosticHistoryScreen(
                         }
                     },
                 )
+                }
             },
             confirmButton = {
                 TextButton(onClick = {

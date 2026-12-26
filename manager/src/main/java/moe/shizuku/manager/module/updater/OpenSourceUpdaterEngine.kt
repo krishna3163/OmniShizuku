@@ -7,6 +7,8 @@ import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.os.Build
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
@@ -144,6 +146,7 @@ class OpenSourceUpdaterEngine(
             .filter { it.packageName !in resultsByPkg }
             .take(maxFdroidProbes)
         fdroidTargets.forEachIndexed { idx, app ->
+            currentCoroutineContext().ensureActive()
             onProgress(idx + 1, fdroidTargets.size, app.appName)
             val body = httpGet(OpenSourceUpdaterParser.fdroidPackageUrl(app.packageName)) ?: return@forEachIndexed
             val candidate = OpenSourceUpdaterParser.parseFdroidPackageResponse(app, body) ?: return@forEachIndexed
@@ -181,9 +184,23 @@ class OpenSourceUpdaterEngine(
         }
         val hits = mutableListOf<AppUpdateCandidate>()
         runCatching {
-            val arr = JSONArray(releasesJson)
-            for (i in 0 until arr.length()) {
-                val obj = arr.optJSONObject(i) ?: continue
+            val trimmed = releasesJson.trim()
+            val entries = if (trimmed.startsWith("[")) {
+                val arr = JSONArray(trimmed)
+                List(arr.length()) { i -> arr.optJSONObject(i) }.filterNotNull()
+            } else {
+                val rootObj = JSONObject(trimmed)
+                rootObj.optJSONArray("apps")?.let { arr ->
+                    List(arr.length()) { i -> arr.optJSONObject(i) }.filterNotNull()
+                } ?: buildList {
+                    val keys = rootObj.keys()
+                    while (keys.hasNext()) {
+                        val key = keys.next()
+                        rootObj.optJSONObject(key)?.let { add(it) }
+                    }
+                }
+            }
+            for (obj in entries) {
                 val pkg = obj.optString("package_name").trim().ifBlank { obj.optString("packageName").trim() }
                 if (pkg.isEmpty()) continue
                 val app = installed[pkg] ?: continue

@@ -90,7 +90,8 @@ fun OmniAiChatScreen(
     var currentJob by remember { mutableStateOf<Job?>(null) }
     val activeProvider = remember { AIProviderManager.getDefaultConfig() }
 
-    LaunchedEffect(messages.size) {
+    val lastContentLength = messages.lastOrNull()?.content?.length ?: 0
+    LaunchedEffect(messages.size, lastContentLength) {
         if (messages.isNotEmpty()) {
             listState.animateScrollToItem(messages.lastIndex)
         }
@@ -240,8 +241,13 @@ fun OmniAiChatScreen(
                                                 Icon(Icons.Rounded.ContentCopy, "Copy response", Modifier.size(16.dp))
                                             }
                                             IconButton(onClick = {
-                                                val lastUser = messages.lastOrNull { it.role == AIRole.USER }?.content
-                                                if (!lastUser.isNullOrBlank()) sendMessage(lastUser)
+                                                val idx = messages.indexOf(msg)
+                                                val targetUser = if (idx > 0) {
+                                                    messages.subList(0, idx).lastOrNull { it.role == AIRole.USER }?.content
+                                                } else {
+                                                    messages.lastOrNull { it.role == AIRole.USER }?.content
+                                                }
+                                                if (!targetUser.isNullOrBlank()) sendMessage(targetUser)
                                             }, modifier = Modifier.size(28.dp)) {
                                                 Icon(Icons.Rounded.Refresh, "Regenerate", Modifier.size(16.dp))
                                             }
@@ -310,6 +316,9 @@ fun OmniAiChatScreen(
                     if (isStreaming) {
                         IconButton(onClick = {
                             currentJob?.cancel()
+                            if (messages.lastOrNull()?.let { it.role == AIRole.ASSISTANT && it.content.isBlank() } == true) {
+                                messages.removeAt(messages.lastIndex)
+                            }
                             isStreaming = false
                         }) {
                             Icon(Icons.Rounded.Stop, "Stop generation")

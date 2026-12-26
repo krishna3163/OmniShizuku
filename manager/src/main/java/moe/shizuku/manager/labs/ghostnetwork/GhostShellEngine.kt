@@ -507,12 +507,7 @@ object GhostShellEngine {
             var capturedAny = false
             val captureResults = mutableListOf<GhostShellResult>()
             for (slot in slots) {
-                var res = executeCommand(context, forSlot(capCmd, slot))
-                if (!res.isSuccess && slot == 0 && capCmd.contains("-s 0")) {
-                    val noSlotCmd = capCmd.replace(" -s 0", "")
-                    val retry = executeCommand(context, noSlotCmd)
-                    if (retry.isSuccess) res = retry
-                }
+                val res = executeCommand(context, forSlot(capCmd, slot))
                 captureResults += res
                 val parsed = if (res.isSuccess) GhostNetworkMask.parse(res.stdout.ifBlank { res.stderr }) else null
                 val existing = getSavedMask(context, slot)

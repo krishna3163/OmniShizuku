@@ -132,7 +132,7 @@ private sealed interface Ask {
     }
 
     data class NewFile(override val initial: String = "") : Ask {
-        override val title = R.string.files_action_new_folder
+        override val title = R.string.files_action_new_file
     }
 }
 
@@ -794,6 +794,7 @@ fun FilesScreen(bottomPadding: Dp, onBack: () -> Unit) {
                         PrivilegedFiles.openRead(fullPath).use { descriptor ->
                             ParcelFileDescriptor.AutoCloseInputStream(descriptor).use { input ->
                                 while (true) {
+                                    kotlinx.coroutines.currentCoroutineContext().ensureActive()
                                     val read = input.read(buffer)
                                     if (read <= 0) break
                                     digest.update(buffer, 0, read)

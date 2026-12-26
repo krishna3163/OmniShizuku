@@ -289,6 +289,7 @@ private fun ZoomableImage(
             }
             .pointerInput(url) {
                 detectTransformGestures { _, pan, zoom, _ ->
+                    if (scale <= 1.01f && zoom == 1f) return@detectTransformGestures
                     val nextScale = (scale * zoom).coerceIn(1f, maxScale)
                     if (nextScale > 1.01f) {
                         val maxX = (size.width * (nextScale - 1f)) / 2f

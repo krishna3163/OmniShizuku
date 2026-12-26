@@ -6,6 +6,7 @@ import moe.shizuku.manager.ai.diagnostics.OmniErrorCollector
 import java.io.PrintWriter
 import java.io.StringWriter
 import java.util.ArrayDeque
+import java.util.concurrent.Executors
 
 enum class AxPluginErrorCategory {
     SHIZUKU_UNAVAILABLE,
@@ -47,6 +48,9 @@ object AxPluginDiagnostics {
 
     private val lock = Any()
     private val events = ArrayDeque<AxPluginDiagnosticEvent>(MAX_EVENTS)
+    private val diagnosticExecutor = Executors.newSingleThreadExecutor { runnable ->
+        Thread(runnable, "AxPluginDiagnostics").apply { isDaemon = true }
+    }
 
     fun record(
         pluginId: String,
@@ -76,17 +80,21 @@ object AxPluginDiagnostics {
             events.addLast(event)
         }
 
-        // Forward into centralized Omni AI diagnostic engine without blocking plugin runtime.
+        // Forward raw message asynchronously so OmniErrorCollector applies full privacy redaction off the caller thread.
         runCatching {
-            OmniErrorCollector.capture(
-                module = DiagnosticModule.AX_PLUGIN,
-                operation = safeOp,
-                message = safeMsg,
-                errorCode = category.name,
-                logs = stack.orEmpty(),
-                throwable = throwable,
-                targetPackage = safePluginId,
-            )
+            diagnosticExecutor.execute {
+                runCatching {
+                    OmniErrorCollector.capture(
+                        module = DiagnosticModule.AX_PLUGIN,
+                        operation = safeOp,
+                        message = message,
+                        errorCode = category.name,
+                        logs = stack.orEmpty(),
+                        throwable = throwable,
+                        targetPackage = safePluginId,
+                    )
+                }
+            }
         }
 
         logSafely(event, throwable)

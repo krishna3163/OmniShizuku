@@ -71,8 +71,6 @@ object ErrorClassifier {
                 DiagnosticCategory.FILE_IO_ERROR to DiagnosticSeverity.MEDIUM
             "SHELL" in hay || "EXIT CODE" in hay || "ADB" in hay ->
                 DiagnosticCategory.SHELL_EXECUTION_FAILURE to DiagnosticSeverity.MEDIUM
-            module == DiagnosticModule.AX_PLUGIN ->
-                DiagnosticCategory.PLUGIN_INCOMPATIBLE to DiagnosticSeverity.MEDIUM
             else -> DiagnosticCategory.UNKNOWN to DiagnosticSeverity.MEDIUM
         }
     }

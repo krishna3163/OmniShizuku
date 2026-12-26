@@ -84,12 +84,16 @@ object OpenSourceUpdaterParser {
         if (remoteVersionCode != null && remoteVersionCode > 0L && localVersionCode > 0L) {
             return remoteVersionCode > localVersionCode
         }
-        val localParts = VERSION_PART_REGEX.findAll(localVersionName).mapNotNull { it.value.toLongOrNull() }.toList()
-        val remoteParts = VERSION_PART_REGEX.findAll(remoteVersionName).mapNotNull { it.value.toLongOrNull() }.toList()
+        val lClean = localVersionName.trim().removePrefix("v").removePrefix("V")
+        val rClean = remoteVersionName.trim().removePrefix("v").removePrefix("V")
+        val lBase = lClean.substringBefore('-')
+        val rBase = rClean.substringBefore('-')
+        val lPre = lClean.substringAfter('-', "").lowercase()
+        val rPre = rClean.substringAfter('-', "").lowercase()
+        val localParts = VERSION_PART_REGEX.findAll(lBase).mapNotNull { it.value.toLongOrNull() }.toList()
+        val remoteParts = VERSION_PART_REGEX.findAll(rBase).mapNotNull { it.value.toLongOrNull() }.toList()
         if (localParts.isEmpty() || remoteParts.isEmpty()) {
-            val l = localVersionName.trim().removePrefix("v").removePrefix("V")
-            val r = remoteVersionName.trim().removePrefix("v").removePrefix("V")
-            return r.isNotEmpty() && l != r
+            return rClean.isNotEmpty() && lClean != rClean
         }
         val maxLen = maxOf(localParts.size, remoteParts.size)
         for (i in 0 until maxLen) {
@@ -97,7 +101,9 @@ object OpenSourceUpdaterParser {
             val r = remoteParts.getOrElse(i) { 0L }
             if (r != l) return r > l
         }
-        return false
+        if (lPre.isNotEmpty() && rPre.isEmpty()) return true
+        if (lPre.isEmpty() && rPre.isNotEmpty()) return false
+        return rPre > lPre
     }
 
     /**

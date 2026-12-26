@@ -257,6 +257,7 @@ fun OmniAIErrorExplanationCard(
                 if (onRetryAiAnalysis != null) {
                     AssistChip(
                         onClick = onRetryAiAnalysis,
+                        enabled = !isAnalyzingAi,
                         label = { Text(if (report.aiDiagnosis == null) "Analyze with AI" else "Retry AI") },
                         leadingIcon = { Icon(Icons.Rounded.AutoAwesome, null, Modifier.size(16.dp)) },
                     )
