@@ -584,25 +584,54 @@ object AxeronRyTuneEngine {
     // Per-App Ops Quick Controller
     // -------------------------------------------------------------------------
 
+    private val appOpModeRegex = Regex("""^[^:]+:\s*(allow|ignore|deny|default)\b""", RegexOption.IGNORE_CASE)
+
+    private fun parseAppOpMode(line: String?): AxeronAppOpMode {
+        if (line.isNullOrBlank()) return AxeronAppOpMode.DEFAULT
+        val token = appOpModeRegex.find(line.trim())?.groupValues?.get(1)?.lowercase()
+            ?: return AxeronAppOpMode.DEFAULT
+        return when (token) {
+            "ignore" -> AxeronAppOpMode.IGNORE
+            "deny" -> AxeronAppOpMode.DENY
+            "allow" -> AxeronAppOpMode.ALLOW
+            else -> AxeronAppOpMode.DEFAULT
+        }
+    }
+
     suspend fun getAppOps(packageName: String): List<AxeronAppOpEntry> = withContext(Dispatchers.IO) {
         val (_, out) = runTraced("get_appops", "cmd appops get $packageName")
         managedAppOps.map { base ->
             val line = out.lineSequence().firstOrNull { it.trim().startsWith("${base.opCode}:") }
-            val mode = when {
-                line == null -> AxeronAppOpMode.DEFAULT
-                line.contains("ignore") -> AxeronAppOpMode.IGNORE
-                line.contains("deny") -> AxeronAppOpMode.DENY
-                line.contains("allow") -> AxeronAppOpMode.ALLOW
-                else -> AxeronAppOpMode.DEFAULT
-            }
-            base.copy(currentMode = mode)
+            base.copy(currentMode = parseAppOpMode(line))
         }
     }
 
     suspend fun setAppOp(packageName: String, opCode: String, mode: AxeronAppOpMode): AxeronCommandOutcome =
         withContext(Dispatchers.IO) {
             val (ok, out) = runTraced("set_appop", "cmd appops set $packageName $opCode ${mode.cliValue}")
-            AxeronCommandOutcome(ok, if (ok) "$opCode -> ${mode.label} for $packageName." else out, out)
+            if (!ok) {
+                return@withContext AxeronCommandOutcome(false, out, out)
+            }
+            val (verifyOk, verifyOut) = runTraced("verify_appop", "cmd appops get $packageName $opCode")
+            if (!verifyOk) {
+                return@withContext AxeronCommandOutcome(
+                    ok = false,
+                    message = "Set $opCode -> ${mode.label}, but failed to verify: $verifyOut",
+                    rawOutput = verifyOut
+                )
+            }
+            val line = verifyOut.lineSequence().firstOrNull { it.trim().startsWith("$opCode:") }
+            val actualMode = parseAppOpMode(line)
+            val verified = actualMode == mode || (mode == AxeronAppOpMode.DEFAULT && line == null)
+            AxeronCommandOutcome(
+                ok = verified,
+                message = if (verified) {
+                    "$opCode -> ${mode.label} for $packageName."
+                } else {
+                    "$opCode did not change (requested ${mode.label}, read back ${actualMode.label})."
+                },
+                rawOutput = verifyOut
+            )
         }
 
     suspend fun resetAppOps(packageName: String): AxeronCommandOutcome = withContext(Dispatchers.IO) {
