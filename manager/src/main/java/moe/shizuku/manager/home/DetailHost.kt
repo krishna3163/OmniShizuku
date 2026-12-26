@@ -241,6 +241,9 @@ fun DetailHost(
                     Detail.OMNI_PLUS_SUITE -> moe.shizuku.manager.plusfeatures.OmniPlusSettingsScreen(
                         onBack = onBack
                     )
+                    Detail.GAME_BOOST -> moe.shizuku.manager.labs.gameboost.GameBoostScreen(
+                        onBack = onBack
+                    )
                     Detail.PRIVATE_DNS -> PrivateDnsScreen(bottomPadding = 0.dp, onBack = onBack)
                     Detail.FREEZER -> moe.shizuku.manager.labs.freezer.FreezerScreen(
                         bottomPadding = 0.dp,

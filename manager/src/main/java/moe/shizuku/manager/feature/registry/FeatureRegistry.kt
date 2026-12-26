@@ -42,6 +42,7 @@ object FeatureRegistry {
         definition(Detail.LOCATION_SIMULATION, FeatureCategory.SYSTEM_CONTROLS, "Location Simulation", "mock location gps route simulation labs"),
         definition(Detail.SIGNAL_LOCK, FeatureCategory.SYSTEM_CONTROLS, "SignalLock", "signal lock band lock cell lock plmn earfcn arfcn pci lte 5g nr wcdma gsm volte vowifi radio hal modem at console"),
         definition(Detail.OMNI_PLUS_SUITE, FeatureCategory.SYSTEM_CONTROLS, "Plus Suite & Experimental", "omni plus suite startup root compat experimental", experimental = true),
+        definition(Detail.GAME_BOOST, FeatureCategory.SYSTEM_CONTROLS, "Game Boost & Optimize", "game boost optimize preset refresh rate animation blur touch dns vulkan recording heat alert"),
         definition(Detail.PRIVATE_DNS, FeatureCategory.SYSTEM_CONTROLS, "Private DNS", "dns hostname resolver"),
         definition(Detail.AUDIO_MASTER, FeatureCategory.SYSTEM_CONTROLS, "Audio stream master", "volume media ring alarm notification"),
         definition(Detail.TETHER, FeatureCategory.SYSTEM_CONTROLS, "Tethering", "hotspot network sharing"),

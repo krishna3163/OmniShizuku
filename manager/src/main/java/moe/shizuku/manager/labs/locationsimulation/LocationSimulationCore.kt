@@ -2,6 +2,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package moe.shizuku.manager.labs.locationsimulation
 
+import moe.shizuku.manager.ai.diagnostics.DiagnosticModule
+import moe.shizuku.manager.ai.diagnostics.OmniErrorCollector
+
 import android.content.Context
 import android.location.Location
 import android.location.LocationManager
@@ -340,8 +343,25 @@ class LocationSimulationEngine(context: Context) {
             lm.setTestProviderLocation(providerName, loc)
             Result.success(Unit)
         } catch (se: SecurityException) {
+            runCatching {
+                OmniErrorCollector.capture(
+                    module = DiagnosticModule.LOCATION_SIMULATION,
+                    operation = "set_mock_location",
+                    message = se.message ?: "Mock location permission denied",
+                    errorCode = "MOCK_LOCATION_SECURITY_EXCEPTION",
+                    throwable = se
+                )
+            }
             Result.failure(se)
         } catch (e: Exception) {
+            runCatching {
+                OmniErrorCollector.capture(
+                    module = DiagnosticModule.LOCATION_SIMULATION,
+                    operation = "set_mock_location",
+                    message = e.message ?: e.javaClass.simpleName,
+                    throwable = e
+                )
+            }
             Result.failure(e)
         }
     }

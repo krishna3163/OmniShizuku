@@ -2,6 +2,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package moe.shizuku.manager.labs.ghostnetwork
 
+import moe.shizuku.manager.ai.diagnostics.DiagnosticModule
+import moe.shizuku.manager.ai.diagnostics.OmniErrorCollector
+
 import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
@@ -436,12 +439,30 @@ object GhostShellEngine {
         } catch (ce: CancellationException) {
             throw ce
         } catch (e: SecurityException) {
+            runCatching {
+                OmniErrorCollector.capture(
+                    module = DiagnosticModule.GHOST_NETWORK,
+                    operation = "shizuku_shell",
+                    message = e.message ?: "SecurityException",
+                    errorCode = GhostExecutionStatus.PERMISSION_DENIED.name,
+                    throwable = e
+                )
+            }
             GhostShellResult(command, "", e.message ?: "SecurityException", -1, GhostExecutionStatus.PERMISSION_DENIED)
         } catch (e: Exception) {
             val status = if (!runCatching { Shizuku.pingBinder() }.getOrDefault(false)) {
                 GhostExecutionStatus.SHIZUKU_DISCONNECTED
             } else {
                 GhostExecutionStatus.PROCESS_START_FAILED
+            }
+            runCatching {
+                OmniErrorCollector.capture(
+                    module = DiagnosticModule.GHOST_NETWORK,
+                    operation = "shizuku_shell",
+                    message = e.message ?: e.javaClass.simpleName,
+                    errorCode = status.name,
+                    throwable = e
+                )
             }
             GhostShellResult(command, "", e.message ?: e.javaClass.simpleName, -1, status)
         }
