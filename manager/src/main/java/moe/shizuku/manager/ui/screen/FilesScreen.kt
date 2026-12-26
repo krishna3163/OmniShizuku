@@ -1,6 +1,7 @@
 package moe.shizuku.manager.ui.screen
 
 import android.content.Context
+import kotlinx.coroutines.ensureActive
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
@@ -794,7 +795,7 @@ fun FilesScreen(bottomPadding: Dp, onBack: () -> Unit) {
                         PrivilegedFiles.openRead(fullPath).use { descriptor ->
                             ParcelFileDescriptor.AutoCloseInputStream(descriptor).use { input ->
                                 while (true) {
-                                    kotlinx.coroutines.currentCoroutineContext().ensureActive()
+                                    ensureActive()
                                     val read = input.read(buffer)
                                     if (read <= 0) break
                                     digest.update(buffer, 0, read)

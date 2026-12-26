@@ -229,7 +229,7 @@ class OpenAICompatibleProviderAdapter(
                         val obj = runCatching { JSONObject(data) }.getOrNull() ?: continue
                         obj.optJSONObject("error")?.let { errObj ->
                             val msg = errObj.optString("message").ifBlank { errObj.toString() }
-                            throw AIException(AIErrorCode.UNKNOWN_ERROR, "${config.displayName} stream error: $msg")
+                            throw AIException(AIErrorCode.UNKNOWN, "${config.displayName} stream error: $msg")
                         }
                         val choice = obj.optJSONArray("choices")?.optJSONObject(0) ?: continue
                         val delta = choice.optJSONObject("delta")?.optString("content").orEmpty()
@@ -478,7 +478,7 @@ class GeminiNativeProviderAdapter(
                         val root = runCatching { JSONObject(data) }.getOrNull() ?: continue
                         root.optJSONObject("error")?.let { errObj ->
                             val msg = errObj.optString("message").ifBlank { errObj.toString() }
-                            throw AIException(AIErrorCode.UNKNOWN_ERROR, "${config.displayName} stream error: $msg")
+                            throw AIException(AIErrorCode.UNKNOWN, "${config.displayName} stream error: $msg")
                         }
                         val parts = root.optJSONArray("candidates")?.optJSONObject(0)
                             ?.optJSONObject("content")?.optJSONArray("parts") ?: continue
@@ -689,7 +689,7 @@ class AnthropicClaudeProviderAdapter(
                         if (obj.optString("type") == "error") {
                             val errObj = obj.optJSONObject("error")
                             val msg = errObj?.optString("message")?.ifBlank { null } ?: obj.toString()
-                            throw AIException(AIErrorCode.UNKNOWN_ERROR, "${config.displayName} stream error: $msg")
+                            throw AIException(AIErrorCode.UNKNOWN, "${config.displayName} stream error: $msg")
                         }
                         if (obj.optString("type") == "content_block_delta") {
                             val delta = obj.optJSONObject("delta")?.optString("text").orEmpty()

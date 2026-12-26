@@ -73,7 +73,7 @@ object DiagnosticHistoryRepository {
                 error = report.error.copy(id = prev.error.id),
                 localDiagnosis = report.localDiagnosis,
                 aiDiagnosis = mergedAi,
-                status = if (mergedAi != null) DiagnosticResolutionStatus.ANALYZED else DiagnosticResolutionStatus.NEW,
+                status = if (mergedAi != null) DiagnosticResolutionStatus.ANALYZED else DiagnosticResolutionStatus.OPEN,
                 occurrenceCount = prev.occurrenceCount + 1,
             )
         } else {

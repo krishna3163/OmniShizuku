@@ -169,7 +169,7 @@ class LocationSimulationService : Service() {
         if (currentStatus == LocationSimulationStatus.ERROR ||
             currentStatus == LocationSimulationStatus.PERMISSION_REQUIRED
         ) {
-            engine.stop()
+            engine.stopAndCleanup()
         } else {
             controller.stop()
         }

@@ -61,12 +61,14 @@ fun OptimizerScreen(
     var confirmingProfile by remember { mutableStateOf<PerformanceProfile?>(null) }
     var confirmingAction by remember { mutableStateOf<String?>(null) }
     var compileTarget by remember { mutableStateOf("") }
+    var compileQuery by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var optimizingAll by remember { mutableStateOf(false) }
     var result by remember { mutableStateOf<String?>(null) }
 
     var gameDetection by remember { mutableStateOf(false) }
     var games by remember { mutableStateOf<List<Pair<String, String>>>(emptyList()) }
+    var installedApps by remember { mutableStateOf<List<Pair<String, String>>>(emptyList()) }
     var gameProfiles by remember { mutableStateOf<Map<String, PerformanceProfile>>(emptyMap()) }
 
     var governors by remember { mutableStateOf<List<String>>(emptyList()) }
@@ -78,6 +80,7 @@ fun OptimizerScreen(
     var compatibility by remember { mutableStateOf<List<CompatibilityCheck>>(emptyList()) }
     var lastBenchmark by remember { mutableStateOf<Long?>(null) }
     var previousBenchmark by remember { mutableStateOf<Long?>(null) }
+    var benchmarkRunning by remember { mutableStateOf(false) }
 
     var featureStates by remember { mutableStateOf<List<OptimizationFeatureState>>(emptyList()) }
     var scoreReport by remember { mutableStateOf<OptimizationScoreReport?>(null) }
