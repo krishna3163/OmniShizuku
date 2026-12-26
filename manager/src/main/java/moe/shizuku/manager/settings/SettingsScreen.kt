@@ -208,6 +208,9 @@ private sealed interface SettingsNav {
     data object DeviceOwnerDelegation : SettingsNav
     data object ContributorsCredits : SettingsNav
     data object Recommendations : SettingsNav
+    data object PlusSuite : SettingsNav
+    data object Hiding : SettingsNav
+    data class HidingDetail(val detail: moe.shizuku.manager.ui.Detail) : SettingsNav
 }
 
 
@@ -626,6 +629,12 @@ fun SettingsScreen(
                 initialState is SettingsNav.ContributorsCredits -> false
                 targetState is SettingsNav.Recommendations -> true
                 initialState is SettingsNav.Recommendations -> false
+                targetState is SettingsNav.PlusSuite -> true
+                initialState is SettingsNav.PlusSuite -> false
+                targetState is SettingsNav.HidingDetail -> true
+                initialState is SettingsNav.HidingDetail -> false
+                targetState is SettingsNav.Hiding -> true
+                initialState is SettingsNav.Hiding -> false
                 else -> true
             }
             if (forward) {
@@ -682,6 +691,33 @@ fun SettingsScreen(
                 RecommendationsScreen(
                     onNavigateUp = { nav = SettingsNav.Section(SettingsSection.ABOUT) }
                 )
+            }
+            SettingsNav.PlusSuite -> {
+                BackHandler { nav = SettingsNav.Hub }
+                moe.shizuku.manager.plusfeatures.OmniPlusSettingsScreen(
+                    onBack = { nav = SettingsNav.Hub }
+                )
+            }
+            SettingsNav.Hiding -> {
+                BackHandler { nav = SettingsNav.Hub }
+                moe.shizuku.manager.ui.screen.HidingScreen(
+                    bottomPadding = 0.dp,
+                    onBack = { nav = SettingsNav.Hub },
+                    onOpenDetail = { detail -> nav = SettingsNav.HidingDetail(detail) }
+                )
+            }
+            is SettingsNav.HidingDetail -> {
+                BackHandler { nav = SettingsNav.Hiding }
+                val feature = current.detail.feature
+                if (feature != null) {
+                    moe.shizuku.manager.ui.screen.LabsToggleScreen(
+                        feature = feature,
+                        bottomPadding = 0.dp,
+                        onBack = { nav = SettingsNav.Hiding }
+                    )
+                } else {
+                    LaunchedEffect(current.detail) { nav = SettingsNav.Hiding }
+                }
             }
             is SettingsNav.Section -> {
                 BackHandler { nav = SettingsNav.Hub }
@@ -1056,6 +1092,34 @@ fun SettingsScreen(
                                     }
                                 )
                             }
+                            GroupDivider()
+                            SettingsRow(
+                                icon = R.drawable.ic_settings_outline_24dp,
+                                title = "Plus Suite & Experimental",
+                                summary = "Startup, watchdog, root compatibility & experimental tweaks",
+                                onClick = { nav = SettingsNav.PlusSuite },
+                                trailing = {
+                                    Icon(
+                                        imageVector = Icons.Rounded.ChevronRight,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.primary
+                                    )
+                                }
+                            )
+                            GroupDivider()
+                            SettingsRow(
+                                icon = R.drawable.ic_security_24dp,
+                                title = "Hiding & App Visibility",
+                                summary = "Hide apps, packages, developer options & debugging signals",
+                                onClick = { nav = SettingsNav.Hiding },
+                                trailing = {
+                                    Icon(
+                                        imageVector = Icons.Rounded.ChevronRight,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.primary
+                                    )
+                                }
+                            )
                         }
                     }
                 }

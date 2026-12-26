@@ -62,6 +62,7 @@ fun OptimizerScreen(
     var confirmingAction by remember { mutableStateOf<String?>(null) }
     var compileTarget by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
+    var optimizingAll by remember { mutableStateOf(false) }
     var result by remember { mutableStateOf<String?>(null) }
 
     var gameDetection by remember { mutableStateOf(false) }
@@ -288,10 +289,12 @@ fun OptimizerScreen(
                                             color = scoreColor
                                         )
                                         Text(
-                                            if (rep.overallScore >= 80) "Optimal" else if (rep.overallScore >= 55) "Fair" else "Low",
+                                            rep.statusLabel,
                                             style = MaterialTheme.typography.labelSmall,
                                             fontSize = 8.sp,
-                                            color = scoreColor
+                                            color = scoreColor,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
                                         )
                                     }
                                 }
@@ -326,18 +329,60 @@ fun OptimizerScreen(
                                     )
                                 }
                                 FilledTonalButton(
+                                    enabled = !optimizingAll && !busy,
                                     onClick = {
+                                        optimizingAll = true
                                         scope.launch {
-                                            val updated = DeviceOptimizations.evaluateOptimizationScore(context)
-                                            scoreReport = updated
-                                            appendHistorySample(scoreHistory, updated.overallScore.toFloat())
+                                            val optResult = runCatching {
+                                                DeviceOptimizations.runOptimizeAll(context)
+                                            }.getOrNull()
+                                            optimizingAll = false
+                                            if (optResult != null) {
+                                                scoreReport = optResult.report.copy(previousScore = optResult.beforeScore)
+                                                appendHistorySample(scoreHistory, optResult.afterScore.toFloat())
+                                                featureStates = DeviceOptimizations.loadStates(context)
+                                                val deltaStr = when {
+                                                    optResult.delta > 0 -> "+${optResult.delta}"
+                                                    optResult.delta < 0 -> "${optResult.delta}"
+                                                    else -> "no change"
+                                                }
+                                                val msg = buildString {
+                                                    append("Optimize All: ${optResult.beforeScore} -> ${optResult.afterScore} ($deltaStr)")
+                                                    if (optResult.appliedActions.isNotEmpty()) {
+                                                        append(" • Applied: ${optResult.appliedActions.joinToString(", ")}")
+                                                    }
+                                                    if (optResult.skippedActions.isNotEmpty()) {
+                                                        append(" • Skipped: ${optResult.skippedActions.joinToString(", ")}")
+                                                    }
+                                                }
+                                                record(msg)
+                                                Toast.makeText(
+                                                    context,
+                                                    if (optResult.appliedActions.isNotEmpty()) {
+                                                        "Optimized (${optResult.appliedActions.size} applied, ${optResult.beforeScore} -> ${optResult.afterScore})"
+                                                    } else {
+                                                        "Nothing applied — start Shizuku or Root"
+                                                    },
+                                                    Toast.LENGTH_LONG
+                                                ).show()
+                                            } else {
+                                                record("Optimize All failed unexpectedly.")
+                                                Toast.makeText(context, "Optimize All failed", Toast.LENGTH_SHORT).show()
+                                            }
                                         }
                                     },
                                     shape = RoundedCornerShape(999.dp)
                                 ) {
-                                    Icon(Icons.Outlined.AutoAwesome, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    if (optimizingAll) {
+                                        CircularProgressIndicator(
+                                            modifier = Modifier.size(16.dp),
+                                            strokeWidth = 2.dp
+                                        )
+                                    } else {
+                                        Icon(Icons.Outlined.AutoAwesome, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    }
                                     Spacer(Modifier.width(6.dp))
-                                    Text("Optimize All")
+                                    Text(if (optimizingAll) "Optimizing..." else "Optimize All")
                                 }
                             }
                             LinearWavyProgressIndicator(
