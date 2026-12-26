@@ -48,6 +48,35 @@ object GhostNetworkPresetCatalog {
         return null
     }
 
+    private val allowedCustomPrefixes = listOf(
+        "cmd phone ",
+        "cmd connectivity ",
+        "settings put ",
+        "settings get ",
+        "settings delete ",
+        "pm disable-user ",
+        "pm enable "
+    )
+
+    private val forbiddenCustomTokens = listOf(";", "&&", "`", "$(", ">", "<", "\n", "\r")
+
+    fun validateCustomCommand(rawCommand: String): String? {
+        val cmd = rawCommand.trim()
+        if (cmd.isEmpty()) return "Command cannot be empty."
+        if (cmd.length > 200) return "Command exceeds 200 characters."
+        if (forbiddenCustomTokens.any { cmd.contains(it) }) {
+            return "Shell chaining, redirection, and subshells are not allowed in custom presets."
+        }
+        val withoutOptionalIgnore = cmd.removeSuffix("|| true").trim()
+        if (withoutOptionalIgnore.contains("|")) {
+            return "Piping is not allowed in custom presets (only a trailing '|| true' is supported)."
+        }
+        if (allowedCustomPrefixes.none { withoutOptionalIgnore.startsWith(it) }) {
+            return "Custom commands must start with an allowlisted telephony/settings/pm command."
+        }
+        return null
+    }
+
     private fun builtIn(
         id: String,
         name: String,
