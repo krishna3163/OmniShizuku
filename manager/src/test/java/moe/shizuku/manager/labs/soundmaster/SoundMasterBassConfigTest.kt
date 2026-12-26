@@ -39,4 +39,25 @@ class SoundMasterBassConfigTest {
             assertTrue("${profile.name} driveDb", profile.driveDb > 0f)
         }
     }
+
+    @Test
+    fun volumeBoosterCapsOnSpeakerWhenSafeGuardEnabled() {
+        val cfg = VolumeBoosterConfig(
+            enabled = true,
+            boostPercent = 100,
+            maxGainDb = 12f,
+            safeLimiterGuard = true,
+            speakerProtectionCapPercent = 60
+        )
+        assertEquals(7.2f, cfg.effectiveGainDb(OutputProfileType.SPEAKER), 0.001f)
+        assertEquals(12.0f, cfg.effectiveGainDb(OutputProfileType.WIRED_HEADPHONES), 0.001f)
+        assertEquals(1200, cfg.effectiveGainMillibels(OutputProfileType.BLUETOOTH))
+    }
+
+    @Test
+    fun volumeBoosterReturnsZeroWhenDisabled() {
+        val cfg = VolumeBoosterConfig(enabled = false, boostPercent = 100, maxGainDb = 15f)
+        assertEquals(0f, cfg.effectiveGainDb(OutputProfileType.WIRED_HEADPHONES), 0.001f)
+        assertEquals(0, cfg.effectiveGainMillibels(OutputProfileType.SPEAKER))
+    }
 }

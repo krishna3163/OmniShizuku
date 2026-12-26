@@ -96,6 +96,29 @@ data class BassBoostConfig(
 }
 
 @Serializable
+data class VolumeBoosterConfig(
+    val enabled: Boolean = false,
+    val boostPercent: Int = 0,
+    val maxGainDb: Float = 12f,
+    val safeLimiterGuard: Boolean = true,
+    val speakerProtectionCapPercent: Int = 60
+) {
+    fun effectiveGainDb(profile: OutputProfileType = OutputProfileType.WIRED_HEADPHONES): Float {
+        if (!enabled) return 0f
+        val rawPercent = boostPercent.coerceIn(0, 100)
+        val cappedPercent = if (safeLimiterGuard && profile == OutputProfileType.SPEAKER) {
+            rawPercent.coerceAtMost(speakerProtectionCapPercent.coerceIn(10, 100))
+        } else {
+            rawPercent
+        }
+        return ((cappedPercent / 100f) * maxGainDb.coerceIn(0f, 15f)).coerceIn(0f, 15f)
+    }
+
+    fun effectiveGainMillibels(profile: OutputProfileType = OutputProfileType.WIRED_HEADPHONES): Int =
+        (effectiveGainDb(profile) * 100f).toInt().coerceIn(0, 1500)
+}
+
+@Serializable
 data class CompressorConfig(
     val enabled: Boolean = false,
     val thresholdDb: Float = -18f,
@@ -179,6 +202,7 @@ data class DspConfig(
     val channelBalance: Float = 0f,
     val bands: List<EqBand> = SoundMasterPresets.createBands(EqBandMode.BANDS_10, SoundMasterPresets.FLAT.gains10BandDb),
     val bassBoost: BassBoostConfig = BassBoostConfig(),
+    val volumeBooster: VolumeBoosterConfig = VolumeBoosterConfig(),
     val compressor: CompressorConfig = CompressorConfig(),
     val limiter: LimiterConfig = LimiterConfig(),
     val convolver: ConvolverConfig = ConvolverConfig(),
