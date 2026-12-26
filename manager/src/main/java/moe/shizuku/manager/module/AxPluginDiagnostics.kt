@@ -1,6 +1,8 @@
 package moe.shizuku.manager.module
 
 import android.util.Log
+import moe.shizuku.manager.ai.diagnostics.DiagnosticModule
+import moe.shizuku.manager.ai.diagnostics.OmniErrorCollector
 import java.io.PrintWriter
 import java.io.StringWriter
 import java.util.ArrayDeque
@@ -72,6 +74,19 @@ object AxPluginDiagnostics {
                 events.removeFirst()
             }
             events.addLast(event)
+        }
+
+        // Forward into centralized Omni AI diagnostic engine without blocking plugin runtime.
+        runCatching {
+            OmniErrorCollector.capture(
+                module = DiagnosticModule.AX_PLUGIN,
+                operation = safeOp,
+                message = safeMsg,
+                errorCode = category.name,
+                logs = stack.orEmpty(),
+                throwable = throwable,
+                targetPackage = safePluginId,
+            )
         }
 
         logSafely(event, throwable)
