@@ -62,17 +62,16 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.PrimaryScrollableTabRow
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
-import androidx.compose.material3.Tab
+import moe.shizuku.manager.ui.compose.SlidingPillFilterChipRow
+import moe.shizuku.manager.ui.compose.SlidingPillTabBar
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -474,32 +473,17 @@ fun FreezerScreen(
                 }
             }
 
-            Row(
+            SlidingPillTabBar(
+                tabs = listOf("Apps", "Frozen", "Groups", "Auto", "Recovery"),
+                selectedIndex = selectedTab,
+                onTabSelected = { selectedTab = it },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState())
                     .padding(vertical = 4.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                listOf("Apps", "Frozen", "Groups", "Auto", "Recovery").forEachIndexed { idx, label ->
-                    val selected = selectedTab == idx
-                    Surface(
-                        shape = RoundedCornerShape(999.dp),
-                        color = if (selected) MaterialTheme.colorScheme.secondaryContainer
-                        else androidx.compose.ui.graphics.Color.Transparent,
-                        onClick = { selectedTab = idx }
-                    ) {
-                        Text(
-                            text = label,
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                            color = if (selected) MaterialTheme.colorScheme.onSecondaryContainer
-                            else MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
-                        )
-                    }
-                }
-            }
+                scrollable = true,
+                showIndicatorDot = true,
+                itemHeight = 38.dp
+            )
 
             Spacer(Modifier.height(8.dp))
 
@@ -799,44 +783,28 @@ private fun FreezerAppsTab(
             }
 
             item(key = "freezer_filter_chips") {
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        FreezerFilter.entries.forEach { f ->
-                            FilterChip(
-                                selected = filter == f,
-                                onClick = { onFilterChange(f) },
-                                label = { Text(f.label) }
-                            )
-                        }
-                    }
-
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        AppCategory.entries.forEach { cat ->
-                            FilterChip(
-                                selected = selectedCategory == cat,
-                                onClick = { onCategoryChange(cat) },
-                                label = { Text(cat.label) }
-                            )
-                        }
-                        Spacer(Modifier.width(8.dp))
-                        FreezerSortOrder.entries.forEach { s ->
-                            FilterChip(
-                                selected = sortOrder == s,
-                                onClick = { onSortChange(s) },
-                                label = { Text(s.label) }
-                            )
-                        }
-                    }
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SlidingPillFilterChipRow(
+                        chips = FreezerFilter.entries.map { it.label },
+                        selectedIndex = FreezerFilter.entries.indexOf(filter).coerceAtLeast(0),
+                        onChipSelected = { idx -> onFilterChange(FreezerFilter.entries[idx]) },
+                        modifier = Modifier.fillMaxWidth(),
+                        scrollable = true
+                    )
+                    SlidingPillFilterChipRow(
+                        chips = AppCategory.entries.map { it.label },
+                        selectedIndex = AppCategory.entries.indexOf(selectedCategory).coerceAtLeast(0),
+                        onChipSelected = { idx -> onCategoryChange(AppCategory.entries[idx]) },
+                        modifier = Modifier.fillMaxWidth(),
+                        scrollable = true
+                    )
+                    SlidingPillFilterChipRow(
+                        chips = FreezerSortOrder.entries.map { it.label },
+                        selectedIndex = FreezerSortOrder.entries.indexOf(sortOrder).coerceAtLeast(0),
+                        onChipSelected = { idx -> onSortChange(FreezerSortOrder.entries[idx]) },
+                        modifier = Modifier.fillMaxWidth(),
+                        scrollable = true
+                    )
                 }
             }
 

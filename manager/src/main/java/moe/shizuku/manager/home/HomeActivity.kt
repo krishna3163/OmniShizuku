@@ -183,10 +183,15 @@ import androidx.compose.animation.core.tween
 import moe.shizuku.manager.utils.CustomTabsHelper
 import moe.shizuku.manager.utils.EnvironmentUtils
 import moe.shizuku.manager.utils.UserHandleCompat
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import moe.shizuku.manager.ui.compose.ExpressiveFloatingNavigationBar
+import moe.shizuku.manager.ui.compose.GlassPillDefaults
+import moe.shizuku.manager.ui.compose.GlassPillSurface
 import moe.shizuku.manager.ui.compose.RefreshedNavigationBar
 import moe.shizuku.manager.ui.compose.MonospaceLog
 import moe.shizuku.manager.ui.compose.NavItem
+import moe.shizuku.manager.ui.compose.SlidingPillFilterChipRow
+import moe.shizuku.manager.ui.compose.bounceScale
 import rikka.core.util.ClipboardUtils
 import rikka.lifecycle.Resource
 import rikka.lifecycle.Status
@@ -2383,12 +2388,12 @@ private fun QuickActionPill(
     enabled: Boolean = true,
     onClick: () -> Unit
 ) {
-    Surface(
+    GlassPillSurface(
         onClick = onClick,
         enabled = enabled,
         shape = CircleShape,
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)),
+        containerColor = GlassPillDefaults.containerColor(0.80f),
+        tonalElevation = 3.dp,
         modifier = Modifier.alpha(if (enabled) 1f else 0.56f)
     ) {
         Row(
@@ -2636,26 +2641,21 @@ private fun AutomationBottomSheet(
                 }
             }
 
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Command.entries.forEach { command ->
-                    val label = when (command) {
+            val commands = Command.entries
+            SlidingPillFilterChipRow(
+                chips = commands.map { command ->
+                    when (command) {
                         Command.START -> stringResource(R.string.automation_action_start)
                         Command.STOP -> stringResource(R.string.automation_action_stop)
                         Command.RESTART -> stringResource(R.string.automation_action_restart)
                         Command.TOGGLE -> stringResource(R.string.automation_action_toggle)
                     }
-                    FilterChip(
-                        selected = selectedCommand == command,
-                        onClick = { selectedCommand = command },
-                        label = { Text(label) }
-                    )
-                }
-            }
+                },
+                selectedIndex = commands.indexOf(selectedCommand).coerceAtLeast(0),
+                onChipSelected = { idx -> selectedCommand = commands[idx] },
+                modifier = Modifier.fillMaxWidth(),
+                scrollable = true
+            )
 
             AutomationFieldRow(
                 label = stringResource(R.string.automation_action_label),
@@ -2900,15 +2900,19 @@ internal fun HomeButtons(buttons: List<HomeButtonSpec>) {
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         buttons.forEach { button ->
+            val interactionSource = remember { MutableInteractionSource() }
             if (button.primary) {
                 FilledTonalButton(
                     enabled = button.enabled,
                     onClick = button.onClick,
                     shape = CircleShape,
+                    interactionSource = interactionSource,
+                    modifier = Modifier.bounceScale(interactionSource, enabled = button.enabled),
                     colors = ButtonDefaults.filledTonalButtonColors(
-                        containerColor = MaterialTheme.colorScheme.primaryContainer,
+                        containerColor = GlassPillDefaults.activePillColor(useSecondary = false, alpha = 0.88f),
                         contentColor = MaterialTheme.colorScheme.onPrimaryContainer
                     ),
+                    border = BorderStroke(1.dp, GlassPillDefaults.activePillBorderColor(useSecondary = false)),
                     contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
                 ) {
                     ButtonIcon(button.icon, button.imageVector)
@@ -2921,10 +2925,13 @@ internal fun HomeButtons(buttons: List<HomeButtonSpec>) {
                 FilledTonalButton(
                     onClick = button.onClick,
                     shape = CircleShape,
+                    interactionSource = interactionSource,
+                    modifier = Modifier.bounceScale(interactionSource),
                     colors = ButtonDefaults.filledTonalButtonColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        containerColor = GlassPillDefaults.containerColor(0.80f),
                         contentColor = MaterialTheme.colorScheme.onSurface
                     ),
+                    border = BorderStroke(1.dp, GlassPillDefaults.containerBorderColor()),
                     contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
                 ) {
                     ButtonIcon(button.icon, button.imageVector)

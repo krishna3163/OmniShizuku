@@ -63,6 +63,14 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import moe.shizuku.manager.labs.common.LabCapability
 import moe.shizuku.manager.labs.common.LabCapabilityBanner
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.graphics.SolidColor
+import moe.shizuku.manager.ui.compose.GlassPillDefaults
+import moe.shizuku.manager.ui.compose.GlassPillSurface
+import moe.shizuku.manager.ui.compose.SlidingPillOption
+import moe.shizuku.manager.ui.compose.SlidingPillTabBar
+import moe.shizuku.manager.ui.compose.bounceScale
 import moe.shizuku.manager.labs.common.LabOperationEngine
 import moe.shizuku.manager.labs.common.LabOperationResult
 import moe.shizuku.manager.ui.component.LabToolScaffold
@@ -122,55 +130,22 @@ fun MixedAudioFocusScreen(
                 Spacer(Modifier.height(8.dp))
             }
 
-            Surface(
+            val tabs = listOf(
+                SlidingPillOption("Focus", Icons.Outlined.GraphicEq),
+                SlidingPillOption("Profiles", Icons.Outlined.Group),
+                SlidingPillOption("Routing", Icons.Outlined.AltRoute),
+                SlidingPillOption("Mixer & AppOps", Icons.Outlined.Tune),
+                SlidingPillOption("Diagnostics", Icons.Outlined.Waves)
+            )
+            SlidingPillTabBar(
+                items = tabs,
+                selectedIndex = selectedTab,
+                onTabSelected = { selectedTab = it },
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp),
-                color = MaterialTheme.colorScheme.surfaceContainerLow,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState())
-                        .padding(4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    listOf(
-                        "Focus" to Icons.Outlined.GraphicEq,
-                        "Profiles" to Icons.Outlined.Group,
-                        "Routing" to Icons.Outlined.AltRoute,
-                        "Mixer & AppOps" to Icons.Outlined.Tune,
-                        "Diagnostics" to Icons.Outlined.Waves
-                    ).forEachIndexed { idx, (label, icon) ->
-                        val selected = selectedTab == idx
-                        Surface(
-                            onClick = { selectedTab = idx },
-                            shape = RoundedCornerShape(12.dp),
-                            color = if (selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                Icon(
-                                    icon,
-                                    contentDescription = null,
-                                    tint = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                                Text(
-                                    label,
-                                    style = MaterialTheme.typography.labelMedium,
-                                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                                    color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 1
-                                )
-                            }
-                        }
-                    }
-                }
-            }
+                scrollable = true,
+                showIndicatorDot = true,
+                itemHeight = 40.dp
+            )
             Spacer(Modifier.height(10.dp))
 
             when (selectedTab) {
@@ -191,12 +166,14 @@ fun MixedAudioFocusScreen(
                                 Icon(Icons.Outlined.GraphicEq, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
                                 Text("OmniShizuku Audio Focus State", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                             }
-                            Surface(
-                                shape = RoundedCornerShape(999.dp),
-                                color = Color(0xFF78350F).copy(alpha = 0.45f)
+                            GlassPillSurface(
+                                shape = CircleShape,
+                                containerColor = Color(0xFF78350F).copy(alpha = 0.72f),
+                                borderBrush = SolidColor(Color(0xFFFCD34D).copy(alpha = 0.40f)),
+                                tonalElevation = 2.dp
                             ) {
                                 Row(
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                                 ) {
@@ -205,17 +182,37 @@ fun MixedAudioFocusScreen(
                                 }
                             }
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Button(shape = RoundedCornerShape(999.dp), onClick = { MixedAudioFocusManager.requestOmniAudioFocus(context, FocusGainType.GAIN) }) {
+                                val gainInteraction = remember { MutableInteractionSource() }
+                                val duckInteraction = remember { MutableInteractionSource() }
+                                val abandonInteraction = remember { MutableInteractionSource() }
+                                Button(
+                                    shape = CircleShape,
+                                    modifier = Modifier.bounceScale(gainInteraction),
+                                    interactionSource = gainInteraction,
+                                    onClick = { MixedAudioFocusManager.requestOmniAudioFocus(context, FocusGainType.GAIN) }
+                                ) {
                                     Icon(Icons.Outlined.CheckCircle, contentDescription = null, modifier = Modifier.size(16.dp))
                                     Spacer(Modifier.width(6.dp))
                                     Text("Gain")
                                 }
-                                OutlinedButton(shape = RoundedCornerShape(999.dp), onClick = { MixedAudioFocusManager.requestOmniAudioFocus(context, FocusGainType.GAIN_TRANSIENT_MAY_DUCK) }) {
+                                OutlinedButton(
+                                    shape = CircleShape,
+                                    border = BorderStroke(1.dp, GlassPillDefaults.containerBorderColor()),
+                                    modifier = Modifier.bounceScale(duckInteraction),
+                                    interactionSource = duckInteraction,
+                                    onClick = { MixedAudioFocusManager.requestOmniAudioFocus(context, FocusGainType.GAIN_TRANSIENT_MAY_DUCK) }
+                                ) {
                                     Icon(Icons.Outlined.Waves, contentDescription = null, modifier = Modifier.size(16.dp))
                                     Spacer(Modifier.width(6.dp))
                                     Text("Duck")
                                 }
-                                OutlinedButton(shape = RoundedCornerShape(999.dp), onClick = { MixedAudioFocusManager.abandonOmniAudioFocus(context) }) {
+                                OutlinedButton(
+                                    shape = CircleShape,
+                                    border = BorderStroke(1.dp, GlassPillDefaults.containerBorderColor()),
+                                    modifier = Modifier.bounceScale(abandonInteraction),
+                                    interactionSource = abandonInteraction,
+                                    onClick = { MixedAudioFocusManager.abandonOmniAudioFocus(context) }
+                                ) {
                                     Icon(Icons.Outlined.StopCircle, contentDescription = null, modifier = Modifier.size(16.dp))
                                     Spacer(Modifier.width(6.dp))
                                     Text("Abandon")

@@ -89,6 +89,12 @@ import moe.shizuku.manager.labs.common.LabOperationResult
 import moe.shizuku.manager.labs.common.LabToolId
 import moe.shizuku.manager.manage.InstalledPackages
 import moe.shizuku.manager.ui.component.LabToolScaffold
+import moe.shizuku.manager.ui.compose.BouncyActionPill
+import moe.shizuku.manager.ui.compose.BounceDefaults
+import moe.shizuku.manager.ui.compose.GlassPillSurface
+import moe.shizuku.manager.ui.compose.SlidingPillOption
+import moe.shizuku.manager.ui.compose.SlidingPillTabBar
+import moe.shizuku.manager.ui.compose.bounceScale
 import moe.shizuku.manager.ui.theme.OmniTokens
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -205,54 +211,18 @@ fun EnforceDozeScreen(
                 Spacer(Modifier.height(8.dp))
             }
 
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp),
-                color = MaterialTheme.colorScheme.surfaceContainerLow,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState())
-                        .padding(4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    listOf(
-                        "Dashboard" to Icons.Outlined.Dashboard,
-                        "Whitelist" to Icons.Outlined.Checklist,
-                        "Sensors & Net" to Icons.Outlined.Sensors,
-                        "Advanced" to Icons.Outlined.Tune
-                    ).forEachIndexed { idx, (label, icon) ->
-                        val selected = selectedTab == idx
-                        Surface(
-                            onClick = { selectedTab = idx },
-                            shape = RoundedCornerShape(12.dp),
-                            color = if (selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                Icon(
-                                    icon,
-                                    contentDescription = null,
-                                    tint = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                                Text(
-                                    label,
-                                    style = MaterialTheme.typography.labelMedium,
-                                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                                    color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 1
-                                )
-                            }
-                        }
-                    }
-                }
-            }
+            SlidingPillTabBar(
+                items = listOf(
+                    SlidingPillOption("Dashboard", Icons.Outlined.Dashboard),
+                    SlidingPillOption("Whitelist", Icons.Outlined.Checklist),
+                    SlidingPillOption("Sensors & Net", Icons.Outlined.Sensors),
+                    SlidingPillOption("Advanced", Icons.Outlined.Tune)
+                ),
+                selectedIndex = selectedTab,
+                onTabSelected = { selectedTab = it },
+                scrollable = true,
+                modifier = Modifier.fillMaxWidth()
+            )
             Spacer(Modifier.height(8.dp))
 
             if (loading) {
@@ -513,11 +483,15 @@ private fun DozeDashboardTab(
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Icon(Icons.Outlined.Shield, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(15.dp))
                     Text("Deep Doze:", style = MaterialTheme.typography.bodySmall)
-                    Surface(shape = RoundedCornerShape(999.dp), color = Color(0xFF166534)) {
+                    GlassPillSurface(
+                        containerColor = Color(0xFF166534).copy(alpha = 0.78f)
+                    ) {
                         Text(deep, style = MaterialTheme.typography.labelSmall, color = Color(0xFFDCFCE7), modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp))
                     }
                     Text("· Light Doze:", style = MaterialTheme.typography.bodySmall)
-                    Surface(shape = RoundedCornerShape(999.dp), color = Color(0xFF78350F)) {
+                    GlassPillSurface(
+                        containerColor = Color(0xFF78350F).copy(alpha = 0.78f)
+                    ) {
                         Text(light, style = MaterialTheme.typography.labelSmall, color = Color(0xFFFEF3C7), modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp))
                     }
                 }
@@ -533,12 +507,20 @@ private fun DozeDashboardTab(
         }
 
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = onForceIdle, shape = RoundedCornerShape(999.dp), modifier = Modifier.weight(1f)) {
+            BouncyActionPill(onClick = onForceIdle, modifier = Modifier.weight(1f)) {
                 Icon(Icons.Outlined.Bolt, contentDescription = null, modifier = Modifier.size(16.dp))
                 Spacer(Modifier.width(6.dp))
                 Text("Force Idle Now")
             }
-            OutlinedButton(onClick = onUnforceIdle, shape = RoundedCornerShape(999.dp), modifier = Modifier.weight(1f)) {
+            val exitInteraction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+            OutlinedButton(
+                onClick = onUnforceIdle,
+                interactionSource = exitInteraction,
+                shape = CircleShape,
+                modifier = Modifier
+                    .weight(1f)
+                    .bounceScale(exitInteraction, pressedScale = BounceDefaults.PillPressedScale)
+            ) {
                 Icon(Icons.Outlined.StopCircle, contentDescription = null, modifier = Modifier.size(16.dp))
                 Spacer(Modifier.width(6.dp))
                 Text("Exit Idle Safely")

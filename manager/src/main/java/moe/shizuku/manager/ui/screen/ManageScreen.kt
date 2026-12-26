@@ -48,9 +48,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.RadioButton
-import androidx.compose.material3.Tab
 import androidx.compose.material3.TopAppBar
 import moe.shizuku.manager.ui.component.RefreshBox
 import moe.shizuku.manager.ui.component.TelevisionRefreshButton
@@ -93,6 +91,7 @@ import moe.shizuku.manager.ui.component.AppRowLine
 import moe.shizuku.manager.ui.component.AppStatusChips
 import moe.shizuku.manager.ui.component.CollapsingScrollHeader
 import moe.shizuku.manager.ui.component.ScrollToTopButton
+import moe.shizuku.manager.ui.compose.SlidingPillTabBar
 import moe.shizuku.manager.ui.component.rememberScrollHeaderExpanded
 import moe.shizuku.manager.ui.component.CenteredMessage
 import moe.shizuku.manager.ui.component.ChipEmphasis
@@ -437,10 +436,17 @@ fun ManageScreen(
         // sits against one edge, the last against the other, and what is left over is spent
         // between them. It used to scroll, which meant the last filter was half off the screen
         // on a phone and the row looked like it had more in it than it did.
-        PrimaryTabRow(selectedTabIndex = selectedTab) {
-            Tab(selected = selectedTab == 0, onClick = { selectedTab = 0 }, text = { Text("Per-app") })
-            Tab(selected = selectedTab == 1, onClick = { selectedTab = 1 }, text = { Text("Per-permission") })
-        }
+        SlidingPillTabBar(
+            tabs = listOf("Per-app", "Per-permission"),
+            selectedIndex = selectedTab,
+            onTabSelected = { selectedTab = it },
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 6.dp),
+            scrollable = false,
+            showIndicatorDot = true,
+            itemHeight = 40.dp
+        )
 
         if (selectedTab == 1) {
             AppOpsPerPermissionView(

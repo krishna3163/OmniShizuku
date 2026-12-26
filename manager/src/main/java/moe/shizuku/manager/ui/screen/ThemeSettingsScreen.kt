@@ -92,6 +92,8 @@ import moe.shizuku.manager.ui.components.actions.OmniOutlinedButton
 import moe.shizuku.manager.ui.components.actions.OmniPrimaryButton
 import moe.shizuku.manager.ui.components.actions.OmniTextButton
 import moe.shizuku.manager.ui.components.actions.OmniTonalButton
+import moe.shizuku.manager.ui.compose.BouncyFilterChip
+import moe.shizuku.manager.ui.compose.SlidingPillSegmentedControl
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -430,7 +432,7 @@ fun ThemeSettingsScreen(
                         "TonalSpot", "FruitSalad", "Content", "Rainbow",
                         "Fidelity", "Monochrome", "Neutral", "Vibrant", "Expressive"
                     ).forEach { style ->
-                        FilterChip(
+                        BouncyFilterChip(
                             selected = config.paletteStyle == style,
                             onClick = { updateConfig(config.copy(paletteStyle = style)) },
                             label = { Text(style, maxLines = 1) }
@@ -446,18 +448,15 @@ fun ThemeSettingsScreen(
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                Row(
+                val specVersions = listOf("2021", "2024")
+                SlidingPillSegmentedControl(
+                    options = specVersions.map { "Spec $it" },
+                    selectedIndex = specVersions.indexOf(config.specVersion).coerceAtLeast(0),
+                    onOptionSelected = { idx -> updateConfig(config.copy(specVersion = specVersions[idx])) },
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    listOf("2021", "2024").forEach { version ->
-                        FilterChip(
-                            selected = config.specVersion == version,
-                            onClick = { updateConfig(config.copy(specVersion = version)) },
-                            label = { Text("Spec $version", maxLines = 1) }
-                        )
-                    }
-                }
+                    scrollable = false,
+                    itemHeight = 38.dp
+                )
 
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
 
@@ -466,18 +465,15 @@ fun ThemeSettingsScreen(
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                Row(
+                val elevationLevels = listOf("Flat", "Standard", "Elevated")
+                SlidingPillSegmentedControl(
+                    options = elevationLevels,
+                    selectedIndex = elevationLevels.indexOf(config.elevationLevel).coerceAtLeast(0),
+                    onOptionSelected = { idx -> updateConfig(config.copy(elevationLevel = elevationLevels[idx])) },
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    listOf("Flat", "Standard", "Elevated").forEach { level ->
-                        FilterChip(
-                            selected = config.elevationLevel == level,
-                            onClick = { updateConfig(config.copy(elevationLevel = level)) },
-                            label = { Text(level, maxLines = 1) }
-                        )
-                    }
-                }
+                    scrollable = false,
+                    itemHeight = 38.dp
+                )
             }
 
             // Shape & Corners
@@ -488,7 +484,7 @@ fun ThemeSettingsScreen(
                     verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     listOf("Small", "Medium", "Large", "ExtraLarge", "Full").forEach { radius ->
-                        FilterChip(
+                        BouncyFilterChip(
                             selected = config.cornerRadius == radius,
                             onClick = { updateConfig(config.copy(cornerRadius = radius)) },
                             label = { Text("$radius (${getCornerDp(radius)}dp)", maxLines = 1) }
@@ -542,23 +538,19 @@ fun ThemeSettingsScreen(
                     AppCompatDelegate.MODE_NIGHT_NO to "Light",
                     AppCompatDelegate.MODE_NIGHT_YES to "Dark"
                 )
-                Row(
+                SlidingPillSegmentedControl(
+                    options = options.map { it.second },
+                    selectedIndex = options.indexOfFirst { it.first == nightMode }.coerceAtLeast(0),
+                    onOptionSelected = { idx ->
+                        val mode = options[idx].first
+                        view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                        nightMode = mode
+                        ShizukuSettings.setNightMode(mode)
+                    },
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    options.forEach { (mode, label) ->
-                        FilterChip(
-                            selected = nightMode == mode,
-                            onClick = {
-                                view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
-                                nightMode = mode
-                                ShizukuSettings.setNightMode(mode)
-                            },
-                            label = { Text(label, maxLines = 1) },
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-                }
+                    scrollable = false,
+                    itemHeight = 38.dp
+                )
             }
 
             // Backup & Reset

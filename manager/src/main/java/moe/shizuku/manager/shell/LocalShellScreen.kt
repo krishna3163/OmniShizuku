@@ -43,6 +43,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.withTimeoutOrNull
 import moe.shizuku.manager.ui.component.SegmentedListItem
+import moe.shizuku.manager.ui.compose.BouncyAssistChip
+import moe.shizuku.manager.ui.compose.SlidingPillOption
+import moe.shizuku.manager.ui.compose.SlidingPillSegmentedControl
 import moe.shizuku.manager.ui.theme.OmniTokens
 import moe.shizuku.manager.utils.ShizukuStateMachine
 import moe.shizuku.manager.security.SensitiveClipboard
@@ -240,35 +243,19 @@ fun LocalShellScreen(
                     fontWeight = FontWeight.Bold
                 )
                 Spacer(modifier = Modifier.height(6.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    FilterChip(
-                        selected = selectedBackend == ShellBackend.LOCAL,
-                        onClick = { selectedBackend = ShellBackend.LOCAL },
-                        label = { Text("Local Process") },
-                        leadingIcon = if (selectedBackend == ShellBackend.LOCAL) {
-                            { Icon(Icons.Outlined.Check, contentDescription = null, modifier = Modifier.size(16.dp)) }
-                        } else null
-                    )
-                    FilterChip(
-                        selected = selectedBackend == ShellBackend.SHIZUKU,
-                        onClick = { selectedBackend = ShellBackend.SHIZUKU },
-                        label = { Text("Shizuku ADB") },
-                        leadingIcon = if (selectedBackend == ShellBackend.SHIZUKU) {
-                            { Icon(Icons.Outlined.Check, contentDescription = null, modifier = Modifier.size(16.dp)) }
-                        } else null
-                    )
-                    FilterChip(
-                        selected = selectedBackend == ShellBackend.ROOT,
-                        onClick = { selectedBackend = ShellBackend.ROOT },
-                        label = { Text("Root (su)") },
-                        leadingIcon = if (selectedBackend == ShellBackend.ROOT) {
-                            { Icon(Icons.Outlined.Check, contentDescription = null, modifier = Modifier.size(16.dp)) }
-                        } else null
-                    )
-                }
+                val backends = listOf(
+                    ShellBackend.LOCAL to SlidingPillOption("Local Process", Icons.Outlined.Code),
+                    ShellBackend.SHIZUKU to SlidingPillOption("Shizuku ADB", Icons.Outlined.Terminal),
+                    ShellBackend.ROOT to SlidingPillOption("Root (su)", Icons.Outlined.AdminPanelSettings)
+                )
+                SlidingPillSegmentedControl(
+                    items = backends.map { it.second },
+                    selectedIndex = backends.indexOfFirst { it.first == selectedBackend }.coerceAtLeast(0),
+                    onOptionSelected = { idx -> selectedBackend = backends[idx].first },
+                    showIndicatorDot = true,
+                    scrollable = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
             }
 
             item {
@@ -332,7 +319,7 @@ fun LocalShellScreen(
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         commandHistory.forEach { histCmd ->
-                            AssistChip(
+                            BouncyAssistChip(
                                 onClick = { commandText = histCmd },
                                 label = { Text(histCmd, maxLines = 1, fontFamily = OmniMonoTextStyle.fontFamily) }
                             )

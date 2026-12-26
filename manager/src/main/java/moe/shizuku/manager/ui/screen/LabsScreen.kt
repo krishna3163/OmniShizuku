@@ -113,6 +113,9 @@ import moe.shizuku.manager.labs.common.EnvironmentSnapshot
 import moe.shizuku.manager.labs.common.LabOperationHistoryStore
 import moe.shizuku.manager.ui.Detail
 import moe.shizuku.manager.ui.component.FeaturePlateIcon
+import androidx.compose.ui.graphics.SolidColor
+import moe.shizuku.manager.ui.compose.BouncyFilterChip
+import moe.shizuku.manager.ui.compose.GlassPillSurface
 import moe.shizuku.manager.ui.component.ScrollToTopButton
 import moe.shizuku.manager.ui.component.SegmentedCard
 import moe.shizuku.manager.ui.component.SegmentedListItem
@@ -2158,9 +2161,10 @@ private fun LabsCategoryHeader(title: String, description: String, count: Int) {
                 color = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.weight(1f)
             )
-            Surface(
-                color = MaterialTheme.colorScheme.secondaryContainer,
-                shape = RoundedCornerShape(999.dp)
+            GlassPillSurface(
+                containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.86f),
+                borderBrush = SolidColor(MaterialTheme.colorScheme.secondary.copy(alpha = 0.30f)),
+                tonalElevation = 1.dp
             ) {
                 Text(
                     text = stringResource(R.string.labs_tools_count, count),
@@ -2365,9 +2369,10 @@ private fun LabsSuiteOverviewCard(
                         overflow = TextOverflow.Ellipsis
                     )
                 }
-                Surface(
-                    shape = RoundedCornerShape(999.dp),
-                    color = MaterialTheme.colorScheme.primaryContainer
+                GlassPillSurface(
+                    containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.86f),
+                    borderBrush = SolidColor(MaterialTheme.colorScheme.primary.copy(alpha = 0.32f)),
+                    tonalElevation = 1.dp
                 ) {
                     Text(
                         "$activeCount active • $recentOpsCount ops",
@@ -2386,7 +2391,7 @@ private fun LabsSuiteOverviewCard(
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 suiteItems.forEach { (label, detail) ->
-                    FilterChip(
+                    BouncyFilterChip(
                         selected = false,
                         onClick = { onOpenDetail(detail) },
                         label = { Text(label, fontSize = 12.sp) }
