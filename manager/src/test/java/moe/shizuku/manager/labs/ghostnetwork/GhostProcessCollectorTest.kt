@@ -77,12 +77,48 @@ class GhostProcessCollectorTest {
         assertFalse("Completed process must not be destroyed", proc.destroyed.get())
     }
 
+    @Test
+    fun completesAfterBinderIllegalArgumentAndRuntimeExceptionsWithoutDestroyingProcess() {
+        val argCalls = AtomicInteger(0)
+        val argProc = FakeProcess(stdout = "arg-ok", stderr = "") {
+            if (argCalls.incrementAndGet() < 3) throw IllegalArgumentException("process hasn't exited")
+            0
+        }
+        val argRes = GhostProcessCollector.collect(argProc, "cmd phone get-allowed-network-types-for-users -s 0", timeoutMs = 2000, pollIntervalMs = 1)
+        assertTrue(argRes.isSuccess)
+        assertEquals("arg-ok", argRes.stdout)
+        assertFalse(argProc.destroyed.get())
+
+        val rtCalls = AtomicInteger(0)
+        val rtProc = FakeProcess(stdout = "rt-ok", stderr = "") {
+            if (rtCalls.incrementAndGet() < 3) throw RuntimeException("process hasn't exited")
+            0
+        }
+        val rtRes = GhostProcessCollector.collect(rtProc, "cmd phone get-allowed-network-types-for-users -s 0", timeoutMs = 2000, pollIntervalMs = 1)
+        assertTrue(rtRes.isSuccess)
+        assertEquals("rt-ok", rtRes.stdout)
+        assertFalse(rtProc.destroyed.get())
+    }
+
     @Test(expected = IllegalStateException::class)
     fun rethrowsUnrelatedIllegalStateException() {
         val proc = FakeProcess {
             throw IllegalStateException("binder already closed")
         }
         GhostProcessCollector.collect(proc, "cmd phone get-allowed-network-types-for-users -s 0", sleepFn = {})
+    }
+
+    @Test
+    fun destroysProcessWhenUnexpectedRuntimeExceptionEscapes() {
+        val proc = FakeProcess {
+            throw RuntimeException("binder died unexpectedly")
+        }
+        try {
+            GhostProcessCollector.collect(proc, "dumpsys phone", sleepFn = {})
+        } catch (_: RuntimeException) {
+            // expected
+        }
+        assertTrue("Process must be destroyed on unexpected runtime error", proc.destroyed.get())
     }
 
     @Test
