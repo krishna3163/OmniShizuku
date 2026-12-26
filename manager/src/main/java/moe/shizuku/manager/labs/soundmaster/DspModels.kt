@@ -57,12 +57,43 @@ data class EqPreset(
 )
 
 @Serializable
+enum class BassProfile(
+    val label: String,
+    val subBassDb: Float,
+    val punchDb: Float,
+    val cornerHz: Float,
+    val driveDb: Float
+) {
+    NATURAL("Natural", 1.5f, 1.0f, 80f, 4.0f),
+    BALANCED("Balanced", 3.0f, 2.5f, 85f, 7.0f),
+    PUNCHY("Punchy", 2.5f, 5.5f, 95f, 9.0f),
+    SUB_RUMBLE("Sub Rumble", 7.0f, 2.0f, 65f, 10.0f),
+    HEADPHONE_MAX("Headphone Max", 8.5f, 6.5f, 90f, 12.0f)
+}
+
+@Serializable
 data class BassBoostConfig(
     val enabled: Boolean = false,
-    val strengthPercent: Int = 35,
+    val strengthPercent: Int = 55,
     val frequencyHz: Float = 85f,
-    val driveDb: Float = 4.5f
-)
+    val driveDb: Float = 8.0f,
+    val subBassBoostDb: Float = 0f,
+    val punchDb: Float = 0f,
+    val subCutHz: Float = 20f,
+    val bassProfile: BassProfile = BassProfile.BALANCED,
+    val autoHeadroom: Boolean = true,
+    val dualStageHardwareBoost: Boolean = true
+) {
+    val effectiveShelfDb: Float
+        get() = ((strengthPercent.coerceIn(0, 100) / 100f) * driveDb.coerceIn(0f, 15f)).coerceIn(0f, 15f)
+
+    val recommendedHeadroomDb: Float
+        get() {
+            if (!enabled || !autoHeadroom) return 0f
+            val peakAdd = (effectiveShelfDb + maxOf(subBassBoostDb, punchDb) * 0.6f).coerceIn(0f, 18f)
+            return -(peakAdd * 0.5f).coerceIn(0f, 9f)
+        }
+}
 
 @Serializable
 data class CompressorConfig(
