@@ -71,7 +71,7 @@ import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Terminal
 import androidx.compose.material.icons.rounded.Warning
-import androidx.compose.material3.AssistChip
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -87,6 +87,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
@@ -119,9 +120,18 @@ import moe.shizuku.manager.R
 import moe.shizuku.manager.module.catalog.TokenStore
 import moe.shizuku.manager.module.discovery.ModuleDiscoveryManager
 import moe.shizuku.manager.module.update.UpdateChecker
+import moe.shizuku.manager.ui.compose.BouncyAssistChip
 import moe.shizuku.manager.ui.compose.ExpressiveSwitch
+import moe.shizuku.manager.ui.compose.GlassPillDefaults
+import moe.shizuku.manager.ui.compose.GlassPillSurface
 import moe.shizuku.manager.ui.compose.ShizukuIcon
 import moe.shizuku.manager.ui.compose.ShizukuLazyScaffold
+import moe.shizuku.manager.ui.compose.SlidingPillRow
+import moe.shizuku.manager.ui.compose.SlidingPillSegmentedControl
+import moe.shizuku.manager.ui.compose.SlidingPillState
+import moe.shizuku.manager.ui.compose.SlidingPillTabBar
+import moe.shizuku.manager.ui.compose.bounceScale
+import moe.shizuku.manager.ui.compose.slidingPillItem
 import moe.shizuku.manager.ui.theme.LocalAmoledTheme
 import moe.shizuku.manager.ui.theme.OmniTokens
 import moe.shizuku.manager.ui.components.actions.OmniTonalButton
@@ -430,84 +440,36 @@ fun ModulesScreen(
                 }
             }
 
-            Surface(
+            SlidingPillTabBar(
+                tabs = mainTabs,
+                selectedIndex = mainTab,
+                onTabSelected = { index ->
+                    mainTab = index
+                    subTab = 0
+                },
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp),
-                shape = RoundedCornerShape(24.dp),
-                color = MaterialTheme.colorScheme.surfaceContainerHigh
-            ) {
-                Row(
-                    modifier = Modifier
-                        .horizontalScroll(rememberScrollState())
-                        .padding(5.dp),
-                    horizontalArrangement = Arrangement.spacedBy(5.dp)
-                ) {
-                    mainTabs.forEachIndexed { index, title ->
-                        val selected = mainTab == index
-                        Surface(
-                            modifier = Modifier.clickable {
-                                mainTab = index
-                                subTab = 0
-                            },
-                            shape = RoundedCornerShape(20.dp),
-                            color = if (selected) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent
-                        ) {
-                            Text(
-                                text = title,
-                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 11.dp),
-                                style = MaterialTheme.typography.labelLarge,
-                                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                                color = if (selected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1
-                            )
-                        }
-                    }
-                }
-            }
+                scrollable = mainTabs.size > 3,
+                showIndicatorDot = true,
+                itemHeight = 42.dp
+            )
 
             Spacer(modifier = Modifier.height(8.dp))
 
             if (subTabs.size > 1) {
-                Surface(
+                SlidingPillSegmentedControl(
+                    options = subTabs,
+                    selectedIndex = subTab,
+                    onOptionSelected = { subTab = it },
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp),
-                    shape = CircleShape,
-                    color = MaterialTheme.colorScheme.surfaceContainer
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(4.dp),
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        subTabs.forEachIndexed { index, title ->
-                            val selected = subTab == index
-                            Surface(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .clickable { subTab = index },
-                                shape = CircleShape,
-                                color = if (selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent
-                            ) {
-                                Box(
-                                    modifier = Modifier.padding(vertical = 7.dp, horizontal = 8.dp),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Text(
-                                        text = title,
-                                        style = MaterialTheme.typography.labelMedium,
-                                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                                        color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
+                    showIndicatorDot = true,
+                    scrollable = subTabs.size > 3,
+                    itemHeight = 36.dp,
+                    itemPadding = PaddingValues(horizontal = 10.dp)
+                )
             }
 
             Spacer(modifier = Modifier.height(4.dp))
@@ -1122,38 +1084,38 @@ private fun ModuleCard(
 @Composable
 private fun ModuleChips(module: AdbModule, trusted: Boolean, contentColor: Color) {
     val chipColors = AssistChipDefaults.assistChipColors(
-        containerColor = if (trusted) contentColor.copy(alpha = 0.08f) else Color.Transparent,
+        containerColor = if (trusted) contentColor.copy(alpha = 0.10f) else GlassPillDefaults.containerColor(0.55f),
         labelColor = contentColor,
         leadingIconContentColor = contentColor
     )
     val chipBorder = BorderStroke(
         width = 1.dp,
-        color = if (trusted) contentColor.copy(alpha = 0.40f) else MaterialTheme.colorScheme.outlineVariant
+        color = if (trusted) contentColor.copy(alpha = 0.42f) else GlassPillDefaults.containerBorderColor(0.55f)
     )
     val trustChipColors = AssistChipDefaults.assistChipColors(
-        containerColor = contentColor.copy(alpha = 0.14f),
+        containerColor = contentColor.copy(alpha = 0.18f),
         labelColor = contentColor
     )
     FlowRow(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        AssistChip(
+        BouncyAssistChip(
             onClick = {},
-            colors = chipColors,
+            chipColors = chipColors,
             border = chipBorder,
             label = { Text(module.id) }
         )
-        AssistChip(
+        BouncyAssistChip(
             onClick = {},
-            colors = chipColors,
+            chipColors = chipColors,
             border = chipBorder,
             label = { Text(module.formattedSize) }
         )
         if (trusted) {
-            AssistChip(
+            BouncyAssistChip(
                 onClick = {},
-                colors = trustChipColors,
+                chipColors = trustChipColors,
                 border = chipBorder,
                 label = { Text(stringResource(R.string.modules_full_trust), fontWeight = FontWeight.Medium) }
             )
@@ -1357,14 +1319,22 @@ private fun ModuleButton(
 private fun ModuleTabsSwitcher(
     onCatalog: () -> Unit
 ) {
-    Surface(
-        shape = RoundedCornerShape(50),
-        color = MaterialTheme.colorScheme.surfaceContainer,
-        contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.height(36.dp)
+    GlassPillSurface(
+        shape = CircleShape,
+        modifier = Modifier.height(36.dp),
+        tonalElevation = 4.dp
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        SlidingPillRow(
+            selectedIndex = 0,
+            modifier = Modifier.padding(3.dp),
+            pillColor = GlassPillDefaults.activePillColor(useSecondary = true),
+            pillBorderColor = GlassPillDefaults.activePillBorderColor(useSecondary = true),
+            showIndicatorDot = false,
+            horizontalArrangement = Arrangement.spacedBy(2.dp)
+        ) { pillState ->
             ModuleTabSegment(
+                state = pillState,
+                index = 0,
                 selected = true,
                 icon = Icons.Rounded.CheckCircle,
                 contentDescription = stringResource(R.string.modules_tab_installed),
@@ -1372,6 +1342,8 @@ private fun ModuleTabsSwitcher(
                 enabled = false
             )
             ModuleTabSegment(
+                state = pillState,
+                index = 1,
                 selected = false,
                 icon = Icons.Rounded.Apps,
                 contentDescription = stringResource(R.string.modules_tab_catalog),
@@ -1383,27 +1355,34 @@ private fun ModuleTabsSwitcher(
 
 @Composable
 private fun ModuleTabSegment(
+    state: SlidingPillState,
+    index: Int,
     selected: Boolean,
     icon: ImageVector,
     contentDescription: String,
     onClick: () -> Unit,
     enabled: Boolean = true
 ) {
+    val interactionSource = remember { MutableInteractionSource() }
     Surface(
-        shape = RoundedCornerShape(50),
-        color = if (selected) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent,
+        shape = CircleShape,
+        color = Color.Transparent,
         contentColor = if (selected) {
             MaterialTheme.colorScheme.onSecondaryContainer
         } else {
             MaterialTheme.colorScheme.onSurfaceVariant
         },
-        modifier = Modifier.height(36.dp),
+        modifier = Modifier
+            .slidingPillItem(state, index)
+            .height(30.dp)
+            .bounceScale(interactionSource, enabled = enabled),
+        interactionSource = interactionSource,
         onClick = onClick,
         enabled = enabled
     ) {
         Box(
             contentAlignment = Alignment.Center,
-            modifier = Modifier.padding(horizontal = 14.dp)
+            modifier = Modifier.padding(horizontal = 13.dp)
         ) {
             Icon(
                 imageVector = icon,
@@ -1538,9 +1517,11 @@ fun ModuleLiveConsoleDialog(
                         live.succeeded -> if (live.kind == AdbModuleManager.ConsoleKind.INSTALL) "DONE" else "EXIT 0"
                         else -> "EXIT ${live.exitCode ?: 1}"
                     }
-                    Surface(
-                        shape = RoundedCornerShape(50),
-                        color = badgeContainer
+                    GlassPillSurface(
+                        shape = CircleShape,
+                        containerColor = badgeContainer.copy(alpha = 0.85f),
+                        borderBrush = SolidColor(badgeContent.copy(alpha = 0.35f)),
+                        tonalElevation = 2.dp
                     ) {
                         Text(
                             text = badgeText,

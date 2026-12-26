@@ -148,8 +148,23 @@ fun BouncyFilterChip(
     leadingIcon: @Composable (() -> Unit)? = null,
     trailingIcon: @Composable (() -> Unit)? = null,
     shape: Shape = CircleShape,
-    colors: SelectableChipColors = FilterChipDefaults.filterChipColors(),
-    border: BorderStroke? = FilterChipDefaults.filterChipBorder(enabled = enabled, selected = selected),
+    colors: SelectableChipColors = FilterChipDefaults.filterChipColors(
+        containerColor = GlassPillDefaults.containerColor(alpha = 0.72f),
+        labelColor = MaterialTheme.colorScheme.onSurfaceVariant,
+        iconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+        selectedContainerColor = GlassPillDefaults.activePillColor(useSecondary = false),
+        selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
+        selectedLeadingIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
+        selectedTrailingIconColor = MaterialTheme.colorScheme.onPrimaryContainer
+    ),
+    border: BorderStroke? = BorderStroke(
+        width = 1.dp,
+        color = if (selected) {
+            GlassPillDefaults.activePillBorderColor(useSecondary = false)
+        } else {
+            GlassPillDefaults.containerBorderColor(alpha = 0.50f)
+        }
+    ),
     interactionSource: MutableInteractionSource = remember { MutableInteractionSource() }
 ) {
     FilterChip(
@@ -181,7 +196,11 @@ fun BouncyAssistChip(
     trailingIcon: @Composable (() -> Unit)? = null,
     shape: Shape = CircleShape,
     border: BorderStroke? = null,
-    chipColors: ChipColors = AssistChipDefaults.assistChipColors(),
+    chipColors: ChipColors = AssistChipDefaults.assistChipColors(
+        containerColor = GlassPillDefaults.containerColor(alpha = 0.76f),
+        labelColor = MaterialTheme.colorScheme.onSurface,
+        leadingIconContentColor = MaterialTheme.colorScheme.primary
+    ),
     interactionSource: MutableInteractionSource = remember { MutableInteractionSource() }
 ) {
     AssistChip(
@@ -197,7 +216,7 @@ fun BouncyAssistChip(
         trailingIcon = trailingIcon,
         shape = shape,
         colors = chipColors,
-        border = border ?: AssistChipDefaults.assistChipBorder(enabled = enabled),
+        border = border ?: BorderStroke(1.dp, GlassPillDefaults.containerBorderColor(alpha = 0.50f)),
         interactionSource = interactionSource
     )
 }
@@ -223,7 +242,11 @@ fun BouncySuggestionChip(
         enabled = enabled,
         icon = icon,
         shape = shape,
-        colors = SuggestionChipDefaults.suggestionChipColors(),
+        colors = SuggestionChipDefaults.suggestionChipColors(
+            containerColor = GlassPillDefaults.containerColor(alpha = 0.74f),
+            labelColor = MaterialTheme.colorScheme.onSurface
+        ),
+        border = BorderStroke(1.dp, GlassPillDefaults.containerBorderColor(alpha = 0.50f)),
         interactionSource = interactionSource
     )
 }

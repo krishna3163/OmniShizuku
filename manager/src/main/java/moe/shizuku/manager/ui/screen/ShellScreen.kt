@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -47,9 +48,7 @@ import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.LibraryBooks
-import androidx.compose.material3.AssistChip
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -122,6 +121,10 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import moe.shizuku.manager.ui.component.PillButton
 import moe.shizuku.manager.ui.component.PillButtonQuiet
+import moe.shizuku.manager.ui.compose.BouncyAssistChip
+import moe.shizuku.manager.ui.compose.GlassPillSurface
+import moe.shizuku.manager.ui.compose.SlidingPillOption
+import moe.shizuku.manager.ui.compose.SlidingPillSegmentedControl
 import moe.shizuku.manager.R
 import moe.shizuku.manager.shell.ShellBackend
 import moe.shizuku.manager.shell.LibraryCommand
@@ -633,6 +636,8 @@ fun ShellScreen(
                             text = when {
                                 backend == ShellBackend.ROOT ->
                                     stringResource(R.string.shell_backend_root_status)
+                                backend == ShellBackend.LOCAL ->
+                                    "Local shell (app process)"
                                 uid >= 0 -> stringResource(R.string.shell_backend_shizuku_status, uid)
                                 else -> stringResource(R.string.shell_backend_offline)
                             },
@@ -735,54 +740,69 @@ fun ShellScreen(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 4.dp),
+                .padding(horizontal = 16.dp, vertical = 6.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            FilterChip(
-                selected = backend == ShellBackend.SHIZUKU,
-                onClick = { backend = ShellBackend.SHIZUKU },
-                enabled = shizukuRunning,
-                label = { Text(stringResource(R.string.shell_backend_shizuku)) }
+            val shellBackends = listOf(
+                ShellBackend.SHIZUKU to SlidingPillOption(
+                    label = stringResource(R.string.shell_backend_shizuku),
+                    enabled = shizukuRunning
+                ),
+                ShellBackend.ROOT to SlidingPillOption(
+                    label = stringResource(R.string.shell_backend_root),
+                    enabled = true
+                ),
+                ShellBackend.LOCAL to SlidingPillOption(
+                    label = "Local",
+                    enabled = true
+                )
             )
-            // Never disabled: a chip that cannot be pressed is also a chip that cannot ask
-            // for root, and asking is what makes the root manager offer the grant.
-            FilterChip(
-                selected = backend == ShellBackend.ROOT,
-                onClick = {
-                    backend = ShellBackend.ROOT
-                    if (rootAvailable != true) {
-                        scope.launch {
-                            val granted = withContext(Dispatchers.IO) {
-                                runCatching { EnvironmentUtils.isRooted() }.getOrDefault(false)
-                            }
-                            rootAvailable = granted
-                            if (granted) {
-                                feed(ShellLine(context.getString(R.string.shell_root_granted), ShellLine.Kind.INFO))
-                            } else {
-                                feed(ShellLine(context.getString(R.string.shell_root_refused), ShellLine.Kind.ERROR))
-                                backend = ShellBackend.SHIZUKU
+            SlidingPillSegmentedControl(
+                items = shellBackends.map { it.second },
+                selectedIndex = shellBackends.indexOfFirst { it.first == backend }.coerceAtLeast(0),
+                onOptionSelected = { idx ->
+                    when (shellBackends[idx].first) {
+                        ShellBackend.SHIZUKU -> backend = ShellBackend.SHIZUKU
+                        ShellBackend.ROOT -> {
+                            backend = ShellBackend.ROOT
+                            if (rootAvailable != true) {
+                                scope.launch {
+                                    val granted = withContext(Dispatchers.IO) {
+                                        runCatching { EnvironmentUtils.isRooted() }.getOrDefault(false)
+                                    }
+                                    rootAvailable = granted
+                                    if (granted) {
+                                        feed(ShellLine(context.getString(R.string.shell_root_granted), ShellLine.Kind.INFO))
+                                    } else {
+                                        feed(ShellLine(context.getString(R.string.shell_root_refused), ShellLine.Kind.ERROR))
+                                        backend = ShellBackend.SHIZUKU
+                                    }
+                                }
                             }
                         }
+                        ShellBackend.LOCAL -> backend = ShellBackend.LOCAL
                     }
                 },
-                label = { Text(stringResource(R.string.shell_backend_root)) }
+                scrollable = true,
+                showIndicatorDot = true,
+                itemHeight = 36.dp,
+                itemPadding = PaddingValues(horizontal = 12.dp),
+                modifier = Modifier.weight(1f)
             )
-                OmniTextButton(
-                    onClick = { backend = ShellBackend.LOCAL },
-                    enabled = true
-                ) {
-                    Text(if (backend == ShellBackend.LOCAL) "Local • Active" else "Local")
-                }
+            GlassPillSurface(
+                modifier = Modifier.widthIn(max = 128.dp)
+            ) {
                 Text(
-                text = if (cwd.length > 24) "…" + cwd.takeLast(23) else cwd,
-                style = MaterialTheme.typography.bodySmall,
-                fontFamily = OmniMonoTextStyle.fontFamily,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                modifier = Modifier.weight(1f),
-                textAlign = TextAlign.End
-            )
+                    text = if (cwd.length > 20) "…" + cwd.takeLast(19) else cwd,
+                    style = MaterialTheme.typography.labelSmall,
+                    fontFamily = OmniMonoTextStyle.fontFamily,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                )
+            }
         }
 
         if (!shizukuRunning && rootAvailable != true) {
@@ -871,7 +891,7 @@ fun ShellScreen(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     item {
-                        AssistChip(
+                        BouncyAssistChip(
                             onClick = { historyOpen = true },
                             enabled = !running,
                             label = { Text(stringResource(R.string.shell_history)) },
@@ -885,7 +905,7 @@ fun ShellScreen(
                         )
                     }
                     item {
-                        AssistChip(
+                        BouncyAssistChip(
                             onClick = { sheetOpen = true },
                             enabled = !running,
                             label = { Text(stringResource(R.string.shell_bookmarks)) },
@@ -899,7 +919,7 @@ fun ShellScreen(
                         )
                     }
                     item {
-                        AssistChip(
+                        BouncyAssistChip(
                             onClick = { libraryOpen = true },
                             enabled = !running,
                             label = { Text(stringResource(R.string.shell_library)) },
@@ -914,7 +934,7 @@ fun ShellScreen(
                     }
                     if (field.text.isBlank()) {
                         items(QUICK) { quick ->
-                            AssistChip(
+                            BouncyAssistChip(
                                 onClick = {
                                     if (quick.insertOnly) {
                                         pickFor = quick

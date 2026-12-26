@@ -43,11 +43,12 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilterChip
 import androidx.compose.ui.draw.clip
 import moe.shizuku.manager.ui.component.CollapsingScrollHeader
 import moe.shizuku.manager.ui.component.cardOutline
 import moe.shizuku.manager.ui.component.rememberScrollHeaderExpanded
+import moe.shizuku.manager.ui.compose.BouncyFilterChip
+import moe.shizuku.manager.ui.compose.SlidingPillFilterChipRow
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -745,34 +746,29 @@ fun CuratedAppFeedView(
             entries.map { it.category }.distinct().take(12)
         }
         if (categories.isNotEmpty()) {
-            LazyRow(
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            val catOptions = listOf("All") + categories
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                item {
-                    FilterChip(
-                        selected = selectedCategory == null,
-                        onClick = { selectedCategory = null },
-                        shape = RoundedCornerShape(50),
-                        label = { Text("All") }
-                    )
-                }
-                item {
-                    FilterChip(
-                        selected = onlyDirectApk,
-                        onClick = { onlyDirectApk = !onlyDirectApk },
-                        shape = RoundedCornerShape(50),
-                        label = { Text("Direct APK") }
-                    )
-                }
-                items(categories) { cat ->
-                    FilterChip(
-                        selected = selectedCategory == cat,
-                        onClick = { selectedCategory = if (selectedCategory == cat) null else cat },
-                        shape = RoundedCornerShape(50),
-                        label = { Text(cat, maxLines = 1, overflow = TextOverflow.Ellipsis) }
-                    )
-                }
+                BouncyFilterChip(
+                    selected = onlyDirectApk,
+                    onClick = { onlyDirectApk = !onlyDirectApk },
+                    label = { Text("Direct APK") }
+                )
+                SlidingPillFilterChipRow(
+                    chips = catOptions,
+                    selectedIndex = if (selectedCategory == null) 0 else (categories.indexOf(selectedCategory) + 1).coerceAtLeast(0),
+                    onChipSelected = { idx ->
+                        selectedCategory = if (idx == 0) null else categories.getOrNull(idx - 1)
+                    },
+                    scrollable = true,
+                    contentPadding = PaddingValues(0.dp),
+                    modifier = Modifier.weight(1f)
+                )
             }
         }
 

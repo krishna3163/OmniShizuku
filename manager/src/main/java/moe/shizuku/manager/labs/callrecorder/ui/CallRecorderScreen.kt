@@ -29,9 +29,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AudioFile
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.CleaningServices
+import androidx.compose.material.icons.outlined.Dashboard
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.DriveFileRenameOutline
 import androidx.compose.material.icons.outlined.FileDownload
+import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Mic
 import androidx.compose.material.icons.outlined.MicOff
@@ -40,9 +42,11 @@ import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.PrivacyTip
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.material.icons.outlined.Stop
+import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -50,18 +54,15 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.PrimaryScrollableTabRow
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
-import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -102,6 +103,10 @@ import moe.shizuku.manager.labs.callrecorder.ui.components.AnimatedRecordingWave
 import moe.shizuku.manager.labs.callrecorder.ui.components.AudioPlayerBar
 import moe.shizuku.manager.labs.callrecorder.ui.components.DeleteRecordingDialog
 import moe.shizuku.manager.labs.callrecorder.ui.components.DiagnosticBadge
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.shape.CircleShape
+import moe.shizuku.manager.ui.compose.GlassPillDefaults
+import moe.shizuku.manager.ui.compose.bounceScale
 import moe.shizuku.manager.labs.callrecorder.ui.components.LegalConsentDialog
 import moe.shizuku.manager.labs.callrecorder.ui.components.RecordingDetailsDialog
 import moe.shizuku.manager.labs.callrecorder.ui.components.RenameRecordingDialog
@@ -110,6 +115,10 @@ import moe.shizuku.manager.labs.callrecorder.ui.components.formatFileSize
 import moe.shizuku.manager.labs.callrecorder.viewmodel.CallRecorderTab
 import moe.shizuku.manager.labs.callrecorder.viewmodel.CallRecorderViewModel
 import moe.shizuku.manager.ui.component.LabToolScaffold
+import moe.shizuku.manager.ui.compose.BouncyFilterChip
+import moe.shizuku.manager.ui.compose.SlidingPillFilterChipRow
+import moe.shizuku.manager.ui.compose.SlidingPillOption
+import moe.shizuku.manager.ui.compose.SlidingPillTabBar
 import moe.shizuku.manager.ui.theme.LabsTuningTheme
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -192,26 +201,24 @@ fun CallRecorderScreen(
                     }
                 }
             ) { innerPadding ->
-                PrimaryScrollableTabRow(
-                    selectedTabIndex = selectedTab.ordinal,
-                    edgePadding = 12.dp,
-                    containerColor = MaterialTheme.colorScheme.background,
-                    contentColor = MaterialTheme.colorScheme.primary
-                ) {
-                    CallRecorderTab.entries.forEach { tab ->
-                        Tab(
-                            selected = selectedTab == tab,
-                            onClick = { viewModel.selectTab(tab) },
-                            text = {
-                                Text(
-                                    text = tab.label,
-                                    maxLines = 1,
-                                    fontWeight = if (selectedTab == tab) FontWeight.SemiBold else FontWeight.Normal
-                                )
-                            }
-                        )
-                    }
-                }
+                SlidingPillTabBar(
+                    items = CallRecorderTab.entries.map { tab ->
+                        val icon = when (tab) {
+                            CallRecorderTab.OVERVIEW -> Icons.Outlined.Dashboard
+                            CallRecorderTab.HISTORY -> Icons.Outlined.History
+                            CallRecorderTab.SETTINGS -> Icons.Outlined.Settings
+                            CallRecorderTab.PRIVACY -> Icons.Outlined.PrivacyTip
+                            CallRecorderTab.DIAGNOSTICS -> Icons.Outlined.Tune
+                        }
+                        SlidingPillOption(tab.label, icon)
+                    },
+                    selectedIndex = selectedTab.ordinal,
+                    onTabSelected = { idx -> viewModel.selectTab(CallRecorderTab.entries[idx]) },
+                    scrollable = true,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 6.dp)
+                )
 
                 Column(modifier = Modifier.weight(1f).fillMaxWidth()) {
                     when (selectedTab) {
@@ -438,6 +445,7 @@ private fun DashboardTabContent(
                     }
 
                     if (active == null) {
+                        val startInteraction = remember { MutableInteractionSource() }
                         Button(
                             onClick = {
                                 when {
@@ -447,8 +455,12 @@ private fun DashboardTabContent(
                                 }
                             },
                             enabled = recordingState !is RecordingState.Starting && recordingState !is RecordingState.Stopping,
-                            shape = RoundedCornerShape(999.dp),
-                            modifier = Modifier.fillMaxWidth().height(52.dp)
+                            shape = CircleShape,
+                            interactionSource = startInteraction,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(52.dp)
+                                .bounceScale(startInteraction)
                         ) {
                             Icon(Icons.Outlined.Mic, contentDescription = null)
                             Spacer(Modifier.width(8.dp))
@@ -462,14 +474,21 @@ private fun DashboardTabContent(
                             )
                         }
                     } else {
+                        val pauseInteraction = remember { MutableInteractionSource() }
+                        val stopInteraction = remember { MutableInteractionSource() }
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
                             OutlinedButton(
                                 onClick = onTogglePause,
-                                shape = RoundedCornerShape(999.dp),
-                                modifier = Modifier.weight(1f).height(50.dp)
+                                shape = CircleShape,
+                                border = BorderStroke(1.dp, GlassPillDefaults.containerBorderColor()),
+                                interactionSource = pauseInteraction,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(50.dp)
+                                    .bounceScale(pauseInteraction)
                             ) {
                                 Icon(
                                     if (active.isPaused) Icons.Outlined.PlayArrow else Icons.Outlined.Pause,
@@ -484,8 +503,12 @@ private fun DashboardTabContent(
                                     containerColor = MaterialTheme.colorScheme.error,
                                     contentColor = MaterialTheme.colorScheme.onError
                                 ),
-                                shape = RoundedCornerShape(999.dp),
-                                modifier = Modifier.weight(1f).height(50.dp)
+                                shape = CircleShape,
+                                interactionSource = stopInteraction,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(50.dp)
+                                    .bounceScale(stopInteraction)
                             ) {
                                 Icon(Icons.Outlined.Stop, contentDescription = null)
                                 Spacer(Modifier.width(6.dp))
@@ -646,25 +669,22 @@ private fun HistoryTabContent(
         )
         Spacer(Modifier.height(8.dp))
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState()),
+            modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            FilterChip(
-                selected = directionFilter == null,
-                onClick = { onDirectionFilter(null) },
-                label = { Text("All") }
+            val dirOptions = listOf<CallDirection?>(null) + CallDirection.entries
+            SlidingPillFilterChipRow(
+                chips = dirOptions.map { it?.displayName ?: "All" },
+                selectedIndex = dirOptions.indexOf(directionFilter).coerceAtLeast(0),
+                onChipSelected = { idx ->
+                    val picked = dirOptions[idx]
+                    onDirectionFilter(if (picked != null && directionFilter == picked) null else picked)
+                },
+                scrollable = true,
+                contentPadding = PaddingValues(0.dp),
+                modifier = Modifier.weight(1f)
             )
-            CallDirection.entries.forEach { dir ->
-                FilterChip(
-                    selected = directionFilter == dir,
-                    onClick = { onDirectionFilter(if (directionFilter == dir) null else dir) },
-                    label = { Text(dir.displayName) }
-                )
-            }
-            Spacer(Modifier.width(4.dp))
             TextButton(onClick = { showSortMenu = true }) {
                 Text(sortOrder.displayName)
                 DropdownMenu(expanded = showSortMenu, onDismissRequest = { showSortMenu = false }) {
@@ -823,22 +843,19 @@ private fun SettingsTabContent(
         item {
             SettingsCard("Audio Format & Quality") {
                 Text("Format", style = MaterialTheme.typography.labelLarge)
-                Row(
-                    modifier = Modifier.horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    RecordingFormat.entries.forEach { fmt ->
-                        FilterChip(
-                            selected = settings.format == fmt,
-                            onClick = { onUpdate { it.copy(format = fmt) } },
-                            label = { Text(fmt.displayName) }
-                        )
-                    }
-                }
+                val formats = RecordingFormat.entries
+                SlidingPillFilterChipRow(
+                    chips = formats.map { it.displayName },
+                    selectedIndex = formats.indexOf(settings.format).coerceAtLeast(0),
+                    onChipSelected = { idx -> onUpdate { it.copy(format = formats[idx]) } },
+                    scrollable = true,
+                    contentPadding = PaddingValues(0.dp),
+                    modifier = Modifier.fillMaxWidth()
+                )
                 Spacer(Modifier.height(6.dp))
                 Text("Quality", style = MaterialTheme.typography.labelLarge)
                 AudioQualityPreset.entries.forEach { preset ->
-                    FilterChip(
+                    BouncyFilterChip(
                         selected = settings.quality == preset,
                         onClick = { onUpdate { it.copy(quality = preset) } },
                         label = { Text(preset.displayName) },
@@ -923,32 +940,26 @@ private fun SettingsTabContent(
         item {
             SettingsCard("Storage & Retention") {
                 Text("File naming", style = MaterialTheme.typography.labelLarge)
-                Row(
-                    modifier = Modifier.horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    FileNamingTemplate.entries.forEach { tpl ->
-                        FilterChip(
-                            selected = settings.namingTemplate == tpl,
-                            onClick = { onUpdate { it.copy(namingTemplate = tpl) } },
-                            label = { Text(tpl.displayName) }
-                        )
-                    }
-                }
+                val templates = FileNamingTemplate.entries
+                SlidingPillFilterChipRow(
+                    chips = templates.map { it.displayName },
+                    selectedIndex = templates.indexOf(settings.namingTemplate).coerceAtLeast(0),
+                    onChipSelected = { idx -> onUpdate { it.copy(namingTemplate = templates[idx]) } },
+                    scrollable = true,
+                    contentPadding = PaddingValues(0.dp),
+                    modifier = Modifier.fillMaxWidth()
+                )
                 Spacer(Modifier.height(6.dp))
                 Text("Auto-delete policy", style = MaterialTheme.typography.labelLarge)
-                Row(
-                    modifier = Modifier.horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    RetentionPolicy.entries.forEach { policy ->
-                        FilterChip(
-                            selected = settings.retentionPolicy == policy,
-                            onClick = { onUpdate { it.copy(retentionPolicy = policy) } },
-                            label = { Text(policy.displayName) }
-                        )
-                    }
-                }
+                val policies = RetentionPolicy.entries
+                SlidingPillFilterChipRow(
+                    chips = policies.map { it.displayName },
+                    selectedIndex = policies.indexOf(settings.retentionPolicy).coerceAtLeast(0),
+                    onChipSelected = { idx -> onUpdate { it.copy(retentionPolicy = policies[idx]) } },
+                    scrollable = true,
+                    contentPadding = PaddingValues(0.dp),
+                    modifier = Modifier.fillMaxWidth()
+                )
                 ToggleRow(
                     title = "Auto-cleanup on startup",
                     subtitle = "Remove recordings older than the retention policy",

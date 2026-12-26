@@ -40,6 +40,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import moe.shizuku.manager.ui.theme.OmniTokens
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.graphics.SolidColor
+import moe.shizuku.manager.ui.compose.GlassPillSurface
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -76,10 +79,11 @@ fun LabPermissionStatusChip(
     } else {
         status.label
     }
-    Surface(
-        color = bg,
-        contentColor = fg,
-        shape = RoundedCornerShape(999.dp),
+    GlassPillSurface(
+        containerColor = bg,
+        borderBrush = SolidColor(fg.copy(alpha = 0.35f)),
+        shape = CircleShape,
+        tonalElevation = 1.dp,
         modifier = modifier
     ) {
         Row(
@@ -87,9 +91,10 @@ fun LabPermissionStatusChip(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(5.dp)
         ) {
-            Icon(icon, contentDescription = null, modifier = Modifier.size(14.dp))
+            Icon(icon, contentDescription = null, tint = fg, modifier = Modifier.size(14.dp))
             Text(
                 text = text,
+                color = fg,
                 style = MaterialTheme.typography.labelSmall,
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 1,

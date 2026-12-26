@@ -2,15 +2,13 @@ package moe.shizuku.manager.ui.components.selection
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -20,7 +18,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
-import moe.shizuku.manager.ui.theme.OmniShapes
+import androidx.compose.ui.unit.dp
+import moe.shizuku.manager.ui.compose.SlidingPillFilterChipRow
 import moe.shizuku.manager.ui.theme.OmniSpacing
 
 @Composable
@@ -110,18 +109,12 @@ fun OmniFilterChipRow(
     onSelect: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    LazyRow(
-        horizontalArrangement = Arrangement.spacedBy(OmniSpacing.Sm),
-        modifier = modifier.fillMaxWidth()
-    ) {
-        items(items = items, key = { it }) { item ->
-            FilterChip(
-                selected = item == selectedItem,
-                onClick = { onSelect(item) },
-                shape = OmniShapes.Chip,
-                label = { Text(item) },
-                modifier = Modifier.defaultMinSize(minHeight = OmniSpacing.TouchTargetMin)
-            )
-        }
-    }
+    val selectedIndex = items.indexOf(selectedItem).coerceAtLeast(0)
+    SlidingPillFilterChipRow(
+        chips = items,
+        selectedIndex = selectedIndex,
+        onChipSelected = { idx -> items.getOrNull(idx)?.let(onSelect) },
+        modifier = modifier.fillMaxWidth(),
+        contentPadding = PaddingValues(0.dp)
+    )
 }

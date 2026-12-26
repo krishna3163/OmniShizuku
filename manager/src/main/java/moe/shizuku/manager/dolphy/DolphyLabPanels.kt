@@ -51,6 +51,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import moe.shizuku.manager.dolphy.ble.*
+import moe.shizuku.manager.ui.compose.SlidingPillSegmentedControl
 import moe.shizuku.manager.dolphy.ir.IrBackend
 import moe.shizuku.manager.dolphy.ir.UsbIrManager
 import moe.shizuku.manager.feature.dolphy.DolphyOuiLookup
@@ -158,17 +159,14 @@ internal fun DolphyBlePanel(context: Context) {
     }
 
     Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-            BleSubTab.entries.forEachIndexed { idx, tab ->
-                SegmentedButton(
-                    selected = subTab == tab,
-                    onClick = { subTab = tab },
-                    shape = SegmentedButtonDefaults.itemShape(idx, BleSubTab.entries.size)
-                ) {
-                    Text(tab.label, maxLines = 1, softWrap = false)
-                }
-            }
-        }
+        SlidingPillSegmentedControl(
+            options = BleSubTab.entries.map { it.label },
+            selectedIndex = BleSubTab.entries.indexOf(subTab).coerceAtLeast(0),
+            onOptionSelected = { idx -> subTab = BleSubTab.entries[idx] },
+            modifier = Modifier.fillMaxWidth(),
+            scrollable = false,
+            itemHeight = 38.dp
+        )
 
         if (!hasBlePerms) {
             Card(

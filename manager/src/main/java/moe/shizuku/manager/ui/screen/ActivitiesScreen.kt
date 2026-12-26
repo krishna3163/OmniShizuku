@@ -27,7 +27,6 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
@@ -36,8 +35,6 @@ import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
-import androidx.compose.material3.PrimaryTabRow
-import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
@@ -73,6 +70,8 @@ import moe.shizuku.manager.ui.component.CenteredMessage
 import moe.shizuku.manager.manage.InstalledPackages
 import moe.shizuku.manager.ui.component.ActivityStatusLabels
 import moe.shizuku.manager.ui.component.ChipEmphasis
+import moe.shizuku.manager.ui.compose.SlidingPillFilterChipRow
+import moe.shizuku.manager.ui.compose.SlidingPillTabBar
 import moe.shizuku.manager.ui.component.statusChipMinWidth
 import moe.shizuku.manager.ui.component.IntentDraft
 import moe.shizuku.manager.ui.component.IntentOperation
@@ -331,23 +330,27 @@ fun ActivitiesScreen(bottomPadding: Dp, onBack: () -> Unit) {
 
         // Two halves of one question, so one screen with two tabs rather than two doors on the
         // grid: what this app can open, and what to open.
-        PrimaryTabRow(selectedTabIndex = tab) {
-            Tab(
-                selected = tab == 0,
-                onClick = { tab = 0 },
-                text = { Text(stringResource(R.string.tab_activities)) }
-            )
-            Tab(
-                selected = tab == 1,
-                onClick = {
+        SlidingPillTabBar(
+            tabs = listOf(
+                stringResource(R.string.tab_activities),
+                stringResource(R.string.tab_intent_builder)
+            ),
+            selectedIndex = tab,
+            onTabSelected = { newTab ->
+                if (newTab == 1) {
                     // Reached by hand, so the picker that may have been opened from the form is
                     // no longer being waited on.
                     picking = false
-                    tab = 1
-                },
-                text = { Text(stringResource(R.string.tab_intent_builder)) }
-            )
-        }
+                }
+                tab = newTab
+            },
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 6.dp),
+            scrollable = false,
+            showIndicatorDot = true,
+            itemHeight = 40.dp
+        )
 
         if (tab == 1) {
             IntentForm(
@@ -393,28 +396,19 @@ fun ActivitiesScreen(bottomPadding: Dp, onBack: () -> Unit) {
         // The filter only has a meaning for the activity list; on the app picker it would offer
         // to hide apps by a property they are not being chosen for.
         if (packageName != null) {
-            Row(
+            SlidingPillFilterChipRow(
+                chips = listOf(
+                    stringResource(R.string.activities_filter_all),
+                    stringResource(R.string.activities_filter_exported),
+                    stringResource(R.string.activities_filter_not_exported)
+                ),
+                selectedIndex = exportedFilter,
+                onChipSelected = { exportedFilter = it },
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp, vertical = 4.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                FilterChip(
-                    selected = exportedFilter == 0,
-                    onClick = { exportedFilter = 0 },
-                    label = { Text(stringResource(R.string.activities_filter_all)) }
-                )
-                FilterChip(
-                    selected = exportedFilter == 1,
-                    onClick = { exportedFilter = 1 },
-                    label = { Text(stringResource(R.string.activities_filter_exported)) }
-                )
-                FilterChip(
-                    selected = exportedFilter == 2,
-                    onClick = { exportedFilter = 2 },
-                    label = { Text(stringResource(R.string.activities_filter_not_exported)) }
-                )
-            }
+                scrollable = false
+            )
         }
 
         Box(modifier = Modifier.fillMaxSize()) {
