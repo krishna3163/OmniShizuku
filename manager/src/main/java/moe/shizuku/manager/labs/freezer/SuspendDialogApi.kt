@@ -1,6 +1,5 @@
 package moe.shizuku.manager.labs.freezer
 
-import android.content.pm.SuspendDialogInfo
 import android.os.Build
 import android.os.IBinder
 import android.os.PersistableBundle
@@ -22,19 +21,22 @@ internal object SuspendDialogApi {
     fun suspendWithUnfreezeButton(packageName: String, unfreezeLabel: String, message: String): Boolean {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return false
         return runCatching {
-            val info = SuspendDialogInfo.Builder()
-                .setTitle(packageName)
-                .setMessage(message)
-                .setNeutralButtonText(unfreezeLabel)
-                .setNeutralButtonAction(SuspendDialogInfo.BUTTON_ACTION_UNSUSPEND)
-                .build()
+            val infoClass = Class.forName("android.content.pm.SuspendDialogInfo")
+            val buttonActionUnsuspend = infoClass.getField("BUTTON_ACTION_UNSUSPEND").getInt(null)
+            val builderClass = Class.forName("android.content.pm.SuspendDialogInfo\$Builder")
+            val builder = builderClass.getConstructor().newInstance()
+            builderClass.getMethod("setTitle", String::class.java).invoke(builder, packageName)
+            builderClass.getMethod("setMessage", String::class.java).invoke(builder, message)
+            builderClass.getMethod("setNeutralButtonText", String::class.java).invoke(builder, unfreezeLabel)
+            builderClass.getMethod("setNeutralButtonAction", Int::class.javaPrimitiveType).invoke(builder, buttonActionUnsuspend)
+            val info = builderClass.getMethod("build").invoke(builder)
             val failed = invoke(arrayOf(packageName), true, info)
             failed.isNullOrEmpty()
         }.getOrDefault(false)
     }
 
     /** Returns the packages that could not be (un)suspended, or null if the call returned nothing. */
-    private fun invoke(packages: Array<String>, suspended: Boolean, info: SuspendDialogInfo?): Array<String>? {
+    private fun invoke(packages: Array<String>, suspended: Boolean, info: Any?): Array<String>? {
         val stub = Class.forName("android.content.pm.IPackageManager\$Stub")
         val binder: IBinder = ShizukuBinderWrapper(ServiceManager.getService("package"))
         val pm = stub.getDeclaredMethod("asInterface", IBinder::class.java).invoke(null, binder)!!
