@@ -565,7 +565,7 @@ private object CuratedAppInstallController {
         val appContext = context.applicationContext ?: context
         val entryId = pendingEntryId
         val apkPackage = InstalledPackageDetector.extractPackageNameFromApk(appContext, scanned.stagedFile)
-            ?: scanned.plugin.packageName.takeIf { it.isNotBlank() }
+            ?: scanned.plugin.packageName?.takeIf { it.isNotBlank() }
         _pendingScan.value = null
         if (entryId != null) _installingEntryId.value = entryId
         _installProgress.value = null

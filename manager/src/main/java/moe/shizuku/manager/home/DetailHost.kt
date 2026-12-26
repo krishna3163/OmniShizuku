@@ -266,7 +266,7 @@ fun DetailHost(
                         onBack = onBack
                     )
                     Detail.GAME_BOOST -> moe.shizuku.manager.labs.gameboost.GameBoostScreen(
-                        onBack = onBack
+                        onNavigateUp = onBack
                     )
                     Detail.PRIVATE_DNS -> PrivateDnsScreen(bottomPadding = 0.dp, onBack = onBack)
                     Detail.FREEZER -> moe.shizuku.manager.labs.freezer.FreezerScreen(

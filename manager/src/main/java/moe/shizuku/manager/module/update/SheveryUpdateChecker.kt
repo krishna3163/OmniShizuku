@@ -165,6 +165,36 @@ class SheveryUpdateChecker private constructor() {
         }
     }
 
+    suspend fun fetchAllReleases(
+        context: Context,
+        perPage: Int = 30
+    ): Result<List<GitHubRelease>> = withContext(Dispatchers.IO) {
+        val githubPat = TokenStore.getToken(context)
+        try {
+            val url = "https://api.github.com/repos/$REPO_OWNER/$REPO_NAME/releases?per_page=${perPage.coerceIn(1, 50)}"
+            val request = buildGitHubRequest(url, githubPat)
+            client.newCall(request).execute().use { resp ->
+                rateLimit.update(resp.headers)
+                if (!resp.isSuccessful) {
+                    return@withContext Result.failure(
+                        IllegalStateException("GitHub API error: HTTP ${resp.code} ${resp.message}".trim())
+                    )
+                }
+                val body = resp.body?.string().orEmpty()
+                if (body.isBlank()) {
+                    return@withContext Result.failure(IllegalStateException("Empty response from GitHub releases"))
+                }
+                val releases = json.decodeFromString<List<GitHubRelease>>(body)
+                    .filter { !it.draft }
+                    .sortedByDescending { parseIsoTimestamp(it.publishedAt) ?: 0L }
+                Result.success(releases)
+            }
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to fetch OmniShizuku releases", e)
+            Result.failure(e)
+        }
+    }
+
     companion object {
         private const val TAG = "SheveryUpdateChecker"
         private const val REPO_OWNER = "krishna3163"

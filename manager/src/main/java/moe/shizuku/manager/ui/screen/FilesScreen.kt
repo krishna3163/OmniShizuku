@@ -825,17 +825,20 @@ fun FilesScreen(bottomPadding: Dp, onBack: () -> Unit) {
             },
             confirmButton = {
                 PillButton(
-                    text = "Copy SHA-256",
                     enabled = sha256 != null && !entry.directory && !sha256.orEmpty().startsWith("Error:"),
                     onClick = {
                         val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
                         cm?.setPrimaryClip(ClipData.newPlainText("SHA-256", sha256.orEmpty()))
                         Toast.makeText(context, "SHA-256 copied", Toast.LENGTH_SHORT).show()
                     }
-                )
+                ) {
+                    Text("Copy SHA-256")
+                }
             },
             dismissButton = {
-                PillButtonQuiet(text = "Close", onClick = { detailsEntry = null })
+                PillButtonQuiet(onClick = { detailsEntry = null }) {
+                    Text("Close")
+                }
             }
         )
     }
