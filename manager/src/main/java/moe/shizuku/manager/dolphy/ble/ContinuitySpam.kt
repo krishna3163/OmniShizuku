@@ -4,7 +4,7 @@ import android.bluetooth.le.AdvertiseData
 import android.os.Build
 import android.util.Log
 import java.util.HashMap
-import java.util.Random
+import java.security.SecureRandom
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 
@@ -16,7 +16,7 @@ class ContinuitySpam(private val type: ContinuityType, private val crashMode: Bo
     private var isSpamming = false
 
     private val executor: ExecutorService = Executors.newSingleThreadExecutor()
-    private val rand = Random()
+    private val rand = SecureRandom()
 
     val devices: Array<ContinuityDevice> = when (type) {
         ContinuityType.DEVICE -> arrayOf(
@@ -300,7 +300,7 @@ class ContinuitySpam(private val type: ContinuityType, private val crashMode: Bo
         }
 
         fun createNearbyInfoPayload(serviceHex: String): ByteArray {
-            val rand = Random()
+            val rand = SecureRandom()
             val status = String.format("%02X", rand.nextInt(256))
             val randomPart = Helper.randomHexFiller(36)
             val hex = "1015" + serviceHex.removePrefix("0x").uppercase().padStart(2, '0') + status + randomPart

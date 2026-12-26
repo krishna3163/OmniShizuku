@@ -18,7 +18,8 @@ on:
   schedule:
     - cron: '33 11 * * 0'
 
-permissions: read-all
+permissions:
+  contents: read
 
 jobs:
   build:
