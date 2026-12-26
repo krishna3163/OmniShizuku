@@ -4,6 +4,7 @@ package moe.shizuku.manager.essentials
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 class BatteryUsageStatsTest {
@@ -40,5 +41,53 @@ class BatteryUsageStatsTest {
         assertNotNull(snap.avgScreenOffTempC)
         assertEquals(35.0f, snap.avgScreenOnTempC!!, 0.05f)
         assertEquals(29.0f, snap.avgScreenOffTempC!!, 0.05f)
+    }
+
+    @Test
+    fun parsesTopAppBatteryUsageAcrossFormatsAndFallbacks() {
+        val sample = """
+            Statistics since last charge:
+              Estimated power use (mAh):
+                Capacity: 5000, Computed drain: 240
+                Screen: 80.0
+                Uid u0a123: 120.5 mAh ( cpu=40.0 screen=80.5 )
+                u0a456: 80.0 ( cpu=80.0 )
+                Uid 1000: 39.5 ( cpu=39.5 )
+            u0a123: (12.0%)
+              Apk com.example.video:
+                Wakeup alarm *walarm*: 2 times
+        """.trimIndent()
+
+        val snap = BatteryUsageReader.parseBatterystatsOutput(
+            raw = sample,
+            capacityMah = 5000,
+            packageLabelResolver = { pkg ->
+                when (pkg) {
+                    "com.example.video" -> "Video App"
+                    "com.example.chat" -> "Chat App"
+                    else -> pkg
+                }
+            },
+            uidPackageResolver = { uid ->
+                if (uid == "u0a456") "com.example.chat" else null
+            }
+        )
+
+        assertEquals(3, snap.topApps.size)
+        assertEquals("Video App", snap.topApps[0].appName)
+        assertEquals("com.example.video", snap.topApps[0].packageName)
+        assertEquals("Chat App", snap.topApps[1].appName)
+        assertEquals("com.example.chat", snap.topApps[1].packageName)
+        assertEquals("Android System", snap.topApps[2].appName)
+        assertEquals(10123, BatteryUsageReader.uidTokenToNumericUid("u0a123"))
+        assertEquals(10456, BatteryUsageReader.uidTokenToNumericUid("u0a456"))
+    }
+
+    @Test
+    fun normalizesCapacityFromMicroAmpAndMilliAmpHours() {
+        assertEquals(4500, BatteryCenterEngine.normalizeToMah(4_500_000L))
+        assertEquals(5000, BatteryCenterEngine.normalizeToMah(5_000L))
+        assertNull(BatteryCenterEngine.normalizeToMah(0L))
+        assertNull(BatteryCenterEngine.normalizeToMah(100L))
     }
 }
