@@ -696,13 +696,14 @@ fun SettingsScreen(
             SettingsNav.PlusSuite -> {
                 BackHandler { nav = SettingsNav.Hub }
                 moe.shizuku.manager.plusfeatures.OmniPlusSettingsScreen(
-                    onBack = { nav = SettingsNav.Hub }
+                    onBack = { nav = SettingsNav.Hub },
+                    bottomPadding = 112.dp
                 )
             }
             SettingsNav.Hiding -> {
                 BackHandler { nav = SettingsNav.Hub }
                 moe.shizuku.manager.ui.screen.HidingScreen(
-                    bottomPadding = 0.dp,
+                    bottomPadding = 112.dp,
                     onBack = { nav = SettingsNav.Hub },
                     onOpenDetail = { detail -> nav = SettingsNav.HidingDetail(detail) }
                 )
@@ -713,7 +714,7 @@ fun SettingsScreen(
                 if (feature != null) {
                     moe.shizuku.manager.ui.screen.LabsToggleScreen(
                         feature = feature,
-                        bottomPadding = 0.dp,
+                        bottomPadding = 112.dp,
                         onBack = { nav = SettingsNav.Hiding }
                     )
                 } else {

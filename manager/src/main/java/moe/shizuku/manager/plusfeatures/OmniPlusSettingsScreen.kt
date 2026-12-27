@@ -2,6 +2,7 @@ package moe.shizuku.manager.plusfeatures
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -39,6 +40,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -47,7 +49,7 @@ import moe.shizuku.manager.utils.runShellCommand
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun OmniPlusSettingsScreen(onBack: () -> Unit) {
+fun OmniPlusSettingsScreen(onBack: () -> Unit, bottomPadding: Dp = 0.dp) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
@@ -82,7 +84,7 @@ fun OmniPlusSettingsScreen(onBack: () -> Unit) {
         }
     }
 
-    val tabs = listOf("Startup", "Root & Compat", "Experimental")
+    val tabs = listOf("Startup", "Root", "Experimental")
 
     Scaffold(
         topBar = {
@@ -137,6 +139,7 @@ fun OmniPlusSettingsScreen(onBack: () -> Unit) {
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(horizontal = 16.dp),
+                contentPadding = PaddingValues(bottom = bottomPadding),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 item { Spacer(Modifier.height(6.dp)) }
