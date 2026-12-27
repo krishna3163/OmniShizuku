@@ -101,8 +101,12 @@ class SearchEngineRepositoryImpl(
     override suspend fun downloadModel(type: SearchEngineType, onProgress: (Float) -> Unit): Boolean {
         val engine = getEngine(type) ?: return false
         refreshInfos()
+        var lastNotifiedProgress = -1f
         val success = engine.downloadModel { progress ->
-            refreshInfos()
+            if (progress >= 1f || progress - lastNotifiedProgress >= 0.05f || lastNotifiedProgress < 0f) {
+                lastNotifiedProgress = progress
+                refreshInfos()
+            }
             onProgress(progress)
         }
         if (success) {
@@ -113,7 +117,9 @@ class SearchEngineRepositoryImpl(
                     prefs.edit().putBoolean(KEY_GEMINI_DOWNLOADED, true).apply()
                 SearchEngineType.KEYWORD -> Unit
             }
-            setCurrentEngine(type)
+            if (_currentEngine.value == type) {
+                setCurrentEngine(type)
+            }
         }
         refreshInfos()
         return success

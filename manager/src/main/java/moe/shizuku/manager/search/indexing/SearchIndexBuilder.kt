@@ -38,10 +38,12 @@ object SearchIndexBuilder {
         selectedTab: Int? = null
     ): SearchIndex {
         val items = mutableListOf<SearchableItem>()
+        val actionableItems = buildActionableSettingsItems()
+        val existingRoutes = actionableItems.mapNotNull { it.screenRoute?.uppercase(Locale.ROOT) }.toHashSet()
         items.addAll(buildHomeItems())
-        items.addAll(buildActionableSettingsItems())
+        items.addAll(actionableItems)
         items.addAll(buildModuleItems(modules))
-        items.addAll(buildLabsItems())
+        items.addAll(buildLabsItems().filterNot { it.screenRoute?.uppercase(Locale.ROOT) in existingRoutes })
         items.addAll(buildConsoleItems())
         items.addAll(buildSettingsItems())
         if (dolphyEnabled) {
@@ -313,11 +315,15 @@ object SearchIndexBuilder {
                 description = "Jump directly to $niceName settings",
                 category = SearchCategory.SETTINGS,
                 keywords = listOf("settings", "config", "preference") + section.name.lowercase(Locale.ROOT).split("_"),
-                naturalLanguageQueries = listOf(
-                    "open ${section.name.lowercase(Locale.ROOT)} settings",
-                    "change ${section.name.lowercase(Locale.ROOT)}",
-                    "download ai search"
-                ),
+                naturalLanguageQueries = buildList {
+                    val lower = section.name.lowercase(Locale.ROOT).replace("_", " ")
+                    add("open $lower settings")
+                    add("change $lower")
+                    if (section.name.contains("SEARCH", ignoreCase = true)) {
+                        add("download ai search")
+                        add("ai search engines")
+                    }
+                },
                 icon = Icons.Rounded.Settings,
                 action = SearchAction.OpenScreen,
                 screenRoute = "settings_${section.name.lowercase(Locale.ROOT)}",
