@@ -3,8 +3,9 @@ package moe.shizuku.common.util;
 import android.os.Build;
 
 /**
- * TODO: Replace it with {@link rikka.core.util.BuildUtils}.
+ * @deprecated Replace with {@link rikka.core.util.BuildUtils}.
  */
+@Deprecated
 public class BuildUtils {
 
     private static final int SDK = Build.VERSION.SDK_INT;
