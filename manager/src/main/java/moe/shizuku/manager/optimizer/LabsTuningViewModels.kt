@@ -78,8 +78,12 @@ class DashboardViewModel : ViewModel() {
                     "cache_clean" -> DeviceOptimizations.cleanCachesAndDiagnostics(context).message
                     "trim_ram" -> DeviceOptimizations.runZramCompaction(context).message
                     "fstrim" -> {
-                        val spec = DeviceOptimizations.specs().first { it.id == "stg_fstrim" }
-                        DeviceOptimizations.executeFeature(context, spec, reset = false).message
+                        val spec = DeviceOptimizations.specs().firstOrNull { it.id == "stg_fstrim" }
+                        if (spec != null) {
+                            DeviceOptimizations.executeFeature(context, spec, reset = false).message
+                        } else {
+                            "Storage TRIM action is unavailable on this build."
+                        }
                     }
                     "memory_analysis" -> {
                         val mem = SystemStats.snapshot(context).memory

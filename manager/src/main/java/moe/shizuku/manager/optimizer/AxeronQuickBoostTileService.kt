@@ -1,5 +1,6 @@
 package moe.shizuku.manager.optimizer
 
+import android.content.pm.PackageManager
 import android.os.Build
 import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
@@ -7,11 +8,13 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import rikka.shizuku.Shizuku
 
 /**
- * Quick Settings Tile for one-tap RAM compaction, cache trimming, and temp cleanup
+ * Quick Settings Tile for one-tap RAM compaction and cache trimming
  * using the Axeron Gaming Optimizer engine via Shizuku.
  */
 class AxeronQuickBoostTileService : TileService() {
@@ -27,7 +30,7 @@ class AxeronQuickBoostTileService : TileService() {
         super.onClick()
         val shizukuReady = runCatching {
             Shizuku.pingBinder() &&
-                Shizuku.checkSelfPermission() == android.content.pm.PackageManager.PERMISSION_GRANTED
+                Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED
         }.getOrDefault(false)
 
         if (!shizukuReady) {
@@ -38,10 +41,18 @@ class AxeronQuickBoostTileService : TileService() {
         updateTile(Tile.STATE_ACTIVE, "Boosting...", "Cleaning memory")
         serviceScope.launch {
             val outcome = AxeronRyTuneEngine.runQuickBoost()
+            withContext(Dispatchers.Main) {
+                if (outcome.ok) {
+                    updateTile(Tile.STATE_ACTIVE, "Boosted", "Memory trimmed")
+                } else {
+                    updateTile(Tile.STATE_INACTIVE, "Boost Failed", "Retry")
+                }
+            }
             if (outcome.ok) {
-                updateTile(Tile.STATE_ACTIVE, "Boosted", "Memory trimmed")
-            } else {
-                updateTile(Tile.STATE_INACTIVE, "Boost Failed", "Retry")
+                delay(2500L)
+                withContext(Dispatchers.Main) {
+                    updateTile(Tile.STATE_INACTIVE, "Quick Boost", "Tap to optimize")
+                }
             }
         }
     }
@@ -52,12 +63,14 @@ class AxeronQuickBoostTileService : TileService() {
     }
 
     private fun updateTile(state: Int, label: String, subtitle: String) {
-        val tile = qsTile ?: return
-        tile.state = state
-        tile.label = label
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            tile.subtitle = subtitle
+        runCatching {
+            val tile = qsTile ?: return
+            tile.state = state
+            tile.label = label
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                tile.subtitle = subtitle
+            }
+            tile.updateTile()
         }
-        tile.updateTile()
     }
 }
