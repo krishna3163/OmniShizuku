@@ -142,7 +142,8 @@ class RepoFileAndFeatureIntegrityTest(unittest.TestCase):
 
     def test_extracted_plugin_dirs_removed_from_host_repo(self) -> None:
         settings = (ROOT / "settings.gradle").read_text(encoding="utf-8")
-        for mod in ("dolphy", "plugin-core", "plugin-debloater", "plugin-enforcedoze", "plugin-shizutools", "plugin-wallyou"):
+        # :dolphy is now intentionally vendored as an embedded GPL-3.0 library module.
+        for mod in ("plugin-core", "plugin-debloater", "plugin-enforcedoze", "plugin-shizutools", "plugin-wallyou"):
             self.assertNotIn(f":{mod}", settings, f"Extracted module :{mod} still in settings.gradle")
             self.assertFalse((ROOT / mod).exists(), f"Extracted plugin dir still in host repo: {mod}")
         # The top-level plugins/ directory is now the supported source location
