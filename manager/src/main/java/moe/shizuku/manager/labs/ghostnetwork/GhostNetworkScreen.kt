@@ -341,7 +341,9 @@ fun GhostNetworkScreen(
                             onOpenExactAlarms = { openExactAlarmSettings(context) },
                             onOpenBatteryOpt = { openBatterySettings(context) },
                             onToggleAutomation = { viewModel.toggleAutomation(context, it) },
-                            onShowAutomationHelp = { showAutomationHelpDialog = true }
+                            onShowAutomationHelp = { showAutomationHelpDialog = true },
+                            onAddTile = { requestAddGhostTile(context) },
+                            onPinWidget = { requestPinGhostWidget(context) }
                         )
                     }
                 }
@@ -1253,7 +1255,9 @@ private fun GhostSettingsView(
     onOpenExactAlarms: () -> Unit,
     onOpenBatteryOpt: () -> Unit,
     onToggleAutomation: (Boolean) -> Unit,
-    onShowAutomationHelp: () -> Unit
+    onShowAutomationHelp: () -> Unit,
+    onAddTile: () -> Unit,
+    onPinWidget: () -> Unit
 ) {
     Column(
         modifier = Modifier
@@ -1328,14 +1332,14 @@ private fun GhostSettingsView(
                     icon = Icons.Outlined.Dashboard,
                     title = "Add Quick Settings tile",
                     subtitle = "Toggle Ghost Mode from the notification shade",
-                    onClick = {}
+                    onClick = onAddTile
                 )
                 HorizontalDivider(color = GhostBorder, modifier = Modifier.padding(horizontal = 16.dp))
                 SettingsArrowRow(
                     icon = Icons.Outlined.Widgets,
                     title = "Home screen widget",
                     subtitle = "Long-press the home screen → Widgets → OmniShizuku",
-                    onClick = {}
+                    onClick = onPinWidget
                 )
             }
         }
@@ -1741,4 +1745,36 @@ private fun openBatterySettings(context: Context) {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         })
     }
+}
+
+private fun requestAddGhostTile(context: Context) {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        val sbm = context.getSystemService(android.app.StatusBarManager::class.java)
+        if (sbm != null) {
+            val component = android.content.ComponentName(context, GhostNetworkTileService::class.java)
+            sbm.requestAddTileService(
+                component,
+                "Ghost Mode",
+                android.graphics.drawable.Icon.createWithResource(context, R.drawable.ic_ghost_lab),
+                context.mainExecutor
+            ) {}
+            return
+        }
+    }
+    Toast.makeText(context, "Pull down Quick Settings, tap Edit, and add Ghost Mode.", Toast.LENGTH_LONG).show()
+}
+
+private fun requestPinGhostWidget(context: Context) {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+        val awm = android.appwidget.AppWidgetManager.getInstance(context)
+        if (awm != null && awm.isRequestPinAppWidgetSupported) {
+            awm.requestPinAppWidget(
+                android.content.ComponentName(context, GhostNetworkWidgetProvider::class.java),
+                null,
+                null
+            )
+            return
+        }
+    }
+    Toast.makeText(context, "Long-press home screen → Widgets → OmniShizuku → Ghost Mode.", Toast.LENGTH_LONG).show()
 }

@@ -84,7 +84,14 @@ enum class Detail(
     GHOST_NETWORK_CONTROLLER,
     LOCATION_SIMULATION,
     SIGNAL_LOCK,
-    OMNI_PLUS_SUITE;
+    OMNI_PLUS_SUITE,
+    GAME_BOOST,
+    CUSTOM_HAPTIC,
+    CUSTOM_SOUND,
+    VOLUME_BOOSTER,
+    BASS_BOOSTER,
+    ADVANCED_GESTURES,
+    ACTIVE_APP_MONITOR;
 
     companion object {
         fun of(feature: AppToggleFeature): Detail? = entries.firstOrNull { it.feature == feature }

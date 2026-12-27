@@ -194,6 +194,8 @@ class GhostNetworkViewModel {
             }
 
             val isNowOn = GhostShellEngine.getIsOn(context)
+            if (!isNowOn) GhostBackgroundController.cancelAutoOff(context)
+            GhostBackgroundController.notifyStateChanged(context)
             val snap = GhostShellEngine.getSnapshot(context)
             val logs = GhostShellEngine.getCommandLogs(context)
             val stats = computeStats(GhostShellEngine.getSessions(context))
@@ -306,6 +308,8 @@ class GhostNetworkViewModel {
     fun setAutoTurnOffMinutes(context: Context, minutes: Int) {
         val targetMs = if (minutes <= 0) 0L else System.currentTimeMillis() + minutes * 60_000L
         GhostShellEngine.setAutoOffAtMs(context, targetMs)
+        if (targetMs > 0L) GhostBackgroundController.scheduleAutoOff(context, targetMs)
+        else GhostBackgroundController.cancelAutoOff(context)
         _uiState.update { it.copy(autoOffAtMs = targetMs) }
     }
 
@@ -318,6 +322,7 @@ class GhostNetworkViewModel {
             if (timeInMillis <= System.currentTimeMillis()) add(Calendar.DAY_OF_YEAR, 1)
         }
         GhostShellEngine.setAutoOffAtMs(context, cal.timeInMillis)
+        GhostBackgroundController.scheduleAutoOff(context, cal.timeInMillis)
         _uiState.update { it.copy(autoOffAtMs = cal.timeInMillis) }
     }
 
@@ -352,17 +357,20 @@ class GhostNetworkViewModel {
     fun addScheduleWindow(context: Context, window: GhostScheduleWindow) {
         val updated = (_uiState.value.schedules.filterNot { it.id == window.id } + window)
         GhostShellEngine.saveSchedules(context, updated)
+        GhostBackgroundController.scheduleNextWindowAlarm(context)
         _uiState.update { it.copy(schedules = updated, scheduleConflictCount = countScheduleConflicts(updated)) }
     }
 
     fun removeScheduleWindow(context: Context, id: String) {
         val updated = _uiState.value.schedules.filterNot { it.id == id }
         GhostShellEngine.saveSchedules(context, updated)
+        GhostBackgroundController.scheduleNextWindowAlarm(context)
         _uiState.update { it.copy(schedules = updated, scheduleConflictCount = countScheduleConflicts(updated)) }
     }
 
     fun toggleStatusNotification(context: Context, enabled: Boolean) {
         GhostShellEngine.setStatusNotifEnabled(context, enabled)
+        GhostBackgroundController.updateStatusNotification(context)
         _uiState.update { it.copy(statusNotificationEnabled = enabled) }
     }
 

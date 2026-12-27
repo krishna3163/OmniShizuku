@@ -27,7 +27,7 @@ import java.nio.charset.StandardCharsets
 object AgyCliEngine {
 
     const val GEMINI_BASE_URL = "https://generativelanguage.googleapis.com/v1beta/openai"
-    const val GEMINI_DEFAULT_MODEL = "gemini-2.5-flash"
+    const val GEMINI_DEFAULT_MODEL = "gemini-3.5-flash-lite"
     private const val GITHUB_ISSUES_URL = "https://github.com/krishna3163/OmniShizuku/issues/new"
 
     fun isAgyCommand(command: String): Boolean {

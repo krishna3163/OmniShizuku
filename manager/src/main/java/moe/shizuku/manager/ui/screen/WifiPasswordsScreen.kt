@@ -10,8 +10,16 @@ import android.net.wifi.WifiManager
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -61,6 +69,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.graphics.asImageBitmap
@@ -95,6 +105,11 @@ import moe.shizuku.manager.ui.component.PillButtonQuiet
 import moe.shizuku.manager.ui.component.ScrollToTopButton
 import moe.shizuku.manager.ui.component.SegmentedCard
 import moe.shizuku.manager.ui.component.SegmentedListItem
+import moe.shizuku.manager.ui.compose.BounceDefaults
+import moe.shizuku.manager.ui.compose.GlassPillDefaults
+import moe.shizuku.manager.ui.compose.GlassPillSurface
+import moe.shizuku.manager.ui.compose.SlidingPillFilterChipRow
+import moe.shizuku.manager.ui.compose.bounceScale
 
 /**
  * One row: the name, the key from the privileged read, and the id the platform knows the network
@@ -160,6 +175,7 @@ fun WifiPasswordsScreen(bottomPadding: Dp, onBack: () -> Unit) {
     // the password of the row above it is worse than one that closed again.
     var revealed by remember { mutableStateOf(setOf<String>()) }
     var query by remember { mutableStateOf("") }
+    var filterIndex by remember { mutableIntStateOf(0) }
     var version by remember { mutableIntStateOf(0) }
     var menuFor by remember { mutableStateOf<String?>(null) }
     var forgetting by remember { mutableStateOf<WifiRow?>(null) }
@@ -448,7 +464,20 @@ fun WifiPasswordsScreen(bottomPadding: Dp, onBack: () -> Unit) {
                 }
 
                 val rows = current.items
-                    .filter { query.isBlank() || it.ssid.contains(query, ignoreCase = true) }
+                    .filter { item ->
+                        val qOk = query.isBlank() || item.ssid.contains(query, ignoreCase = true)
+                        val fOk = when (filterIndex) {
+                            1 -> item.ssid == connected
+                            2 -> item.password.isNotEmpty() &&
+                                !item.security.equals("Open", ignoreCase = true) &&
+                                !item.security.equals("WEP", ignoreCase = true)
+                            3 -> item.security.equals("Open", ignoreCase = true) ||
+                                item.security.equals("WEP", ignoreCase = true) ||
+                                item.password.isEmpty()
+                            else -> true
+                        }
+                        qOk && fOk
+                    }
                     // The joined network first, then by name: the order somebody reads a list in
                     // when one row is the one they came for.
                     .sortedWith(compareBy({ it.ssid != connected }, { it.ssid.lowercase() }))
@@ -485,7 +514,17 @@ fun WifiPasswordsScreen(bottomPadding: Dp, onBack: () -> Unit) {
                     ) {
                         // Collapsible top section: search, active Wi-Fi card, and hints scroll away cleanly
                         item(key = "wifi_search_bar") {
-                            SearchField(query = query, onQuery = { query = it })
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                SearchField(query = query, onQuery = { query = it })
+                                SlidingPillFilterChipRow(
+                                    chips = listOf("All", "Connected", "Secured", "Open / WEP"),
+                                    selectedIndex = filterIndex,
+                                    onChipSelected = { filterIndex = it },
+                                    scrollable = true,
+                                    contentPadding = PaddingValues(0.dp),
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                            }
                         }
 
                         connected?.let { ssid ->
@@ -539,12 +578,56 @@ fun WifiPasswordsScreen(bottomPadding: Dp, onBack: () -> Unit) {
                     items(rows, key = { it.ssid }) { network ->
                         val isConnected = network.ssid == connected
                         val isRevealed = network.ssid in revealed
+                        val rowBg by animateColorAsState(
+                            targetValue = when {
+                                isConnected -> GlassPillDefaults.activePillColor(useSecondary = false, alpha = 0.22f)
+                                isRevealed -> GlassPillDefaults.activePillColor(useSecondary = true, alpha = 0.16f)
+                                else -> GlassPillDefaults.containerColor(alpha = 0.66f)
+                            },
+                            animationSpec = tween(durationMillis = 180),
+                            label = "wifiRowBg"
+                        )
+                        val rowBorder by animateColorAsState(
+                            targetValue = if (isConnected) {
+                                GlassPillDefaults.activePillBorderColor(useSecondary = false, alpha = 0.60f)
+                            } else {
+                                GlassPillDefaults.containerBorderColor(alpha = 0.48f)
+                            },
+                            animationSpec = tween(durationMillis = 180),
+                            label = "wifiRowBorder"
+                        )
 
-                        SegmentedCard {
+                        GlassPillSurface(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .animateItem()
+                                .animateContentSize(),
+                            shape = RoundedCornerShape(20.dp),
+                            containerColor = rowBg,
+                            borderBrush = androidx.compose.ui.graphics.SolidColor(rowBorder),
+                            tonalElevation = if (isConnected) 4.dp else 2.dp
+                        ) {
                             SegmentedListItem(
                                 headlineContent = { Text(network.ssid) },
                                 leadingContent = {
-                                    Icon(Icons.Outlined.Wifi, contentDescription = null)
+                                    Box(
+                                        modifier = Modifier
+                                            .size(38.dp)
+                                            .clip(CircleShape)
+                                            .background(
+                                                if (isConnected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f)
+                                                else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.85f)
+                                            ),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(
+                                            Icons.Outlined.Wifi,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(20.dp),
+                                            tint = if (isConnected) MaterialTheme.colorScheme.primary
+                                            else MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
                                 },
                                 // The actions share the line under the name rather than the
                                 // space beside it. Beside it they took a third of the card and a
@@ -1012,13 +1095,16 @@ private fun CurrentConnectionCard(
     details: WifiLinkDetails?,
     modifier: Modifier = Modifier
 ) {
-    Card(
+    GlassPillSurface(
         modifier = modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)
+        shape = RoundedCornerShape(22.dp),
+        containerColor = GlassPillDefaults.activePillColor(useSecondary = false, alpha = 0.24f),
+        borderBrush = GlassPillDefaults.containerBorderBrush(),
+        tonalElevation = 4.dp
     ) {
         Column(
-            modifier = Modifier.padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp)
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             Text(
                 stringResource(R.string.wifi_connection_details),
@@ -1140,25 +1226,40 @@ private fun createWifiQrBitmap(network: WifiRow): Bitmap? {
 /** The search box, the same shape the app's other lists use. */
 @Composable
 private fun SearchField(query: String, onQuery: (String) -> Unit) {
-    OutlinedTextField(
-        value = query,
-        onValueChange = onQuery,
-        singleLine = true,
-        placeholder = { Text(stringResource(R.string.wifi_passwords_search_hint)) },
-        leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
-        trailingIcon = {
-            if (query.isNotEmpty()) {
-                IconButton(onClick = { onQuery("") }) {
-                    Icon(Icons.Filled.Close, contentDescription = "Clear search")
-                }
-            }
-        },
-        shape = MaterialTheme.shapes.extraLarge,
+    GlassPillSurface(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 4.dp)
-            .televisionTextInput(MaterialTheme.shapes.extraLarge)
-    )
+            .padding(vertical = 4.dp),
+        shape = CircleShape,
+        containerColor = GlassPillDefaults.containerColor(alpha = 0.68f),
+        borderBrush = GlassPillDefaults.containerBorderBrush(),
+        tonalElevation = 2.dp
+    ) {
+        OutlinedTextField(
+            value = query,
+            onValueChange = onQuery,
+            singleLine = true,
+            placeholder = { Text(stringResource(R.string.wifi_passwords_search_hint), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+            leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
+            trailingIcon = {
+                if (query.isNotEmpty()) {
+                    IconButton(onClick = { onQuery("") }) {
+                        Icon(Icons.Filled.Close, contentDescription = "Clear search")
+                    }
+                }
+            },
+            shape = CircleShape,
+            colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
+                focusedContainerColor = Color.Transparent,
+                unfocusedContainerColor = Color.Transparent,
+                focusedBorderColor = Color.Transparent,
+                unfocusedBorderColor = Color.Transparent
+            ),
+            modifier = Modifier
+                .fillMaxWidth()
+                .televisionTextInput(CircleShape)
+        )
+    }
 }
 
 /**

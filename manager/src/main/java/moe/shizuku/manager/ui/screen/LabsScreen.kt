@@ -113,6 +113,9 @@ import moe.shizuku.manager.labs.common.EnvironmentSnapshot
 import moe.shizuku.manager.labs.common.LabOperationHistoryStore
 import moe.shizuku.manager.ui.Detail
 import moe.shizuku.manager.ui.component.FeaturePlateIcon
+import androidx.compose.ui.graphics.SolidColor
+import moe.shizuku.manager.ui.compose.BouncyFilterChip
+import moe.shizuku.manager.ui.compose.GlassPillSurface
 import moe.shizuku.manager.ui.component.ScrollToTopButton
 import moe.shizuku.manager.ui.component.SegmentedCard
 import moe.shizuku.manager.ui.component.SegmentedListItem
@@ -484,6 +487,13 @@ fun LabsScreen(
                 labelString = "Plus Suite & Experimental"
             ),
             LabEntry(
+                icon = Icons.Outlined.Speed,
+                detail = Detail.GAME_BOOST,
+                category = LabCategory.SYSTEM_CONTROLS,
+                searchTerms = "game boost optimize preset refresh rate animation blur touch dns vulkan recording heat alert",
+                labelString = "Game Boost & Optimize"
+            ),
+            LabEntry(
                 R.string.tab_private_dns, Icons.Outlined.Dns, Detail.PRIVATE_DNS,
                 LabCategory.SYSTEM_CONTROLS, "dns domain name server"
             ),
@@ -502,6 +512,30 @@ fun LabsScreen(
             LabEntry(
                 R.string.lab_sound_master, Icons.Outlined.Equalizer, Detail.SOUND_MASTER,
                 LabCategory.SYSTEM_CONTROLS, "per app volume soundmaster routing mixer equalizer"
+            ),
+            LabEntry(
+                R.string.lab_custom_haptic, Icons.Outlined.Speed, Detail.CUSTOM_HAPTIC,
+                LabCategory.SYSTEM_CONTROLS, "custom haptic vibration pattern editor intensity waveform"
+            ),
+            LabEntry(
+                R.string.lab_custom_sound, Icons.AutoMirrored.Outlined.VolumeUp, Detail.CUSTOM_SOUND,
+                LabCategory.SYSTEM_CONTROLS, "custom sound ringtone notification alarm import restore"
+            ),
+            LabEntry(
+                R.string.lab_volume_booster, Icons.AutoMirrored.Outlined.VolumeUp, Detail.VOLUME_BOOSTER,
+                LabCategory.SYSTEM_CONTROLS, "volume booster stream loudness dsp preset history"
+            ),
+            LabEntry(
+                R.string.lab_bass_booster, Icons.Outlined.GraphicEq, Detail.BASS_BOOSTER,
+                LabCategory.SYSTEM_CONTROLS, "bass booster subwoofer equalizer 31hz 62hz 125hz preset"
+            ),
+            LabEntry(
+                R.string.lab_advanced_gestures, Icons.Outlined.Speed, Detail.ADVANCED_GESTURES,
+                LabCategory.SYSTEM_CONTROLS, "back tap twist camera flip dnd shake torch gestures"
+            ),
+            LabEntry(
+                R.string.lab_active_app_monitor, Icons.Outlined.Terminal, Detail.ACTIVE_APP_MONITOR,
+                LabCategory.UTILITIES, "active app monitor pid rss pss memory process cpu"
             ),
             LabEntry(
                 R.string.lab_call_recorder, Icons.Outlined.Call, Detail.CALL_RECORDER,
@@ -2158,9 +2192,10 @@ private fun LabsCategoryHeader(title: String, description: String, count: Int) {
                 color = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.weight(1f)
             )
-            Surface(
-                color = MaterialTheme.colorScheme.secondaryContainer,
-                shape = RoundedCornerShape(999.dp)
+            GlassPillSurface(
+                containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.86f),
+                borderBrush = SolidColor(MaterialTheme.colorScheme.secondary.copy(alpha = 0.30f)),
+                tonalElevation = 1.dp
             ) {
                 Text(
                     text = stringResource(R.string.labs_tools_count, count),
@@ -2365,9 +2400,10 @@ private fun LabsSuiteOverviewCard(
                         overflow = TextOverflow.Ellipsis
                     )
                 }
-                Surface(
-                    shape = RoundedCornerShape(999.dp),
-                    color = MaterialTheme.colorScheme.primaryContainer
+                GlassPillSurface(
+                    containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.86f),
+                    borderBrush = SolidColor(MaterialTheme.colorScheme.primary.copy(alpha = 0.32f)),
+                    tonalElevation = 1.dp
                 ) {
                     Text(
                         "$activeCount active • $recentOpsCount ops",
@@ -2386,7 +2422,7 @@ private fun LabsSuiteOverviewCard(
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 suiteItems.forEach { (label, detail) ->
-                    FilterChip(
+                    BouncyFilterChip(
                         selected = false,
                         onClick = { onOpenDetail(detail) },
                         label = { Text(label, fontSize = 12.sp) }

@@ -7,6 +7,8 @@ import android.provider.Settings
 import android.widget.Toast
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -15,13 +17,60 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.AirplanemodeActive
+import androidx.compose.material.icons.outlined.Alarm
+import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.outlined.BatteryFull
+import androidx.compose.material.icons.outlined.Bluetooth
+import androidx.compose.material.icons.outlined.Cast
+import androidx.compose.material.icons.outlined.DoNotDisturbOn
+import androidx.compose.material.icons.outlined.FiveG
+import androidx.compose.material.icons.outlined.Hd
+import androidx.compose.material.icons.outlined.Headset
 import androidx.compose.material.icons.outlined.History
+import androidx.compose.material.icons.outlined.LocationOn
+import androidx.compose.material.icons.outlined.Nfc
+import androidx.compose.material.icons.outlined.Percent
 import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material.icons.outlined.Schedule
+import androidx.compose.material.icons.outlined.ScreenLockRotation
+import androidx.compose.material.icons.outlined.SignalCellularAlt
+import androidx.compose.material.icons.outlined.Timer
+import androidx.compose.material.icons.outlined.VolumeUp
+import androidx.compose.material.icons.outlined.VpnKey
+import androidx.compose.material.icons.outlined.Wifi
+import androidx.compose.material.icons.outlined.WifiTethering
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.material.icons.outlined.AccessibilityNew
+import androidx.compose.material.icons.outlined.BatterySaver
+import androidx.compose.material.icons.outlined.BrightnessLow
+import androidx.compose.material.icons.outlined.Calculate
+import androidx.compose.material.icons.outlined.CameraAlt
+import androidx.compose.material.icons.outlined.DarkMode
+import androidx.compose.material.icons.outlined.Extension
+import androidx.compose.material.icons.outlined.FlashlightOn
+import androidx.compose.material.icons.outlined.FormatSize
+import androidx.compose.material.icons.outlined.Hearing
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.InvertColors
+import androidx.compose.material.icons.outlined.Mic
+import androidx.compose.material.icons.outlined.Nightlight
+import androidx.compose.material.icons.outlined.Palette
+import androidx.compose.material.icons.outlined.QrCodeScanner
+import androidx.compose.material.icons.outlined.Screenshot
+import androidx.compose.material.icons.outlined.Share
+import androidx.compose.material.icons.outlined.Shield
+import androidx.compose.material.icons.outlined.Smartphone
+import androidx.compose.material.icons.outlined.SystemUpdate
+import androidx.compose.material.icons.outlined.Videocam
+import androidx.compose.material.icons.outlined.Workspaces
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -31,12 +80,10 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.PrimaryScrollableTabRow
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
-import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -51,6 +98,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -65,6 +114,7 @@ import moe.shizuku.manager.labs.common.LabOperationHistoryStore
 import moe.shizuku.manager.labs.common.LabOperationResult
 import moe.shizuku.manager.labs.common.LabToolId
 import moe.shizuku.manager.ui.component.LabToolScaffold
+import moe.shizuku.manager.ui.compose.SlidingPillTabBar
 import java.util.UUID
 
 @Composable
@@ -184,11 +234,13 @@ fun SystemUiTunerScreen(
                 Spacer(Modifier.height(8.dp))
             }
 
-            PrimaryScrollableTabRow(selectedTabIndex = selectedTab, edgePadding = 0.dp) {
-                listOf("Status Bar", "Display & Nav", "Quick Settings", "Profiles").forEachIndexed { idx, label ->
-                    Tab(selected = selectedTab == idx, onClick = { selectedTab = idx }, text = { Text(label) })
-                }
-            }
+            SlidingPillTabBar(
+                tabs = listOf("Status Bar", "Display & Nav", "Quick Settings", "Profiles"),
+                selectedIndex = selectedTab,
+                onTabSelected = { selectedTab = it },
+                scrollable = true,
+                modifier = Modifier.fillMaxWidth()
+            )
             Spacer(Modifier.height(8.dp))
 
             when (selectedTab) {
@@ -327,10 +379,26 @@ private fun StatusBarTab(
             .verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        TunerSwitchRow("Show seconds in clock", snapshot.clockSeconds == 1, onToggleClockSeconds)
-        TunerSwitchRow("Show battery percentage", snapshot.batteryPercent == 1, onToggleBatteryPercent)
-        TunerSwitchRow("System UI Demo Mode (clean 12:00 / 100%)", demoMode, onToggleDemoMode)
+        TunerSwitchRow(
+            label = "Show seconds in clock",
+            checked = snapshot.clockSeconds == 1,
+            icon = Icons.Outlined.Timer,
+            onCheckedChange = onToggleClockSeconds
+        )
+        TunerSwitchRow(
+            label = "Show battery percentage",
+            checked = snapshot.batteryPercent == 1,
+            icon = Icons.Outlined.Percent,
+            onCheckedChange = onToggleBatteryPercent
+        )
+        TunerSwitchRow(
+            label = "System UI Demo Mode (clean 12:00 / 100%)",
+            checked = demoMode,
+            icon = Icons.Outlined.AutoAwesome,
+            onCheckedChange = onToggleDemoMode
+        )
 
+        Spacer(Modifier.height(4.dp))
         Text(
             "Status Bar Icons (OEMs like MIUI/OneUI may ignore icon_blacklist)",
             style = MaterialTheme.typography.titleSmall,
@@ -338,7 +406,11 @@ private fun StatusBarTab(
         )
         StatusBarIconSlot.entries.forEach { slot ->
             val visible = slot.allKeys.none { it in hidden }
-            TunerSwitchRow(slot.label, visible) { isVisible ->
+            TunerSwitchRow(
+                label = slot.label,
+                checked = visible,
+                icon = statusBarSlotIcon(slot)
+            ) { isVisible ->
                 onToggleIcon(slot, isVisible)
             }
         }
@@ -402,31 +474,189 @@ private fun DisplayAndNavTab(
     }
 }
 
+private data class ParsedQsTile(
+    val raw: String,
+    val label: String,
+    val icon: ImageVector,
+    val isCustom: Boolean
+)
+
+private fun parseQsTile(rawTile: String): ParsedQsTile {
+    val isCustom = rawTile.startsWith("custom(") || rawTile.contains('/')
+    val cleaned = rawTile
+        .removePrefix("custom(")
+        .removeSuffix(")")
+        .trim()
+    val rawKey = if (isCustom) {
+        val afterSlash = cleaned.substringAfterLast('/').trim()
+        val beforeSlash = cleaned.substringBefore('/').trim()
+        val candidate = if (afterSlash.isNotBlank()) {
+            afterSlash.substringAfterLast('.')
+        } else {
+            beforeSlash.substringAfterLast('.')
+        }
+        candidate
+            .removeSuffix("TileService")
+            .removeSuffix("QSTile")
+            .removeSuffix("QsTile")
+            .removeSuffix("Service")
+            .removeSuffix("Qs")
+            .ifBlank { beforeSlash.ifBlank { cleaned } }
+    } else {
+        cleaned
+    }
+
+    val lower = rawKey.lowercase()
+    val knownLabel = when (lower) {
+        "wifi" -> "Wi-Fi"
+        "cell" -> "Mobile Data"
+        "bt" -> "Bluetooth"
+        "dnd" -> "Do Not Disturb"
+        "qr_code_scanner" -> "QR Scanner"
+        "mictoggle" -> "Mic Access"
+        "cameratoggle" -> "Camera Access"
+        "saver" -> "Battery Saver"
+        "dark" -> "Dark Theme"
+        "night" -> "Night Light"
+        "reduce_brightness" -> "Extra Dim"
+        "font_scaling" -> "Font Size"
+        "color_correction" -> "Color Correction"
+        "inversion" -> "Color Inversion"
+        "hearing_devices" -> "Hearing Devices"
+        "onehanded" -> "One-Handed"
+        "screenrecord" -> "Screen Record"
+        "screenshot" -> "Screenshot"
+        "rotation" -> "Auto-Rotate"
+        "airplane" -> "Airplane Mode"
+        "hotspot" -> "Hotspot"
+        "alarm" -> "Alarm"
+        "battery" -> "Battery"
+        "volume" -> "Volume"
+        "cast" -> "Cast"
+        "location" -> "Location"
+        "flashlight" -> "Flashlight"
+        "nfc" -> "NFC"
+        "vpn" -> "VPN"
+        "talkback" -> "TalkBack"
+        "sharing" -> "Nearby Share"
+        "safetycenter" -> "Safety Center"
+        "systemupdate" -> "System Update"
+        "gifmaker" -> "GIF Maker"
+        "audioeffect" -> "Audio Effect"
+        "focusmode" -> "Focus Mode"
+        "selfiecamera" -> "Selfie Camera"
+        "soundsearch" -> "Sound Search"
+        "storageassistant" -> "Storage"
+        else -> null
+    }
+
+    val label = knownLabel ?: rawKey
+        .replace(Regex("([a-z])([A-Z])"), "$1 $2")
+        .replace(Regex("([A-Z]+)([A-Z][a-z])"), "$1 $2")
+        .replace('_', ' ')
+        .trim()
+        .split(Regex("\\s+"))
+        .filter { it.isNotBlank() }
+        .joinToString(" ") { word ->
+            if (word.length <= 2 && word.all { it.isUpperCase() }) word
+            else word.replaceFirstChar { it.uppercase() }
+        }
+        .ifBlank { rawTile }
+
+    val icon = when {
+        lower.contains("wifi") -> Icons.Outlined.Wifi
+        lower.contains("hotspot") -> Icons.Outlined.WifiTethering
+        lower.contains("cell") || lower.contains("signal") || lower.contains("data") -> Icons.Outlined.SignalCellularAlt
+        lower == "bt" || lower.contains("bluetooth") -> Icons.Outlined.Bluetooth
+        lower == "dnd" || lower.contains("zen") -> Icons.Outlined.DoNotDisturbOn
+        lower.contains("battery") || lower == "saver" -> Icons.Outlined.BatterySaver
+        lower.contains("flash") -> Icons.Outlined.FlashlightOn
+        lower.contains("airplane") -> Icons.Outlined.AirplanemodeActive
+        lower.contains("alarm") -> Icons.Outlined.Alarm
+        lower.contains("volume") -> Icons.Outlined.VolumeUp
+        lower.contains("cast") -> Icons.Outlined.Cast
+        lower.contains("location") -> Icons.Outlined.LocationOn
+        lower.contains("rotation") -> Icons.Outlined.ScreenLockRotation
+        lower.contains("screenrecord") -> Icons.Outlined.Videocam
+        lower.contains("screenshot") -> Icons.Outlined.Screenshot
+        lower.contains("qr") -> Icons.Outlined.QrCodeScanner
+        lower.contains("mic") -> Icons.Outlined.Mic
+        lower.contains("camera") || lower.contains("selfie") -> Icons.Outlined.CameraAlt
+        lower.contains("dark") -> Icons.Outlined.DarkMode
+        lower.contains("night") -> Icons.Outlined.Nightlight
+        lower.contains("brightness") -> Icons.Outlined.BrightnessLow
+        lower.contains("font") -> Icons.Outlined.FormatSize
+        lower.contains("color") -> Icons.Outlined.Palette
+        lower.contains("inversion") -> Icons.Outlined.InvertColors
+        lower.contains("hearing") -> Icons.Outlined.Hearing
+        lower.contains("talkback") -> Icons.Outlined.AccessibilityNew
+        lower.contains("onehand") -> Icons.Outlined.Smartphone
+        lower.contains("shar") -> Icons.Outlined.Share
+        lower.contains("safety") -> Icons.Outlined.Shield
+        lower.contains("update") -> Icons.Outlined.SystemUpdate
+        lower.contains("calc") -> Icons.Outlined.Calculate
+        lower.contains("focus") -> Icons.Outlined.Workspaces
+        lower.contains("nfc") -> Icons.Outlined.Nfc
+        lower.contains("vpn") -> Icons.Outlined.VpnKey
+        isCustom -> Icons.Outlined.Extension
+        else -> Icons.Outlined.Workspaces
+    }
+
+    return ParsedQsTile(raw = rawTile, label = label, icon = icon, isCustom = isCustom)
+}
+
 @Composable
 private fun QuickSettingsGuidanceTab(
     qsTilesRaw: String,
     onResetTiles: () -> Unit
 ) {
+    val parsedTiles = remember(qsTilesRaw) {
+        qsTilesRaw.split(',').map { it.trim() }.filter { it.isNotBlank() }.map { parseQsTile(it) }
+    }
     Column(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState()),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Card(
-            shape = RoundedCornerShape(14.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
+            shape = RoundedCornerShape(18.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+            modifier = Modifier.fillMaxWidth()
         ) {
-            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                val tiles = remember(qsTilesRaw) {
-                    qsTilesRaw.split(',').map { it.trim() }.filter { it.isNotBlank() }
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            "Current Quick Settings Tiles",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            "Order matches your active Quick Settings panel",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Surface(
+                        shape = RoundedCornerShape(999.dp),
+                        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f)
+                    ) {
+                        Text(
+                            text = parsedTiles.size.toString(),
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
                 }
-                Text(
-                    "Current Quick Settings Tiles (${tiles.size})",
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold
-                )
-                if (tiles.isEmpty()) {
+
+                if (parsedTiles.isEmpty()) {
                     Text(
                         "No custom sysui_qs_tiles value set (using system default).",
                         style = MaterialTheme.typography.bodySmall,
@@ -434,39 +664,82 @@ private fun QuickSettingsGuidanceTab(
                     )
                 } else {
                     FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        tiles.forEach { rawTile ->
-                            val displayLabel = remember(rawTile) {
-                                if (rawTile.startsWith("custom(") && rawTile.endsWith(")")) {
-                                    val inner = rawTile.removePrefix("custom(").removeSuffix(")")
-                                    val cls = inner.substringAfterLast('/').substringAfterLast('.')
-                                    cls.removeSuffix("TileService").removeSuffix("Service").ifBlank { inner }
-                                } else {
-                                    rawTile
-                                }
-                            }
+                        parsedTiles.forEach { tile ->
                             Surface(
-                                shape = RoundedCornerShape(8.dp),
-                                color = MaterialTheme.colorScheme.surfaceContainerHigh
+                                shape = RoundedCornerShape(12.dp),
+                                color = if (tile.isCustom) {
+                                    MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.25f)
+                                } else {
+                                    MaterialTheme.colorScheme.surfaceContainerHigh
+                                },
+                                border = if (tile.isCustom) {
+                                    BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f))
+                                } else null
                             ) {
-                                Text(
-                                    text = displayLabel,
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    maxLines = 1
-                                )
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = tile.icon,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(15.dp),
+                                        tint = if (tile.isCustom) MaterialTheme.colorScheme.primary
+                                        else MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    Text(
+                                        text = tile.label,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
                             }
                         }
                     }
                 }
-                Text(
-                    "Note: Android 13+ and many OEMs require arranging or adding tiles manually via Quick Settings Edit mode.",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                OutlinedButton(onClick = onResetTiles) { Text("Reset QS Tiles to System Default") }
+
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.6f),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier.padding(10.dp),
+                        verticalAlignment = Alignment.Top,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Info,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp).padding(top = 1.dp),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Text(
+                            "Android 13+ and many OEMs require arranging or adding tiles manually via Quick Settings Edit mode.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+
+                OutlinedButton(
+                    onClick = onResetTiles,
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Refresh,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text("Reset QS Tiles to System Default")
+                }
             }
         }
     }
@@ -546,14 +819,65 @@ private fun ProfilesTab(
     }
 }
 
+private fun statusBarSlotIcon(slot: StatusBarIconSlot): ImageVector = when (slot) {
+    StatusBarIconSlot.CLOCK -> Icons.Outlined.Schedule
+    StatusBarIconSlot.BATTERY -> Icons.Outlined.BatteryFull
+    StatusBarIconSlot.WIFI -> Icons.Outlined.Wifi
+    StatusBarIconSlot.MOBILE -> Icons.Outlined.SignalCellularAlt
+    StatusBarIconSlot.BLUETOOTH -> Icons.Outlined.Bluetooth
+    StatusBarIconSlot.ALARM -> Icons.Outlined.Alarm
+    StatusBarIconSlot.VOLUME -> Icons.Outlined.VolumeUp
+    StatusBarIconSlot.DND -> Icons.Outlined.DoNotDisturbOn
+    StatusBarIconSlot.CAST -> Icons.Outlined.Cast
+    StatusBarIconSlot.HOTSPOT -> Icons.Outlined.WifiTethering
+    StatusBarIconSlot.NFC -> Icons.Outlined.Nfc
+    StatusBarIconSlot.VPN -> Icons.Outlined.VpnKey
+    StatusBarIconSlot.HEADSET -> Icons.Outlined.Headset
+    StatusBarIconSlot.AIRPLANE -> Icons.Outlined.AirplanemodeActive
+    StatusBarIconSlot.LOCATION -> Icons.Outlined.LocationOn
+    StatusBarIconSlot.ROTATE -> Icons.Outlined.ScreenLockRotation
+    StatusBarIconSlot.VOLTE -> Icons.Outlined.Hd
+    StatusBarIconSlot.VONR -> Icons.Outlined.FiveG
+}
+
 @Composable
-private fun TunerSwitchRow(label: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+private fun TunerSwitchRow(
+    label: String,
+    checked: Boolean,
+    icon: ImageVector? = null,
+    onCheckedChange: (Boolean) -> Unit
+) {
     Row(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { onCheckedChange(!checked) }
+            .padding(vertical = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
+        if (icon != null) {
+            Box(
+                modifier = Modifier
+                    .size(36.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(
+                        if (checked) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
+                        else MaterialTheme.colorScheme.surfaceContainerHigh
+                    ),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    modifier = Modifier.size(20.dp),
+                    tint = if (checked) MaterialTheme.colorScheme.primary
+                    else MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            Spacer(Modifier.width(12.dp))
+        }
         Text(label, modifier = Modifier.weight(1f))
+        Spacer(Modifier.width(8.dp))
         Switch(checked = checked, onCheckedChange = onCheckedChange)
     }
 }

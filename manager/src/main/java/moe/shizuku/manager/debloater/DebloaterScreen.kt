@@ -10,8 +10,11 @@ import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -31,6 +34,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -88,6 +93,12 @@ import moe.shizuku.manager.manage.PackageTools
 import moe.shizuku.manager.ui.component.AppIcon
 import moe.shizuku.manager.ui.component.AppIconCache
 import moe.shizuku.manager.ui.component.rowKey
+import moe.shizuku.manager.ui.compose.BounceDefaults
+import moe.shizuku.manager.ui.compose.BouncyAssistChip
+import moe.shizuku.manager.ui.compose.GlassPillDefaults
+import moe.shizuku.manager.ui.compose.GlassPillSurface
+import moe.shizuku.manager.ui.compose.SlidingPillFilterChipRow
+import moe.shizuku.manager.ui.compose.bounceScale
 import moe.shizuku.manager.ui.theme.OmniTokens
 import moe.shizuku.manager.utils.ShizukuStateMachine
 import moe.shizuku.manager.utils.ShizukuSystemApis
@@ -569,10 +580,16 @@ fun DebloaterScreen(
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 item(key = "uad-header-card") {
-                    ElevatedCard(modifier = Modifier.fillMaxWidth()) {
+                    GlassPillSurface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(22.dp),
+                        containerColor = GlassPillDefaults.containerColor(alpha = 0.72f),
+                        borderBrush = GlassPillDefaults.containerBorderBrush(),
+                        tonalElevation = 4.dp
+                    ) {
                         Column(
-                            modifier = Modifier.padding(14.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                            modifier = Modifier.padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
@@ -592,8 +609,12 @@ fun DebloaterScreen(
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
+                                val syncInteraction = remember { MutableInteractionSource() }
                                 FilledTonalButton(
                                     enabled = !syncingDb,
+                                    interactionSource = syncInteraction,
+                                    shape = CircleShape,
+                                    modifier = Modifier.bounceScale(syncInteraction, pressedScale = BounceDefaults.PillPressedScale),
                                     onClick = {
                                         syncingDb = true
                                         syncProgress = null
@@ -616,14 +637,16 @@ fun DebloaterScreen(
                                     }
                                 ) {
                                     Icon(Icons.Outlined.CloudDownload, contentDescription = null, modifier = Modifier.size(16.dp))
-                                    Spacer(Modifier.width(4.dp))
-                                    Text(if (dbSynced) "Update DB" else "Sync Full DB")
+                                    Spacer(Modifier.width(6.dp))
+                                    Text(if (dbSynced) "Update DB" else "Sync Full DB", maxLines = 1)
                                 }
                             }
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
+                                val selectInteraction = remember { MutableInteractionSource() }
                                 OutlinedButton(
                                     onClick = {
                                         val recKeys = filtered
@@ -636,16 +659,23 @@ fun DebloaterScreen(
                                             selectedPackages + recKeys
                                         }
                                     },
-                                    modifier = Modifier.weight(1f)
+                                    interactionSource = selectInteraction,
+                                    shape = CircleShape,
+                                    border = BorderStroke(1.dp, GlassPillDefaults.containerBorderColor(alpha = 0.55f)),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .bounceScale(selectInteraction, pressedScale = BounceDefaults.PillPressedScale)
                                 ) {
                                     Icon(Icons.Outlined.SelectAll, contentDescription = null, modifier = Modifier.size(16.dp))
-                                    Spacer(Modifier.width(4.dp))
-                                    Text("Select Recommended")
+                                    Spacer(Modifier.width(6.dp))
+                                    Text("Select Recommended", maxLines = 1)
                                 }
                                 if (selectedPackages.isNotEmpty()) {
-                                    TextButton(onClick = { selectedPackages = emptySet() }) {
-                                        Text("Clear (${selectedPackages.size})")
-                                    }
+                                    BouncyAssistChip(
+                                        onClick = { selectedPackages = emptySet() },
+                                        shape = CircleShape,
+                                        label = { Text("Clear (${selectedPackages.size})", maxLines = 1) }
+                                    )
                                 }
                             }
                         }
@@ -654,108 +684,100 @@ fun DebloaterScreen(
 
                 item(key = "uad-filters") {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        TextField(
-                            value = searchQuery,
-                            onValueChange = { searchQuery = it },
+                        GlassPillSurface(
                             modifier = Modifier.fillMaxWidth(),
-                            placeholder = { Text("Search apps, packages, or UAD descriptions") },
-                            leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
-                            trailingIcon = {
-                                if (searchQuery.isNotEmpty()) {
-                                    IconButton(onClick = { searchQuery = "" }) {
-                                        Icon(Icons.Rounded.Clear, contentDescription = "Clear search")
+                            shape = CircleShape,
+                            containerColor = GlassPillDefaults.containerColor(alpha = 0.68f),
+                            borderBrush = GlassPillDefaults.containerBorderBrush(),
+                            tonalElevation = 2.dp
+                        ) {
+                            TextField(
+                                value = searchQuery,
+                                onValueChange = { searchQuery = it },
+                                modifier = Modifier.fillMaxWidth(),
+                                placeholder = { Text("Search apps, packages, or UAD descriptions", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                                leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
+                                trailingIcon = {
+                                    if (searchQuery.isNotEmpty()) {
+                                        IconButton(onClick = { searchQuery = "" }) {
+                                            Icon(Icons.Rounded.Clear, contentDescription = "Clear search")
+                                        }
                                     }
-                                }
-                            },
-                            singleLine = true,
-                            shape = MaterialTheme.shapes.extraLarge,
-                            colors = TextFieldDefaults.colors(
-                                focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                                focusedIndicatorColor = Color.Transparent,
-                                unfocusedIndicatorColor = Color.Transparent
+                                },
+                                singleLine = true,
+                                shape = CircleShape,
+                                colors = TextFieldDefaults.colors(
+                                    focusedContainerColor = Color.Transparent,
+                                    unfocusedContainerColor = Color.Transparent,
+                                    focusedIndicatorColor = Color.Transparent,
+                                    unfocusedIndicatorColor = Color.Transparent
+                                )
                             )
+                        }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            val origins = DebloatOriginFilter.entries
+                            SlidingPillFilterChipRow(
+                                chips = origins.map { it.label },
+                                selectedIndex = origins.indexOf(originFilter).coerceAtLeast(0),
+                                onChipSelected = { idx -> originFilter = origins[idx] },
+                                scrollable = true,
+                                contentPadding = PaddingValues(0.dp),
+                                modifier = Modifier.weight(1f)
+                            )
+                            BouncyAssistChip(
+                                onClick = { showImportDialog = true },
+                                shape = CircleShape,
+                                label = { Text("Import JSON", maxLines = 1) }
+                            )
+                        }
+
+                        val stateEntries = DebloatStateFilter.entries
+                        SlidingPillFilterChipRow(
+                            chips = stateEntries.map { it.label },
+                            selectedIndex = stateEntries.indexOf(stateFilter).coerceAtLeast(0),
+                            onChipSelected = { idx -> stateFilter = stateEntries[idx] },
+                            scrollable = true,
+                            contentPadding = PaddingValues(0.dp),
+                            modifier = Modifier.fillMaxWidth()
                         )
 
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            DebloatOriginFilter.entries.forEach { origin ->
-                                FilterChip(
-                                    selected = originFilter == origin,
-                                    onClick = { originFilter = origin },
-                                    label = { Text(origin.label) }
-                                )
-                            }
-                            FilterChip(
-                                selected = false,
-                                onClick = { showImportDialog = true },
-                                label = { Text("Import JSON") }
-                            )
-                        }
+                        val safetyChips = listOf("All Safety") + UadSafety.entries.map { s -> "${s.label} (${safetyCounts[s] ?: 0})" }
+                        val safetySelectedIdx = safetyFilter?.let { UadSafety.entries.indexOf(it) + 1 } ?: 0
+                        SlidingPillFilterChipRow(
+                            chips = safetyChips,
+                            selectedIndex = safetySelectedIdx,
+                            onChipSelected = { idx ->
+                                safetyFilter = if (idx == 0) null else UadSafety.entries[idx - 1]
+                            },
+                            scrollable = true,
+                            contentPadding = PaddingValues(0.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        )
 
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            DebloatStateFilter.entries.forEach { sf ->
-                                FilterChip(
-                                    selected = stateFilter == sf,
-                                    onClick = { stateFilter = sf },
-                                    label = { Text(sf.label) }
-                                )
-                            }
-                        }
-
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            FilterChip(
-                                selected = safetyFilter == null,
-                                onClick = { safetyFilter = null },
-                                label = { Text("All Safety") }
-                            )
-                            UadSafety.entries.forEach { safety ->
-                                val count = safetyCounts[safety] ?: 0
-                                FilterChip(
-                                    selected = safetyFilter == safety,
-                                    onClick = { safetyFilter = if (safetyFilter == safety) null else safety },
-                                    label = { Text("${safety.label} ($count)") }
-                                )
-                            }
-                        }
-
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            categories.forEach { cat ->
-                                FilterChip(
-                                    selected = categoryFilter == cat,
-                                    onClick = { categoryFilter = cat },
-                                    label = { Text(cat) }
-                                )
-                            }
-                        }
+                        SlidingPillFilterChipRow(
+                            chips = categories,
+                            selectedIndex = categories.indexOf(categoryFilter).coerceAtLeast(0),
+                            onChipSelected = { idx -> categoryFilter = categories[idx] },
+                            scrollable = true,
+                            contentPadding = PaddingValues(0.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        )
                     }
                 }
 
                 if (!loading && filtered.isEmpty()) {
                     item(key = "uad-empty") {
-                        Surface(
+                        GlassPillSurface(
                             modifier = Modifier.fillMaxWidth(),
-                            shape = MaterialTheme.shapes.large,
-                            color = MaterialTheme.colorScheme.surfaceContainerLow
+                            shape = RoundedCornerShape(22.dp),
+                            containerColor = GlassPillDefaults.containerColor(alpha = 0.66f),
+                            borderBrush = GlassPillDefaults.containerBorderBrush(),
+                            tonalElevation = 2.dp
                         ) {
                             Column(
                                 modifier = Modifier.padding(24.dp),
@@ -779,6 +801,7 @@ fun DebloaterScreen(
                         DebloatRow(
                             item = item,
                             checked = checked,
+                            modifier = Modifier.animateItem(),
                             onToggleCheck = {
                                 selectedPackages = if (checked) selectedPackages - pkg else selectedPackages + pkg
                             },
@@ -788,12 +811,21 @@ fun DebloaterScreen(
                 }
             }
 
-            AnimatedVisibility(visible = selectedPackages.isNotEmpty() && !batchRunning) {
+            AnimatedVisibility(
+                visible = selectedPackages.isNotEmpty() && !batchRunning,
+                enter = slideInVertically { it } + fadeIn(),
+                exit = slideOutVertically { it } + fadeOut()
+            ) {
                 val selectedItems = items.filter { it.packageInfo.packageName in selectedPackages }.distinctBy { it.packageInfo.packageName }
-                Surface(
-                    tonalElevation = 6.dp,
-                    shadowElevation = 6.dp,
-                    modifier = Modifier.fillMaxWidth()
+                GlassPillSurface(
+                    shape = RoundedCornerShape(24.dp),
+                    containerColor = GlassPillDefaults.containerColor(alpha = 0.86f),
+                    borderBrush = GlassPillDefaults.containerBorderBrush(),
+                    tonalElevation = 8.dp,
+                    shadowElevation = 10.dp,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 8.dp)
                 ) {
                     Row(
                         modifier = Modifier
@@ -854,16 +886,42 @@ fun DebloaterScreen(
 private fun DebloatRow(
     item: DebloatAppItem,
     checked: Boolean,
+    modifier: Modifier = Modifier,
     onToggleCheck: () -> Unit,
     onClick: () -> Unit
 ) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val bgColor by animateColorAsState(
+        targetValue = if (checked) {
+            GlassPillDefaults.activePillColor(useSecondary = false, alpha = 0.24f)
+        } else {
+            GlassPillDefaults.containerColor(alpha = 0.66f)
+        },
+        animationSpec = tween(durationMillis = 180),
+        label = "uadRowBg"
+    )
+    val borderColor by animateColorAsState(
+        targetValue = if (checked) {
+            GlassPillDefaults.activePillBorderColor(useSecondary = false, alpha = 0.65f)
+        } else {
+            GlassPillDefaults.containerBorderColor(alpha = 0.48f)
+        },
+        animationSpec = tween(durationMillis = 180),
+        label = "uadRowBorder"
+    )
     Surface(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick),
-        shape = MaterialTheme.shapes.large,
-        color = if (checked) MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.4f) else MaterialTheme.colorScheme.surfaceContainerLow,
-        border = BorderStroke(OmniTokens.hairlineWidth, OmniTokens.hairlineColor())
+            .bounceScale(interactionSource, pressedScale = 0.985f)
+            .clip(RoundedCornerShape(18.dp))
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                onClick = onClick
+            ),
+        shape = RoundedCornerShape(18.dp),
+        color = bgColor,
+        border = BorderStroke(1.dp, borderColor)
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
@@ -918,7 +976,7 @@ private fun SafetyBadge(safety: UadSafety) {
 
 @Composable
 private fun SmallTag(text: String, bg: Color, fg: Color) {
-    Surface(shape = RoundedCornerShape(6.dp), color = bg) {
+    Surface(shape = CircleShape, color = bg) {
         Text(
             text = text,
             style = MaterialTheme.typography.labelSmall,
