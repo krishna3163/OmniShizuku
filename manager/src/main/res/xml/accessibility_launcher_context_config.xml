@@ -1,8 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
   Launcher long-press context bar. Only long-click events are requested and window content is
-  never read. The service narrows itself to the installed launcher packages in onServiceConnected
-  (the launcher set is only known at run time), so it never listens to ordinary apps.
+  never read. The launcher set is only known at run time, so the service narrows delivery to the
+  installed launcher packages in code and refreshes it when packages change. If no launcher is
+  found, delivery stays unrestricted and each event is checked against the launcher set before
+  its text is read.
 -->
 <accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
     android:accessibilityEventTypes="typeViewLongClicked"
