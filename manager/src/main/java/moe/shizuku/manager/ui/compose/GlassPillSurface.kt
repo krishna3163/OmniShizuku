@@ -23,6 +23,10 @@ object GlassPillDefaults {
         MaterialTheme.colorScheme.outlineVariant.copy(alpha = alpha)
 
     @Composable
+    fun containerBorderBrush(alpha: Float = 0.48f): Brush =
+        SolidColor(containerBorderColor(alpha))
+
+    @Composable
     fun activePillColor(useSecondary: Boolean = false, alpha: Float = 0.22f): Color =
         if (useSecondary) {
             MaterialTheme.colorScheme.secondaryContainer.copy(alpha = alpha)
