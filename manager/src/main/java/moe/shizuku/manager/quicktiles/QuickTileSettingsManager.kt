@@ -177,6 +177,10 @@ object QuickTileSettingsManager {
      * Synchronous wrapper retained for backward compatibility with legacy callers.
      * Prefer [setPrivateDnsModeAsync] when invoking from coroutines or UI layers.
      */
+    @Deprecated(
+        message = "Use setPrivateDnsModeAsync to avoid blocking the calling thread",
+        replaceWith = ReplaceWith("setPrivateDnsModeAsync(mode, specifier, context)")
+    )
     fun setPrivateDnsMode(mode: String, specifier: String? = null, context: Context? = null): Boolean {
         return kotlinx.coroutines.runBlocking {
             setPrivateDnsModeAsync(mode, specifier, context)
