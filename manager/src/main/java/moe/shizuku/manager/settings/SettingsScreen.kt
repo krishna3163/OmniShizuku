@@ -219,7 +219,8 @@ fun SettingsScreen(
     listState: LazyListState = rememberLazyListState(),
     targetSection: SettingsSection? = null,
     onTargetSectionConsumed: (() -> Unit)? = null,
-    onCustomizeNavClick: (() -> Unit)? = null
+    onCustomizeNavClick: (() -> Unit)? = null,
+    onOpenDetail: ((moe.shizuku.manager.ui.Detail) -> Unit)? = null
 ) {
     val context = LocalContext.current
     val activity = context as? Activity
@@ -1109,7 +1110,11 @@ fun SettingsScreen(
                             }
                             GroupDivider()
                             SettingsHubRow(R.drawable.ic_security_24dp, "Hiding & App Visibility", "Apps, packages & debugging signals") {
-                                nav = SettingsNav.Hiding
+                                if (onOpenDetail != null) {
+                                    onOpenDetail(moe.shizuku.manager.ui.Detail.HIDING)
+                                } else {
+                                    nav = SettingsNav.Hiding
+                                }
                             }
                         }
                     }
@@ -1145,7 +1150,11 @@ fun SettingsScreen(
                     item(key = "settings_group_advanced_about") {
                         SettingsGroup(title = "ADVANCED & ABOUT") {
                             SettingsHubRow(R.drawable.ic_settings_outline_24dp, "Plus Suite & Experimental", "Advanced tweaks & compatibility") {
-                                nav = SettingsNav.PlusSuite
+                                if (onOpenDetail != null) {
+                                    onOpenDetail(moe.shizuku.manager.ui.Detail.OMNI_PLUS_SUITE)
+                                } else {
+                                    nav = SettingsNav.PlusSuite
+                                }
                             }
                             GroupDivider()
                             SettingsHubRow(SettingsSection.ABOUT.iconRes, "About OmniShizuku", "Version, licenses & links") {

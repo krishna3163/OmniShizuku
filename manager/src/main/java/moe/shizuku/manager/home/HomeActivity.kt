@@ -851,7 +851,8 @@ abstract class HomeActivity : AppActivity() {
                                     listState = settingsListState,
                                     targetSection = settingsTargetSection,
                                     onTargetSectionConsumed = { settingsTargetSection = null },
-                                    onCustomizeNavClick = { showCustomizeNavSheet = true }
+                                    onCustomizeNavClick = { showCustomizeNavSheet = true },
+                                    onOpenDetail = { activeDetail = it }
                                 )
                             }
                                 }
