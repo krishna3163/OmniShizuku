@@ -520,7 +520,6 @@ fun WifiPasswordsScreen(bottomPadding: Dp, onBack: () -> Unit) {
                                     chips = listOf("All", "Connected", "Secured", "Open / WEP"),
                                     selectedIndex = filterIndex,
                                     onChipSelected = { filterIndex = it },
-                                    scrollable = true,
                                     contentPadding = PaddingValues(0.dp),
                                     modifier = Modifier.fillMaxWidth()
                                 )
