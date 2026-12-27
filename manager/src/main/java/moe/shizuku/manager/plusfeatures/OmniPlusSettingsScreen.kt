@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.AutoAwesome
@@ -38,18 +39,22 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import moe.shizuku.manager.utils.runShellCommand
+import moe.shizuku.manager.service.WatchdogManager
+import moe.shizuku.manager.utils.runShellResult
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -57,17 +62,24 @@ fun OmniPlusSettingsScreen(onBack: () -> Unit, bottomPadding: Dp = 0.dp) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
-    var selectedTab by remember { mutableIntStateOf(0) }
+    var selectedTab by rememberSaveable { mutableIntStateOf(0) }
     var startup by remember { mutableStateOf(OmniPlusPreferences.loadStartup(context)) }
     var rootCompat by remember { mutableStateOf(OmniPlusPreferences.loadRootCompat(context)) }
     var experimental by remember { mutableStateOf(OmniPlusPreferences.loadExperimental(context)) }
-    var showWhatsNew by remember { mutableStateOf(false) }
-    var statusMessage by remember { mutableStateOf<String?>(null) }
-    var customSuDraft by remember(rootCompat.customSuPath) { mutableStateOf(rootCompat.customSuPath) }
+    var showWhatsNew by rememberSaveable { mutableStateOf(false) }
+    var statusMessage by rememberSaveable { mutableStateOf<String?>(null) }
+    var customSuDraft by rememberSaveable { mutableStateOf(rootCompat.customSuPath) }
+    var hiddenPackagesDraft by rememberSaveable { mutableStateOf(rootCompat.hiddenPackagesCsv) }
+    var proxyPortDraft by rememberSaveable { mutableStateOf(startup.localAdbProxyPort.toString()) }
+    var adbTcpBusy by remember { mutableStateOf(false) }
 
     fun updateStartup(next: StartupBehaviorConfig) {
+        val watchdogChanged = next.watchdogEnabled != startup.watchdogEnabled
         startup = next
         OmniPlusPreferences.saveStartup(context, next)
+        if (watchdogChanged) {
+            WatchdogManager.reconcileService(context.applicationContext)
+        }
     }
 
     fun updateRoot(next: RootCompatConfig) {
@@ -80,12 +92,34 @@ fun OmniPlusSettingsScreen(onBack: () -> Unit, bottomPadding: Dp = 0.dp) {
         OmniPlusPreferences.saveExperimental(context, next)
     }
 
-    fun runQuickCmd(label: String, cmd: String) {
+    fun toggleAdbTcp(enable: Boolean) {
+        if (adbTcpBusy) return
+        adbTcpBusy = true
+        val targetPort = if (enable) "5555" else "-1"
+        val cmd = "setprop service.adb.tcp.port $targetPort && stop adbd && start adbd"
         scope.launch {
-            val out = withContext(Dispatchers.IO) {
-                runCatching { runShellCommand(cmd)?.trim() ?: "Failed (Shizuku shell unavailable)" }.getOrElse { it.message ?: "Failed" }
+            try {
+                val result = withContext(Dispatchers.IO) {
+                    runCatching { runShellResult(cmd) }.getOrNull()
+                }
+                if (result != null && result.isSuccess) {
+                    updateStartup(startup.copy(adbTcpOnDeviceEnabled = enable))
+                    statusMessage = if (enable) {
+                        "ADB TCP enabled on port 5555"
+                    } else {
+                        "ADB TCP disabled"
+                    }
+                } else {
+                    val reason = when {
+                        result == null -> "Shizuku shell unavailable or timed out"
+                        result.stderr.isNotBlank() -> result.stderr.take(120)
+                        else -> "Exit code ${result.exitCode}"
+                    }
+                    statusMessage = "ADB TCP toggle failed: $reason"
+                }
+            } finally {
+                adbTcpBusy = false
             }
-            statusMessage = if (out.isBlank()) "$label applied" else "$label: ${out.take(100)}"
         }
     }
 
@@ -112,10 +146,7 @@ fun OmniPlusSettingsScreen(onBack: () -> Unit, bottomPadding: Dp = 0.dp) {
                 tabs.forEachIndexed { idx, title ->
                     Tab(
                         selected = selectedTab == idx,
-                        onClick = {
-                            if (selectedTab != idx) statusMessage = null
-                            selectedTab = idx
-                        },
+                        onClick = { selectedTab = idx },
                         text = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) }
                     )
                 }
@@ -159,9 +190,17 @@ fun OmniPlusSettingsScreen(onBack: () -> Unit, bottomPadding: Dp = 0.dp) {
 
                 when (selectedTab) {
                     0 -> {
+                        item {
+                            Text(
+                                text = "Synced toggles apply immediately to app settings; remaining Plus toggles are preview preferences.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(horizontal = 2.dp, vertical = 4.dp)
+                            )
+                        }
                         item { PlusSection("Startup & recovery") }
-                        item { PlusSwitch("Start on boot", "Requires Android 11+ or root", startup.startOnBoot) { updateStartup(startup.copy(startOnBoot = it)) } }
-                        item { PlusSwitch("Watchdog", "Keep service healthy and restart on crash", startup.watchdogEnabled) { updateStartup(startup.copy(watchdogEnabled = it)) } }
+                        item { PlusSwitch("Start on boot", "Synced · Requires Android 11+ or root", startup.startOnBoot) { updateStartup(startup.copy(startOnBoot = it)) } }
+                        item { PlusSwitch("Watchdog", "Synced · Keep service healthy & reconcile NightDog", startup.watchdogEnabled) { updateStartup(startup.copy(watchdogEnabled = it)) } }
                         item { PlusSwitch("Restart automatically", "Auto-restart when service stops unexpectedly", startup.restartAutomatically) { updateStartup(startup.copy(restartAutomatically = it)) } }
                         item { PlusSwitch("Restart after an update", "Keep connected apps working after app updates", startup.restartAfterUpdate) { updateStartup(startup.copy(restartAfterUpdate = it)) } }
                         item { PlusSwitch("Allow automation apps", "Allow Tasker/Locale-compatible triggers", startup.allowAutomationApps) { updateStartup(startup.copy(allowAutomationApps = it)) } }
@@ -174,17 +213,40 @@ fun OmniPlusSettingsScreen(onBack: () -> Unit, bottomPadding: Dp = 0.dp) {
                         item { PlusSwitch("Numerical pairing keyboard", "Use number keypad for pairing codes", startup.numericalPairingKeyboard) { updateStartup(startup.copy(numericalPairingKeyboard = it)) } }
                         item { PlusSwitch("Legacy pairing", "Enter pairing code in a dialog", startup.legacyPairingDialog) { updateStartup(startup.copy(legacyPairingDialog = it)) } }
                         item {
-                            PlusSwitch("On-device ADB over TCP (5555)", "Enable ADB TCP mode directly", startup.adbTcpOnDeviceEnabled) {
-                                updateStartup(startup.copy(adbTcpOnDeviceEnabled = it))
-                                if (it) {
-                                    runQuickCmd("ADB TCP enabled", "setprop service.adb.tcp.port 5555")
-                                } else {
-                                    runQuickCmd("ADB TCP disabled", "setprop service.adb.tcp.port -1")
-                                }
+                            PlusSwitch(
+                                title = "On-device ADB over TCP (5555)",
+                                subtitle = if (adbTcpBusy) "Restarting adbd..." else "Enable ADB TCP mode directly (restarts adbd)",
+                                checked = startup.adbTcpOnDeviceEnabled,
+                                enabled = !adbTcpBusy
+                            ) { enable ->
+                                toggleAdbTcp(enable)
                             }
                         }
                         item { PlusSwitch("Bypass Wi-Fi check for WADB", "Allow loopback or mobile-data ADB start", startup.bypassWifiCheckForWadb) { updateStartup(startup.copy(bypassWifiCheckForWadb = it)) } }
-                        item { PlusSwitch("Local ADB Proxy Server (15555)", "Emulate local ADB server on port ${startup.localAdbProxyPort}", startup.localAdbProxyEnabled) { updateStartup(startup.copy(localAdbProxyEnabled = it)) } }
+                        item { PlusSwitch("Local ADB Proxy Server (${startup.localAdbProxyPort})", "Emulate local ADB server on port ${startup.localAdbProxyPort}", startup.localAdbProxyEnabled) { updateStartup(startup.copy(localAdbProxyEnabled = it)) } }
+                        item {
+                            val parsedPort = proxyPortDraft.trim().toIntOrNull()
+                            val portValid = parsedPort != null && OmniPlusValidators.isValidProxyPort(parsedPort)
+                            OutlinedTextField(
+                                value = proxyPortDraft,
+                                onValueChange = { next ->
+                                    proxyPortDraft = next.filter { it.isDigit() }.take(5)
+                                    val candidate = proxyPortDraft.toIntOrNull()
+                                    if (candidate != null && OmniPlusValidators.isValidProxyPort(candidate)) {
+                                        updateStartup(startup.copy(localAdbProxyPort = candidate))
+                                    }
+                                },
+                                label = { Text("Local ADB Proxy Port") },
+                                placeholder = { Text("15555") },
+                                isError = !portValid,
+                                supportingText = {
+                                    Text(if (portValid) "Valid port range: 1024–65535" else "Enter a port between 1024 and 65535")
+                                },
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
                         item { PlusSwitch("Auto-disable USB debugging", "Turn off USB debugging when stopping", startup.autoDisableUsbDebugging) { updateStartup(startup.copy(autoDisableUsbDebugging = it)) } }
 
                         item { PlusSection("Network security & App safety") }
@@ -242,18 +304,25 @@ fun OmniPlusSettingsScreen(onBack: () -> Unit, bottomPadding: Dp = 0.dp) {
                         item { PlusSwitch("Dhizuku mode", "Delegate Device Owner privileges", rootCompat.dhizukuModeEnabled) { updateRoot(rootCompat.copy(dhizukuModeEnabled = it)) } }
                         item { PlusSwitch("App Cloaking & Stealth Shield", "Hide selected packages from scanners", rootCompat.appCloakingShield) { updateRoot(rootCompat.copy(appCloakingShield = it)) } }
                         item {
-                            val rawTokens = rootCompat.hiddenPackagesCsv.split(",").map { it.trim() }.filter { it.isNotEmpty() }
-                            val validPackages = OmniPlusValidators.parseHiddenPackages(rootCompat.hiddenPackagesCsv)
+                            val rawTokens = hiddenPackagesDraft.split(",").map { it.trim() }.filter { it.isNotEmpty() }
+                            val validPackages = OmniPlusValidators.parseHiddenPackages(hiddenPackagesDraft)
                             val hasInvalid = rawTokens.size > validPackages.size
                             OutlinedTextField(
-                                value = rootCompat.hiddenPackagesCsv,
-                                onValueChange = { updateRoot(rootCompat.copy(hiddenPackagesCsv = it)) },
+                                value = hiddenPackagesDraft,
+                                onValueChange = { next ->
+                                    hiddenPackagesDraft = next
+                                    val tokens = next.split(",").map { it.trim() }.filter { it.isNotEmpty() }
+                                    val valid = OmniPlusValidators.parseHiddenPackages(next)
+                                    if (tokens.size == valid.size) {
+                                        updateRoot(rootCompat.copy(hiddenPackagesCsv = valid.joinToString(", ")))
+                                    }
+                                },
                                 label = { Text("Hidden Packages (comma-separated)") },
                                 placeholder = { Text("moe.shizuku.privileged.api") },
                                 isError = hasInvalid,
                                 supportingText = {
                                     val msg = if (hasInvalid) {
-                                        "${validPackages.size} valid; ${rawTokens.size - validPackages.size} invalid entry ignored"
+                                        "${validPackages.size} valid; ${rawTokens.size - validPackages.size} invalid entry not saved"
                                     } else {
                                         "${validPackages.size} package(s) active"
                                     }
@@ -288,12 +357,15 @@ fun OmniPlusSettingsScreen(onBack: () -> Unit, bottomPadding: Dp = 0.dp) {
 
                         item { PlusSection("Dock style") }
                         item {
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Row(
+                                modifier = Modifier.horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
                                 DockStyle.entries.forEach { d ->
                                     FilterChip(
                                         selected = experimental.dockStyle == d,
                                         onClick = { updateExp(experimental.copy(dockStyle = d)) },
-                                        label = { Text(d.label) }
+                                        label = { Text(d.label, maxLines = 1, overflow = TextOverflow.Ellipsis) }
                                     )
                                 }
                             }
@@ -372,12 +444,16 @@ private fun PlusSwitch(
     title: String,
     subtitle: String,
     checked: Boolean,
+    enabled: Boolean = true,
     onCheckedChange: (Boolean) -> Unit
 ) {
+    val cardShape = RoundedCornerShape(14.dp)
     Surface(
-        shape = RoundedCornerShape(14.dp),
+        shape = cardShape,
         color = MaterialTheme.colorScheme.surfaceContainerLow,
-        modifier = Modifier.clickable { onCheckedChange(!checked) }
+        modifier = Modifier
+            .clip(cardShape)
+            .clickable(enabled = enabled) { onCheckedChange(!checked) }
     ) {
         Row(
             modifier = Modifier
@@ -390,7 +466,7 @@ private fun PlusSwitch(
                 Text(title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
                 Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            Switch(checked = checked, onCheckedChange = onCheckedChange)
+            Switch(checked = checked, onCheckedChange = onCheckedChange, enabled = enabled)
         }
     }
 }
