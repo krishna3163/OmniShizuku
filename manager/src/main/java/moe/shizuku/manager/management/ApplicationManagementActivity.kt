@@ -9,6 +9,7 @@ import moe.shizuku.manager.ui.components.actions.OmniTonalButton
 import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageInfo
+import android.net.Uri
 import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.compose.setContent
@@ -16,7 +17,9 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -62,6 +65,10 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
+import moe.shizuku.manager.labs.common.LabOperationResult
+import moe.shizuku.manager.labs.freezer.FreezerRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -535,6 +542,7 @@ class ApplicationManagementActivity : AppActivity() {
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun AppPermissionRow(
     entry: AppEntry,
@@ -557,6 +565,9 @@ private fun AppPermissionRow(
         applicationInfo.loadIcon(pm).toBitmap(width = 96, height = 96).asImageBitmap()
     }
     val requiresRoot = applicationInfo.requiresRoot()
+    val scope = rememberCoroutineScope()
+    var menuOpen by remember { mutableStateOf(false) }
+    var frozen by remember(packageName, tick) { mutableStateOf(isAppFrozen(context, packageName)) }
 
     fun makePermanent() {
         try {
@@ -578,7 +589,10 @@ private fun AppPermissionRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = { onOpenDetail(packageName) })
+            .combinedClickable(
+                onClick = { onOpenDetail(packageName) },
+                onLongClick = { menuOpen = true }
+            )
             .semantics(mergeDescendants = true) {
                 this.stateDescription = if (granted) "Allowed" else "Denied"
             }
@@ -658,9 +672,57 @@ private fun AppPermissionRow(
                 onCheckedChange = null
             )
         }
+        DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.app_menu_info)) },
+                onClick = {
+                    menuOpen = false
+                    FreezerRepository.openAppInfo(context, packageName)
+                }
+            )
+            DropdownMenuItem(
+                text = {
+                    Text(stringResource(if (frozen) R.string.app_menu_unfreeze else R.string.app_menu_freeze))
+                },
+                onClick = {
+                    menuOpen = false
+                    scope.launch {
+                        val res = if (frozen) {
+                            FreezerRepository.defrostPackage(context, packageName)
+                        } else {
+                            FreezerRepository.freezePackage(context, packageName)
+                        }
+                        val msg = when (res) {
+                            is LabOperationResult.Success -> res.message
+                            is LabOperationResult.Failure -> res.message
+                        }
+                        Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+                        frozen = isAppFrozen(context, packageName)
+                    }
+                }
+            )
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.app_menu_uninstall)) },
+                onClick = {
+                    menuOpen = false
+                    runCatching {
+                        context.startActivity(
+                            Intent(Intent.ACTION_DELETE, Uri.parse("package:$packageName"))
+                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        )
+                    }
+                }
+            )
+        }
     }
 }
 
 private fun ApplicationInfo.requiresRoot(): Boolean {
     return metaData?.getBoolean("moe.shizuku.client.V3_REQUIRES_ROOT") == true
 }
+
+private fun isAppFrozen(context: android.content.Context, packageName: String): Boolean =
+    runCatching {
+        val ai = context.packageManager.getApplicationInfo(packageName, 0)
+        !ai.enabled || (ai.flags and ApplicationInfo.FLAG_SUSPENDED) != 0
+    }.getOrDefault(false)
