@@ -1073,7 +1073,7 @@ private fun SystemAuditTab(bottomPadding: Dp) {
         }.take(25)
         items(filteredCmds.size) { idx ->
             val cmd = filteredCmds[idx].command.replace(
-                Regex("""(?i)(token|password|passwd|secret|key|auth)=([^\s]+)"""),
+                LOG_SECRET_REDACT_REGEX,
                 "$1=***"
             )
             Text(
@@ -1134,6 +1134,9 @@ private val SHIZUKU_TAGS = listOf(
  * came from, and one of these tags is written by every app that embeds the API.
  */
 private val LOGCAT = Regex("""^\s*(\d+\.\d+)\s+(\d+)\s+\d+\s+([VDIWEF])\s+(.+?):\s?(.*)$""")
+private val LOG_SECRET_REDACT_REGEX by lazy(LazyThreadSafetyMode.PUBLICATION) {
+    Regex("""(?i)(token|password|passwd|secret|key|auth)=([^\s]+)""")
+}
 
 private val OWN_TAGS = listOf(AppConstants.TAG, "ShizukuWatchdog", "ShizukuStateMachine")
 

@@ -902,7 +902,7 @@ fun SoundMasterScreen(
                             }
                         }
 
-                        val queryTokens = autoEqQuery.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
+                        val queryTokens = autoEqQuery.trim().split(SOUND_MASTER_WHITESPACE_REGEX).filter { it.isNotEmpty() }
                         val filteredTargets = AutoEqRepository.OFFLINE_PROFILES.filter { target ->
                             val matchesSource = autoEqSourceFilter == "All" ||
                                 target.source.contains(autoEqSourceFilter, ignoreCase = true)
@@ -1584,3 +1584,5 @@ private fun AutoEqPreviewCurve(
         )
     }
 }
+
+private val SOUND_MASTER_WHITESPACE_REGEX by lazy(LazyThreadSafetyMode.PUBLICATION) { Regex("\\s+") }
