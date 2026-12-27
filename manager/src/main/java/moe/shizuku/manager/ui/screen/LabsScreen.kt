@@ -115,7 +115,6 @@ import moe.shizuku.manager.ui.Detail
 import moe.shizuku.manager.ui.component.FeaturePlateIcon
 import androidx.compose.ui.graphics.SolidColor
 import moe.shizuku.manager.ui.compose.BouncyFilterChip
-import moe.shizuku.manager.ui.compose.GlassPillSurface
 import moe.shizuku.manager.ui.component.ScrollToTopButton
 import moe.shizuku.manager.ui.component.SegmentedCard
 import moe.shizuku.manager.ui.component.SegmentedListItem
@@ -487,14 +486,6 @@ fun LabsScreen(
                 category = LabCategory.SYSTEM_CONTROLS,
                 searchTerms = "omni plus suite startup root compat experimental",
                 labelString = "Plus Suite & Experimental",
-                isBeta = true
-            ),
-            LabEntry(
-                icon = Icons.Outlined.Speed,
-                detail = Detail.GAME_BOOST,
-                category = LabCategory.SYSTEM_CONTROLS,
-                searchTerms = "game boost optimize preset refresh rate animation blur touch dns vulkan recording heat alert",
-                labelString = "Game Boost & Optimize",
                 isBeta = true
             ),
             LabEntry(
@@ -2242,6 +2233,24 @@ private fun openCompanionTool(context: Context, packageName: String, releaseUrl:
     } catch (e: ActivityNotFoundException) {
         Toast.makeText(context, R.string.lab_companion_open_failed, Toast.LENGTH_LONG).show()
     }
+}
+
+@Composable
+private fun GlassPillSurface(
+    modifier: Modifier = Modifier,
+    containerColor: androidx.compose.ui.graphics.Color,
+    borderBrush: androidx.compose.ui.graphics.Brush,
+    tonalElevation: androidx.compose.ui.unit.Dp = 0.dp,
+    content: @Composable () -> Unit
+) {
+    Surface(
+        modifier = modifier,
+        shape = CircleShape,
+        color = containerColor,
+        border = BorderStroke(1.dp, borderBrush),
+        tonalElevation = tonalElevation,
+        content = content
+    )
 }
 
 @Composable
