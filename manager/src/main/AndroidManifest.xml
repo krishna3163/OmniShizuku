@@ -842,6 +842,20 @@
         <service android:name=".tile.SettingsAboutPhoneTileService" android:icon="@drawable/ic_tile_about_phone" android:label="@string/tile_settings_about_phone" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE" android:exported="true"><intent-filter><action android:name="android.service.quicksettings.action.QS_TILE"/></intent-filter></service>
 
 
+        <!-- Opt-in launcher long-press bar. Own narrow service: only the default launcher's events are delivered. -->
+        <service
+            android:name=".launchercontext.LauncherContextAccessibilityService"
+            android:label="@string/launcher_context_accessibility_label"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/accessibility_launcher_context_config" />
+        </service>
+
         <!-- Essentials Accessibility & Notification Listener Services (#1895/#1899 parity) -->
         <service
             android:name=".essentials.service.EssentialsAccessibilityService"

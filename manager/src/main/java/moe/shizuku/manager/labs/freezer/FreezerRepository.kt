@@ -41,6 +41,21 @@ object FreezerRepository {
     private const val KEY_STATE_JSON = "freezer_state_v1"
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
 
+    /**
+     * True when freezing or restoring [packageName] must go through the Freezer screen: a Freezer
+     * PIN or biometric lock is set, or it is a system app and system-app confirmation is on.
+     * Shortcuts that act without that screen (the App Management menu, the launcher bar) must
+     * check this first. Unreadable state counts as locked.
+     */
+    fun requiresFreezerScreen(context: Context, packageName: String): Boolean {
+        val security = runCatching { loadState(context).securityConfig }.getOrNull() ?: return true
+        val isSystem = runCatching {
+            (context.packageManager.getApplicationInfo(packageName, 0).flags and
+                android.content.pm.ApplicationInfo.FLAG_SYSTEM) != 0
+        }.getOrDefault(true)
+        return security.pinEnabled || security.biometricEnabled || (isSystem && security.confirmSystemApps)
+    }
+
     fun loadState(context: Context): FreezerStateStore {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         val raw = prefs.getString(KEY_STATE_JSON, null) ?: return FreezerStateStore()

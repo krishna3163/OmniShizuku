@@ -27,7 +27,6 @@ import moe.shizuku.manager.tuner.ImmersivePerApp
 import moe.shizuku.manager.tuner.RotationPerApp
 import moe.shizuku.manager.essentials.IslandService
 import moe.shizuku.manager.essentials.ShutUpController
-import moe.shizuku.manager.launchercontext.LauncherContextBar
 import rikka.shizuku.Shizuku
 
 /**
@@ -43,7 +42,6 @@ class EssentialsAccessibilityService : AccessibilityService() {
     private var flashlightPulse: FlashlightPulseController? = null
     private var buttonRemap: ButtonRemapController? = null
     private var islandOverlay: IslandOverlayController? = null
-    private val launcherBar by lazy { LauncherContextBar(this) }
 
     @Volatile
     private var torchEnabled = false
@@ -118,10 +116,6 @@ class EssentialsAccessibilityService : AccessibilityService() {
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         if (event == null) return
-        if (event.eventType == AccessibilityEvent.TYPE_VIEW_LONG_CLICKED) {
-            runCatching { launcherBar.onEvent(event) }
-            return
-        }
         val pkg = event.packageName?.toString().orEmpty()
         if (event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
             buttonRemap?.isVolumeDialogVisible =
@@ -175,7 +169,6 @@ class EssentialsAccessibilityService : AccessibilityService() {
 
     private fun cleanup() {
         if (instance === this) instance = null
-        runCatching { launcherBar.destroy() }
         mainHandler.removeCallbacksAndMessages(null)
         autoDndScope.cancel()
         runCatching { unregisterReceiver(screenReceiver) }

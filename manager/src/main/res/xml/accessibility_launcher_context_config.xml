@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Launcher long-press bar, in its own service so the Essentials service keeps its narrow
+  capabilities. Only long-click events are requested. Window content is enabled only so the bar
+  can read the pressed icon's position; the code reads nothing else. The default launcher is only
+  known at run time, so the service narrows delivery to it in code and refreshes that when
+  packages change; until it is known, only this app's own events are delivered.
+-->
+<accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
+    android:accessibilityEventTypes="typeViewLongClicked"
+    android:accessibilityFeedbackType="feedbackGeneric"
+    android:canRetrieveWindowContent="true"
+    android:description="@string/launcher_context_accessibility_description"
+    android:notificationTimeout="100" />

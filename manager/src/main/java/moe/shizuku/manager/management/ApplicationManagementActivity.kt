@@ -681,6 +681,14 @@ private fun AppPermissionRow(
                 if (uid / 100000 == 0) {
                     IconButton(onClick = {
                         menuOpen = false
+                        if (FreezerRepository.requiresFreezerScreen(context, packageName)) {
+                            Toast.makeText(
+                                context,
+                                context.getString(R.string.app_menu_freezer_locked),
+                                Toast.LENGTH_SHORT
+                            ).show()
+                            return@IconButton
+                        }
                         scope.launch {
                             val res = if (frozen) {
                                 FreezerRepository.defrostPackage(context, packageName)
@@ -748,7 +756,7 @@ private fun ApplicationInfo.requiresRoot(): Boolean {
 }
 
 private fun isAppFrozen(context: android.content.Context, packageName: String): Boolean =
-    packageName in FreezerRepository.managedFrozenPackages.value || runCatching {
+    packageName in FreezerRepository.loadState(context).managedFrozenPackages || runCatching {
         val ai = context.packageManager.getApplicationInfo(packageName, 0)
         !ai.enabled || (ai.flags and ApplicationInfo.FLAG_SUSPENDED) != 0
     }.getOrDefault(false)

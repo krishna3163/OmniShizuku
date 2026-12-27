@@ -33,16 +33,18 @@ import moe.shizuku.manager.R
 import moe.shizuku.manager.authorization.AuthorizationManager
 import moe.shizuku.manager.labs.common.LabOperationResult
 import moe.shizuku.manager.labs.freezer.FreezerRepository
+import moe.shizuku.manager.management.AppDetailActivity
 import moe.shizuku.manager.security.AuthManager
 import moe.shizuku.manager.security.SecuritySettings
 import rikka.shizuku.Shizuku
 
 /**
- * Long-press icons for the user's default home launcher. Hosted by the Essentials accessibility
- * service, so OmniShizuku needs no extra accessibility service for it.
+ * Long-press icons for the user's default home launcher, driven by its own narrowly scoped
+ * accessibility service (LauncherContextAccessibilityService).
  *
  * A long-press on an app icon shows a small bar next to that icon: the app's own icon, then a
- * snowflake or sun (Freeze / Unfreeze) and a shield (Allow / Revoke Shizuku access). One tap acts.
+ * snowflake or sun (Freeze / Unfreeze) and a shield. One tap freezes, unfreezes or revokes; the
+ * shield opens the app in OmniShizuku to allow access, where the name is shown and consent asked.
  * Launchers draw their own menu and offer apps no way to extend it, so this is a bar beside that
  * menu, not part of it.
  *
@@ -171,7 +173,8 @@ class LauncherContextBar(private val service: AccessibilityService) {
                 WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
             PixelFormat.TRANSLUCENT
         ).apply {
-            gravity = Gravity.TOP or Gravity.START
+            // LEFT, not START: x is measured from the left edge of the screen in every layout direction.
+            gravity = Gravity.TOP or Gravity.LEFT
             if (anchor != null) {
                 // Centered on the pressed icon, below it when there is room, otherwise above.
                 x = (anchor.centerX() - width / 2).coerceIn(0, (metrics.widthPixels - width).coerceAtLeast(0))
@@ -233,11 +236,7 @@ class LauncherContextBar(private val service: AccessibilityService) {
     }
 
     private fun freezeLocked(info: ApplicationInfo): Boolean {
-        if (appOpenLocked()) return true
-        val security = runCatching { FreezerRepository.loadState(service).securityConfig }.getOrNull()
-            ?: return true
-        val isSystem = (info.flags and ApplicationInfo.FLAG_SYSTEM) != 0
-        return security.pinEnabled || security.biometricEnabled || (isSystem && security.confirmSystemApps)
+        return appOpenLocked() || FreezerRepository.requiresFreezerScreen(service, info.packageName)
     }
 
     // ---- Actions ------------------------------------------------------------------------------------
@@ -267,18 +266,27 @@ class LauncherContextBar(private val service: AccessibilityService) {
             openManagerForConfirmation()
             return
         }
+        if (!granted) {
+            // Granting is never done from the bar. The bar sits where launchers draw their own
+            // menus and is matched by label, so one stray tap must not hand out Shizuku access.
+            // The app's detail screen in OmniShizuku shows the name and asks there.
+            toast(service.getString(R.string.launcher_context_confirm_in_app))
+            val detail = Intent(service, AppDetailActivity::class.java)
+                .putExtra(AppDetailActivity.EXTRA_PACKAGE_NAME, targetPackage)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            runCatching { service.startActivity(detail) }
+            return
+        }
         scope.launch {
             val message = withContext(Dispatchers.IO) {
                 if (!runCatching { Shizuku.pingBinder() }.getOrDefault(false)) {
                     return@withContext service.getString(R.string.launcher_context_service_not_running)
                 }
                 try {
-                    val changed = if (granted) AuthorizationManager.revoke(targetPackage, uid)
-                    else AuthorizationManager.grant(targetPackage, uid)
-                    when {
-                        !changed -> service.getString(R.string.launcher_context_failed)
-                        granted -> service.getString(R.string.launcher_context_access_revoked)
-                        else -> service.getString(R.string.launcher_context_access_granted)
+                    if (AuthorizationManager.revoke(targetPackage, uid)) {
+                        service.getString(R.string.launcher_context_access_revoked)
+                    } else {
+                        service.getString(R.string.launcher_context_failed)
                     }
                 } catch (_: SecurityException) {
                     service.getString(R.string.launcher_context_not_allowed)
