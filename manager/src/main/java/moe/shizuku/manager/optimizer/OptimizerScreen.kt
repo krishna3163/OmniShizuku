@@ -1258,7 +1258,7 @@ fun OptimizerScreen(
                         Button(
                             onClick = { confirmingAction = "compile:${compileTarget.trim()}" },
                             enabled = !busy &&
-                                compileTarget.trim().matches(Regex("[A-Za-z0-9_]+(?:\\.[A-Za-z0-9_]+)+")),
+                                compileTarget.trim().matches(OPTIMIZER_PACKAGE_REGEX),
                             modifier = Modifier.fillMaxWidth()
                         ) { Text(if (busy) "Working…" else "Compile app") }
                     }
@@ -1826,4 +1826,8 @@ private fun batteryHealth(health: Int): String = when (health) {
     android.os.BatteryManager.BATTERY_HEALTH_COLD -> "too cold"
     android.os.BatteryManager.BATTERY_HEALTH_UNSPECIFIED_FAILURE -> "health failure"
     else -> "health unknown"
+}
+
+private val OPTIMIZER_PACKAGE_REGEX by lazy(LazyThreadSafetyMode.PUBLICATION) {
+    Regex("[A-Za-z0-9_]+(?:\\.[A-Za-z0-9_]+)+")
 }
