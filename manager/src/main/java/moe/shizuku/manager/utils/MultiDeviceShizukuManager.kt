@@ -7,6 +7,11 @@ import android.os.Build
 import android.provider.Settings
 import android.text.format.Formatter
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -110,24 +115,34 @@ object MultiDeviceShizukuManager {
         val localDevice = getLocalDevice(context)
         if (localDevice != null) discovered.add(localDevice)
 
-        // Scan local network for ADB wireless devices (common ports)
+        // Scan local network concurrently with a bounded semaphore so discovery completes quickly
         val networkPrefix = getLocalNetworkPrefix(context)
         if (networkPrefix != null) {
             val commonPorts = listOf(5555, 5556, 5557, 5558, 5559, 5560, 5561, 5562, 5563, 5564, 5565)
-            for (i in 1..254) {
-                val ip = "$networkPrefix.$i"
-                for (port in commonPorts) {
-                    if (isPortOpen(ip, port, 200)) {
-                        discovered.add(ShizukuDevice(
-                            name = "Device at $ip",
-                            host = ip,
-                            port = port,
-                            transport = TransportType.WIRELESS,
-                            paired = false,
-                        ))
+            val semaphore = Semaphore(64)
+            val found = coroutineScope {
+                (1..254).flatMap { i ->
+                    val ip = "$networkPrefix.$i"
+                    commonPorts.map { port ->
+                        async {
+                            semaphore.withPermit {
+                                if (isPortOpen(ip, port, 150)) {
+                                    ShizukuDevice(
+                                        name = "Device at $ip",
+                                        host = ip,
+                                        port = port,
+                                        transport = TransportType.WIRELESS,
+                                        paired = false,
+                                    )
+                                } else {
+                                    null
+                                }
+                            }
+                        }
                     }
-                }
+                }.awaitAll().filterNotNull()
             }
+            discovered.addAll(found)
         }
 
         discovered
@@ -166,7 +181,7 @@ object MultiDeviceShizukuManager {
     }
 
     private fun getLocalNetworkPrefix(context: Context): String? {
-        val wifiManager = context.getSystemService(Context.WIFI_SERVICE) as WifiManager
+        val wifiManager = context.applicationContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager ?: return null
         val ipAddress = wifiManager.connectionInfo.ipAddress
         if (ipAddress == 0) return null
         
@@ -177,10 +192,10 @@ object MultiDeviceShizukuManager {
 
     private fun isPortOpen(host: String, port: Int, timeoutMs: Int): Boolean {
         return try {
-            val socket = java.net.Socket()
-            socket.connect(java.net.InetSocketAddress(host, port), timeoutMs)
-            socket.close()
-            true
+            java.net.Socket().use { socket ->
+                socket.connect(java.net.InetSocketAddress(host, port), timeoutMs)
+                true
+            }
         } catch (e: Exception) {
             false
         }
@@ -190,7 +205,11 @@ object MultiDeviceShizukuManager {
 
     internal fun isValidAdbAddress(address: String): Boolean {
         val trimmed = address.trim()
-        return trimmed.isNotEmpty() && !trimmed.startsWith("-") && ADB_ADDRESS_REGEX.matches(trimmed)
+        if (trimmed.isEmpty() || trimmed.startsWith("-") || !ADB_ADDRESS_REGEX.matches(trimmed)) {
+            return false
+        }
+        val port = trimmed.substringAfterLast(':').toIntOrNull() ?: return false
+        return port in 1..65535
     }
 
     private fun runAdbCommand(action: String, address: String): Pair<Boolean, String> {
@@ -281,7 +300,7 @@ object ShizukuHealthMonitor {
     fun recordHealthSnapshot(context: Context, snapshot: HealthSnapshot) {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         val raw = prefs.getString(KEY_HISTORY, null)
-        val history = (raw?.let { json.decodeFromString(snapshotSerializer, it) } ?: emptyList()).toMutableList()
+        val history = (raw?.let { runCatching { json.decodeFromString(snapshotSerializer, it) }.getOrNull() } ?: emptyList()).toMutableList()
         
         history.add(snapshot)
         if (history.size > MAX_HISTORY_SIZE) {
@@ -299,7 +318,7 @@ object ShizukuHealthMonitor {
         } else {
             val sessionStart = prefs.getLong(KEY_SESSION_START, 0L)
             if (sessionStart > 0L) {
-                val sessionDuration = snapshot.timestamp - sessionStart
+                val sessionDuration = (snapshot.timestamp - sessionStart).coerceAtLeast(0L)
                 val totalRuntime = prefs.getLong(KEY_TOTAL_RUNTIME, 0L)
                 prefs.edit()
                     .putLong(KEY_TOTAL_RUNTIME, totalRuntime + sessionDuration)
@@ -321,7 +340,7 @@ object ShizukuHealthMonitor {
     fun getHealthHistory(context: Context): List<HealthSnapshot> {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         val raw = prefs.getString(KEY_HISTORY, null)
-        return raw?.let { json.decodeFromString(snapshotSerializer, it) } ?: emptyList()
+        return raw?.let { runCatching { json.decodeFromString(snapshotSerializer, it) }.getOrNull() } ?: emptyList()
     }
 
     fun getHealthStats(context: Context): HealthStats {

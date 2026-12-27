@@ -18,6 +18,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.Arrangement
@@ -68,6 +69,8 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -122,15 +125,16 @@ fun MultiDeviceShizukuScreen(
     var editingDevice by remember { mutableStateOf<ShizukuDevice?>(null) }
     var showHealthDialog by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
+    val snackbarHostState = remember { SnackbarHostState() }
     
     // Auto-refresh health stats
     LaunchedEffect(Unit) {
         while (true) {
-            delay(30000) // Refresh every 30 seconds
             val snapshot = ShizukuHealthMonitor.collectSnapshot(context)
             ShizukuHealthMonitor.recordHealthSnapshot(context, snapshot)
             healthStats = ShizukuHealthMonitor.getHealthStats(context)
             healthHistory = ShizukuHealthMonitor.getHealthHistory(context)
+            delay(30000) // Refresh every 30 seconds
         }
     }
 
@@ -150,6 +154,7 @@ fun MultiDeviceShizukuScreen(
                 }
             )
         },
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         floatingActionButton = {
             OmniTonalButton(
                 onClick = { 
@@ -167,7 +172,8 @@ fun MultiDeviceShizukuScreen(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(padding)
-                .padding(16.dp),
+                .then(if (devices.isEmpty()) Modifier.verticalScroll(rememberScrollState()) else Modifier)
+                .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 88.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             // Current Shizuku Status
@@ -350,20 +356,29 @@ fun MultiDeviceShizukuScreen(
                                     val success = MultiDeviceShizukuManager.connectToDevice(context, device)
                                     if (success) {
                                         devices = MultiDeviceShizukuManager.loadDevices(context)
+                                        snackbarHostState.showSnackbar("Connected to ${device.displayName}")
+                                    } else {
+                                        snackbarHostState.showSnackbar("Failed to connect to ${device.address} (check ADB & port)")
                                     }
                                     connectingDeviceId = null
                                 }
                             },
                             onDisconnect = {
+                                connectingDeviceId = device.id
                                 scope.launch {
                                     val success = MultiDeviceShizukuManager.disconnectDevice(context, device)
                                     if (success) {
                                         devices = MultiDeviceShizukuManager.loadDevices(context)
+                                        snackbarHostState.showSnackbar("Disconnected from ${device.displayName}")
+                                    } else {
+                                        snackbarHostState.showSnackbar("Failed to disconnect from ${device.address}")
                                     }
+                                    connectingDeviceId = null
                                 }
                             },
                             onRemove = {
                                 devices = MultiDeviceShizukuManager.removeDevice(context, device.id)
+                                activeDeviceId = MultiDeviceShizukuManager.getActiveDeviceId(context)
                             },
                             onEdit = {
                                 editingDevice = device
@@ -505,12 +520,7 @@ private fun DeviceCard(
     connecting: Boolean,
 ) {
     Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(
-                color = if (isActive) androidx.compose.material3.MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f) else androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerHigh,
-                shape = RoundedCornerShape(12.dp)
-            ),
+        modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(
             containerColor = if (isActive) androidx.compose.material3.MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f) else androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerHigh
         )
@@ -645,6 +655,12 @@ private fun AddDeviceDialog(
     var port by remember(initialDevice?.id) { mutableStateOf((initialDevice?.port ?: 5555).toString()) }
     var transportType by remember(initialDevice?.id) { mutableStateOf(initialDevice?.transport ?: MultiDeviceShizukuManager.TransportType.WIRELESS) }
     var authToken by remember(initialDevice?.id) { mutableStateOf(initialDevice?.authToken.orEmpty()) }
+    val trimmedHost = host.trim()
+    val parsedPort = port.trim().toIntOrNull()
+    val isPortValid = parsedPort != null && parsedPort in 1..65535
+    val isHostValid = trimmedHost.isNotEmpty() &&
+        MultiDeviceShizukuManager.isValidAdbAddress("$trimmedHost:${parsedPort ?: 5555}")
+    val canSubmit = isHostValid && isPortValid
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -667,6 +683,10 @@ private fun AddDeviceDialog(
                     onValueChange = { host = it },
                     label = { Text("Host / IP Address") },
                     placeholder = { Text("192.168.1.100") },
+                    isError = host.isNotEmpty() && !isHostValid,
+                    supportingText = if (host.isNotEmpty() && !isHostValid) {
+                        { Text("Enter a valid hostname or IP") }
+                    } else null,
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true
                 )
@@ -675,12 +695,18 @@ private fun AddDeviceDialog(
                     onValueChange = { port = it },
                     label = { Text("Port") },
                     placeholder = { Text("5555") },
+                    isError = port.isNotEmpty() && !isPortValid,
+                    supportingText = if (port.isNotEmpty() && !isPortValid) {
+                        { Text("Port must be between 1 and 65535") }
+                    } else null,
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true
                 )
                 androidx.compose.material3.Text(text = "Transport Type", style = androidx.compose.material3.MaterialTheme.typography.labelMedium)
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     MultiDeviceShizukuManager.TransportType.entries.forEach { type ->
@@ -706,18 +732,21 @@ private fun AddDeviceDialog(
             }
         },
         confirmButton = {
-            OmniTonalButton(onClick = {
-                val device = MultiDeviceShizukuManager.ShizukuDevice(
-                    name = name.trim(),
-                    host = host.trim(),
-                    port = port.toIntOrNull() ?: 5555,
-                    transport = transportType,
-                    authToken = authToken.trim().takeIf { it.isNotBlank() },
-                    paired = false,
-                )
-                onAdd(device)
-            }) {
-                Text("Add Device")
+            OmniTonalButton(
+                enabled = canSubmit,
+                onClick = {
+                    val device = MultiDeviceShizukuManager.ShizukuDevice(
+                        name = name.trim(),
+                        host = trimmedHost,
+                        port = parsedPort ?: 5555,
+                        transport = transportType,
+                        authToken = authToken.trim().takeIf { it.isNotBlank() },
+                        paired = initialDevice?.paired ?: false,
+                    )
+                    onAdd(device)
+                }
+            ) {
+                Text(if (isEditing) "Save" else "Add Device")
             }
         },
         dismissButton = {
@@ -796,26 +825,31 @@ private fun HealthDetailDialog(
                                 verticalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
                                 history.takeLast(20).reversed().forEach { snapshot ->
-                                    Row(
+                                    Column(
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .padding(vertical = 8.dp, horizontal = 4.dp),
-                                        horizontalArrangement = Arrangement.SpaceBetween
+                                            .padding(vertical = 6.dp, horizontal = 4.dp)
                                     ) {
-                                        Text(
-                                            text = android.text.format.DateFormat.format("MM/dd HH:mm", snapshot.timestamp).toString(),
-                                            style = androidx.compose.material3.MaterialTheme.typography.bodySmall
-                                        )
-                                        androidx.compose.material3.Text(
-                                            text = if (snapshot.isRunning) "🟢 Running" else "🔴 Stopped",
-                                            style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
-                                            color = if (snapshot.isRunning) androidx.compose.material3.MaterialTheme.colorScheme.primary else androidx.compose.material3.MaterialTheme.colorScheme.error
-                                        )
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.SpaceBetween
+                                        ) {
+                                            Text(
+                                                text = android.text.format.DateFormat.format("MM/dd HH:mm", snapshot.timestamp).toString(),
+                                                style = androidx.compose.material3.MaterialTheme.typography.bodySmall
+                                            )
+                                            androidx.compose.material3.Text(
+                                                text = if (snapshot.isRunning) "🟢 Running" else "🔴 Stopped",
+                                                style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
+                                                color = if (snapshot.isRunning) androidx.compose.material3.MaterialTheme.colorScheme.primary else androidx.compose.material3.MaterialTheme.colorScheme.error
+                                            )
+                                        }
                                         if (snapshot.lastError != null) {
                                             Text(
                                                 text = "⚠ ${snapshot.lastError}",
                                                 style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
-                                                color = androidx.compose.material3.MaterialTheme.colorScheme.error
+                                                color = androidx.compose.material3.MaterialTheme.colorScheme.error,
+                                                modifier = Modifier.padding(top = 2.dp)
                                             )
                                         }
                                     }
