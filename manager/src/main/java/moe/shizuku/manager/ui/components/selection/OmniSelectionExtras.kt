@@ -54,7 +54,7 @@ fun OmniRadioButton(
             .fillMaxWidth()
             .defaultMinSize(minHeight = OmniDesignTokens.touchTargets.Min)
             .clickable(enabled = enabled, role = Role.RadioButton, onClick = onClick)
-            .omniSemantics(contentDescription = contentDescription, role = Role.RadioButton, enabled = enabled)
+            .omniSemantics(contentDescription = contentDescription, enabled = enabled)
             .padding(
                 horizontal = OmniDesignTokens.spacing.Lg,
                 vertical = OmniDesignTokens.spacing.Sm

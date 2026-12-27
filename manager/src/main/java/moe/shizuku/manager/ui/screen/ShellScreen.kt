@@ -2,6 +2,8 @@
 
 package moe.shizuku.manager.ui.screen
 
+import moe.shizuku.manager.ui.components.feedback.OmniDialog
+
 import moe.shizuku.manager.ui.components.actions.OmniTextButton
 import moe.shizuku.manager.ui.components.communication.OmniSnackbarHost
 import moe.shizuku.manager.ui.theme.OmniMonoTextStyle
@@ -1331,18 +1333,9 @@ private fun NameDialog(
     onConfirm: (String) -> Unit
 ) {
     var name by remember { mutableStateOf(initial) }
-    AlertDialog(
+    OmniDialog(
+        title = title,
         onDismissRequest = onDismiss,
-        title = { Text(title) },
-        text = {
-            OutlinedTextField(
-                value = name,
-                onValueChange = { name = it },
-                modifier = Modifier.fillMaxWidth(),
-                placeholder = { Text(stringResource(R.string.shell_bookmark_name_hint)) },
-                singleLine = true
-            )
-        },
         confirmButton = {
             PillButton(onClick = { onConfirm(name) }) {
                 Text(stringResource(android.R.string.ok))
@@ -1351,7 +1344,15 @@ private fun NameDialog(
         dismissButton = {
             PillButtonQuiet(onClick = onDismiss) { Text(stringResource(android.R.string.cancel)) }
         }
-    )
+    ) {
+        OutlinedTextField(
+            value = name,
+            onValueChange = { name = it },
+            modifier = Modifier.fillMaxWidth(),
+            placeholder = { Text(stringResource(R.string.shell_bookmark_name_hint)) },
+            singleLine = true
+        )
+    }
 }
 
 /**

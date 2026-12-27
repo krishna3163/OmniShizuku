@@ -114,10 +114,13 @@ import moe.shizuku.manager.module.ModuleCatalogException
 import moe.shizuku.manager.module.ModuleRepo
 import moe.shizuku.manager.ui.component.televisionTextInput
 import moe.shizuku.manager.ui.component.PillButton
+import moe.shizuku.manager.ui.components.communication.OmniCircularProgress
+import moe.shizuku.manager.ui.components.containment.OmniCard
+import moe.shizuku.manager.ui.components.containment.OmniCardVariant
+import moe.shizuku.manager.ui.components.feedback.OmniDialog
 import moe.shizuku.manager.ui.component.CollapsingScrollHeader
 import moe.shizuku.manager.ui.component.ScrollToTopButton
 import moe.shizuku.manager.ui.component.rememberScrollHeaderExpanded
-import moe.shizuku.manager.ui.component.PillButtonQuiet
 import moe.shizuku.manager.ui.component.cardOutline
 import moe.shizuku.manager.ui.theme.OmniTokens
 import moe.shizuku.manager.utils.CustomTabsHelper
@@ -759,7 +762,8 @@ fun CatalogScreen(
                         val apkUrl = repo.release?.apkUrl?.takeIf { it.isNotBlank() }
                         val isFavorite = repo.fullName.lowercase(Locale.ROOT) in favoriteIds
 
-                        Card(
+                        OmniCard(
+                            variant = OmniCardVariant.FILLED,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clip(MaterialTheme.shapes.large)
@@ -936,55 +940,55 @@ fun CatalogScreen(
 
     downloadPrompt?.let { repo ->
         val apkUrl = repo.release?.apkUrl.orEmpty()
-        AlertDialog(
+        OmniDialog(
+            title = stringResource(R.string.catalog_download_choice_title),
             onDismissRequest = { downloadPrompt = null },
-            title = { Text(stringResource(R.string.catalog_download_choice_title)) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(stringResource(R.string.catalog_download_choice_message, repo.name))
-                    OmniPrimaryButton(
-                        onClick = {
-                            downloadPrompt = null
-                            installApk(repo, apkUrl)
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                        enabled = installing == null
-                    ) {
-                        Icon(Icons.Filled.SystemUpdate, contentDescription = null)
-                        Text(stringResource(R.string.catalog_install_now), modifier = Modifier.padding(start = 8.dp))
-                    }
-                    OmniTonalButton(
-                        onClick = {
-                            downloadPrompt = null
-                            downloadApk(repo, apkUrl)
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                        enabled = downloading == null
-                    ) {
-                        Icon(Icons.Filled.Download, contentDescription = null)
-                        Text(stringResource(R.string.catalog_save_apk_only), modifier = Modifier.padding(start = 8.dp))
-                    }
-                }
-            },
             confirmButton = {
-                PillButtonQuiet(onClick = { downloadPrompt = null }) {
+                PillButton(onClick = { downloadPrompt = null }) {
                     Text(stringResource(android.R.string.cancel))
                 }
             }
-        )
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(stringResource(R.string.catalog_download_choice_message, repo.name))
+                OmniPrimaryButton(
+                    onClick = {
+                        downloadPrompt = null
+                        installApk(repo, apkUrl)
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    enabled = installing == null
+                ) {
+                    Icon(Icons.Filled.SystemUpdate, contentDescription = null)
+                    Text(stringResource(R.string.catalog_install_now), modifier = Modifier.padding(start = 8.dp))
+                }
+                OmniTonalButton(
+                    onClick = {
+                        downloadPrompt = null
+                        downloadApk(repo, apkUrl)
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    enabled = downloading == null
+                ) {
+                    Icon(Icons.Filled.Download, contentDescription = null)
+                    Text(stringResource(R.string.catalog_save_apk_only), modifier = Modifier.padding(start = 8.dp))
+                }
+            }
+        }
     }
 
     installOutcome?.let { message ->
-        AlertDialog(
+        OmniDialog(
+            title = stringResource(R.string.catalog_apps_title),
             onDismissRequest = { installOutcome = null },
-            title = { Text(stringResource(R.string.catalog_apps_title)) },
-            text = { Text(message) },
             confirmButton = {
                 PillButton(onClick = { installOutcome = null }) {
                     Text(stringResource(android.R.string.ok))
                 }
             }
-        )
+        ) {
+            Text(message)
+        }
     }
 }
 
@@ -1198,9 +1202,8 @@ private fun CatalogDetailsPager(
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Box(contentAlignment = Alignment.Center, modifier = Modifier.size(68.dp)) {
                             if (isInstalling || isDownloading) {
-                                CircularProgressIndicator(
-                                    modifier = Modifier.size(66.dp),
-                                    strokeWidth = 3.dp
+                                OmniCircularProgress(
+                                    modifier = Modifier.size(66.dp)
                                 )
                             }
                             Avatar(repo.avatarUrl)
@@ -1433,7 +1436,7 @@ private fun CatalogDetailsPager(
 
 @Composable
 private fun CatalogMetric(value: String, label: String, modifier: Modifier = Modifier) {
-    Card(modifier = modifier) {
+    OmniCard(variant = OmniCardVariant.FILLED, modifier = modifier) {
         Column(
             Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp)

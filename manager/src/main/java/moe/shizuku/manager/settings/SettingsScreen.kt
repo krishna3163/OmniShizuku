@@ -92,6 +92,9 @@ import moe.shizuku.manager.service.WatchdogManager
 import moe.shizuku.manager.starter.StarterActivity
 import moe.shizuku.manager.utils.CustomTabsHelper
 import moe.shizuku.manager.utils.EnvironmentUtils
+import moe.shizuku.manager.ui.components.communication.OmniCircularProgress
+import moe.shizuku.manager.ui.components.selection.OmniRadioButton
+import moe.shizuku.manager.ui.components.selection.OmniSlider
 import moe.shizuku.manager.ui.compose.GroupDivider
 import moe.shizuku.manager.ui.compose.MonospaceLog
 import moe.shizuku.manager.ui.compose.SectionHeader
@@ -1049,7 +1052,7 @@ fun SettingsScreen(
                                 .padding(vertical = 8.dp, horizontal = 4.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            RadioButton(
+                            OmniRadioButton(
                                 selected = selected,
                                 onClick = {
                                     startupAnimation = preset.id
@@ -1750,7 +1753,7 @@ private fun MotionBlurSliderRow(
             )
         }
     )
-    androidx.compose.material3.Slider(
+    OmniSlider(
         value = sliderValue,
         onValueChange = { sliderValue = it },
         onValueChangeFinished = { onValueChange(sliderValue.toInt()) },
@@ -1960,7 +1963,7 @@ private fun LazyListScope.searchSectionContent(
                                     .padding(vertical = 8.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                RadioButton(
+                                OmniRadioButton(
                                     selected = currentEngine == type,
                                     onClick = {
                                         if (canSelect) {
@@ -2830,7 +2833,7 @@ private fun RecommendationsScreen(onNavigateUp: () -> Unit) {
                         Text(if (isLoading) "Loading…" else "Refresh")
                     }
                     if (isLoading) {
-                        CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+                        OmniCircularProgress(modifier = Modifier.size(20.dp))
                     } else {
                         Text(
                             text = if (isLive) "Live from GitHub" else "Offline",
@@ -3032,7 +3035,7 @@ private fun ChoiceDialog(
                         summary = choice.summary,
                         onClick = { onSelect(index) },
                         trailing = {
-                            RadioButton(
+                            OmniRadioButton(
                                 selected = index == selectedIndex,
                                 onClick = { onSelect(index) }
                             )
