@@ -148,7 +148,10 @@ object FeatureRegistry {
             Detail.ENFORCE_DOZE, Detail.GHOST_NETWORK_CONTROLLER, Detail.SIGNAL_LOCK, Detail.PRIVATE_DNS, Detail.TETHER, Detail.MIXED_AUDIO,
             Detail.SOUND_MASTER, Detail.UNIVERSAL_PIP, Detail.SECURITY, Detail.THEME_PATCHER,
             Detail.SHIZUWALL, Detail.DFROOT, Detail.SHELL,
-            Detail.LOCAL_SHELL, Detail.FILES, Detail.INSTALL
+            Detail.LOCAL_SHELL, Detail.FILES, Detail.INSTALL,
+            Detail.GAME_BOOST, Detail.CUSTOM_HAPTIC, Detail.CUSTOM_SOUND,
+            Detail.VOLUME_BOOSTER, Detail.BASS_BOOSTER, Detail.ADVANCED_GESTURES,
+            Detail.ACTIVE_APP_MONITOR
         )
         return FeatureDefinition(
             id = detail.name.lowercase(),
