@@ -1,8 +1,5 @@
 package moe.shizuku.manager.labs.soundmaster
 
-import moe.shizuku.manager.ai.diagnostics.DiagnosticModule
-import moe.shizuku.manager.ai.diagnostics.OmniErrorCollector
-
 import android.content.Context
 import android.content.SharedPreferences
 import android.media.AudioAttributes
@@ -606,17 +603,7 @@ object SoundMasterEngine {
                 appendLog("System Audio Mode: DynamicsProcessing attached on session 0")
                 return
             }.onFailure { err ->
-                val detail = err.message ?: err.javaClass.simpleName
-                appendLog("DynamicsProcessing session 0 rejected: $detail")
-                runCatching {
-                    OmniErrorCollector.capture(
-                        module = DiagnosticModule.SOUND_MASTER,
-                        operation = "attach_dynamics_processing",
-                        message = "DynamicsProcessing session 0 rejected: $detail",
-                        errorCode = "AUDIO_DSP_ATTACH_FAILED",
-                        throwable = err
-                    )
-                }
+                appendLog("DynamicsProcessing session 0 rejected: ${err.message ?: err.javaClass.simpleName}")
             }
         }
 

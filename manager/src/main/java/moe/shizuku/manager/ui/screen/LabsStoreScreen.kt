@@ -38,6 +38,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.animation.core.animateFloatAsState
@@ -90,9 +91,6 @@ import androidx.compose.foundation.layout.wrapContentSize
 import moe.shizuku.manager.ui.components.actions.OmniOutlinedButton
 import moe.shizuku.manager.ui.components.actions.OmniTonalButton
 import moe.shizuku.manager.ui.components.communication.OmniLinearProgress
-import moe.shizuku.manager.ui.compose.GlassPillDefaults
-import moe.shizuku.manager.ui.compose.GlassPillSurface
-import moe.shizuku.manager.ui.compose.SlidingPillFilterChipRow
 
 private enum class StoreFilter(val label: String) {
     ALL("All"),
@@ -408,15 +406,30 @@ fun LabsStoreScreen(
             }
 
             item(key = "store-filters") {
-                val filters = StoreFilter.entries
-                SlidingPillFilterChipRow(
-                    chips = filters.map { it.label },
-                    selectedIndex = filters.indexOf(selectedFilter).coerceAtLeast(0),
-                    onChipSelected = { idx -> selectedFilter = filters[idx] },
-                    scrollable = true,
-                    contentPadding = PaddingValues(0.dp),
-                    modifier = Modifier.fillMaxWidth()
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    StoreFilter.entries.take(3).forEach { filter ->
+                        FilterChip(
+                            selected = selectedFilter == filter,
+                            onClick = { selectedFilter = filter },
+                            label = { Text(filter.label, maxLines = 1) }
+                        )
+                    }
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    StoreFilter.entries.drop(3).forEach { filter ->
+                        FilterChip(
+                            selected = selectedFilter == filter,
+                            onClick = { selectedFilter = filter },
+                            label = { Text(filter.label, maxLines = 1) }
+                        )
+                    }
+                }
             }
 
             items(items = filteredEntries, key = { it.id }) { entry ->
@@ -685,12 +698,13 @@ private fun PluginCardContent(
                 )
             }
 
-            GlassPillSurface(
-                containerColor = if (entry.isHighTrustStars) {
-                    GlassPillDefaults.activePillColor(useSecondary = false)
+            Surface(
+                color = if (entry.isHighTrustStars) {
+                    MaterialTheme.colorScheme.primaryContainer
                 } else {
-                    GlassPillDefaults.containerColor(alpha = 0.74f)
-                }
+                    MaterialTheme.colorScheme.surfaceVariant
+                },
+                shape = MaterialTheme.shapes.small
             ) {
                 Row(
                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),

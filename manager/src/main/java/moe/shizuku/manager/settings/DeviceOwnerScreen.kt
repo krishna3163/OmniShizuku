@@ -24,7 +24,6 @@ import moe.shizuku.manager.security.SecuritySettings
 import moe.shizuku.manager.ui.compose.MonospaceLog
 import moe.shizuku.manager.ui.compose.SettingsGroup
 import moe.shizuku.manager.ui.compose.SettingsRow
-import moe.shizuku.manager.ui.compose.SlidingPillSegmentedControl
 import rikka.core.util.ClipboardUtils
 import moe.shizuku.manager.ui.components.actions.OmniPrimaryButton
 import moe.shizuku.manager.ui.components.actions.OmniTextButton
@@ -94,17 +93,33 @@ fun DeviceOwnerContent(
 
                 if (!isOwner) {
                     Spacer(modifier = Modifier.height(16.dp))
-                    SlidingPillSegmentedControl(
-                        options = listOf(
-                            stringResource(R.string.device_owner_tab),
-                            stringResource(R.string.profile_owner_tab)
-                        ),
-                        selectedIndex = selectedTab,
-                        onOptionSelected = { selectedTab = it },
-                        modifier = Modifier.fillMaxWidth(),
-                        scrollable = false,
-                        itemHeight = 40.dp
-                    )
+                    TabRow(
+                        selectedTabIndex = selectedTab,
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+                    ) {
+                        Tab(
+                            selected = selectedTab == 0,
+                            onClick = { selectedTab = 0 },
+                            text = {
+                                Text(
+                                    text = stringResource(R.string.device_owner_tab),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        )
+                        Tab(
+                            selected = selectedTab == 1,
+                            onClick = { selectedTab = 1 },
+                            text = {
+                                Text(
+                                    text = stringResource(R.string.profile_owner_tab),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        )
+                    }
 
                     Spacer(modifier = Modifier.height(12.dp))
                     MonospaceLog(text = currentCommand)

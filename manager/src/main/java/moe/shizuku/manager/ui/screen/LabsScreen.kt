@@ -106,6 +106,12 @@ import moe.shizuku.manager.manage.PackageTools
 import moe.shizuku.manager.settings.DeveloperFeatures
 import moe.shizuku.manager.ui.theme.LocalAmoledTheme
 import moe.shizuku.manager.ui.theme.OmniTokens
+import moe.shizuku.manager.ui.components.actions.OmniButton
+import moe.shizuku.manager.ui.components.actions.OmniButtonVariant
+import moe.shizuku.manager.ui.components.communication.OmniCircularProgress
+import moe.shizuku.manager.ui.components.containment.OmniCard
+import moe.shizuku.manager.ui.components.containment.OmniCardVariant
+import moe.shizuku.manager.ui.components.feedback.OmniDialog
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import moe.shizuku.manager.labs.common.LabCapabilityDetector
@@ -115,7 +121,6 @@ import moe.shizuku.manager.ui.Detail
 import moe.shizuku.manager.ui.component.FeaturePlateIcon
 import androidx.compose.ui.graphics.SolidColor
 import moe.shizuku.manager.ui.compose.BouncyFilterChip
-import moe.shizuku.manager.ui.compose.GlassPillSurface
 import moe.shizuku.manager.ui.component.ScrollToTopButton
 import moe.shizuku.manager.ui.component.SegmentedCard
 import moe.shizuku.manager.ui.component.SegmentedListItem
@@ -463,14 +468,16 @@ fun LabsScreen(
             ),
             LabEntry(
                 R.string.tab_ghost_network_controller, Icons.Outlined.CellTower, Detail.GHOST_NETWORK_CONTROLLER,
-                LabCategory.SYSTEM_CONTROLS, "ghost network telephony sim presets scheduling diagnostics"
+                LabCategory.SYSTEM_CONTROLS, "ghost network telephony sim presets scheduling diagnostics",
+                isBeta = true
             ),
             LabEntry(
                 icon = Icons.Outlined.LocationOn,
                 detail = Detail.LOCATION_SIMULATION,
                 category = LabCategory.SYSTEM_CONTROLS,
                 searchTerms = "location simulation mock gps coordinates route saved",
-                labelString = "Location Simulation"
+                labelString = "Location Simulation",
+                isBeta = true
             ),
             LabEntry(
                 icon = Icons.Outlined.CellTower,
@@ -484,7 +491,8 @@ fun LabsScreen(
                 detail = Detail.OMNI_PLUS_SUITE,
                 category = LabCategory.SYSTEM_CONTROLS,
                 searchTerms = "omni plus suite startup root compat experimental",
-                labelString = "Plus Suite & Experimental"
+                labelString = "Plus Suite & Experimental",
+                isBeta = true
             ),
             LabEntry(
                 icon = Icons.Outlined.Speed,
@@ -514,8 +522,33 @@ fun LabsScreen(
                 LabCategory.SYSTEM_CONTROLS, "per app volume soundmaster routing mixer equalizer"
             ),
             LabEntry(
+                R.string.lab_custom_haptic, Icons.Outlined.Speed, Detail.CUSTOM_HAPTIC,
+                LabCategory.SYSTEM_CONTROLS, "custom haptic vibration pattern editor intensity waveform"
+            ),
+            LabEntry(
+                R.string.lab_custom_sound, Icons.AutoMirrored.Outlined.VolumeUp, Detail.CUSTOM_SOUND,
+                LabCategory.SYSTEM_CONTROLS, "custom sound ringtone notification alarm import restore"
+            ),
+            LabEntry(
+                R.string.lab_volume_booster, Icons.AutoMirrored.Outlined.VolumeUp, Detail.VOLUME_BOOSTER,
+                LabCategory.SYSTEM_CONTROLS, "volume booster stream loudness dsp preset history"
+            ),
+            LabEntry(
+                R.string.lab_bass_booster, Icons.Outlined.GraphicEq, Detail.BASS_BOOSTER,
+                LabCategory.SYSTEM_CONTROLS, "bass booster subwoofer equalizer 31hz 62hz 125hz preset"
+            ),
+            LabEntry(
+                R.string.lab_advanced_gestures, Icons.Outlined.Speed, Detail.ADVANCED_GESTURES,
+                LabCategory.SYSTEM_CONTROLS, "back tap twist camera flip dnd shake torch gestures"
+            ),
+            LabEntry(
+                R.string.lab_active_app_monitor, Icons.Outlined.Terminal, Detail.ACTIVE_APP_MONITOR,
+                LabCategory.UTILITIES, "active app monitor pid rss pss memory process cpu"
+            ),
+            LabEntry(
                 R.string.lab_call_recorder, Icons.Outlined.Call, Detail.CALL_RECORDER,
-                LabCategory.SYSTEM_CONTROLS, "call recorder voice audio capture history playback privacy"
+                LabCategory.SYSTEM_CONTROLS, "call recorder voice audio capture history playback privacy",
+                isBeta = true
             ),
             LabEntry(
                 R.string.universalpip, Icons.Outlined.PictureInPictureAlt, Detail.UNIVERSAL_PIP,
@@ -1374,7 +1407,22 @@ fun LabsScreen(
                                                             }
                                                         }
                                                     },
-                                                    headlineContent = { Text(row.label) },
+                                                    headlineContent = {
+                                                        Row(
+                                                            verticalAlignment = Alignment.CenterVertically,
+                                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                                        ) {
+                                                            Text(
+                                                                text = row.label,
+                                                                modifier = Modifier.weight(1f, fill = false),
+                                                                maxLines = 1,
+                                                                overflow = TextOverflow.Ellipsis
+                                                            )
+                                                            if (entry.isBeta) {
+                                                                LabBetaBadge()
+                                                            }
+                                                        }
+                                                    },
                                                     supportingContent = if (plugin != null) {
                                                         {
                                                             Text(
@@ -1390,9 +1438,8 @@ fun LabsScreen(
                                                     } else null,
                                                     trailingContent = {
                                                         if (plugin != null && busyPluginId == plugin.id) {
-                                                            CircularProgressIndicator(
-                                                                modifier = Modifier.size(18.dp),
-                                                                strokeWidth = 2.dp
+                                                            OmniCircularProgress(
+                                                                modifier = Modifier.size(18.dp)
                                                             )
                                                         } else if (plugin?.installed == true) {
                                                             Icon(
@@ -1438,7 +1485,22 @@ fun LabsScreen(
                                                         }
                                                     }
                                                 },
-                                                headlineContent = { Text(row.label) },
+                                                headlineContent = {
+                                                    Row(
+                                                        verticalAlignment = Alignment.CenterVertically,
+                                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                                    ) {
+                                                        Text(
+                                                            text = row.label,
+                                                            modifier = Modifier.weight(1f, fill = false),
+                                                            maxLines = 1,
+                                                            overflow = TextOverflow.Ellipsis
+                                                        )
+                                                        if (entry.isBeta) {
+                                                            LabBetaBadge()
+                                                        }
+                                                    }
+                                                },
                                                 supportingContent = if (plugin != null) {
                                                     {
                                                         Text(
@@ -1454,9 +1516,8 @@ fun LabsScreen(
                                                 } else null,
                                                 trailingContent = {
                                                     if (plugin != null && busyPluginId == plugin.id) {
-                                                        CircularProgressIndicator(
-                                                            modifier = Modifier.size(18.dp),
-                                                            strokeWidth = 2.dp
+                                                        OmniCircularProgress(
+                                                            modifier = Modifier.size(18.dp)
                                                         )
                                                     } else if (plugin?.installed == true) {
                                                         Icon(
@@ -1687,22 +1748,17 @@ fun LabsScreen(
                                     Spacer(Modifier.width(4.dp))
                                     Text("Open")
                                 }
-                                OutlinedButton(
+                                OmniButton(
+                                    text = "Uninstall",
                                     onClick = {
                                         hapticView.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
                                         pendingPluginAction = null
                                         runUninstallPlugin(plugin)
                                     },
-                                    colors = ButtonDefaults.outlinedButtonColors(
-                                        contentColor = MaterialTheme.colorScheme.error
-                                    ),
-                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.error),
+                                    variant = OmniButtonVariant.DESTRUCTIVE,
+                                    leadingIcon = Icons.Outlined.Delete,
                                     modifier = Modifier.weight(1f)
-                                ) {
-                                    Icon(Icons.Outlined.Delete, contentDescription = null, modifier = Modifier.size(16.dp))
-                                    Spacer(Modifier.width(4.dp))
-                                    Text("Uninstall")
-                                }
+                                )
                             }
                             if (!pkgName.isNullOrBlank()) {
                                 OutlinedButton(
@@ -2017,6 +2073,8 @@ private data class LabEntry(
     val custom: CustomLabEntry? = null,
     /** Set only on modular plugins managed through [LabPluginManager]. */
     val plugin: LabPlugin? = null,
+    /** Marks experimental/beta lab items with a visible BETA pill badge. */
+    val isBeta: Boolean = false,
 ) {
     /** Unique across a list of rows, including two custom rows with the same name. */
     fun key(): String = plugin?.let { "plugin:${it.id}" }
@@ -2030,7 +2088,8 @@ private data class LabEntry(
         category: LabCategory,
         searchTerms: String,
         packageName: String? = null,
-        releaseUrl: String? = null
+        releaseUrl: String? = null,
+        isBeta: Boolean = false
     ) : this(
         labelRes = labelRes,
         icon = icon,
@@ -2039,7 +2098,8 @@ private data class LabEntry(
         searchTerms = searchTerms,
         packageName = packageName,
         releaseUrl = releaseUrl,
-        labelString = null
+        labelString = null,
+        isBeta = isBeta
     )
 
     constructor(
@@ -2049,7 +2109,8 @@ private data class LabEntry(
         category: LabCategory,
         searchTerms: String,
         packageName: String? = null,
-        releaseUrl: String? = null
+        releaseUrl: String? = null,
+        isBeta: Boolean = false
     ) : this(
         icon = icon,
         detail = detail,
@@ -2058,7 +2119,8 @@ private data class LabEntry(
         packageName = packageName,
         releaseUrl = releaseUrl,
         labelString = labelString,
-        labelRes = 0
+        labelRes = 0,
+        isBeta = isBeta
     )
 }
 
@@ -2079,12 +2141,16 @@ private fun LabPlugin.asLabEntry(): LabEntry {
         kind == PluginKind.ADB_MODULE -> Icons.Outlined.Layers
         else -> Icons.Outlined.Extension
     }
+    val isBetaPlugin = id == "plugin.shizucallrecorder" ||
+        "callrecorder" in keyLower ||
+        "call recorder" in keyLower
     return LabEntry(
         icon = resolvedIcon,
         category = LabCategory.PLUGINS,
         searchTerms = "$name $description ${definition.packageName.orEmpty()} ${definition.category} plugin ${if (installed) "installed" else "installable"}",
         labelString = name,
-        plugin = this
+        plugin = this,
+        isBeta = isBetaPlugin
     )
 }
 
@@ -2199,6 +2265,43 @@ private fun openCompanionTool(context: Context, packageName: String, releaseUrl:
     }
 }
 
+@Composable
+private fun GlassPillSurface(
+    modifier: Modifier = Modifier,
+    containerColor: androidx.compose.ui.graphics.Color,
+    borderBrush: androidx.compose.ui.graphics.Brush,
+    tonalElevation: androidx.compose.ui.unit.Dp = 0.dp,
+    content: @Composable () -> Unit
+) {
+    Surface(
+        modifier = modifier,
+        shape = CircleShape,
+        color = containerColor,
+        border = BorderStroke(1.dp, borderBrush),
+        tonalElevation = tonalElevation,
+        content = content
+    )
+}
+
+@Composable
+private fun LabBetaBadge(modifier: Modifier = Modifier) {
+    GlassPillSurface(
+        modifier = modifier,
+        containerColor = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.92f),
+        borderBrush = SolidColor(MaterialTheme.colorScheme.tertiary.copy(alpha = 0.45f)),
+        tonalElevation = 1.dp
+    ) {
+        Text(
+            text = "BETA",
+            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onTertiaryContainer,
+            maxLines = 1
+        )
+    }
+}
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun LabGridCard(
@@ -2256,39 +2359,46 @@ private fun LabGridCard(
                         )
                     }
                 }
-                if (isBusy) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(16.dp),
-                        strokeWidth = 2.dp
-                    )
-                } else if (entry.plugin != null && !entry.plugin.installed) {
-                    Icon(
-                        Icons.Outlined.Download,
-                        contentDescription = null,
-                        modifier = Modifier.size(16.dp),
-                        tint = MaterialTheme.colorScheme.primary
-                    )
-                } else if (entry.plugin?.installed == true) {
-                    Icon(
-                        Icons.AutoMirrored.Filled.OpenInNew,
-                        contentDescription = "Open",
-                        modifier = Modifier.size(16.dp),
-                        tint = MaterialTheme.colorScheme.primary
-                    )
-                } else if (entry.packageName != null && entry.releaseUrl != null) {
-                    Icon(
-                        Icons.AutoMirrored.Filled.OpenInNew,
-                        contentDescription = null,
-                        modifier = Modifier.size(16.dp),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                } else {
-                    Icon(
-                        Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    if (entry.isBeta) {
+                        LabBetaBadge()
+                    }
+                    if (isBusy) {
+                        OmniCircularProgress(
+                            modifier = Modifier.size(16.dp)
+                        )
+                    } else if (entry.plugin != null && !entry.plugin.installed) {
+                        Icon(
+                            Icons.Outlined.Download,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp),
+                            tint = MaterialTheme.colorScheme.primary
+                        )
+                    } else if (entry.plugin?.installed == true) {
+                        Icon(
+                            Icons.AutoMirrored.Filled.OpenInNew,
+                            contentDescription = "Open",
+                            modifier = Modifier.size(16.dp),
+                            tint = MaterialTheme.colorScheme.primary
+                        )
+                    } else if (entry.packageName != null && entry.releaseUrl != null) {
+                        Icon(
+                            Icons.AutoMirrored.Filled.OpenInNew,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    } else {
+                        Icon(
+                            Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                 }
             }
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -2342,12 +2452,10 @@ private fun LabsSuiteOverviewCard(
         )
     }
 
-    Card(
+    OmniCard(
+        variant = OmniCardVariant.FILLED,
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(18.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
-        )
+        shape = RoundedCornerShape(18.dp)
     ) {
         Column(
             modifier = Modifier.padding(14.dp),

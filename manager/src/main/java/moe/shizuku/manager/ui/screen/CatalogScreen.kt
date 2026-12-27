@@ -65,6 +65,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -104,9 +105,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import coil.compose.AsyncImage
-import moe.shizuku.manager.module.ui.FullScreenImageViewer
-import moe.shizuku.manager.module.ui.ImageViewerState
-import moe.shizuku.manager.module.ui.ScreenshotGallery
 import moe.shizuku.manager.module.sanitizeStoreDescription
 import moe.shizuku.manager.R
 import moe.shizuku.manager.files.PrivilegedFiles
@@ -116,18 +114,19 @@ import moe.shizuku.manager.module.ModuleCatalogException
 import moe.shizuku.manager.module.ModuleRepo
 import moe.shizuku.manager.ui.component.televisionTextInput
 import moe.shizuku.manager.ui.component.PillButton
+import moe.shizuku.manager.ui.components.communication.OmniCircularProgress
+import moe.shizuku.manager.ui.components.containment.OmniCard
+import moe.shizuku.manager.ui.components.containment.OmniCardVariant
+import moe.shizuku.manager.ui.components.feedback.OmniDialog
 import moe.shizuku.manager.ui.component.CollapsingScrollHeader
 import moe.shizuku.manager.ui.component.ScrollToTopButton
 import moe.shizuku.manager.ui.component.rememberScrollHeaderExpanded
-import moe.shizuku.manager.ui.component.PillButtonQuiet
 import moe.shizuku.manager.ui.component.cardOutline
 import moe.shizuku.manager.ui.theme.OmniTokens
 import moe.shizuku.manager.utils.CustomTabsHelper
 import moe.shizuku.manager.ui.components.actions.OmniPrimaryButton
 import moe.shizuku.manager.ui.components.actions.OmniTonalButton
 import moe.shizuku.manager.ui.components.communication.OmniLinearProgress
-import moe.shizuku.manager.ui.compose.BouncyFilterChip
-import moe.shizuku.manager.ui.compose.GlassPillSurface
 
 /** What a catalog lists. */
 enum class CatalogKind {
@@ -544,19 +543,12 @@ fun CatalogScreen(
             onOpenGitHub = { repo -> CustomTabsHelper.launchUrlOrCopy(context, repo.htmlUrl) },
             installedPackageName = { repo -> installedPackages[repo.fullName] },
             onOpenInstalled = { pkgName ->
-                when (val state = moe.shizuku.manager.module.postinstall.InstalledPackageDetector.resolveApkState(context, pkgName)) {
-                    is moe.shizuku.manager.module.postinstall.StoreInstallationState.InstalledLaunchable -> {
-                        if (!moe.shizuku.manager.module.postinstall.AppLaunchManager.launchApp(context, state.packageName)) {
-                            installOutcome = "Unable to launch $pkgName"
-                        }
-                    }
-                    is moe.shizuku.manager.module.postinstall.StoreInstallationState.InstalledNonLaunchable -> {
-                        moe.shizuku.manager.module.postinstall.AppLaunchManager.openAppInfo(context, state.packageName)
-                        installOutcome = "Opened App Info (no launcher activity) for $pkgName"
-                    }
-                    else -> {
-                        installOutcome = "Package $pkgName is not currently installed"
-                    }
+                val launch = context.packageManager.getLaunchIntentForPackage(pkgName)
+                if (launch != null) {
+                    launch.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                    context.startActivity(launch)
+                } else {
+                    installOutcome = "No launcher activity found for $pkgName"
                 }
             },
             onUninstallInstalled = { repo, pkgName ->
@@ -673,12 +665,12 @@ fun CatalogScreen(
                     .padding(horizontal = 16.dp, vertical = 4.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                BouncyFilterChip(
+                FilterChip(
                     selected = onlyWithApk,
                     onClick = { onlyWithApk = !onlyWithApk },
                     label = { Text(stringResource(R.string.catalog_only_apk)) }
                 )
-                BouncyFilterChip(
+                FilterChip(
                     selected = favoritesOnly,
                     onClick = { favoritesOnly = !favoritesOnly },
                     label = { Text(stringResource(R.string.catalog_favorites)) },
@@ -770,7 +762,8 @@ fun CatalogScreen(
                         val apkUrl = repo.release?.apkUrl?.takeIf { it.isNotBlank() }
                         val isFavorite = repo.fullName.lowercase(Locale.ROOT) in favoriteIds
 
-                        Card(
+                        OmniCard(
+                            variant = OmniCardVariant.FILLED,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clip(MaterialTheme.shapes.large)
@@ -947,55 +940,55 @@ fun CatalogScreen(
 
     downloadPrompt?.let { repo ->
         val apkUrl = repo.release?.apkUrl.orEmpty()
-        AlertDialog(
+        OmniDialog(
+            title = stringResource(R.string.catalog_download_choice_title),
             onDismissRequest = { downloadPrompt = null },
-            title = { Text(stringResource(R.string.catalog_download_choice_title)) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(stringResource(R.string.catalog_download_choice_message, repo.name))
-                    OmniPrimaryButton(
-                        onClick = {
-                            downloadPrompt = null
-                            installApk(repo, apkUrl)
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                        enabled = installing == null
-                    ) {
-                        Icon(Icons.Filled.SystemUpdate, contentDescription = null)
-                        Text(stringResource(R.string.catalog_install_now), modifier = Modifier.padding(start = 8.dp))
-                    }
-                    OmniTonalButton(
-                        onClick = {
-                            downloadPrompt = null
-                            downloadApk(repo, apkUrl)
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                        enabled = downloading == null
-                    ) {
-                        Icon(Icons.Filled.Download, contentDescription = null)
-                        Text(stringResource(R.string.catalog_save_apk_only), modifier = Modifier.padding(start = 8.dp))
-                    }
-                }
-            },
             confirmButton = {
-                PillButtonQuiet(onClick = { downloadPrompt = null }) {
+                PillButton(onClick = { downloadPrompt = null }) {
                     Text(stringResource(android.R.string.cancel))
                 }
             }
-        )
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(stringResource(R.string.catalog_download_choice_message, repo.name))
+                OmniPrimaryButton(
+                    onClick = {
+                        downloadPrompt = null
+                        installApk(repo, apkUrl)
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    enabled = installing == null
+                ) {
+                    Icon(Icons.Filled.SystemUpdate, contentDescription = null)
+                    Text(stringResource(R.string.catalog_install_now), modifier = Modifier.padding(start = 8.dp))
+                }
+                OmniTonalButton(
+                    onClick = {
+                        downloadPrompt = null
+                        downloadApk(repo, apkUrl)
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    enabled = downloading == null
+                ) {
+                    Icon(Icons.Filled.Download, contentDescription = null)
+                    Text(stringResource(R.string.catalog_save_apk_only), modifier = Modifier.padding(start = 8.dp))
+                }
+            }
+        }
     }
 
     installOutcome?.let { message ->
-        AlertDialog(
+        OmniDialog(
+            title = stringResource(R.string.catalog_apps_title),
             onDismissRequest = { installOutcome = null },
-            title = { Text(stringResource(R.string.catalog_apps_title)) },
-            text = { Text(message) },
             confirmButton = {
                 PillButton(onClick = { installOutcome = null }) {
                     Text(stringResource(android.R.string.ok))
                 }
             }
-        )
+        ) {
+            Text(message)
+        }
     }
 }
 
@@ -1069,16 +1062,17 @@ private const val MAX_REPOSITORY_AVATAR_DIMENSION = 512
 
 @Composable
 private fun CatalogMetadataPill(text: String, modifier: Modifier = Modifier) {
-    GlassPillSurface(modifier = modifier) {
-        Text(
-            text = text,
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
-    }
+    Text(
+        text = text,
+        modifier = modifier
+            .clip(RoundedCornerShape(50))
+            .background(MaterialTheme.colorScheme.surfaceVariant)
+            .padding(horizontal = 10.dp, vertical = 6.dp),
+        style = MaterialTheme.typography.labelMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis
+    )
 }
 
 @OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class)
@@ -1208,9 +1202,8 @@ private fun CatalogDetailsPager(
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Box(contentAlignment = Alignment.Center, modifier = Modifier.size(68.dp)) {
                             if (isInstalling || isDownloading) {
-                                CircularProgressIndicator(
-                                    modifier = Modifier.size(66.dp),
-                                    strokeWidth = 3.dp
+                                OmniCircularProgress(
+                                    modifier = Modifier.size(66.dp)
                                 )
                             }
                             Avatar(repo.avatarUrl)
@@ -1395,20 +1388,21 @@ private fun CatalogDetailsPager(
                 // Skip screenshots carousel completely when no screenshots exist in README
                 if (screenshots.isNotEmpty()) {
                     item {
-                        var viewerState by remember { mutableStateOf<ImageViewerState?>(null) }
-                        ScreenshotGallery(
-                            images = screenshots,
-                            itemWidth = 156.dp,
-                            itemHeight = 276.dp,
-                            onImageClick = { idx ->
-                                viewerState = ImageViewerState(images = screenshots, initialIndex = idx)
+                        LazyRow(
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            items(screenshots) { shotUrl ->
+                                AsyncImage(
+                                    model = shotUrl,
+                                    contentDescription = null,
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier
+                                        .width(156.dp)
+                                        .height(276.dp)
+                                        .clip(RoundedCornerShape(14.dp))
+                                )
                             }
-                        )
-                        viewerState?.let { active ->
-                            FullScreenImageViewer(
-                                state = active,
-                                onDismiss = { viewerState = null }
-                            )
                         }
                     }
                 }
@@ -1442,7 +1436,7 @@ private fun CatalogDetailsPager(
 
 @Composable
 private fun CatalogMetric(value: String, label: String, modifier: Modifier = Modifier) {
-    Card(modifier = modifier) {
+    OmniCard(variant = OmniCardVariant.FILLED, modifier = modifier) {
         Column(
             Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp)

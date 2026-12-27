@@ -122,15 +122,9 @@ public abstract class UserServiceManager {
         String tag = options.getString(USER_SERVICE_ARG_TAG);
         String processNameSuffix = options.getString(USER_SERVICE_ARG_PROCESS_NAME);
 
-        if (!className.matches("^[a-zA-Z0-9_.]+$")) {
-            throw new IllegalArgumentException("Illegal characters in className: " + className);
-        }
-        if (processNameSuffix != null && !processNameSuffix.matches("^[a-zA-Z0-9_.-]+$")) {
-            throw new IllegalArgumentException("Illegal characters in processNameSuffix: " + processNameSuffix);
-        }
-        if (tag != null && !tag.matches("^[a-zA-Z0-9_.-]+$")) {
-            throw new IllegalArgumentException("Illegal characters in tag: " + tag);
-        }
+        validateClassName(className);
+        validateProcessNameSuffix(processNameSuffix);
+        validateTag(tag);
 
         boolean debug = options.getBoolean(USER_SERVICE_ARG_DEBUGGABLE, false);
         boolean noCreate = options.getBoolean(USER_SERVICE_ARG_NO_CREATE, false);
@@ -344,6 +338,24 @@ public abstract class UserServiceManager {
                 LOGGER.i("Remove user service %s for package %s", record.token, packageName);
             }
             packageUserServiceRecords.remove(packageName);
+        }
+    }
+
+    static void validateClassName(String className) {
+        if (!className.matches("^[a-zA-Z0-9_.]+$")) {
+            throw new IllegalArgumentException("Illegal characters in className: " + className);
+        }
+    }
+
+    static void validateProcessNameSuffix(String processNameSuffix) {
+        if (processNameSuffix != null && !processNameSuffix.matches("^[a-zA-Z0-9_.-]+$")) {
+            throw new IllegalArgumentException("Illegal characters in processNameSuffix: " + processNameSuffix);
+        }
+    }
+
+    static void validateTag(String tag) {
+        if (tag != null && !tag.matches("^[a-zA-Z0-9_.-]+$")) {
+            throw new IllegalArgumentException("Illegal characters in tag: " + tag);
         }
     }
 

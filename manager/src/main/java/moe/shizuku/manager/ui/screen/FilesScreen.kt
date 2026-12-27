@@ -404,7 +404,7 @@ fun FilesScreen(bottomPadding: Dp, onBack: () -> Unit) {
                                             archive,
                                             join(
                                                 path,
-                                                archive.substringAfterLast('/').replace(Regex("\\.zip$", RegexOption.IGNORE_CASE), "")
+                                                archive.substringAfterLast('/').replace(ZIP_SUFFIX_REGEX, "")
                                             ),
                                             report,
                                             cancelled
@@ -1201,4 +1201,8 @@ private fun sizeText(bytes: Long): String = when {
     bytes < 1024 * 1024 -> String.format(java.util.Locale.US, "%.1f KB", bytes / 1024.0)
     bytes < 1024 * 1024 * 1024 -> String.format(java.util.Locale.US, "%.1f MB", bytes / (1024.0 * 1024))
     else -> String.format(java.util.Locale.US, "%.1f GB", bytes / (1024.0 * 1024 * 1024))
+}
+
+private val ZIP_SUFFIX_REGEX by lazy(LazyThreadSafetyMode.PUBLICATION) {
+    Regex("\\.zip$", RegexOption.IGNORE_CASE)
 }

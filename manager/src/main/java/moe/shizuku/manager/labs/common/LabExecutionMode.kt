@@ -52,7 +52,13 @@ enum class LabToolId(val displayName: String, val shortCode: String) {
     CALL_RECORDER("Call Recorder", "callrecorder"),
     QUICK_SETTINGS("Quick Settings Tiles", "quicksettings"),
     GHOST_NETWORK_CONTROLLER("Ghost Network Controller", "ghostnetwork"),
-    LOCATION_SIMULATION("Location Simulation", "locationsim")
+    LOCATION_SIMULATION("Location Simulation", "locationsim"),
+    CUSTOM_HAPTIC("Custom Haptic", "haptics"),
+    CUSTOM_SOUND("Custom Sound", "customsound"),
+    VOLUME_BOOSTER("Volume Booster", "volumebooster"),
+    BASS_BOOSTER("Bass Booster", "bassbooster"),
+    ADVANCED_GESTURES("Advanced Gestures", "gestures"),
+    ACTIVE_APP_MONITOR("Active App Monitor", "appmonitor")
 }
 
 data class EnvironmentSnapshot(

@@ -14,8 +14,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import moe.shizuku.manager.ui.compose.BounceDefaults
-import moe.shizuku.manager.ui.compose.GlassPillDefaults
 import moe.shizuku.manager.ui.compose.bounceScale
+import moe.shizuku.manager.ui.theme.LocalAmoledTheme
 
 /*
  * The two buttons this app puts a word in.
@@ -50,9 +50,8 @@ fun PillButton(
         enabled = enabled,
         shape = CircleShape,
         contentPadding = PillPadding,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)),
         colors = ButtonDefaults.buttonColors(
-            containerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.92f),
+            containerColor = MaterialTheme.colorScheme.primary,
             contentColor = MaterialTheme.colorScheme.onPrimary
         ),
         interactionSource = interactionSource,
@@ -61,8 +60,14 @@ fun PillButton(
 }
 
 /**
- * The dark pill: every other action, styled with the app's translucent glassmorphism pill look
- * and hairline glass border.
+ * The dark pill: every other action, and the same shape with the surface under it.
+ *
+ * On the pure black theme there is no lighter surface to put under it, so the pill is drawn with a
+ * hairline outline instead - the same answer [SegmentedColumn] gives a card, which would otherwise
+ * vanish into the page. The outline is handed to the button rather than laid over it, so that it
+ * traces the pill: a border on the outside of a button draws around the box the button reserves for
+ * the finger, which is a 48dp square of empty space, and the quiet pill came out visibly taller than
+ * the filled one it stands beside.
  */
 @Composable
 fun PillButtonQuiet(
@@ -70,7 +75,7 @@ fun PillButtonQuiet(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     colors: ButtonColors = ButtonDefaults.buttonColors(
-        containerColor = GlassPillDefaults.containerColor(alpha = 0.80f),
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
         contentColor = MaterialTheme.colorScheme.onSurfaceVariant
     ),
     content: @Composable RowScope.() -> Unit
@@ -86,7 +91,11 @@ fun PillButtonQuiet(
         enabled = enabled,
         shape = CircleShape,
         colors = colors,
-        border = BorderStroke(1.dp, GlassPillDefaults.containerBorderColor()),
+        border = if (LocalAmoledTheme.current) {
+            BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+        } else {
+            null
+        },
         contentPadding = PillPadding,
         interactionSource = interactionSource,
         content = content

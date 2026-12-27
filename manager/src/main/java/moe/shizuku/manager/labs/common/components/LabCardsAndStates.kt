@@ -57,9 +57,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.ui.graphics.SolidColor
-import moe.shizuku.manager.ui.compose.GlassPillSurface
 
 enum class LabButtonVariant {
     PRIMARY,
@@ -89,12 +86,10 @@ fun LabStatusBadge(
         LabCardStatus.UNSUPPORTED, LabCardStatus.PAUSED -> MaterialTheme.colorScheme.onSurfaceVariant
     }
 
-    GlassPillSurface(
+    Surface(
         modifier = modifier,
-        shape = CircleShape,
-        containerColor = container.copy(alpha = 0.84f),
-        borderBrush = SolidColor(content.copy(alpha = 0.25f)),
-        tonalElevation = 1.dp
+        shape = RoundedCornerShape(999.dp),
+        color = container
     ) {
         Text(
             text = label,

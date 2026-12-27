@@ -206,23 +206,67 @@ fun StoreCategoryView(
         StoreInstallHistorySheet(onDismiss = { showHistory = false })
     }
 
-    val categories = remember(items) {
-        listOf("All") + items.map { it.categorySlug.replace('-', ' ').replaceFirstChar { c -> c.uppercase() } }.distinct()
+    val useSmartCategories = slugs.size <= 1
+    fun categoryFor(item: StoreCategoryItem): String {
+        if (!useSmartCategories) {
+            return item.categorySlug.replace('-', ' ').replaceFirstChar { c -> c.uppercase() }
+        }
+        val haystack = "${item.title} ${item.summary}".lowercase()
+        return when {
+            listOf("game", "gaming", "fps", "120hz", "codm", "bgmi", "pubg", "driver", "gpu", "render").any { it in haystack } -> "Gaming"
+            listOf("battery", "power", "charge", "doze", "saver", "thermal", "cool").any { it in haystack } -> "Battery"
+            listOf("audio", "sound", "dolby", "bass", "eq", "mic", "speaker").any { it in haystack } -> "Audio"
+            listOf("display", "screen", "refresh", "hz", "amoled", "color", "font", "ui", "theme").any { it in haystack } -> "Display"
+            listOf("network", "wifi", "dns", "ping", "5g", "lte", "ims", "volte", "signal").any { it in haystack } -> "Network"
+            listOf("boost", "perf", "ram", "cpu", "tweaks", "kernel", "smooth", "speed", "optimi").any { it in haystack } -> "Performance"
+            else -> item.categorySlug.replace('-', ' ').replaceFirstChar { c -> c.uppercase() }
+        }
     }
-    val filtered = remember(items, query, selectedCategory, sortOption, installedModuleIds) {
-        items.filter { item ->
-            val qOk = query.isBlank() || item.title.contains(query, true) || item.summary.contains(query, true)
-            val catLabel = item.categorySlug.replace('-', ' ').replaceFirstChar { c -> c.uppercase() }
-            val catOk = selectedCategory == "All" || catLabel == selectedCategory
-            qOk && catOk
-        }.let { list ->
-            when (sortOption) {
-                StoreSortOption.NAME -> list.sortedBy { it.title.lowercase() }
-                StoreSortOption.INSTALLED -> list.sortedByDescending { item ->
+
+    val categories = remember(items, useSmartCategories) {
+        val derived = items.map { categoryFor(it) }.distinct().sorted()
+        listOf("All") + derived
+    }
+
+    val filtered = remember(items, query, selectedCategory, selectedChannel, sortOption, installedModuleIds, useSmartCategories) {
+        val indexed = items.mapIndexed { idx, item -> idx to item }
+        val matching = indexed.filter { (_, item) ->
+            val qOk = query.isBlank() ||
+                item.title.contains(query, true) ||
+                item.summary.contains(query, true) ||
+                item.categorySlug.contains(query, true)
+            val catOk = selectedCategory == "All" || categoryFor(item) == selectedCategory
+            val channelOk = selectedChannel == StoreChannel.ALL || inferStoreChannel(item) == selectedChannel
+            qOk && catOk && channelOk
+        }
+        val sorted = when (sortOption) {
+            StoreSortOption.POPULAR -> matching.sortedWith(
+                compareByDescending<Pair<Int, StoreCategoryItem>> { (_, item) ->
+                    AxCatalogReliability.isDirectPluginZipUrl(item.link)
+                }.thenByDescending { (_, item) ->
                     installedModuleIds.any { id -> item.title.contains(id, true) }
+                }.thenByDescending { (_, item) ->
+                    item.summary.length
                 }
-                else -> list
-            }
+            )
+            StoreSortOption.NAME -> matching.sortedBy { (_, item) -> item.title.lowercase() }
+            StoreSortOption.RECENT -> matching.sortedWith(
+                compareByDescending<Pair<Int, StoreCategoryItem>> { (_, item) ->
+                    extractVersionRank(item)
+                }.thenByDescending { (idx, _) -> idx }
+            )
+            StoreSortOption.INSTALLED -> matching.sortedWith(
+                compareByDescending<Pair<Int, StoreCategoryItem>> { (_, item) ->
+                    installedModuleIds.any { id -> item.title.contains(id, true) }
+                }.thenBy { (_, item) -> item.title.lowercase() }
+            )
+        }
+        sorted.map { it.second }
+    }
+
+    LaunchedEffect(categories) {
+        if (selectedCategory !in categories) {
+            selectedCategory = "All"
         }
     }
 
@@ -308,10 +352,11 @@ fun StoreCategoryView(
                         title = item.title,
                         developer = item.summary.substringBefore(" · ").ifBlank { "Community" },
                         summary = item.summary,
-                        category = item.categorySlug.replace('-', ' '),
+                        category = categoryFor(item),
                         compatibility = if (item.categorySlug == MagiskModuleStore.CAT_ROOT_MODULES) "Root / Magisk / KernelSU" else "Shizuku / ADB",
                         iconUrl = item.imageUrl,
                         projectUrl = item.link,
+                        channel = inferStoreChannel(item),
                         installed = matchedModuleId != null
                     )
                     UnifiedStoreItemCard(
@@ -721,4 +766,28 @@ fun ShizukuAuthorizedAppsView(modifier: Modifier = Modifier) {
             }
         }
     }
+}
+
+private val VERSION_NUMBER_REGEX by lazy(LazyThreadSafetyMode.PUBLICATION) {
+    Regex("""(?i)\bv?(\d+)(?:\.(\d+))?(?:\.(\d+))?""")
+}
+
+private fun inferStoreChannel(item: StoreCategoryItem): StoreChannel {
+    val haystack = "${item.title} ${item.summary} ${item.link}".lowercase()
+    return when {
+        listOf("alpha", "nightly", "canary", "-dev", " dev ", "dev build").any { it in haystack } -> StoreChannel.DEV
+        listOf("beta", "-beta").any { it in haystack } -> StoreChannel.BETA
+        listOf("pre-release", "prerelease", "preview", " rc", "-rc").any { it in haystack } -> StoreChannel.PRE_RELEASE
+        else -> StoreChannel.STABLE
+    }
+}
+
+private fun extractVersionRank(item: StoreCategoryItem): Long {
+    val match = VERSION_NUMBER_REGEX.find("${item.title} ${item.summary}") ?: return 0L
+    val major = match.groupValues.getOrNull(1)?.toLongOrNull() ?: 0L
+    val minor = match.groupValues.getOrNull(2)?.toLongOrNull() ?: 0L
+    val patch = match.groupValues.getOrNull(3)?.toLongOrNull() ?: 0L
+    return (major.coerceAtMost(9999L) * 1_000_000L) +
+        (minor.coerceAtMost(999L) * 1_000L) +
+        patch.coerceAtMost(999L)
 }

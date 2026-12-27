@@ -547,31 +547,68 @@ object DeviceInfo {
     }
 
     /**
-     * Read the zones with two `cat`s rather than a loop, and pair them up by glob order.
+     * Read each zone's `type` and `temp` together in a single shell loop using builtins.
      *
-     * One `cat` prints every sensor name, one a line, in the same order the second prints every
-     * reading, so the two lists line up. Shelling a `cat` per zone instead is a process per file -
-     * a hundred and thirty of them on this device - for a single screen.
+     * Pairing by separate `cat` globs shifts every subsequent sensor name onto the wrong reading
+     * whenever even one `temp` file fails to read (for example SELinux denial, `ENODEV`, or
+     * `EAGAIN`). Reading `type` and `temp` per zone with `read` keeps every name attached to its
+     * own reading without spawning a `cat` process per zone.
      */
     private const val THERMAL_COMMAND =
-        "cat /sys/class/thermal/thermal_zone*/type; echo ---; cat /sys/class/thermal/thermal_zone*/temp"
+        "for z in /sys/class/thermal/thermal_zone*; do " +
+            "t=; v=; " +
+            "IFS= read -r t < \"\$z/type\" 2>/dev/null || continue; " +
+            "IFS= read -r v < \"\$z/temp\" 2>/dev/null; " +
+            "printf '%s|%s\\n' \"\$t\" \"\$v\"; " +
+            "done"
+
+    private fun normalizeTemperatureC(rawText: String): Double? {
+        val raw = rawText.trim().toLongOrNull() ?: return null
+        val celsius = when {
+            raw >= 10_000L || raw <= -10_000L -> raw / 1000.0
+            raw in 150L..1_500L || raw in -1_500L..-150L -> raw / 10.0
+            else -> raw.toDouble()
+        }
+        return if (celsius > 0.0 && celsius <= 150.0) celsius else null
+    }
 
     fun thermal(dumpText: String? = null): Thermal {
         val out = dumpText ?: runShellCommand(THERMAL_COMMAND)
             ?: return Thermal(emptyList(), 0)
 
-        val lines = out.lines()
-        val split = lines.indexOf("---")
+        val lines = out.lines().filter { it.isNotBlank() }
+        if (lines.isEmpty()) return Thermal(emptyList(), 0)
+
+        // Primary format: "name|rawTemp" per line (guaranteed per-zone pairing).
+        if (lines.any { '|' in it }) {
+            var total = 0
+            val zones = lines.mapNotNull { line ->
+                val sep = line.indexOf('|')
+                if (sep < 0) return@mapNotNull null
+                val name = line.substring(0, sep).trim()
+                if (name.isEmpty()) return@mapNotNull null
+                total++
+                val celsius = normalizeTemperatureC(line.substring(sep + 1)) ?: return@mapNotNull null
+                Zone(name, celsius)
+            }.sortedByDescending { it.temperatureC }
+            return Thermal(zones, total)
+        }
+
+        // Fallback for legacy "types --- temps" dump format.
+        val rawLines = out.lines()
+        val split = rawLines.indexOf("---")
         if (split < 0) return Thermal(emptyList(), 0)
 
-        val names = lines.subList(0, split)
-        val temps = lines.subList(split + 1, lines.size)
+        val names = rawLines.subList(0, split)
+        val temps = rawLines.subList(split + 1, rawLines.size)
         val count = minOf(names.size, temps.size)
 
         val zones = (0 until count)
             .mapNotNull { i ->
-                val celsius = temps[i].trim().toIntOrNull()?.div(1000.0) ?: return@mapNotNull null
-                if (celsius <= 0.0) null else Zone(names[i].trim(), celsius)
+                val name = names[i].trim()
+                if (name.isEmpty()) return@mapNotNull null
+                val celsius = normalizeTemperatureC(temps[i]) ?: return@mapNotNull null
+                Zone(name, celsius)
             }
             .sortedByDescending { it.temperatureC }
 

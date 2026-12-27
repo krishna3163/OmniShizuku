@@ -18,6 +18,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.Arrangement
@@ -68,9 +69,12 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -88,7 +92,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import moe.shizuku.manager.R
+import androidx.lifecycle.Observer
+import moe.shizuku.manager.adb.AdbMdns
 import moe.shizuku.manager.utils.MultiDeviceShizukuManager
+import moe.shizuku.manager.utils.MultiDeviceShizukuManager.PairingMode
 import moe.shizuku.manager.utils.MultiDeviceShizukuManager.ShizukuDevice
 import moe.shizuku.manager.utils.MultiDeviceShizukuManager.TransportType
 import moe.shizuku.manager.utils.ShizukuHealthMonitor
@@ -121,16 +128,19 @@ fun MultiDeviceShizukuScreen(
     var showAddDeviceDialog by remember { mutableStateOf(false) }
     var editingDevice by remember { mutableStateOf<ShizukuDevice?>(null) }
     var showHealthDialog by remember { mutableStateOf(false) }
+    var pairingTargetDevice by remember { mutableStateOf<ShizukuDevice?>(null) }
+    var showPairDialog by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
+    val snackbarHostState = remember { SnackbarHostState() }
     
     // Auto-refresh health stats
     LaunchedEffect(Unit) {
         while (true) {
-            delay(30000) // Refresh every 30 seconds
             val snapshot = ShizukuHealthMonitor.collectSnapshot(context)
             ShizukuHealthMonitor.recordHealthSnapshot(context, snapshot)
             healthStats = ShizukuHealthMonitor.getHealthStats(context)
             healthHistory = ShizukuHealthMonitor.getHealthHistory(context)
+            delay(30000) // Refresh every 30 seconds
         }
     }
 
@@ -150,6 +160,7 @@ fun MultiDeviceShizukuScreen(
                 }
             )
         },
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         floatingActionButton = {
             OmniTonalButton(
                 onClick = { 
@@ -167,7 +178,8 @@ fun MultiDeviceShizukuScreen(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(padding)
-                .padding(16.dp),
+                .then(if (devices.isEmpty()) Modifier.verticalScroll(rememberScrollState()) else Modifier)
+                .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 88.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             // Current Shizuku Status
@@ -350,23 +362,36 @@ fun MultiDeviceShizukuScreen(
                                     val success = MultiDeviceShizukuManager.connectToDevice(context, device)
                                     if (success) {
                                         devices = MultiDeviceShizukuManager.loadDevices(context)
+                                        snackbarHostState.showSnackbar("Connected to ${device.displayName}")
+                                    } else {
+                                        snackbarHostState.showSnackbar("Failed to connect to ${device.address} (check ADB & port)")
                                     }
                                     connectingDeviceId = null
                                 }
                             },
                             onDisconnect = {
+                                connectingDeviceId = device.id
                                 scope.launch {
                                     val success = MultiDeviceShizukuManager.disconnectDevice(context, device)
                                     if (success) {
                                         devices = MultiDeviceShizukuManager.loadDevices(context)
+                                        snackbarHostState.showSnackbar("Disconnected from ${device.displayName}")
+                                    } else {
+                                        snackbarHostState.showSnackbar("Failed to disconnect from ${device.address}")
                                     }
+                                    connectingDeviceId = null
                                 }
                             },
                             onRemove = {
                                 devices = MultiDeviceShizukuManager.removeDevice(context, device.id)
+                                activeDeviceId = MultiDeviceShizukuManager.getActiveDeviceId(context)
                             },
                             onEdit = {
                                 editingDevice = device
+                            },
+                            onPair = {
+                                pairingTargetDevice = device
+                                showPairDialog = true
                             },
                             connecting = connectingDeviceId == device.id,
                         )
@@ -402,24 +427,37 @@ fun MultiDeviceShizukuScreen(
                         if (discovering) {
                             CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
                         } else {
-                            OmniOutlinedButton(
-                                onClick = {
-                                    view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
-                                    discovering = true
-                                    scope.launch {
-                                        val discovered = MultiDeviceShizukuManager.discoverDevices(context)
-                                        for (d in discovered) {
-                                            if (devices.none { it.address == d.address }) {
-                                                devices = MultiDeviceShizukuManager.addDevice(context, d)
-                                            }
-                                        }
-                                        discovering = false
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                OmniTonalButton(
+                                    onClick = {
+                                        view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                                        pairingTargetDevice = null
+                                        showPairDialog = true
                                     }
+                                ) {
+                                    Icon(Icons.Outlined.Link, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Spacer(Modifier.width(4.dp))
+                                    Text("Pair")
                                 }
-                            ) {
-                                Icon(Icons.Outlined.Radar, contentDescription = null, modifier = Modifier.size(16.dp))
-                                Spacer(Modifier.width(6.dp))
-                                Text("Scan Network")
+                                OmniOutlinedButton(
+                                    onClick = {
+                                        view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                                        discovering = true
+                                        scope.launch {
+                                            val discovered = MultiDeviceShizukuManager.discoverDevices(context)
+                                            for (d in discovered) {
+                                                if (devices.none { it.address == d.address }) {
+                                                    devices = MultiDeviceShizukuManager.addDevice(context, d)
+                                                }
+                                            }
+                                            discovering = false
+                                        }
+                                    }
+                                ) {
+                                    Icon(Icons.Outlined.Radar, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Spacer(Modifier.width(4.dp))
+                                    Text("Scan")
+                                }
                             }
                         }
                     }
@@ -465,6 +503,44 @@ fun MultiDeviceShizukuScreen(
         )
     }
 
+    // Pair Device Dialog (Auto mDNS + Manual toggle)
+    if (showPairDialog) {
+        PairDeviceDialog(
+            initialDevice = pairingTargetDevice,
+            onDismiss = {
+                showPairDialog = false
+                pairingTargetDevice = null
+            },
+            onPaired = { host, port, existing ->
+                showPairDialog = false
+                pairingTargetDevice = null
+                if (existing != null) {
+                    devices = MultiDeviceShizukuManager.updateDevice(context, existing.id) {
+                        it.copy(paired = true, lastConnected = System.currentTimeMillis())
+                    }
+                } else {
+                    val created = ShizukuDevice(
+                        name = "Paired ($host)",
+                        host = host,
+                        port = port,
+                        transport = TransportType.WIRELESS,
+                        paired = true,
+                        lastConnected = System.currentTimeMillis(),
+                    )
+                    devices = MultiDeviceShizukuManager.addDevice(context, created)
+                }
+                scope.launch {
+                    snackbarHostState.showSnackbar("Paired successfully with $host:$port")
+                }
+            },
+            onError = { message ->
+                scope.launch {
+                    snackbarHostState.showSnackbar(message)
+                }
+            }
+        )
+    }
+
     // Health Dialog
     if (showHealthDialog) {
         HealthDetailDialog(
@@ -502,15 +578,11 @@ private fun DeviceCard(
     onDisconnect: () -> Unit,
     onRemove: () -> Unit,
     onEdit: () -> Unit,
+    onPair: () -> Unit,
     connecting: Boolean,
 ) {
     Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(
-                color = if (isActive) androidx.compose.material3.MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f) else androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerHigh,
-                shape = RoundedCornerShape(12.dp)
-            ),
+        modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(
             containerColor = if (isActive) androidx.compose.material3.MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f) else androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerHigh
         )
@@ -608,6 +680,11 @@ private fun DeviceCard(
                             Text("Disconnect")
                         }
                     } else if (!device.paired || connecting) {
+                        if (!connecting) {
+                            OmniOutlinedButton(onClick = onPair) {
+                                Text("Pair")
+                            }
+                        }
                         OmniTonalButton(
                             onClick = onConnect,
                             enabled = !connecting,
@@ -645,6 +722,12 @@ private fun AddDeviceDialog(
     var port by remember(initialDevice?.id) { mutableStateOf((initialDevice?.port ?: 5555).toString()) }
     var transportType by remember(initialDevice?.id) { mutableStateOf(initialDevice?.transport ?: MultiDeviceShizukuManager.TransportType.WIRELESS) }
     var authToken by remember(initialDevice?.id) { mutableStateOf(initialDevice?.authToken.orEmpty()) }
+    val trimmedHost = host.trim()
+    val parsedPort = port.trim().toIntOrNull()
+    val isPortValid = parsedPort != null && parsedPort in 1..65535
+    val isHostValid = trimmedHost.isNotEmpty() &&
+        MultiDeviceShizukuManager.isValidAdbAddress("$trimmedHost:${parsedPort ?: 5555}")
+    val canSubmit = isHostValid && isPortValid
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -667,6 +750,10 @@ private fun AddDeviceDialog(
                     onValueChange = { host = it },
                     label = { Text("Host / IP Address") },
                     placeholder = { Text("192.168.1.100") },
+                    isError = host.isNotEmpty() && !isHostValid,
+                    supportingText = if (host.isNotEmpty() && !isHostValid) {
+                        { Text("Enter a valid hostname or IP") }
+                    } else null,
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true
                 )
@@ -675,12 +762,18 @@ private fun AddDeviceDialog(
                     onValueChange = { port = it },
                     label = { Text("Port") },
                     placeholder = { Text("5555") },
+                    isError = port.isNotEmpty() && !isPortValid,
+                    supportingText = if (port.isNotEmpty() && !isPortValid) {
+                        { Text("Port must be between 1 and 65535") }
+                    } else null,
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true
                 )
                 androidx.compose.material3.Text(text = "Transport Type", style = androidx.compose.material3.MaterialTheme.typography.labelMedium)
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     MultiDeviceShizukuManager.TransportType.entries.forEach { type ->
@@ -706,18 +799,21 @@ private fun AddDeviceDialog(
             }
         },
         confirmButton = {
-            OmniTonalButton(onClick = {
-                val device = MultiDeviceShizukuManager.ShizukuDevice(
-                    name = name.trim(),
-                    host = host.trim(),
-                    port = port.toIntOrNull() ?: 5555,
-                    transport = transportType,
-                    authToken = authToken.trim().takeIf { it.isNotBlank() },
-                    paired = false,
-                )
-                onAdd(device)
-            }) {
-                Text("Add Device")
+            OmniTonalButton(
+                enabled = canSubmit,
+                onClick = {
+                    val device = MultiDeviceShizukuManager.ShizukuDevice(
+                        name = name.trim(),
+                        host = trimmedHost,
+                        port = parsedPort ?: 5555,
+                        transport = transportType,
+                        authToken = authToken.trim().takeIf { it.isNotBlank() },
+                        paired = initialDevice?.paired ?: false,
+                    )
+                    onAdd(device)
+                }
+            ) {
+                Text(if (isEditing) "Save" else "Add Device")
             }
         },
         dismissButton = {
@@ -796,26 +892,31 @@ private fun HealthDetailDialog(
                                 verticalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
                                 history.takeLast(20).reversed().forEach { snapshot ->
-                                    Row(
+                                    Column(
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .padding(vertical = 8.dp, horizontal = 4.dp),
-                                        horizontalArrangement = Arrangement.SpaceBetween
+                                            .padding(vertical = 6.dp, horizontal = 4.dp)
                                     ) {
-                                        Text(
-                                            text = android.text.format.DateFormat.format("MM/dd HH:mm", snapshot.timestamp).toString(),
-                                            style = androidx.compose.material3.MaterialTheme.typography.bodySmall
-                                        )
-                                        androidx.compose.material3.Text(
-                                            text = if (snapshot.isRunning) "🟢 Running" else "🔴 Stopped",
-                                            style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
-                                            color = if (snapshot.isRunning) androidx.compose.material3.MaterialTheme.colorScheme.primary else androidx.compose.material3.MaterialTheme.colorScheme.error
-                                        )
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.SpaceBetween
+                                        ) {
+                                            Text(
+                                                text = android.text.format.DateFormat.format("MM/dd HH:mm", snapshot.timestamp).toString(),
+                                                style = androidx.compose.material3.MaterialTheme.typography.bodySmall
+                                            )
+                                            androidx.compose.material3.Text(
+                                                text = if (snapshot.isRunning) "🟢 Running" else "🔴 Stopped",
+                                                style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
+                                                color = if (snapshot.isRunning) androidx.compose.material3.MaterialTheme.colorScheme.primary else androidx.compose.material3.MaterialTheme.colorScheme.error
+                                            )
+                                        }
                                         if (snapshot.lastError != null) {
                                             Text(
                                                 text = "⚠ ${snapshot.lastError}",
                                                 style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
-                                                color = androidx.compose.material3.MaterialTheme.colorScheme.error
+                                                color = androidx.compose.material3.MaterialTheme.colorScheme.error,
+                                                modifier = Modifier.padding(top = 2.dp)
                                             )
                                         }
                                     }
@@ -829,6 +930,220 @@ private fun HealthDetailDialog(
         confirmButton = {
             OmniTextButton(onClick = onDismiss) {
                 Text("Close")
+            }
+        }
+    )
+}
+
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun PairDeviceDialog(
+    initialDevice: ShizukuDevice? = null,
+    onDismiss: () -> Unit,
+    onPaired: (host: String, port: Int, existing: ShizukuDevice?) -> Unit,
+    onError: (String) -> Unit,
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val supportsAuto = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
+
+    var mode by remember {
+        mutableStateOf(if (supportsAuto) PairingMode.AUTO else PairingMode.MANUAL)
+    }
+    var host by remember(initialDevice?.id) {
+        mutableStateOf(initialDevice?.host?.takeIf { it.isNotBlank() } ?: "127.0.0.1")
+    }
+    var port by remember(initialDevice?.id) {
+        mutableStateOf("")
+    }
+    var pairCode by remember { mutableStateOf("") }
+    var pairing by remember { mutableStateOf(false) }
+    var statusText by remember { mutableStateOf<String?>(null) }
+    var detectedPort by remember { mutableStateOf<Int?>(null) }
+
+    // Auto-discover Wireless Debugging pairing port via mDNS when AUTO mode is active (Android 11+)
+    if (supportsAuto && mode == PairingMode.AUTO) {
+        DisposableEffect(context) {
+            statusText = "Searching for Wireless Debugging pairing service..."
+            val observer = Observer<Int> { foundPort ->
+                if (foundPort > 0) {
+                    detectedPort = foundPort
+                    port = foundPort.toString()
+                    statusText = "Detected pairing port: $foundPort"
+                } else {
+                    detectedPort = null
+                    statusText = "Searching for Wireless Debugging pairing service..."
+                }
+            }
+            val mdns = AdbMdns(context, AdbMdns.TLS_PAIRING, observer)
+            mdns.start()
+            onDispose {
+                mdns.stop()
+            }
+        }
+    }
+
+    val trimmedHost = host.trim()
+    val parsedPort = port.trim().toIntOrNull()
+    val isPortValid = parsedPort != null && parsedPort in 1..65535
+    val isHostValid = trimmedHost.isNotEmpty() &&
+        MultiDeviceShizukuManager.isValidAdbAddress("$trimmedHost:${parsedPort ?: 5555}")
+    val cleanCode = pairCode.trim()
+    val isCodeValid = cleanCode.length == 6 && cleanCode.all { it.isDigit() }
+    val canPair = !pairing && supportsAuto && isHostValid && isPortValid && isCodeValid
+
+    AlertDialog(
+        onDismissRequest = { if (!pairing) onDismiss() },
+        title = { Text("Pair Wireless ADB") },
+        text = {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                if (!supportsAuto) {
+                    Text(
+                        text = "Wireless ADB pairing requires Android 11+.",
+                        style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
+                        color = androidx.compose.material3.MaterialTheme.colorScheme.error
+                    )
+                }
+
+                // Mode selector: user can switch freely between Auto (mDNS) and Manual
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    PairingMode.entries.forEach { option ->
+                        androidx.compose.material3.FilterChip(
+                            selected = mode == option,
+                            enabled = !pairing && (option == PairingMode.MANUAL || supportsAuto),
+                            onClick = {
+                                mode = option
+                                if (option == PairingMode.MANUAL) {
+                                    statusText = null
+                                }
+                            },
+                            label = { Text(option.label, maxLines = 1) }
+                        )
+                    }
+                }
+
+                if (mode == PairingMode.AUTO && statusText != null) {
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = androidx.compose.material3.MaterialTheme.colorScheme.secondaryContainer
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 10.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            if (detectedPort == null) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(14.dp),
+                                    strokeWidth = 2.dp
+                                )
+                            } else {
+                                Icon(
+                                    Icons.Outlined.CheckCircle,
+                                    contentDescription = null,
+                                    tint = androidx.compose.material3.MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            }
+                            Text(
+                                text = statusText.orEmpty(),
+                                style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
+                                color = androidx.compose.material3.MaterialTheme.colorScheme.onSecondaryContainer
+                            )
+                        }
+                    }
+                }
+
+                OutlinedTextField(
+                    value = host,
+                    onValueChange = { host = it },
+                    enabled = !pairing,
+                    label = { Text("Host / IP Address") },
+                    placeholder = { Text("127.0.0.1") },
+                    isError = host.isNotEmpty() && !isHostValid,
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true
+                )
+
+                OutlinedTextField(
+                    value = port,
+                    onValueChange = { port = it.filter { ch -> ch.isDigit() } },
+                    enabled = !pairing,
+                    label = { Text(if (mode == PairingMode.AUTO) "Pairing Port (auto-filled)" else "Pairing Port") },
+                    placeholder = { Text("e.g. 37123") },
+                    isError = port.isNotEmpty() && !isPortValid,
+                    supportingText = if (port.isNotEmpty() && !isPortValid) {
+                        { Text("Enter a valid port (1–65535)") }
+                    } else null,
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true
+                )
+
+                OutlinedTextField(
+                    value = pairCode,
+                    onValueChange = { if (it.length <= 6) pairCode = it.filter { ch -> ch.isDigit() } },
+                    enabled = !pairing,
+                    label = { Text("6-digit Pairing Code") },
+                    placeholder = { Text("123456") },
+                    isError = pairCode.isNotEmpty() && !isCodeValid,
+                    supportingText = {
+                        Text(
+                            if (mode == PairingMode.AUTO) {
+                                "Open Developer options > Wireless debugging > Pair device with pairing code"
+                            } else {
+                                "Enter the IP, pairing port, and 6-digit code shown on the device"
+                            }
+                        )
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true
+                )
+            }
+        },
+        confirmButton = {
+            OmniTonalButton(
+                enabled = canPair,
+                onClick = {
+                    val targetPort = parsedPort ?: return@OmniTonalButton
+                    pairing = true
+                    scope.launch {
+                        val (ok, msg) = MultiDeviceShizukuManager.pairDevice(
+                            context = context,
+                            host = trimmedHost,
+                            port = targetPort,
+                            pairCode = cleanCode
+                        )
+                        pairing = false
+                        if (ok) {
+                            onPaired(trimmedHost, targetPort, initialDevice)
+                        } else {
+                            statusText = msg
+                            onError(msg)
+                        }
+                    }
+                }
+            ) {
+                if (pairing) {
+                    CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                } else {
+                    Text("Pair")
+                }
+            }
+        },
+        dismissButton = {
+            OmniTextButton(enabled = !pairing, onClick = onDismiss) {
+                Text("Cancel")
             }
         }
     )

@@ -107,7 +107,6 @@ import moe.shizuku.manager.ui.components.actions.OmniOutlinedButton
 import moe.shizuku.manager.ui.components.actions.OmniTextButton
 import moe.shizuku.manager.ui.components.actions.OmniTonalButton
 import moe.shizuku.manager.ui.components.communication.OmniLinearProgress
-import moe.shizuku.manager.ui.compose.GlassPillSurface
 import moe.shizuku.manager.ui.theme.OmniShapes
 
 private const val MAX_BANNER_BYTES = 512 * 1024
@@ -688,7 +687,7 @@ private fun DetailChip(
     color: androidx.compose.ui.graphics.Color = MaterialTheme.colorScheme.surfaceContainerHigh,
     onColor: androidx.compose.ui.graphics.Color = MaterialTheme.colorScheme.onSurface
 ) {
-    GlassPillSurface(containerColor = color.copy(alpha = 0.78f)) {
+    Surface(shape = MaterialTheme.shapes.small, color = color) {
         Row(
             modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
             horizontalArrangement = Arrangement.spacedBy(4.dp),

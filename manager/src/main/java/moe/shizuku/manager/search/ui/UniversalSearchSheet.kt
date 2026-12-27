@@ -26,6 +26,10 @@ import moe.shizuku.manager.search.indexing.SearchIndexBuilder
 import moe.shizuku.manager.search.model.*
 import moe.shizuku.manager.settings.SettingsSection
 import moe.shizuku.manager.ui.Detail
+import moe.shizuku.manager.ui.components.actions.OmniButton
+import moe.shizuku.manager.ui.components.actions.OmniButtonVariant
+import moe.shizuku.manager.ui.components.containment.OmniCard
+import moe.shizuku.manager.ui.components.containment.OmniCardVariant
 
 @Composable
 fun UniversalSearchSheet(
@@ -57,24 +61,41 @@ fun UniversalSearchSheet(
     val infosMap by searchRepository.engineInfosFlow.collectAsStateWithLifecycle()
     val currentEngine by searchRepository.currentEngineFlow.collectAsStateWithLifecycle()
     var dismissAiPrompt by remember { mutableStateOf(searchRepository.isAiPromptDismissed()) }
+    LaunchedEffect(currentEngine) {
+        dismissAiPrompt = searchRepository.isAiPromptDismissed()
+    }
 
+    // Active AI engine only when the user has not explicitly chosen KEYWORD mode
     val preferredAiEngine = remember(currentEngine, infosMap) {
         when {
-            currentEngine != SearchEngineType.KEYWORD && infosMap[currentEngine]?.isAvailable == true ->
-                currentEngine
+            currentEngine == SearchEngineType.KEYWORD -> null
+            infosMap[currentEngine]?.isAvailable == true -> currentEngine
             infosMap[SearchEngineType.GEMINI_NANO]?.downloadStatus == DownloadStatus.DOWNLOADED ->
                 SearchEngineType.GEMINI_NANO
             infosMap[SearchEngineType.GEMMA_EMBEDDINGS]?.downloadStatus == DownloadStatus.DOWNLOADED ->
-                SearchEngineType.GEMMA_EMBEDDINGS
-            infosMap[SearchEngineType.GEMINI_NANO]?.isAvailable == true ->
-                SearchEngineType.GEMINI_NANO
-            infosMap[SearchEngineType.GEMMA_EMBEDDINGS]?.isAvailable == true ->
                 SearchEngineType.GEMMA_EMBEDDINGS
             else -> null
         }
     }
     val preferredAiInfo = preferredAiEngine?.let { infosMap[it] }
     val preferredAiStatus = preferredAiInfo?.downloadStatus ?: DownloadStatus.NOT_DOWNLOADED
+
+    // Optional install prompt candidate shown only when user hasn't dismissed it
+    val promptAiEngine = remember(currentEngine, infosMap, dismissAiPrompt) {
+        if (preferredAiEngine != null) {
+            preferredAiEngine
+        } else if (!dismissAiPrompt) {
+            when {
+                infosMap[SearchEngineType.GEMINI_NANO]?.isAvailable == true -> SearchEngineType.GEMINI_NANO
+                infosMap[SearchEngineType.GEMMA_EMBEDDINGS]?.isAvailable == true -> SearchEngineType.GEMMA_EMBEDDINGS
+                else -> null
+            }
+        } else {
+            null
+        }
+    }
+    val promptAiInfo = promptAiEngine?.let { infosMap[it] }
+    val promptAiStatus = promptAiInfo?.downloadStatus ?: DownloadStatus.NOT_DOWNLOADED
 
     // If an AI engine is selected but not yet installed on this device, install it automatically.
     LaunchedEffect(currentEngine, infosMap[currentEngine]?.downloadStatus) {
@@ -101,7 +122,8 @@ fun UniversalSearchSheet(
             } else {
                 emptyList()
             }
-            keywordResults = KeywordSearchEngine().search(q, searchIndex.items, 30)
+            val kwEngine = searchRepository.getEngine(SearchEngineType.KEYWORD) ?: KeywordSearchEngine()
+            keywordResults = kwEngine.search(q, searchIndex.items, 30)
         }
     }
 
@@ -118,23 +140,39 @@ fun UniversalSearchSheet(
         val item = result.item
         when (val action = item.action) {
             is SearchAction.OpenScreen -> {
+                var handled = false
                 item.screenRoute?.let { route ->
                     when {
-                        route.startsWith("labs_") -> {
-                            Detail.entries.firstOrNull { it.name == route.removePrefix("labs_") }
-                                ?.let { onOpenDetail(it) }
+                        route.startsWith("labs_", ignoreCase = true) -> {
+                            val target = route.substring(5)
+                            Detail.entries.firstOrNull { it.name.equals(target, ignoreCase = true) }
+                                ?.let {
+                                    onOpenDetail(it)
+                                    handled = true
+                                }
                         }
-                        route.startsWith("settings_") -> {
-                            SettingsSection.entries.firstOrNull {
-                                it.name.equals(route.removePrefix("settings_"), ignoreCase = true)
-                            }?.let { onOpenSettingsSection(it) }
+                        route.startsWith("settings_", ignoreCase = true) -> {
+                            val target = route.substring(9)
+                            SettingsSection.entries.firstOrNull { it.name.equals(target, ignoreCase = true) }
+                                ?.let {
+                                    onOpenSettingsSection(it)
+                                    handled = true
+                                }
                         }
-                        route == "module_webui" -> item.settingsKey?.let { onOpenModuleWebUi(it) }
-                        else -> Detail.entries.firstOrNull { it.name == route }?.let { onOpenDetail(it) }
-                            ?: onOpenTab(0)
+                        route == "module_webui" -> item.settingsKey?.let {
+                            onOpenModuleWebUi(it)
+                            handled = true
+                        }
+                        else -> Detail.entries.firstOrNull { it.name.equals(route, ignoreCase = true) }
+                            ?.let {
+                                onOpenDetail(it)
+                                handled = true
+                            }
                     }
                 }
-                onDismiss()
+                if (handled) {
+                    onDismiss()
+                }
             }
             is SearchAction.OpenTab -> {
                 onOpenTab(action.tabIndex)
@@ -186,12 +224,11 @@ fun UniversalSearchSheet(
                     infosMap = infosMap,
                     onEngineSelected = { selected ->
                         scope.launch {
-                            searchRepository.setCurrentEngine(selected)
                             if (selected != SearchEngineType.KEYWORD) {
                                 dismissAiPrompt = false
                                 searchRepository.setAiPromptDismissed(false)
-                                searchRepository.ensureEngineReady(selected)
                             }
+                            searchRepository.setCurrentEngine(selected)
                         }
                     }
                 )
@@ -215,15 +252,13 @@ fun UniversalSearchSheet(
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search)
             )
 
-            androidx.compose.material3.OutlinedButton(
+            OmniButton(
+                text = if (query.isNotBlank()) "Ask OmniShizuku AI: \"${query.trim()}\""
+                else "Ask OmniShizuku AI (Online Assistant)",
                 onClick = { showOmniAiDialog = true },
+                variant = OmniButtonVariant.OUTLINED,
                 modifier = Modifier.fillMaxWidth()
-            ) {
-                Text(
-                    if (query.isNotBlank()) "Ask OmniShizuku AI: \"${query.trim()}\""
-                    else "Ask OmniShizuku AI (Online Assistant)"
-                )
-            }
+            )
 
             val trimmedQuery = query.trim()
 
@@ -233,29 +268,28 @@ fun UniversalSearchSheet(
                     .heightIn(max = 420.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                if (preferredAiEngine != null) {
+                if (promptAiEngine != null) {
                     when {
-                        preferredAiStatus == DownloadStatus.DOWNLOADING -> {
+                        promptAiStatus == DownloadStatus.DOWNLOADING -> {
                             item(key = "ai_downloading") {
                                 AiInstallingCard(
-                                    engineType = preferredAiEngine,
-                                    progress = preferredAiInfo?.downloadProgress ?: 0f,
-                                    onCancel = { searchRepository.cancelDownload(preferredAiEngine) }
+                                    engineType = promptAiEngine,
+                                    progress = promptAiInfo?.downloadProgress ?: 0f,
+                                    onCancel = { searchRepository.cancelDownload(promptAiEngine) }
                                 )
                             }
                         }
-                        preferredAiStatus != DownloadStatus.DOWNLOADED &&
+                        promptAiStatus != DownloadStatus.DOWNLOADED &&
                             (!dismissAiPrompt || currentEngine != SearchEngineType.KEYWORD) -> {
                             item(key = "ai_install_prompt") {
                                 AiInstallCard(
-                                    engineType = preferredAiEngine,
-                                    failed = preferredAiStatus == DownloadStatus.FAILED,
+                                    engineType = promptAiEngine,
+                                    failed = promptAiStatus == DownloadStatus.FAILED,
                                     onInstallClick = {
                                         scope.launch {
                                             dismissAiPrompt = false
                                             searchRepository.setAiPromptDismissed(false)
-                                            searchRepository.setCurrentEngine(preferredAiEngine)
-                                            searchRepository.ensureEngineReady(preferredAiEngine)
+                                            searchRepository.setCurrentEngine(promptAiEngine)
                                         }
                                     },
                                     onDismissClick = {
@@ -268,7 +302,7 @@ fun UniversalSearchSheet(
                                 )
                             }
                         }
-                        preferredAiStatus == DownloadStatus.DOWNLOADED -> {
+                        preferredAiEngine != null && preferredAiStatus == DownloadStatus.DOWNLOADED -> {
                             item(key = "ai_header") {
                                 SearchSectionHeader(
                                     icon = Icons.Rounded.AutoAwesome,
@@ -390,10 +424,8 @@ private fun AiInstallCard(
     onInstallClick: () -> Unit,
     onDismissClick: () -> Unit
 ) {
-    Card(
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.secondaryContainer
-        ),
+    OmniCard(
+        variant = OmniCardVariant.FILLED,
         shape = RoundedCornerShape(16.dp),
         modifier = Modifier.fillMaxWidth()
     ) {
@@ -459,10 +491,8 @@ private fun AiInstallingCard(
     progress: Float,
     onCancel: () -> Unit
 ) {
-    Card(
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.secondaryContainer
-        ),
+    OmniCard(
+        variant = OmniCardVariant.FILLED,
         shape = RoundedCornerShape(16.dp),
         modifier = Modifier.fillMaxWidth()
     ) {

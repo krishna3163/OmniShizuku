@@ -4,13 +4,7 @@ package moe.shizuku.manager.module
 
 import android.content.Context
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.animateContentSize
-import androidx.compose.animation.core.snap
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -27,7 +21,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -51,6 +44,7 @@ import androidx.compose.material.icons.rounded.Code
 import androidx.compose.material.icons.rounded.DateRange
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -61,6 +55,7 @@ import moe.shizuku.manager.ui.component.cardOutline
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ElevatedCard
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -92,17 +87,6 @@ import moe.shizuku.manager.ui.components.actions.OmniOutlinedButton
 import moe.shizuku.manager.ui.components.actions.OmniTextButton
 import moe.shizuku.manager.ui.components.actions.OmniTonalButton
 import moe.shizuku.manager.ui.components.communication.OmniLinearProgress
-import moe.shizuku.manager.module.ui.FullScreenImageViewer
-import moe.shizuku.manager.module.ui.ImageViewerState
-import moe.shizuku.manager.module.ui.ScreenshotGallery
-import moe.shizuku.manager.ui.compose.BounceDefaults
-import moe.shizuku.manager.ui.compose.BouncyAssistChip
-import moe.shizuku.manager.ui.compose.GlassPillDefaults
-import moe.shizuku.manager.ui.compose.GlassPillSurface
-import moe.shizuku.manager.ui.compose.SlidingPillFilterChipRow
-import moe.shizuku.manager.ui.compose.SlidingPillMotion
-import moe.shizuku.manager.ui.compose.bounceScale
-import moe.shizuku.manager.ui.compose.rememberReducedMotionEnabled
 import moe.shizuku.manager.ui.theme.OmniDesignTokens
 
 enum class StoreChannel(val label: String) {
@@ -328,36 +312,15 @@ fun StoreMetadataPill(
     icon: ImageVector? = null,
     containerColor: Color = MaterialTheme.colorScheme.surfaceVariant,
     contentColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
-    modifier: Modifier = Modifier,
-    onClick: (() -> Unit)? = null
+    modifier: Modifier = Modifier
 ) {
-    val animatedContainer by animateColorAsState(
-        targetValue = containerColor.copy(alpha = 0.72f),
-        animationSpec = tween(SlidingPillMotion.STANDARD_DURATION_MS),
-        label = "storePillContainer"
-    )
-    val animatedContent by animateColorAsState(
-        targetValue = contentColor,
-        animationSpec = tween(SlidingPillMotion.STANDARD_DURATION_MS),
-        label = "storePillContent"
-    )
-    val sheenBrush = GlassPillDefaults.glassSheenBrush()
-    val reducedMotion = rememberReducedMotionEnabled()
-    val pillModifier = modifier.animateContentSize(
-        animationSpec = if (reducedMotion) {
-            snap()
-        } else {
-            spring(
-                dampingRatio = SlidingPillMotion.SPRING_DAMPING,
-                stiffness = SlidingPillMotion.SPRING_STIFFNESS
-            )
-        }
-    )
-    val pillContent: @Composable () -> Unit = {
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(50),
+        color = containerColor
+    ) {
         Row(
-            modifier = Modifier
-                .background(sheenBrush)
-                .padding(horizontal = 10.dp, vertical = 6.dp),
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
@@ -365,38 +328,18 @@ fun StoreMetadataPill(
                 Icon(
                     imageVector = icon,
                     contentDescription = null,
-                    tint = animatedContent,
+                    tint = contentColor,
                     modifier = Modifier.size(14.dp)
                 )
             }
             Text(
                 text = text,
                 style = MaterialTheme.typography.labelMedium,
-                color = animatedContent,
+                color = contentColor,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
         }
-    }
-    if (onClick != null) {
-        val interactionSource = remember { MutableInteractionSource() }
-        Surface(
-            onClick = onClick,
-            interactionSource = interactionSource,
-            modifier = pillModifier.bounceScale(interactionSource, pressedScale = BounceDefaults.PillPressedScale),
-            shape = CircleShape,
-            color = animatedContainer,
-            border = BorderStroke(1.dp, animatedContent.copy(alpha = 0.25f)),
-            content = pillContent
-        )
-    } else {
-        Surface(
-            modifier = pillModifier,
-            shape = CircleShape,
-            color = animatedContainer,
-            border = BorderStroke(1.dp, animatedContent.copy(alpha = 0.25f)),
-            content = pillContent
-        )
     }
 }
 
@@ -445,15 +388,11 @@ fun UnifiedStoreControlsHeader(
                         color = MaterialTheme.colorScheme.onPrimaryContainer,
                         fontWeight = FontWeight.SemiBold
                     )
-                    val updateAllInteraction = remember { MutableInteractionSource() }
                     Button(
                         onClick = onUpdateAll,
-                        interactionSource = updateAllInteraction,
-                        shape = CircleShape,
+                        shape = RoundedCornerShape(50),
                         contentPadding = PaddingValues(horizontal = 14.dp, vertical = 4.dp),
-                        modifier = Modifier
-                            .height(34.dp)
-                            .bounceScale(updateAllInteraction, pressedScale = BounceDefaults.PillPressedScale)
+                        modifier = Modifier.height(34.dp)
                     ) {
                         Text("Update All")
                     }
@@ -509,15 +448,17 @@ fun UnifiedStoreControlsHeader(
         }
 
         Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Box {
-                BouncyAssistChip(
+                AssistChip(
                     onClick = { sortMenuExpanded = true },
-                    shape = CircleShape,
-                    label = { Text(sortOption.label, maxLines = 1) }
+                    shape = RoundedCornerShape(50),
+                    label = { Text(sortOption.label) }
                 )
                 DropdownMenu(
                     expanded = sortMenuExpanded,
@@ -535,26 +476,32 @@ fun UnifiedStoreControlsHeader(
                 }
             }
 
-            val channels = StoreChannel.entries
-            SlidingPillFilterChipRow(
-                chips = channels.map { it.label },
-                selectedIndex = channels.indexOf(selectedChannel).coerceAtLeast(0),
-                onChipSelected = { idx -> onSelectChannel(channels[idx]) },
-                scrollable = true,
-                contentPadding = PaddingValues(0.dp),
-                modifier = Modifier.weight(1f)
-            )
+            StoreChannel.entries.forEach { ch ->
+                FilterChip(
+                    selected = selectedChannel == ch,
+                    onClick = { onSelectChannel(ch) },
+                    shape = RoundedCornerShape(50),
+                    label = { Text(ch.label) }
+                )
+            }
         }
 
         if (categories.size > 1) {
-            SlidingPillFilterChipRow(
-                chips = categories,
-                selectedIndex = categories.indexOf(selectedCategory).coerceAtLeast(0),
-                onChipSelected = { idx -> onSelectCategory(categories[idx]) },
-                scrollable = true,
-                contentPadding = PaddingValues(0.dp),
-                modifier = Modifier.fillMaxWidth()
-            )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                categories.forEach { cat ->
+                    FilterChip(
+                        selected = selectedCategory == cat,
+                        onClick = { onSelectCategory(cat) },
+                        shape = RoundedCornerShape(50),
+                        label = { Text(cat) }
+                    )
+                }
+            }
         }
     }
 }
@@ -783,16 +730,13 @@ fun UnifiedStoreItemCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 if (!item.installed || item.hasUpdate) {
-                    val installInteraction = remember { MutableInteractionSource() }
                     Button(
                         onClick = onInstallOrUpdate,
-                        interactionSource = installInteraction,
-                        shape = CircleShape,
+                        shape = RoundedCornerShape(50),
                         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
                         modifier = Modifier
                             .weight(1f)
                             .heightIn(min = 48.dp)
-                            .bounceScale(installInteraction, pressedScale = BounceDefaults.ButtonPressedScale)
                     ) {
                         Icon(
                             if (item.hasUpdate) Icons.Filled.SystemUpdate else Icons.Filled.Download,
@@ -853,7 +797,6 @@ fun UnifiedStoreDetailSheet(
 ) {
     var confirmUninstall by remember { mutableStateOf(false) }
     var expandSummary by remember { mutableStateOf(false) }
-    var imageViewerState by remember { mutableStateOf<ImageViewerState?>(null) }
     val cleanSummary = remember(item.summary) { sanitizeStoreDescription(item.summary) }
     val photos = remember(item.screenshotUrls, item.bannerUrl) {
         (item.screenshotUrls + listOfNotNull(item.bannerUrl))
@@ -903,14 +846,10 @@ fun UnifiedStoreDetailSheet(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                val ctaInteraction = remember { MutableInteractionSource() }
                 Button(
                     onClick = onInstallOrUpdate,
-                    interactionSource = ctaInteraction,
-                    shape = CircleShape,
-                    modifier = Modifier
-                        .weight(1f)
-                        .bounceScale(ctaInteraction, pressedScale = BounceDefaults.ButtonPressedScale)
+                    shape = RoundedCornerShape(percent = 50),
+                    modifier = Modifier.weight(1f)
                 ) {
                     Text(
                         when {
@@ -944,7 +883,10 @@ fun UnifiedStoreDetailSheet(
                     item.channel.label,
                     item.updatedAt?.take(10)?.takeIf { it.isNotBlank() }
                 ).forEach { badge ->
-                    GlassPillSurface {
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh
+                    ) {
                         Text(
                             text = badge,
                             style = MaterialTheme.typography.labelMedium,
@@ -1018,20 +960,22 @@ fun UnifiedStoreDetailSheet(
 
             // Skip screenshots completely if no photos exist
             if (photos.isNotEmpty()) {
-                ScreenshotGallery(
-                    images = photos,
-                    itemWidth = 156.dp,
-                    itemHeight = 260.dp,
-                    onImageClick = { idx ->
-                        imageViewerState = ImageViewerState(images = photos, initialIndex = idx)
+                LazyRow(
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    items(photos) { photoUrl ->
+                        AsyncImage(
+                            model = photoUrl,
+                            contentDescription = null,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier
+                                .width(156.dp)
+                                .height(260.dp)
+                                .clip(RoundedCornerShape(14.dp))
+                        )
                     }
-                )
-            }
-            imageViewerState?.let { viewerState ->
-                FullScreenImageViewer(
-                    state = viewerState,
-                    onDismiss = { imageViewerState = null }
-                )
+                }
             }
 
             if (!item.projectUrl.isNullOrBlank()) {

@@ -1,5 +1,7 @@
 package moe.shizuku.manager.plusfeatures
 
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -10,19 +12,24 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
+import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
@@ -37,17 +44,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import moe.shizuku.manager.utils.runShellCommand
-import moe.shizuku.manager.ui.compose.SlidingPillFilterChipRow
-import moe.shizuku.manager.ui.compose.SlidingPillTabBar
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun OmniPlusSettingsScreen(onBack: () -> Unit) {
+fun OmniPlusSettingsScreen(onBack: () -> Unit, bottomPadding: Dp = 0.dp) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
@@ -57,6 +63,7 @@ fun OmniPlusSettingsScreen(onBack: () -> Unit) {
     var experimental by remember { mutableStateOf(OmniPlusPreferences.loadExperimental(context)) }
     var showWhatsNew by remember { mutableStateOf(false) }
     var statusMessage by remember { mutableStateOf<String?>(null) }
+    var customSuDraft by remember(rootCompat.customSuPath) { mutableStateOf(rootCompat.customSuPath) }
 
     fun updateStartup(next: StartupBehaviorConfig) {
         startup = next
@@ -82,7 +89,7 @@ fun OmniPlusSettingsScreen(onBack: () -> Unit) {
         }
     }
 
-    val tabs = listOf("Startup", "Root & Compat", "Experimental")
+    val tabs = listOf("Startup", "Root", "Experimental")
 
     Scaffold(
         topBar = {
@@ -93,6 +100,11 @@ fun OmniPlusSettingsScreen(onBack: () -> Unit) {
                         Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back")
                     }
                 },
+                actions = {
+                    IconButton(onClick = { showWhatsNew = true }) {
+                        Icon(Icons.Outlined.AutoAwesome, contentDescription = "What's New")
+                    }
+                }
             )
         }
     ) { padding ->
@@ -101,17 +113,18 @@ fun OmniPlusSettingsScreen(onBack: () -> Unit) {
                 .fillMaxSize()
                 .padding(padding)
         ) {
-            SlidingPillTabBar(
-                tabs = tabs,
-                selectedIndex = selectedTab,
-                onTabSelected = { selectedTab = it },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
-                scrollable = tabs.size > 3,
-                showIndicatorDot = true,
-                itemHeight = 40.dp
-            )
+            PrimaryTabRow(selectedTabIndex = selectedTab) {
+                tabs.forEachIndexed { idx, title ->
+                    Tab(
+                        selected = selectedTab == idx,
+                        onClick = {
+                            if (selectedTab != idx) statusMessage = null
+                            selectedTab = idx
+                        },
+                        text = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                    )
+                }
+            }
 
             statusMessage?.let { msg ->
                 Surface(
@@ -121,12 +134,22 @@ fun OmniPlusSettingsScreen(onBack: () -> Unit) {
                     shape = RoundedCornerShape(12.dp),
                     color = MaterialTheme.colorScheme.secondaryContainer
                 ) {
-                    Text(
-                        text = msg,
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSecondaryContainer,
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
-                    )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = 12.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = msg,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSecondaryContainer,
+                            modifier = Modifier.weight(1f).padding(vertical = 4.dp)
+                        )
+                        IconButton(onClick = { statusMessage = null }) {
+                            Icon(Icons.Outlined.Close, contentDescription = "Dismiss")
+                        }
+                    }
                 }
             }
 
@@ -134,6 +157,7 @@ fun OmniPlusSettingsScreen(onBack: () -> Unit) {
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(horizontal = 16.dp),
+                contentPadding = PaddingValues(bottom = bottomPadding),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 item { Spacer(Modifier.height(6.dp)) }
@@ -157,7 +181,11 @@ fun OmniPlusSettingsScreen(onBack: () -> Unit) {
                         item {
                             PlusSwitch("On-device ADB over TCP (5555)", "Enable ADB TCP mode directly", startup.adbTcpOnDeviceEnabled) {
                                 updateStartup(startup.copy(adbTcpOnDeviceEnabled = it))
-                                if (it) runQuickCmd("ADB TCP", "setprop service.adb.tcp.port 5555")
+                                if (it) {
+                                    runQuickCmd("ADB TCP enabled", "setprop service.adb.tcp.port 5555")
+                                } else {
+                                    runQuickCmd("ADB TCP disabled", "setprop service.adb.tcp.port -1")
+                                }
                             }
                         }
                         item { PlusSwitch("Bypass Wi-Fi check for WADB", "Allow loopback or mobile-data ADB start", startup.bypassWifiCheckForWadb) { updateStartup(startup.copy(bypassWifiCheckForWadb = it)) } }
@@ -182,14 +210,23 @@ fun OmniPlusSettingsScreen(onBack: () -> Unit) {
                         item { PlusSwitch("Crash Fallback", "Offer stock fallback after 3 consecutive crashes", rootCompat.crashFallbackEnabled) { updateRoot(rootCompat.copy(crashFallbackEnabled = it)) } }
                         item { PlusSwitch("Root App Translator (SU Bridge)", "Translate standard root calls through privileged shell", rootCompat.suBridgeEnabled) { updateRoot(rootCompat.copy(suBridgeEnabled = it)) } }
                         item {
-                            val suValid = OmniPlusValidators.isValidCustomSuPath(rootCompat.customSuPath)
+                            val suValid = OmniPlusValidators.isValidCustomSuPath(customSuDraft)
                             OutlinedTextField(
-                                value = rootCompat.customSuPath,
-                                onValueChange = { updateRoot(rootCompat.copy(customSuPath = it)) },
+                                value = customSuDraft,
+                                onValueChange = { next ->
+                                    customSuDraft = next
+                                    if (OmniPlusValidators.isValidCustomSuPath(next)) {
+                                        updateRoot(rootCompat.copy(customSuPath = next.trim()))
+                                    }
+                                },
                                 label = { Text("Custom SU Path") },
                                 placeholder = { Text("/system/bin/su") },
                                 isError = !suValid,
-                                supportingText = { if (!suValid) Text("Must start with '/' and have no spaces or '..'") },
+                                supportingText = {
+                                    if (!suValid) {
+                                        Text("Invalid path (allowed: / a-z A-Z 0-9 . _ - without '..')")
+                                    }
+                                },
                                 singleLine = true,
                                 modifier = Modifier.fillMaxWidth()
                             )
@@ -210,11 +247,23 @@ fun OmniPlusSettingsScreen(onBack: () -> Unit) {
                         item { PlusSwitch("Dhizuku mode", "Delegate Device Owner privileges", rootCompat.dhizukuModeEnabled) { updateRoot(rootCompat.copy(dhizukuModeEnabled = it)) } }
                         item { PlusSwitch("App Cloaking & Stealth Shield", "Hide selected packages from scanners", rootCompat.appCloakingShield) { updateRoot(rootCompat.copy(appCloakingShield = it)) } }
                         item {
+                            val rawTokens = rootCompat.hiddenPackagesCsv.split(",").map { it.trim() }.filter { it.isNotEmpty() }
+                            val validPackages = OmniPlusValidators.parseHiddenPackages(rootCompat.hiddenPackagesCsv)
+                            val hasInvalid = rawTokens.size > validPackages.size
                             OutlinedTextField(
                                 value = rootCompat.hiddenPackagesCsv,
                                 onValueChange = { updateRoot(rootCompat.copy(hiddenPackagesCsv = it)) },
                                 label = { Text("Hidden Packages (comma-separated)") },
                                 placeholder = { Text("moe.shizuku.privileged.api") },
+                                isError = hasInvalid,
+                                supportingText = {
+                                    val msg = if (hasInvalid) {
+                                        "${validPackages.size} valid; ${rawTokens.size - validPackages.size} invalid entry ignored"
+                                    } else {
+                                        "${validPackages.size} package(s) active"
+                                    }
+                                    Text(msg)
+                                },
                                 singleLine = true,
                                 modifier = Modifier.fillMaxWidth()
                             )
@@ -244,28 +293,47 @@ fun OmniPlusSettingsScreen(onBack: () -> Unit) {
 
                         item { PlusSection("Dock style") }
                         item {
-                            val dockStyles = DockStyle.entries
-                            SlidingPillFilterChipRow(
-                                chips = dockStyles.map { it.label },
-                                selectedIndex = dockStyles.indexOf(experimental.dockStyle).coerceAtLeast(0),
-                                onChipSelected = { idx -> updateExp(experimental.copy(dockStyle = dockStyles[idx])) },
-                                scrollable = dockStyles.size > 3,
-                                contentPadding = PaddingValues(0.dp),
-                                modifier = Modifier.fillMaxWidth()
-                            )
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                DockStyle.entries.forEach { d ->
+                                    FilterChip(
+                                        selected = experimental.dockStyle == d,
+                                        onClick = { updateExp(experimental.copy(dockStyle = d)) },
+                                        label = { Text(d.label) }
+                                    )
+                                }
+                            }
                         }
 
                         item { PlusSection("Navigation bar corners") }
                         item {
-                            val corners = NavBarCorners.entries
-                            SlidingPillFilterChipRow(
-                                chips = corners.map { it.label },
-                                selectedIndex = corners.indexOf(experimental.navBarCorners).coerceAtLeast(0),
-                                onChipSelected = { idx -> updateExp(experimental.copy(navBarCorners = corners[idx])) },
-                                scrollable = corners.size > 3,
-                                contentPadding = PaddingValues(0.dp),
-                                modifier = Modifier.fillMaxWidth()
-                            )
+                            Row(
+                                modifier = Modifier.horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                NavBarCorners.entries.forEach { n ->
+                                    FilterChip(
+                                        selected = experimental.navBarCorners == n,
+                                        onClick = { updateExp(experimental.copy(navBarCorners = n)) },
+                                        label = { Text(n.label, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                                    )
+                                }
+                            }
+                        }
+
+                        item { PlusSection("Switch row design") }
+                        item {
+                            Row(
+                                modifier = Modifier.horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                SwitchRowDesign.entries.forEach { s ->
+                                    FilterChip(
+                                        selected = experimental.switchRowDesign == s,
+                                        onClick = { updateExp(experimental.copy(switchRowDesign = s)) },
+                                        label = { Text(s.label, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                                    )
+                                }
+                            }
                         }
 
                         item { PlusSection("Features in development") }
@@ -313,7 +381,8 @@ private fun PlusSwitch(
 ) {
     Surface(
         shape = RoundedCornerShape(14.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        modifier = Modifier.clickable { onCheckedChange(!checked) }
     ) {
         Row(
             modifier = Modifier

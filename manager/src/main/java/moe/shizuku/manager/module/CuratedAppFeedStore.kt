@@ -43,19 +43,11 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import moe.shizuku.manager.module.postinstall.AppLaunchManager
-import moe.shizuku.manager.module.postinstall.InstalledPackageDetector
-import moe.shizuku.manager.module.postinstall.PostInstallActionResolver
-import moe.shizuku.manager.module.postinstall.PostInstallActionType
-import moe.shizuku.manager.module.postinstall.StoreInstallationState
-import moe.shizuku.manager.ui.components.communication.OmniLinearProgress
 import androidx.compose.material3.FilterChip
 import androidx.compose.ui.draw.clip
 import moe.shizuku.manager.ui.component.CollapsingScrollHeader
 import moe.shizuku.manager.ui.component.cardOutline
 import moe.shizuku.manager.ui.component.rememberScrollHeaderExpanded
-import moe.shizuku.manager.ui.compose.BouncyFilterChip
-import moe.shizuku.manager.ui.compose.SlidingPillFilterChipRow
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -499,21 +491,8 @@ private object CuratedAppInstallController {
     private val _statusMessage = MutableStateFlow<String?>(null)
     val statusMessage: StateFlow<String?> = _statusMessage.asStateFlow()
 
-    private val _installingEntryId = MutableStateFlow<String?>(null)
-    val installingEntryId: StateFlow<String?> = _installingEntryId.asStateFlow()
-
-    private val _installProgress = MutableStateFlow<Float?>(null)
-    val installProgress: StateFlow<Float?> = _installProgress.asStateFlow()
-
-    private val _installedPackages = MutableStateFlow<Map<String, String>>(emptyMap())
-    val installedPackages: StateFlow<Map<String, String>> = _installedPackages.asStateFlow()
-
-    private val _failedEntryIds = MutableStateFlow<Set<String>>(emptySet())
-    val failedEntryIds: StateFlow<Set<String>> = _failedEntryIds.asStateFlow()
-
     private val _pendingScan = MutableStateFlow<PreparedPluginScan.Scanned?>(null)
     val pendingScan: StateFlow<PreparedPluginScan.Scanned?> = _pendingScan.asStateFlow()
-    private var pendingEntryId: String? = null
 
     fun dismissPendingScan() {
         _pendingScan.value?.stagedFile?.delete()
@@ -521,38 +500,28 @@ private object CuratedAppInstallController {
     }
 
     fun startDownload(context: Context, target: CuratedAppEntry) {
-        if (_installingEntryId.value != null) return
         val appContext = context.applicationContext ?: context
-        _installingEntryId.value = target.id
-        _installProgress.value = null
-        _failedEntryIds.value = _failedEntryIds.value - target.id
-        pendingEntryId = target.id
         scope.launch {
             _statusMessage.value = "Preparing ${target.name}..."
             when (val prep = CuratedAppFeedStore.prepareDownloadAndScan(appContext, target) { _statusMessage.value = it }) {
                 is PreparedPluginScan.Scanned -> {
                     _statusMessage.value = null
-                    _installingEntryId.value = null
                     _pendingScan.value = prep
                 }
                 is PreparedPluginScan.FallbackBrowser -> {
                     _statusMessage.value = null
-                    _installingEntryId.value = null
                     withContext(Dispatchers.Main) {
                         CustomTabsHelper.launchUrlOrCopy(appContext, prep.url)
                     }
                 }
                 is PreparedPluginScan.InstalledDirectly -> {
                     _statusMessage.value = null
-                    _installingEntryId.value = null
                     withContext(Dispatchers.Main) {
                         Toast.makeText(appContext, prep.message, Toast.LENGTH_SHORT).show()
                     }
                 }
                 is PreparedPluginScan.Error -> {
                     _statusMessage.value = null
-                    _installingEntryId.value = null
-                    _failedEntryIds.value = _failedEntryIds.value + target.id
                     withContext(Dispatchers.Main) {
                         Toast.makeText(appContext, prep.message, Toast.LENGTH_LONG).show()
                     }
@@ -563,12 +532,7 @@ private object CuratedAppInstallController {
 
     fun confirmInstall(context: Context, scanned: PreparedPluginScan.Scanned) {
         val appContext = context.applicationContext ?: context
-        val entryId = pendingEntryId
-        val apkPackage = InstalledPackageDetector.extractPackageNameFromApk(appContext, scanned.stagedFile)
-            ?: scanned.plugin.packageName?.takeIf { it.isNotBlank() }
         _pendingScan.value = null
-        if (entryId != null) _installingEntryId.value = entryId
-        _installProgress.value = null
         scope.launch {
             _statusMessage.value = "Installing ${scanned.plugin.name}..."
             val res = LabPluginManager.installScannedFile(
@@ -578,17 +542,6 @@ private object CuratedAppInstallController {
                 onStatus = { _statusMessage.value = it }
             )
             _statusMessage.value = null
-            _installingEntryId.value = null
-            _installProgress.value = null
-            if (entryId != null && !apkPackage.isNullOrBlank()) {
-                val state = InstalledPackageDetector.resolveApkState(appContext, apkPackage)
-                if (state is StoreInstallationState.InstalledLaunchable ||
-                    state is StoreInstallationState.InstalledNonLaunchable
-                ) {
-                    _installedPackages.value = _installedPackages.value + (entryId to apkPackage)
-                    _failedEntryIds.value = _failedEntryIds.value - entryId
-                }
-            }
             withContext(Dispatchers.Main) {
                 val msg = LabPluginManager.handleResultInUi(appContext, res) {}
                 if (!msg.isNullOrBlank()) {
@@ -614,10 +567,6 @@ fun CuratedAppFeedView(
     var selectedEntry by remember { mutableStateOf<CuratedAppEntry?>(null) }
     val statusMessage by CuratedAppInstallController.statusMessage.collectAsStateWithLifecycle()
     val pendingScan by CuratedAppInstallController.pendingScan.collectAsStateWithLifecycle()
-    val installingEntryId by CuratedAppInstallController.installingEntryId.collectAsStateWithLifecycle()
-    val installProgress by CuratedAppInstallController.installProgress.collectAsStateWithLifecycle()
-    val installedPackages by CuratedAppInstallController.installedPackages.collectAsStateWithLifecycle()
-    val failedEntryIds by CuratedAppInstallController.failedEntryIds.collectAsStateWithLifecycle()
 
     fun load(force: Boolean = false) {
         scope.launch {
@@ -786,10 +735,8 @@ fun CuratedAppFeedView(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text(status, style = MaterialTheme.typography.bodySmall)
-                        OmniLinearProgress(progress = installProgress, modifier = Modifier.fillMaxWidth())
-                    }
+                    CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                    Text(status, style = MaterialTheme.typography.bodySmall)
                 }
             }
         }
@@ -798,29 +745,34 @@ fun CuratedAppFeedView(
             entries.map { it.category }.distinct().take(12)
         }
         if (categories.isNotEmpty()) {
-            val catOptions = listOf("All") + categories
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 4.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically
+            LazyRow(
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                BouncyFilterChip(
-                    selected = onlyDirectApk,
-                    onClick = { onlyDirectApk = !onlyDirectApk },
-                    label = { Text("Direct APK") }
-                )
-                SlidingPillFilterChipRow(
-                    chips = catOptions,
-                    selectedIndex = if (selectedCategory == null) 0 else (categories.indexOf(selectedCategory) + 1).coerceAtLeast(0),
-                    onChipSelected = { idx ->
-                        selectedCategory = if (idx == 0) null else categories.getOrNull(idx - 1)
-                    },
-                    scrollable = true,
-                    contentPadding = PaddingValues(0.dp),
-                    modifier = Modifier.weight(1f)
-                )
+                item {
+                    FilterChip(
+                        selected = selectedCategory == null,
+                        onClick = { selectedCategory = null },
+                        shape = RoundedCornerShape(50),
+                        label = { Text("All") }
+                    )
+                }
+                item {
+                    FilterChip(
+                        selected = onlyDirectApk,
+                        onClick = { onlyDirectApk = !onlyDirectApk },
+                        shape = RoundedCornerShape(50),
+                        label = { Text("Direct APK") }
+                    )
+                }
+                items(categories) { cat ->
+                    FilterChip(
+                        selected = selectedCategory == cat,
+                        onClick = { selectedCategory = if (selectedCategory == cat) null else cat },
+                        shape = RoundedCornerShape(50),
+                        label = { Text(cat, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                    )
+                }
             }
         }
 
@@ -828,12 +780,8 @@ fun CuratedAppFeedView(
         }
 
         if (loading) {
-            Column(
-                modifier = Modifier.fillMaxSize().padding(horizontal = 32.dp),
-                verticalArrangement = Arrangement.Center,
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                OmniLinearProgress(progress = null, modifier = Modifier.fillMaxWidth())
+            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator()
             }
         } else {
             val filtered = remember(entries, query, selectedCategory, onlyDirectApk, favoritesOnly, favoriteIds) {
@@ -1003,41 +951,15 @@ fun CuratedAppFeedView(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
-                                    val isThisInstalling = installingEntryId == entry.id
-                                    val resolvedPkg = installedPackages[entry.id]
-                                    val installState = when {
-                                        isThisInstalling -> StoreInstallationState.Installing(
-                                            stage = "Installing...",
-                                            progress = installProgress
-                                        )
-                                        resolvedPkg != null -> InstalledPackageDetector.resolveApkState(context, resolvedPkg)
-                                        failedEntryIds.contains(entry.id) -> StoreInstallationState.Failed("Install failed")
-                                        else -> StoreInstallationState.NotInstalled
-                                    }
-                                    val postAction = PostInstallActionResolver.resolve(installState)
                                     OmniPrimaryButton(
-                                        onClick = {
-                                            when (postAction.type) {
-                                                PostInstallActionType.OPEN ->
-                                                    postAction.targetPackage?.let { AppLaunchManager.launchApp(context, it) }
-                                                PostInstallActionType.APP_INFO ->
-                                                    postAction.targetPackage?.let { AppLaunchManager.openAppInfo(context, it) }
-                                                PostInstallActionType.INSTALLING -> Unit
-                                                else -> triggerInstall(entry)
-                                            }
-                                        },
-                                        enabled = postAction.enabled && (installingEntryId == null || isThisInstalling),
+                                        onClick = { triggerInstall(entry) },
                                         modifier = Modifier
                                             .weight(1f)
                                             .heightIn(min = 48.dp)
                                     ) {
-                                        Icon(
-                                            if (postAction.type == PostInstallActionType.OPEN) Icons.AutoMirrored.Outlined.OpenInNew else Icons.Filled.SystemUpdate,
-                                            contentDescription = null,
-                                            modifier = Modifier.size(18.dp)
-                                        )
+                                        Icon(Icons.Filled.SystemUpdate, contentDescription = null, modifier = Modifier.size(18.dp))
                                         Text(
-                                            text = if (!hasDirectInstall && postAction.type == PostInstallActionType.INSTALL) "Open" else postAction.label,
+                                            text = if (hasDirectInstall) "Install" else "Open",
                                             modifier = Modifier.padding(start = 6.dp),
                                             maxLines = 1,
                                             style = MaterialTheme.typography.labelLarge

@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Krishna Kumar
+// SPDX-License-Identifier: GPL-3.0-only
 package moe.shizuku.manager.ai.ui
 
 import android.content.ClipData
@@ -9,7 +11,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -50,6 +56,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -76,6 +83,7 @@ private const val CHAT_SYSTEM_PROMPT =
 @Composable
 fun OmniAiChatScreen(
     initialPrompt: String = "",
+    bottomPadding: Dp = 0.dp,
     onNavigateUp: () -> Unit,
     onOpenProviders: () -> Unit = {},
 ) {
@@ -174,10 +182,14 @@ fun OmniAiChatScreen(
                 )
             },
         ) { padding ->
+            val imeBottom = WindowInsets.ime.asPaddingValues().calculateBottomPadding()
+            val navClearance = (bottomPadding - imeBottom).coerceAtLeast(0.dp)
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(padding),
+                    .padding(padding)
+                    .imePadding()
+                    .padding(bottom = navClearance),
             ) {
                 LazyColumn(
                     state = listState,

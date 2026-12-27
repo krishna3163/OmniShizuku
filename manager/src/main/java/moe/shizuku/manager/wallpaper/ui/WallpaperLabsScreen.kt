@@ -86,12 +86,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import coil.compose.AsyncImage
 import kotlinx.coroutines.launch
-import androidx.compose.ui.graphics.SolidColor
 import moe.shizuku.manager.ui.compose.BouncyActionPill
 import moe.shizuku.manager.ui.compose.BouncyAssistChip
 import moe.shizuku.manager.ui.compose.BouncyFilledTonalIconButton
 import moe.shizuku.manager.ui.compose.BouncyFilterChip
-import moe.shizuku.manager.ui.compose.GlassPillSurface
 import moe.shizuku.manager.wallpaper.data.WallpaperApiRegistry
 import moe.shizuku.manager.wallpaper.engine.WallpaperImageProcessor
 import moe.shizuku.manager.wallpaper.model.ExperimentSupportStatus
@@ -711,12 +709,7 @@ private fun StatusPill(text: String, status: ExperimentSupportStatus) {
         ExperimentSupportStatus.EXPERIMENTAL -> MaterialTheme.colorScheme.onTertiaryContainer
         ExperimentSupportStatus.UNSUPPORTED -> MaterialTheme.colorScheme.onErrorContainer
     }
-    GlassPillSurface(
-        shape = CircleShape,
-        containerColor = bg.copy(alpha = 0.85f),
-        borderBrush = SolidColor(fg.copy(alpha = 0.30f)),
-        tonalElevation = 1.dp
-    ) {
+    Surface(shape = CircleShape, color = bg) {
         Text(
             text = text,
             style = MaterialTheme.typography.labelSmall,
@@ -728,13 +721,9 @@ private fun StatusPill(text: String, status: ExperimentSupportStatus) {
 
 @Composable
 private fun CompatBadge(label: String, supported: Boolean) {
-    val bg = if (supported) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.errorContainer
-    val fg = if (supported) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onErrorContainer
-    GlassPillSurface(
+    Surface(
         shape = CircleShape,
-        containerColor = bg.copy(alpha = 0.85f),
-        borderBrush = SolidColor(fg.copy(alpha = 0.30f)),
-        tonalElevation = 1.dp
+        color = if (supported) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.errorContainer
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
@@ -745,12 +734,12 @@ private fun CompatBadge(label: String, supported: Boolean) {
                 imageVector = if (supported) Icons.Rounded.CheckCircle else Icons.Rounded.ErrorOutline,
                 contentDescription = null,
                 modifier = Modifier.size(14.dp),
-                tint = fg
+                tint = if (supported) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onErrorContainer
             )
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelSmall,
-                color = fg
+                color = if (supported) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onErrorContainer
             )
         }
     }

@@ -14,8 +14,6 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
 import moe.shizuku.manager.utils.LogRedactor
-import moe.shizuku.manager.ai.diagnostics.DiagnosticModule
-import moe.shizuku.manager.ai.diagnostics.OmniErrorCollector
 import moe.shizuku.manager.utils.PackageNameValidator
 import moe.shizuku.manager.utils.ShellResult
 import moe.shizuku.manager.utils.runShellResult
@@ -219,15 +217,6 @@ object LabOperationEngine {
             if (result.isSuccess) {
                 LabOperationResult.Success(result, outcomeMsg, chosenMode)
             } else {
-                runCatching {
-                    OmniErrorCollector.capture(
-                        module = if (toolId.name.contains("BATTERY", true)) DiagnosticModule.BATTERY_CENTER else DiagnosticModule.LABS_GENERIC,
-                        operation = action,
-                        message = outcomeMsg,
-                        errorCode = "EXIT_${result.exitCode}",
-                        targetPackage = target
-                    )
-                }
                 LabOperationResult.Failure(PermissionStatus.OEM_RESTRICTED, outcomeMsg)
             }
         } catch (ce: CancellationException) {
@@ -246,15 +235,6 @@ object LabOperationEngine {
                         success = false,
                         summary = safeError
                     )
-                )
-            }
-            runCatching {
-                OmniErrorCollector.capture(
-                    module = if (toolId.name.contains("BATTERY", true)) DiagnosticModule.BATTERY_CENTER else DiagnosticModule.LABS_GENERIC,
-                    operation = action,
-                    message = safeError,
-                    throwable = t,
-                    targetPackage = target
                 )
             }
             LabOperationResult.Failure(PermissionStatus.OEM_RESTRICTED, safeError)

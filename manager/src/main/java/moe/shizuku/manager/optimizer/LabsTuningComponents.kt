@@ -38,9 +38,6 @@ import org.json.JSONArray
 import java.net.HttpURLConnection
 import java.net.URL
 import java.util.Locale
-import androidx.compose.ui.graphics.SolidColor
-import moe.shizuku.manager.ui.compose.GlassPillSurface
-import moe.shizuku.manager.ui.compose.SlidingPillSegmentedControl
 
 internal enum class HubThemeMode(val id: String, val label: String) {
     SYSTEM("system", "System"),
@@ -238,11 +235,10 @@ internal fun HubIconBadge(
 internal fun SafetyPillBadge(safety: SafetyLevel, experimental: Boolean = false) {
     val accent = safetyBadgeColor(safety, experimental, MaterialTheme.colorScheme)
     val label = if (experimental) "Experimental" else safety.label
-    GlassPillSurface(
-        shape = CircleShape,
-        containerColor = accent.copy(alpha = 0.16f),
-        borderBrush = SolidColor(accent.copy(alpha = 0.45f)),
-        tonalElevation = 1.dp
+    Surface(
+        shape = RoundedCornerShape(50),
+        color = accent.copy(alpha = 0.16f),
+        border = BorderStroke(0.5.dp, accent.copy(alpha = 0.4f))
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
@@ -262,14 +258,35 @@ internal fun SegmentedPillBar(
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    SlidingPillSegmentedControl(
-        options = options,
-        selectedIndex = selectedIndex,
-        onOptionSelected = onSelect,
+    Surface(
         modifier = modifier.fillMaxWidth(),
-        scrollable = options.size > 3,
-        itemHeight = 40.dp
-    )
+        shape = RoundedCornerShape(50),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+    ) {
+        Row(modifier = Modifier.fillMaxWidth().padding(4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            options.forEachIndexed { idx, label ->
+                val selected = idx == selectedIndex
+                Surface(
+                    onClick = { onSelect(idx) },
+                    modifier = Modifier.weight(1f),
+                    shape = RoundedCornerShape(50),
+                    color = if (selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent
+                ) {
+                    Box(modifier = Modifier.padding(vertical = 10.dp, horizontal = 8.dp), contentAlignment = Alignment.Center) {
+                        Text(
+                            text = label,
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                            color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+            }
+        }
+    }
 }
 
 @Composable

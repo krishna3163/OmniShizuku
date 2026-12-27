@@ -42,7 +42,6 @@ object FeatureRegistry {
         definition(Detail.LOCATION_SIMULATION, FeatureCategory.SYSTEM_CONTROLS, "Location Simulation", "mock location gps route simulation labs"),
         definition(Detail.SIGNAL_LOCK, FeatureCategory.SYSTEM_CONTROLS, "SignalLock", "signal lock band lock cell lock plmn earfcn arfcn pci lte 5g nr wcdma gsm volte vowifi radio hal modem at console"),
         definition(Detail.OMNI_PLUS_SUITE, FeatureCategory.SYSTEM_CONTROLS, "Plus Suite & Experimental", "omni plus suite startup root compat experimental", experimental = true),
-        definition(Detail.GAME_BOOST, FeatureCategory.SYSTEM_CONTROLS, "Game Boost & Optimize", "game boost optimize preset refresh rate animation blur touch dns vulkan recording heat alert"),
         definition(Detail.PRIVATE_DNS, FeatureCategory.SYSTEM_CONTROLS, "Private DNS", "dns hostname resolver"),
         definition(Detail.AUDIO_MASTER, FeatureCategory.SYSTEM_CONTROLS, "Audio stream master", "volume media ring alarm notification"),
         definition(Detail.TETHER, FeatureCategory.SYSTEM_CONTROLS, "Tethering", "hotspot network sharing"),
@@ -91,7 +90,14 @@ object FeatureRegistry {
         definition(Detail.HIDDEN_API, FeatureCategory.UTILITIES, "Hidden API Explorer", "hidden api reflection bypass system method"),
         definition(Detail.WALLPAPER, FeatureCategory.UTILITIES, "Wallpaper Studio", "wallpaper hd 4k material you editor download collections"),
         definition(Detail.WALLPAPER_LABS, FeatureCategory.UTILITIES, "Wallpaper Labs", "wallpaper labs experiments palette parallax blur live video api", experimental = true),
-        definition(Detail.SETTINGS_ASSISTANT, FeatureCategory.UTILITIES, "AI Settings Assistant", "ai assistant settings search gemini nano embedding natural language help")
+        definition(Detail.SETTINGS_ASSISTANT, FeatureCategory.UTILITIES, "AI Settings Assistant", "ai assistant settings search gemini nano embedding natural language help"),
+        definition(Detail.GAME_BOOST, FeatureCategory.UTILITIES, "Game Boost", "game boost performance gaming fps"),
+        definition(Detail.CUSTOM_HAPTIC, FeatureCategory.UTILITIES, "Custom Haptic", "custom haptic vibration feedback"),
+        definition(Detail.CUSTOM_SOUND, FeatureCategory.UTILITIES, "Custom Sound", "custom sound audio profile"),
+        definition(Detail.VOLUME_BOOSTER, FeatureCategory.UTILITIES, "Volume Booster", "volume booster audio gain"),
+        definition(Detail.BASS_BOOSTER, FeatureCategory.UTILITIES, "Bass Booster", "bass booster equalizer audio"),
+        definition(Detail.ADVANCED_GESTURES, FeatureCategory.UTILITIES, "Advanced Gestures", "advanced gestures navigation"),
+        definition(Detail.ACTIVE_APP_MONITOR, FeatureCategory.UTILITIES, "Active App Monitor", "active app monitor foreground process")
     )
 
     private val byDetail = all.associateBy { it.detail }
@@ -146,10 +152,13 @@ object FeatureRegistry {
             Detail.APP_OPS, Detail.FIREWALL, Detail.AUTOSTART, Detail.HIDING,
             Detail.FORCE_DARK, Detail.DEBLOATER, Detail.FREEZER, Detail.OPTIMIZER,
             Detail.POWER, Detail.DISPLAY, Detail.WIFI_PASSWORDS, Detail.SYSTEMUI_TUNER,
-            Detail.ENFORCE_DOZE, Detail.GHOST_NETWORK_CONTROLLER, Detail.SIGNAL_LOCK, Detail.GAME_BOOST, Detail.PRIVATE_DNS, Detail.TETHER, Detail.MIXED_AUDIO,
+            Detail.ENFORCE_DOZE, Detail.GHOST_NETWORK_CONTROLLER, Detail.SIGNAL_LOCK, Detail.PRIVATE_DNS, Detail.TETHER, Detail.MIXED_AUDIO,
             Detail.SOUND_MASTER, Detail.UNIVERSAL_PIP, Detail.SECURITY, Detail.THEME_PATCHER,
             Detail.SHIZUWALL, Detail.DFROOT, Detail.SHELL,
-            Detail.LOCAL_SHELL, Detail.FILES, Detail.INSTALL
+            Detail.LOCAL_SHELL, Detail.FILES, Detail.INSTALL,
+            Detail.GAME_BOOST, Detail.CUSTOM_HAPTIC, Detail.CUSTOM_SOUND,
+            Detail.VOLUME_BOOSTER, Detail.BASS_BOOSTER, Detail.ADVANCED_GESTURES,
+            Detail.ACTIVE_APP_MONITOR
         )
         return FeatureDefinition(
             id = detail.name.lowercase(),

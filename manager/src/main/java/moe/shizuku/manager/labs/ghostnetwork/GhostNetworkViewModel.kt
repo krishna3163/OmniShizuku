@@ -262,12 +262,24 @@ class GhostNetworkViewModel {
         }
     }
 
+    internal fun validateCustomPresetCommands(onList: List<String>, offList: List<String>): String? {
+        if (onList.isEmpty()) return "Add at least one Turn on command."
+        for (cmd in onList) {
+            GhostNetworkPresetCatalog.validateCustomCommand(cmd)?.let { return it }
+        }
+        for (cmd in offList) {
+            GhostNetworkPresetCatalog.validateCustomCommand(cmd)?.let { return it }
+        }
+        return null
+    }
+
     fun saveCustomPreset(context: Context, title: String, description: String, onCmds: String, offCmds: String) {
         val cleanTitle = title.trim().ifEmpty { "Custom Preset" }
         val onList = onCmds.lines().map { it.trim() }.filter { it.isNotEmpty() }
         val offList = offCmds.lines().map { it.trim() }.filter { it.isNotEmpty() }
-        if (onList.isEmpty()) {
-            _uiState.update { it.copy(errorMessage = "Add at least one Turn on command.") }
+        val validationError = validateCustomPresetCommands(onList, offList)
+        if (validationError != null) {
+            _uiState.update { it.copy(errorMessage = validationError) }
             return
         }
         val preset = GhostCommandPreset(

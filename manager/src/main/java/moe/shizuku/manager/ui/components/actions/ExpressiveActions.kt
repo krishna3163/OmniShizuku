@@ -1,7 +1,6 @@
 package moe.shizuku.manager.ui.components.actions
 
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.PaddingValues
@@ -19,7 +18,11 @@ import androidx.compose.material3.LargeFloatingActionButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedIconButton
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.SmallFloatingActionButton
+import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -27,8 +30,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
-import moe.shizuku.manager.ui.compose.GlassPillDefaults
-import moe.shizuku.manager.ui.compose.SlidingPillSegmentedControl
 import moe.shizuku.manager.ui.theme.OmniMotion
 import moe.shizuku.manager.ui.theme.OmniShapes
 import moe.shizuku.manager.ui.theme.OmniSpacing
@@ -111,11 +112,6 @@ fun OmniTonalButton(
         onClick = onClick,
         enabled = enabled,
         shape = OmniShapes.Button,
-        colors = ButtonDefaults.filledTonalButtonColors(
-            containerColor = GlassPillDefaults.activePillColor(useSecondary = true, alpha = 0.82f),
-            contentColor = MaterialTheme.colorScheme.onSecondaryContainer
-        ),
-        border = BorderStroke(1.dp, GlassPillDefaults.activePillBorderColor(useSecondary = true, alpha = 0.28f)),
         contentPadding = DefaultContentPadding,
         interactionSource = interactionSource,
         modifier = modifier
@@ -137,11 +133,6 @@ fun OmniOutlinedButton(
         onClick = onClick,
         enabled = enabled,
         shape = OmniShapes.Button,
-        colors = ButtonDefaults.outlinedButtonColors(
-            containerColor = GlassPillDefaults.containerColor(alpha = 0.65f),
-            contentColor = MaterialTheme.colorScheme.primary
-        ),
-        border = BorderStroke(1.dp, GlassPillDefaults.containerBorderColor()),
         contentPadding = DefaultContentPadding,
         interactionSource = interactionSource,
         modifier = modifier
@@ -312,11 +303,15 @@ fun OmniSegmentedButtonRow(
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    SlidingPillSegmentedControl(
-        options = options,
-        selectedIndex = selectedIndex,
-        onOptionSelected = onSelect,
-        modifier = modifier,
-        showIndicatorDot = true
-    )
+    SingleChoiceSegmentedButtonRow(modifier = modifier) {
+        options.forEachIndexed { index, label ->
+            SegmentedButton(
+                selected = index == selectedIndex,
+                onClick = { onSelect(index) },
+                shape = SegmentedButtonDefaults.itemShape(index = index, count = options.size),
+                label = { Text(label) },
+                modifier = Modifier.defaultMinSize(minHeight = OmniSpacing.TouchTargetMin)
+            )
+        }
+    }
 }

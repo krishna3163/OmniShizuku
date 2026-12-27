@@ -34,7 +34,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -45,7 +44,6 @@ import androidx.compose.material.icons.automirrored.rounded.Send
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.DeleteSweep
-import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.BugReport
 import androidx.compose.material.icons.rounded.CheckCircle
@@ -56,13 +54,16 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -94,10 +95,6 @@ import moe.shizuku.manager.agy.AgyCliEngine
 import moe.shizuku.manager.ui.component.ScrollToTopButton
 import moe.shizuku.manager.ui.component.SegmentedColumn
 import moe.shizuku.manager.ui.component.SegmentedListItem
-import moe.shizuku.manager.ui.compose.BouncyFilterChip
-import moe.shizuku.manager.ui.compose.GlassPillDefaults
-import moe.shizuku.manager.ui.compose.SlidingPillOption
-import moe.shizuku.manager.ui.compose.SlidingPillTabBar
 import moe.shizuku.manager.ui.theme.OmniTokens
 import moe.shizuku.manager.utils.CustomTabsHelper
 import rikka.compatibility.DeviceCompatibility
@@ -148,21 +145,51 @@ fun TerminalScreen(
             )
         }
 
-        SlidingPillTabBar(
-            items = listOf(
-                SlidingPillOption("Embedded AGY Shell", Icons.Rounded.Terminal),
-                SlidingPillOption("Terminal Apps & rish", Icons.Rounded.Apps)
-            ),
-            selectedIndex = selectedTab,
-            onTabSelected = { selectedTab = it },
-            scrollable = false,
-            stackedIconAndLabel = true,
-            showIndicatorDot = false,
-            itemHeight = 52.dp,
+        Surface(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 6.dp)
-        )
+                .padding(horizontal = 16.dp, vertical = 6.dp),
+            shape = RoundedCornerShape(999.dp),
+            color = MaterialTheme.colorScheme.surfaceContainerLow,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
+        ) {
+            Row(modifier = Modifier.fillMaxWidth().padding(4.dp)) {
+                listOf(
+                    "Embedded AGY Shell" to Icons.Rounded.Terminal,
+                    "Terminal Apps & rish" to null
+                ).forEachIndexed { idx, (label, icon) ->
+                    val selected = selectedTab == idx
+                    Surface(
+                        onClick = { selectedTab = idx },
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(999.dp),
+                        color = if (selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(vertical = 8.dp, horizontal = 8.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            if (icon != null) {
+                                Icon(
+                                    icon,
+                                    contentDescription = null,
+                                    tint = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            }
+                            Text(
+                                text = label,
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                                color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1
+                            )
+                        }
+                    }
+                }
+            }
+        }
 
         if (selectedTab == 0) {
             EmbeddedAgyTerminal(modifier = Modifier.fillMaxSize())
@@ -477,9 +504,8 @@ private fun EmbeddedAgyTerminal(modifier: Modifier = Modifier) {
             verticalAlignment = Alignment.CenterVertically
         ) {
             quickChips.forEach { chip ->
-                val isSelected = commandInput == chip
-                BouncyFilterChip(
-                    selected = isSelected,
+                FilterChip(
+                    selected = commandInput == chip,
                     onClick = {
                         commandInput = chip
                         runCmd(chip)
@@ -491,10 +517,10 @@ private fun EmbeddedAgyTerminal(modifier: Modifier = Modifier) {
                             maxLines = 1
                         )
                     },
-                    shape = CircleShape,
+                    shape = RoundedCornerShape(12.dp),
                     colors = FilterChipDefaults.filterChipColors(
-                        containerColor = GlassPillDefaults.containerColor(alpha = 0.72f),
-                        selectedContainerColor = GlassPillDefaults.activePillColor(useSecondary = false)
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        selectedContainerColor = MaterialTheme.colorScheme.primaryContainer
                     )
                 )
             }
@@ -509,7 +535,7 @@ private fun EmbeddedAgyTerminal(modifier: Modifier = Modifier) {
             verticalAlignment = Alignment.CenterVertically
         ) {
             listOf("Esc", "Tab", "^C", "^D", "↑", "↓", "←", "→", "|", "/").forEach { key ->
-                BouncyFilterChip(
+                FilterChip(
                     selected = false,
                     onClick = { applyQuickKey(key) },
                     label = {
@@ -518,9 +544,9 @@ private fun EmbeddedAgyTerminal(modifier: Modifier = Modifier) {
                             style = TextStyle(fontFamily = OmniMonoTextStyle.fontFamily, fontSize = 11.sp)
                         )
                     },
-                    shape = CircleShape,
+                    shape = RoundedCornerShape(10.dp),
                     colors = FilterChipDefaults.filterChipColors(
-                        containerColor = GlassPillDefaults.containerColor(alpha = 0.72f)
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
                     )
                 )
             }

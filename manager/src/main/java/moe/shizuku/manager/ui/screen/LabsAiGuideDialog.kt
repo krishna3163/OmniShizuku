@@ -25,7 +25,9 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.PrimaryScrollableTabRow
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -39,7 +41,6 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import moe.shizuku.manager.feature.plugin.PluginGuideTemplates
-import moe.shizuku.manager.ui.compose.SlidingPillTabBar
 
 /**
  * `(i)` Developer & AI Plugin Builder Guide shown inside Labs and Labs Store.
@@ -74,15 +75,15 @@ internal fun LabsAiGuideDialog(
                     .heightIn(max = 460.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                SlidingPillTabBar(
-                    tabs = tabs,
-                    selectedIndex = selectedTab,
-                    onTabSelected = { selectedTab = it },
-                    modifier = Modifier.fillMaxWidth(),
-                    scrollable = true,
-                    showIndicatorDot = true,
-                    itemHeight = 38.dp
-                )
+                PrimaryScrollableTabRow(selectedTabIndex = selectedTab, edgePadding = 0.dp) {
+                    tabs.forEachIndexed { idx, label ->
+                        Tab(
+                            selected = selectedTab == idx,
+                            onClick = { selectedTab = idx },
+                            text = { Text(label) }
+                        )
+                    }
+                }
 
                 Column(
                     modifier = Modifier

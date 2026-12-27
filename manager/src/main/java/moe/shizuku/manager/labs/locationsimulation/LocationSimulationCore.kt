@@ -342,8 +342,12 @@ class LocationSimulationEngine(context: Context) {
             ?: return Result.failure(IllegalStateException("LocationManager unavailable"))
         return try {
             ensureTestProvider(lm, LocationManager.GPS_PROVIDER)
-            // Also publish to NETWORK_PROVIDER when allowed so apps reading coarse/network fixes stay consistent.
+            // Also publish to NETWORK_PROVIDER and FUSED_PROVIDER (API 31+) so Maps/apps
+            // consuming network or fused fixes receive the simulated location consistently.
             runCatching { ensureTestProvider(lm, LocationManager.NETWORK_PROVIDER) }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                runCatching { ensureTestProvider(lm, LocationManager.FUSED_PROVIDER) }
+            }
 
             val nowMs = System.currentTimeMillis()
             val elapsedNanos = SystemClock.elapsedRealtimeNanos()
@@ -358,11 +362,35 @@ class LocationSimulationEngine(context: Context) {
                     speed = speedMetersPerSecond
                     time = nowMs
                     elapsedRealtimeNanos = elapsedNanos
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                        verticalAccuracyMeters = 1.0f
+                        bearingAccuracyDegrees = 1.0f
+                        speedAccuracyMetersPerSecond = 0.5f
+                    }
+                    if (provider == LocationManager.GPS_PROVIDER) {
+                        extras = android.os.Bundle().apply { putInt("satellites", 10) }
+                    }
                 }
                 if (provider == LocationManager.GPS_PROVIDER) {
-                    lm.setTestProviderLocation(provider, loc)
+                    try {
+                        lm.setTestProviderLocation(provider, loc)
+                    } catch (_: IllegalArgumentException) {
+                        registeredProviders.remove(provider)
+                        ensureTestProvider(lm, provider)
+                        lm.setTestProviderLocation(provider, loc)
+                    }
                 } else {
-                    runCatching { lm.setTestProviderLocation(provider, loc) }
+                    runCatching {
+                        lm.setTestProviderLocation(provider, loc)
+                    }.onFailure {
+                        if (it is IllegalArgumentException) {
+                            registeredProviders.remove(provider)
+                            runCatching {
+                                ensureTestProvider(lm, provider)
+                                lm.setTestProviderLocation(provider, loc)
+                            }
+                        }
+                    }
                 }
             }
             Result.success(Unit)
