@@ -81,6 +81,7 @@ class GhostAutomationReceiver : BroadcastReceiver() {
                 }
             } finally {
                 pendingResult.finish()
+                scope.cancel()
             }
         }
     }
