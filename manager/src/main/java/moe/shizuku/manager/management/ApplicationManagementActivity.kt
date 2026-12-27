@@ -16,7 +16,9 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -30,6 +32,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.painterResource
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.AcUnit
+import androidx.compose.material.icons.outlined.WbSunny
 import androidx.compose.material.icons.rounded.Clear
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.AlertDialog
@@ -62,6 +66,10 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
+import moe.shizuku.manager.labs.common.LabOperationResult
+import moe.shizuku.manager.labs.freezer.FreezerRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -535,6 +543,7 @@ class ApplicationManagementActivity : AppActivity() {
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun AppPermissionRow(
     entry: AppEntry,
@@ -557,6 +566,9 @@ private fun AppPermissionRow(
         applicationInfo.loadIcon(pm).toBitmap(width = 96, height = 96).asImageBitmap()
     }
     val requiresRoot = applicationInfo.requiresRoot()
+    val scope = rememberCoroutineScope()
+    var menuOpen by remember { mutableStateOf(false) }
+    var frozen by remember(packageName, tick) { mutableStateOf(isAppFrozen(context, packageName)) }
 
     fun makePermanent() {
         try {
@@ -578,7 +590,10 @@ private fun AppPermissionRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = { onOpenDetail(packageName) })
+            .combinedClickable(
+                onClick = { onOpenDetail(packageName) },
+                onLongClick = { menuOpen = true }
+            )
             .semantics(mergeDescendants = true) {
                 this.stateDescription = if (granted) "Allowed" else "Denied"
             }
@@ -658,9 +673,91 @@ private fun AppPermissionRow(
                 onCheckedChange = null
             )
         }
+        DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+            Row(
+                modifier = Modifier.padding(horizontal = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                if (uid / 100000 == 0) {
+                    IconButton(onClick = {
+                        menuOpen = false
+                        if (FreezerRepository.requiresFreezerScreen(context, packageName)) {
+                            Toast.makeText(
+                                context,
+                                context.getString(R.string.app_menu_freezer_locked),
+                                Toast.LENGTH_SHORT
+                            ).show()
+                            return@IconButton
+                        }
+                        scope.launch {
+                            val res = if (frozen) {
+                                FreezerRepository.defrostPackage(context, packageName)
+                            } else {
+                                FreezerRepository.freezePackage(context, packageName)
+                            }
+                            val msg = when (res) {
+                                is LabOperationResult.Success -> res.message
+                                is LabOperationResult.Failure -> res.message
+                            }
+                            Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+                            frozen = isAppFrozen(context, packageName)
+                        }
+                    }) {
+                        Icon(
+                            imageVector = if (frozen) Icons.Outlined.WbSunny else Icons.Outlined.AcUnit,
+                            contentDescription = stringResource(
+                                if (frozen) R.string.app_menu_unfreeze else R.string.app_menu_freeze
+                            )
+                        )
+                    }
+                }
+                IconButton(onClick = {
+                    menuOpen = false
+                    try {
+                        val changed = if (granted) {
+                            AuthorizationManager.revoke(packageName, uid)
+                        } else {
+                            AuthorizationManager.grant(packageName, uid)
+                        }
+                        if (changed) {
+                            onPermissionChanged()
+                        } else {
+                            Toast.makeText(
+                                context,
+                                context.getString(R.string.app_management_action_failed),
+                                Toast.LENGTH_SHORT
+                            ).show()
+                        }
+                    } catch (_: SecurityException) {
+                        val serverUid = try {
+                            Shizuku.getUid()
+                        } catch (_: Throwable) {
+                            -1
+                        }
+                        if (serverUid > 0) onLimitedAdb()
+                    }
+                }) {
+                    Icon(
+                        painter = painterResource(
+                            if (granted) R.drawable.ic_shield_off_24dp else R.drawable.ic_shield_24dp
+                        ),
+                        contentDescription = stringResource(
+                            if (granted) R.string.app_menu_revoke else R.string.app_menu_grant
+                        )
+                    )
+                }
+            }
+        }
     }
 }
 
 private fun ApplicationInfo.requiresRoot(): Boolean {
     return metaData?.getBoolean("moe.shizuku.client.V3_REQUIRES_ROOT") == true
 }
+
+private fun isAppFrozen(context: android.content.Context, packageName: String): Boolean =
+    packageName in FreezerRepository.loadState(context).managedFrozenPackages || runCatching {
+        val ai = context.packageManager.getApplicationInfo(packageName, 0)
+        !ai.enabled || (ai.flags and ApplicationInfo.FLAG_SUSPENDED) != 0
+    }.getOrDefault(false)
+
