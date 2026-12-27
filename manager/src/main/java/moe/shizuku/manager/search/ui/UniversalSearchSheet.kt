@@ -26,6 +26,10 @@ import moe.shizuku.manager.search.indexing.SearchIndexBuilder
 import moe.shizuku.manager.search.model.*
 import moe.shizuku.manager.settings.SettingsSection
 import moe.shizuku.manager.ui.Detail
+import moe.shizuku.manager.ui.components.actions.OmniButton
+import moe.shizuku.manager.ui.components.actions.OmniButtonVariant
+import moe.shizuku.manager.ui.components.containment.OmniCard
+import moe.shizuku.manager.ui.components.containment.OmniCardVariant
 
 @Composable
 fun UniversalSearchSheet(
@@ -215,15 +219,13 @@ fun UniversalSearchSheet(
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search)
             )
 
-            androidx.compose.material3.OutlinedButton(
+            OmniButton(
+                text = if (query.isNotBlank()) "Ask OmniShizuku AI: \"${query.trim()}\""
+                else "Ask OmniShizuku AI (Online Assistant)",
                 onClick = { showOmniAiDialog = true },
+                variant = OmniButtonVariant.OUTLINED,
                 modifier = Modifier.fillMaxWidth()
-            ) {
-                Text(
-                    if (query.isNotBlank()) "Ask OmniShizuku AI: \"${query.trim()}\""
-                    else "Ask OmniShizuku AI (Online Assistant)"
-                )
-            }
+            )
 
             val trimmedQuery = query.trim()
 
@@ -390,10 +392,8 @@ private fun AiInstallCard(
     onInstallClick: () -> Unit,
     onDismissClick: () -> Unit
 ) {
-    Card(
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.secondaryContainer
-        ),
+    OmniCard(
+        variant = OmniCardVariant.FILLED,
         shape = RoundedCornerShape(16.dp),
         modifier = Modifier.fillMaxWidth()
     ) {
@@ -459,10 +459,8 @@ private fun AiInstallingCard(
     progress: Float,
     onCancel: () -> Unit
 ) {
-    Card(
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.secondaryContainer
-        ),
+    OmniCard(
+        variant = OmniCardVariant.FILLED,
         shape = RoundedCornerShape(16.dp),
         modifier = Modifier.fillMaxWidth()
     ) {
