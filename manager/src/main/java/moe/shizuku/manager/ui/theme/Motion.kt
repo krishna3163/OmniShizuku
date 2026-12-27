@@ -9,8 +9,15 @@ import androidx.compose.animation.core.TweenSpec
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import android.database.ContentObserver
+import android.os.Handler
+import android.os.Looper
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 
 /**
@@ -66,17 +73,40 @@ object OmniMotion {
     )
 }
 
+private fun readReducedMotion(context: android.content.Context): Boolean =
+    runCatching {
+        val scale = Settings.Global.getFloat(
+            context.contentResolver,
+            Settings.Global.ANIMATOR_DURATION_SCALE,
+            1.0f
+        )
+        scale == 0f
+    }.getOrDefault(false)
+
+/**
+ * Live-reactive reduced-motion state backed by a [ContentObserver] on
+ * [Settings.Global.ANIMATOR_DURATION_SCALE], so re-enabling animations
+ * immediately restores smooth motion everywhere without recreating screens.
+ */
 @Composable
 fun rememberReducedMotionEnabled(): Boolean {
     val context = LocalContext.current
-    return remember(context) {
-        runCatching {
-            val scale = Settings.Global.getFloat(
-                context.contentResolver,
-                Settings.Global.ANIMATOR_DURATION_SCALE,
-                1.0f
-            )
-            scale == 0f
-        }.getOrDefault(false)
+    var reduced by remember(context) { mutableStateOf(readReducedMotion(context)) }
+    DisposableEffect(context) {
+        val resolver = context.contentResolver
+        val observer = object : ContentObserver(Handler(Looper.getMainLooper())) {
+            override fun onChange(selfChange: Boolean) {
+                reduced = readReducedMotion(context)
+            }
+        }
+        val uri = Settings.Global.getUriFor(Settings.Global.ANIMATOR_DURATION_SCALE)
+        if (uri != null) {
+            runCatching { resolver.registerContentObserver(uri, false, observer) }
+        }
+        reduced = readReducedMotion(context)
+        onDispose {
+            runCatching { resolver.unregisterContentObserver(observer) }
+        }
     }
+    return reduced
 }

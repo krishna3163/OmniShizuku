@@ -77,10 +77,8 @@ fun isSystemReducedMotion(context: Context): Boolean {
 }
 
 @Composable
-fun rememberReducedMotionEnabled(): Boolean {
-    val context = LocalContext.current
-    return remember(context) { isSystemReducedMotion(context) }
-}
+fun rememberReducedMotionEnabled(): Boolean =
+    moe.shizuku.manager.ui.theme.rememberReducedMotionEnabled()
 
 /**
  * Applies a subtle, spring-physics scale bounce on press/release using [graphicsLayer]
