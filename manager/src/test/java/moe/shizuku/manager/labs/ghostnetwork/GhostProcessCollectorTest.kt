@@ -4,6 +4,8 @@ package moe.shizuku.manager.labs.ghostnetwork
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertSame
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.ByteArrayInputStream
@@ -110,14 +112,14 @@ class GhostProcessCollectorTest {
 
     @Test
     fun destroysProcessWhenUnexpectedRuntimeExceptionEscapes() {
+        val expected = RuntimeException("binder died unexpectedly")
         val proc = FakeProcess {
-            throw RuntimeException("binder died unexpectedly")
+            throw expected
         }
-        try {
+        val thrown = assertThrows(RuntimeException::class.java) {
             GhostProcessCollector.collect(proc, "dumpsys phone", sleepFn = {})
-        } catch (_: RuntimeException) {
-            // expected
         }
+        assertSame(expected, thrown)
         assertTrue("Process must be destroyed on unexpected runtime error", proc.destroyed.get())
     }
 

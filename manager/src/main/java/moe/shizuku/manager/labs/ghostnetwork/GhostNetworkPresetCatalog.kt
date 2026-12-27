@@ -58,7 +58,7 @@ object GhostNetworkPresetCatalog {
         "pm enable "
     )
 
-    private val forbiddenCustomTokens = listOf(";", "&&", "`", "$(", ">", "<", "\n", "\r")
+    private val forbiddenCustomTokens = listOf(";", "&", "`", "$(", ">", "<", "\n", "\r")
 
     fun validateCustomCommand(rawCommand: String): String? {
         val cmd = rawCommand.trim()

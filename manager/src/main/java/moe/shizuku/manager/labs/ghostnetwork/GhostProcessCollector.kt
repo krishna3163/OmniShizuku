@@ -52,6 +52,7 @@ object GhostProcessCollector {
         var timedOut = false
 
         while (true) {
+            var shouldPollSleep = false
             try {
                 exitCode = proc.exitValue()
                 break
@@ -60,7 +61,7 @@ object GhostProcessCollector {
                     timedOut = true
                     break
                 }
-                sleepFn(pollIntervalMs.coerceAtLeast(1L))
+                shouldPollSleep = true
             } catch (e: RuntimeException) {
                 // Android Binder cannot serialize IllegalThreadStateException across IPC
                 // (it subclasses IllegalArgumentException), so ShizukuRemoteProcess.exitValue()
@@ -74,7 +75,7 @@ object GhostProcessCollector {
                     timedOut = true
                     break
                 }
-                sleepFn(pollIntervalMs.coerceAtLeast(1L))
+                shouldPollSleep = true
             } catch (_: InterruptedException) {
                 Thread.currentThread().interrupt()
                 runCatching { proc.destroyForcibly() }
@@ -87,6 +88,24 @@ object GhostProcessCollector {
                     exitCode = -1,
                     status = GhostExecutionStatus.PROCESS_STATE_UNKNOWN
                 )
+            }
+
+            if (shouldPollSleep) {
+                try {
+                    sleepFn(pollIntervalMs.coerceAtLeast(1L))
+                } catch (_: InterruptedException) {
+                    Thread.currentThread().interrupt()
+                    runCatching { proc.destroyForcibly() }
+                    joinQuietly(outThread, STREAM_JOIN_MS)
+                    joinQuietly(errThread, STREAM_JOIN_MS)
+                    return GhostShellResult(
+                        command = command,
+                        stdout = outBuf.toString().trim(),
+                        stderr = errBuf.toString().trim().ifBlank { "Command interrupted" },
+                        exitCode = -1,
+                        status = GhostExecutionStatus.PROCESS_STATE_UNKNOWN
+                    )
+                }
             }
         }
 
