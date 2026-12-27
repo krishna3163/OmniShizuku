@@ -270,6 +270,13 @@ class GhostNetworkViewModel {
             _uiState.update { it.copy(errorMessage = "Add at least one Turn on command.") }
             return
         }
+        for (cmd in onList + offList) {
+            val err = GhostNetworkPresetCatalog.validateCustomCommand(cmd)
+            if (err != null) {
+                _uiState.update { it.copy(errorMessage = "$err ($cmd)") }
+                return
+            }
+        }
         val preset = GhostCommandPreset(
             id = "custom_${System.currentTimeMillis()}",
             title = cleanTitle,
@@ -477,7 +484,7 @@ class GhostNetworkViewModel {
     private fun computeStats(sessions: List<Pair<Long, Long>>): ComputedStats {
         val now = System.currentTimeMillis()
         val dayLabels = arrayOf("Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat")
-        val dayBuckets = LongArray(7)
+        val dayBucketsMs = LongArray(7)
         val todayCal = Calendar.getInstance().apply {
             set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
         }
@@ -487,23 +494,27 @@ class GhostNetworkViewModel {
         var todayMs = 0L
         var last7Ms = 0L
         var allMs = 0L
-        var completedCount = 0
+        var sessionCount = 0
 
         for ((start, endRaw) in sessions) {
+            if (start <= 0L) continue
             val end = if (endRaw <= 0L) now else endRaw
-            if (endRaw > 0L) completedCount++
-            val dur = (end - start).coerceAtLeast(0L)
+            if (end < start) continue
+            sessionCount++
+            val dur = end - start
             allMs += dur
             if (end >= todayStart) todayMs += (end - maxOf(start, todayStart)).coerceAtLeast(0L)
             if (end >= sevenDaysStart) {
                 last7Ms += (end - maxOf(start, sevenDaysStart)).coerceAtLeast(0L)
-                val c = Calendar.getInstance().apply { timeInMillis = maxOf(start, sevenDaysStart) }
-                val daysAgo = ((todayStart - Calendar.getInstance().apply {
-                    timeInMillis = c.timeInMillis
-                    set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
-                }.timeInMillis) / 86_400_000L).toInt()
-                val idx = (6 - daysAgo).coerceIn(0, 6)
-                dayBuckets[idx] += dur / 60_000L
+                for (i in 0..6) {
+                    val bucketStart = sevenDaysStart + i * 86_400_000L
+                    val bucketEnd = bucketStart + 86_400_000L
+                    val overlapStart = maxOf(start, bucketStart)
+                    val overlapEnd = minOf(end, bucketEnd)
+                    if (overlapEnd > overlapStart) {
+                        dayBucketsMs[i] += overlapEnd - overlapStart
+                    }
+                }
             }
         }
 
@@ -511,14 +522,14 @@ class GhostNetworkViewModel {
             val cal = Calendar.getInstance().apply {
                 timeInMillis = sevenDaysStart + i * 86_400_000L
             }
-            GhostDailyStat(dayLabels[cal.get(Calendar.DAY_OF_WEEK) - 1], dayBuckets[i])
+            GhostDailyStat(dayLabels[cal.get(Calendar.DAY_OF_WEEK) - 1], dayBucketsMs[i] / 60_000L)
         }
 
         return ComputedStats(
             todayMin = todayMs / 60_000L,
             last7Min = last7Ms / 60_000L,
             allTimeMin = allMs / 60_000L,
-            sessionsCount = completedCount,
+            sessionsCount = sessionCount,
             daily = dailyList
         )
     }

@@ -283,6 +283,7 @@ fun GhostNetworkScreen(
                     )
                     GhostSubScreen.SCHEDULE -> GhostScheduleView(
                         schedules = state.schedules,
+                        conflictCount = state.scheduleConflictCount,
                         onBack = { viewModel.closeSubScreen() },
                         onAdd = { showScheduleSheet = true },
                         onRemove = { viewModel.removeScheduleWindow(context, it) }
@@ -292,7 +293,8 @@ fun GhostNetworkScreen(
                             state = state,
                             nowMs = tickNowMs,
                             onToggleGhost = {
-                                val needsShizukuPerm = runCatching {
+                                val rootReady = state.activeMode == moe.shizuku.manager.labs.common.ExecutionMode.ROOT
+                                val needsShizukuPerm = !rootReady && runCatching {
                                     Shizuku.pingBinder() &&
                                         Shizuku.checkSelfPermission() != PackageManager.PERMISSION_GRANTED
                                 }.getOrDefault(false)
@@ -303,7 +305,8 @@ fun GhostNetworkScreen(
                                 }
                             },
                             onRefreshProvider = {
-                                val needsShizukuPerm = runCatching {
+                                val rootReady = state.activeMode == moe.shizuku.manager.labs.common.ExecutionMode.ROOT
+                                val needsShizukuPerm = !rootReady && runCatching {
                                     Shizuku.pingBinder() &&
                                         Shizuku.checkSelfPermission() != PackageManager.PERMISSION_GRANTED
                                 }.getOrDefault(false)
@@ -951,6 +954,19 @@ private fun GhostDiagnosticsView(
                                 }
                             }
                         }
+                        if (report != null && report.disabledImsPackages.isNotEmpty()) {
+                            HorizontalDivider(color = GhostBorder)
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Text("Disabled IMS packages", color = GhostTextMuted, fontSize = 14.sp)
+                                Text(
+                                    report.disabledImsPackages.joinToString(", "),
+                                    color = GhostPrimary,
+                                    fontSize = 12.sp,
+                                    textAlign = TextAlign.End,
+                                    modifier = Modifier.padding(start = 12.dp)
+                                )
+                            }
+                        }
                         HorizontalDivider(color = GhostBorder)
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                             Text("Mobile data", color = GhostTextMuted, fontSize = 14.sp)
@@ -1072,6 +1088,18 @@ private fun GhostCommandLogView(
                                         fontWeight = FontWeight.Medium
                                     )
                                 }
+                                if (item.output.isNotBlank()) {
+                                    Spacer(Modifier.height(6.dp))
+                                    Text(
+                                        text = item.output,
+                                        fontFamily = FontFamily.Monospace,
+                                        fontSize = 11.sp,
+                                        lineHeight = 15.sp,
+                                        color = GhostTextMuted,
+                                        maxLines = 6,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
                             }
                         }
                     }
@@ -1149,6 +1177,7 @@ private fun GhostStatisticsView(
 @Composable
 private fun GhostScheduleView(
     schedules: List<GhostScheduleWindow>,
+    conflictCount: Int,
     onBack: () -> Unit,
     onAdd: () -> Unit,
     onRemove: (String) -> Unit
@@ -1161,6 +1190,17 @@ private fun GhostScheduleView(
         Text("Schedule", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold, color = GhostText)
         Spacer(Modifier.height(6.dp))
         Text("Turn on and off automatically on the days you pick", color = GhostTextMuted, fontSize = 14.sp)
+        if (conflictCount > 0) {
+            Spacer(Modifier.height(10.dp))
+            Surface(shape = RoundedCornerShape(14.dp), color = Color(0xFF3C1F26), modifier = Modifier.fillMaxWidth()) {
+                Text(
+                    "$conflictCount overlapping schedule window(s) detected.",
+                    color = GhostError,
+                    fontSize = 13.sp,
+                    modifier = Modifier.padding(12.dp)
+                )
+            }
+        }
         Spacer(Modifier.height(16.dp))
 
         if (schedules.isEmpty()) {
@@ -1635,7 +1675,9 @@ private fun NewScheduleWindowSheet(onDismiss: () -> Unit, onSave: (GhostSchedule
                 }
             }
             Spacer(Modifier.height(14.dp))
-            Text("Ghost Mode will be on for $durationHours h 0 min every day.", color = GhostTextMuted, fontSize = 13.sp)
+            val dayOrder = listOf(1 to "Mon", 2 to "Tue", 3 to "Wed", 4 to "Thu", 5 to "Fri", 6 to "Sat", 7 to "Sun")
+            val daySummary = if (days.size == 7) "every day" else "on " + dayOrder.filter { it.first in days }.joinToString(", ") { it.second }
+            Text("Ghost Mode will be on for $durationHours h 0 min $daySummary.", color = GhostTextMuted, fontSize = 13.sp)
             Spacer(Modifier.height(16.dp))
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                 TextButton(onClick = onDismiss) { Text("Cancel", color = GhostPrimary) }
