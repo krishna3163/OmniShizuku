@@ -2,6 +2,14 @@ package moe.shizuku.manager.home
 
 import android.view.HapticFeedbackConstants
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
+import moe.shizuku.manager.ui.theme.OmniMotion
+import moe.shizuku.manager.ui.theme.rememberReducedMotionEnabled
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
@@ -16,6 +24,7 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -88,6 +97,7 @@ fun DetailHost(
 ) {
     val view = LocalView.current
     val context = LocalContext.current
+    val reducedMotion = rememberReducedMotionEnabled()
 
     BackHandler {
         view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
@@ -111,7 +121,22 @@ fun DetailHost(
                     .fillMaxWidth()
                     .fillMaxHeight()
             ) {
-                when (detail) {
+                AnimatedContent(
+                    targetState = detail,
+                    transitionSpec = {
+                        if (reducedMotion) {
+                            fadeIn(animationSpec = OmniMotion.fastEffectsTween(true)) togetherWith
+                                fadeOut(animationSpec = OmniMotion.fastEffectsTween(true))
+                        } else {
+                            (fadeIn(animationSpec = OmniMotion.defaultEffectsTween(false)) +
+                                slideInHorizontally(animationSpec = OmniMotion.fastSpatialSpec<androidx.compose.ui.unit.IntOffset>(false) as androidx.compose.animation.core.FiniteAnimationSpec<androidx.compose.ui.unit.IntOffset>) { it / 16 }) togetherWith
+                                (fadeOut(animationSpec = OmniMotion.fastEffectsTween(false)) +
+                                    slideOutHorizontally(animationSpec = OmniMotion.fastSpatialSpec<androidx.compose.ui.unit.IntOffset>(false) as androidx.compose.animation.core.FiniteAnimationSpec<androidx.compose.ui.unit.IntOffset>) { -it / 20 })
+                        }
+                    },
+                    label = "detail_host_transition"
+                ) { activeDetail ->
+                when (activeDetail) {
                     Detail.APP_OPS -> ManageScreen(
                         bottomPadding = 0.dp,
                         onBack = onBack
@@ -208,29 +233,33 @@ fun DetailHost(
                     )
                     Detail.LOCATION_SIMULATION -> {
                         val locContext = LocalContext.current
-                        var simState by remember {
-                            mutableStateOf(moe.shizuku.manager.labs.locationsimulation.LocationSimulationState())
+                        val locRepo = remember(locContext) {
+                            moe.shizuku.manager.labs.locationsimulation.LocationSimulationRepository(locContext)
                         }
-                        var savedLocations by remember {
-                            mutableStateOf(emptyList<moe.shizuku.manager.labs.locationsimulation.SavedLocation>())
+                        val simState by moe.shizuku.manager.labs.locationsimulation.LocationSimulationStateStore.state.collectAsState()
+                        var savedLocations by remember(locRepo) {
+                            mutableStateOf(locRepo.loadSavedLocations())
                         }
                         moe.shizuku.manager.labs.locationsimulation.LocationSimulationScreen(
                             state = simState,
                             savedLocations = savedLocations,
                             onStartFixed = { coord, label ->
-                                moe.shizuku.manager.labs.locationsimulation.LocationSimulationService.startFixed(locContext, coord, label)
-                                simState = simState.copy(
-                                    status = moe.shizuku.manager.labs.locationsimulation.LocationSimulationStatus.ACTIVE,
-                                    activeCoordinate = coord,
-                                    activeLabel = label
-                                )
+                                val started = moe.shizuku.manager.labs.locationsimulation.LocationSimulationService.startFixed(locContext, coord, label)
+                                if (!started) {
+                                    moe.shizuku.manager.labs.locationsimulation.LocationSimulationStateStore.update(
+                                        moe.shizuku.manager.labs.locationsimulation.LocationSimulationState(
+                                            status = moe.shizuku.manager.labs.locationsimulation.LocationSimulationStatus.ERROR,
+                                            errorMessage = "Could not start Location Simulation service."
+                                        )
+                                    )
+                                }
                             },
                             onStop = {
                                 moe.shizuku.manager.labs.locationsimulation.LocationSimulationService.stop(locContext)
-                                simState = moe.shizuku.manager.labs.locationsimulation.LocationSimulationState()
                             },
                             onSaveLocation = { loc ->
-                                savedLocations = savedLocations + loc
+                                locRepo.saveLocation(loc)
+                                savedLocations = locRepo.loadSavedLocations()
                             }
                         )
                     }
@@ -241,6 +270,7 @@ fun DetailHost(
                     Detail.OMNI_PLUS_SUITE -> moe.shizuku.manager.plusfeatures.OmniPlusSettingsScreen(
                         onBack = onBack
                     )
+                    Detail.GAME_BOOST -> onBack()
                     Detail.PRIVATE_DNS -> PrivateDnsScreen(bottomPadding = 0.dp, onBack = onBack)
                     Detail.FREEZER -> moe.shizuku.manager.labs.freezer.FreezerScreen(
                         bottomPadding = 0.dp,
@@ -286,6 +316,30 @@ fun DetailHost(
                         onBack = onBack
                     )
                     Detail.SOUND_MASTER -> moe.shizuku.manager.labs.soundmaster.SoundMasterScreen(
+                        bottomPadding = 0.dp,
+                        onBack = onBack
+                    )
+                    Detail.CUSTOM_HAPTIC -> moe.shizuku.manager.labs.haptics.CustomHapticScreen(
+                        bottomPadding = 0.dp,
+                        onBack = onBack
+                    )
+                    Detail.CUSTOM_SOUND -> moe.shizuku.manager.labs.customsound.CustomSoundScreen(
+                        bottomPadding = 0.dp,
+                        onBack = onBack
+                    )
+                    Detail.VOLUME_BOOSTER -> moe.shizuku.manager.labs.volumebooster.VolumeBoosterScreen(
+                        bottomPadding = 0.dp,
+                        onBack = onBack
+                    )
+                    Detail.BASS_BOOSTER -> moe.shizuku.manager.labs.bassbooster.BassBoosterScreen(
+                        bottomPadding = 0.dp,
+                        onBack = onBack
+                    )
+                    Detail.ADVANCED_GESTURES -> moe.shizuku.manager.labs.gestures.AdvancedGesturesScreen(
+                        bottomPadding = 0.dp,
+                        onBack = onBack
+                    )
+                    Detail.ACTIVE_APP_MONITOR -> moe.shizuku.manager.labs.appmonitor.ActiveAppMonitorScreen(
                         bottomPadding = 0.dp,
                         onBack = onBack
                     )
@@ -339,6 +393,7 @@ fun DetailHost(
                             }
                         }
                     )
+                }
                 }
             }
         }

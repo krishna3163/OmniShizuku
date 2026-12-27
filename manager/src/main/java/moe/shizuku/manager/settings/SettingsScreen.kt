@@ -85,6 +85,10 @@ import moe.shizuku.manager.comput.agent.AgentSafetyMode
 import moe.shizuku.manager.module.ModuleSettings
 import moe.shizuku.manager.stealth.StealthApkGenerator
 import moe.shizuku.manager.commandium.AiProviderRepository
+import moe.shizuku.manager.ai.provider.AIProviderManager
+import moe.shizuku.manager.ai.ui.DiagnosticHistoryScreen
+import moe.shizuku.manager.ai.ui.OmniAiChatScreen
+import moe.shizuku.manager.ai.ui.OmniAiProvidersScreen
 import moe.shizuku.manager.module.update.AppUpdateSettingsGroup
 import moe.shizuku.manager.adb.AdbArm
 import moe.shizuku.manager.adb.AdbStarter
@@ -207,6 +211,9 @@ private sealed interface SettingsNav {
     data object DeviceOwnerDelegation : SettingsNav
     data object ContributorsCredits : SettingsNav
     data object Recommendations : SettingsNav
+    data object PlusSuite : SettingsNav
+    data object Hiding : SettingsNav
+    data class HidingDetail(val detail: moe.shizuku.manager.ui.Detail) : SettingsNav
 }
 
 
@@ -215,7 +222,8 @@ fun SettingsScreen(
     listState: LazyListState = rememberLazyListState(),
     targetSection: SettingsSection? = null,
     onTargetSectionConsumed: (() -> Unit)? = null,
-    onCustomizeNavClick: (() -> Unit)? = null
+    onCustomizeNavClick: (() -> Unit)? = null,
+    onOpenDetail: ((moe.shizuku.manager.ui.Detail) -> Unit)? = null
 ) {
     val context = LocalContext.current
     val activity = context as? Activity
@@ -355,6 +363,10 @@ fun SettingsScreen(
     var showAgentModeDialog by remember { mutableStateOf(false) }
     var showAgentStepsDialog by remember { mutableStateOf(false) }
     var showAiManager by remember { mutableStateOf(false) }
+    var showOmniAiProviders by remember { mutableStateOf(false) }
+    var showOmniAiChat by remember { mutableStateOf(false) }
+    var omniAiInitialPrompt by remember { mutableStateOf("") }
+    var showDiagnosticHistory by remember { mutableStateOf(false) }
     var aiProvidersVersion by remember { androidx.compose.runtime.mutableIntStateOf(0) }
     var showMissingPermissionDialog by remember { mutableStateOf(false) }
     var connectorEnabled by remember { mutableStateOf(ModuleSettings.isConnectorEnabled()) }
@@ -388,6 +400,53 @@ fun SettingsScreen(
     // AI Provider manager replaces the whole Settings screen while open:
     // composing it after the Scaffold stacked a second TopAppBar over this
     // screen's (dead touches on its buttons); early-return keeps one top bar.
+    if (showOmniAiChat) {
+        BackHandler { showOmniAiChat = false }
+        OmniAiChatScreen(
+            initialPrompt = omniAiInitialPrompt,
+            bottomPadding = 112.dp,
+            onNavigateUp = { showOmniAiChat = false },
+            onOpenProviders = {
+                showOmniAiChat = false
+                showOmniAiProviders = true
+            }
+        )
+        return
+    }
+
+    if (showDiagnosticHistory) {
+        BackHandler { showDiagnosticHistory = false }
+        DiagnosticHistoryScreen(
+            onNavigateUp = { showDiagnosticHistory = false },
+            onAskAi = { prompt ->
+                omniAiInitialPrompt = prompt
+                showDiagnosticHistory = false
+                showOmniAiChat = true
+            }
+        )
+        return
+    }
+
+    if (showOmniAiProviders) {
+        BackHandler { showOmniAiProviders = false }
+        OmniAiProvidersScreen(
+            onNavigateUp = {
+                showOmniAiProviders = false
+                aiProvidersVersion++
+            },
+            onOpenChat = {
+                omniAiInitialPrompt = ""
+                showOmniAiProviders = false
+                showOmniAiChat = true
+            },
+            onOpenHistory = {
+                showOmniAiProviders = false
+                showDiagnosticHistory = true
+            }
+        )
+        return
+    }
+
     if (showAiManager) {
         BackHandler { showAiManager = false }
         AiManagerScreen(
@@ -575,6 +634,12 @@ fun SettingsScreen(
                 initialState is SettingsNav.ContributorsCredits -> false
                 targetState is SettingsNav.Recommendations -> true
                 initialState is SettingsNav.Recommendations -> false
+                targetState is SettingsNav.PlusSuite -> true
+                initialState is SettingsNav.PlusSuite -> false
+                targetState is SettingsNav.HidingDetail -> true
+                initialState is SettingsNav.HidingDetail -> false
+                targetState is SettingsNav.Hiding -> true
+                initialState is SettingsNav.Hiding -> false
                 else -> true
             }
             if (forward) {
@@ -631,6 +696,34 @@ fun SettingsScreen(
                 RecommendationsScreen(
                     onNavigateUp = { nav = SettingsNav.Section(SettingsSection.ABOUT) }
                 )
+            }
+            SettingsNav.PlusSuite -> {
+                BackHandler { nav = SettingsNav.Hub }
+                moe.shizuku.manager.plusfeatures.OmniPlusSettingsScreen(
+                    onBack = { nav = SettingsNav.Hub },
+                    bottomPadding = 112.dp
+                )
+            }
+            SettingsNav.Hiding -> {
+                BackHandler { nav = SettingsNav.Hub }
+                moe.shizuku.manager.ui.screen.HidingScreen(
+                    bottomPadding = 112.dp,
+                    onBack = { nav = SettingsNav.Hub },
+                    onOpenDetail = { detail -> nav = SettingsNav.HidingDetail(detail) }
+                )
+            }
+            is SettingsNav.HidingDetail -> {
+                BackHandler { nav = SettingsNav.Hiding }
+                val feature = current.detail.feature
+                if (feature != null) {
+                    moe.shizuku.manager.ui.screen.LabsToggleScreen(
+                        feature = feature,
+                        bottomPadding = 112.dp,
+                        onBack = { nav = SettingsNav.Hiding }
+                    )
+                } else {
+                    LaunchedEffect(current.detail) { nav = SettingsNav.Hiding }
+                }
             }
             is SettingsNav.Section -> {
                 BackHandler { nav = SettingsNav.Hub }
@@ -826,6 +919,12 @@ fun SettingsScreen(
                             computAiBaseUrl = computAiBaseUrl,
                             computRecommand = computRecommand,
                             onOpenAiManager = { showAiManager = true },
+                            onOpenOmniAiProviders = { showOmniAiProviders = true },
+                            onOpenOmniAiChat = {
+                                omniAiInitialPrompt = ""
+                                showOmniAiChat = true
+                            },
+                            onOpenDiagnosticHistory = { showDiagnosticHistory = true },
                             onComputRecommandChange = { enabled ->
                                 ModuleSettings.setComputRecommandEnabled(enabled)
                                 computRecommand = enabled
@@ -958,46 +1057,111 @@ fun SettingsScreen(
                     bottomInset = 112.dp,
                     listState = listState
                 ) {
-                    item {
-                        SettingsGroup(title = "") {
-                            SettingsSection.entries.forEachIndexed { index, section ->
-                                if (index > 0) GroupDivider()
-                                SettingsRow(
-                                    icon = section.iconRes,
-                                    title = stringResource(section.titleRes),
-                                    summary = stringResource(section.summaryRes),
-                                    onClick = {
-                                        val fragActivity = context as? androidx.fragment.app.FragmentActivity
-                                        if (fragActivity != null && section == SettingsSection.DEVICE_OWNER) {
-                                            moe.shizuku.manager.security.AuthManager.executeWithAuth(
-                                                activity = fragActivity,
-                                                action = moe.shizuku.manager.security.SecuritySettings.ProtectedAction.DEVICE_OWNER,
-                                                title = context.getString(R.string.security_auth_prompt_title),
-                                                subtitle = context.getString(R.string.security_auth_prompt_device_owner)
-                                            ) {
-                                                nav = SettingsNav.Section(section)
-                                            }
-                                        } else if (fragActivity != null && section == SettingsSection.SECURITY && moe.shizuku.manager.security.SecuritySettings.isAuthEnabled) {
-                                            moe.shizuku.manager.security.AuthManager.executeWithAuth(
-                                                activity = fragActivity,
-                                                action = moe.shizuku.manager.security.SecuritySettings.ProtectedAction.APP_OPEN,
-                                                title = context.getString(R.string.security_auth_prompt_title),
-                                                subtitle = context.getString(R.string.settings_security_title)
-                                            ) {
-                                                nav = SettingsNav.Section(section)
-                                            }
-                                        } else {
-                                            nav = SettingsNav.Section(section)
-                                        }
-                                    },
-                                    trailing = {
-                                        Icon(
-                                            imageVector = Icons.Rounded.ChevronRight,
-                                            contentDescription = null,
-                                            tint = MaterialTheme.colorScheme.primary
-                                        )
-                                    }
-                                )
+                    fun openSection(section: SettingsSection) {
+                        val fragActivity = context as? androidx.fragment.app.FragmentActivity
+                        if (fragActivity != null && section == SettingsSection.DEVICE_OWNER) {
+                            moe.shizuku.manager.security.AuthManager.executeWithAuth(
+                                activity = fragActivity,
+                                action = moe.shizuku.manager.security.SecuritySettings.ProtectedAction.DEVICE_OWNER,
+                                title = context.getString(R.string.security_auth_prompt_title),
+                                subtitle = context.getString(R.string.security_auth_prompt_device_owner)
+                            ) {
+                                nav = SettingsNav.Section(section)
+                            }
+                        } else if (fragActivity != null && section == SettingsSection.SECURITY && moe.shizuku.manager.security.SecuritySettings.isAuthEnabled) {
+                            moe.shizuku.manager.security.AuthManager.executeWithAuth(
+                                activity = fragActivity,
+                                action = moe.shizuku.manager.security.SecuritySettings.ProtectedAction.APP_OPEN,
+                                title = context.getString(R.string.security_auth_prompt_title),
+                                subtitle = context.getString(R.string.settings_security_title)
+                            ) {
+                                nav = SettingsNav.Section(section)
+                            }
+                        } else {
+                            nav = SettingsNav.Section(section)
+                        }
+                    }
+
+                    item(key = "settings_group_general") {
+                        SettingsGroup(title = "GENERAL") {
+                            SettingsHubRow(SettingsSection.APPLICATION.iconRes, "Application", "Boot start, watchdog & connection") {
+                                openSection(SettingsSection.APPLICATION)
+                            }
+                            GroupDivider()
+                            SettingsHubRow(SettingsSection.APPEARANCE.iconRes, "Appearance", "Language, themes & colors") {
+                                openSection(SettingsSection.APPEARANCE)
+                            }
+                            GroupDivider()
+                            SettingsHubRow(SettingsSection.SECURITY.iconRes, "Security", "Biometric authentication & protection") {
+                                openSection(SettingsSection.SECURITY)
+                            }
+                            GroupDivider()
+                            SettingsHubRow(SettingsSection.UPDATES.iconRes, "Update", "App updates & module catalog") {
+                                openSection(SettingsSection.UPDATES)
+                            }
+                        }
+                    }
+
+                    item(key = "settings_group_device_system") {
+                        SettingsGroup(title = "DEVICE & SYSTEM") {
+                            SettingsHubRow(SettingsSection.DEVICE_OWNER.iconRes, "Device Owner", "Ownership, delegation & privileges") {
+                                openSection(SettingsSection.DEVICE_OWNER)
+                            }
+                            GroupDivider()
+                            SettingsHubRow(SettingsSection.MODULES.iconRes, "Modules", "Access mode & background actions") {
+                                openSection(SettingsSection.MODULES)
+                            }
+                            GroupDivider()
+                            SettingsHubRow(R.drawable.ic_security_24dp, "Hiding & App Visibility", "Apps, packages & debugging signals") {
+                                if (onOpenDetail != null) {
+                                    onOpenDetail(moe.shizuku.manager.ui.Detail.HIDING)
+                                } else {
+                                    nav = SettingsNav.Hiding
+                                }
+                            }
+                        }
+                    }
+
+                    item(key = "settings_group_intelligence_search") {
+                        SettingsGroup(title = "INTELLIGENCE & SEARCH") {
+                            SettingsHubRow(SettingsSection.AI.iconRes, "Compute Console", "AI providers & recommendations") {
+                                openSection(SettingsSection.AI)
+                            }
+                            GroupDivider()
+                            SettingsHubRow(SettingsSection.SEARCH.iconRes, "Universal Search", "AI-powered search engines") {
+                                openSection(SettingsSection.SEARCH)
+                            }
+                        }
+                    }
+
+                    item(key = "settings_group_tools_automation") {
+                        SettingsGroup(title = "TOOLS & AUTOMATION") {
+                            SettingsHubRow(SettingsSection.BACKUPS.iconRes, "Backups", "Backup & restore settings") {
+                                openSection(SettingsSection.BACKUPS)
+                            }
+                            GroupDivider()
+                            SettingsHubRow(SettingsSection.AUTOMATION.iconRes, "Automation", "Tasker, MacroDroid & broadcast intents") {
+                                openSection(SettingsSection.AUTOMATION)
+                            }
+                            GroupDivider()
+                            SettingsHubRow(SettingsSection.EXTRAS.iconRes, "Extras", "Accessibility, diagnostics & experiments") {
+                                openSection(SettingsSection.EXTRAS)
+                            }
+                        }
+                    }
+
+                    item(key = "settings_group_advanced_about") {
+                        SettingsGroup(title = "ADVANCED & ABOUT") {
+                            SettingsHubRow(R.drawable.ic_settings_outline_24dp, "Plus Suite & Experimental", "Advanced tweaks & compatibility") {
+                                if (onOpenDetail != null) {
+                                    onOpenDetail(moe.shizuku.manager.ui.Detail.OMNI_PLUS_SUITE)
+                                } else {
+                                    nav = SettingsNav.PlusSuite
+                                }
+                            }
+                            GroupDivider()
+                            SettingsHubRow(SettingsSection.ABOUT.iconRes, "About OmniShizuku", "Version, licenses & links") {
+                                openSection(SettingsSection.ABOUT)
                             }
                         }
                     }
@@ -1845,6 +2009,9 @@ private fun LazyListScope.aiSectionContent(
     computAiBaseUrl: String?,
     computRecommand: Boolean,
     onOpenAiManager: () -> Unit,
+    onOpenOmniAiProviders: () -> Unit,
+    onOpenOmniAiChat: () -> Unit,
+    onOpenDiagnosticHistory: () -> Unit,
     onComputRecommandChange: (Boolean) -> Unit,
     agentSafetyMode: AgentSafetyMode,
     agentMaxSteps: Int,
@@ -1855,6 +2022,34 @@ private fun LazyListScope.aiSectionContent(
     onAgentAskShellChange: (Boolean) -> Unit,
     onAgentAskModuleChange: (Boolean) -> Unit
 ) {
+    item {
+        SettingsGroup(title = "Omni AI") {
+            SettingsRow(
+                icon = R.drawable.ic_code_24dp,
+                title = "AI Providers",
+                summary = aiProvidersVersion.let {
+                    AIProviderManager.getDefaultConfig()?.let { cfg ->
+                        "${cfg.displayName} • ${cfg.selectedModel.ifBlank { "default model" }}"
+                    } ?: "Configure OpenAI, Gemini, Claude, Groq, Ollama & custom endpoints"
+                },
+                onClick = onOpenOmniAiProviders
+            )
+            GroupDivider()
+            SettingsRow(
+                icon = R.drawable.ic_code_24dp,
+                title = "Omni AI Chat",
+                summary = "Ask about Shizuku, ADB failures, modules, or diagnostic logs",
+                onClick = onOpenOmniAiChat
+            )
+            GroupDivider()
+            SettingsRow(
+                icon = R.drawable.ic_warning_24,
+                title = "Diagnostic History",
+                summary = "View captured errors, offline explanations, and AI analyses",
+                onClick = onOpenDiagnosticHistory
+            )
+        }
+    }
     item {
         SettingsGroup(title = stringResource(R.string.comput_settings)) {
             SettingsRow(
@@ -3051,5 +3246,27 @@ private fun ChoiceDialog(
         },
         containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         shape = OmniShapes.Dialog
+    )
+}
+
+@Composable
+private fun SettingsHubRow(
+    @DrawableRes iconRes: Int,
+    title: String,
+    summary: String,
+    onClick: () -> Unit
+) {
+    SettingsRow(
+        icon = iconRes,
+        title = title,
+        summary = summary,
+        onClick = onClick,
+        trailing = {
+            Icon(
+                imageVector = Icons.Rounded.ChevronRight,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary
+            )
+        }
     )
 }

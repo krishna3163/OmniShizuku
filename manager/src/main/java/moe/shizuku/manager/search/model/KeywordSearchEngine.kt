@@ -24,7 +24,7 @@ class KeywordSearchEngine : AiSearchEngine {
         if (q.isEmpty()) {
             return items.take(maxResults).map { SearchResult(it, 1f, emptyList()) }
         }
-        val words = q.split(whitespaceRegex).filter { it.length >= 2 }
+        val words = q.split(whitespaceRegex).filter { it.length >= 2 }.ifEmpty { if (q.isNotEmpty()) listOf(q) else emptyList() }
 
         return items.mapNotNull { item ->
             val matchedFields = mutableListOf<String>()
@@ -54,7 +54,8 @@ class KeywordSearchEngine : AiSearchEngine {
                     matchedFields.add("nlq:$nlq")
                 }
             }
-            if (words.isNotEmpty()) {
+            val exactPhraseMatched = titleLower.contains(q) || descLower.contains(q)
+            if (words.isNotEmpty() && !exactPhraseMatched) {
                 val wordHits = words.count { w ->
                     titleLower.contains(w) || descLower.contains(w) || item.keywords.any { it.lowercase(Locale.ROOT).contains(w) }
                 }

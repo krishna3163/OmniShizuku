@@ -283,6 +283,7 @@ fun GhostNetworkScreen(
                     )
                     GhostSubScreen.SCHEDULE -> GhostScheduleView(
                         schedules = state.schedules,
+                        conflictCount = state.scheduleConflictCount,
                         onBack = { viewModel.closeSubScreen() },
                         onAdd = { showScheduleSheet = true },
                         onRemove = { viewModel.removeScheduleWindow(context, it) }
@@ -292,7 +293,8 @@ fun GhostNetworkScreen(
                             state = state,
                             nowMs = tickNowMs,
                             onToggleGhost = {
-                                val needsShizukuPerm = runCatching {
+                                val rootReady = state.activeMode == moe.shizuku.manager.labs.common.ExecutionMode.ROOT
+                                val needsShizukuPerm = !rootReady && runCatching {
                                     Shizuku.pingBinder() &&
                                         Shizuku.checkSelfPermission() != PackageManager.PERMISSION_GRANTED
                                 }.getOrDefault(false)
@@ -303,7 +305,8 @@ fun GhostNetworkScreen(
                                 }
                             },
                             onRefreshProvider = {
-                                val needsShizukuPerm = runCatching {
+                                val rootReady = state.activeMode == moe.shizuku.manager.labs.common.ExecutionMode.ROOT
+                                val needsShizukuPerm = !rootReady && runCatching {
                                     Shizuku.pingBinder() &&
                                         Shizuku.checkSelfPermission() != PackageManager.PERMISSION_GRANTED
                                 }.getOrDefault(false)
@@ -338,7 +341,9 @@ fun GhostNetworkScreen(
                             onOpenExactAlarms = { openExactAlarmSettings(context) },
                             onOpenBatteryOpt = { openBatterySettings(context) },
                             onToggleAutomation = { viewModel.toggleAutomation(context, it) },
-                            onShowAutomationHelp = { showAutomationHelpDialog = true }
+                            onShowAutomationHelp = { showAutomationHelpDialog = true },
+                            onAddTile = { requestAddGhostTile(context) },
+                            onPinWidget = { requestPinGhostWidget(context) }
                         )
                     }
                 }
@@ -951,6 +956,19 @@ private fun GhostDiagnosticsView(
                                 }
                             }
                         }
+                        if (report != null && report.disabledImsPackages.isNotEmpty()) {
+                            HorizontalDivider(color = GhostBorder)
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Text("Disabled IMS packages", color = GhostTextMuted, fontSize = 14.sp)
+                                Text(
+                                    report.disabledImsPackages.joinToString(", "),
+                                    color = GhostPrimary,
+                                    fontSize = 12.sp,
+                                    textAlign = TextAlign.End,
+                                    modifier = Modifier.padding(start = 12.dp)
+                                )
+                            }
+                        }
                         HorizontalDivider(color = GhostBorder)
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                             Text("Mobile data", color = GhostTextMuted, fontSize = 14.sp)
@@ -1072,6 +1090,18 @@ private fun GhostCommandLogView(
                                         fontWeight = FontWeight.Medium
                                     )
                                 }
+                                if (item.output.isNotBlank()) {
+                                    Spacer(Modifier.height(6.dp))
+                                    Text(
+                                        text = item.output,
+                                        fontFamily = FontFamily.Monospace,
+                                        fontSize = 11.sp,
+                                        lineHeight = 15.sp,
+                                        color = GhostTextMuted,
+                                        maxLines = 6,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
                             }
                         }
                     }
@@ -1149,6 +1179,7 @@ private fun GhostStatisticsView(
 @Composable
 private fun GhostScheduleView(
     schedules: List<GhostScheduleWindow>,
+    conflictCount: Int,
     onBack: () -> Unit,
     onAdd: () -> Unit,
     onRemove: (String) -> Unit
@@ -1161,6 +1192,17 @@ private fun GhostScheduleView(
         Text("Schedule", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold, color = GhostText)
         Spacer(Modifier.height(6.dp))
         Text("Turn on and off automatically on the days you pick", color = GhostTextMuted, fontSize = 14.sp)
+        if (conflictCount > 0) {
+            Spacer(Modifier.height(10.dp))
+            Surface(shape = RoundedCornerShape(14.dp), color = Color(0xFF3C1F26), modifier = Modifier.fillMaxWidth()) {
+                Text(
+                    "$conflictCount overlapping schedule window(s) detected.",
+                    color = GhostError,
+                    fontSize = 13.sp,
+                    modifier = Modifier.padding(12.dp)
+                )
+            }
+        }
         Spacer(Modifier.height(16.dp))
 
         if (schedules.isEmpty()) {
@@ -1213,7 +1255,9 @@ private fun GhostSettingsView(
     onOpenExactAlarms: () -> Unit,
     onOpenBatteryOpt: () -> Unit,
     onToggleAutomation: (Boolean) -> Unit,
-    onShowAutomationHelp: () -> Unit
+    onShowAutomationHelp: () -> Unit,
+    onAddTile: () -> Unit,
+    onPinWidget: () -> Unit
 ) {
     Column(
         modifier = Modifier
@@ -1288,14 +1332,14 @@ private fun GhostSettingsView(
                     icon = Icons.Outlined.Dashboard,
                     title = "Add Quick Settings tile",
                     subtitle = "Toggle Ghost Mode from the notification shade",
-                    onClick = {}
+                    onClick = onAddTile
                 )
                 HorizontalDivider(color = GhostBorder, modifier = Modifier.padding(horizontal = 16.dp))
                 SettingsArrowRow(
                     icon = Icons.Outlined.Widgets,
                     title = "Home screen widget",
                     subtitle = "Long-press the home screen → Widgets → OmniShizuku",
-                    onClick = {}
+                    onClick = onPinWidget
                 )
             }
         }
@@ -1635,7 +1679,9 @@ private fun NewScheduleWindowSheet(onDismiss: () -> Unit, onSave: (GhostSchedule
                 }
             }
             Spacer(Modifier.height(14.dp))
-            Text("Ghost Mode will be on for $durationHours h 0 min every day.", color = GhostTextMuted, fontSize = 13.sp)
+            val dayOrder = listOf(1 to "Mon", 2 to "Tue", 3 to "Wed", 4 to "Thu", 5 to "Fri", 6 to "Sat", 7 to "Sun")
+            val daySummary = if (days.size == 7) "every day" else "on " + dayOrder.filter { it.first in days }.joinToString(", ") { it.second }
+            Text("Ghost Mode will be on for $durationHours h 0 min $daySummary.", color = GhostTextMuted, fontSize = 13.sp)
             Spacer(Modifier.height(16.dp))
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                 TextButton(onClick = onDismiss) { Text("Cancel", color = GhostPrimary) }
@@ -1699,4 +1745,36 @@ private fun openBatterySettings(context: Context) {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         })
     }
+}
+
+private fun requestAddGhostTile(context: Context) {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        val sbm = context.getSystemService(android.app.StatusBarManager::class.java)
+        if (sbm != null) {
+            val component = android.content.ComponentName(context, GhostNetworkTileService::class.java)
+            sbm.requestAddTileService(
+                component,
+                "Ghost Mode",
+                android.graphics.drawable.Icon.createWithResource(context, R.drawable.ic_ghost_lab),
+                context.mainExecutor
+            ) {}
+            return
+        }
+    }
+    Toast.makeText(context, "Pull down Quick Settings, tap Edit, and add Ghost Mode.", Toast.LENGTH_LONG).show()
+}
+
+private fun requestPinGhostWidget(context: Context) {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+        val awm = android.appwidget.AppWidgetManager.getInstance(context)
+        if (awm != null && awm.isRequestPinAppWidgetSupported) {
+            awm.requestPinAppWidget(
+                android.content.ComponentName(context, GhostNetworkWidgetProvider::class.java),
+                null,
+                null
+            )
+            return
+        }
+    }
+    Toast.makeText(context, "Long-press home screen → Widgets → OmniShizuku → Ghost Mode.", Toast.LENGTH_LONG).show()
 }

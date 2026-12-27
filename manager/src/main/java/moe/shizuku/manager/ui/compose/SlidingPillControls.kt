@@ -103,7 +103,7 @@ fun SlidingPillFilterChipRow(
         modifier = modifier.padding(contentPadding),
         activePillColor = MaterialTheme.colorScheme.secondaryContainer,
         activeContentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-        showIndicatorDot = true
+        showIndicatorDot = false
     )
 }
 
@@ -121,6 +121,6 @@ fun SlidingPillTabBar(
         modifier = modifier,
         activePillColor = MaterialTheme.colorScheme.primaryContainer,
         activeContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-        showIndicatorDot = true
+        showIndicatorDot = false
     )
 }

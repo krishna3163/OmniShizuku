@@ -27,7 +27,7 @@ object OnDeviceSemanticSearch {
         setOf("start", "boot", "autostart", "startup", "splash", "animation", "chime", "launch", "watchdog"),
         setOf("battery", "doze", "enforcedoze", "sleep", "power", "optimize", "optimizer", "caffeinate"),
         setOf("firewall", "network", "internet", "shizuwall", "vpn", "dns", "private"),
-        setOf("log", "logs", "logcat", "crash", "bug", "export", "report", "debug", "comput"),
+        setOf("log", "logs", "logcat", "crash", "bug", "export", "report", "debug", "compute"),
         setOf("dolphy", "bluetooth", "ble", "nfc", "rfid", "ir", "infrared", "remote", "flipper", "qr", "lan"),
         setOf("apk", "install", "installer", "analyzer", "manifest", "dex", "permissions", "inspect", "debloat", "debloater"),
         setOf("nav", "navigation", "bar", "bottom", "tab", "tabs", "swipe", "blur", "customize"),
@@ -109,8 +109,12 @@ object OnDeviceSemanticSearch {
         }
         val queryVec = buildSemanticVector(trimmed)
         val queryTokens = tokenize(trimmed, dropStopWords = true)
-        val hasHideIntent = queryTokens.any { it in setOf("hide", "dismis", "suppres", "remov", "disabl", "off") }
-        val hasOpenIntent = queryTokens.any { it in setOf("open", "show", "enabl", "view", "launch", "find", "plugin") }
+        val hasHideIntent = queryTokens.any {
+            it in setOf("hide", "dismiss", "dismis", "suppress", "suppres", "remove", "remov", "disable", "disabl", "off")
+        }
+        val hasOpenIntent = queryTokens.any {
+            it in setOf("open", "show", "enable", "enabl", "view", "launch", "find", "plugin")
+        }
 
         return items.mapNotNull { item ->
             val combinedDoc = buildString {
@@ -138,7 +142,7 @@ object OnDeviceSemanticSearch {
             }
             for (nlq in item.naturalLanguageQueries) {
                 val nlqLower = nlq.lowercase(Locale.ROOT)
-                if (nlqLower.contains(trimmed) || trimmed.contains(nlqLower)) {
+                if (nlqLower.contains(trimmed) || (nlqLower.length >= 3 && trimmed.contains(nlqLower))) {
                     score += 6f
                     matched.add("intent:$nlq")
                 }

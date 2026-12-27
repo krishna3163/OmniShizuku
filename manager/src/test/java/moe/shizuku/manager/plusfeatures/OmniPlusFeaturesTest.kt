@@ -18,6 +18,7 @@ class OmniPlusFeaturesTest {
         count = CrashFallbackLogic.recordCrash(count)
         assertTrue(CrashFallbackLogic.shouldOfferFallback(true, count))
         assertFalse(CrashFallbackLogic.shouldOfferFallback(false, count))
+        assertEquals(Int.MAX_VALUE, CrashFallbackLogic.recordCrash(Int.MAX_VALUE))
         assertEquals(0, CrashFallbackLogic.reset())
     }
 
@@ -36,6 +37,8 @@ class OmniPlusFeaturesTest {
         assertFalse(OmniPlusValidators.isValidCustomSuPath("relative/su"))
         assertFalse(OmniPlusValidators.isValidCustomSuPath("/system/../data/su"))
         assertFalse(OmniPlusValidators.isValidCustomSuPath("/bin/su; rm -rf /"))
+        assertFalse(OmniPlusValidators.isValidCustomSuPath("/bin/su$(id)"))
+        assertFalse(OmniPlusValidators.isValidCustomSuPath("/bin/su|sh"))
     }
 
     @Test
@@ -48,7 +51,7 @@ class OmniPlusFeaturesTest {
 
     @Test
     fun hiddenPackagesParser_deduplicatesAndSanitizes() {
-        val parsed = OmniPlusValidators.parseHiddenPackages("com.a.b, com.c.d, bad pkg;rm, com.a.b, ,")
+        val parsed = OmniPlusValidators.parseHiddenPackages("com.a.b, com.c.d, bad pkg;rm, ..., com..foo, 123, com.a.b, ,")
         assertEquals(listOf("com.a.b", "com.c.d"), parsed)
     }
 

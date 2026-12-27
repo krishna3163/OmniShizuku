@@ -495,6 +495,13 @@ fun LabsScreen(
                 isBeta = true
             ),
             LabEntry(
+                icon = Icons.Outlined.Speed,
+                detail = Detail.GAME_BOOST,
+                category = LabCategory.SYSTEM_CONTROLS,
+                searchTerms = "game boost optimize preset refresh rate animation blur touch dns vulkan recording heat alert",
+                labelString = "Game Boost & Optimize"
+            ),
+            LabEntry(
                 R.string.tab_private_dns, Icons.Outlined.Dns, Detail.PRIVATE_DNS,
                 LabCategory.SYSTEM_CONTROLS, "dns domain name server"
             ),
@@ -513,6 +520,30 @@ fun LabsScreen(
             LabEntry(
                 R.string.lab_sound_master, Icons.Outlined.Equalizer, Detail.SOUND_MASTER,
                 LabCategory.SYSTEM_CONTROLS, "per app volume soundmaster routing mixer equalizer"
+            ),
+            LabEntry(
+                R.string.lab_custom_haptic, Icons.Outlined.Speed, Detail.CUSTOM_HAPTIC,
+                LabCategory.SYSTEM_CONTROLS, "custom haptic vibration pattern editor intensity waveform"
+            ),
+            LabEntry(
+                R.string.lab_custom_sound, Icons.AutoMirrored.Outlined.VolumeUp, Detail.CUSTOM_SOUND,
+                LabCategory.SYSTEM_CONTROLS, "custom sound ringtone notification alarm import restore"
+            ),
+            LabEntry(
+                R.string.lab_volume_booster, Icons.AutoMirrored.Outlined.VolumeUp, Detail.VOLUME_BOOSTER,
+                LabCategory.SYSTEM_CONTROLS, "volume booster stream loudness dsp preset history"
+            ),
+            LabEntry(
+                R.string.lab_bass_booster, Icons.Outlined.GraphicEq, Detail.BASS_BOOSTER,
+                LabCategory.SYSTEM_CONTROLS, "bass booster subwoofer equalizer 31hz 62hz 125hz preset"
+            ),
+            LabEntry(
+                R.string.lab_advanced_gestures, Icons.Outlined.Speed, Detail.ADVANCED_GESTURES,
+                LabCategory.SYSTEM_CONTROLS, "back tap twist camera flip dnd shake torch gestures"
+            ),
+            LabEntry(
+                R.string.lab_active_app_monitor, Icons.Outlined.Terminal, Detail.ACTIVE_APP_MONITOR,
+                LabCategory.UTILITIES, "active app monitor pid rss pss memory process cpu"
             ),
             LabEntry(
                 R.string.lab_call_recorder, Icons.Outlined.Call, Detail.CALL_RECORDER,

@@ -74,6 +74,7 @@ class VerifyApkStaticTest(unittest.TestCase):
             ".receiver.ShizukuReceiver",
             ".labs.callrecorder.detection.CallStateBroadcastReceiver",
             ".dhizuku.DhizukuProvider",
+            ".labs.ghostnetwork.GhostNetworkWidgetProvider",
         }
         manifest = Path(__file__).resolve().parent.parent / "manager" / "src" / "main" / "AndroidManifest.xml"
         root = ET.parse(manifest).getroot()

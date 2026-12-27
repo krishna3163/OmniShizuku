@@ -2,6 +2,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package moe.shizuku.manager.labs.ghostnetwork
 
+import moe.shizuku.manager.ai.diagnostics.DiagnosticModule
+import moe.shizuku.manager.ai.diagnostics.OmniErrorCollector
+
 import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
@@ -177,7 +180,7 @@ object GhostBuiltInCommandPresets {
             onCommands = listOf(
                 IMS_DISABLE,
                 setMask(GhostNetworkMask.LTE_ONLY),
-                "$PM_DISABLE $IMS_PACKAGES_PLACEHOLDER$IGNORE_ERR"
+                "$PM_DISABLE $IMS_PACKAGES_PLACEHOLDER"
             ),
             offCommands = listOf(
                 setMask(MASK_PLACEHOLDER),
@@ -230,7 +233,7 @@ object GhostBuiltInCommandPresets {
                 "settings put global enhanced_4g_mode_enabled 0"
             ),
             offCommands = listOf(
-                "settings put system wifi_call_enable$SLOT_NUMBER_PLACEHOLDER 0",
+                "settings put system wifi_call_enable$SLOT_NUMBER_PLACEHOLDER 1",
                 "settings put system videocall_type$SLOT_SUFFIX_PLACEHOLDER 0",
                 "settings put system voicecall_type$SLOT_SUFFIX_PLACEHOLDER 0",
                 "settings put global volte_vt_enabled 1",
@@ -255,6 +258,8 @@ object GhostBuiltInCommandPresets {
                 "$PM_DISABLE $MEDIATEK_IMS$IGNORE_ERR"
             ),
             offCommands = listOf(
+                "pm enable $QUALCOMM_IMS$IGNORE_ERR",
+                "pm enable $MEDIATEK_IMS$IGNORE_ERR",
                 setMask(MASK_PLACEHOLDER),
                 IMS_ENABLE
             ),
@@ -271,6 +276,8 @@ object GhostBuiltInCommandPresets {
                 "$PM_DISABLE $MEDIATEK_IMS$IGNORE_ERR"
             ),
             offCommands = listOf(
+                "pm enable $QUALCOMM_IMS$IGNORE_ERR",
+                "pm enable $MEDIATEK_IMS$IGNORE_ERR",
                 setMask(MASK_PLACEHOLDER),
                 IMS_ENABLE
             ),
@@ -319,6 +326,7 @@ object GhostShellEngine {
     private const val KEY_NOTIF_ENABLED = "status_notification_enabled"
     private const val KEY_AUTOMATION_ENABLED = "automation_enabled"
     private const val KEY_MASK_PREFIX = "saved_mask_slot_"
+    private const val KEY_MASK_CARRIER_PREFIX = "saved_mask_carrier_slot_"
     private const val MAX_LOGS = 120
     private const val TIMEOUT_SECONDS = 12L
 
@@ -343,8 +351,13 @@ object GhostShellEngine {
 
     fun isRootReady(): Boolean = runCatching {
         val p = ProcessBuilder("su", "-c", "id").redirectErrorStream(true).start()
-        val ok = p.waitFor(3, TimeUnit.SECONDS) && p.exitValue() == 0
-        if (!ok) runCatching { p.destroyForcibly() }
+        val drain = Thread({
+            runCatching { p.inputStream.bufferedReader().use { it.readText() } }
+        }, "ghost-root-check").apply { isDaemon = true; start() }
+        val finished = p.waitFor(3, TimeUnit.SECONDS)
+        val ok = finished && p.exitValue() == 0
+        if (!finished) runCatching { p.destroyForcibly() }
+        runCatching { drain.join(500L) }
         ok
     }.getOrDefault(false)
 
@@ -376,10 +389,18 @@ object GhostShellEngine {
 
     private fun readProp(name: String): String = try {
         val p = ProcessBuilder("getprop", name).redirectErrorStream(true).start()
-        val text = p.inputStream.bufferedReader().use { it.readText().trim() }
-        p.waitFor(2, TimeUnit.SECONDS)
-        text
+        val buf = StringBuilder()
+        val reader = Thread({
+            runCatching { p.inputStream.bufferedReader().use { buf.append(it.readText()) } }
+        }, "ghost-getprop").apply { isDaemon = true; start() }
+        val finished = p.waitFor(2, TimeUnit.SECONDS)
+        if (!finished) runCatching { p.destroyForcibly() }
+        runCatching { reader.join(500L) }
+        if (finished) buf.toString().trim() else ""
     } catch (_: IOException) {
+        ""
+    } catch (_: InterruptedException) {
+        Thread.currentThread().interrupt()
         ""
     }
 
@@ -436,14 +457,33 @@ object GhostShellEngine {
         } catch (ce: CancellationException) {
             throw ce
         } catch (e: SecurityException) {
+            runCatching {
+                OmniErrorCollector.capture(
+                    module = DiagnosticModule.GHOST_NETWORK,
+                    operation = "shizuku_shell",
+                    message = e.message ?: "SecurityException",
+                    errorCode = GhostExecutionStatus.PERMISSION_DENIED.name,
+                    throwable = e
+                )
+            }
             GhostShellResult(command, "", e.message ?: "SecurityException", -1, GhostExecutionStatus.PERMISSION_DENIED)
         } catch (e: Exception) {
-            val status = if (!runCatching { Shizuku.pingBinder() }.getOrDefault(false)) {
-                GhostExecutionStatus.SHIZUKU_DISCONNECTED
-            } else {
-                GhostExecutionStatus.PROCESS_START_FAILED
+            val root = if (e is java.lang.reflect.InvocationTargetException) e.targetException ?: e else e
+            val status = when {
+                root is SecurityException -> GhostExecutionStatus.PERMISSION_DENIED
+                !runCatching { Shizuku.pingBinder() }.getOrDefault(false) -> GhostExecutionStatus.SHIZUKU_DISCONNECTED
+                else -> GhostExecutionStatus.PROCESS_START_FAILED
             }
-            GhostShellResult(command, "", e.message ?: e.javaClass.simpleName, -1, status)
+            runCatching {
+                OmniErrorCollector.capture(
+                    module = DiagnosticModule.GHOST_NETWORK,
+                    operation = "shizuku_shell",
+                    message = root.message ?: root.javaClass.simpleName,
+                    errorCode = status.name,
+                    throwable = root
+                )
+            }
+            GhostShellResult(command, "", root.message ?: root.javaClass.simpleName, -1, status)
         }
     }
 
@@ -487,12 +527,15 @@ object GhostShellEngine {
             for (slot in slots) {
                 val res = executeCommand(context, forSlot(capCmd, slot))
                 captureResults += res
-                val parsed = if (res.isSuccess) GhostNetworkMask.parse(res.stdout) else null
+                val parsed = if (res.isSuccess) GhostNetworkMask.parse(res.stdout.ifBlank { res.stderr }) else null
+                val carrierKey = cards.getOrNull(slot)?.carrier?.trim().orEmpty()
                 val existing = getSavedMask(context, slot)
+                val existingCarrier = getSavedMaskCarrier(context, slot)
+                val sameCarrier = existingCarrier.isNullOrEmpty() || carrierKey.isEmpty() || existingCarrier == carrierKey
                 if (parsed != null && parsed != GhostNetworkMask.LTE_ONLY) {
-                    setSavedMask(context, slot, parsed)
+                    setSavedMask(context, slot, parsed, carrierKey)
                     capturedAny = true
-                } else if (existing != null && res.isSuccess) {
+                } else if (existing != null && sameCarrier && res.isSuccess) {
                     capturedAny = true
                 }
             }
@@ -509,7 +552,7 @@ object GhostShellEngine {
 
         // 2. Expand slot placeholders & discover bound IMS packages
         val expanded = expandSlots(preset.onCommands, slots)
-        val resolved = resolveImsPackages(context, expanded, slots)
+        val resolved = resolveImsPackages(context, expanded, slots, includeSamsung = preset.id == "universal-android")
 
         // 3. Capture original settings values
         val originals = mutableMapOf<String, String?>()
@@ -527,25 +570,27 @@ object GhostShellEngine {
 
         // 4. Execute ON commands
         val results = mutableListOf<GhostShellResult>()
+        val adjustedCommands = mutableListOf<String>()
         val disabledByUs = mutableSetOf<String>()
         var anyDisabled = false
         var hadDisableTarget = false
 
         for (cmd in resolved) {
             val adjusted = matchPerModemFormat(cmd, originals)
+            adjustedCommands += adjusted
             val res = executeCommand(context, adjusted)
             results += res
             val pkg = PM_DISABLE.matchEntire(adjusted)?.groupValues?.get(1)
             if (pkg != null) {
                 hadDisableTarget = true
-                if (res.isSuccess && res.stdout.contains("disabled", ignoreCase = true)) {
+                if (res.isSuccess && !hasShellError(res)) {
                     disabledByUs += pkg
                     anyDisabled = true
                 }
             }
         }
 
-        val changed = results.any { it.isSuccess }
+        val changed = results.any { r -> r.isSuccess && !hasShellError(r) }
         if (!changed) {
             val firstErr = results.firstOrNull { !it.isSuccess }
                 ?.let { (it.stderr.ifBlank { it.stdout }).trim() }
@@ -576,7 +621,7 @@ object GhostShellEngine {
 
         // Check Samsung VoLTE forced-on fallback
         var volteForced = false
-        val volteSwitches = resolved.mapNotNull { SETTINGS_PUT.matchEntire(it) }
+        val volteSwitches = adjustedCommands.mapNotNull { SETTINGS_PUT.matchEntire(it) }
             .filter { it.groupValues[2].startsWith(GhostBuiltInCommandPresets.SAMSUNG_VOLTE_SWITCH) }
         if (volteSwitches.isNotEmpty()) {
             delay(2500L)
@@ -627,7 +672,7 @@ object GhostShellEngine {
                 results += executeCommand(context, resolved)
             }
 
-            if (results.all { it.isSuccess }) {
+            if (results.all { it.isSuccess && !hasShellError(it) }) {
                 setIsOn(context, false)
                 setSnapshot(context, null)
                 setAutoOffAtMs(context, 0L)
@@ -635,7 +680,7 @@ object GhostShellEngine {
                 return GhostTurnOutcome.Success(results)
             }
             // Keep recovery snapshot intact when restoration only partially succeeded or failed
-            return if (results.any { it.isSuccess }) {
+            return if (results.any { it.isSuccess && !hasShellError(it) }) {
                 GhostTurnOutcome.Partial(results)
             } else {
                 GhostTurnOutcome.Failure("Restoration failed — saved recovery snapshot was preserved.", results)
@@ -732,10 +777,15 @@ object GhostShellEngine {
                 }
         }.distinct()
 
-    private suspend fun resolveImsPackages(context: Context, commands: List<String>, slots: List<Int>): List<String> {
+    private suspend fun resolveImsPackages(
+        context: Context,
+        commands: List<String>,
+        slots: List<Int>,
+        includeSamsung: Boolean = false
+    ): List<String> {
         if (commands.none { it.contains(GhostBuiltInCommandPresets.IMS_PACKAGES_PLACEHOLDER) }) return commands
         val discovered = discoverImsPackages(context, slots)
-            .filterNot { it in GhostBuiltInCommandPresets.SAMSUNG_IMS_PACKAGES }
+            .let { list -> if (includeSamsung) list else list.filterNot { it in GhostBuiltInCommandPresets.SAMSUNG_IMS_PACKAGES } }
         return commands.flatMap { cmd ->
             if (!cmd.contains(GhostBuiltInCommandPresets.IMS_PACKAGES_PLACEHOLDER)) listOf(cmd)
             else discovered.map { pkg -> cmd.replace(GhostBuiltInCommandPresets.IMS_PACKAGES_PLACEHOLDER, pkg) }
@@ -818,11 +868,26 @@ object GhostShellEngine {
         }.apply()
     }
 
+    private fun hasShellError(r: GhostShellResult): Boolean {
+        val combined = (r.stderr + "\n" + r.stdout).lowercase()
+        return combined.contains("securityexception") ||
+            combined.contains("permission denied") ||
+            combined.contains("not allowed") ||
+            combined.contains("cannot disable")
+    }
+
     fun getSavedMask(context: Context, slot: Int): String? =
         prefs(context).getString("$KEY_MASK_PREFIX$slot", null)
 
-    fun setSavedMask(context: Context, slot: Int, mask: String) =
-        prefs(context).edit().putString("$KEY_MASK_PREFIX$slot", mask).apply()
+    fun getSavedMaskCarrier(context: Context, slot: Int): String? =
+        prefs(context).getString("$KEY_MASK_CARRIER_PREFIX$slot", null)
+
+    fun setSavedMask(context: Context, slot: Int, mask: String, carrier: String? = null) =
+        prefs(context).edit().apply {
+            putString("$KEY_MASK_PREFIX$slot", mask)
+            if (!carrier.isNullOrBlank()) putString("$KEY_MASK_CARRIER_PREFIX$slot", carrier)
+            else remove("$KEY_MASK_CARRIER_PREFIX$slot")
+        }.apply()
 
     fun getAutoOffAtMs(context: Context): Long = prefs(context).getLong(KEY_AUTO_OFF_AT, 0L)
     fun setAutoOffAtMs(context: Context, atMs: Long) = prefs(context).edit().putLong(KEY_AUTO_OFF_AT, atMs).apply()
@@ -972,7 +1037,10 @@ object GhostShellEngine {
                     endMinute = o.getInt("em"),
                     dayValues = List(days.length()) { days.getInt(it) }.toSet(),
                     enabled = o.optBoolean("en", true),
-                    presetId = o.optString("preset", "universal-android")
+                    presetId = o.optString("preset", "universal-android"),
+                    targetSlots = o.optJSONArray("slots")?.let { s ->
+                        List(s.length()) { s.getInt(it) }.ifEmpty { listOf(0) }
+                    } ?: listOf(0)
                 )
             }
         }.getOrDefault(emptyList())
@@ -992,6 +1060,7 @@ object GhostShellEngine {
                         .put("days", JSONArray(w.dayValues.sorted()))
                         .put("en", w.enabled)
                         .put("preset", w.presetId)
+                        .put("slots", JSONArray(w.targetSlots))
                 )
             }
         }
