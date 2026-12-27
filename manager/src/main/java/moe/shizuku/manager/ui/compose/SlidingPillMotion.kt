@@ -133,14 +133,7 @@ fun SlidingPillRow(
                         size = Size(animatedWidth, pillHeight),
                         cornerRadius = CornerRadius(pillHeight / 2f)
                     )
-                    if (showIndicatorDot) {
-                        val dotRadius = 2.5f * density
-                        drawCircle(
-                            color = indicatorDotColor.copy(alpha = indicatorDotColor.alpha * animatedAlpha),
-                            radius = dotRadius,
-                            center = Offset(animatedCenterX, size.height - dotRadius - 2f * density)
-                        )
-                    }
+                    // Indicator dot removed globally for cleaner glassmorphic pills.
                 }
                 drawContent()
             },
