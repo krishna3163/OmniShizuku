@@ -6,12 +6,15 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -113,6 +116,7 @@ fun WhatsNewSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .navigationBarsPadding()
                 .padding(horizontal = 20.dp)
                 .padding(bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -227,12 +231,22 @@ fun WhatsNewSheet(
                     .heightIn(max = 320.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
+                if (filtered.isEmpty()) {
+                    item(key = "empty_state") {
+                        Text(
+                            text = "No ${category.label.lowercase()} entries in the current changelog.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(vertical = 16.dp)
+                        )
+                    }
+                }
                 items(filtered, key = { it.version }) { rel ->
-                    Row(modifier = Modifier.fillMaxWidth()) {
+                    Row(modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
                         if (style == ChangelogStyle.TIMELINE) {
                             Column(
                                 horizontalAlignment = Alignment.CenterHorizontally,
-                                modifier = Modifier.width(20.dp).padding(top = 8.dp)
+                                modifier = Modifier.width(20.dp).fillMaxHeight().padding(top = 8.dp)
                             ) {
                                 Box(
                                     modifier = Modifier
@@ -243,7 +257,7 @@ fun WhatsNewSheet(
                                 Box(
                                     modifier = Modifier
                                         .width(2.dp)
-                                        .height(64.dp)
+                                        .weight(1f)
                                         .background(MaterialTheme.colorScheme.outlineVariant)
                                 )
                             }

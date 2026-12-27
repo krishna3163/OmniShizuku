@@ -144,7 +144,8 @@ data class ExperimentalConfig(
 object CrashFallbackLogic {
     const val DEFAULT_THRESHOLD = 3
 
-    fun recordCrash(currentCount: Int): Int = (currentCount + 1).coerceAtLeast(1)
+    fun recordCrash(currentCount: Int): Int =
+        if (currentCount >= Int.MAX_VALUE) Int.MAX_VALUE else (currentCount + 1).coerceAtLeast(1)
 
     fun shouldOfferFallback(enabled: Boolean, consecutiveCrashes: Int, threshold: Int = DEFAULT_THRESHOLD): Boolean =
         enabled && consecutiveCrashes >= threshold
@@ -158,10 +159,13 @@ object CrashFallbackLogic {
 object OmniPlusValidators {
     fun isValidProxyPort(port: Int): Boolean = port in 1024..65535
 
+    private val SAFE_SU_PATH_REGEX = Regex("""^/[a-zA-Z0-9._/-]+$""")
+    private val VALID_PACKAGE_REGEX = Regex("""^[a-zA-Z][a-zA-Z0-9_]*(\.[a-zA-Z][a-zA-Z0-9_]*)+$""")
+
     fun isValidCustomSuPath(path: String): Boolean {
         val trimmed = path.trim()
         if (trimmed.isEmpty()) return true
-        return trimmed.startsWith("/") && !trimmed.contains("..") && !trimmed.contains(" ") && !trimmed.contains(";")
+        return SAFE_SU_PATH_REGEX.matches(trimmed) && !trimmed.contains("..")
     }
 
     fun buildWmSizeCommand(width: Int, height: Int): String? {
@@ -177,7 +181,7 @@ object OmniPlusValidators {
     fun parseHiddenPackages(csv: String): List<String> =
         csv.split(",")
             .map { it.trim() }
-            .filter { it.isNotEmpty() && Regex("""^[a-zA-Z0-9._]+$""").matches(it) }
+            .filter { it.isNotEmpty() && VALID_PACKAGE_REGEX.matches(it) }
             .distinct()
 
     fun filterAndSortReleases(
