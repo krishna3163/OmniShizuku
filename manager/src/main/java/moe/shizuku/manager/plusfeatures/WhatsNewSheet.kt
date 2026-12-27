@@ -6,13 +6,10 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -46,71 +43,87 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import moe.shizuku.manager.BuildConfig
+import moe.shizuku.manager.ui.compose.GlassPillDefaults
+import moe.shizuku.manager.ui.compose.GlassPillSurface
 
-private val defaultReleases = listOf(
-    ChangelogRelease(
-        version = "3.0.0-omni",
-        title = "You're up to date",
-        installed = true,
-        preRelease = true,
-        timestampOrder = 3,
-        items = listOf(
-            ChangelogItem(ChangelogCategory.FEATURES, "SignalLock Lab (band lock, cell lock, PLMN & AT console)"),
-            ChangelogItem(ChangelogCategory.FEATURES, "Axeron RyTuneX suite (Wakelock spotter, battery health & deep tweaks)"),
-            ChangelogItem(ChangelogCategory.FEATURES, "Startup, Root compatibility, and Experimental controls"),
-            ChangelogItem(ChangelogCategory.UI, "Timeline & Classic What's New changelog styles"),
-            ChangelogItem(ChangelogCategory.FIXES, "Labs TopAppBar title squeeze & stale cache banner layout")
-        )
-    ),
-    ChangelogRelease(
-        version = "2.9.0-omni",
-        title = "Telemetry & Wavy Progress",
-        installed = false,
-        preRelease = false,
-        timestampOrder = 2,
-        items = listOf(
-            ChangelogItem(ChangelogCategory.FEATURES, "Local-only OmniTelemetryEngine across Labs, Home & Settings"),
-            ChangelogItem(ChangelogCategory.UI, "Material 3 LinearWavyProgressIndicator across stores & updates")
-        )
-    ),
-    ChangelogRelease(
-        version = "2.8.0-omni",
-        title = "Debloater & Ghost Mode",
-        installed = false,
-        preRelease = false,
-        timestampOrder = 1,
-        items = listOf(
-            ChangelogItem(ChangelogCategory.FIXES, "UAD uninstall/restore session engine fixed"),
-            ChangelogItem(ChangelogCategory.UI, "Ghost Mode Material 3 redesign")
+private fun buildDefaultReleases(): List<ChangelogRelease> {
+    val currentVersion = BuildConfig.VERSION_NAME.takeIf { it.isNotBlank() } ?: "3.0.0-omni"
+    val isPreRelease = currentVersion.contains("-") ||
+        currentVersion.contains("alpha", ignoreCase = true) ||
+        currentVersion.contains("beta", ignoreCase = true) ||
+        currentVersion.contains("rc", ignoreCase = true)
+    return listOf(
+        ChangelogRelease(
+            version = currentVersion,
+            title = "You're up to date",
+            installed = true,
+            preRelease = isPreRelease,
+            timestampOrder = 3,
+            items = listOf(
+                ChangelogItem(ChangelogCategory.FEATURES, "SignalLock Lab (band lock, cell lock, PLMN & AT console)"),
+                ChangelogItem(ChangelogCategory.FEATURES, "Axeron RyTuneX suite (Wakelock spotter, battery health & deep tweaks)"),
+                ChangelogItem(ChangelogCategory.FEATURES, "Startup, Root compatibility, and Experimental controls"),
+                ChangelogItem(ChangelogCategory.UI, "Timeline & Classic What's New changelog styles"),
+                ChangelogItem(ChangelogCategory.FIXES, "Labs TopAppBar title squeeze & stale cache banner layout")
+            )
+        ),
+        ChangelogRelease(
+            version = "2.9.0-omni",
+            title = "Telemetry & Wavy Progress",
+            installed = false,
+            preRelease = false,
+            timestampOrder = 2,
+            items = listOf(
+                ChangelogItem(ChangelogCategory.FEATURES, "Local-only OmniTelemetryEngine across Labs, Home & Settings"),
+                ChangelogItem(ChangelogCategory.UI, "Material 3 LinearWavyProgressIndicator across stores & updates")
+            )
+        ),
+        ChangelogRelease(
+            version = "2.8.0-omni",
+            title = "Debloater & Ghost Mode",
+            installed = false,
+            preRelease = false,
+            timestampOrder = 1,
+            items = listOf(
+                ChangelogItem(ChangelogCategory.FIXES, "UAD uninstall/restore session engine fixed"),
+                ChangelogItem(ChangelogCategory.UI, "Ghost Mode Material 3 redesign")
+            )
         )
     )
-)
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun WhatsNewSheet(
-    releases: List<ChangelogRelease> = defaultReleases,
+    releases: List<ChangelogRelease>? = null,
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val resolvedReleases = remember(releases) { releases ?: buildDefaultReleases() }
 
     var style by remember { mutableStateOf(OmniPlusPreferences.getChangelogStyle(context)) }
-    var sort by remember { mutableStateOf(ChangelogSort.NEWEST_FIRST) }
-    var category by remember { mutableStateOf(ChangelogCategory.ALL) }
+    var sort by rememberSaveable { mutableStateOf(ChangelogSort.NEWEST_FIRST) }
+    var category by rememberSaveable { mutableStateOf(ChangelogCategory.ALL) }
     var sortMenuExpanded by remember { mutableStateOf(false) }
-    var showTour by remember { mutableStateOf(false) }
+    var showTour by rememberSaveable { mutableStateOf(false) }
 
-    val filtered = remember(releases, category, sort) {
-        OmniPlusValidators.filterAndSortReleases(releases, category, sort)
+    val filtered = remember(resolvedReleases, category, sort) {
+        OmniPlusValidators.filterAndSortReleases(resolvedReleases, category, sort)
     }
+    val timelineColor = MaterialTheme.colorScheme.outlineVariant
 
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
         Column(
@@ -124,9 +137,10 @@ fun WhatsNewSheet(
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Row(
+                    modifier = Modifier.weight(1f),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
@@ -138,11 +152,20 @@ fun WhatsNewSheet(
                             tint = MaterialTheme.colorScheme.onSecondaryContainer
                         )
                     }
-                    Text("What's New", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                    Text(
+                        text = "What's New",
+                        style = MaterialTheme.typography.headlineSmall,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
                 Box {
-                    OutlinedButton(onClick = { sortMenuExpanded = true }) {
-                        Text(sort.label, maxLines = 1)
+                    OutlinedButton(
+                        onClick = { sortMenuExpanded = true },
+                        shape = RoundedCornerShape(999.dp)
+                    ) {
+                        Text(sort.label, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                     DropdownMenu(expanded = sortMenuExpanded, onDismissRequest = { sortMenuExpanded = false }) {
                         ChangelogSort.entries.forEach { option ->
@@ -190,7 +213,14 @@ fun WhatsNewSheet(
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Text(option.label, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                                Text(
+                                    text = option.label,
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f)
+                                )
                                 if (selected) {
                                     Icon(
                                         imageVector = Icons.Outlined.CheckCircle,
@@ -220,6 +250,7 @@ fun WhatsNewSheet(
                     FilterChip(
                         selected = category == cat,
                         onClick = { category = cat },
+                        shape = RoundedCornerShape(999.dp),
                         label = { Text(cat.label, maxLines = 1) }
                     )
                 }
@@ -228,7 +259,7 @@ fun WhatsNewSheet(
             LazyColumn(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(max = 320.dp),
+                    .heightIn(max = 420.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 if (filtered.isEmpty()) {
@@ -241,12 +272,35 @@ fun WhatsNewSheet(
                         )
                     }
                 }
-                items(filtered, key = { it.version }) { rel ->
-                    Row(modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
+                items(
+                    items = filtered,
+                    key = { "${it.version}_${it.timestampOrder}" }
+                ) { rel ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .then(
+                                if (style == ChangelogStyle.TIMELINE) {
+                                    Modifier.drawBehind {
+                                        val lineX = 10.dp.toPx()
+                                        drawLine(
+                                            color = timelineColor,
+                                            start = Offset(lineX, 16.dp.toPx()),
+                                            end = Offset(lineX, size.height),
+                                            strokeWidth = 2.dp.toPx()
+                                        )
+                                    }
+                                } else {
+                                    Modifier
+                                }
+                            )
+                    ) {
                         if (style == ChangelogStyle.TIMELINE) {
-                            Column(
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                modifier = Modifier.width(20.dp).fillMaxHeight().padding(top = 8.dp)
+                            Box(
+                                modifier = Modifier
+                                    .width(20.dp)
+                                    .padding(top = 12.dp),
+                                contentAlignment = Alignment.TopCenter
                             ) {
                                 Box(
                                     modifier = Modifier
@@ -254,26 +308,28 @@ fun WhatsNewSheet(
                                         .clip(CircleShape)
                                         .background(MaterialTheme.colorScheme.primary)
                                 )
-                                Box(
-                                    modifier = Modifier
-                                        .width(2.dp)
-                                        .weight(1f)
-                                        .background(MaterialTheme.colorScheme.outlineVariant)
-                                )
                             }
                             Spacer(Modifier.width(6.dp))
                         }
-                        Surface(
+                        GlassPillSurface(
                             modifier = Modifier.weight(1f),
                             shape = RoundedCornerShape(18.dp),
-                            color = if (rel.installed) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
-                            else MaterialTheme.colorScheme.surfaceContainerLow
+                            containerColor = if (rel.installed) {
+                                MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.42f)
+                            } else {
+                                GlassPillDefaults.containerColor(alpha = 0.56f)
+                            },
+                            borderBrush = GlassPillDefaults.containerBorderBrush(alpha = 0.40f),
+                            borderWidth = 0.75.dp
                         ) {
                             Column(
                                 modifier = Modifier.padding(14.dp),
                                 verticalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
                                 Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .horizontalScroll(rememberScrollState()),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
@@ -311,12 +367,20 @@ fun WhatsNewSheet(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                FilledTonalButton(modifier = Modifier.weight(1f), onClick = { showTour = true }) {
+                FilledTonalButton(
+                    modifier = Modifier.weight(1f),
+                    shape = RoundedCornerShape(999.dp),
+                    onClick = { showTour = true }
+                ) {
                     Icon(Icons.Outlined.AutoAwesome, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(6.dp))
                     Text("Feature Tour", maxLines = 1)
                 }
-                Button(modifier = Modifier.weight(1f), onClick = onDismiss) {
+                Button(
+                    modifier = Modifier.weight(1f),
+                    shape = RoundedCornerShape(999.dp),
+                    onClick = onDismiss
+                ) {
                     Text("Close", maxLines = 1)
                 }
             }
@@ -326,6 +390,7 @@ fun WhatsNewSheet(
     if (showTour) {
         AlertDialog(
             onDismissRequest = { showTour = false },
+            shape = RoundedCornerShape(24.dp),
             title = { Text("Feature Tour") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {

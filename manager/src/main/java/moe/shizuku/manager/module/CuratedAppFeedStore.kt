@@ -40,6 +40,12 @@ import androidx.compose.material.icons.rounded.Code
 import androidx.compose.material.icons.rounded.DateRange
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material3.AlertDialog
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ModalBottomSheet
+import moe.shizuku.manager.ui.compose.GlassPillDefaults
+import moe.shizuku.manager.ui.compose.GlassPillSurface
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -552,6 +558,7 @@ private object CuratedAppInstallController {
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CuratedAppFeedView(
     kind: CuratedAppFeedKind,
@@ -579,58 +586,113 @@ fun CuratedAppFeedView(
     LaunchedEffect(kind) { load() }
 
     selectedEntry?.let { entry ->
-        AlertDialog(
-            onDismissRequest = { selectedEntry = null },
-            title = { Text(entry.name) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (entry.description.isNotBlank()) {
-                        Text(entry.description, style = MaterialTheme.typography.bodyMedium)
-                    }
+        ModalBottomSheet(onDismissRequest = { selectedEntry = null }) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 20.dp)
+                    .padding(bottom = 28.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(
-                        text = "License: ${entry.license}",
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.primary
+                        text = entry.name,
+                        style = MaterialTheme.typography.headlineSmall,
+                        fontWeight = FontWeight.Bold
                     )
-                    entry.sourceRepository?.let {
-                        Text("Source: github.com/$it", style = MaterialTheme.typography.bodySmall)
-                    }
-                    entry.version?.let {
-                        Text("Version: $it", style = MaterialTheme.typography.bodySmall)
-                    }
-                    entry.sha256?.let {
+                    val subtitle = listOfNotNull(
+                        entry.sourceRepository?.let { "github.com/$it" },
+                        entry.version?.let { "v$it" }
+                    ).joinToString(" · ")
+                    if (subtitle.isNotBlank()) {
                         Text(
-                            "SHA-256 verified mirror (${it.take(16)}…)",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.secondary
+                            text = subtitle,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                 }
-            },
-            confirmButton = {
-                OmniPrimaryButton(onClick = {
-                    val target = entry
-                    selectedEntry = null
-                    CuratedAppInstallController.startDownload(context, target)
-                }) {
+
+                // Metadata pills (License + SHA-256 verification)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    GlassPillSurface(
+                        shape = RoundedCornerShape(999.dp),
+                        containerColor = GlassPillDefaults.activePillColor(alpha = 0.28f),
+                        borderBrush = GlassPillDefaults.containerBorderBrush(alpha = 0.42f)
+                    ) {
+                        Text(
+                            text = "License: ${entry.license}",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                        )
+                    }
+                    entry.sha256?.let { sha ->
+                        GlassPillSurface(
+                            shape = RoundedCornerShape(999.dp),
+                            containerColor = GlassPillDefaults.activePillColor(useSecondary = true, alpha = 0.28f),
+                            borderBrush = GlassPillDefaults.containerBorderBrush(alpha = 0.42f)
+                        ) {
+                            Text(
+                                text = "SHA-256 · ${sha.take(10)}…",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.secondary,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                            )
+                        }
+                    }
+                }
+
+                if (entry.description.isNotBlank()) {
+                    Text(
+                        text = entry.description,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                }
+
+                // Primary CTA matching AxManager / ADB & Magisk Store bottom sheets
+                OmniPrimaryButton(
+                    onClick = {
+                        val target = entry
+                        selectedEntry = null
+                        CuratedAppInstallController.startDownload(context, target)
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
                     Icon(Icons.Outlined.Download, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text(if (entry.apkDownloadUrl != null || entry.sourceRepository != null) "Download & Install" else "Open Project")
+                    Text(
+                        if (entry.apkDownloadUrl != null || entry.sourceRepository != null) "Download & Install" else "Open Project"
+                    )
                 }
-            },
-            dismissButton = {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OmniTextButton(onClick = {
-                        CustomTabsHelper.launchUrlOrCopy(context, entry.projectUrl)
-                    }) {
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    OmniTextButton(
+                        onClick = { CustomTabsHelper.launchUrlOrCopy(context, entry.projectUrl) },
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Icon(Icons.AutoMirrored.Outlined.OpenInNew, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(4.dp))
                         Text("Upstream")
                     }
-                    OmniTextButton(onClick = { selectedEntry = null }) {
+                    OmniTextButton(
+                        onClick = { selectedEntry = null },
+                        modifier = Modifier.weight(1f)
+                    ) {
                         Text("Close")
                     }
                 }
             }
-        )
+        }
     }
 
     pendingScan?.let { scanned ->

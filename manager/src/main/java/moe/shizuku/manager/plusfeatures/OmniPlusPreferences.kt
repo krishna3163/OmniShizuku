@@ -2,6 +2,8 @@ package moe.shizuku.manager.plusfeatures
 
 import android.content.Context
 import android.content.SharedPreferences
+import moe.shizuku.manager.ShizukuSettings
+import moe.shizuku.manager.module.ModuleSettings
 
 enum class ChangelogStyle(val key: String, val label: String, val subtitle: String) {
     TIMELINE("timeline", "Timeline", "All releases on a rail, grouped, filterable"),
@@ -159,13 +161,18 @@ object CrashFallbackLogic {
 object OmniPlusValidators {
     fun isValidProxyPort(port: Int): Boolean = port in 1024..65535
 
-    private val SAFE_SU_PATH_REGEX = Regex("""^/[a-zA-Z0-9._/-]+$""")
+    fun sanitizeProxyPort(port: Int, defaultPort: Int = 15555): Int =
+        if (isValidProxyPort(port)) port else defaultPort
+
+    private val SAFE_SU_PATH_REGEX = Regex("""^/(?:[a-zA-Z0-9._-]+/)*[a-zA-Z0-9._-]+$""")
     private val VALID_PACKAGE_REGEX = Regex("""^[a-zA-Z][a-zA-Z0-9_]*(\.[a-zA-Z][a-zA-Z0-9_]*)+$""")
 
     fun isValidCustomSuPath(path: String): Boolean {
         val trimmed = path.trim()
         if (trimmed.isEmpty()) return true
-        return SAFE_SU_PATH_REGEX.matches(trimmed) && !trimmed.contains("..")
+        if (!SAFE_SU_PATH_REGEX.matches(trimmed)) return false
+        val segments = trimmed.removePrefix("/").split("/")
+        return segments.none { it == "." || it == ".." }
     }
 
     fun buildWmSizeCommand(width: Int, height: Int): String? {
@@ -224,34 +231,35 @@ object OmniPlusPreferences {
     fun loadStartup(context: Context): StartupBehaviorConfig {
         val p = prefs(context)
         return StartupBehaviorConfig(
-            startOnBoot = p.getBoolean("su_boot", false),
-            watchdogEnabled = p.getBoolean("su_watchdog", true),
+            startOnBoot = ShizukuSettings.getStartOnBoot(),
+            watchdogEnabled = ModuleSettings.isWatchdogEnabled(),
             restartAutomatically = p.getBoolean("su_restart_auto", true),
             restartAfterUpdate = p.getBoolean("su_restart_update", false),
             allowAutomationApps = p.getBoolean("su_automation", false),
             deviceHardeningKeepalive = p.getBoolean("su_hardening", true),
             rootToWirelessAdbFallback = p.getBoolean("su_root_wadb_fallback", true),
-            wirelessAdbEnabled = p.getBoolean("su_wadb", false),
+            wirelessAdbEnabled = ModuleSettings.isWifiReassertEnabled(),
             intelligentAutoReconnect = p.getBoolean("su_auto_reconnect", false),
             numericalPairingKeyboard = p.getBoolean("su_num_keypad", true),
             legacyPairingDialog = p.getBoolean("su_legacy_pairing", false),
-            adbTcpOnDeviceEnabled = p.getBoolean("su_adb_tcp", false),
+            adbTcpOnDeviceEnabled = ShizukuSettings.isTcpMode(),
             bypassWifiCheckForWadb = p.getBoolean("su_bypass_wifi", false),
             localAdbProxyEnabled = p.getBoolean("su_local_proxy", false),
-            localAdbProxyPort = p.getInt("su_local_proxy_port", 15555),
-            autoDisableUsbDebugging = p.getBoolean("su_auto_disable_usb", false),
+            localAdbProxyPort = OmniPlusValidators.sanitizeProxyPort(p.getInt("su_local_proxy_port", 15555)),
+            autoDisableUsbDebugging = ShizukuSettings.getAutoDisableUsbDebugging(),
             binderShieldEnabled = p.getBoolean("su_binder_shield", false),
             offlineAppDetailsInRequests = p.getBoolean("su_offline_details", false),
             virusTotalEnabled = p.getBoolean("su_vt_check", false),
             pithusEnabled = p.getBoolean("su_pithus_check", false),
             showProblemsOnHome = p.getBoolean("su_show_problems", true),
             messagesOverOtherApps = p.getBoolean("su_overlay_msgs", false),
-            liveActivityNotifications = p.getBoolean("su_live_notif", true),
-            legacyRishCompat = p.getBoolean("su_legacy_rish", false)
+            liveActivityNotifications = ModuleSettings.isNotifyOnServiceDeath(),
+            legacyRishCompat = ModuleSettings.isCompatibilityStubEnabled()
         )
     }
 
     fun saveStartup(context: Context, c: StartupBehaviorConfig) {
+        val safePort = OmniPlusValidators.sanitizeProxyPort(c.localAdbProxyPort)
         prefs(context).edit()
             .putBoolean("su_boot", c.startOnBoot)
             .putBoolean("su_watchdog", c.watchdogEnabled)
@@ -267,7 +275,7 @@ object OmniPlusPreferences {
             .putBoolean("su_adb_tcp", c.adbTcpOnDeviceEnabled)
             .putBoolean("su_bypass_wifi", c.bypassWifiCheckForWadb)
             .putBoolean("su_local_proxy", c.localAdbProxyEnabled)
-            .putInt("su_local_proxy_port", c.localAdbProxyPort)
+            .putInt("su_local_proxy_port", safePort)
             .putBoolean("su_auto_disable_usb", c.autoDisableUsbDebugging)
             .putBoolean("su_binder_shield", c.binderShieldEnabled)
             .putBoolean("su_offline_details", c.offlineAppDetailsInRequests)
@@ -278,6 +286,15 @@ object OmniPlusPreferences {
             .putBoolean("su_live_notif", c.liveActivityNotifications)
             .putBoolean("su_legacy_rish", c.legacyRishCompat)
             .apply()
+
+        // Sync overlapping toggles with authoritative app settings.
+        ShizukuSettings.setStartOnBoot(context.applicationContext, c.startOnBoot)
+        ModuleSettings.setWatchdogEnabled(c.watchdogEnabled)
+        ModuleSettings.setWifiReassertEnabled(c.wirelessAdbEnabled)
+        ShizukuSettings.setTcpMode(c.adbTcpOnDeviceEnabled)
+        ShizukuSettings.setAutoDisableUsbDebugging(c.autoDisableUsbDebugging)
+        ModuleSettings.setNotifyOnServiceDeath(c.liveActivityNotifications)
+        ModuleSettings.setCompatibilityStubEnabled(c.legacyRishCompat)
     }
 
     fun loadRootCompat(context: Context): RootCompatConfig {
@@ -293,7 +310,7 @@ object OmniPlusPreferences {
             firewallSuccessMocking = p.getBoolean("rc_fw_mock", false),
             magiskEnvMocking = p.getBoolean("rc_magisk_mock", false),
             busyBoxSimulation = p.getBoolean("rc_busybox_sim", false),
-            dhizukuModeEnabled = p.getBoolean("rc_dhizuku", false),
+            dhizukuModeEnabled = ModuleSettings.isDhizukuEnabled(),
             appCloakingShield = p.getBoolean("rc_cloaking", false),
             hiddenPackagesCsv = p.getString("rc_hidden_pkgs", "") ?: "",
             autoHideWhileForegrounded = p.getBoolean("rc_auto_hide_fg", false),
@@ -323,6 +340,8 @@ object OmniPlusPreferences {
             .putBoolean("rc_screen_lockdown", c.screenCaptureLockdown)
             .putBoolean("rc_usb_lockdown", c.usbDataLockdown)
             .apply()
+
+        ModuleSettings.setDhizukuEnabled(c.dhizukuModeEnabled)
     }
 
     fun loadExperimental(context: Context): ExperimentalConfig {
