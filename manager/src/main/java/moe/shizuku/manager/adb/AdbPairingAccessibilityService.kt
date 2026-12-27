@@ -164,7 +164,7 @@ class AdbPairingAccessibilityService : AccessibilityService() {
                 }
             ) continue
 
-            val code = texts.firstOrNull { CODE_REGEX.matches(it) } ?: continue
+            val code = texts.firstOrNull { CODE_REGEX.matches(it.trim()) }?.filter(Char::isDigit) ?: continue
 
             // Optional, and not a reason to walk away: see [PairingDialog].
             val hostPort = texts.asSequence()
@@ -256,8 +256,9 @@ class AdbPairingAccessibilityService : AccessibilityService() {
                 return@launch
             }
 
-            AdbPairingClient(host, port, dialog.code, key)
-                .runCatching { start() }
+            runCatching {
+                AdbPairingClient(host, port, dialog.code, key).use { it.start() }
+            }
                 .onFailure { e ->
                     Log.w(TAG, "Pair failed", e)
                     finish(
@@ -351,7 +352,7 @@ class AdbPairingAccessibilityService : AccessibilityService() {
         private fun hostsPairingDialog(packageName: String?): Boolean =
             packageName?.contains(SETTINGS, ignoreCase = true) == true
 
-        private val CODE_REGEX = Regex("""\d{6}""")
+        private val CODE_REGEX = Regex("""\d{3}\s?\d{3}""")
         private val HOST_PORT_REGEX = Regex("""(\d{1,3}(?:\.\d{1,3}){3}):(\d{2,5})""")
     }
 }

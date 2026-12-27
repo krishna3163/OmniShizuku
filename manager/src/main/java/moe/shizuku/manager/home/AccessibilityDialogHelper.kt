@@ -81,7 +81,12 @@ private fun Context.showEnableDialog() {
         // The way out that needs none of this: type the code yourself.
         .setNegativeButton(R.string.auto_pair_manual) { _, _ ->
             runCatching {
-                startActivity(Intent(this, AdbPairingTutorialActivity::class.java))
+                val intent = Intent(this, AdbPairingTutorialActivity::class.java).apply {
+                    if (this@showEnableDialog !is android.app.Activity) {
+                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    }
+                }
+                startActivity(intent)
             }
         }
         .show()
@@ -151,7 +156,12 @@ private fun Context.showNavigateDialog() {
             // Reading the code can still fail (OEM dialog, service killed) keep the
             // notification flow one tap away as the fallback.
             runCatching {
-                startActivity(Intent(this, AdbPairingTutorialActivity::class.java))
+                val intent = Intent(this, AdbPairingTutorialActivity::class.java).apply {
+                    if (this@showNavigateDialog !is android.app.Activity) {
+                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    }
+                }
+                startActivity(intent)
             }
         }
         .show()
