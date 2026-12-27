@@ -70,47 +70,83 @@ object ThermalUtil {
     }
 
     fun parseDumpsysThermalService(output: String): ThermalInfo {
-        val items = mutableListOf<ThermalItem>()
-        var maxThrottling = 0
-
         // Format in dumpsys thermalservice:
         // Temperature{mValue=35.2, mType=3, mName=battery, mStatus=0}
         val regex =
-            Regex("""Temperature\{mValue=([0-9.]+),\s*mType=([0-9]+),\s*mName=([^,]+),\s*mStatus=([0-9]+)\}""")
+            Regex("""Temperature\{mValue=(-?[0-9]+(?:\.[0-9]+)?),\s*mType=(-?[0-9]+),\s*mName=([^,}]+),\s*mStatus=([0-9]+)\}""")
 
-        output.lines().forEach { line ->
-            regex.find(line)?.let { match ->
-                val (valStr, typeStr, name, statusStr) = match.destructured
-                val value = valStr.toFloatOrNull() ?: 0f
-                val type = typeStr.toIntOrNull() ?: 0
-                val status = statusStr.toIntOrNull() ?: 0
+        val halItems = mutableListOf<ThermalItem>()
+        val cachedItems = mutableListOf<ThermalItem>()
+        var currentSection: String? = null
 
-                if (status > maxThrottling) {
-                    maxThrottling = status
+        output.lines().forEach { rawLine ->
+            val trimmed = rawLine.trim()
+            when {
+                trimmed.startsWith("Current temperatures from HAL", ignoreCase = true) -> {
+                    currentSection = "hal"
+                    return@forEach
                 }
+                trimmed.startsWith("Cached temperatures", ignoreCase = true) -> {
+                    currentSection = "cached"
+                    return@forEach
+                }
+                trimmed.startsWith("Temperature thresholds", ignoreCase = true) ||
+                    trimmed.startsWith("Overrides", ignoreCase = true) ||
+                    trimmed.startsWith("Current cooling devices", ignoreCase = true) ||
+                    trimmed.startsWith("Cooling devices", ignoreCase = true) ||
+                    trimmed.startsWith("Thermal Event Listeners", ignoreCase = true) ||
+                    trimmed.startsWith("Thermal Status Listeners", ignoreCase = true) ||
+                    trimmed.startsWith("HAL Ready", ignoreCase = true) ||
+                    trimmed.startsWith("IsStatusOverride", ignoreCase = true) -> {
+                    currentSection = "other"
+                    return@forEach
+                }
+            }
 
-                items.add(ThermalItem(name = name, value = value, type = type, status = status))
+            if (currentSection != "hal" && currentSection != "cached") return@forEach
+
+            regex.find(rawLine)?.let { match ->
+                val (valStr, typeStr, nameRaw, statusStr) = match.destructured
+                val value = valStr.toFloatOrNull() ?: return@let
+                if (!value.isFinite()) return@let
+                val type = typeStr.toIntOrNull() ?: ThermalInfo.TYPE_UNKNOWN
+                val status = statusStr.toIntOrNull() ?: ThermalInfo.THROTTLING_NONE
+                val item = ThermalItem(name = nameRaw.trim(), value = value, type = type, status = status)
+                if (currentSection == "hal") {
+                    halItems.add(item)
+                } else {
+                    cachedItems.add(item)
+                }
             }
         }
 
+        // Prefer live HAL readings; fall back to cached only if HAL section had no entries.
+        val items = if (halItems.isNotEmpty()) halItems else cachedItems
         if (items.isEmpty()) return ThermalInfo()
 
-        val cpuTemps = items.filter { it.type == ThermalInfo.TYPE_CPU }.map { it.value }
-        val gpuTemps = items.filter { it.type == ThermalInfo.TYPE_GPU }.map { it.value }
-        val batteryTemps = items.filter { it.type == ThermalInfo.TYPE_BATTERY }.map { it.value }
-        val skinTemps = items.filter { it.type == ThermalInfo.TYPE_SKIN }.map { it.value }
+        val maxThrottling = items
+            .filter {
+                it.type != ThermalInfo.TYPE_BCL_VOLTAGE &&
+                    it.type != ThermalInfo.TYPE_BCL_CURRENT &&
+                    it.type != ThermalInfo.TYPE_BCL_PERCENTAGE
+            }
+            .maxOfOrNull { it.status }
+            ?: ThermalInfo.THROTTLING_NONE
 
-        val maxCpu = if (cpuTemps.isNotEmpty()) cpuTemps.maxOrNull() else null
-        val maxGpu = if (gpuTemps.isNotEmpty()) gpuTemps.maxOrNull() else null
-        val battery = if (batteryTemps.isNotEmpty()) batteryTemps.maxOrNull() else null
-        val skin = if (skinTemps.isNotEmpty()) skinTemps.maxOrNull() else null
+        fun saneTemps(type: Int): List<Float> =
+            items.filter { it.type == type && it.value > 0f && it.value <= 150f }.map { it.value }
+
+        val cpuTemps = saneTemps(ThermalInfo.TYPE_CPU)
+        val gpuTemps = saneTemps(ThermalInfo.TYPE_GPU)
+        val batteryTemps = saneTemps(ThermalInfo.TYPE_BATTERY)
+        val skinTemps = saneTemps(ThermalInfo.TYPE_SKIN)
 
         return ThermalInfo(
             items = items,
-            maxCpuTemp = maxCpu,
-            maxGpuTemp = maxGpu,
-            batteryTemp = battery,
-            skinTemp = skin,
+            maxCpuTemp = cpuTemps.maxOrNull(),
+            maxGpuTemp = gpuTemps.maxOrNull(),
+            batteryTemp = batteryTemps.maxOrNull(),
+            skinTemp = skinTemps.maxOrNull(),
             maxThrottlingStatus = maxThrottling,
         )
     }
