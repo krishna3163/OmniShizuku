@@ -32,6 +32,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.painterResource
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.AcUnit
+import androidx.compose.material.icons.outlined.WbSunny
 import androidx.compose.material.icons.rounded.Clear
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.AlertDialog
@@ -693,9 +695,7 @@ private fun AppPermissionRow(
                     }
                 }) {
                     Icon(
-                        painter = painterResource(
-                            if (frozen) R.drawable.baseline_play_arrow_24 else R.drawable.ic_tile_app_freezer
-                        ),
+                        imageVector = if (frozen) Icons.Outlined.WbSunny else Icons.Outlined.AcUnit,
                         contentDescription = stringResource(
                             if (frozen) R.string.app_menu_unfreeze else R.string.app_menu_freeze
                         )
