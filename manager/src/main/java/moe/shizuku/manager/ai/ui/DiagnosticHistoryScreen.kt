@@ -156,38 +156,14 @@ fun DiagnosticHistoryScreen(
             title = { Text(current.error.title) },
             text = {
                 Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
-                OmniAIErrorExplanationCard(
-                    report = current,
-                    isAnalyzingAi = isAnalyzing,
-                    aiErrorMessage = aiError,
-                    onRetryAiAnalysis = {
-                        if (isAnalyzing) return@OmniAIErrorExplanationCard
-                        val targetId = current.error.id
-                        scope.launch {
-                            isAnalyzing = true
-                            aiError = null
-                            OmniDiagnosticEngine.enrichWithAi(current)
-                                .onSuccess { ai ->
-                                    if (selected?.error?.id == targetId) {
-                                        selected = current.copy(aiDiagnosis = ai)
-                                    }
-                                }
-                                .onFailure { err ->
-                                    if (selected?.error?.id == targetId) {
-                                        aiError = err.message ?: "AI analysis failed."
-                                    }
-                                }
-                            isAnalyzing = false
+                Card(modifier = Modifier.fillMaxWidth()) {
+                    Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(current.error.message, style = MaterialTheme.typography.bodyMedium)
+                        aiError?.let {
+                            Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
                         }
-                    },
-                    onExplainMore = onAskAi?.let { cb ->
-                        {
-                            val payload = DiagnosticPrivacyFilter.buildSafeAiPayload(current.error)
-                            selected = null
-                            cb("Explain this error in simple terms and suggest safe next steps:\n\n$payload")
-                        }
-                    },
-                )
+                    }
+                }
                 }
             },
             confirmButton = {
