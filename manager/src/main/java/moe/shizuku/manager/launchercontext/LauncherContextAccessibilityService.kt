@@ -157,12 +157,12 @@ class LauncherContextAccessibilityService : AccessibilityService() {
             }
         )
         row.addView(
-            chip(getString(if (frozen) R.string.app_menu_unfreeze else R.string.app_menu_freeze)) {
+            chip(getString(if (frozen) R.string.launcher_context_unfreeze else R.string.launcher_context_freeze)) {
                 runFreeze(targetPackage, frozen)
             }
         )
         row.addView(
-            chip(getString(if (granted) R.string.app_menu_revoke else R.string.app_menu_grant)) {
+            chip(getString(if (granted) R.string.launcher_context_revoke else R.string.launcher_context_allow)) {
                 runAccess(targetPackage, info.uid, granted)
             }
         )
