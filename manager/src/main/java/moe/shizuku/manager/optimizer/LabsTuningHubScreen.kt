@@ -54,7 +54,9 @@ import moe.shizuku.manager.install.engine.InstallProfileStore
 import moe.shizuku.manager.labs.common.LabOperationEngine
 import moe.shizuku.manager.labs.common.LabOperationHistoryStore
 import moe.shizuku.manager.ui.Detail
-import moe.shizuku.manager.ui.theme.LabsTuningTheme
+import androidx.compose.material3.MaterialExpressiveTheme
+import androidx.compose.material3.MotionScheme
+import moe.shizuku.manager.ui.compose.ShizukuExpressiveTheme
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -125,31 +127,33 @@ fun LabsTuningHubScreen(
         HubThemeMode.DARK -> true
     }
 
-    LabsTuningTheme {
+    ShizukuExpressiveTheme {
         val baseScheme = MaterialTheme.colorScheme
         val overriddenScheme = remember(baseScheme, prefs.themeMode, prefs.amoledBlack, prefs.dynamicColors, effectiveDark) {
             val dynamic = if (prefs.dynamicColors && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 if (effectiveDark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
             } else {
-                when (prefs.themeMode) {
-                    HubThemeMode.SYSTEM -> baseScheme
-                    HubThemeMode.LIGHT -> lightColorScheme()
-                    HubThemeMode.DARK -> darkColorScheme()
-                }
+                baseScheme
             }
             if (prefs.amoledBlack && effectiveDark) {
                 dynamic.copy(
                     background = Color.Black,
-                    surface = Color(0xFF0A0A0A),
+                    surface = Color.Black,
                     surfaceContainerLowest = Color.Black,
-                    surfaceContainerLow = Color(0xFF0E0E0E),
-                    surfaceContainer = Color(0xFF141414),
-                    surfaceContainerHigh = Color(0xFF1A1A1A)
+                    surfaceContainerLow = Color(0xFF070707),
+                    surfaceContainer = Color(0xFF0E0E0F),
+                    surfaceContainerHigh = Color(0xFF151517),
+                    surfaceContainerHighest = Color(0xFF1C1C1F)
                 )
             } else dynamic
         }
 
-        MaterialTheme(colorScheme = overriddenScheme, typography = MaterialTheme.typography, shapes = MaterialTheme.shapes) {
+        MaterialExpressiveTheme(
+            colorScheme = overriddenScheme,
+            typography = MaterialTheme.typography,
+            shapes = MaterialTheme.shapes,
+            motionScheme = MotionScheme.expressive()
+        ) {
             Scaffold(
                 containerColor = MaterialTheme.colorScheme.background,
                 topBar = {
@@ -803,8 +807,9 @@ private fun OptimizeTabContent(
                                 SafetyPillBadge(SafetyLevel.SAFE)
                             }
                         }
+                        val triggerPct = liveBatteryTrigger
                         Text(
-                            text = if (liveBatteryTrigger != null && liveBatteryTrigger!! > 0) "Current threshold: ${liveBatteryTrigger}%" else "Current threshold: Off / OEM default",
+                            text = if (triggerPct != null && triggerPct > 0) "Current threshold: $triggerPct%" else "Current threshold: Off / OEM default",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )

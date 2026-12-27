@@ -174,7 +174,7 @@ object AxeronRyTuneEngine {
     suspend fun runQuickBoost(): AxeronCommandOutcome = withContext(Dispatchers.IO) {
         val (ok, out) = runTraced(
             tag = "quick_boost",
-            command = "rm -rf /data/local/tmp/* 2>/dev/null; pm trim-caches 999999999999; am kill-all; echo OK"
+            command = "pm trim-caches 512M && am kill-all"
         )
         if (ok) {
             AxeronCommandOutcome(

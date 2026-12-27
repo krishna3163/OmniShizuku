@@ -812,8 +812,10 @@ fun OptimizerScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text("Benchmark", fontWeight = FontWeight.Bold)
-                            if (lastBenchmark != null && previousBenchmark != null) {
-                                val delta = lastBenchmark!! - previousBenchmark!!
+                            val currBench = lastBenchmark
+                            val prevBench = previousBenchmark
+                            if (currBench != null && prevBench != null) {
+                                val delta = currBench - prevBench
                                 Surface(
                                     shape = CircleShape,
                                     color = if (delta >= 0) OmniDesignTokens.colors.success.copy(alpha = 0.16f)
