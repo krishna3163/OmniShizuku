@@ -16,6 +16,9 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import moe.shizuku.manager.ShizukuSettings
+import moe.shizuku.manager.adb.AdbKey
+import moe.shizuku.manager.adb.AdbPairingClient
+import moe.shizuku.manager.adb.PreferenceAdbKeyStore
 import java.net.InetAddress
 import java.net.NetworkInterface
 import java.util.Collections
@@ -41,6 +44,11 @@ object MultiDeviceShizukuManager {
     ) {
         val address: String get() = "$host:$port"
         val displayName: String get() = if (name.isNotBlank()) name else address
+    }
+
+    enum class PairingMode(val label: String) {
+        AUTO("Auto (mDNS)"),
+        MANUAL("Manual")
     }
 
     enum class TransportType {
@@ -239,6 +247,40 @@ object MultiDeviceShizukuManager {
             success
         } catch (e: Exception) {
             false
+        }
+    }
+
+    /**
+     * Pairs with a Wireless Debugging device using OmniShizuku's built-in [AdbPairingClient]
+     * (works with both auto-detected mDNS pairing ports and manually entered host/port).
+     */
+    suspend fun pairDevice(
+        context: Context,
+        host: String,
+        port: Int,
+        pairCode: String
+    ): Pair<Boolean, String> = withContext(Dispatchers.IO) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
+            return@withContext false to "Wireless pairing requires Android 11+"
+        }
+        val cleanHost = host.trim()
+        val cleanCode = pairCode.trim()
+        if (!isValidAdbAddress("$cleanHost:$port")) {
+            return@withContext false to "Invalid host or pairing port"
+        }
+        if (cleanCode.length != 6 || !cleanCode.all { it.isDigit() }) {
+            return@withContext false to "Pairing code must be 6 digits"
+        }
+        return@withContext try {
+            val key = AdbKey(PreferenceAdbKeyStore(ShizukuSettings.getPreferences()), "shizuku")
+            val ok = AdbPairingClient(cleanHost, port, cleanCode, key).use { it.start() }
+            if (ok) {
+                true to "Paired with $cleanHost:$port"
+            } else {
+                false to "Pairing rejected (verify code and pairing port)"
+            }
+        } catch (e: Throwable) {
+            false to (e.message?.takeIf { it.isNotBlank() } ?: "Pairing failed")
         }
     }
 
