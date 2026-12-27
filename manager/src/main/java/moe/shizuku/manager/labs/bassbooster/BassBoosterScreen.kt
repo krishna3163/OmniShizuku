@@ -29,10 +29,12 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -45,6 +47,7 @@ import moe.shizuku.manager.ui.component.LabToolScaffold
 import moe.shizuku.manager.ui.compose.GlassPillDefaults
 import moe.shizuku.manager.ui.compose.GlassPillSurface
 import moe.shizuku.manager.ui.compose.SlidingPillTabBar
+import kotlin.math.roundToInt
 
 @Composable
 fun BassBoosterScreen(
@@ -53,20 +56,40 @@ fun BassBoosterScreen(
 ) {
     val context = LocalContext.current
     var settings by remember { mutableStateOf(BassBoosterEngine.loadSettings(context)) }
+    var bandLabels by remember { mutableStateOf(BassBoosterEngine.getActiveBandLabels()) }
+    var statusMessage by remember { mutableStateOf<String?>(null) }
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
     var presetName by remember { mutableStateOf("") }
 
+    val currentEnabled by rememberUpdatedState(settings.enabled)
     DisposableEffect(Unit) {
         onDispose {
-            if (!settings.enabled) BassBoosterEngine.release()
+            if (!currentEnabled) BassBoosterEngine.release()
         }
     }
 
-    fun applyNext(next: BassBoosterSettings, showToast: Boolean = false) {
+    fun applyNext(next: BassBoosterSettings, showToast: Boolean = false, persist: Boolean = true) {
+        val previous = settings
         settings = next
-        BassBoosterEngine.apply(context, next)
-            .onSuccess { if (showToast) Toast.makeText(context, it, Toast.LENGTH_SHORT).show() }
-            .onFailure { Toast.makeText(context, "BassBoost unavailable: ${it.message}", Toast.LENGTH_SHORT).show() }
+        BassBoosterEngine.apply(context, next, persist = persist)
+            .onSuccess { msg ->
+                statusMessage = msg
+                bandLabels = BassBoosterEngine.getActiveBandLabels()
+                if (showToast) Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+            }
+            .onFailure { err ->
+                val reverted = if (next.enabled) previous.copy(enabled = false) else previous
+                settings = reverted
+                val errText = "BassBoost unavailable: ${err.message ?: "effect init failed"}"
+                statusMessage = errText
+                Toast.makeText(context, errText, Toast.LENGTH_SHORT).show()
+            }
+    }
+
+    LaunchedEffect(Unit) {
+        if (settings.enabled) {
+            applyNext(settings, showToast = false, persist = false)
+        }
     }
 
     LabToolScaffold(
@@ -95,10 +118,18 @@ fun BassBoosterScreen(
                         Column(Modifier.weight(1f)) {
                             Text("Bass Boost (${settings.activePresetName})", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                             Text(
-                                if (settings.strengthPercent > 80) "Warning: High gain may cause speaker clipping."
-                                else "Coordinate with SoundMaster DSP to avoid double processing.",
+                                when {
+                                    statusMessage != null && statusMessage!!.startsWith("BassBoost unavailable") -> statusMessage!!
+                                    settings.strengthPercent > 80 -> "Warning: High gain may cause speaker clipping."
+                                    statusMessage != null && settings.enabled -> statusMessage!!
+                                    else -> "Coordinate with SoundMaster DSP to avoid double processing."
+                                },
                                 style = MaterialTheme.typography.bodySmall,
-                                color = if (settings.strengthPercent > 80) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
+                                color = if (settings.strengthPercent > 80 || statusMessage?.startsWith("BassBoost unavailable") == true) {
+                                    MaterialTheme.colorScheme.error
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                }
                             )
                         }
                         Switch(
@@ -112,7 +143,13 @@ fun BassBoosterScreen(
                     }
                     Slider(
                         value = settings.strengthPercent.toFloat(),
-                        onValueChange = { applyNext(settings.copy(strengthPercent = it.toInt(), activePresetName = "Custom")) },
+                        onValueChange = {
+                            applyNext(
+                                settings.copy(strengthPercent = it.roundToInt().coerceIn(0, 100), activePresetName = "Custom"),
+                                persist = false
+                            )
+                        },
+                        onValueChangeFinished = { BassBoosterEngine.saveSettings(context, settings) },
                         valueRange = 0f..100f
                     )
                 }
@@ -132,7 +169,7 @@ fun BassBoosterScreen(
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 if (selectedTab == 0) {
-                    BassBoosterEngine.bandLabels.forEachIndexed { idx, label ->
+                    bandLabels.forEachIndexed { idx, label ->
                         val offset = settings.bandOffsets.getOrElse(idx) { 0 }
                         GlassPillSurface(
                             modifier = Modifier.fillMaxWidth(),
@@ -149,10 +186,11 @@ fun BassBoosterScreen(
                                     onValueChange = { v ->
                                         val nextBands = settings.bandOffsets.toMutableList().apply {
                                             while (size <= idx) add(0)
-                                            this[idx] = v.toInt()
+                                            this[idx] = v.roundToInt().coerceIn(-6, 6)
                                         }
-                                        applyNext(settings.copy(bandOffsets = nextBands, activePresetName = "Custom"))
+                                        applyNext(settings.copy(bandOffsets = nextBands, activePresetName = "Custom"), persist = false)
                                     },
+                                    onValueChangeFinished = { BassBoosterEngine.saveSettings(context, settings) },
                                     valueRange = -6f..6f
                                 )
                             }
@@ -179,10 +217,10 @@ fun BassBoosterScreen(
                                 val p = BassPreset(
                                     name = presetName.trim(),
                                     strengthPercent = settings.strengthPercent,
-                                    bandOffsets = settings.bandOffsets,
+                                    bandOffsets = BassBoosterEngine.normalizeBandOffsets(settings.bandOffsets).toList(),
                                     isBuiltIn = false
                                 )
-                                applyNext(settings.copy(customPresets = settings.customPresets + p, activePresetName = p.name))
+                                applyNext(settings.copy(customPresets = settings.customPresets + p, activePresetName = p.name), showToast = true)
                                 presetName = ""
                             }
                         ) { Text("Save") }
@@ -209,7 +247,7 @@ fun BassBoosterScreen(
                                             settings.copy(
                                                 enabled = true,
                                                 strengthPercent = preset.strengthPercent,
-                                                bandOffsets = preset.bandOffsets,
+                                                bandOffsets = BassBoosterEngine.normalizeBandOffsets(preset.bandOffsets),
                                                 activePresetName = preset.name
                                             ),
                                             showToast = true
@@ -218,7 +256,13 @@ fun BassBoosterScreen(
                                 ) { Text("Apply") }
                                 if (!preset.isBuiltIn) {
                                     IconButton(onClick = {
-                                        applyNext(settings.copy(customPresets = settings.customPresets.filterNot { it.id == preset.id }))
+                                        val nextPresetName = if (settings.activePresetName == preset.name) "Custom" else settings.activePresetName
+                                        applyNext(
+                                            settings.copy(
+                                                customPresets = settings.customPresets.filterNot { it.id == preset.id },
+                                                activePresetName = nextPresetName
+                                            )
+                                        )
                                     }) {
                                         Icon(Icons.Outlined.Delete, contentDescription = "Delete", tint = MaterialTheme.colorScheme.error)
                                     }
