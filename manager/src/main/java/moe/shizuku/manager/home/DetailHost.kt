@@ -129,9 +129,9 @@ fun DetailHost(
                                 fadeOut(animationSpec = OmniMotion.fastEffectsTween(true))
                         } else {
                             (fadeIn(animationSpec = OmniMotion.defaultEffectsTween(false)) +
-                                slideInHorizontally(animationSpec = OmniMotion.fastSpatialSpec(false)) { it / 16 }) togetherWith
+                                slideInHorizontally(animationSpec = OmniMotion.fastSpatialSpec<androidx.compose.ui.unit.IntOffset>(false)) { it / 16 }) togetherWith
                                 (fadeOut(animationSpec = OmniMotion.fastEffectsTween(false)) +
-                                    slideOutHorizontally(animationSpec = OmniMotion.fastSpatialSpec(false)) { -it / 20 })
+                                    slideOutHorizontally(animationSpec = OmniMotion.fastSpatialSpec<androidx.compose.ui.unit.IntOffset>(false)) { -it / 20 })
                         }
                     },
                     label = "detail_host_transition"
@@ -259,25 +259,6 @@ fun DetailHost(
                             },
                             onSaveLocation = { loc ->
                                 locRepo.saveLocation(loc)
-                                savedLocations = locRepo.loadSavedLocations()
-                            },
-                            onStartRoute = { start, end, speedMps, label ->
-                                val started = moe.shizuku.manager.labs.locationsimulation.LocationSimulationService.startRoute(locContext, start, end, speedMps, label)
-                                if (!started) {
-                                    moe.shizuku.manager.labs.locationsimulation.LocationSimulationStateStore.update(
-                                        moe.shizuku.manager.labs.locationsimulation.LocationSimulationState(
-                                            status = moe.shizuku.manager.labs.locationsimulation.LocationSimulationStatus.ERROR,
-                                            mode = moe.shizuku.manager.labs.locationsimulation.LocationSimulationMode.ROUTE,
-                                            errorMessage = "Could not start Route Simulation service."
-                                        )
-                                    )
-                                }
-                            },
-                            onPause = {
-                                moe.shizuku.manager.labs.locationsimulation.LocationSimulationService.pause(locContext)
-                            },
-                            onDeleteLocation = { id: String ->
-                                locRepo.deleteLocation(id)
                                 savedLocations = locRepo.loadSavedLocations()
                             }
                         )

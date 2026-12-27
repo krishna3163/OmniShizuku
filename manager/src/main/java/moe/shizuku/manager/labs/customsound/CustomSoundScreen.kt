@@ -88,7 +88,6 @@ fun CustomSoundScreen(
 
     LabToolScaffold(
         title = "Custom Sound",
-        subtitle = "Import, preview, set & restore system ringtone, notification, and alarm sounds.",
         bottomPadding = bottomPadding,
         onBack = onBack
     ) {

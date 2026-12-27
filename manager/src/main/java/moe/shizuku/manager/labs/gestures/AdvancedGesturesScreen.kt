@@ -66,7 +66,6 @@ fun AdvancedGesturesScreen(
 
     LabToolScaffold(
         title = "Advanced Gestures",
-        subtitle = "Back Tap, Twist for Camera, Flip to DND & Shake for Torch.",
         bottomPadding = bottomPadding,
         onBack = onBack
     ) {

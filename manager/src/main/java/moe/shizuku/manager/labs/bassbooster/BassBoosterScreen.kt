@@ -71,7 +71,6 @@ fun BassBoosterScreen(
 
     LabToolScaffold(
         title = "Bass Booster",
-        subtitle = "Low-frequency 31–500 Hz enhancement & bass presets.",
         bottomPadding = bottomPadding,
         onBack = onBack
     ) {

@@ -65,7 +65,6 @@ fun VolumeBoosterScreen(
 
     LabToolScaffold(
         title = "Volume Booster",
-        subtitle = "Per-stream volume controls, safe DSP loudness boost & presets.",
         bottomPadding = bottomPadding,
         onBack = onBack
     ) {

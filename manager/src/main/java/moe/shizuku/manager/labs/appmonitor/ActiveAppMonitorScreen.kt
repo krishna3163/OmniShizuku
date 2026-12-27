@@ -261,7 +261,6 @@ fun ActiveAppMonitorScreen(
 
     LabToolScaffold(
         title = "Active App Monitor",
-        subtitle = "Real-time process, PID, RSS/PSS memory & state inspector.",
         bottomPadding = bottomPadding,
         onBack = onBack
     ) {

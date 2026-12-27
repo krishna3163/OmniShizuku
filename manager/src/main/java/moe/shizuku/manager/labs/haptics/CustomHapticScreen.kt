@@ -105,7 +105,6 @@ fun CustomHapticScreen(
 
     LabToolScaffold(
         title = "Custom Haptic",
-        subtitle = "Design, preview, and manage real vibration waveform patterns.",
         bottomPadding = bottomPadding,
         onBack = onBack
     ) {
