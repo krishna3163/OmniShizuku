@@ -4,146 +4,82 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.graphics.Color
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 
 /**
- * OmniShizuku design token system.
- *
- * Three-layer architecture following UI UX Pro Max guidance:
- *   Primitive (raw values) -> Semantic (purpose aliases) -> Component (specific usage)
- *
- * These tokens wrap MaterialTheme.colorScheme so that existing dark/light/AMOLED/dynamic
- * color theming continues to work, while adding OmniShizuku-specific semantic aliases
- * and component-level tokens for consistency across screens.
+ * Backward-compatible token facade for existing screens.
+ * Delegates shared spacing, dimensions, shapes, and motion to [OmniDesignTokens]
+ * so updating a central token propagates everywhere.
  */
-
+@Immutable
 object OmniTokens {
 
-    // ---------------------------------------------------------------------------
-    // Semantic color tokens (all @Composable because they read MaterialTheme)
-    // ---------------------------------------------------------------------------
+    // --- Colors ---
+    @Composable @ReadOnlyComposable fun brandPrimary() = MaterialTheme.colorScheme.primary
+    @Composable @ReadOnlyComposable fun semanticSuccess() = OmniDesignTokens.colors.success
+    @Composable @ReadOnlyComposable fun semanticWarning() = OmniDesignTokens.colors.warning
+    @Composable @ReadOnlyComposable fun semanticError() = OmniDesignTokens.colors.error
+    @Composable @ReadOnlyComposable fun semanticInfo() = OmniDesignTokens.colors.info
 
-    /** Dynamic Material 3 primary color token — honors dynamic/Material 3 theming. */
-    @Composable fun brandPrimary() = MaterialTheme.colorScheme.primary
+    @Composable @ReadOnlyComposable fun statusConnectedColor() = semanticSuccess()
+    @Composable @ReadOnlyComposable fun statusDisconnectedColor() = MaterialTheme.colorScheme.onSurfaceVariant
+    @Composable @ReadOnlyComposable fun statusWarningColor() = semanticWarning()
+    @Composable @ReadOnlyComposable fun statusErrorColor() = semanticError()
+    @Composable @ReadOnlyComposable fun statusInfoColor() = semanticInfo()
 
-    /** Success green — enabled states, successful operations. */
-    @Composable fun semanticSuccess() = OmniDesignTokens.colors.success
+    @Composable @ReadOnlyComposable fun hairlineColor() = MaterialTheme.colorScheme.outlineVariant
+    @Composable @ReadOnlyComposable fun hairlineStrongColor() = MaterialTheme.colorScheme.outline
 
-    /** Warning amber — cautions, attention needed. */
-    @Composable fun semanticWarning() = OmniDesignTokens.colors.warning
+    // --- Typography ---
+    @Composable @ReadOnlyComposable fun displayXLarge() = MaterialTheme.typography.displayLarge
+    @Composable @ReadOnlyComposable fun displayLarge() = MaterialTheme.typography.displayMedium
+    @Composable @ReadOnlyComposable fun displayMedium() = MaterialTheme.typography.displaySmall
+    @Composable @ReadOnlyComposable fun bodyLarge() = MaterialTheme.typography.bodyLarge
+    @Composable @ReadOnlyComposable fun bodyMedium() = MaterialTheme.typography.bodyMedium
+    @Composable @ReadOnlyComposable fun bodySmall() = MaterialTheme.typography.bodySmall
+    @Composable @ReadOnlyComposable fun labelLarge() = MaterialTheme.typography.labelLarge
+    @Composable @ReadOnlyComposable fun labelMedium() = MaterialTheme.typography.labelMedium
+    @Composable @ReadOnlyComposable fun captionStyle() = MaterialTheme.typography.labelSmall
 
-    /** Error red — destructive actions, failures. */
-    @Composable fun semanticError() = OmniDesignTokens.colors.error
-
-    /** Info blue — neutral information. */
-    @Composable fun semanticInfo() = OmniDesignTokens.colors.info
-
-    /** Status indicator: connected / success. */
-    @Composable fun statusConnectedColor() = semanticSuccess()
-
-    /** Status indicator: disconnected / inactive. */
-    @Composable fun statusDisconnectedColor() = MaterialTheme.colorScheme.onSurfaceVariant
-
-    /** Status indicator: warning / attention. */
-    @Composable fun statusWarningColor() = semanticWarning()
-
-    /** Status indicator: error / failure. */
-    @Composable fun statusErrorColor() = semanticError()
-
-    /** Status indicator: info / neutral. */
-    @Composable fun statusInfoColor() = semanticInfo()
-
-    /** Hairline border color — used for card edges instead of shadows. */
-    @Composable fun hairlineColor() = MaterialTheme.colorScheme.outlineVariant
-
-    /** Strong hairline for dividers and separators. */
-    @Composable fun hairlineStrongColor() = MaterialTheme.colorScheme.outline
-
-    // ---------------------------------------------------------------------------
-    // Semantic typography tokens (all @Composable because they read MaterialTheme)
-    // ---------------------------------------------------------------------------
-
-    /** Page titles / hero headings — 32sp, weight 400. */
-    @Composable fun displayXLarge() = MaterialTheme.typography.displayLarge
-
-    /** Section headings — 24sp, weight 500. */
-    @Composable fun displayLarge() = MaterialTheme.typography.displayMedium
-
-    /** Card titles — 20sp, weight 500. */
-    @Composable fun displayMedium() = MaterialTheme.typography.displaySmall
-
-    /** Primary body text — 16sp, weight 400. */
-    @Composable fun bodyLarge() = MaterialTheme.typography.bodyLarge
-
-    /** Secondary body — 14sp, weight 400. */
-    @Composable fun bodyMedium() = MaterialTheme.typography.bodyMedium
-
-    /** Captions, metadata — 12sp, weight 400. */
-    @Composable fun bodySmall() = MaterialTheme.typography.bodySmall
-
-    /** Button labels, list item titles — 14sp, weight 500. */
-    @Composable fun labelLarge() = MaterialTheme.typography.labelLarge
-
-    /** Chip labels, toggle labels — 12sp, weight 500. */
-    @Composable fun labelMedium() = MaterialTheme.typography.labelMedium
-
-    /** Helper text, error messages — 11sp, weight 400. */
-    @Composable fun captionStyle() = MaterialTheme.typography.labelSmall
-
-    /** Monospace typography for terminal and shell output. */
-    @Composable fun terminalTypography() = MaterialTheme.typography.bodyMedium.copy(
-        fontFamily = FontFamily.Monospace,
-        fontSize = 13.sp,
-        lineHeight = 18.sp
+    @Composable
+    @ReadOnlyComposable
+    fun terminalTypography(): TextStyle = MaterialTheme.typography.bodyMedium.copy(
+        fontFamily = FontFamily.Monospace
     )
 
-    // ---------------------------------------------------------------------------
-    // Semantic spacing tokens (4px base unit) — non-Composable (dp values only)
-    // ---------------------------------------------------------------------------
+    // --- Spacing (delegated to OmniSpacing) ---
+    val spaceXXS: Dp = OmniDesignTokens.spacing.Xxs
+    val spaceXS: Dp = OmniDesignTokens.spacing.Xs
+    val spaceS: Dp = OmniDesignTokens.spacing.Sm
+    val spaceM: Dp = OmniDesignTokens.spacing.Md
+    val spaceL: Dp = OmniDesignTokens.spacing.Lg
+    val spaceXL: Dp = OmniDesignTokens.spacing.Xl
+    val space2XL: Dp = OmniDesignTokens.spacing.Xxl
+    val space3XL: Dp = OmniDesignTokens.spacing.Xxxl
+    val space4XL: Dp = 48.dp
 
-    val spaceXXS = 2.dp
-    val spaceXS = 4.dp
-    val spaceS = 8.dp
-    val spaceM = 12.dp
-    val spaceL = 16.dp
-    val spaceXL = 20.dp
-    val space2XL = 24.dp
-    val space3XL = 32.dp
-    val space4XL = 48.dp
-
-    // ---------------------------------------------------------------------------
-    // Semantic shape tokens — non-Composable
-    // Tight radius vocabulary (8-12px) per Awesome Design MD principles
-    // ---------------------------------------------------------------------------
-
+    // --- Shapes (preserved legacy radii; prefer OmniDesignTokens.shapes for new UI) ---
     val shapeNone = RoundedCornerShape(0.dp)
     val shapeSmall = RoundedCornerShape(4.dp)
     val shapeMedium = RoundedCornerShape(8.dp)
     val shapeLarge = RoundedCornerShape(12.dp)
     val shapeFull = CircleShape
 
-    /** Hairline border width — replaces box shadows for card edges. */
-    val hairlineWidth = 1.dp
+    // --- Dimensions & Touch Targets (delegated to OmniDesignTokens) ---
+    val hairlineWidth: Dp = OmniDesignTokens.dimensions.Hairline
+    val touchTargetMin: Dp = OmniDesignTokens.touchTargets.Min
+    val iconSizes = OmniDesignTokens.iconSizes
+    val dimensions = OmniDesignTokens.dimensions
 
-    // ---------------------------------------------------------------------------
-    // Semantic motion tokens — duration/easing per Awesome Design MD spec
-    // ---------------------------------------------------------------------------
-
-    /** Fast motion — 150ms, FastOutLinearIn. Toggles, chips, quick feedback. */
-    val motionFastMs = 150
-
-    /** Standard motion — 250ms, FastOutSlowIn. Screen transitions, dialogs. */
-    val motionStandardMs = 250
-
-    /** Slow motion — 350ms, FastOutSlowIn. Bottom sheets, drawers. */
-    val motionSlowMs = 350
-
-    /** Spring stiffness for gesture feedback. */
-    val motionSpringStiffness = 100f
-
-    /** Spring damping ratio for draggable elements. */
-    val motionSpringDamping = 1.0f
+    // --- Motion (delegated to OmniMotion) ---
+    val motionFastMs: Int = OmniDesignTokens.motion.DurationShortMs
+    val motionStandardMs: Int = OmniDesignTokens.motion.DurationMediumMs
+    val motionSlowMs: Int = OmniDesignTokens.motion.DurationLongMs
+    val motionSpringStiffness: Float = 100f
+    val motionSpringDamping: Float = 1.0f
 }

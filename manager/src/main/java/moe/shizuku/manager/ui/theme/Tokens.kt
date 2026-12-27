@@ -18,6 +18,9 @@ object OmniDesignTokens {
     val elevation = OmniElevation
     val shapes = OmniShapes
     val motion = OmniMotion
+    val dimensions = OmniDimensions
+    val iconSizes = OmniIconSizes
+    val touchTargets = OmniTouchTargets
 
     val screenTitleStyle
         @Composable
