@@ -1,5 +1,10 @@
 package moe.shizuku.manager.telemetry
 
+import android.content.Context
+import android.hardware.Sensor
+import android.hardware.SensorEvent
+import android.hardware.SensorEventListener
+import android.hardware.SensorManager
 import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.Canvas
@@ -28,7 +33,6 @@ import androidx.compose.material.icons.outlined.Speed
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -38,6 +42,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -67,6 +72,7 @@ import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import kotlin.math.sqrt
 
 private val MintGreen = Color(0xFF7FE0CC)
 private val WarmAmber = Color(0xFFFFB74D)
@@ -88,6 +94,63 @@ fun rememberLiveTelemetry(activeContext: String, intervalMs: Long = 2000L): Tele
         }
     }
     return snapshot
+}
+
+/**
+ * Registers hardware sensor listeners only while the telemetry sheet is open,
+ * and unregisters cleanly on dispose so there is zero background battery drain.
+ */
+@Composable
+private fun rememberLiveSensors(): TelemetrySensors {
+    val context = LocalContext.current
+    var sensorsState by remember { mutableStateOf(TelemetrySensors()) }
+
+    DisposableEffect(context) {
+        val sm = context.getSystemService(Context.SENSOR_SERVICE) as? SensorManager
+            ?: return@DisposableEffect onDispose {}
+
+        val light = sm.getDefaultSensor(Sensor.TYPE_LIGHT)
+        val accel = sm.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
+        val prox = sm.getDefaultSensor(Sensor.TYPE_PROXIMITY)
+        val pressure = sm.getDefaultSensor(Sensor.TYPE_PRESSURE)
+
+        var lastUiUpdateMs = 0L
+        var latest = TelemetrySensors()
+
+        val listener = object : SensorEventListener {
+            override fun onSensorChanged(event: SensorEvent) {
+                latest = when (event.sensor.type) {
+                    Sensor.TYPE_LIGHT -> latest.copy(lightLux = event.values.getOrNull(0))
+                    Sensor.TYPE_ACCELEROMETER -> {
+                        val x = event.values.getOrNull(0) ?: 0f
+                        val y = event.values.getOrNull(1) ?: 0f
+                        val z = event.values.getOrNull(2) ?: 0f
+                        latest.copy(accelMagnitude = sqrt(x * x + y * y + z * z))
+                    }
+                    Sensor.TYPE_PROXIMITY -> latest.copy(proximityCm = event.values.getOrNull(0))
+                    Sensor.TYPE_PRESSURE -> latest.copy(pressureHpa = event.values.getOrNull(0))
+                    else -> latest
+                }
+                val now = System.currentTimeMillis()
+                if (now - lastUiUpdateMs >= 250L) {
+                    lastUiUpdateMs = now
+                    sensorsState = latest
+                }
+            }
+
+            override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
+        }
+
+        light?.let { sm.registerListener(listener, it, SensorManager.SENSOR_DELAY_UI) }
+        accel?.let { sm.registerListener(listener, it, SensorManager.SENSOR_DELAY_UI) }
+        prox?.let { sm.registerListener(listener, it, SensorManager.SENSOR_DELAY_UI) }
+        pressure?.let { sm.registerListener(listener, it, SensorManager.SENSOR_DELAY_UI) }
+
+        onDispose {
+            sm.unregisterListener(listener)
+        }
+    }
+    return sensorsState
 }
 
 @Composable
@@ -150,7 +213,7 @@ private fun TelemetryChip(
 
 /**
  * Compact horizontal pill bar showing live Shizuku binder ping, RAM %, thermal temp,
- * refresh rate (Hz), and thermal health badge. Tapping any pill opens the full Telemetry Sheet.
+ * refresh rate (Hz), battery %, and thermal health badge. Tapping opens the full Telemetry Sheet.
  */
 @Composable
 fun TelemetryPillStrip(
@@ -175,7 +238,11 @@ fun TelemetryPillStrip(
         verticalAlignment = Alignment.CenterVertically
     ) {
         TelemetryChip(
-            label = if (snap.shizukuRunning) "Shizuku ${snap.binderLatencyMs}ms" else "Stopped",
+            label = if (snap.shizukuRunning) {
+                "Shizuku ${OmniTelemetryEngine.formatLatency(snap.binderLatencyMsFloat)}"
+            } else {
+                "Stopped"
+            },
             dotColor = if (snap.shizukuRunning) MintGreen else AlertCoral,
             onClick = { showSheet = true }
         )
@@ -184,7 +251,7 @@ fun TelemetryPillStrip(
             onClick = { showSheet = true }
         )
         TelemetryChip(
-            label = "${"%.1f".format(snap.batteryTempC)}°C",
+            label = "${"%.1f".format(Locale.ROOT, snap.batteryTempC)}°C",
             dotColor = when (snap.health) {
                 TelemetryHealth.OPTIMAL -> MintGreen
                 TelemetryHealth.WARM -> WarmAmber
@@ -197,7 +264,7 @@ fun TelemetryPillStrip(
             onClick = { showSheet = true }
         )
         TelemetryChip(
-            label = "${snap.batteryPercent}%",
+            label = if (snap.isCharging) "${snap.batteryPercent}% ⚡" else "${snap.batteryPercent}%",
             onClick = { showSheet = true }
         )
         TelemetryHealthBadge(
@@ -220,9 +287,14 @@ fun TelemetryPillStrip(
 fun TelemetrySparkline(
     points: List<Float>,
     color: Color,
+    autoScale: Boolean = true,
     modifier: Modifier = Modifier
 ) {
-    val safe = if (points.size >= 2) points else listOf(0.25f, 0.25f)
+    val safe = if (points.size >= 2) points else listOf(0.5f, 0.5f)
+    val minV = if (autoScale) safe.minOrNull() ?: 0f else 0f
+    val maxV = if (autoScale) safe.maxOrNull() ?: 1f else 1f
+    val span = (maxV - minV).takeIf { it > 0.0001f } ?: 1f
+
     Canvas(modifier = modifier) {
         val w = size.width
         val h = size.height
@@ -231,9 +303,14 @@ fun TelemetrySparkline(
         val linePath = Path()
         val fillPath = Path()
 
-        safe.forEachIndexed { idx, value ->
+        safe.forEachIndexed { idx, raw ->
+            val norm = if (autoScale) {
+                if (maxV - minV <= 0.0001f) 0.5f else ((raw - minV) / span).coerceIn(0f, 1f)
+            } else {
+                raw.coerceIn(0f, 1f)
+            }
             val x = idx * stepX
-            val y = h - (value.coerceIn(0f, 1f) * (h - 6f)) - 3f
+            val y = h - (norm * (h - 6f)) - 3f
             if (idx == 0) {
                 linePath.moveTo(x, y)
                 fillPath.moveTo(x, h)
@@ -318,7 +395,7 @@ fun TelemetryBarHistogram(
                 cornerRadius = radius
             )
             if (v > 0) {
-                val frac = (v.toFloat() / maxVal.toFloat()).coerceIn(0.12f, 1f)
+                val frac = (v.toFloat() / maxVal.toFloat()).coerceIn(0.14f, 1f)
                 val barH = size.height * frac
                 drawRoundRect(
                     color = color,
@@ -357,7 +434,7 @@ fun TelemetryBentoGrid(
             BentoGaugeCard(
                 title = "Storage",
                 value = "$storagePctInt%",
-                subtitle = "${"%.0f".format(snapshot.storageUsedGb)} / ${"%.0f".format(snapshot.storageTotalGb)} GB",
+                subtitle = "${"%.0f".format(Locale.ROOT, snapshot.storageUsedGb)} / ${"%.0f".format(Locale.ROOT, snapshot.storageTotalGb)} GB",
                 progress = snapshot.storagePercent,
                 color = MintGreen,
                 modifier = Modifier.weight(1f)
@@ -366,19 +443,141 @@ fun TelemetryBentoGrid(
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             BentoSparkCard(
                 title = "Thermal",
-                value = "${"%.1f".format(snapshot.batteryTempC)}°C",
-                subtitle = "Battery ${snapshot.batteryPercent}%",
+                value = "${"%.1f".format(Locale.ROOT, snapshot.batteryTempC)}°C",
+                subtitle = "Battery ${snapshot.batteryPercent}% · ${snapshot.thermalStatusLabel}",
                 points = snapshot.tempHistory,
                 color = tempColor,
                 modifier = Modifier.weight(1f)
             )
             BentoSparkCard(
                 title = "Binder Ping",
-                value = if (snapshot.shizukuRunning) "${snapshot.binderLatencyMs} ms" else "Offline",
-                subtitle = "${snapshot.refreshRateHz} Hz display",
+                value = if (snapshot.shizukuRunning) {
+                    OmniTelemetryEngine.formatLatency(snapshot.binderLatencyMsFloat)
+                } else {
+                    "Offline"
+                },
+                subtitle = "${snapshot.refreshRateHz} Hz · ${snapshot.cpuCores} cores",
                 points = snapshot.latencyHistory,
                 color = if (snapshot.shizukuRunning) MintGreen else AlertCoral,
                 modifier = Modifier.weight(1f)
+            )
+        }
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            MiniStatCard(
+                title = "Power",
+                value = "${"%.1f".format(Locale.ROOT, snapshot.batteryWatts)} W",
+                subtitle = "${snapshot.batteryVoltageMv} mV · ${snapshot.batteryCurrentMa} mA · ${snapshot.chargingSource}",
+                modifier = Modifier.weight(1f)
+            )
+            MiniStatCard(
+                title = "System",
+                value = snapshot.networkType,
+                subtitle = "Uptime ${OmniTelemetryEngine.formatUptime(snapshot.uptimeMs)}",
+                modifier = Modifier.weight(1f)
+            )
+        }
+    }
+}
+
+@Composable
+private fun MiniStatCard(
+    title: String,
+    value: String,
+    subtitle: String,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(20.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow
+    ) {
+        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Text(
+                text = value,
+                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}
+
+@Composable
+private fun LiveSensorsCard(sensors: TelemetrySensors) {
+    Surface(
+        shape = RoundedCornerShape(20.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(
+                text = "LIVE SENSORS (ACTIVE WHILE OPEN)",
+                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                color = MaterialTheme.colorScheme.primary
+            )
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                SensorCell(
+                    label = "Ambient Light",
+                    value = sensors.lightLux?.let { "${"%.0f".format(Locale.ROOT, it)} lx" } ?: "N/A",
+                    modifier = Modifier.weight(1f)
+                )
+                SensorCell(
+                    label = "Accelerometer",
+                    value = sensors.accelMagnitude?.let { "${"%.2f".format(Locale.ROOT, it)} m/s²" } ?: "N/A",
+                    modifier = Modifier.weight(1f)
+                )
+            }
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                SensorCell(
+                    label = "Proximity",
+                    value = sensors.proximityCm?.let { "${"%.1f".format(Locale.ROOT, it)} cm" } ?: "N/A",
+                    modifier = Modifier.weight(1f)
+                )
+                SensorCell(
+                    label = "Barometer",
+                    value = sensors.pressureHpa?.let { "${"%.1f".format(Locale.ROOT, it)} hPa" } ?: "N/A",
+                    modifier = Modifier.weight(1f)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun SensorCell(label: String, value: String, modifier: Modifier = Modifier) {
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(14.dp),
+        color = MaterialTheme.colorScheme.surfaceContainer
+    ) {
+        Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Text(
+                text = value,
+                style = MaterialTheme.typography.bodyMedium.copy(
+                    fontWeight = FontWeight.SemiBold,
+                    fontFamily = FontFamily.Monospace
+                ),
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
         }
     }
@@ -455,6 +654,7 @@ private fun BentoSparkCard(
             TelemetrySparkline(
                 points = points,
                 color = color,
+                autoScale = true,
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(28.dp)
@@ -476,7 +676,7 @@ fun TelemetryTerminalFeed(
     maxItems: Int = 12,
     modifier: Modifier = Modifier
 ) {
-    val fmt = remember { SimpleDateFormat("HH:mm:ss", Locale.getDefault()) }
+    val fmt = remember { SimpleDateFormat("HH:mm:ss", Locale.ROOT) }
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         if (events.isEmpty()) {
             Surface(
@@ -555,7 +755,13 @@ fun OmniTelemetrySheet(
 ) {
     val context = LocalContext.current
     val events by OmniTelemetryEngine.events.collectAsState()
+    val sensors = rememberLiveSensors()
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+
+    val ramMin = (snapshot.ramHistory.minOrNull()?.times(100f))?.toInt() ?: (snapshot.ramPercent * 100).toInt()
+    val ramMax = (snapshot.ramHistory.maxOrNull()?.times(100f))?.toInt() ?: (snapshot.ramPercent * 100).toInt()
+    val tempMin = snapshot.tempHistory.minOrNull() ?: snapshot.batteryTempC
+    val tempMax = snapshot.tempHistory.maxOrNull() ?: snapshot.batteryTempC
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -602,8 +808,11 @@ fun OmniTelemetrySheet(
                 )
             }
 
-            // 2x2 Bento KPI Grid (Arc gauges + sparklines)
+            // 3x2 Bento KPI Grid (RAM, Storage, Thermal, Binder Ping, Power, System)
             TelemetryBentoGrid(snapshot = snapshot)
+
+            // Live hardware sensors (active only while sheet is open)
+            LiveSensorsCard(sensors = sensors)
 
             // RAM Trend sparkline card
             Surface(
@@ -612,14 +821,25 @@ fun OmniTelemetrySheet(
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        text = "RAM TREND (LAST ${snapshot.ramHistory.size.coerceAtLeast(2)} SAMPLES)",
-                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                        color = MaterialTheme.colorScheme.primary
-                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = "RAM TREND (${snapshot.ramHistory.size} SAMPLES)",
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                        Text(
+                            text = "$ramMin%–$ramMax%",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                     TelemetrySparkline(
                         points = snapshot.ramHistory,
                         color = MaterialTheme.colorScheme.primary,
+                        autoScale = true,
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(52.dp)
@@ -627,18 +847,61 @@ fun OmniTelemetrySheet(
                 }
             }
 
-            // Activity histogram
+            // Thermal Trend sparkline card
             Surface(
                 shape = RoundedCornerShape(20.dp),
                 color = MaterialTheme.colorScheme.surfaceContainerLow,
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        text = "SESSION ACTIVITY",
-                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                        color = MaterialTheme.colorScheme.primary
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = "THERMAL TREND (${snapshot.tempHistory.size} SAMPLES)",
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                            color = WarmAmber
+                        )
+                        Text(
+                            text = "${"%.1f".format(Locale.ROOT, tempMin)}°–${"%.1f".format(Locale.ROOT, tempMax)}°C",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    TelemetrySparkline(
+                        points = snapshot.tempHistory,
+                        color = WarmAmber,
+                        autoScale = true,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(48.dp)
                     )
+                }
+            }
+
+            // Rolling 7-minute session activity histogram
+            Surface(
+                shape = RoundedCornerShape(20.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = "SESSION ACTIVITY (7 MIN)",
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                        Text(
+                            text = "${snapshot.activityBuckets.sum()} events",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                     TelemetryBarHistogram(
                         values = snapshot.activityBuckets,
                         color = MaterialTheme.colorScheme.primary,
@@ -732,7 +995,7 @@ fun OmniTelemetrySettingsCard(modifier: Modifier = Modifier) {
                             style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold)
                         )
                         Text(
-                            text = "On-device metrics, sparklines & redacted logs",
+                            text = "On-device metrics, sensors & redacted logs",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )

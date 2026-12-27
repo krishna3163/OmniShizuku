@@ -61,11 +61,11 @@ object BatteryCenterEngine {
         val currentMa = details.currentNowMa ?: 0
         val watts = kotlin.math.abs(currentMa) * voltage / 1_000_000f
 
-        val capacity = details.chargeFull?.takeIf { it > 0 }?.div(1000)?.toInt()
-        val design = details.chargeFullDesign?.takeIf { it > 0 }?.div(1000)?.toInt()
+        val capacity = normalizeToMah(details.chargeFull)
+        val design = normalizeToMah(details.chargeFullDesign)
         val healthPercent = details.stateOfHealth?.takeIf { it in 1..100 }
             ?: if (capacity != null && design != null && design > 0) {
-                ((capacity.toLong() * 100) / design).toInt().coerceIn(1, 100)
+                ((capacity.toLong() * 100L) / design.toLong()).toInt().coerceIn(1, 100)
             } else {
                 null
             }
@@ -103,5 +103,18 @@ object BatteryCenterEngine {
             chargeTimeRemainingMs = details.chargeTimeRemainingMs,
             estimatedRemainingMs = remainingMs
         )
+    }
+
+    /**
+     * Normalizes kernel/vendor capacity readings to mAh regardless of whether the device
+     * reports in microamp-hours (e.g. 4,500,000) or milliamps-hours (e.g. 4,500).
+     */
+    internal fun normalizeToMah(raw: Long?): Int? {
+        if (raw == null || raw <= 0L) return null
+        return when {
+            raw > 50_000L -> (raw / 1000L).toInt().takeIf { it in 500..50_000 }
+            raw in 500L..50_000L -> raw.toInt()
+            else -> null
+        }
     }
 }
