@@ -119,4 +119,33 @@ class GhostNetworkControllerTest {
         assertFalse(cleaned.contains("89910009001234567890"))
         assertFalse(cleaned.contains("98765 43210"))
     }
+
+    @Test
+    fun rejectsChainedCommandsInCustomPresetSaveValidation() {
+        val vm = GhostNetworkViewModel()
+
+        val onError = vm.validateCustomPresetCommands(
+            onList = listOf("settings get global airplane_mode_on; id"),
+            offList = emptyList()
+        )
+        assertNotNull(onError)
+
+        val offError = vm.validateCustomPresetCommands(
+            onList = listOf("settings get global airplane_mode_on"),
+            offList = listOf("settings get global airplane_mode_on && whoami")
+        )
+        assertNotNull(offError)
+
+        val ampError = vm.validateCustomPresetCommands(
+            onList = listOf("settings get global airplane_mode_on & id"),
+            offList = emptyList()
+        )
+        assertNotNull(ampError)
+
+        val validError = vm.validateCustomPresetCommands(
+            onList = listOf("settings get global airplane_mode_on"),
+            offList = listOf("settings get global mobile_data")
+        )
+        assertNull(validError)
+    }
 }

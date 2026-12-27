@@ -194,8 +194,6 @@ class GhostNetworkViewModel {
             }
 
             val isNowOn = GhostShellEngine.getIsOn(context)
-            if (!isNowOn) GhostBackgroundController.cancelAutoOff(context)
-            GhostBackgroundController.notifyStateChanged(context)
             val snap = GhostShellEngine.getSnapshot(context)
             val logs = GhostShellEngine.getCommandLogs(context)
             val stats = computeStats(GhostShellEngine.getSessions(context))
@@ -264,20 +262,25 @@ class GhostNetworkViewModel {
         }
     }
 
+    internal fun validateCustomPresetCommands(onList: List<String>, offList: List<String>): String? {
+        if (onList.isEmpty()) return "Add at least one Turn on command."
+        for (cmd in onList) {
+            GhostNetworkPresetCatalog.validateCustomCommand(cmd)?.let { return it }
+        }
+        for (cmd in offList) {
+            GhostNetworkPresetCatalog.validateCustomCommand(cmd)?.let { return it }
+        }
+        return null
+    }
+
     fun saveCustomPreset(context: Context, title: String, description: String, onCmds: String, offCmds: String) {
         val cleanTitle = title.trim().ifEmpty { "Custom Preset" }
         val onList = onCmds.lines().map { it.trim() }.filter { it.isNotEmpty() }
         val offList = offCmds.lines().map { it.trim() }.filter { it.isNotEmpty() }
-        if (onList.isEmpty()) {
-            _uiState.update { it.copy(errorMessage = "Add at least one Turn on command.") }
+        val validationError = validateCustomPresetCommands(onList, offList)
+        if (validationError != null) {
+            _uiState.update { it.copy(errorMessage = validationError) }
             return
-        }
-        for (cmd in onList + offList) {
-            val err = GhostNetworkPresetCatalog.validateCustomCommand(cmd)
-            if (err != null) {
-                _uiState.update { it.copy(errorMessage = "$err ($cmd)") }
-                return
-            }
         }
         val preset = GhostCommandPreset(
             id = "custom_${System.currentTimeMillis()}",
@@ -308,8 +311,6 @@ class GhostNetworkViewModel {
     fun setAutoTurnOffMinutes(context: Context, minutes: Int) {
         val targetMs = if (minutes <= 0) 0L else System.currentTimeMillis() + minutes * 60_000L
         GhostShellEngine.setAutoOffAtMs(context, targetMs)
-        if (targetMs > 0L) GhostBackgroundController.scheduleAutoOff(context, targetMs)
-        else GhostBackgroundController.cancelAutoOff(context)
         _uiState.update { it.copy(autoOffAtMs = targetMs) }
     }
 
@@ -322,7 +323,6 @@ class GhostNetworkViewModel {
             if (timeInMillis <= System.currentTimeMillis()) add(Calendar.DAY_OF_YEAR, 1)
         }
         GhostShellEngine.setAutoOffAtMs(context, cal.timeInMillis)
-        GhostBackgroundController.scheduleAutoOff(context, cal.timeInMillis)
         _uiState.update { it.copy(autoOffAtMs = cal.timeInMillis) }
     }
 
@@ -357,20 +357,17 @@ class GhostNetworkViewModel {
     fun addScheduleWindow(context: Context, window: GhostScheduleWindow) {
         val updated = (_uiState.value.schedules.filterNot { it.id == window.id } + window)
         GhostShellEngine.saveSchedules(context, updated)
-        GhostBackgroundController.scheduleNextWindowAlarm(context)
         _uiState.update { it.copy(schedules = updated, scheduleConflictCount = countScheduleConflicts(updated)) }
     }
 
     fun removeScheduleWindow(context: Context, id: String) {
         val updated = _uiState.value.schedules.filterNot { it.id == id }
         GhostShellEngine.saveSchedules(context, updated)
-        GhostBackgroundController.scheduleNextWindowAlarm(context)
         _uiState.update { it.copy(schedules = updated, scheduleConflictCount = countScheduleConflicts(updated)) }
     }
 
     fun toggleStatusNotification(context: Context, enabled: Boolean) {
         GhostShellEngine.setStatusNotifEnabled(context, enabled)
-        GhostBackgroundController.updateStatusNotification(context)
         _uiState.update { it.copy(statusNotificationEnabled = enabled) }
     }
 
@@ -492,7 +489,7 @@ class GhostNetworkViewModel {
     private fun computeStats(sessions: List<Pair<Long, Long>>): ComputedStats {
         val now = System.currentTimeMillis()
         val dayLabels = arrayOf("Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat")
-        val dayBucketsMs = LongArray(7)
+        val dayBuckets = LongArray(7)
         val todayCal = Calendar.getInstance().apply {
             set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
         }
@@ -502,27 +499,23 @@ class GhostNetworkViewModel {
         var todayMs = 0L
         var last7Ms = 0L
         var allMs = 0L
-        var sessionCount = 0
+        var completedCount = 0
 
         for ((start, endRaw) in sessions) {
-            if (start <= 0L) continue
             val end = if (endRaw <= 0L) now else endRaw
-            if (end < start) continue
-            sessionCount++
-            val dur = end - start
+            if (endRaw > 0L) completedCount++
+            val dur = (end - start).coerceAtLeast(0L)
             allMs += dur
             if (end >= todayStart) todayMs += (end - maxOf(start, todayStart)).coerceAtLeast(0L)
             if (end >= sevenDaysStart) {
                 last7Ms += (end - maxOf(start, sevenDaysStart)).coerceAtLeast(0L)
-                for (i in 0..6) {
-                    val bucketStart = sevenDaysStart + i * 86_400_000L
-                    val bucketEnd = bucketStart + 86_400_000L
-                    val overlapStart = maxOf(start, bucketStart)
-                    val overlapEnd = minOf(end, bucketEnd)
-                    if (overlapEnd > overlapStart) {
-                        dayBucketsMs[i] += overlapEnd - overlapStart
-                    }
-                }
+                val c = Calendar.getInstance().apply { timeInMillis = maxOf(start, sevenDaysStart) }
+                val daysAgo = ((todayStart - Calendar.getInstance().apply {
+                    timeInMillis = c.timeInMillis
+                    set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
+                }.timeInMillis) / 86_400_000L).toInt()
+                val idx = (6 - daysAgo).coerceIn(0, 6)
+                dayBuckets[idx] += dur / 60_000L
             }
         }
 
@@ -530,14 +523,14 @@ class GhostNetworkViewModel {
             val cal = Calendar.getInstance().apply {
                 timeInMillis = sevenDaysStart + i * 86_400_000L
             }
-            GhostDailyStat(dayLabels[cal.get(Calendar.DAY_OF_WEEK) - 1], dayBucketsMs[i] / 60_000L)
+            GhostDailyStat(dayLabels[cal.get(Calendar.DAY_OF_WEEK) - 1], dayBuckets[i])
         }
 
         return ComputedStats(
             todayMin = todayMs / 60_000L,
             last7Min = last7Ms / 60_000L,
             allTimeMin = allMs / 60_000L,
-            sessionsCount = sessionCount,
+            sessionsCount = completedCount,
             daily = dailyList
         )
     }
