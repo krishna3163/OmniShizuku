@@ -1681,22 +1681,17 @@ fun LabsScreen(
                                     Spacer(Modifier.width(4.dp))
                                     Text("Open")
                                 }
-                                OutlinedButton(
+                                OmniButton(
+                                    text = "Uninstall",
                                     onClick = {
                                         hapticView.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
                                         pendingPluginAction = null
                                         runUninstallPlugin(plugin)
                                     },
-                                    colors = ButtonDefaults.outlinedButtonColors(
-                                        contentColor = MaterialTheme.colorScheme.error
-                                    ),
-                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.error),
+                                    variant = OmniButtonVariant.DESTRUCTIVE,
+                                    leadingIcon = Icons.Outlined.Delete,
                                     modifier = Modifier.weight(1f)
-                                ) {
-                                    Icon(Icons.Outlined.Delete, contentDescription = null, modifier = Modifier.size(16.dp))
-                                    Spacer(Modifier.width(4.dp))
-                                    Text("Uninstall")
-                                }
+                                )
                             }
                             if (!pkgName.isNullOrBlank()) {
                                 OutlinedButton(
