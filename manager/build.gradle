@@ -391,7 +391,7 @@ dependencies {
 
     // On-device AI Settings Assistant (Gemini Nano via ML Kit GenAI + EmbeddingGemma via LiteRT-LM)
     implementation 'com.google.mlkit:genai-prompt:1.0.0'
-    implementation('com.google.ai.edge.litertlm:litertlm-android:0.19.1') {
+    implementation('com.google.ai.edge.litertlm:litertlm-android:0.21.0') {
         exclude group: 'org.jetbrains.kotlin', module: 'kotlin-reflect'
     }
     implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-guava:1.11.0'
