@@ -129,9 +129,9 @@ fun DetailHost(
                                 fadeOut(animationSpec = OmniMotion.fastEffectsTween(true))
                         } else {
                             (fadeIn(animationSpec = OmniMotion.defaultEffectsTween(false)) +
-                                slideInHorizontally(animationSpec = OmniMotion.fastSpatialSpec<androidx.compose.ui.unit.IntOffset>(false)) { it / 16 }) togetherWith
+                                slideInHorizontally(animationSpec = OmniMotion.fastSpatialSpec<androidx.compose.ui.unit.IntOffset>(false) as androidx.compose.animation.core.FiniteAnimationSpec<androidx.compose.ui.unit.IntOffset>) { it / 16 }) togetherWith
                                 (fadeOut(animationSpec = OmniMotion.fastEffectsTween(false)) +
-                                    slideOutHorizontally(animationSpec = OmniMotion.fastSpatialSpec<androidx.compose.ui.unit.IntOffset>(false)) { -it / 20 })
+                                    slideOutHorizontally(animationSpec = OmniMotion.fastSpatialSpec<androidx.compose.ui.unit.IntOffset>(false) as androidx.compose.animation.core.FiniteAnimationSpec<androidx.compose.ui.unit.IntOffset>) { -it / 20 })
                         }
                     },
                     label = "detail_host_transition"

@@ -725,7 +725,6 @@ fun DebloaterScreen(
                                 chips = origins.map { it.label },
                                 selectedIndex = origins.indexOf(originFilter).coerceAtLeast(0),
                                 onChipSelected = { idx -> originFilter = origins[idx] },
-                                scrollable = true,
                                 contentPadding = PaddingValues(0.dp),
                                 modifier = Modifier.weight(1f)
                             )
@@ -741,7 +740,6 @@ fun DebloaterScreen(
                             chips = stateEntries.map { it.label },
                             selectedIndex = stateEntries.indexOf(stateFilter).coerceAtLeast(0),
                             onChipSelected = { idx -> stateFilter = stateEntries[idx] },
-                            scrollable = true,
                             contentPadding = PaddingValues(0.dp),
                             modifier = Modifier.fillMaxWidth()
                         )
@@ -754,7 +752,6 @@ fun DebloaterScreen(
                             onChipSelected = { idx ->
                                 safetyFilter = if (idx == 0) null else UadSafety.entries[idx - 1]
                             },
-                            scrollable = true,
                             contentPadding = PaddingValues(0.dp),
                             modifier = Modifier.fillMaxWidth()
                         )
@@ -763,7 +760,6 @@ fun DebloaterScreen(
                             chips = categories,
                             selectedIndex = categories.indexOf(categoryFilter).coerceAtLeast(0),
                             onChipSelected = { idx -> categoryFilter = categories[idx] },
-                            scrollable = true,
                             contentPadding = PaddingValues(0.dp),
                             modifier = Modifier.fillMaxWidth()
                         )
