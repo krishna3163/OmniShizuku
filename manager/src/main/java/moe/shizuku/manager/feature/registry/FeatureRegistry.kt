@@ -90,7 +90,14 @@ object FeatureRegistry {
         definition(Detail.HIDDEN_API, FeatureCategory.UTILITIES, "Hidden API Explorer", "hidden api reflection bypass system method"),
         definition(Detail.WALLPAPER, FeatureCategory.UTILITIES, "Wallpaper Studio", "wallpaper hd 4k material you editor download collections"),
         definition(Detail.WALLPAPER_LABS, FeatureCategory.UTILITIES, "Wallpaper Labs", "wallpaper labs experiments palette parallax blur live video api", experimental = true),
-        definition(Detail.SETTINGS_ASSISTANT, FeatureCategory.UTILITIES, "AI Settings Assistant", "ai assistant settings search gemini nano embedding natural language help")
+        definition(Detail.SETTINGS_ASSISTANT, FeatureCategory.UTILITIES, "AI Settings Assistant", "ai assistant settings search gemini nano embedding natural language help"),
+        definition(Detail.GAME_BOOST, FeatureCategory.UTILITIES, "Game Boost", "game boost performance gaming fps"),
+        definition(Detail.CUSTOM_HAPTIC, FeatureCategory.UTILITIES, "Custom Haptic", "custom haptic vibration feedback"),
+        definition(Detail.CUSTOM_SOUND, FeatureCategory.UTILITIES, "Custom Sound", "custom sound audio profile"),
+        definition(Detail.VOLUME_BOOSTER, FeatureCategory.UTILITIES, "Volume Booster", "volume booster audio gain"),
+        definition(Detail.BASS_BOOSTER, FeatureCategory.UTILITIES, "Bass Booster", "bass booster equalizer audio"),
+        definition(Detail.ADVANCED_GESTURES, FeatureCategory.UTILITIES, "Advanced Gestures", "advanced gestures navigation"),
+        definition(Detail.ACTIVE_APP_MONITOR, FeatureCategory.UTILITIES, "Active App Monitor", "active app monitor foreground process")
     )
 
     private val byDetail = all.associateBy { it.detail }
