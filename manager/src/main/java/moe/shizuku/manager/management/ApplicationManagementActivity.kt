@@ -9,7 +9,6 @@ import moe.shizuku.manager.ui.components.actions.OmniTonalButton
 import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageInfo
-import android.net.Uri
 import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.compose.setContent
@@ -673,22 +672,11 @@ private fun AppPermissionRow(
             )
         }
         DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.app_menu_info)) },
-                leadingIcon = { MenuIcon(R.drawable.ic_outline_info_24) },
-                onClick = {
-                    menuOpen = false
-                    FreezerRepository.openAppInfo(context, packageName)
-                }
-            )
-            DropdownMenuItem(
-                text = {
-                    Text(stringResource(if (frozen) R.string.app_menu_unfreeze else R.string.app_menu_freeze))
-                },
-                leadingIcon = {
-                    MenuIcon(if (frozen) R.drawable.baseline_play_arrow_24 else R.drawable.ic_tile_app_freezer)
-                },
-                onClick = {
+            Row(
+                modifier = Modifier.padding(horizontal = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                IconButton(onClick = {
                     menuOpen = false
                     scope.launch {
                         val res = if (frozen) {
@@ -703,16 +691,17 @@ private fun AppPermissionRow(
                         Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
                         frozen = isAppFrozen(context, packageName)
                     }
+                }) {
+                    Icon(
+                        painter = painterResource(
+                            if (frozen) R.drawable.baseline_play_arrow_24 else R.drawable.ic_tile_app_freezer
+                        ),
+                        contentDescription = stringResource(
+                            if (frozen) R.string.app_menu_unfreeze else R.string.app_menu_freeze
+                        )
+                    )
                 }
-            )
-            DropdownMenuItem(
-                text = {
-                    Text(stringResource(if (granted) R.string.app_menu_revoke else R.string.app_menu_grant))
-                },
-                leadingIcon = {
-                    MenuIcon(if (granted) R.drawable.ic_shield_off_24dp else R.drawable.ic_shield_24dp)
-                },
-                onClick = {
+                IconButton(onClick = {
                     menuOpen = false
                     try {
                         if (granted) {
@@ -729,21 +718,17 @@ private fun AppPermissionRow(
                         }
                         if (serverUid > 0) onLimitedAdb()
                     }
-                }
-            )
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.app_menu_uninstall)) },
-                leadingIcon = { MenuIcon(R.drawable.ic_delete_24) },
-                onClick = {
-                    menuOpen = false
-                    runCatching {
-                        context.startActivity(
-                            Intent(Intent.ACTION_DELETE, Uri.parse("package:$packageName"))
-                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }) {
+                    Icon(
+                        painter = painterResource(
+                            if (granted) R.drawable.ic_shield_off_24dp else R.drawable.ic_shield_24dp
+                        ),
+                        contentDescription = stringResource(
+                            if (granted) R.string.app_menu_revoke else R.string.app_menu_grant
                         )
-                    }
+                    )
                 }
-            )
+            }
         }
     }
 }
@@ -758,7 +743,3 @@ private fun isAppFrozen(context: android.content.Context, packageName: String): 
         !ai.enabled || (ai.flags and ApplicationInfo.FLAG_SUSPENDED) != 0
     }.getOrDefault(false)
 
-@Composable
-private fun MenuIcon(@androidx.annotation.DrawableRes id: Int) {
-    Icon(painter = painterResource(id), contentDescription = null, modifier = Modifier.size(20.dp))
-}

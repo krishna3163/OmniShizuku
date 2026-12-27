@@ -2774,12 +2774,10 @@ Wi-Fi is required for the first restart because OmniShizuku must connect to the 
     <string name="settings_shake_to_report_summary">Shake your phone to quickly open the bug report and log capture dialog</string>
     <string name="action_back">Back</string>
     <string name="home_join_telegram">Join Telegram</string>
-    <string name="app_menu_info">App info</string>
     <string name="app_menu_freeze">Freeze</string>
     <string name="app_menu_unfreeze">Unfreeze</string>
     <string name="app_menu_grant">Allow Shizuku access</string>
     <string name="app_menu_revoke">Revoke Shizuku access</string>
-    <string name="app_menu_uninstall">Uninstall</string>
     <string name="freezer_unfreeze_button">Unfreeze</string>
     <string name="freezer_suspended_message">This app was frozen with OmniShizuku. Tap Unfreeze to use it again.</string>
 </resources>
