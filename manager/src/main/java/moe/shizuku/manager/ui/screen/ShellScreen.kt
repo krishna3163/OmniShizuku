@@ -2,6 +2,8 @@
 
 package moe.shizuku.manager.ui.screen
 
+import moe.shizuku.manager.ui.components.feedback.OmniDialog
+
 import moe.shizuku.manager.ui.components.actions.OmniTextButton
 import moe.shizuku.manager.ui.components.communication.OmniSnackbarHost
 import moe.shizuku.manager.ui.theme.OmniMonoTextStyle

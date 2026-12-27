@@ -121,11 +121,6 @@ import moe.shizuku.manager.ui.components.feedback.OmniDialog
 import moe.shizuku.manager.ui.component.CollapsingScrollHeader
 import moe.shizuku.manager.ui.component.ScrollToTopButton
 import moe.shizuku.manager.ui.component.rememberScrollHeaderExpanded
-import moe.shizuku.manager.ui.component.PillButton
-import moe.shizuku.manager.ui.components.communication.OmniCircularProgress
-import moe.shizuku.manager.ui.components.containment.OmniCard
-import moe.shizuku.manager.ui.components.containment.OmniCardVariant
-import moe.shizuku.manager.ui.components.feedback.OmniDialogQuiet
 import moe.shizuku.manager.ui.component.cardOutline
 import moe.shizuku.manager.ui.theme.OmniTokens
 import moe.shizuku.manager.utils.CustomTabsHelper
@@ -945,7 +940,7 @@ fun CatalogScreen(
             title = stringResource(R.string.catalog_download_choice_title),
             onDismissRequest = { downloadPrompt = null },
             confirmButton = {
-                PillButtonQuiet(onClick = { downloadPrompt = null }) {
+                PillButton(onClick = { downloadPrompt = null }) {
                     Text(stringResource(android.R.string.cancel))
                 }
             }
