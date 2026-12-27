@@ -702,6 +702,29 @@ private fun AppPermissionRow(
                 }
             )
             DropdownMenuItem(
+                text = {
+                    Text(stringResource(if (granted) R.string.app_menu_revoke else R.string.app_menu_grant))
+                },
+                onClick = {
+                    menuOpen = false
+                    try {
+                        if (granted) {
+                            AuthorizationManager.revoke(packageName, uid)
+                        } else {
+                            AuthorizationManager.grant(packageName, uid)
+                        }
+                        onPermissionChanged()
+                    } catch (_: SecurityException) {
+                        val serverUid = try {
+                            Shizuku.getUid()
+                        } catch (_: Throwable) {
+                            -1
+                        }
+                        if (serverUid > 0) onLimitedAdb()
+                    }
+                }
+            )
+            DropdownMenuItem(
                 text = { Text(stringResource(R.string.app_menu_uninstall)) },
                 onClick = {
                     menuOpen = false
