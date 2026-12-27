@@ -39,6 +39,14 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import moe.shizuku.manager.ui.compose.GlassPillDefaults
+import moe.shizuku.manager.ui.compose.GlassPillSurface
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.animation.core.animateFloatAsState
@@ -304,10 +312,11 @@ fun LabsStoreScreen(
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             item(key = "store-safety-banner") {
-                Card(
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.secondaryContainer
-                    ),
+                GlassPillSurface(
+                    shape = RoundedCornerShape(22.dp),
+                    containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.44f),
+                    borderBrush = GlassPillDefaults.containerBorderBrush(alpha = 0.48f),
+                    borderWidth = 0.85.dp,
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Row(
@@ -372,9 +381,10 @@ fun LabsStoreScreen(
 
             statusBanner?.let { banner ->
                 item(key = "store-status") {
-                    Surface(
-                        color = MaterialTheme.colorScheme.primaryContainer,
-                        shape = MaterialTheme.shapes.small,
+                    GlassPillSurface(
+                        containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.56f),
+                        borderBrush = SolidColor(MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)),
+                        shape = RoundedCornerShape(999.dp),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Text(
@@ -393,6 +403,13 @@ fun LabsStoreScreen(
                     onValueChange = { query = it },
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
+                    shape = RoundedCornerShape(999.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedContainerColor = GlassPillDefaults.containerColor(alpha = 0.68f),
+                        unfocusedContainerColor = GlassPillDefaults.containerColor(alpha = 0.50f),
+                        focusedBorderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.65f),
+                        unfocusedBorderColor = GlassPillDefaults.containerBorderColor(alpha = 0.45f)
+                    ),
                     placeholder = { Text("Search Labs plugins, repos, or Shizuku apps") },
                     leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
                     trailingIcon = if (query.isNotEmpty()) {
@@ -407,25 +424,28 @@ fun LabsStoreScreen(
 
             item(key = "store-filters") {
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    StoreFilter.entries.take(3).forEach { filter ->
+                    StoreFilter.entries.forEach { filter ->
                         FilterChip(
                             selected = selectedFilter == filter,
                             onClick = { selectedFilter = filter },
-                            label = { Text(filter.label, maxLines = 1) }
-                        )
-                    }
-                }
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    StoreFilter.entries.drop(3).forEach { filter ->
-                        FilterChip(
-                            selected = selectedFilter == filter,
-                            onClick = { selectedFilter = filter },
+                            shape = RoundedCornerShape(999.dp),
+                            colors = FilterChipDefaults.filterChipColors(
+                                containerColor = GlassPillDefaults.containerColor(alpha = 0.45f),
+                                selectedContainerColor = GlassPillDefaults.activePillColor(alpha = 0.34f),
+                                labelColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                selectedLabelColor = MaterialTheme.colorScheme.primary
+                            ),
+                            border = FilterChipDefaults.filterChipBorder(
+                                enabled = true,
+                                selected = selectedFilter == filter,
+                                borderColor = GlassPillDefaults.containerBorderColor(alpha = 0.45f),
+                                selectedBorderColor = GlassPillDefaults.activePillBorderColor(alpha = 0.65f)
+                            ),
                             label = { Text(filter.label, maxLines = 1) }
                         )
                     }
@@ -501,10 +521,12 @@ fun LabsStoreScreen(
                             }
                         },
                     ) {
-                            Card(
-                                modifier = Modifier
-                                    .fillMaxWidth(),
-                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
+                            GlassPillSurface(
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(24.dp),
+                                containerColor = GlassPillDefaults.containerColor(alpha = 0.64f),
+                                borderBrush = GlassPillDefaults.containerBorderBrush(alpha = 0.48f),
+                                borderWidth = 0.85.dp
                             ) {
                                 PluginCardContent(
                                     entry = entry,
@@ -536,9 +558,12 @@ fun LabsStoreScreen(
                             }
                         }
                 } else {
-                    Card(
+                    GlassPillSurface(
                         modifier = Modifier.fillMaxWidth(),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
+                        shape = RoundedCornerShape(24.dp),
+                        containerColor = GlassPillDefaults.containerColor(alpha = 0.64f),
+                        borderBrush = GlassPillDefaults.containerBorderBrush(alpha = 0.48f),
+                        borderWidth = 0.85.dp
                     ) {
                         PluginCardContent(
                             entry = entry,
@@ -698,13 +723,21 @@ private fun PluginCardContent(
                 )
             }
 
-            Surface(
-                color = if (entry.isHighTrustStars) {
-                    MaterialTheme.colorScheme.primaryContainer
+            GlassPillSurface(
+                containerColor = if (entry.isHighTrustStars) {
+                    GlassPillDefaults.activePillColor(alpha = 0.32f)
                 } else {
-                    MaterialTheme.colorScheme.surfaceVariant
+                    GlassPillDefaults.containerColor(alpha = 0.55f)
                 },
-                shape = MaterialTheme.shapes.small
+                borderBrush = SolidColor(
+                    if (entry.isHighTrustStars) {
+                        GlassPillDefaults.activePillBorderColor(alpha = 0.50f)
+                    } else {
+                        GlassPillDefaults.containerBorderColor(alpha = 0.40f)
+                    }
+                ),
+                borderWidth = 0.75.dp,
+                shape = RoundedCornerShape(999.dp)
             ) {
                 Row(
                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),

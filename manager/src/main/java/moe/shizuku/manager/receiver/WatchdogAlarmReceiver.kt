@@ -133,7 +133,7 @@ class WatchdogAlarmReceiver : BroadcastReceiver() {
          * is also the tightest interval WorkManager will accept for periodic work, so it is the
          * same number this would have chosen had the backstop been built that way.
          */
-        private const val INTERVAL_MS = 15 * 60 * 1000L
+        private const val INTERVAL_MS = 30 * 60 * 1000L
 
         /** One event, not two: see the check in [onReceive]. */
         private const val DEBOUNCE_MS = 30_000L
@@ -169,17 +169,9 @@ class WatchdogAlarmReceiver : BroadcastReceiver() {
             val at = System.currentTimeMillis() + INTERVAL_MS
             val pending = pendingIntent(context)
             try {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !manager.canScheduleExactAlarms()) {
-                    // This is the ordinary path, not the fallback: an app targeting Android 14 or
-                    // later is not granted exact alarms at all unless it asks, and this one has no
-                    // business asking - the permission is meant for alarms and calendars, and a
-                    // re-arm fifteen minutes out has no need to be to the millisecond. Inexact
-                    // still survives a dead process, which is the entire point; it is only the
-                    // delivery time the platform gets to batch.
-                    manager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pending)
-                } else {
-                    manager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pending)
-                }
+                // Always prefer Doze-friendly inexact batching so Android can coalesce the
+                // wakeup with existing maintenance windows instead of waking the CPU solo.
+                manager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pending)
                 Diag.debug(TAG, "Watchdog backstop armed for ${INTERVAL_MS / 60_000} minutes' time")
             } catch (e: Exception) {
                 // A backstop that cannot be armed is worth a line and not a crash: everything it

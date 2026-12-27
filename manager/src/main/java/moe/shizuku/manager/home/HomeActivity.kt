@@ -418,14 +418,38 @@ abstract class HomeActivity : AppActivity() {
             var settingsTargetSection by remember {
                 mutableStateOf(if (isTargetAutomation) SettingsSection.AUTOMATION else null)
             }
-            var activeDetail by rememberSaveable { mutableStateOf<moe.shizuku.manager.ui.Detail?>(null) }
+            // Back stack of open detail destinations so nested navigation returns to where the user came from.
+            var detailBackStackNames by rememberSaveable { mutableStateOf<List<String>>(emptyList()) }
+            val activeDetail = detailBackStackNames.lastOrNull()?.let { name ->
+                runCatching { moe.shizuku.manager.ui.Detail.valueOf(name) }.getOrNull()
+            }
             var pendingDolphySection by rememberSaveable { mutableStateOf<DolphySection?>(null) }
             var pendingInstallApkPath by rememberSaveable { mutableStateOf<String?>(null) }
+            val openDetail: (moe.shizuku.manager.ui.Detail) -> Unit = { target ->
+                val name = target.name
+                if (detailBackStackNames.lastOrNull() != name) {
+                    detailBackStackNames = detailBackStackNames + name
+                }
+            }
+            val popDetail: () -> Unit = {
+                if (detailBackStackNames.isNotEmpty()) {
+                    detailBackStackNames = detailBackStackNames.dropLast(1)
+                }
+                if (detailBackStackNames.isEmpty()) {
+                    pendingDolphySection = null
+                    pendingInstallApkPath = null
+                }
+            }
+            val clearDetails: () -> Unit = {
+                detailBackStackNames = emptyList()
+                pendingDolphySection = null
+                pendingInstallApkPath = null
+            }
             val latestApkPath by incomingInstallApkPath
             LaunchedEffect(latestApkPath) {
                 val path = latestApkPath ?: return@LaunchedEffect
                 pendingInstallApkPath = path
-                activeDetail = moe.shizuku.manager.ui.Detail.INSTALL
+                openDetail(moe.shizuku.manager.ui.Detail.INSTALL)
                 incomingInstallApkPath.value = null
             }
             var showCustomizeNavSheet by remember { mutableStateOf(false) }
@@ -639,31 +663,10 @@ abstract class HomeActivity : AppActivity() {
                                 )
                             }
                         )
-                    } else if (activeDetail != null) {
-                        val currentDetail = activeDetail
-                        if (currentDetail != null) {
-                            DetailHost(
-                                detail = currentDetail,
-                                dolphySection = pendingDolphySection,
-                                installPath = pendingInstallApkPath,
-                                onBack = {
-                                    activeDetail = null
-                                    pendingDolphySection = null
-                                    pendingInstallApkPath = null
-                                },
-                                onOpenDetail = { activeDetail = it },
-                                onOpenSettingsSection = { section ->
-                                    settingsTargetSection = section
-                                    selectedTab = 4
-                                    activeDetail = null
-                                },
-                                onOpenTab = { tab ->
-                                    selectedTab = tab
-                                    activeDetail = null
-                                }
-                            )
-                        }
                     } else {
+                        // Keep main tabs composed underneath DetailHost so scroll position,
+                        // search queries, and pager state stay intact across detail navigation
+                        // and show live behind the predictive back gesture.
                         Box(Modifier.fillMaxSize()) {
                         Scaffold(
                         contentWindowInsets = WindowInsets(0.dp)
@@ -818,10 +821,10 @@ abstract class HomeActivity : AppActivity() {
                                     },
                                     isVisible = targetTab == 0 && selectedTab == 0,
                                     onOpenDeviceInfo = {
-                                        activeDetail = moe.shizuku.manager.ui.Detail.DEVICE_INFO
+                                        openDetail(moe.shizuku.manager.ui.Detail.DEVICE_INFO)
                                     },
                                     onOpenAppearance = {
-                                        activeDetail = moe.shizuku.manager.ui.Detail.THEME_SETTINGS
+                                        openDetail(moe.shizuku.manager.ui.Detail.THEME_SETTINGS)
                                     },
                                     listState = homeListState
                                 )
@@ -838,7 +841,7 @@ abstract class HomeActivity : AppActivity() {
                                     bottomPadding = 104.dp,
                                     listState = labsListState,
                                     gridState = labsGridState,
-                                    onOpenDetail = { activeDetail = it },
+                                    onOpenDetail = { openDetail(it) },
                                     onOpenModuleWebUi = { id ->
                                         startActivity(
                                             Intent(this@HomeActivity, moe.shizuku.manager.module.ModuleWebViewActivity::class.java)
@@ -854,7 +857,7 @@ abstract class HomeActivity : AppActivity() {
                                     targetSection = settingsTargetSection,
                                     onTargetSectionConsumed = { settingsTargetSection = null },
                                     onCustomizeNavClick = { showCustomizeNavSheet = true },
-                                    onOpenDetail = { activeDetail = it }
+                                    onOpenDetail = { openDetail(it) }
                                 )
                             }
                                 }
@@ -890,6 +893,25 @@ abstract class HomeActivity : AppActivity() {
                         }
                     }
                 }
+                        val currentDetail = activeDetail
+                        if (currentDetail != null) {
+                            DetailHost(
+                                detail = currentDetail,
+                                dolphySection = pendingDolphySection,
+                                installPath = pendingInstallApkPath,
+                                onBack = { popDetail() },
+                                onOpenDetail = { openDetail(it) },
+                                onOpenSettingsSection = { section ->
+                                    settingsTargetSection = section
+                                    selectedTab = 4
+                                    clearDetails()
+                                },
+                                onOpenTab = { tab ->
+                                    selectedTab = tab
+                                    clearDetails()
+                                }
+                            )
+                        }
                 if (showTcpPromptDialog && !ShizukuSettings.isTcpMode()) {
                     AlertDialog(
                         onDismissRequest = {
@@ -1169,10 +1191,10 @@ abstract class HomeActivity : AppActivity() {
         val onNavIndexSelected: (Int) -> Unit = { idx ->
             when (val slot = resolvedNavSlots.getOrNull(idx)) {
                 is NavSlot.CoreTab -> {
-                    activeDetail = null
+                    clearDetails()
                     selectedTab = slot.tabIndex
                 }
-                is NavSlot.PinnedLab -> activeDetail = slot.detail
+                is NavSlot.PinnedLab -> openDetail(slot.detail)
                 null -> Unit
             }
         }
@@ -1212,14 +1234,14 @@ abstract class HomeActivity : AppActivity() {
                 modules = cachedModules.value,
                 dolphyEnabled = dolphyEnabled,
                 searchRepository = searchRepository,
-                onOpenDetail = { activeDetail = it },
+                onOpenDetail = { openDetail(it) },
                 onOpenSettingsSection = { section ->
-                    activeDetail = null
+                    clearDetails()
                     settingsTargetSection = section
                     selectedTab = 4
                 },
                 onOpenTab = {
-                    activeDetail = null
+                    clearDetails()
                     selectedTab = it
                 },
                 onOpenModuleWebUi = { id ->
@@ -1230,14 +1252,14 @@ abstract class HomeActivity : AppActivity() {
                 },
                 onOpenDolphySection = { sectionName ->
                     pendingDolphySection = runCatching { DolphySection.valueOf(sectionName) }.getOrNull()
-                    activeDetail = moe.shizuku.manager.ui.Detail.DOLPHY
+                    openDetail(moe.shizuku.manager.ui.Detail.DOLPHY)
                 },
                 onRunShellCommand = { command ->
                     val cm = getSystemService(android.content.Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager
                     cm?.setPrimaryClip(android.content.ClipData.newPlainText("Shell Command", command))
                     moe.shizuku.manager.shell.LocalShellManager.setDefaultCommand(this@HomeActivity, command)
                     Toast.makeText(this@HomeActivity, "Loaded in Console: $command", Toast.LENGTH_SHORT).show()
-                    activeDetail = null
+                    clearDetails()
                     selectedTab = 3
                 },
                 onToggleSetting = { key ->
