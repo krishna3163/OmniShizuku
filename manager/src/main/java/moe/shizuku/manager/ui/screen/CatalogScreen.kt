@@ -158,14 +158,18 @@ private enum class UpdatedWithin(val label: Int, val days: Int) {
 private fun latestFirst(date: (ModuleRepo) -> String): Comparator<ModuleRepo> =
     compareBy<ModuleRepo> { date(it).isEmpty() }.thenByDescending { date(it) }
 
+private val CATALOG_WORD_SPLIT_REGEX by lazy(LazyThreadSafetyMode.PUBLICATION) {
+    Regex("[^\\p{L}\\p{N}]+")
+}
+
 internal fun fuzzyCatalogMatch(text: String, query: String): Boolean {
     val terms = query.trim().lowercase(Locale.ROOT)
-        .split(Regex("[^\\p{L}\\p{N}]+"))
+        .split(CATALOG_WORD_SPLIT_REGEX)
         .filter { it.isNotBlank() }
     if (terms.isEmpty()) return true
 
     val words = text.lowercase(Locale.ROOT)
-        .split(Regex("[^\\p{L}\\p{N}]+"))
+        .split(CATALOG_WORD_SPLIT_REGEX)
         .filter { it.isNotBlank() }
 
     return terms.all { term ->
