@@ -70,6 +70,13 @@ object CallDetectionManager {
         _state.value = CallDetectionState.Unavailable
     }
 
+    fun restoreIfIdle(persistedRaw: RawTelephonyState, persistedLabel: String?) = synchronized(lock) {
+        if (lastRawState == RawTelephonyState.IDLE && activeCall == null && persistedRaw != RawTelephonyState.IDLE) {
+            lastRawState = persistedRaw
+            lastRingingLabel = persistedLabel
+        }
+    }
+
     fun reset() = synchronized(lock) {
         lastRawState = RawTelephonyState.IDLE
         lastRingingLabel = null

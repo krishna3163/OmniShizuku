@@ -1,6 +1,7 @@
 package moe.shizuku.manager.home
 
 import android.Manifest.permission.WRITE_SECURE_SETTINGS
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -172,8 +173,10 @@ private fun Context.showNavigateDialog() {
  * out of the pairing dialog without the user typing them.
  */
 fun Context.isAccessibilityEnabled(): Boolean {
-    val accessibilityServiceName = "$packageName/${AdbPairingAccessibilityService::class.java.canonicalName}"
-    return getEnabledAccessibilityServices()?.any { it.equals(accessibilityServiceName) } ?: false
+    val target = ComponentName(this, AdbPairingAccessibilityService::class.java)
+    return getEnabledAccessibilityServices()?.any { entry ->
+        ComponentName.unflattenFromString(entry) == target
+    } ?: false
 }
 
 private fun Context.getEnabledAccessibilityServices(): List<String>? {
@@ -197,11 +200,13 @@ private fun Context.enableAccessibilityService(): Boolean {
             enabledServices.joinToString(":") + ":$accessibilityServiceName"
         }
 
-    Settings.Secure.putString(
-        contentResolver,
-        Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES,
-        newServices,
-    )
+    runCatching {
+        Settings.Secure.putString(
+            contentResolver,
+            Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES,
+            newServices,
+        )
+    }
 
     return isAccessibilityEnabled()
 }

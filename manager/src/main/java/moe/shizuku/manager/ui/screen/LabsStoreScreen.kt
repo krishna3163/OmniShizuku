@@ -89,6 +89,10 @@ import moe.shizuku.manager.feature.plugin.LabPluginManager
 import moe.shizuku.manager.feature.plugin.PluginOperationResult
 import moe.shizuku.manager.feature.plugin.LabPluginStore
 import moe.shizuku.manager.feature.plugin.LabsPluginStoreCatalog
+import moe.shizuku.manager.feature.plugin.AppUpdateMatch
+import moe.shizuku.manager.feature.plugin.MultiSourceAppUpdateChecker
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material.icons.outlined.SystemUpdate
 import moe.shizuku.manager.feature.plugin.PluginKind
 import moe.shizuku.manager.feature.plugin.PreparedPluginScan
 import moe.shizuku.manager.feature.plugin.StorePluginEntry
@@ -140,6 +144,8 @@ fun LabsStoreScreen(
     var pendingSystemInstall by remember { mutableStateOf<Pair<String, String>?>(null) }
     var showGuideDialog by remember { mutableStateOf(false) }
     var showUploadDialog by remember { mutableStateOf(false) }
+    var checkingUpdates by remember { mutableStateOf(false) }
+    var updateMatches by remember { mutableStateOf<List<AppUpdateMatch>?>(null) }
 
     val openWebUi: (String) -> Unit = { moduleId ->
         if (onOpenModuleWebUi != null) {
@@ -377,6 +383,33 @@ fun LabsStoreScreen(
                         Text("Upload Plugin", maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
+                Spacer(Modifier.height(6.dp))
+                OmniOutlinedButton(
+                    enabled = !checkingUpdates,
+                    onClick = {
+                        checkingUpdates = true
+                        statusBanner = "Checking updates from F-Droid, ShizuStore, awesome-shizuku & best_shizuku_apps..."
+                        scope.launch {
+                            val results = MultiSourceAppUpdateChecker.checkForUpdates(context, storeEntries)
+                            checkingUpdates = false
+                            statusBanner = if (results.any { it.isNewer }) {
+                                "${results.count { it.isNewer }} update(s) available!"
+                            } else {
+                                "Checked ${results.size} indexed source match(es)."
+                            }
+                            updateMatches = results
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Icon(Icons.Outlined.SystemUpdate, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        if (checkingUpdates) "Checking F-Droid / ShizuStore / GitHub..." else "Check App Updates",
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
             }
 
             statusBanner?.let { banner ->
@@ -454,11 +487,39 @@ fun LabsStoreScreen(
 
             items(items = filteredEntries, key = { it.id }) { entry ->
                 val def = entry.toLabPluginDefinition()
+                val directPkgVersion = remember(entry.packageName, installedPlugins) {
+                    val pkg = entry.packageName?.takeIf { it.isNotBlank() } ?: return@remember null
+                    runCatching {
+                        val info = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
+                            context.packageManager.getPackageInfo(
+                                pkg,
+                                android.content.pm.PackageManager.PackageInfoFlags.of(0)
+                            )
+                        } else {
+                            @Suppress("DEPRECATION")
+                            context.packageManager.getPackageInfo(pkg, 0)
+                        }
+                        info.versionName ?: "installed"
+                    }.getOrNull()
+                }
                 val installedMatch = installedByRepo[def.canonicalKey()]
                     ?: installedPlugins.firstOrNull {
-                        it.installed &&
-                            !entry.repoFullName.isBlank() &&
-                            it.definition.githubRepo.equals(entry.repoFullName, ignoreCase = true)
+                        it.installed && (
+                            (!entry.repoFullName.isBlank() &&
+                                it.definition.githubRepo.equals(entry.repoFullName, ignoreCase = true)) ||
+                                (!entry.moduleId.isNullOrBlank() &&
+                                    it.definition.moduleId.equals(entry.moduleId, ignoreCase = true)) ||
+                                (!entry.packageName.isNullOrBlank() &&
+                                    it.definition.packageName.equals(entry.packageName, ignoreCase = true))
+                            )
+                    }
+                    ?: directPkgVersion?.let { ver ->
+                        LabPlugin(
+                            definition = def,
+                            installed = true,
+                            enabled = true,
+                            installedVersion = ver
+                        )
                     }
                 val isBusy = busyEntryId == entry.id
                 val canSwipeDismiss = installedMatch != null && !isBusy && !LabPluginManager.isSystemPackage(context, installedMatch)
@@ -668,6 +729,68 @@ fun LabsStoreScreen(
                 LabPluginStore.upsertCustom(context, def)
                 Toast.makeText(context, "${def.name} added to Labs Plugins", Toast.LENGTH_SHORT).show()
                 refreshAll()
+            }
+        )
+    }
+
+    updateMatches?.let { matches ->
+        AlertDialog(
+            onDismissRequest = { updateMatches = null },
+            title = { Text("App Updates (4 Sources)") },
+            text = {
+                if (matches.isEmpty()) {
+                    Text(
+                        text = "No matching installed apps found in F-Droid, ShizuStore, awesome-shizuku, or best_shizuku_apps.",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                } else {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        matches.take(12).forEach { match ->
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = if (match.isNewer) {
+                                    MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f)
+                                } else {
+                                    MaterialTheme.colorScheme.surfaceContainerHigh
+                                },
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = match.appName,
+                                            style = MaterialTheme.typography.labelMedium,
+                                            fontWeight = FontWeight.SemiBold,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        Text(
+                                            text = "${match.sourceName} · ${match.installedVersionName} → ${match.latestVersionLabel}",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                    OmniTonalButton(
+                                        onClick = {
+                                            moe.shizuku.manager.utils.CustomTabsHelper.launchUrlOrCopy(context, match.updateUrl)
+                                        }
+                                    ) {
+                                        Text(if (match.isNewer) "Update" else "Open", maxLines = 1)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                OmniOutlinedButton(onClick = { updateMatches = null }) {
+                    Text("Close")
+                }
             }
         )
     }

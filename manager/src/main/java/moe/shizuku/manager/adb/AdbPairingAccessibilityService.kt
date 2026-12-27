@@ -156,20 +156,22 @@ class AdbPairingAccessibilityService : AccessibilityService() {
             val texts = mutableListOf<String>()
             collectText(root, texts)
 
-            // Match the dialog itself, not the wireless-debugging page behind it,
-            // which also mentions pairing but shows a different (connect) port.
-            if (texts.none {
-                    it.contains("pairing code", ignoreCase = true) ||
-                        it.contains("pair with device", ignoreCase = true)
-                }
-            ) continue
-
             val code = texts.firstOrNull { CODE_REGEX.matches(it.trim()) }?.filter(Char::isDigit) ?: continue
 
             // Optional, and not a reason to walk away: see [PairingDialog].
             val hostPort = texts.asSequence()
                 .mapNotNull { HOST_PORT_REGEX.find(it) }
                 .firstOrNull()
+
+            // Match the pairing dialog itself (not the wireless-debugging page behind it).
+            // Accept either English pairing labels OR a dialog that exposes both a 6-digit code
+            // and an IPv4:port pair (handles localized/OEM Settings dialogs).
+            val hasPairingHint = texts.any {
+                it.contains("pairing code", ignoreCase = true) ||
+                    it.contains("pair with device", ignoreCase = true) ||
+                    it.contains("wi-fi pairing", ignoreCase = true)
+            }
+            if (!hasPairingHint && hostPort == null) continue
 
             return PairingDialog(
                 code = code,
@@ -213,6 +215,7 @@ class AdbPairingAccessibilityService : AccessibilityService() {
 
     private fun collectText(node: AccessibilityNodeInfo, out: MutableList<String>) {
         node.text?.toString()?.takeIf { it.isNotBlank() }?.let { out.add(it) }
+        node.contentDescription?.toString()?.takeIf { it.isNotBlank() }?.let { out.add(it) }
 
         for (index in 0 until node.childCount) {
             node.getChild(index)?.let { collectText(it, out) }
@@ -261,6 +264,10 @@ class AdbPairingAccessibilityService : AccessibilityService() {
             }
                 .onFailure { e ->
                     Log.w(TAG, "Pair failed", e)
+                    if (e is ConnectException) {
+                        // Allow retry with the same dialog code after transient network hiccups.
+                        lastAttempt = null
+                    }
                     finish(
                         when (e) {
                             is ConnectException -> getString(R.string.cannot_connect_port)
@@ -332,7 +339,7 @@ class AdbPairingAccessibilityService : AccessibilityService() {
         private const val TAG = "AdbPairingAccessibility"
 
         /** How many times a touch on Settings is followed up, and how far apart. */
-        private const val READ_ATTEMPTS = 15
+        private const val READ_ATTEMPTS = 30
         private const val READ_INTERVAL_MS = 400L
 
         /** Long enough for discovery to answer, short enough to report a failure. */
