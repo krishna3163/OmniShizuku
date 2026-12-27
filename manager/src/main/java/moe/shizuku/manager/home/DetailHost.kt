@@ -2,6 +2,14 @@ package moe.shizuku.manager.home
 
 import android.view.HapticFeedbackConstants
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
+import moe.shizuku.manager.ui.theme.OmniMotion
+import moe.shizuku.manager.ui.theme.rememberReducedMotionEnabled
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
@@ -89,6 +97,7 @@ fun DetailHost(
 ) {
     val view = LocalView.current
     val context = LocalContext.current
+    val reducedMotion = rememberReducedMotionEnabled()
 
     BackHandler {
         view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
@@ -112,7 +121,22 @@ fun DetailHost(
                     .fillMaxWidth()
                     .fillMaxHeight()
             ) {
-                when (detail) {
+                AnimatedContent(
+                    targetState = detail,
+                    transitionSpec = {
+                        if (reducedMotion) {
+                            fadeIn(animationSpec = OmniMotion.fastEffectsTween(true)) togetherWith
+                                fadeOut(animationSpec = OmniMotion.fastEffectsTween(true))
+                        } else {
+                            (fadeIn(animationSpec = OmniMotion.defaultEffectsTween(false)) +
+                                slideInHorizontally(animationSpec = OmniMotion.fastSpatialSpec(false)) { it / 16 }) togetherWith
+                                (fadeOut(animationSpec = OmniMotion.fastEffectsTween(false)) +
+                                    slideOutHorizontally(animationSpec = OmniMotion.fastSpatialSpec(false)) { -it / 20 })
+                        }
+                    },
+                    label = "detail_host_transition"
+                ) { activeDetail ->
+                when (activeDetail) {
                     Detail.APP_OPS -> ManageScreen(
                         bottomPadding = 0.dp,
                         onBack = onBack
@@ -390,6 +414,7 @@ fun DetailHost(
                             }
                         }
                     )
+                }
                 }
             }
         }
