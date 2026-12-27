@@ -9,6 +9,7 @@ class KeywordSearchEngine : AiSearchEngine {
     override val isAvailable = true
     override val downloadStatus: StateFlow<DownloadStatus> = MutableStateFlow(DownloadStatus.DOWNLOADED)
     override val downloadProgress: StateFlow<Float> = MutableStateFlow(1f)
+    private val whitespaceRegex by lazy(LazyThreadSafetyMode.PUBLICATION) { Regex("\\s+") }
 
     override suspend fun initialize(): Boolean = true
 
@@ -23,7 +24,7 @@ class KeywordSearchEngine : AiSearchEngine {
         if (q.isEmpty()) {
             return items.take(maxResults).map { SearchResult(it, 1f, emptyList()) }
         }
-        val words = q.split(Regex("\\s+")).filter { it.length >= 2 }.ifEmpty { if (q.isNotEmpty()) listOf(q) else emptyList() }
+        val words = q.split(whitespaceRegex).filter { it.length >= 2 }.ifEmpty { if (q.isNotEmpty()) listOf(q) else emptyList() }
 
         return items.mapNotNull { item ->
             val matchedFields = mutableListOf<String>()
