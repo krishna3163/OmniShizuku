@@ -34,37 +34,41 @@ class BootCompleteReceiver : BroadcastReceiver() {
             return
         }
 
-        // Re-arm the Auto DND schedule window after a reboot; alarms do not survive it.
-        runCatching { moe.shizuku.manager.dnd.AutoDndScheduler.reschedule(context.applicationContext) }
-        // Keep the receiver alive while saved force-dark overrides are restored off-main.
-        val forceDarkPendingResult = goAsync()
-        kotlin.concurrent.thread(name = "plugin-force-dark-boot") {
-            try {
-                runCatching { PluginSettingsStore.reapplySavedSettings(context.applicationContext) }
-            } finally {
-                forceDarkPendingResult.finish()
-            }
+        val appContext = context.applicationContext
+        val isBootCompleted = Intent.ACTION_BOOT_COMPLETED == intent.action
+        // Retry loading ShizukuSettings so a prior LOCKED_BOOT_COMPLETED call cannot leave
+        // EmptySharedPreferencesImpl cached for the rest of the process lifetime.
+        ShizukuSettings.initialize(appContext)
+
+        if (isBootCompleted) {
+            // Re-arm the Auto DND schedule window after unlock; alarms do not survive reboot.
+            runCatching { moe.shizuku.manager.dnd.AutoDndScheduler.reschedule(appContext) }
         }
 
         if (UserHandleCompat.myUserId() > 0 || Shizuku.pingBinder()) {
             // Server already alive (or secondary user): still ensure ErrorProtect
             // watchdog keeps running so later deaths are caught.
             try {
-                moe.shizuku.manager.service.WatchdogManager.init(context.applicationContext)
-                moe.shizuku.manager.service.WatchdogManager.reconcileService(context.applicationContext)
+                moe.shizuku.manager.service.WatchdogManager.init(appContext)
+                moe.shizuku.manager.service.WatchdogManager.reconcileService(appContext)
             } catch (t: Throwable) {
                 Log.w(AppConstants.TAG, "Watchdog initialization failed on boot", t)
             }
-            runCatching { moe.shizuku.manager.legacy.LegacyRishCompatibilityManager.init(context.applicationContext) }
-            runCatching { moe.shizuku.manager.legacy.LegacyRishCompatibilityManager.refresh(context.applicationContext) }
+            runCatching { moe.shizuku.manager.legacy.LegacyRishCompatibilityManager.init(appContext) }
+            runCatching { moe.shizuku.manager.legacy.LegacyRishCompatibilityManager.refresh(appContext) }
+            if (isBootCompleted) {
+                runBootBackgroundTasks(appContext, reapplyForceDark = true, startRoot = false)
+            }
             return
         }
 
-        runCatching { moe.shizuku.manager.legacy.LegacyRishCompatibilityManager.init(context.applicationContext) }
-        runCatching { moe.shizuku.manager.legacy.LegacyRishCompatibilityManager.refresh(context.applicationContext) }
+        runCatching { moe.shizuku.manager.legacy.LegacyRishCompatibilityManager.init(appContext) }
+        runCatching { moe.shizuku.manager.legacy.LegacyRishCompatibilityManager.refresh(appContext) }
 
-        // Schedule app auto-update check (cheap, no-op if already scheduled)
-        moe.shizuku.manager.module.update.SheveryAutoUpdateWorker.maybeSchedule(context)
+        if (isBootCompleted) {
+            // Schedule app auto-update check only after CE storage is unlocked.
+            runCatching { moe.shizuku.manager.module.update.SheveryAutoUpdateWorker.maybeSchedule(appContext) }
+        }
 
         val isAdbCandidate = ShizukuSettings.getStartOnBootAdb() && (
             Build.VERSION.SDK_INT >= Build.VERSION_CODES.R ||
@@ -131,9 +135,36 @@ class BootCompleteReceiver : BroadcastReceiver() {
             }
         } else if (ShizukuSettings.getStartOnBoot()
             && ShizukuSettings.getLastLaunchMode() == LaunchMethod.ROOT) {
-            rootStart(context)
+            runBootBackgroundTasks(appContext, reapplyForceDark = isBootCompleted, startRoot = true)
+            return
         } else {
             Log.w(AppConstants.TAG, "No support start on boot")
+        }
+
+        if (isBootCompleted) {
+            runBootBackgroundTasks(appContext, reapplyForceDark = true, startRoot = false)
+        }
+    }
+
+
+    private fun runBootBackgroundTasks(
+        appContext: Context,
+        reapplyForceDark: Boolean,
+        startRoot: Boolean
+    ) {
+        if (!reapplyForceDark && !startRoot) return
+        val pendingResult = goAsync()
+        kotlin.concurrent.thread(name = "shizuku-boot-tasks") {
+            try {
+                if (reapplyForceDark) {
+                    runCatching { PluginSettingsStore.reapplySavedSettings(appContext) }
+                }
+                if (startRoot) {
+                    rootStart(appContext)
+                }
+            } finally {
+                pendingResult.finish()
+            }
         }
     }
 

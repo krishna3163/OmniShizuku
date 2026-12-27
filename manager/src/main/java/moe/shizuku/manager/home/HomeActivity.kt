@@ -160,6 +160,8 @@ import moe.shizuku.manager.app.AppActivity
 import moe.shizuku.manager.deviceowner.DeviceOwnerManager
 import moe.shizuku.manager.management.ApplicationManagementActivity
 import moe.shizuku.manager.module.AdbModuleManager
+import androidx.compose.material.icons.outlined.AutoAwesome
+import moe.shizuku.manager.plusfeatures.WhatsNewSheet
 import moe.shizuku.manager.module.update.SheveryAppUpdateDialog
 import moe.shizuku.manager.module.update.SheveryAppUpdateResult
 import moe.shizuku.manager.search.model.SearchEngineRepository
@@ -1628,8 +1630,13 @@ private fun HomeScreen(
     var isRefreshing by remember { mutableStateOf(false) }
     var showAutomationSheet by remember { mutableStateOf(false) }
     var isCheckingUpdate by remember { mutableStateOf(false) }
+    var showWhatsNew by remember { mutableStateOf(false) }
     var manualUpdateResult by remember { mutableStateOf<SheveryAppUpdateResult?>(null) }
     val pullToRefreshState = rememberPullToRefreshState()
+
+    if (showWhatsNew) {
+        WhatsNewSheet(onDismiss = { showWhatsNew = false })
+    }
 
     manualUpdateResult?.let { updateResult ->
         SheveryAppUpdateDialog(
@@ -1675,6 +1682,19 @@ private fun HomeScreen(
                         }
                     },
                     actions = {
+                        FilledTonalIconButton(
+                            onClick = { showWhatsNew = true },
+                            colors = IconButtonDefaults.filledTonalIconButtonColors(
+                                containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                                contentColor = MaterialTheme.colorScheme.onSurface
+                            )
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.AutoAwesome,
+                                contentDescription = "What's New",
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
                         FilledTonalIconButton(
                             onClick = {
                                 if (!isCheckingUpdate) {

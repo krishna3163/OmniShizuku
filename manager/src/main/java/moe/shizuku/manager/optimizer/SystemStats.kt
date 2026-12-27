@@ -88,12 +88,13 @@ object SystemStats {
     @Volatile private var lastIdle = 0L
 
     suspend fun snapshot(context: Context): SystemSnapshot = withContext(Dispatchers.IO) {
+        val battery = readBattery(context)
         SystemSnapshot(
             cpu = readCpu(),
             gpu = readGpu(),
             memory = readMemory(),
-            thermal = readThermal(context),
-            battery = readBattery(context),
+            thermal = readThermal(context, battery.temperatureC),
+            battery = battery,
             uptimeMillis = SystemClock.elapsedRealtime()
         )
     }
@@ -228,16 +229,40 @@ object SystemStats {
         return avg10.toFloatOrNull()
     }
 
-    private fun readThermal(context: Context): ThermalState {
+    private val IGNORED_THERMAL_TOKENS = listOf(
+        "dummy", "virtual", "stub", "test", "trip", "invalid", "unknown"
+    )
+
+    internal fun normalizeThermalReading(raw: Long): Float? {
+        if (raw <= 0L) return null
+        val celsius = when {
+            raw >= 1000L -> raw / 1000f   // millidegree Celsius (standard Linux/Android sysfs)
+            raw >= 110L -> raw / 10f      // decidegree Celsius (e.g. MTK/Exynos/PMIC zones)
+            else -> raw.toFloat()         // whole-degree Celsius
+        }
+        // Reject sentinel/absent/outlier readings outside realistic smartphone bounds.
+        return if (celsius <= 0f || celsius > 105f) null else celsius
+    }
+
+    private fun isIgnoredThermalZone(zoneType: String): Boolean {
+        val lower = zoneType.lowercase()
+        return IGNORED_THERMAL_TOKENS.any { lower.contains(it) }
+    }
+
+    private fun readThermal(context: Context, batteryTempC: Float? = null): ThermalState {
         val zones = ArrayList<Pair<String, Float>>()
         File("/sys/class/thermal").listFiles()?.forEach { dir ->
             if (!dir.name.startsWith("thermal_zone")) return@forEach
-            val value = readLong("${dir.path}/temp") ?: return@forEach
-            val celsius = if (value > 1000) value / 1000f else value.toFloat()
-            // -40 and 0 are how an empty or absent sensor reads, not a temperature.
-            if (celsius <= 0f || celsius > 150f) return@forEach
             val name = readText("${dir.path}/type") ?: dir.name
+            if (isIgnoredThermalZone(name)) return@forEach
+            val value = readLong("${dir.path}/temp") ?: return@forEach
+            val celsius = normalizeThermalReading(value) ?: return@forEach
             zones.add(name to celsius)
+        }
+
+        // Fall back to BatteryManager temperature when sysfs thermal zones are blocked or empty.
+        if (zones.isEmpty() && batteryTempC != null && batteryTempC > 0f && batteryTempC <= 105f) {
+            zones.add("battery" to batteryTempC)
         }
 
         val status = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {

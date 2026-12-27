@@ -157,6 +157,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.boundsInParent
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -582,15 +583,37 @@ fun ShizukuExpressiveTheme(content: @Composable () -> Unit) {
     val dark = ThemeHelper.resolveAppDark(context)
     val amoled = dark && (config.amoled || ThemeHelper.isBlackNightTheme(context))
     val useDynamic = config.useSystemColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+    val useCustomPalette = config.seedColor != 0xFFEAB308.toInt() ||
+        config.customPrimary != null ||
+        config.paletteStyle != "TonalSpot" ||
+        config.specVersion != "2021"
 
     val baseScheme = when {
         useDynamic && dark -> dynamicDarkColorScheme(context)
         useDynamic -> dynamicLightColorScheme(context)
-        config.seedColor != 0xFFEAB308.toInt() -> {
+        useCustomPalette -> {
+            val seed = if (config.customPrimary != null) Color(config.customPrimary) else Color(config.seedColor)
+            val style = when (config.paletteStyle) {
+                "FruitSalad" -> com.materialkolor.PaletteStyle.FruitSalad
+                "Content" -> com.materialkolor.PaletteStyle.Content
+                "Rainbow" -> com.materialkolor.PaletteStyle.Rainbow
+                "Fidelity" -> com.materialkolor.PaletteStyle.Fidelity
+                "Monochrome" -> com.materialkolor.PaletteStyle.Monochrome
+                "Neutral" -> com.materialkolor.PaletteStyle.Neutral
+                "Vibrant" -> com.materialkolor.PaletteStyle.Vibrant
+                "Expressive" -> com.materialkolor.PaletteStyle.Expressive
+                else -> com.materialkolor.PaletteStyle.TonalSpot
+            }
+            val specVersion = when (config.specVersion) {
+                "2024" -> com.materialkolor.dynamiccolor.ColorSpec.SpecVersion.SPEC_2025
+                else -> com.materialkolor.dynamiccolor.ColorSpec.SpecVersion.SPEC_2021
+            }
             com.materialkolor.rememberDynamicColorScheme(
-                seedColor = Color(config.seedColor),
+                seedColor = seed,
                 isDark = dark,
-                isAmoled = amoled
+                isAmoled = amoled,
+                style = style,
+                specVersion = specVersion
             )
         }
         dark -> darkColorScheme(
@@ -649,10 +672,16 @@ fun ShizukuExpressiveTheme(content: @Composable () -> Unit) {
         )
     }
     val customPatched = if (config.customPrimary != null || config.customSecondary != null || config.customTertiary != null) {
+        val primary = config.customPrimary?.let { Color(it) } ?: baseScheme.primary
+        val secondary = config.customSecondary?.let { Color(it) } ?: baseScheme.secondary
+        val tertiary = config.customTertiary?.let { Color(it) } ?: baseScheme.tertiary
         baseScheme.copy(
-            primary = config.customPrimary?.let { Color(it) } ?: baseScheme.primary,
-            secondary = config.customSecondary?.let { Color(it) } ?: baseScheme.secondary,
-            tertiary = config.customTertiary?.let { Color(it) } ?: baseScheme.tertiary
+            primary = primary,
+            secondary = secondary,
+            tertiary = tertiary,
+            onPrimary = if (primary.luminance() > 0.5f) Color.Black else Color.White,
+            onSecondary = if (secondary.luminance() > 0.5f) Color.Black else Color.White,
+            onTertiary = if (tertiary.luminance() > 0.5f) Color.Black else Color.White
         )
     } else baseScheme
 
@@ -681,12 +710,44 @@ fun ShizukuExpressiveTheme(content: @Composable () -> Unit) {
         )
     }
 
-    MaterialExpressiveTheme(
-        colorScheme = colorScheme,
-        typography = typography,
-        motionScheme = MotionScheme.expressive(),
-        content = content
+    val shapes = MaterialTheme.shapes.copy(
+        small = when (config.cornerRadius) {
+            "Small" -> RoundedCornerShape(4.dp)
+            "Medium" -> RoundedCornerShape(8.dp)
+            "Large" -> RoundedCornerShape(16.dp)
+            "ExtraLarge" -> RoundedCornerShape(28.dp)
+            "Full" -> RoundedCornerShape(50.dp)
+            else -> RoundedCornerShape(8.dp)
+        },
+        medium = when (config.cornerRadius) {
+            "Small" -> RoundedCornerShape(8.dp)
+            "Medium" -> RoundedCornerShape(12.dp)
+            "Large" -> RoundedCornerShape(20.dp)
+            "ExtraLarge" -> RoundedCornerShape(32.dp)
+            "Full" -> RoundedCornerShape(50.dp)
+            else -> RoundedCornerShape(12.dp)
+        },
+        large = when (config.cornerRadius) {
+            "Small" -> RoundedCornerShape(12.dp)
+            "Medium" -> RoundedCornerShape(16.dp)
+            "Large" -> RoundedCornerShape(24.dp)
+            "ExtraLarge" -> RoundedCornerShape(36.dp)
+            "Full" -> RoundedCornerShape(50.dp)
+            else -> RoundedCornerShape(16.dp)
+        }
     )
+
+    CompositionLocalProvider(
+        moe.shizuku.manager.ui.theme.LocalAmoledTheme provides amoled
+    ) {
+        MaterialExpressiveTheme(
+            colorScheme = colorScheme,
+            typography = typography,
+            shapes = shapes,
+            motionScheme = MotionScheme.expressive(),
+            content = content
+        )
+    }
 }
 
 @Composable

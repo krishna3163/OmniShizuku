@@ -71,9 +71,13 @@ public class ShizukuSettings {
     }
 
     public static void initialize(Context context) {
-        if (sPreferences == null) {
-            sPreferences = getSettingsStorageContext(context)
+        if (context == null) return;
+        if (sPreferences == null || sPreferences instanceof EmptySharedPreferencesImpl) {
+            SharedPreferences prefs = getSettingsStorageContext(context)
                     .getSharedPreferences(NAME, Context.MODE_PRIVATE);
+            if (!(prefs instanceof EmptySharedPreferencesImpl)) {
+                sPreferences = prefs;
+            }
         }
     }
 
