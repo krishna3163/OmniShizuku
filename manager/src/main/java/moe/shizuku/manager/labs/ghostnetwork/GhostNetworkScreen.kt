@@ -81,7 +81,9 @@ import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
+import moe.shizuku.manager.ui.compose.ShizukuExpressiveTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -96,7 +98,6 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -135,38 +136,20 @@ import java.util.Date
 import java.util.Locale
 import java.util.UUID
 
-// Night ink + spectral violet Material 3 palette matching Ghost Mode reference UI
-private val GhostBg = Color(0xFF0D0E16)
-private val GhostCard = Color(0xFF161822)
-private val GhostCardHigh = Color(0xFF1F2130)
-private val GhostBorder = Color(0xFF2B2D40)
-private val GhostPrimary = Color(0xFFBCA8FF)
-private val GhostPrimaryContainer = Color(0xFF3B2A86)
-private val GhostGlow = Color(0xFF9B7CFF)
-private val GhostMint = Color(0xFF7FE0CC)
-private val GhostError = Color(0xFFFF8A80)
-private val GhostText = Color(0xFFE5E1F0)
-private val GhostTextMuted = Color(0xFFA8A3B8)
+// Semantic Material 3 Expressive palette aliases sourced from active ShizukuExpressiveTheme
+private val GhostBg: Color @Composable get() = MaterialTheme.colorScheme.background
+private val GhostCard: Color @Composable get() = MaterialTheme.colorScheme.surfaceContainerLow
+private val GhostCardHigh: Color @Composable get() = MaterialTheme.colorScheme.surfaceContainerHigh
+private val GhostBorder: Color @Composable get() = MaterialTheme.colorScheme.outlineVariant
+private val GhostPrimary: Color @Composable get() = MaterialTheme.colorScheme.primary
+private val GhostPrimaryContainer: Color @Composable get() = MaterialTheme.colorScheme.primaryContainer
+private val GhostGlow: Color @Composable get() = MaterialTheme.colorScheme.primary
+private val GhostMint: Color @Composable get() = MaterialTheme.colorScheme.tertiary
+private val GhostError: Color @Composable get() = MaterialTheme.colorScheme.error
+private val GhostText: Color @Composable get() = MaterialTheme.colorScheme.onSurface
+private val GhostTextMuted: Color @Composable get() = MaterialTheme.colorScheme.onSurfaceVariant
 
-private val GhostDarkScheme = darkColorScheme(
-    primary = GhostPrimary,
-    onPrimary = Color(0xFF24115C),
-    primaryContainer = GhostPrimaryContainer,
-    onPrimaryContainer = Color(0xFFE8DDFF),
-    secondary = GhostMint,
-    onSecondary = Color(0xFF00382F),
-    background = GhostBg,
-    onBackground = GhostText,
-    surface = GhostBg,
-    onSurface = GhostText,
-    surfaceVariant = GhostCardHigh,
-    onSurfaceVariant = GhostTextMuted,
-    surfaceContainer = GhostCard,
-    surfaceContainerHigh = GhostCardHigh,
-    outlineVariant = GhostBorder
-)
-
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun GhostNetworkScreen(
     bottomPadding: Dp = 0.dp,
@@ -211,7 +194,7 @@ fun GhostNetworkScreen(
         }
     }
 
-    MaterialTheme(colorScheme = GhostDarkScheme) {
+    ShizukuExpressiveTheme {
         Scaffold(
             modifier = Modifier
                 .fillMaxSize()
@@ -230,7 +213,7 @@ fun GhostNetworkScreen(
                     FloatingActionButton(
                         onClick = { showNewPresetDialog = true },
                         containerColor = GhostPrimaryContainer,
-                        contentColor = Color(0xFFE8DDFF),
+                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
                         shape = RoundedCornerShape(16.dp)
                     ) {
                         Row(
@@ -246,7 +229,7 @@ fun GhostNetworkScreen(
                     FloatingActionButton(
                         onClick = { showScheduleSheet = true },
                         containerColor = GhostPrimary,
-                        contentColor = Color(0xFF24115C)
+                        contentColor = MaterialTheme.colorScheme.onPrimary
                     ) {
                         Icon(Icons.Default.Add, contentDescription = "Add schedule window")
                     }
@@ -355,7 +338,7 @@ fun GhostNetworkScreen(
             ModalBottomSheet(
                 onDismissRequest = { showSimSheet = false },
                 sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-                containerColor = Color(0xFF191B26),
+                containerColor = MaterialTheme.colorScheme.surfaceContainer,
                 contentColor = GhostText
             ) {
                 val sim1 = state.simCards.getOrNull(0)?.displayName ?: "SIM 1"
@@ -542,7 +525,7 @@ private fun GhostHomeView(
             Spacer(Modifier.height(12.dp))
             Surface(
                 shape = RoundedCornerShape(14.dp),
-                color = Color(0xFF3C1F26),
+                color = MaterialTheme.colorScheme.errorContainer,
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Text(
@@ -677,9 +660,20 @@ private fun GhostHeroCircleButton(
         ),
         label = "pulseScale"
     )
-    val circleTop by animateColorAsState(if (isOn) Color(0xFFB39DFF) else Color(0xFF282A38), label = "top")
-    val circleBottom by animateColorAsState(if (isOn) Color(0xFF6B53CC) else Color(0xFF222432), label = "bot")
-    val iconTint by animateColorAsState(if (isOn) Color(0xFF24115C) else Color(0xFFACA7BA), label = "tint")
+    val glowColor = GhostGlow
+    val inactiveRingColor = GhostBorder
+    val circleTop by animateColorAsState(
+        if (isOn) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHigh,
+        label = "top"
+    )
+    val circleBottom by animateColorAsState(
+        if (isOn) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainer,
+        label = "bot"
+    )
+    val iconTint by animateColorAsState(
+        if (isOn) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+        label = "tint"
+    )
 
     Box(
         contentAlignment = Alignment.Center,
@@ -691,11 +685,11 @@ private fun GhostHeroCircleButton(
         Canvas(modifier = Modifier.fillMaxSize()) {
             val center = Offset(size.width / 2f, size.height / 2f)
             val baseRadius = size.minDimension / 2f
-            val ringColor = if (isOn) GhostGlow else Color(0xFF3A3C4E)
+            val ringColor = if (isOn) glowColor else inactiveRingColor
             if (isOn) {
                 drawCircle(
                     brush = Brush.radialGradient(
-                        colors = listOf(GhostGlow.copy(alpha = 0.34f), Color.Transparent),
+                        colors = listOf(glowColor.copy(alpha = 0.34f), Color.Transparent),
                         center = center,
                         radius = baseRadius * pulse
                     ),
@@ -784,7 +778,7 @@ private fun GhostPresetsView(
                         Text(preset.title, fontWeight = FontWeight.SemiBold, fontSize = 16.sp, color = GhostText)
                         Spacer(Modifier.width(8.dp))
                         if (preset.isBuiltIn) {
-                            Surface(shape = RoundedCornerShape(50), color = Color(0xFF153B35)) {
+                            Surface(shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.tertiaryContainer) {
                                 Text(
                                     "Built-in",
                                     color = GhostMint,
@@ -874,7 +868,7 @@ private fun GhostDiagnosticsView(
                         Box(
                             contentAlignment = Alignment.Center,
                             modifier = Modifier.size(48.dp).clip(CircleShape).background(
-                                if (blocked) GhostPrimaryContainer else Color(0xFF153B35)
+                                if (blocked) GhostPrimaryContainer else MaterialTheme.colorScheme.tertiaryContainer
                             )
                         ) {
                             Icon(Icons.Outlined.Call, contentDescription = null, tint = if (blocked) GhostPrimary else GhostMint)
@@ -1154,7 +1148,7 @@ private fun GhostStatisticsView(
                                 .width(34.dp)
                                 .height(130.dp)
                                 .clip(RoundedCornerShape(10.dp))
-                                .background(Color(0xFF282A38)),
+                                .background(MaterialTheme.colorScheme.surfaceContainerHighest),
                             contentAlignment = Alignment.BottomCenter
                         ) {
                             if (day.minutes > 0L) {
@@ -1194,7 +1188,7 @@ private fun GhostScheduleView(
         Text("Turn on and off automatically on the days you pick", color = GhostTextMuted, fontSize = 14.sp)
         if (conflictCount > 0) {
             Spacer(Modifier.height(10.dp))
-            Surface(shape = RoundedCornerShape(14.dp), color = Color(0xFF3C1F26), modifier = Modifier.fillMaxWidth()) {
+            Surface(shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.errorContainer, modifier = Modifier.fillMaxWidth()) {
                 Text(
                     "$conflictCount overlapping schedule window(s) detected.",
                     color = GhostError,
@@ -1349,7 +1343,7 @@ private fun GhostSettingsView(
 
 @Composable
 private fun GhostBottomBar(selectedTab: GhostNetworkTab, onSelectTab: (GhostNetworkTab) -> Unit) {
-    NavigationBar(containerColor = Color(0xFF14151F)) {
+    NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainer) {
         GhostNetworkTab.entries.forEach { tab ->
             val selected = tab == selectedTab
             NavigationBarItem(
@@ -1365,7 +1359,7 @@ private fun GhostBottomBar(selectedTab: GhostNetworkTab, onSelectTab: (GhostNetw
                 },
                 label = { Text(tab.label, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal) },
                 colors = NavigationBarItemDefaults.colors(
-                    selectedIconColor = Color(0xFFE8DDFF),
+                    selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
                     selectedTextColor = GhostText,
                     indicatorColor = GhostPrimaryContainer,
                     unselectedIconColor = GhostTextMuted,
@@ -1383,7 +1377,7 @@ private fun CommandCodeBlock(label: String, commands: List<String>) {
         Spacer(Modifier.height(4.dp))
         Surface(
             shape = RoundedCornerShape(12.dp),
-            color = Color(0xFF0A0B11),
+            color = MaterialTheme.colorScheme.surfaceContainerLowest,
             modifier = Modifier.fillMaxWidth()
         ) {
             Text(
@@ -1435,7 +1429,7 @@ private fun SimOptionRow(selected: Boolean, title: String, subtitle: String, bad
 private fun GhostIconCircle(icon: ImageVector) {
     Box(
         contentAlignment = Alignment.Center,
-        modifier = Modifier.size(40.dp).clip(CircleShape).background(Color(0xFF28263C))
+        modifier = Modifier.size(40.dp).clip(CircleShape).background(MaterialTheme.colorScheme.secondaryContainer)
     ) {
         Icon(icon, contentDescription = null, tint = GhostPrimary, modifier = Modifier.size(20.dp))
     }
@@ -1460,7 +1454,7 @@ private fun GhostOutlineChip(text: String, onClick: () -> Unit) {
     OutlinedButton(
         onClick = onClick,
         shape = RoundedCornerShape(10.dp),
-        border = BorderStroke(1.dp, Color(0xFF47465B)),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
         modifier = Modifier.height(36.dp)
     ) {
@@ -1522,7 +1516,7 @@ private fun SettingsToggleRow(icon: ImageVector, title: String, subtitle: String
         Switch(
             checked = checked,
             onCheckedChange = onCheckedChange,
-            colors = SwitchDefaults.colors(checkedTrackColor = GhostPrimary, checkedThumbColor = Color(0xFF24115C))
+            colors = SwitchDefaults.colors(checkedTrackColor = GhostPrimary, checkedThumbColor = MaterialTheme.colorScheme.onPrimary)
         )
     }
 }
@@ -1555,7 +1549,7 @@ private fun NewPresetDialog(onDismiss: () -> Unit, onSave: (String, String, Stri
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = Color(0xFF1A1C28),
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         title = { Text("New preset", color = GhostText) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.verticalScroll(rememberScrollState())) {
@@ -1588,7 +1582,7 @@ private fun AutomationHelpDialog(packageName: String, onDismiss: () -> Unit, onC
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = Color(0xFF1E202E),
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         title = { Text("How to set it up", color = GhostText) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -1597,7 +1591,7 @@ private fun AutomationHelpDialog(packageName: String, onDismiss: () -> Unit, onC
                     color = GhostTextMuted,
                     fontSize = 14.sp
                 )
-                Surface(shape = RoundedCornerShape(14.dp), color = Color(0xFF0A0B11)) {
+                Surface(shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surfaceContainerLowest) {
                     Text(
                         snippet,
                         fontFamily = FontFamily.Monospace,
@@ -1625,7 +1619,7 @@ private fun NewScheduleWindowSheet(onDismiss: () -> Unit, onSave: (GhostSchedule
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = Color(0xFF191B26),
+        containerColor = MaterialTheme.colorScheme.surfaceContainer,
         contentColor = GhostText
     ) {
         Column(modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp).navigationBarsPadding()) {
@@ -1670,7 +1664,7 @@ private fun NewScheduleWindowSheet(onDismiss: () -> Unit, onSave: (GhostSchedule
                     ) {
                         Text(
                             label,
-                            color = if (active) Color(0xFF24115C) else GhostTextMuted,
+                            color = if (active) MaterialTheme.colorScheme.onPrimary else GhostTextMuted,
                             fontSize = 12.sp,
                             fontWeight = FontWeight.SemiBold,
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
@@ -1700,7 +1694,7 @@ private fun NewScheduleWindowSheet(onDismiss: () -> Unit, onSave: (GhostSchedule
                             )
                         )
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = GhostPrimary, contentColor = Color(0xFF24115C))
+                    colors = ButtonDefaults.buttonColors(containerColor = GhostPrimary, contentColor = MaterialTheme.colorScheme.onPrimary)
                 ) {
                     Text("Save", fontWeight = FontWeight.SemiBold)
                 }

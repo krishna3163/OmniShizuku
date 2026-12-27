@@ -11,6 +11,9 @@ import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraManager
 import android.media.AudioManager
 import android.os.BatteryManager
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
 import android.provider.MediaStore
 import android.provider.Settings
 import android.view.KeyEvent
@@ -76,6 +79,23 @@ object GestureEngine {
     private const val KEY_SETTINGS = "settings_json"
     private val json = Json { ignoreUnknownKeys = true }
     @Volatile private var torchOn: Boolean = false
+    @Volatile private var torchCallbackRegistered: Boolean = false
+
+    private fun ensureTorchCallback(context: Context) {
+        if (torchCallbackRegistered) return
+        synchronized(this) {
+            if (torchCallbackRegistered) return
+            val cm = context.applicationContext.getSystemService(Context.CAMERA_SERVICE) as? CameraManager ?: return
+            runCatching {
+                cm.registerTorchCallback(object : CameraManager.TorchCallback() {
+                    override fun onTorchModeChanged(cameraId: String, enabled: Boolean) {
+                        torchOn = enabled
+                    }
+                }, Handler(Looper.getMainLooper()))
+                torchCallbackRegistered = true
+            }
+        }
+    }
 
     fun loadSettings(context: Context): GestureSettings {
         val raw = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -123,6 +143,7 @@ object GestureEngine {
         when (action) {
             GestureAction.NONE -> "No action assigned"
             GestureAction.TOGGLE_TORCH -> {
+                ensureTorchCallback(context)
                 val next = !torchOn
                 setTorch(context, next).getOrThrow()
                 if (next) "Flashlight turned ON" else "Flashlight turned OFF"
@@ -203,7 +224,8 @@ object GestureEngine {
 
     private fun dispatchMediaKey(context: Context, keyCode: Int) {
         val am = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager ?: return
-        am.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, keyCode))
-        am.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_UP, keyCode))
+        val now = SystemClock.uptimeMillis()
+        am.dispatchMediaKeyEvent(KeyEvent(now, now, KeyEvent.ACTION_DOWN, keyCode, 0))
+        am.dispatchMediaKeyEvent(KeyEvent(now, now, KeyEvent.ACTION_UP, keyCode, 0))
     }
 }

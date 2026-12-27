@@ -126,6 +126,7 @@ object ThemeStore {
             .apply()
         ShizukuSettings.getPreferences().edit()
             .putBoolean(moe.shizuku.manager.app.ThemeHelper.KEY_USE_SYSTEM_COLOR, config.useSystemColor)
+            .putBoolean(moe.shizuku.manager.app.ThemeHelper.KEY_BLACK_NIGHT_THEME, config.amoled)
             .apply()
         ThemeState.refresh()
     }

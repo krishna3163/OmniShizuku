@@ -244,7 +244,7 @@ fun LocationSimulationScreen(
                                 onValueChange = { latText = it; validationError = null },
                                 label = { Text("Latitude") },
                                 singleLine = true,
-                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
                                 shape = RoundedCornerShape(12.dp),
                                 modifier = Modifier.weight(1f)
                             )
@@ -253,7 +253,7 @@ fun LocationSimulationScreen(
                                 onValueChange = { lonText = it; validationError = null },
                                 label = { Text("Longitude") },
                                 singleLine = true,
-                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
                                 shape = RoundedCornerShape(12.dp),
                                 modifier = Modifier.weight(1f)
                             )
