@@ -51,6 +51,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -78,8 +81,18 @@ fun CustomHapticScreen(
     }
     var editorRepeat by remember { mutableStateOf(false) }
 
-    DisposableEffect(Unit) {
-        onDispose { CustomHapticEngine.stop(context) }
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_PAUSE || event == Lifecycle.Event.ON_STOP) {
+                CustomHapticEngine.stop(context)
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+            CustomHapticEngine.stop(context)
+        }
     }
 
     fun updateSettings(next: CustomHapticSettings) {
@@ -144,7 +157,10 @@ fun CustomHapticScreen(
                         }
                         Switch(
                             checked = settings.enabled,
-                            onCheckedChange = { updateSettings(settings.copy(enabled = it)) }
+                            onCheckedChange = {
+                                if (!it) CustomHapticEngine.stop(context)
+                                updateSettings(settings.copy(enabled = it))
+                            }
                         )
                     }
                     Row(

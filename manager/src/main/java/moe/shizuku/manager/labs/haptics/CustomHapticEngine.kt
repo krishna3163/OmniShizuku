@@ -141,6 +141,7 @@ object CustomHapticEngine {
         }
 
         val repeatIndex = if (pattern.repeat) 0 else -1
+        vibrator.cancel()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val effect = if (vibrator.hasAmplitudeControl()) {
                 VibrationEffect.createWaveform(timings.toLongArray(), amplitudes.toIntArray(), repeatIndex)
@@ -155,6 +156,11 @@ object CustomHapticEngine {
     }
 
     fun stop(context: Context) {
-        runCatching { getVibrator(context)?.cancel() }
+        runCatching {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                context.getSystemService(VibratorManager::class.java)?.cancel()
+            }
+            getVibrator(context)?.cancel()
+        }
     }
 }
