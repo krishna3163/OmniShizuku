@@ -678,38 +678,48 @@ private fun AppPermissionRow(
                 modifier = Modifier.padding(horizontal = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                IconButton(onClick = {
-                    menuOpen = false
-                    scope.launch {
-                        val res = if (frozen) {
-                            FreezerRepository.defrostPackage(context, packageName)
-                        } else {
-                            FreezerRepository.freezePackage(context, packageName)
+                if (uid / 100000 == 0) {
+                    IconButton(onClick = {
+                        menuOpen = false
+                        scope.launch {
+                            val res = if (frozen) {
+                                FreezerRepository.defrostPackage(context, packageName)
+                            } else {
+                                FreezerRepository.freezePackage(context, packageName)
+                            }
+                            val msg = when (res) {
+                                is LabOperationResult.Success -> res.message
+                                is LabOperationResult.Failure -> res.message
+                            }
+                            Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+                            frozen = isAppFrozen(context, packageName)
                         }
-                        val msg = when (res) {
-                            is LabOperationResult.Success -> res.message
-                            is LabOperationResult.Failure -> res.message
-                        }
-                        Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
-                        frozen = isAppFrozen(context, packageName)
-                    }
-                }) {
-                    Icon(
-                        imageVector = if (frozen) Icons.Outlined.WbSunny else Icons.Outlined.AcUnit,
-                        contentDescription = stringResource(
-                            if (frozen) R.string.app_menu_unfreeze else R.string.app_menu_freeze
+                    }) {
+                        Icon(
+                            imageVector = if (frozen) Icons.Outlined.WbSunny else Icons.Outlined.AcUnit,
+                            contentDescription = stringResource(
+                                if (frozen) R.string.app_menu_unfreeze else R.string.app_menu_freeze
+                            )
                         )
-                    )
+                    }
                 }
                 IconButton(onClick = {
                     menuOpen = false
                     try {
-                        if (granted) {
+                        val changed = if (granted) {
                             AuthorizationManager.revoke(packageName, uid)
                         } else {
                             AuthorizationManager.grant(packageName, uid)
                         }
-                        onPermissionChanged()
+                        if (changed) {
+                            onPermissionChanged()
+                        } else {
+                            Toast.makeText(
+                                context,
+                                context.getString(R.string.app_management_action_failed),
+                                Toast.LENGTH_SHORT
+                            ).show()
+                        }
                     } catch (_: SecurityException) {
                         val serverUid = try {
                             Shizuku.getUid()
@@ -738,7 +748,7 @@ private fun ApplicationInfo.requiresRoot(): Boolean {
 }
 
 private fun isAppFrozen(context: android.content.Context, packageName: String): Boolean =
-    runCatching {
+    packageName in FreezerRepository.managedFrozenPackages.value || runCatching {
         val ai = context.packageManager.getApplicationInfo(packageName, 0)
         !ai.enabled || (ai.flags and ApplicationInfo.FLAG_SUSPENDED) != 0
     }.getOrDefault(false)

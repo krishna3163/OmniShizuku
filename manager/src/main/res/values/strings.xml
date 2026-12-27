@@ -2778,6 +2778,7 @@ Wi-Fi is required for the first restart because OmniShizuku must connect to the 
     <string name="app_menu_unfreeze">Unfreeze</string>
     <string name="app_menu_grant">Allow Shizuku access</string>
     <string name="app_menu_revoke">Revoke Shizuku access</string>
+    <string name="app_management_action_failed">Action failed</string>
     <string name="freezer_unfreeze_button">Unfreeze</string>
     <string name="freezer_suspended_message">This app was frozen with OmniShizuku. Tap Unfreeze to use it again.</string>
 </resources>
