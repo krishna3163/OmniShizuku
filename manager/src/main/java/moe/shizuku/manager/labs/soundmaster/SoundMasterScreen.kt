@@ -48,15 +48,18 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.ScrollableTabRow
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
+import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -96,11 +99,6 @@ import moe.shizuku.manager.labs.common.ExecutionMode
 import moe.shizuku.manager.labs.common.LabCapability
 import moe.shizuku.manager.labs.common.LabToolId
 import moe.shizuku.manager.labs.common.PermissionStatus
-import moe.shizuku.manager.ui.compose.BouncyFilterChip
-import moe.shizuku.manager.ui.compose.SlidingPillFilterChipRow
-import moe.shizuku.manager.ui.compose.SlidingPillOption
-import moe.shizuku.manager.ui.compose.SlidingPillSegmentedControl
-import moe.shizuku.manager.ui.compose.SlidingPillTabBar
 import moe.shizuku.manager.ui.theme.OmniTokens
 import java.io.File
 import kotlin.math.abs
@@ -222,21 +220,26 @@ fun SoundMasterScreen(
                 .padding(bottom = bottomPadding)
         ) {
             // Mode & Capability Bar
-            val modes = SoundMasterMode.entries
-            SlidingPillFilterChipRow(
-                chips = modes.map { it.label },
-                selectedIndex = modes.indexOf(config.mode).coerceAtLeast(0),
-                onChipSelected = { idx ->
-                    val mode = modes[idx]
-                    SoundMasterEngine.updateConfig(context) { it.copy(mode = mode) }
-                    if (mode == SoundMasterMode.SYSTEM_AUDIO) {
-                        SoundMasterEngine.attachSystemAudio(context)
-                    }
-                },
-                scrollable = modes.size > 2,
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
-                modifier = Modifier.fillMaxWidth()
-            )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 6.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                SoundMasterMode.entries.forEach { mode ->
+                    FilterChip(
+                        selected = config.mode == mode,
+                        onClick = {
+                            SoundMasterEngine.updateConfig(context) { it.copy(mode = mode) }
+                            if (mode == SoundMasterMode.SYSTEM_AUDIO) {
+                                SoundMasterEngine.attachSystemAudio(context)
+                            }
+                        },
+                        label = { Text(mode.label, fontSize = 12.sp) }
+                    )
+                }
+            }
 
             if (config.mode == SoundMasterMode.SYSTEM_AUDIO && !systemStatus.attached) {
                 Box(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
@@ -265,21 +268,25 @@ fun SoundMasterScreen(
             )
 
             val tabs = listOf(
-                SlidingPillOption("Equalizer", Icons.Outlined.Equalizer),
-                SlidingPillOption("Dynamics", Icons.Outlined.GraphicEq),
-                SlidingPillOption("Spatial & IR", Icons.Outlined.SurroundSound),
-                SlidingPillOption("AutoEQ", Icons.Outlined.Headphones),
-                SlidingPillOption("Profiles", Icons.Outlined.Settings)
+                "Equalizer" to Icons.Outlined.Equalizer,
+                "Dynamics" to Icons.Outlined.GraphicEq,
+                "Spatial & IR" to Icons.Outlined.SurroundSound,
+                "AutoEQ" to Icons.Outlined.Headphones,
+                "Profiles" to Icons.Outlined.Settings
             )
-            SlidingPillTabBar(
-                items = tabs,
-                selectedIndex = selectedTab,
-                onTabSelected = { selectedTab = it },
-                scrollable = true,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 6.dp)
-            )
+            ScrollableTabRow(
+                selectedTabIndex = selectedTab,
+                edgePadding = 12.dp
+            ) {
+                tabs.forEachIndexed { idx, (label, icon) ->
+                    Tab(
+                        selected = selectedTab == idx,
+                        onClick = { selectedTab = idx },
+                        text = { Text(label) },
+                        icon = { Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp)) }
+                    )
+                }
+            }
 
             LazyColumn(
                 modifier = Modifier
@@ -294,15 +301,18 @@ fun SoundMasterScreen(
                         item {
                             Text("EQ Topology", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
                             Spacer(Modifier.height(6.dp))
-                            val bandModes = EqBandMode.entries
-                            SlidingPillFilterChipRow(
-                                chips = bandModes.map { it.label },
-                                selectedIndex = bandModes.indexOf(config.eqBandMode).coerceAtLeast(0),
-                                onChipSelected = { idx -> SoundMasterEngine.setBandMode(context, bandModes[idx]) },
-                                scrollable = true,
-                                contentPadding = PaddingValues(0.dp),
-                                modifier = Modifier.fillMaxWidth()
-                            )
+                            Row(
+                                modifier = Modifier.horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                EqBandMode.entries.forEach { mode ->
+                                    FilterChip(
+                                        selected = config.eqBandMode == mode,
+                                        onClick = { SoundMasterEngine.setBandMode(context, mode) },
+                                        label = { Text(mode.label) }
+                                    )
+                                }
+                            }
                         }
 
                         // 20 Presets
@@ -318,7 +328,7 @@ fun SoundMasterScreen(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 SoundMasterPresets.ALL_PRESETS.forEach { preset ->
-                                    BouncyFilterChip(
+                                    FilterChip(
                                         selected = config.activePresetId == preset.id && config.activeAutoEqName == null,
                                         onClick = { SoundMasterEngine.applyPreset(context, preset) },
                                         label = { Text(preset.name) }
@@ -369,15 +379,18 @@ fun SoundMasterScreen(
                                     style = MaterialTheme.typography.labelLarge,
                                     fontWeight = FontWeight.SemiBold
                                 )
-                                SlidingPillSegmentedControl(
-                                    options = listOf("Console", "Sliders"),
-                                    selectedIndex = if (useGraphicFaders) 0 else 1,
-                                    onOptionSelected = { useGraphicFaders = it == 0 },
-                                    scrollable = false,
-                                    itemHeight = 34.dp,
-                                    itemPadding = PaddingValues(horizontal = 10.dp),
-                                    modifier = Modifier.width(168.dp)
-                                )
+                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    FilterChip(
+                                        selected = useGraphicFaders,
+                                        onClick = { useGraphicFaders = true },
+                                        label = { Text("Console", fontSize = 11.sp) }
+                                    )
+                                    FilterChip(
+                                        selected = !useGraphicFaders,
+                                        onClick = { useGraphicFaders = false },
+                                        label = { Text("Sliders", fontSize = 11.sp) }
+                                    )
+                                }
                             }
                         }
 
@@ -423,29 +436,25 @@ fun SoundMasterScreen(
                                                 valueRange = -15f..15f
                                             )
                                             if (config.eqBandMode == EqBandMode.PARAMETRIC) {
-                                                val filterTypes = listOf(
-                                                    BiquadFilterType.PEAK,
-                                                    BiquadFilterType.LOW_SHELF,
-                                                    BiquadFilterType.HIGH_SHELF,
-                                                    BiquadFilterType.LOW_PASS,
-                                                    BiquadFilterType.HIGH_PASS,
-                                                    BiquadFilterType.NOTCH
-                                                )
-                                                SlidingPillFilterChipRow(
-                                                    chips = filterTypes.map { it.label },
-                                                    selectedIndex = filterTypes.indexOf(selectedBand.filterType).coerceAtLeast(0),
-                                                    onChipSelected = { idx ->
-                                                        SoundMasterEngine.updateBand(
-                                                            context,
-                                                            selectedBand.index,
-                                                            selectedBand.gainDb,
-                                                            filterType = filterTypes[idx]
+                                                Row(
+                                                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                                ) {
+                                                    listOf(
+                                                        BiquadFilterType.PEAK,
+                                                        BiquadFilterType.LOW_SHELF,
+                                                        BiquadFilterType.HIGH_SHELF,
+                                                        BiquadFilterType.LOW_PASS,
+                                                        BiquadFilterType.HIGH_PASS,
+                                                        BiquadFilterType.NOTCH
+                                                    ).forEach { ft ->
+                                                        FilterChip(
+                                                            selected = selectedBand.filterType == ft,
+                                                            onClick = { SoundMasterEngine.updateBand(context, selectedBand.index, selectedBand.gainDb, filterType = ft) },
+                                                            label = { Text(ft.label, fontSize = 11.sp) }
                                                         )
-                                                    },
-                                                    scrollable = true,
-                                                    contentPadding = PaddingValues(0.dp),
-                                                    modifier = Modifier.fillMaxWidth()
-                                                )
+                                                    }
+                                                }
                                                 LabeledSliderRow(
                                                     label = "Q Factor",
                                                     valueText = "${"%.2f".format(selectedBand.q)}",
@@ -496,29 +505,25 @@ fun SoundMasterScreen(
                                         valueRange = -15f..15f
                                     )
                                     if (config.eqBandMode == EqBandMode.PARAMETRIC && isSelected) {
-                                        val filterTypes = listOf(
-                                            BiquadFilterType.PEAK,
-                                            BiquadFilterType.LOW_SHELF,
-                                            BiquadFilterType.HIGH_SHELF,
-                                            BiquadFilterType.LOW_PASS,
-                                            BiquadFilterType.HIGH_PASS,
-                                            BiquadFilterType.NOTCH
-                                        )
-                                        SlidingPillFilterChipRow(
-                                            chips = filterTypes.map { it.label },
-                                            selectedIndex = filterTypes.indexOf(band.filterType).coerceAtLeast(0),
-                                            onChipSelected = { idx ->
-                                                SoundMasterEngine.updateBand(
-                                                    context,
-                                                    band.index,
-                                                    band.gainDb,
-                                                    filterType = filterTypes[idx]
+                                        Row(
+                                            modifier = Modifier.horizontalScroll(rememberScrollState()),
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                        ) {
+                                            listOf(
+                                                BiquadFilterType.PEAK,
+                                                BiquadFilterType.LOW_SHELF,
+                                                BiquadFilterType.HIGH_SHELF,
+                                                BiquadFilterType.LOW_PASS,
+                                                BiquadFilterType.HIGH_PASS,
+                                                BiquadFilterType.NOTCH
+                                            ).forEach { ft ->
+                                                FilterChip(
+                                                    selected = band.filterType == ft,
+                                                    onClick = { SoundMasterEngine.updateBand(context, band.index, band.gainDb, filterType = ft) },
+                                                    label = { Text(ft.label, fontSize = 11.sp) }
                                                 )
-                                            },
-                                            scrollable = true,
-                                            contentPadding = PaddingValues(0.dp),
-                                            modifier = Modifier.fillMaxWidth()
-                                        )
+                                            }
+                                        }
                                         LabeledSliderRow(
                                             label = "Q Factor",
                                             valueText = "${"%.2f".format(band.q)}",
@@ -881,19 +886,23 @@ fun SoundMasterScreen(
                                         modifier = Modifier.fillMaxWidth()
                                     )
                                     val sources = listOf("All", "oratory1990", "crinacle", "Rtings", "Innerfidelity", "Headphone.com")
-                                    SlidingPillFilterChipRow(
-                                        chips = sources,
-                                        selectedIndex = sources.indexOf(autoEqSourceFilter).coerceAtLeast(0),
-                                        onChipSelected = { idx -> autoEqSourceFilter = sources[idx] },
-                                        scrollable = true,
-                                        contentPadding = PaddingValues(0.dp),
-                                        modifier = Modifier.fillMaxWidth()
-                                    )
+                                    Row(
+                                        modifier = Modifier.horizontalScroll(rememberScrollState()),
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        sources.forEach { src ->
+                                            FilterChip(
+                                                selected = autoEqSourceFilter == src,
+                                                onClick = { autoEqSourceFilter = src },
+                                                label = { Text(src, fontSize = 11.sp) }
+                                            )
+                                        }
+                                    }
                                 }
                             }
                         }
 
-                        val queryTokens = autoEqQuery.trim().split(WHITESPACE_SPLIT_REGEX).filter { it.isNotEmpty() }
+                        val queryTokens = autoEqQuery.trim().split(SOUND_MASTER_WHITESPACE_REGEX).filter { it.isNotEmpty() }
                         val filteredTargets = AutoEqRepository.OFFLINE_PROFILES.filter { target ->
                             val matchesSource = autoEqSourceFilter == "All" ||
                                 target.source.contains(autoEqSourceFilter, ignoreCase = true)
@@ -1027,15 +1036,18 @@ fun SoundMasterScreen(
                             ) {
                                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                     Text("Per-Output Device Profiles", fontWeight = FontWeight.SemiBold)
-                                    val outputProfiles = OutputProfileType.entries
-                                    SlidingPillFilterChipRow(
-                                        chips = outputProfiles.map { it.label },
-                                        selectedIndex = outputProfiles.indexOf(config.activeOutputProfile).coerceAtLeast(0),
-                                        onChipSelected = { idx -> SoundMasterEngine.switchOutputProfile(context, outputProfiles[idx]) },
-                                        scrollable = true,
-                                        contentPadding = PaddingValues(0.dp),
-                                        modifier = Modifier.fillMaxWidth()
-                                    )
+                                    Row(
+                                        modifier = Modifier.horizontalScroll(rememberScrollState()),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        OutputProfileType.entries.forEach { profile ->
+                                            FilterChip(
+                                                selected = config.activeOutputProfile == profile,
+                                                onClick = { SoundMasterEngine.switchOutputProfile(context, profile) },
+                                                label = { Text(profile.label) }
+                                            )
+                                        }
+                                    }
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
                                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -1573,6 +1585,4 @@ private fun AutoEqPreviewCurve(
     }
 }
 
-private val WHITESPACE_SPLIT_REGEX by lazy(LazyThreadSafetyMode.PUBLICATION) {
-    Regex("\\s+")
-}
+private val SOUND_MASTER_WHITESPACE_REGEX by lazy(LazyThreadSafetyMode.PUBLICATION) { Regex("\\s+") }

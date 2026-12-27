@@ -65,6 +65,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -104,9 +105,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import coil.compose.AsyncImage
-import moe.shizuku.manager.module.ui.FullScreenImageViewer
-import moe.shizuku.manager.module.ui.ImageViewerState
-import moe.shizuku.manager.module.ui.ScreenshotGallery
 import moe.shizuku.manager.module.sanitizeStoreDescription
 import moe.shizuku.manager.R
 import moe.shizuku.manager.files.PrivilegedFiles
@@ -126,8 +124,6 @@ import moe.shizuku.manager.utils.CustomTabsHelper
 import moe.shizuku.manager.ui.components.actions.OmniPrimaryButton
 import moe.shizuku.manager.ui.components.actions.OmniTonalButton
 import moe.shizuku.manager.ui.components.communication.OmniLinearProgress
-import moe.shizuku.manager.ui.compose.BouncyFilterChip
-import moe.shizuku.manager.ui.compose.GlassPillSurface
 
 /** What a catalog lists. */
 enum class CatalogKind {
@@ -162,18 +158,18 @@ private enum class UpdatedWithin(val label: Int, val days: Int) {
 private fun latestFirst(date: (ModuleRepo) -> String): Comparator<ModuleRepo> =
     compareBy<ModuleRepo> { date(it).isEmpty() }.thenByDescending { date(it) }
 
-private val CATALOG_TOKEN_SPLIT_REGEX by lazy(LazyThreadSafetyMode.PUBLICATION) {
+private val CATALOG_WORD_SPLIT_REGEX by lazy(LazyThreadSafetyMode.PUBLICATION) {
     Regex("[^\\p{L}\\p{N}]+")
 }
 
 internal fun fuzzyCatalogMatch(text: String, query: String): Boolean {
     val terms = query.trim().lowercase(Locale.ROOT)
-        .split(CATALOG_TOKEN_SPLIT_REGEX)
+        .split(CATALOG_WORD_SPLIT_REGEX)
         .filter { it.isNotBlank() }
     if (terms.isEmpty()) return true
 
     val words = text.lowercase(Locale.ROOT)
-        .split(CATALOG_TOKEN_SPLIT_REGEX)
+        .split(CATALOG_WORD_SPLIT_REGEX)
         .filter { it.isNotBlank() }
 
     return terms.all { term ->
@@ -544,19 +540,12 @@ fun CatalogScreen(
             onOpenGitHub = { repo -> CustomTabsHelper.launchUrlOrCopy(context, repo.htmlUrl) },
             installedPackageName = { repo -> installedPackages[repo.fullName] },
             onOpenInstalled = { pkgName ->
-                when (val state = moe.shizuku.manager.module.postinstall.InstalledPackageDetector.resolveApkState(context, pkgName)) {
-                    is moe.shizuku.manager.module.postinstall.StoreInstallationState.InstalledLaunchable -> {
-                        if (!moe.shizuku.manager.module.postinstall.AppLaunchManager.launchApp(context, state.packageName)) {
-                            installOutcome = "Unable to launch $pkgName"
-                        }
-                    }
-                    is moe.shizuku.manager.module.postinstall.StoreInstallationState.InstalledNonLaunchable -> {
-                        moe.shizuku.manager.module.postinstall.AppLaunchManager.openAppInfo(context, state.packageName)
-                        installOutcome = "Opened App Info (no launcher activity) for $pkgName"
-                    }
-                    else -> {
-                        installOutcome = "Package $pkgName is not currently installed"
-                    }
+                val launch = context.packageManager.getLaunchIntentForPackage(pkgName)
+                if (launch != null) {
+                    launch.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                    context.startActivity(launch)
+                } else {
+                    installOutcome = "No launcher activity found for $pkgName"
                 }
             },
             onUninstallInstalled = { repo, pkgName ->
@@ -673,12 +662,12 @@ fun CatalogScreen(
                     .padding(horizontal = 16.dp, vertical = 4.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                BouncyFilterChip(
+                FilterChip(
                     selected = onlyWithApk,
                     onClick = { onlyWithApk = !onlyWithApk },
                     label = { Text(stringResource(R.string.catalog_only_apk)) }
                 )
-                BouncyFilterChip(
+                FilterChip(
                     selected = favoritesOnly,
                     onClick = { favoritesOnly = !favoritesOnly },
                     label = { Text(stringResource(R.string.catalog_favorites)) },
@@ -1069,16 +1058,17 @@ private const val MAX_REPOSITORY_AVATAR_DIMENSION = 512
 
 @Composable
 private fun CatalogMetadataPill(text: String, modifier: Modifier = Modifier) {
-    GlassPillSurface(modifier = modifier) {
-        Text(
-            text = text,
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
-    }
+    Text(
+        text = text,
+        modifier = modifier
+            .clip(RoundedCornerShape(50))
+            .background(MaterialTheme.colorScheme.surfaceVariant)
+            .padding(horizontal = 10.dp, vertical = 6.dp),
+        style = MaterialTheme.typography.labelMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis
+    )
 }
 
 @OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class)
@@ -1395,20 +1385,21 @@ private fun CatalogDetailsPager(
                 // Skip screenshots carousel completely when no screenshots exist in README
                 if (screenshots.isNotEmpty()) {
                     item {
-                        var viewerState by remember { mutableStateOf<ImageViewerState?>(null) }
-                        ScreenshotGallery(
-                            images = screenshots,
-                            itemWidth = 156.dp,
-                            itemHeight = 276.dp,
-                            onImageClick = { idx ->
-                                viewerState = ImageViewerState(images = screenshots, initialIndex = idx)
+                        LazyRow(
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            items(screenshots) { shotUrl ->
+                                AsyncImage(
+                                    model = shotUrl,
+                                    contentDescription = null,
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier
+                                        .width(156.dp)
+                                        .height(276.dp)
+                                        .clip(RoundedCornerShape(14.dp))
+                                )
                             }
-                        )
-                        viewerState?.let { active ->
-                            FullScreenImageViewer(
-                                state = active,
-                                onDismiss = { viewerState = null }
-                            )
                         }
                     }
                 }

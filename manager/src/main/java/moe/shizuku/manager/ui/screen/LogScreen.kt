@@ -48,7 +48,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
@@ -84,7 +86,6 @@ import moe.shizuku.manager.ui.component.televisionTextInput
 import moe.shizuku.manager.ui.theme.OmniTokens
 import moe.shizuku.manager.ui.component.PillButtonQuiet
 import moe.shizuku.manager.ui.component.ScrollToTopButton
-import moe.shizuku.manager.ui.compose.SlidingPillTabBar
 import moe.shizuku.manager.AppConstants
 import moe.shizuku.manager.R
 import moe.shizuku.manager.ShizukuSettings
@@ -156,20 +157,28 @@ fun LogScreen(
             )
         }
 
-        SlidingPillTabBar(
-            tabs = listOf(
-                stringResource(R.string.log_tab_app),
-                stringResource(R.string.log_tab_capture),
-                stringResource(R.string.log_tab_saved),
-                "Audit & DNS"
-            ),
-            selectedIndex = tab,
-            onTabSelected = { tab = it },
-            scrollable = true,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 6.dp)
-        )
+        PrimaryTabRow(selectedTabIndex = tab) {
+            Tab(
+                selected = tab == 0,
+                onClick = { tab = 0 },
+                text = { Text(stringResource(R.string.log_tab_app)) }
+            )
+            Tab(
+                selected = tab == 1,
+                onClick = { tab = 1 },
+                text = { Text(stringResource(R.string.log_tab_capture)) }
+            )
+            Tab(
+                selected = tab == 2,
+                onClick = { tab = 2 },
+                text = { Text(stringResource(R.string.log_tab_saved)) }
+            )
+            Tab(
+                selected = tab == 3,
+                onClick = { tab = 3 },
+                text = { Text("Audit & DNS") }
+            )
+        }
 
         when (tab) {
             0 -> AppLogTab(bottomPadding)
@@ -1063,7 +1072,10 @@ private fun SystemAuditTab(bottomPadding: Dp) {
             filterQuery.isBlank() || it.command.contains(filterQuery, true)
         }.take(25)
         items(filteredCmds.size) { idx ->
-            val cmd = filteredCmds[idx].command.replace(LOG_SECRET_REDACT_REGEX, "$1=***")
+            val cmd = filteredCmds[idx].command.replace(
+                LOG_SECRET_REDACT_REGEX,
+                "$1=***"
+            )
             Text(
                 "$ $cmd",
                 style = MaterialTheme.typography.bodySmall,
@@ -1122,6 +1134,9 @@ private val SHIZUKU_TAGS = listOf(
  * came from, and one of these tags is written by every app that embeds the API.
  */
 private val LOGCAT = Regex("""^\s*(\d+\.\d+)\s+(\d+)\s+\d+\s+([VDIWEF])\s+(.+?):\s?(.*)$""")
+private val LOG_SECRET_REDACT_REGEX by lazy(LazyThreadSafetyMode.PUBLICATION) {
+    Regex("""(?i)(token|password|passwd|secret|key|auth)=([^\s]+)""")
+}
 
 private val OWN_TAGS = listOf(AppConstants.TAG, "ShizukuWatchdog", "ShizukuStateMachine")
 
@@ -1134,7 +1149,3 @@ private fun sizeText(bytes: Long): String = when {
     else -> "$bytes B"
 }
 
-
-private val LOG_SECRET_REDACT_REGEX by lazy(LazyThreadSafetyMode.PUBLICATION) {
-    Regex("""(?i)(token|password|passwd|secret|key|auth)=([^\s]+)""")
-}
