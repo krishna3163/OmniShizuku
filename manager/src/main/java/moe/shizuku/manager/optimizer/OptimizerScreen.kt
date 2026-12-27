@@ -61,11 +61,14 @@ fun OptimizerScreen(
     var confirmingProfile by remember { mutableStateOf<PerformanceProfile?>(null) }
     var confirmingAction by remember { mutableStateOf<String?>(null) }
     var compileTarget by remember { mutableStateOf("") }
+    var compileQuery by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
+    var optimizingAll by remember { mutableStateOf(false) }
     var result by remember { mutableStateOf<String?>(null) }
 
     var gameDetection by remember { mutableStateOf(false) }
     var games by remember { mutableStateOf<List<Pair<String, String>>>(emptyList()) }
+    var installedApps by remember { mutableStateOf<List<Pair<String, String>>>(emptyList()) }
     var gameProfiles by remember { mutableStateOf<Map<String, PerformanceProfile>>(emptyMap()) }
 
     var governors by remember { mutableStateOf<List<String>>(emptyList()) }
@@ -77,6 +80,7 @@ fun OptimizerScreen(
     var compatibility by remember { mutableStateOf<List<CompatibilityCheck>>(emptyList()) }
     var lastBenchmark by remember { mutableStateOf<Long?>(null) }
     var previousBenchmark by remember { mutableStateOf<Long?>(null) }
+    var benchmarkRunning by remember { mutableStateOf(false) }
 
     var featureStates by remember { mutableStateOf<List<OptimizationFeatureState>>(emptyList()) }
     var scoreReport by remember { mutableStateOf<OptimizationScoreReport?>(null) }
@@ -102,6 +106,12 @@ fun OptimizerScreen(
         lastBenchmark?.let { appendHistorySample(benchmarkHistory, it.toFloat()) }
         withContext(Dispatchers.IO) {
             games = OptimizerManager.installedGames(context)
+            installedApps = runCatching {
+                val pm = context.packageManager
+                pm.getInstalledApplications(0)
+                    .map { app -> app.packageName to (pm.getApplicationLabel(app).toString().ifBlank { app.packageName }) }
+                    .sortedBy { it.second.lowercase() }
+            }.getOrDefault(emptyList())
             governors = OptimizerManager.availableCpuGovernors()
             currentGovernor = OptimizerManager.currentCpuGovernor()
         }
@@ -156,8 +166,12 @@ fun OptimizerScreen(
             if (action.startsWith("governor:")) {
                 currentGovernor = OptimizerManager.currentCpuGovernor()
             }
-            if (action == "trim" || action == "flush" || action == "restore") {
+            if (action == "trim" || action == "flush" || action == "restore" || action.startsWith("governor:")) {
                 activeProfile = OptimizerManager.getActiveProfile(context)
+                val updated = DeviceOptimizations.evaluateOptimizationScore(context)
+                scoreReport = updated
+                appendHistorySample(scoreHistory, updated.overallScore.toFloat())
+                featureStates = DeviceOptimizations.loadStates(context)
             }
             if (!action.startsWith("compile:")) {
                 record(
@@ -288,10 +302,12 @@ fun OptimizerScreen(
                                             color = scoreColor
                                         )
                                         Text(
-                                            if (rep.overallScore >= 80) "Optimal" else if (rep.overallScore >= 55) "Fair" else "Low",
+                                            rep.statusLabel,
                                             style = MaterialTheme.typography.labelSmall,
                                             fontSize = 8.sp,
-                                            color = scoreColor
+                                            color = scoreColor,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
                                         )
                                     }
                                 }
@@ -326,18 +342,60 @@ fun OptimizerScreen(
                                     )
                                 }
                                 FilledTonalButton(
+                                    enabled = !optimizingAll && !busy,
                                     onClick = {
+                                        optimizingAll = true
                                         scope.launch {
-                                            val updated = DeviceOptimizations.evaluateOptimizationScore(context)
-                                            scoreReport = updated
-                                            appendHistorySample(scoreHistory, updated.overallScore.toFloat())
+                                            val optResult = runCatching {
+                                                DeviceOptimizations.runOptimizeAll(context)
+                                            }.getOrNull()
+                                            optimizingAll = false
+                                            if (optResult != null) {
+                                                scoreReport = optResult.report.copy(previousScore = optResult.beforeScore)
+                                                appendHistorySample(scoreHistory, optResult.afterScore.toFloat())
+                                                featureStates = DeviceOptimizations.loadStates(context)
+                                                val deltaStr = when {
+                                                    optResult.delta > 0 -> "+${optResult.delta}"
+                                                    optResult.delta < 0 -> "${optResult.delta}"
+                                                    else -> "no change"
+                                                }
+                                                val msg = buildString {
+                                                    append("Optimize All: ${optResult.beforeScore} -> ${optResult.afterScore} ($deltaStr)")
+                                                    if (optResult.appliedActions.isNotEmpty()) {
+                                                        append(" • Applied: ${optResult.appliedActions.joinToString(", ")}")
+                                                    }
+                                                    if (optResult.skippedActions.isNotEmpty()) {
+                                                        append(" • Skipped: ${optResult.skippedActions.joinToString(", ")}")
+                                                    }
+                                                }
+                                                record(msg)
+                                                Toast.makeText(
+                                                    context,
+                                                    if (optResult.appliedActions.isNotEmpty()) {
+                                                        "Optimized (${optResult.appliedActions.size} applied, ${optResult.beforeScore} -> ${optResult.afterScore})"
+                                                    } else {
+                                                        "Nothing applied — start Shizuku or Root"
+                                                    },
+                                                    Toast.LENGTH_LONG
+                                                ).show()
+                                            } else {
+                                                record("Optimize All failed unexpectedly.")
+                                                Toast.makeText(context, "Optimize All failed", Toast.LENGTH_SHORT).show()
+                                            }
                                         }
                                     },
                                     shape = RoundedCornerShape(999.dp)
                                 ) {
-                                    Icon(Icons.Outlined.AutoAwesome, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    if (optimizingAll) {
+                                        CircularProgressIndicator(
+                                            modifier = Modifier.size(16.dp),
+                                            strokeWidth = 2.dp
+                                        )
+                                    } else {
+                                        Icon(Icons.Outlined.AutoAwesome, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    }
                                     Spacer(Modifier.width(6.dp))
-                                    Text("Optimize All")
+                                    Text(if (optimizingAll) "Optimizing..." else "Optimize All")
                                 }
                             }
                             LinearWavyProgressIndicator(
@@ -588,6 +646,24 @@ fun OptimizerScreen(
                                     valueRange = 0f..1.5f,
                                     steps = 14
                                 )
+                                FilledTonalButton(
+                                    enabled = !busy,
+                                    onClick = {
+                                        scope.launch {
+                                            busy = true
+                                            val ok = OptimizerManager.applyProfile(context, PerformanceProfile.CUSTOM)
+                                            activeProfile = OptimizerManager.getActiveProfile(context)
+                                            val updated = DeviceOptimizations.evaluateOptimizationScore(context)
+                                            scoreReport = updated
+                                            appendHistorySample(scoreHistory, updated.overallScore.toFloat())
+                                            busy = false
+                                            record(if (ok) "Applied custom animation scale (${oneDecimal(customScale)}x)." else "Failed to apply custom scale — check Shizuku.")
+                                            Toast.makeText(context, if (ok) "Applied ${oneDecimal(customScale)}x" else "Not applied", Toast.LENGTH_SHORT).show()
+                                        }
+                                    }
+                                ) {
+                                    Text("Apply ${oneDecimal(customScale)}x")
+                                }
                             }
                         }
                     }
@@ -609,7 +685,7 @@ fun OptimizerScreen(
                             Column(modifier = Modifier.weight(1f)) {
                                 Text("Game detection", fontWeight = FontWeight.Bold)
                                 Text(
-                                    "Applies a game's profile when it comes to the front and restores the previous one when you leave.",
+                                    "Applies a game's profile when it comes to the front and restores the previous one when you leave. Requires OmniShizuku Accessibility Service enabled.",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -855,17 +931,17 @@ fun OptimizerScreen(
                         Button(
                             onClick = {
                                 scope.launch {
-                                    busy = true
+                                    benchmarkRunning = true
                                     val run = OptimizerManager.runBenchmark(context)
                                     previousBenchmark = OptimizerManager.previousBenchmark(context)
                                     lastBenchmark = run.scoreKiBps
                                     appendHistorySample(benchmarkHistory, run.scoreKiBps.toFloat())
-                                    busy = false
+                                    benchmarkRunning = false
                                     record("Benchmark: ${run.scoreKiBps} KiB/s")
                                 }
                             },
-                            enabled = !busy
-                        ) { Text(if (busy) "Running…" else "Run benchmark") }
+                            enabled = !benchmarkRunning
+                        ) { Text(if (benchmarkRunning) "Running…" else "Run benchmark") }
                     }
                 }
             }
@@ -927,7 +1003,7 @@ fun OptimizerScreen(
                             Text("Compatibility Checker", fontWeight = FontWeight.Bold)
                             FilledTonalButton(onClick = {
                                 showCompatibility = !showCompatibility
-                                if (showCompatibility && compatibility.isEmpty()) {
+                                if (showCompatibility) {
                                     scope.launch {
                                         compatibility = OptimizerManager.compatibility(context)
                                     }
@@ -1109,30 +1185,73 @@ fun OptimizerScreen(
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         OutlinedTextField(
-                            value = compileTarget,
-                            onValueChange = { compileTarget = it },
+                            value = compileQuery,
+                            onValueChange = {
+                                compileQuery = it
+                                compileTarget = it.trim()
+                            },
                             modifier = Modifier.fillMaxWidth(),
                             singleLine = true,
-                            label = { Text("Package name") },
-                            placeholder = { Text("com.example.app") },
+                            label = { Text("App name or package") },
+                            placeholder = { Text("WhatsApp or com.whatsapp") },
                             trailingIcon = {
-                                if (compileTarget.isNotEmpty()) {
-                                    IconButton(onClick = { compileTarget = "" }) {
-                                        Icon(Icons.Outlined.Close, contentDescription = "Clear package")
+                                if (compileQuery.isNotEmpty()) {
+                                    IconButton(onClick = { compileQuery = ""; compileTarget = "" }) {
+                                        Icon(Icons.Outlined.Close, contentDescription = "Clear")
                                     }
                                 }
                             }
                         )
+                        val compileMatches = remember(compileQuery, installedApps, compileTarget) {
+                            val q = compileQuery.trim().lowercase()
+                            if (q.isEmpty() || q == compileTarget.lowercase() && installedApps.any { it.first == compileTarget }) {
+                                emptyList()
+                            } else {
+                                installedApps.filter { (pkg, label) ->
+                                    label.lowercase().contains(q) || pkg.lowercase().contains(q)
+                                }.take(5)
+                            }
+                        }
+                        if (compileMatches.isNotEmpty()) {
+                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                compileMatches.forEach { (pkg, label) ->
+                                    Surface(
+                                        shape = OmniShapes.CardCompact,
+                                        color = MaterialTheme.colorScheme.surfaceContainerLow,
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clickable {
+                                                compileTarget = pkg
+                                                compileQuery = pkg
+                                            }
+                                    ) {
+                                        Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+                                            Text(label, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                                            Text(pkg, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                                        }
+                                    }
+                                }
+                            }
+                        } else if (compileTarget.isNotBlank()) {
+                            val matchedLabel = installedApps.firstOrNull { it.first == compileTarget.trim() }?.second
+                            if (matchedLabel != null) {
+                                Text(
+                                    "$matchedLabel / ${compileTarget.trim()}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                            }
+                        }
                         Row(
                             modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                             horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
-                            val quickPkgs = listOf(context.packageName) + games.take(3).map { it.first }
-                            quickPkgs.distinct().forEach { pkg ->
+                            val quickApps = (listOf(context.packageName to "OmniShizuku") + games.take(3)).distinctBy { it.first }
+                            quickApps.forEach { (pkg, label) ->
                                 FilterChip(
                                     selected = compileTarget.trim() == pkg,
-                                    onClick = { compileTarget = pkg },
-                                    label = { Text(pkg.substringAfterLast('.'), fontSize = 11.sp) }
+                                    onClick = { compileTarget = pkg; compileQuery = pkg },
+                                    label = { Text(label, fontSize = 11.sp, maxLines = 1) }
                                 )
                             }
                         }
@@ -1503,16 +1622,6 @@ private fun MemoryCard(memory: MemoryState?, ramHistory: List<Float>) {
                 progress = { (memory.usedPercent / 100f).coerceIn(0f, 1f) },
                 modifier = Modifier.fillMaxWidth().height(6.dp).clip(CircleShape)
             )
-            if (ramHistory.size >= 2) {
-                SparklineCanvas(
-                    samples = ramHistory,
-                    lineColor = MaterialTheme.colorScheme.tertiary,
-                    maxScale = 100f,
-                    autoScale = true,
-                    minSpan = 4f,
-                    modifier = Modifier.fillMaxWidth().height(24.dp)
-                )
-            }
             Text(
                 "${gigabytes(memory.availableKb)} available",
                 style = MaterialTheme.typography.labelSmall,
@@ -1522,7 +1631,13 @@ private fun MemoryCard(memory: MemoryState?, ramHistory: List<Float>) {
             HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
 
             Text("Swap / ZRAM", fontWeight = FontWeight.Bold)
-            val swapUsed = memory.swapTotalKb - memory.swapFreeKb
+            val swapUsed = (memory.swapTotalKb - memory.swapFreeKb).coerceAtLeast(0L)
+            if (memory.swapTotalKb > 0) {
+                LinearWavyProgressIndicator(
+                    progress = { (swapUsed.toFloat() / memory.swapTotalKb.toFloat()).coerceIn(0f, 1f) },
+                    modifier = Modifier.fillMaxWidth().height(6.dp).clip(CircleShape)
+                )
+            }
             Text(
                 if (memory.swapTotalKb <= 0) "No swap on this device."
                 else "${gigabytes(swapUsed)} of ${gigabytes(memory.swapTotalKb)} swap in use",

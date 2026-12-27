@@ -13,6 +13,8 @@ object GhostNetworkMask {
 
     private const val MASK_LENGTH = 20
     private val BINARY_PATTERN = Regex("(?<![0-9])[01]{16,32}(?![0-9])")
+    private val HEX_PATTERN = Regex("0[xX]([0-9a-fA-F]{1,16})\\b")
+    private val DECIMAL_MASK_PATTERN = Regex("(?:bitmask|mask|types|allowed)[\\s:=]+(\\d{4,10})\\b", RegexOption.IGNORE_CASE)
 
     private val TYPE_TO_LABEL: Map<Int, String> = linkedMapOf(
         1 to "GPRS",
@@ -64,6 +66,18 @@ object GhostNetworkMask {
 
     fun parse(output: String): String? {
         BINARY_PATTERN.findAll(output).lastOrNull()?.let { return it.value }
+        HEX_PATTERN.findAll(output).lastOrNull()?.let { match ->
+            val value = match.groupValues[1].toLongOrNull(radix = 16)
+            if (value != null && value > 0L) {
+                return java.lang.Long.toBinaryString(value).padStart(MASK_LENGTH, '0')
+            }
+        }
+        DECIMAL_MASK_PATTERN.findAll(output).lastOrNull()?.let { match ->
+            val value = match.groupValues[1].toLongOrNull(radix = 10)
+            if (value != null && value > 0L) {
+                return java.lang.Long.toBinaryString(value).padStart(MASK_LENGTH, '0')
+            }
+        }
         val types = output.lineSequence()
             .flatMap { line -> line.split('|', ',').asSequence() }
             .mapNotNull { token -> NETWORK_TYPE_BY_NAME[token.trim().lowercase()] }

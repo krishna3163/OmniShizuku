@@ -231,11 +231,12 @@ object AiProviderRepository {
     }
 
     fun setKey(id: String, value: String) {
-        val encrypted = try {
-            encrypt(value)
-        } catch (e: Throwable) {
-            value
+        if (value.isBlank()) {
+            prefs().edit().remove(KEY_API_KEY_PREFIX + id).apply()
+            return
         }
+        // Security: never fall back to plaintext SharedPreferences if Android Keystore fails.
+        val encrypted = encrypt(value)
         prefs().edit().putString(KEY_API_KEY_PREFIX + id, encrypted).apply()
     }
 

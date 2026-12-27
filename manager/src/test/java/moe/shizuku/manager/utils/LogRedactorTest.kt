@@ -40,6 +40,15 @@ class LogRedactorTest {
     }
 
     @Test
+    fun redactsQuotedJsonSecrets() {
+        val raw = """{"token":"abc123secret","password":"myPass!","api_key":"sk-9876543210"}"""
+        val clean = LogRedactor.redact(raw)
+        assertFalse(clean.contains("abc123secret"))
+        assertFalse(clean.contains("myPass!"))
+        assertFalse(clean.contains("sk-9876543210"))
+    }
+
+    @Test
     fun preservesNormalDiagnosticLines() {
         val raw = "04-12 10:00:00.123 I/ShizukuManager: Service started on API 35"
         assertEquals(raw, LogRedactor.redact(raw))

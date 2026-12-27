@@ -199,7 +199,9 @@ import rikka.lifecycle.viewModels
 import rikka.shizuku.Shizuku
 import rikka.shizuku.ShizukuApiConstants
 import moe.shizuku.manager.module.ModuleSettings
+import androidx.compose.material.icons.outlined.AutoAwesome
 import moe.shizuku.manager.module.update.SheveryUpdateChecker
+import moe.shizuku.manager.plusfeatures.WhatsNewSheet
 import moe.shizuku.manager.compat.StubManager
 import moe.shizuku.manager.utils.ShizukuStateMachine
 import androidx.lifecycle.lifecycleScope
@@ -1632,6 +1634,7 @@ private fun HomeScreen(
     var isRefreshing by remember { mutableStateOf(false) }
     var showAutomationSheet by remember { mutableStateOf(false) }
     var isCheckingUpdate by remember { mutableStateOf(false) }
+    var showWhatsNew by remember { mutableStateOf(false) }
     var manualUpdateResult by remember { mutableStateOf<SheveryAppUpdateResult?>(null) }
     val pullToRefreshState = rememberPullToRefreshState()
 
@@ -1679,6 +1682,19 @@ private fun HomeScreen(
                         }
                     },
                     actions = {
+                        FilledTonalIconButton(
+                            onClick = { showWhatsNew = true },
+                            colors = IconButtonDefaults.filledTonalIconButtonColors(
+                                containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                                contentColor = MaterialTheme.colorScheme.onSurface
+                            )
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.AutoAwesome,
+                                contentDescription = "What's New",
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
                         FilledTonalIconButton(
                             onClick = {
                                 if (!isCheckingUpdate) {
@@ -1738,6 +1754,9 @@ private fun HomeScreen(
                     thickness = 1.dp,
                     color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f)
                 )
+                if (showWhatsNew) {
+                    WhatsNewSheet(onDismiss = { showWhatsNew = false })
+                }
             }
         }
     ) { innerPadding ->

@@ -80,6 +80,25 @@ object OptimizerManager {
     private fun prefs(context: Context) =
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
+    private val SHELL_ERROR_MARKERS = listOf(
+        "permission denied",
+        "operation not permitted",
+        "unknown command",
+        "not found",
+        "cannot create",
+        "read-only file system",
+        "inaccessible or not found",
+        "securityexception",
+        "error:",
+        "failed"
+    )
+
+    private fun runVerifiedShell(command: String): Boolean {
+        val out = runShellCommand(command) ?: return false
+        val lower = out.lowercase(Locale.US)
+        return SHELL_ERROR_MARKERS.none { lower.contains(it) }
+    }
+
     // ---------------------------------------------------------------- profiles
 
     fun getActiveProfile(context: Context): PerformanceProfile {
@@ -119,9 +138,10 @@ object OptimizerManager {
 
             if (animations) {
                 prefs(context).edit().putInt(KEY_PROFILE, profile.id).apply()
-                record(context, "${profile.title} applied (animations ${scale}x)")
+                val note = if (power) "animations ${scale}x + power mode" else "animations ${scale}x (power mode unsupported)"
+                record(context, "${profile.title} applied ($note)")
             }
-            animations && power
+            animations
         }
 
     /** Reads the animation scales once, before anything changes them. */
@@ -153,15 +173,21 @@ object OptimizerManager {
         val value = if (scale == 0f) "0.0" else scale.toString()
         var ok = true
         ANIMATION_KEYS.split(',').forEach { key ->
-            ok = (runShellCommand("settings put global $key $value") != null) && ok
+            ok = runVerifiedShell("settings put global $key $value") && ok
+        }
+        if (ok) {
+            val readBack = runShellCommand("settings get global window_animation_scale")
+                ?.trim()?.toFloatOrNull()
+            if (readBack != null && kotlin.math.abs(readBack - scale) > 0.05f) {
+                ok = false
+            }
         }
         return ok
     }
 
     private fun writePowerMode(mode: Int): Boolean =
-        // `cmd power set-mode` is not on every OEM build; a refusal is reported rather than
-        // retried, because there is no other switch to fall back to.
-        runShellCommand("cmd power set-mode $mode") != null
+        // `cmd power set-mode` is not on every OEM build; check output for errors.
+        runVerifiedShell("cmd power set-mode $mode")
 
     // ------------------------------------------------------------------- games
 
@@ -198,7 +224,11 @@ object OptimizerManager {
     fun installedGames(context: Context): List<Pair<String, String>> = runCatching {
         val pm = context.packageManager
         pm.getInstalledApplications(PackageManager.GET_META_DATA)
-            .filter { it.category == ApplicationInfo.CATEGORY_GAME }
+            .filter {
+                @Suppress("DEPRECATION")
+                it.category == ApplicationInfo.CATEGORY_GAME ||
+                    (it.flags and ApplicationInfo.FLAG_IS_GAME) != 0
+            }
             .map { it.packageName to it.loadLabel(pm).toString() }
             .sortedBy { it.second.lowercase() }
     }.getOrDefault(emptyList())
@@ -265,14 +295,24 @@ object OptimizerManager {
                 ?.sorted()
                 ?: emptyList()
 
+            var writeOk = cores.isNotEmpty()
             cores.forEach { index ->
-                runShellCommand(
+                val ok = runVerifiedShell(
                     "echo ${quote(governor)} > /sys/devices/system/cpu/cpu$index/cpufreq/scaling_governor"
                 )
+                writeOk = writeOk && ok
             }
 
-            val applied = SystemStats.currentCpuGovernor() == governor
-            if (applied) record(context, "CPU governor set to $governor")
+            val allMatch = cores.isNotEmpty() && cores.all { index ->
+                val cur = runCatching {
+                    File("/sys/devices/system/cpu/cpu$index/cpufreq/scaling_governor").readText().trim()
+                }.getOrNull() ?: runShellCommand(
+                    "cat /sys/devices/system/cpu/cpu$index/cpufreq/scaling_governor 2>/dev/null"
+                )?.trim()
+                cur == governor
+            }
+            val applied = writeOk && allMatch
+            if (applied) record(context, "CPU governor set to $governor (all ${cores.size} cores)")
             applied
         }
 
@@ -289,42 +329,47 @@ object OptimizerManager {
         val originals = originals(context)
 
         var ok = true
-        if (originals != null) {
-            ANIMATION_KEYS.split(',').forEach { key ->
-                val value = originals.optString(key, "1.0")
-                ok = (runShellCommand("settings put global $key $value") != null) && ok
+        ANIMATION_KEYS.split(',').forEach { key ->
+            val value = originals?.optString(key, "1.0")?.takeIf { it.isNotBlank() && it != "null" } ?: "1.0"
+            ok = runVerifiedShell("settings put global $key $value") && ok
+        }
+
+        val governor = originals?.optString("governor", "").orEmpty()
+        if (governor.isNotEmpty() && governor in availableCpuGovernors()) {
+            val cores = File("/sys/devices/system/cpu").listFiles()
+                ?.mapNotNull { it.name.removePrefix("cpu").toIntOrNull() }
+                ?: emptyList()
+            cores.forEach { index ->
+                runVerifiedShell(
+                    "echo ${quote(governor)} > /sys/devices/system/cpu/cpu$index/cpufreq/scaling_governor"
+                )
             }
-            val governor = originals.optString("governor", "")
-            if (governor.isNotEmpty() && governor in availableCpuGovernors()) {
-                File("/sys/devices/system/cpu").listFiles()
-                    ?.mapNotNull { it.name.removePrefix("cpu").toIntOrNull() }
-                    ?.forEach { index ->
-                        runShellCommand(
-                            "echo ${quote(governor)} > /sys/devices/system/cpu/cpu$index/cpufreq/scaling_governor"
-                        )
-                    }
-                if (SystemStats.currentCpuGovernor() != governor) {
-                    ok = false
-                }
+            if (SystemStats.currentCpuGovernor() != governor) {
+                ok = false
             }
         }
 
+        // Revert phantom process monitor default on Android 12+
+        runVerifiedShell("settings delete global settings_enable_monitor_phantom_procs")
+
+        // Best-effort power mode reset (not supported on every OEM)
         writePowerMode(0)
+
         store.edit()
             .putInt(KEY_PROFILE, PerformanceProfile.BALANCED.id)
             .remove(KEY_ACTIVE_GAME)
             .remove(KEY_PROFILE_BEFORE_GAME)
             .apply()
-        record(context, "Restored the original settings")
+        record(context, if (ok) "Restored original settings" else "Partial restore (some writes refused)")
         ok
     }
 
     // ------------------------------------------------------------- operations
 
     suspend fun clearSystemCaches(context: Context): Boolean = withContext(Dispatchers.IO) {
-        val res = runShellCommand("pm trim-caches 100M")
-        if (res != null) record(context, "Trimmed app caches")
-        res != null
+        val ok = runVerifiedShell("pm trim-caches 512M")
+        if (ok) record(context, "Trimmed app caches (512M target)")
+        ok
     }
 
     /**
@@ -335,8 +380,7 @@ object OptimizerManager {
      * and the next launch of anything pays for it in re-reads.
      */
     suspend fun flushFilesystem(): Boolean = withContext(Dispatchers.IO) {
-        val res = runShellCommand("sync")
-        res != null
+        runVerifiedShell("sync")
     }
 
     suspend fun compilePackage(packageName: String): String? = withContext(Dispatchers.IO) {
@@ -418,7 +462,7 @@ object OptimizerManager {
     suspend fun compatibility(context: Context): List<CompatibilityCheck> = withContext(Dispatchers.IO) {
         val shellUp = runCatching { Shizuku.pingBinder() }.getOrDefault(false)
         val rooted = runCatching {
-            Shell.isAppGrantedRoot() == true || File("/system/bin/su").exists()
+            Shell.isAppGrantedRoot() == true
         }.getOrDefault(false)
         val governors = availableCpuGovernors()
 

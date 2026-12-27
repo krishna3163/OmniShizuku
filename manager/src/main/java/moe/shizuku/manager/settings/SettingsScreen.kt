@@ -85,6 +85,10 @@ import moe.shizuku.manager.comput.agent.AgentSafetyMode
 import moe.shizuku.manager.module.ModuleSettings
 import moe.shizuku.manager.stealth.StealthApkGenerator
 import moe.shizuku.manager.commandium.AiProviderRepository
+import moe.shizuku.manager.ai.provider.AIProviderManager
+import moe.shizuku.manager.ai.ui.DiagnosticHistoryScreen
+import moe.shizuku.manager.ai.ui.OmniAiChatScreen
+import moe.shizuku.manager.ai.ui.OmniAiProvidersScreen
 import moe.shizuku.manager.module.update.AppUpdateSettingsGroup
 import moe.shizuku.manager.adb.AdbArm
 import moe.shizuku.manager.adb.AdbStarter
@@ -204,6 +208,9 @@ private sealed interface SettingsNav {
     data object DeviceOwnerDelegation : SettingsNav
     data object ContributorsCredits : SettingsNav
     data object Recommendations : SettingsNav
+    data object PlusSuite : SettingsNav
+    data object Hiding : SettingsNav
+    data class HidingDetail(val detail: moe.shizuku.manager.ui.Detail) : SettingsNav
 }
 
 
@@ -352,6 +359,10 @@ fun SettingsScreen(
     var showAgentModeDialog by remember { mutableStateOf(false) }
     var showAgentStepsDialog by remember { mutableStateOf(false) }
     var showAiManager by remember { mutableStateOf(false) }
+    var showOmniAiProviders by remember { mutableStateOf(false) }
+    var showOmniAiChat by remember { mutableStateOf(false) }
+    var omniAiInitialPrompt by remember { mutableStateOf("") }
+    var showDiagnosticHistory by remember { mutableStateOf(false) }
     var aiProvidersVersion by remember { androidx.compose.runtime.mutableIntStateOf(0) }
     var showMissingPermissionDialog by remember { mutableStateOf(false) }
     var connectorEnabled by remember { mutableStateOf(ModuleSettings.isConnectorEnabled()) }
@@ -385,6 +396,52 @@ fun SettingsScreen(
     // AI Provider manager replaces the whole Settings screen while open:
     // composing it after the Scaffold stacked a second TopAppBar over this
     // screen's (dead touches on its buttons); early-return keeps one top bar.
+    if (showOmniAiChat) {
+        BackHandler { showOmniAiChat = false }
+        OmniAiChatScreen(
+            initialPrompt = omniAiInitialPrompt,
+            onNavigateUp = { showOmniAiChat = false },
+            onOpenProviders = {
+                showOmniAiChat = false
+                showOmniAiProviders = true
+            }
+        )
+        return
+    }
+
+    if (showDiagnosticHistory) {
+        BackHandler { showDiagnosticHistory = false }
+        DiagnosticHistoryScreen(
+            onNavigateUp = { showDiagnosticHistory = false },
+            onAskAi = { prompt ->
+                omniAiInitialPrompt = prompt
+                showDiagnosticHistory = false
+                showOmniAiChat = true
+            }
+        )
+        return
+    }
+
+    if (showOmniAiProviders) {
+        BackHandler { showOmniAiProviders = false }
+        OmniAiProvidersScreen(
+            onNavigateUp = {
+                showOmniAiProviders = false
+                aiProvidersVersion++
+            },
+            onOpenChat = {
+                omniAiInitialPrompt = ""
+                showOmniAiProviders = false
+                showOmniAiChat = true
+            },
+            onOpenHistory = {
+                showOmniAiProviders = false
+                showDiagnosticHistory = true
+            }
+        )
+        return
+    }
+
     if (showAiManager) {
         BackHandler { showAiManager = false }
         AiManagerScreen(
@@ -572,6 +629,12 @@ fun SettingsScreen(
                 initialState is SettingsNav.ContributorsCredits -> false
                 targetState is SettingsNav.Recommendations -> true
                 initialState is SettingsNav.Recommendations -> false
+                targetState is SettingsNav.PlusSuite -> true
+                initialState is SettingsNav.PlusSuite -> false
+                targetState is SettingsNav.HidingDetail -> true
+                initialState is SettingsNav.HidingDetail -> false
+                targetState is SettingsNav.Hiding -> true
+                initialState is SettingsNav.Hiding -> false
                 else -> true
             }
             if (forward) {
@@ -628,6 +691,33 @@ fun SettingsScreen(
                 RecommendationsScreen(
                     onNavigateUp = { nav = SettingsNav.Section(SettingsSection.ABOUT) }
                 )
+            }
+            SettingsNav.PlusSuite -> {
+                BackHandler { nav = SettingsNav.Hub }
+                moe.shizuku.manager.plusfeatures.OmniPlusSettingsScreen(
+                    onBack = { nav = SettingsNav.Hub }
+                )
+            }
+            SettingsNav.Hiding -> {
+                BackHandler { nav = SettingsNav.Hub }
+                moe.shizuku.manager.ui.screen.HidingScreen(
+                    bottomPadding = 0.dp,
+                    onBack = { nav = SettingsNav.Hub },
+                    onOpenDetail = { detail -> nav = SettingsNav.HidingDetail(detail) }
+                )
+            }
+            is SettingsNav.HidingDetail -> {
+                BackHandler { nav = SettingsNav.Hiding }
+                val feature = current.detail.feature
+                if (feature != null) {
+                    moe.shizuku.manager.ui.screen.LabsToggleScreen(
+                        feature = feature,
+                        bottomPadding = 0.dp,
+                        onBack = { nav = SettingsNav.Hiding }
+                    )
+                } else {
+                    LaunchedEffect(current.detail) { nav = SettingsNav.Hiding }
+                }
             }
             is SettingsNav.Section -> {
                 BackHandler { nav = SettingsNav.Hub }
@@ -823,6 +913,12 @@ fun SettingsScreen(
                             computAiBaseUrl = computAiBaseUrl,
                             computRecommand = computRecommand,
                             onOpenAiManager = { showAiManager = true },
+                            onOpenOmniAiProviders = { showOmniAiProviders = true },
+                            onOpenOmniAiChat = {
+                                omniAiInitialPrompt = ""
+                                showOmniAiChat = true
+                            },
+                            onOpenDiagnosticHistory = { showDiagnosticHistory = true },
                             onComputRecommandChange = { enabled ->
                                 ModuleSettings.setComputRecommandEnabled(enabled)
                                 computRecommand = enabled
@@ -996,6 +1092,34 @@ fun SettingsScreen(
                                     }
                                 )
                             }
+                            GroupDivider()
+                            SettingsRow(
+                                icon = R.drawable.ic_settings_outline_24dp,
+                                title = "Plus Suite & Experimental",
+                                summary = "Startup, watchdog, root compatibility & experimental tweaks",
+                                onClick = { nav = SettingsNav.PlusSuite },
+                                trailing = {
+                                    Icon(
+                                        imageVector = Icons.Rounded.ChevronRight,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.primary
+                                    )
+                                }
+                            )
+                            GroupDivider()
+                            SettingsRow(
+                                icon = R.drawable.ic_security_24dp,
+                                title = "Hiding & App Visibility",
+                                summary = "Hide apps, packages, developer options & debugging signals",
+                                onClick = { nav = SettingsNav.Hiding },
+                                trailing = {
+                                    Icon(
+                                        imageVector = Icons.Rounded.ChevronRight,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.primary
+                                    )
+                                }
+                            )
                         }
                     }
                 }
@@ -1842,6 +1966,9 @@ private fun LazyListScope.aiSectionContent(
     computAiBaseUrl: String?,
     computRecommand: Boolean,
     onOpenAiManager: () -> Unit,
+    onOpenOmniAiProviders: () -> Unit,
+    onOpenOmniAiChat: () -> Unit,
+    onOpenDiagnosticHistory: () -> Unit,
     onComputRecommandChange: (Boolean) -> Unit,
     agentSafetyMode: AgentSafetyMode,
     agentMaxSteps: Int,
@@ -1852,6 +1979,34 @@ private fun LazyListScope.aiSectionContent(
     onAgentAskShellChange: (Boolean) -> Unit,
     onAgentAskModuleChange: (Boolean) -> Unit
 ) {
+    item {
+        SettingsGroup(title = "Omni AI") {
+            SettingsRow(
+                icon = R.drawable.ic_code_24dp,
+                title = "AI Providers",
+                summary = aiProvidersVersion.let {
+                    AIProviderManager.getDefaultConfig()?.let { cfg ->
+                        "${cfg.displayName} • ${cfg.selectedModel.ifBlank { "default model" }}"
+                    } ?: "Configure OpenAI, Gemini, Claude, Groq, Ollama & custom endpoints"
+                },
+                onClick = onOpenOmniAiProviders
+            )
+            GroupDivider()
+            SettingsRow(
+                icon = R.drawable.ic_code_24dp,
+                title = "Omni AI Chat",
+                summary = "Ask about Shizuku, ADB failures, modules, or diagnostic logs",
+                onClick = onOpenOmniAiChat
+            )
+            GroupDivider()
+            SettingsRow(
+                icon = R.drawable.ic_warning_24,
+                title = "Diagnostic History",
+                summary = "View captured errors, offline explanations, and AI analyses",
+                onClick = onOpenDiagnosticHistory
+            )
+        }
+    }
     item {
         SettingsGroup(title = stringResource(R.string.comput_settings)) {
             SettingsRow(

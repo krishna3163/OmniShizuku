@@ -2,6 +2,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package moe.shizuku.manager.labs.locationsimulation
 
+import moe.shizuku.manager.ai.diagnostics.DiagnosticModule
+import moe.shizuku.manager.ai.diagnostics.OmniErrorCollector
+
 import android.content.Context
 import android.location.Location
 import android.location.LocationManager
@@ -85,6 +88,19 @@ data class LocationSimulationState(
     val remainingSeconds: Long = 0L,
     val errorMessage: String? = null
 )
+
+/**
+ * Shared state holder so [LocationSimulationService] publishes real execution status
+ * (ACTIVE, PAUSED, IDLE, PERMISSION_REQUIRED, ERROR) directly to Compose UI.
+ */
+object LocationSimulationStateStore {
+    private val _state = MutableStateFlow(LocationSimulationState())
+    val state: StateFlow<LocationSimulationState> = _state.asStateFlow()
+
+    fun update(next: LocationSimulationState) {
+        _state.value = next
+    }
+}
 
 /**
  * Pure, testable route interpolation and geodesic math engine for OmniShizuku Labs
@@ -312,8 +328,7 @@ class LocationSimulationRepository(context: Context) {
  */
 class LocationSimulationEngine(context: Context) {
     private val locationManager = context.applicationContext.getSystemService(Context.LOCATION_SERVICE) as? LocationManager
-    private val providerName = LocationManager.GPS_PROVIDER
-    private var testProviderRegistered = false
+    private val registeredProviders = mutableSetOf<String>()
 
     fun pushLocation(
         coordinate: SimulatedCoordinate,
@@ -326,43 +341,78 @@ class LocationSimulationEngine(context: Context) {
         val lm = locationManager
             ?: return Result.failure(IllegalStateException("LocationManager unavailable"))
         return try {
-            ensureTestProvider(lm)
-            val loc = Location(providerName).apply {
-                latitude = coordinate.latitude
-                longitude = coordinate.longitude
-                altitude = coordinate.altitudeMeters
-                accuracy = coordinate.accuracyMeters
-                bearing = bearingDegrees
-                speed = speedMetersPerSecond
-                time = System.currentTimeMillis()
-                elapsedRealtimeNanos = SystemClock.elapsedRealtimeNanos()
+            ensureTestProvider(lm, LocationManager.GPS_PROVIDER)
+            // Also publish to NETWORK_PROVIDER when allowed so apps reading coarse/network fixes stay consistent.
+            runCatching { ensureTestProvider(lm, LocationManager.NETWORK_PROVIDER) }
+
+            val nowMs = System.currentTimeMillis()
+            val elapsedNanos = SystemClock.elapsedRealtimeNanos()
+
+            registeredProviders.toList().forEach { provider ->
+                val loc = Location(provider).apply {
+                    latitude = coordinate.latitude
+                    longitude = coordinate.longitude
+                    altitude = coordinate.altitudeMeters
+                    accuracy = coordinate.accuracyMeters
+                    bearing = bearingDegrees
+                    speed = speedMetersPerSecond
+                    time = nowMs
+                    elapsedRealtimeNanos = elapsedNanos
+                }
+                if (provider == LocationManager.GPS_PROVIDER) {
+                    lm.setTestProviderLocation(provider, loc)
+                } else {
+                    runCatching { lm.setTestProviderLocation(provider, loc) }
+                }
             }
-            lm.setTestProviderLocation(providerName, loc)
             Result.success(Unit)
         } catch (se: SecurityException) {
+            runCatching {
+                OmniErrorCollector.capture(
+                    module = DiagnosticModule.LOCATION_SIMULATION,
+                    operation = "set_mock_location",
+                    message = se.message ?: "Mock location permission denied",
+                    errorCode = "MOCK_LOCATION_SECURITY_EXCEPTION",
+                    throwable = se
+                )
+            }
             Result.failure(se)
         } catch (e: Exception) {
+            runCatching {
+                OmniErrorCollector.capture(
+                    module = DiagnosticModule.LOCATION_SIMULATION,
+                    operation = "set_mock_location",
+                    message = e.message ?: e.javaClass.simpleName,
+                    throwable = e
+                )
+            }
             Result.failure(e)
         }
     }
 
     fun stopAndCleanup() {
         val lm = locationManager ?: return
-        if (testProviderRegistered) {
-            runCatching { lm.setTestProviderEnabled(providerName, false) }
-            runCatching { lm.removeTestProvider(providerName) }
-            testProviderRegistered = false
+        registeredProviders.toList().forEach { provider ->
+            runCatching { lm.setTestProviderEnabled(provider, false) }
+            runCatching { lm.removeTestProvider(provider) }
         }
+        registeredProviders.clear()
     }
 
-    private fun ensureTestProvider(lm: LocationManager) {
-        if (testProviderRegistered) return
+    private fun ensureTestProvider(lm: LocationManager, providerName: String) {
+        if (providerName in registeredProviders) return
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             val props = ProviderProperties.Builder()
                 .setHasAltitudeSupport(true)
                 .setHasBearingSupport(true)
                 .setHasSpeedSupport(true)
-                .setAccuracy(ProviderProperties.ACCURACY_FINE)
+                .setAccuracy(
+                    if (providerName == LocationManager.NETWORK_PROVIDER) {
+                        ProviderProperties.ACCURACY_COARSE
+                    } else {
+                        ProviderProperties.ACCURACY_FINE
+                    }
+                )
                 .setPowerUsage(ProviderProperties.POWER_USAGE_LOW)
                 .build()
             runCatching { lm.removeTestProvider(providerName) }
@@ -375,11 +425,20 @@ class LocationSimulationEngine(context: Context) {
                 false, false, false, false,
                 true, true, true,
                 android.location.Criteria.POWER_LOW,
-                android.location.Criteria.ACCURACY_FINE
+                if (providerName == LocationManager.NETWORK_PROVIDER) {
+                    android.location.Criteria.ACCURACY_COARSE
+                } else {
+                    android.location.Criteria.ACCURACY_FINE
+                }
             )
         }
-        lm.setTestProviderEnabled(providerName, true)
-        testProviderRegistered = true
+        try {
+            lm.setTestProviderEnabled(providerName, true)
+            registeredProviders += providerName
+        } catch (t: Throwable) {
+            runCatching { lm.removeTestProvider(providerName) }
+            throw t
+        }
     }
 }
 
@@ -425,6 +484,42 @@ class LocationSimulationController(
         }
     }
 
+    fun pushRouteSnapshot(snapshot: RouteSnapshot, label: String = ""): LocationSimulationState {
+        val res = engine.pushLocation(
+            coordinate = snapshot.coordinate,
+            bearingDegrees = snapshot.bearingDegrees,
+            speedMetersPerSecond = snapshot.speedMetersPerSecond
+        )
+        return if (res.isSuccess) {
+            update(
+                LocationSimulationState(
+                    status = if (snapshot.completed) LocationSimulationStatus.IDLE else LocationSimulationStatus.ACTIVE,
+                    mode = LocationSimulationMode.ROUTE,
+                    activeCoordinate = snapshot.coordinate,
+                    activeLabel = label,
+                    routeProgress = snapshot.progress,
+                    speedMetersPerSecond = snapshot.speedMetersPerSecond,
+                    bearingDegrees = snapshot.bearingDegrees,
+                    remainingSeconds = snapshot.remainingSeconds,
+                    errorMessage = null
+                )
+            )
+        } else {
+            val err = res.exceptionOrNull()
+            val status = if (err is SecurityException) {
+                LocationSimulationStatus.PERMISSION_REQUIRED
+            } else {
+                LocationSimulationStatus.ERROR
+            }
+            val msg = if (err is SecurityException) {
+                "Enable Developer Options → Select mock location app → OmniShizuku."
+            } else {
+                err?.message ?: "Failed to publish route location."
+            }
+            update(LocationSimulationState(status = status, mode = LocationSimulationMode.ROUTE, errorMessage = msg))
+        }
+    }
+
     fun pause() {
         if (_state.value.status == LocationSimulationStatus.ACTIVE) {
             update(_state.value.copy(status = LocationSimulationStatus.PAUSED))
@@ -438,6 +533,7 @@ class LocationSimulationController(
 
     private fun update(next: LocationSimulationState): LocationSimulationState {
         _state.value = next
+        LocationSimulationStateStore.update(next)
         return next
     }
 }

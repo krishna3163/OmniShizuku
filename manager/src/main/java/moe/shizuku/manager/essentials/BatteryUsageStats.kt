@@ -50,7 +50,7 @@ data class BatteryUsageSnapshot(
  * Never fabricates screen-on/off, mAh, or per-app numbers.
  */
 object BatteryUsageReader {
-    private const val SHELL_TIMEOUT_MS = 10_000L
+    private const val SHELL_TIMEOUT_MS = 20_000L
     private const val POLL_INTERVAL_MS = 25L
     private const val STREAM_JOIN_MS = 1_000L
 
@@ -60,14 +60,28 @@ object BatteryUsageReader {
     private val SCREEN_ON_REGEX = Regex("""Screen on:\s*([0-9dhms ]+?)(\s*\(|$)""", RegexOption.IGNORE_CASE)
     private val PLUGGED_IN_REGEX = Regex("""Time on plugged:\s*([0-9dhms ]+?)(\s*\(|$)""", RegexOption.IGNORE_CASE)
     private val DISCHARGE_MAH_REGEX = Regex("""Discharge:\s*([0-9]+(?:\.[0-9]+)?)\s*mAh""", RegexOption.IGNORE_CASE)
-    private val DISCHARGE_SCREEN_ON_MAH_REGEX = Regex("""Discharge step durations.*?|Amount discharged while screen on:\s*([0-9]+)""", RegexOption.IGNORE_CASE)
-    private val AMOUNT_DISCHARGED_ON_REGEX = Regex("""Amount discharged while screen on:\s*([0-9]+)""", RegexOption.IGNORE_CASE)
-    private val AMOUNT_DISCHARGED_OFF_REGEX = Regex("""Amount discharged while screen off:\s*([0-9]+)""", RegexOption.IGNORE_CASE)
-    private val UID_POWER_REGEX = Regex("""^\s*Uid\s+([A-Za-z0-9_]+):\s*([0-9]+(?:\.[0-9]+)?)(?:\s*\(([^)]*)\))?""")
-    private val PACKAGE_IN_UID_SECTION_REGEX = Regex("""^\s*u0a\d+:\s*""")
+    private val AMOUNT_DISCHARGED_ON_REGEX = Regex("""Amount discharged while screen on:\s*([0-9]+(?:\.[0-9]+)?)(?:\s*-\s*([0-9]+(?:\.[0-9]+)?))?""", RegexOption.IGNORE_CASE)
+    private val AMOUNT_DISCHARGED_OFF_REGEX = Regex("""Amount discharged while screen off:\s*([0-9]+(?:\.[0-9]+)?)(?:\s*-\s*([0-9]+(?:\.[0-9]+)?))?""", RegexOption.IGNORE_CASE)
+    private val HISTORY_TEMP_REGEX = Regex("""\btemp=(\d{2,4})\b""")
+    private val UID_POWER_REGEX = Regex("""^\s*(?:Uid\s+)?(u\d+[ai]\d+|\d+):\s*([0-9]+(?:\.[0-9]+)?)(?:\s*mAh)?(?:\s*\(([^)]*)\))?""", RegexOption.IGNORE_CASE)
+    private val PACKAGE_IN_UID_SECTION_REGEX = Regex("""^\s*(u\d+[ai]\d+|\d+):""")
     private val STATS_HEADER_REGEX = Regex("""Statistics since last charge:""", RegexOption.IGNORE_CASE)
     private val ESTIMATED_POWER_HEADER_REGEX = Regex("""Estimated power use \(mAh\):""", RegexOption.IGNORE_CASE)
-    private val TOTAL_POWER_LINE_REGEX = Regex("""^\s*(?:Capacity|Computed drain):\s*([0-9]+(?:\.[0-9]+)?)""", RegexOption.IGNORE_CASE)
+    private val TOTAL_POWER_LINE_REGEX = Regex("""^\s*(?:Capacity|Computed drain|Actual drain|Screen|Wifi|Bluetooth|Cellular|Cell|Idle|Phone|Radio|Audio|Video|Camera|Flashlight|Sensors|Gps|Gnss|Over-counted|Unaccounted|Ambient display|Memory|System):""", RegexOption.IGNORE_CASE)
+    private val UID_APK_OR_PROC_REGEX = Regex("""^\s*(?:Proc|Apk)\s+([A-Za-z0-9_]+(?:\.[A-Za-z0-9_]+)+)(?:[:\s]|$)""")
+    private val UID_SERVICE_REGEX = Regex("""^\s*Service\s+([A-Za-z0-9_]+(?:\.[A-Za-z0-9_]+)+)/""")
+    private val UID_USER_APP_REGEX = Regex("""^u(\d+)([ai])(\d+)$""", RegexOption.IGNORE_CASE)
+    private val SYSTEM_UID_LABELS = mapOf(
+        "1000" to "Android System",
+        "1001" to "Phone & Radio",
+        "1002" to "Bluetooth",
+        "1010" to "Wi-Fi",
+        "1013" to "Media Server",
+        "1027" to "NFC",
+        "1041" to "Audio Server",
+        "1046" to "Media Codec",
+        "2000" to "ADB Shell"
+    )
 
     fun readUsage(
         context: Context,
@@ -80,19 +94,39 @@ object BatteryUsageReader {
         val bootDeepSleepMs = (elapsedMs - uptimeMs).coerceAtLeast(0L)
 
         if (range == BatteryUsageRange.SINCE_BOOT) {
+            if (isShizukuAuthorized()) {
+                val rawBoot = runShizukuCommand("dumpsys batterystats")
+                if (!rawBoot.isNullOrBlank()) {
+                    val parsed = parseBatterystatsOutput(
+                        raw = rawBoot,
+                        capacityMah = stats.capacityMah ?: stats.designCapacityMah,
+                        fallbackDeepSleepMs = bootDeepSleepMs,
+                        fallbackDrain = drain,
+                        currentTempC = stats.temperatureCelsius.takeIf { it > 0f },
+                        packageLabelResolver = { pkg -> resolveAppLabel(context, pkg) },
+                        uidPackageResolver = { uid -> resolvePackageForUid(context, uid) }
+                    )
+                    return parsed.copy(
+                        sourceLabel = "Batterystats (since boot)",
+                        shizukuAvailable = true,
+                        timeOnBatteryMs = if (parsed.timeOnBatteryMs > 0L) parsed.timeOnBatteryMs else elapsedMs
+                    )
+                }
+            }
             return BatteryUsageSnapshot(
                 sourceLabel = "System uptime",
                 shizukuAvailable = isShizukuAuthorized(),
                 timeOnBatteryMs = elapsedMs,
-                screenOffMs = elapsedMs,
+                screenOnMs = 0L,
+                screenOffMs = 0L,
                 deepSleepMs = bootDeepSleepMs,
                 heldAwakeMs = uptimeMs,
                 activeDrainPerHour = drain.screenOnPercentPerHour,
                 idleDrainPerHour = drain.screenOffPercentPerHour,
                 overallDrainPerHour = drain.screenOnPercentPerHour ?: drain.screenOffPercentPerHour,
-                avgScreenOnTempC = stats.temperatureCelsius.takeIf { it > 0f },
+                avgScreenOnTempC = null,
                 avgScreenOffTempC = null,
-                note = "Deep sleep & held awake reflect real kernel counters since last boot."
+                note = "Authorize Shizuku to read full screen-on/off time and average temperature history since boot."
             )
         }
 
@@ -105,7 +139,8 @@ object BatteryUsageReader {
                     fallbackDeepSleepMs = bootDeepSleepMs,
                     fallbackDrain = drain,
                     currentTempC = stats.temperatureCelsius.takeIf { it > 0f },
-                    packageLabelResolver = { pkg -> resolveAppLabel(context, pkg) }
+                    packageLabelResolver = { pkg -> resolveAppLabel(context, pkg) },
+                    uidPackageResolver = { uid -> resolvePackageForUid(context, uid) }
                 )
                 return parsed.copy(shizukuAvailable = true)
             }
@@ -149,7 +184,8 @@ object BatteryUsageReader {
         fallbackDeepSleepMs: Long = 0L,
         fallbackDrain: DrainRates = DrainRates(null, null, 0),
         currentTempC: Float? = null,
-        packageLabelResolver: (String) -> String = { it }
+        packageLabelResolver: (String) -> String = { it },
+        uidPackageResolver: (String) -> String? = { null }
     ): BatteryUsageSnapshot {
         val lines = raw.lines()
         val statsStartIdx = lines.indexOfFirst { STATS_HEADER_REGEX.containsMatchIn(it) }.let {
@@ -166,17 +202,18 @@ object BatteryUsageReader {
         var amountOffPct: Float? = null
 
         val uidPackages = mutableMapOf<String, String>()
-        val rawUidPower = mutableListOf<Pair<String, Double>>()
+        val rawUidPowerMap = linkedMapOf<String, Double>()
         var inEstimatedPower = false
         var currentUidKey: String? = null
 
         for (line in lines) {
-            if (PACKAGE_IN_UID_SECTION_REGEX.containsMatchIn(line)) {
-                currentUidKey = line.trim().removeSuffix(":")
-            } else if (currentUidKey != null && line.trim().startsWith("Proc ")) {
-                val procName = line.trim().removePrefix("Proc ").substringBefore(":").substringBefore(" ").trim()
-                if (procName.contains(".") && !uidPackages.containsKey(currentUidKey!!)) {
-                    uidPackages[currentUidKey!!] = procName
+            val uidHeader = PACKAGE_IN_UID_SECTION_REGEX.find(line)
+            if (uidHeader != null && !line.trimStart().startsWith("Uid ")) {
+                currentUidKey = uidHeader.groupValues[1]
+            } else if (currentUidKey != null && !uidPackages.containsKey(currentUidKey!!)) {
+                val pkgMatch = UID_APK_OR_PROC_REGEX.find(line) ?: UID_SERVICE_REGEX.find(line)
+                if (pkgMatch != null) {
+                    uidPackages[currentUidKey!!] = pkgMatch.groupValues[1]
                 }
             }
         }
@@ -208,13 +245,13 @@ object BatteryUsageReader {
                 }
             }
             if (amountOnPct == null) {
-                AMOUNT_DISCHARGED_ON_REGEX.find(line)?.groupValues?.get(1)?.toFloatOrNull()?.let {
-                    amountOnPct = it
+                AMOUNT_DISCHARGED_ON_REGEX.find(line)?.let { m ->
+                    amountOnPct = parseDischargedValue(m.groupValues[1], m.groupValues.getOrNull(2))
                 }
             }
             if (amountOffPct == null) {
-                AMOUNT_DISCHARGED_OFF_REGEX.find(line)?.groupValues?.get(1)?.toFloatOrNull()?.let {
-                    amountOffPct = it
+                AMOUNT_DISCHARGED_OFF_REGEX.find(line)?.let { m ->
+                    amountOffPct = parseDischargedValue(m.groupValues[1], m.groupValues.getOrNull(2))
                 }
             }
 
@@ -224,17 +261,18 @@ object BatteryUsageReader {
             }
             if (inEstimatedPower) {
                 if (line.isBlank()) {
-                    if (rawUidPower.isNotEmpty()) inEstimatedPower = false
+                    if (rawUidPowerMap.isNotEmpty()) inEstimatedPower = false
                     continue
                 }
                 val match = UID_POWER_REGEX.find(line)
                 if (match != null) {
                     val uid = match.groupValues[1]
                     val mah = match.groupValues[2].toDoubleOrNull() ?: 0.0
-                    if (mah > 0.1 && !uid.equals("0", ignoreCase = true)) {
-                        rawUidPower += uid to mah
+                    if (mah > 0.01 && !uid.equals("0", ignoreCase = true)) {
+                        val prev = rawUidPowerMap[uid] ?: 0.0
+                        if (mah > prev) rawUidPowerMap[uid] = mah
                     }
-                } else if (rawUidPower.isNotEmpty() && !TOTAL_POWER_LINE_REGEX.containsMatchIn(line) && !line.startsWith(" ")) {
+                } else if (rawUidPowerMap.isNotEmpty() && !TOTAL_POWER_LINE_REGEX.containsMatchIn(line) && !line.startsWith(" ")) {
                     inEstimatedPower = false
                 }
             }
@@ -267,21 +305,26 @@ object BatteryUsageReader {
             totalPct / (timeOnBatteryMs / 3_600_000f)
         } else activeDrainPerHour ?: idleDrainPerHour
 
-        val totalAppMah = rawUidPower.sumOf { it.second }.coerceAtLeast(0.01)
-        val topApps = rawUidPower
-            .sortedByDescending { it.second }
+        val totalAppMah = rawUidPowerMap.values.sum().coerceAtLeast(0.01)
+        val topApps = rawUidPowerMap.entries
+            .sortedByDescending { it.value }
             .take(15)
             .map { (uid, mah) ->
-                val pkg = uidPackages[uid] ?: uid
-                val label = if (pkg.contains(".")) packageLabelResolver(pkg) else uid
+                val pkg = uidPackages[uid] ?: uidPackageResolver(uid) ?: uid
+                val label = when {
+                    SYSTEM_UID_LABELS.containsKey(uid) && !pkg.contains(".") -> SYSTEM_UID_LABELS[uid]!!
+                    pkg.contains(".") -> packageLabelResolver(pkg)
+                    else -> SYSTEM_UID_LABELS[uid] ?: uid
+                }
                 AppBatteryUsage(
-                    packageName = pkg,
+                    packageName = if (pkg.contains(".")) pkg else label,
                     appName = label,
                     estimatedMah = mah,
                     sharePercent = ((mah / totalAppMah) * 100.0).toFloat().coerceIn(0f, 100f)
                 )
             }
 
+        val (parsedOnTempC, parsedOffTempC) = parseAverageTemperatures(lines)
         return BatteryUsageSnapshot(
             sourceLabel = "Shizuku batterystats",
             shizukuAvailable = true,
@@ -298,14 +341,51 @@ object BatteryUsageReader {
             activeDrainPerHour = activeDrainPerHour,
             idleDrainPerHour = idleDrainPerHour,
             overallDrainPerHour = overallDrainPerHour,
-            avgScreenOnTempC = currentTempC,
-            avgScreenOffTempC = null,
+            avgScreenOnTempC = parsedOnTempC ?: currentTempC,
+            avgScreenOffTempC = parsedOffTempC,
             totalDischargeMah = totalDischargeMah,
             topApps = topApps,
             note = if (timeOnBatteryMs == 0L) {
                 "Android batterystats had no unplugged history yet."
             } else null
         )
+    }
+
+    private fun parseDischargedValue(lowRaw: String, highRaw: String?): Float? {
+        val low = lowRaw.toFloatOrNull() ?: return null
+        val high = highRaw?.takeIf { it.isNotBlank() }?.toFloatOrNull()
+        return if (high != null) (low + high) / 2f else low
+    }
+
+    /**
+     * Averages real battery temperature samples (`temp=310` => 31.0°C) from
+     * `dumpsys batterystats` history lines, bucketed by `+screen` / `-screen` state.
+     */
+    internal fun parseAverageTemperatures(lines: List<String>): Pair<Float?, Float?> {
+        var screenOn = false
+        var onSum = 0.0
+        var onCount = 0
+        var offSum = 0.0
+        var offCount = 0
+        val screenOnToken = Regex("""(?<!\S)\+screen(?!\S)""")
+        val screenOffToken = Regex("""(?<!\S)-screen(?!\S)""")
+        for (line in lines) {
+            if (screenOnToken.containsMatchIn(line)) screenOn = true
+            else if (screenOffToken.containsMatchIn(line)) screenOn = false
+            val rawTemp = HISTORY_TEMP_REGEX.find(line)?.groupValues?.get(1)?.toDoubleOrNull() ?: continue
+            val tempC = rawTemp / 10.0
+            if (tempC !in 0.0..85.0) continue
+            if (screenOn) {
+                onSum += tempC
+                onCount++
+            } else {
+                offSum += tempC
+                offCount++
+            }
+        }
+        val avgOn = if (onCount > 0) (onSum / onCount).toFloat() else null
+        val avgOff = if (offCount > 0) (offSum / offCount).toFloat() else null
+        return avgOn to avgOff
     }
 
     private fun isShizukuAuthorized(): Boolean = runCatching {
@@ -341,10 +421,11 @@ object BatteryUsageReader {
                     break
                 } catch (_: IllegalThreadStateException) {
                     Thread.sleep(POLL_INTERVAL_MS)
-                } catch (e: IllegalStateException) {
-                    val msg = e.message.orEmpty()
+                } catch (e: RuntimeException) {
+                    val msg = (e.message.orEmpty() + " " + e.cause?.message.orEmpty())
                     if (msg.contains("hasn't exited", ignoreCase = true) ||
-                        msg.contains("not exited", ignoreCase = true)
+                        msg.contains("not exited", ignoreCase = true) ||
+                        msg.contains("still running", ignoreCase = true)
                     ) {
                         Thread.sleep(POLL_INTERVAL_MS)
                     } else {
@@ -361,6 +442,25 @@ object BatteryUsageReader {
         } catch (_: Exception) {
             null
         }
+    }
+
+    internal fun uidTokenToNumericUid(uidToken: String): Int? {
+        val m = UID_USER_APP_REGEX.matchEntire(uidToken.trim())
+        if (m != null) {
+            val userId = m.groupValues[1].toIntOrNull() ?: return null
+            val kind = m.groupValues[2].lowercase()
+            val appId = m.groupValues[3].toIntOrNull() ?: return null
+            return if (kind == "a") userId * 100_000 + 10_000 + appId else userId * 100_000 + 99_000 + appId
+        }
+        return uidToken.trim().toIntOrNull()
+    }
+
+    private fun resolvePackageForUid(context: Context, uidToken: String): String? {
+        val numericUid = uidTokenToNumericUid(uidToken) ?: return null
+        return runCatching {
+            val pkgs = context.packageManager.getPackagesForUid(numericUid)
+            pkgs?.firstOrNull()
+        }.getOrNull()
     }
 
     private fun resolveAppLabel(context: Context, packageName: String): String {

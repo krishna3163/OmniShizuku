@@ -23,6 +23,7 @@ import androidx.core.graphics.drawable.IconCompat
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
+import moe.shizuku.manager.R
 import moe.shizuku.manager.labs.common.ExecutionMode
 import moe.shizuku.manager.labs.common.LabCapability
 import moe.shizuku.manager.labs.common.LabCapabilityDetector
@@ -194,6 +195,21 @@ object FreezerRepository {
             FreezeMethod.DISABLE_USER -> "pm disable-user --user 0 $packageName"
             FreezeMethod.SUSPEND -> "pm suspend $packageName"
             FreezeMethod.DEVICE_OWNER_HIDE -> "pm disable-user --user 0 $packageName"
+        }
+
+        // Suspend: try the dialog-with-Unfreeze-button path first, fall back to `pm suspend`.
+        if (method == FreezeMethod.SUSPEND) {
+            val ok = withContext(Dispatchers.IO) {
+                SuspendDialogApi.suspendWithUnfreezeButton(
+                    packageName = packageName,
+                    unfreezeLabel = context.getString(R.string.freezer_unfreeze_button),
+                    message = context.getString(R.string.freezer_suspended_message)
+                )
+            }
+            if (ok) {
+                recordFreezeState(context, packageName, wasEnabled)
+                return LabOperationResult.Success(Unit, "Frozen $packageName", ExecutionMode.SHIZUKU)
+            }
         }
 
         val result = LabOperationEngine.runPrivilegedShell(

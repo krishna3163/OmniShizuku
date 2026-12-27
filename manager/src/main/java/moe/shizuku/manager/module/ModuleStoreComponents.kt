@@ -65,6 +65,12 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import moe.shizuku.manager.authorization.AuthorizationManager
+import moe.shizuku.manager.module.postinstall.AppLaunchManager
+import moe.shizuku.manager.module.postinstall.InstalledPackageDetector
+import moe.shizuku.manager.module.postinstall.PostInstallActionResolver
+import moe.shizuku.manager.module.postinstall.PostInstallActionType
+import moe.shizuku.manager.module.postinstall.StoreInstallationState
+import moe.shizuku.manager.module.postinstall.StorePackageType
 import moe.shizuku.manager.ui.component.rowKey
 import moe.shizuku.manager.ui.component.AppIcon
 import moe.shizuku.manager.ui.component.CollapsingScrollHeader
@@ -276,7 +282,27 @@ fun StoreCategoryView(
                 verticalArrangement = Arrangement.spacedBy(OmniSpacing.Md)
             ) {
                 items(filtered, key = { it.id }) { item ->
-                    val isInstalled = installedModuleIds.any { id -> item.title.contains(id, true) }
+                    val matchedModuleId = installedModuleIds.firstOrNull { id -> item.title.contains(id, true) }
+                    val pkgType = when {
+                        item.categorySlug == MagiskModuleStore.CAT_AXMANAGER_PLUGIN -> StorePackageType.AX_PLUGIN_INTERNAL
+                        item.categorySlug == MagiskModuleStore.CAT_ROOT_MODULES -> StorePackageType.MAGISK_MODULE
+                        else -> StorePackageType.ROOT_MODULE
+                    }
+                    val resolvedState = if (matchedModuleId != null) {
+                        val companionState = InstalledPackageDetector.resolveApkState(context, matchedModuleId)
+                        if (companionState is StoreInstallationState.InstalledLaunchable) {
+                            companionState
+                        } else {
+                            StoreInstallationState.InstalledModule(
+                                moduleId = matchedModuleId,
+                                packageType = pkgType,
+                                requiresReboot = pkgType == StorePackageType.MAGISK_MODULE
+                            )
+                        }
+                    } else {
+                        StoreInstallationState.NotInstalled
+                    }
+                    val postAction = PostInstallActionResolver.resolve(resolvedState)
                     val unified = UnifiedStoreItem(
                         id = item.id.toString(),
                         title = item.title,
@@ -286,16 +312,26 @@ fun StoreCategoryView(
                         compatibility = if (item.categorySlug == MagiskModuleStore.CAT_ROOT_MODULES) "Root / Magisk / KernelSU" else "Shizuku / ADB",
                         iconUrl = item.imageUrl,
                         projectUrl = item.link,
-                        installed = isInstalled
+                        installed = matchedModuleId != null
                     )
                     UnifiedStoreItemCard(
                         item = unified,
                         onOpenDetails = { selectedItem = item },
                         onInstallOrUpdate = {
-                            if (AxCatalogReliability.isDirectPluginZipUrl(item.link)) {
-                                startInAppInstall(item)
-                            } else {
-                                selectedItem = item
+                            when (postAction.type) {
+                                PostInstallActionType.OPEN ->
+                                    postAction.targetPackage?.let { AppLaunchManager.launchApp(context, it) }
+                                PostInstallActionType.APP_INFO ->
+                                    postAction.targetPackage?.let { AppLaunchManager.openAppInfo(context, it) }
+                                PostInstallActionType.MANAGE,
+                                PostInstallActionType.REBOOT_REQUIRED -> selectedItem = item
+                                else -> {
+                                    if (AxCatalogReliability.isDirectPluginZipUrl(item.link)) {
+                                        startInAppInstall(item)
+                                    } else {
+                                        selectedItem = item
+                                    }
+                                }
                             }
                         }
                     )

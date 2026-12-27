@@ -93,11 +93,6 @@ fun OmniPlusSettingsScreen(onBack: () -> Unit) {
                         Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back")
                     }
                 },
-                actions = {
-                    IconButton(onClick = { showWhatsNew = true }) {
-                        Icon(Icons.Outlined.AutoAwesome, contentDescription = "What's New")
-                    }
-                }
             )
         }
     ) { padding ->

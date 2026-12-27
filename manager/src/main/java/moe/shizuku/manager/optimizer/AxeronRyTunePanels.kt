@@ -61,7 +61,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import moe.shizuku.manager.ui.theme.OmniShapes
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
@@ -722,9 +724,35 @@ private fun AppOpsQuickSheet(
 ) {
     val scope = rememberCoroutineScope()
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val context = LocalContext.current
+    var query by remember { mutableStateOf("") }
     var packageName by remember { mutableStateOf("") }
+    var selectedAppName by remember { mutableStateOf("") }
+    var installedApps by remember { mutableStateOf<List<Pair<String, String>>>(emptyList()) }
     var ops by remember { mutableStateOf<List<AxeronAppOpEntry>>(emptyList()) }
     var loading by remember { mutableStateOf(false) }
+
+    LaunchedEffect(Unit) {
+        installedApps = withContext(Dispatchers.IO) {
+            runCatching {
+                val pm = context.packageManager
+                pm.getInstalledApplications(0)
+                    .map { app -> app.packageName to (pm.getApplicationLabel(app).toString().ifBlank { app.packageName }) }
+                    .sortedBy { it.second.lowercase() }
+            }.getOrDefault(emptyList())
+        }
+    }
+
+    val matchingApps = remember(query, installedApps, packageName) {
+        val q = query.trim().lowercase()
+        if (q.isEmpty() || q == packageName.lowercase()) {
+            emptyList()
+        } else {
+            installedApps.filter { (pkg, label) ->
+                label.lowercase().contains(q) || pkg.lowercase().contains(q)
+            }.take(6)
+        }
+    }
 
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
         Column(
@@ -741,10 +769,14 @@ private fun AppOpsQuickSheet(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 OutlinedTextField(
-                    value = packageName,
-                    onValueChange = { packageName = it.trim() },
-                    label = { Text("Package name") },
-                    placeholder = { Text("com.example.app") },
+                    value = query,
+                    onValueChange = {
+                        query = it
+                        packageName = it.trim()
+                        selectedAppName = installedApps.firstOrNull { (pkg, _) -> pkg == it.trim() }?.second ?: ""
+                    },
+                    label = { Text("App name or package") },
+                    placeholder = { Text("WhatsApp or com.whatsapp") },
                     singleLine = true,
                     modifier = Modifier.weight(1f)
                 )
@@ -760,6 +792,44 @@ private fun AppOpsQuickSheet(
                 ) {
                     Text("Load")
                 }
+            }
+            if (matchingApps.isNotEmpty()) {
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 180.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    items(matchingApps, key = { it.first }) { (pkg, label) ->
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainerLow,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    packageName = pkg
+                                    selectedAppName = label
+                                    query = pkg
+                                    scope.launch {
+                                        loading = true
+                                        ops = AxeronRyTuneEngine.getAppOps(pkg)
+                                        loading = false
+                                    }
+                                }
+                        ) {
+                            Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+                                Text(label, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                                Text(pkg, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                            }
+                        }
+                    }
+                }
+            } else if (selectedAppName.isNotBlank() && packageName.isNotBlank()) {
+                Text(
+                    "$selectedAppName / $packageName",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.primary
+                )
             }
 
             if (loading) {
