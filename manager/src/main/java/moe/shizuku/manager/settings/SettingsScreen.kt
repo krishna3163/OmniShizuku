@@ -1052,75 +1052,104 @@ fun SettingsScreen(
                     bottomInset = 112.dp,
                     listState = listState
                 ) {
-                    item {
-                        SettingsGroup(title = "") {
-                            SettingsSection.entries.forEachIndexed { index, section ->
-                                if (index > 0) GroupDivider()
-                                SettingsRow(
-                                    icon = section.iconRes,
-                                    title = stringResource(section.titleRes),
-                                    summary = stringResource(section.summaryRes),
-                                    onClick = {
-                                        val fragActivity = context as? androidx.fragment.app.FragmentActivity
-                                        if (fragActivity != null && section == SettingsSection.DEVICE_OWNER) {
-                                            moe.shizuku.manager.security.AuthManager.executeWithAuth(
-                                                activity = fragActivity,
-                                                action = moe.shizuku.manager.security.SecuritySettings.ProtectedAction.DEVICE_OWNER,
-                                                title = context.getString(R.string.security_auth_prompt_title),
-                                                subtitle = context.getString(R.string.security_auth_prompt_device_owner)
-                                            ) {
-                                                nav = SettingsNav.Section(section)
-                                            }
-                                        } else if (fragActivity != null && section == SettingsSection.SECURITY && moe.shizuku.manager.security.SecuritySettings.isAuthEnabled) {
-                                            moe.shizuku.manager.security.AuthManager.executeWithAuth(
-                                                activity = fragActivity,
-                                                action = moe.shizuku.manager.security.SecuritySettings.ProtectedAction.APP_OPEN,
-                                                title = context.getString(R.string.security_auth_prompt_title),
-                                                subtitle = context.getString(R.string.settings_security_title)
-                                            ) {
-                                                nav = SettingsNav.Section(section)
-                                            }
-                                        } else {
-                                            nav = SettingsNav.Section(section)
-                                        }
-                                    },
-                                    trailing = {
-                                        Icon(
-                                            imageVector = Icons.Rounded.ChevronRight,
-                                            contentDescription = null,
-                                            tint = MaterialTheme.colorScheme.primary
-                                        )
-                                    }
-                                )
+                    fun openSection(section: SettingsSection) {
+                        val fragActivity = context as? androidx.fragment.app.FragmentActivity
+                        if (fragActivity != null && section == SettingsSection.DEVICE_OWNER) {
+                            moe.shizuku.manager.security.AuthManager.executeWithAuth(
+                                activity = fragActivity,
+                                action = moe.shizuku.manager.security.SecuritySettings.ProtectedAction.DEVICE_OWNER,
+                                title = context.getString(R.string.security_auth_prompt_title),
+                                subtitle = context.getString(R.string.security_auth_prompt_device_owner)
+                            ) {
+                                nav = SettingsNav.Section(section)
+                            }
+                        } else if (fragActivity != null && section == SettingsSection.SECURITY && moe.shizuku.manager.security.SecuritySettings.isAuthEnabled) {
+                            moe.shizuku.manager.security.AuthManager.executeWithAuth(
+                                activity = fragActivity,
+                                action = moe.shizuku.manager.security.SecuritySettings.ProtectedAction.APP_OPEN,
+                                title = context.getString(R.string.security_auth_prompt_title),
+                                subtitle = context.getString(R.string.settings_security_title)
+                            ) {
+                                nav = SettingsNav.Section(section)
+                            }
+                        } else {
+                            nav = SettingsNav.Section(section)
+                        }
+                    }
+
+                    item(key = "settings_group_general") {
+                        SettingsGroup(title = "GENERAL") {
+                            SettingsHubRow(SettingsSection.APPLICATION.iconRes, "Application", "Boot start, watchdog & connection") {
+                                openSection(SettingsSection.APPLICATION)
                             }
                             GroupDivider()
-                            SettingsRow(
-                                icon = R.drawable.ic_settings_outline_24dp,
-                                title = "Plus Suite & Experimental",
-                                summary = "Startup, watchdog, root compatibility & experimental tweaks",
-                                onClick = { nav = SettingsNav.PlusSuite },
-                                trailing = {
-                                    Icon(
-                                        imageVector = Icons.Rounded.ChevronRight,
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.primary
-                                    )
-                                }
-                            )
+                            SettingsHubRow(SettingsSection.APPEARANCE.iconRes, "Appearance", "Language, themes & colors") {
+                                openSection(SettingsSection.APPEARANCE)
+                            }
                             GroupDivider()
-                            SettingsRow(
-                                icon = R.drawable.ic_security_24dp,
-                                title = "Hiding & App Visibility",
-                                summary = "Hide apps, packages, developer options & debugging signals",
-                                onClick = { nav = SettingsNav.Hiding },
-                                trailing = {
-                                    Icon(
-                                        imageVector = Icons.Rounded.ChevronRight,
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.primary
-                                    )
-                                }
-                            )
+                            SettingsHubRow(SettingsSection.SECURITY.iconRes, "Security", "Biometric authentication & protection") {
+                                openSection(SettingsSection.SECURITY)
+                            }
+                            GroupDivider()
+                            SettingsHubRow(SettingsSection.UPDATES.iconRes, "Update", "App updates & module catalog") {
+                                openSection(SettingsSection.UPDATES)
+                            }
+                        }
+                    }
+
+                    item(key = "settings_group_device_system") {
+                        SettingsGroup(title = "DEVICE & SYSTEM") {
+                            SettingsHubRow(SettingsSection.DEVICE_OWNER.iconRes, "Device Owner", "Ownership, delegation & privileges") {
+                                openSection(SettingsSection.DEVICE_OWNER)
+                            }
+                            GroupDivider()
+                            SettingsHubRow(SettingsSection.MODULES.iconRes, "Modules", "Access mode & background actions") {
+                                openSection(SettingsSection.MODULES)
+                            }
+                            GroupDivider()
+                            SettingsHubRow(R.drawable.ic_security_24dp, "Hiding & App Visibility", "Apps, packages & debugging signals") {
+                                nav = SettingsNav.Hiding
+                            }
+                        }
+                    }
+
+                    item(key = "settings_group_intelligence_search") {
+                        SettingsGroup(title = "INTELLIGENCE & SEARCH") {
+                            SettingsHubRow(SettingsSection.AI.iconRes, "Compute Console", "AI providers & recommendations") {
+                                openSection(SettingsSection.AI)
+                            }
+                            GroupDivider()
+                            SettingsHubRow(SettingsSection.SEARCH.iconRes, "Universal Search", "AI-powered search engines") {
+                                openSection(SettingsSection.SEARCH)
+                            }
+                        }
+                    }
+
+                    item(key = "settings_group_tools_automation") {
+                        SettingsGroup(title = "TOOLS & AUTOMATION") {
+                            SettingsHubRow(SettingsSection.BACKUPS.iconRes, "Backups", "Backup & restore settings") {
+                                openSection(SettingsSection.BACKUPS)
+                            }
+                            GroupDivider()
+                            SettingsHubRow(SettingsSection.AUTOMATION.iconRes, "Automation", "Tasker, MacroDroid & broadcast intents") {
+                                openSection(SettingsSection.AUTOMATION)
+                            }
+                            GroupDivider()
+                            SettingsHubRow(SettingsSection.EXTRAS.iconRes, "Extras", "Accessibility, diagnostics & experiments") {
+                                openSection(SettingsSection.EXTRAS)
+                            }
+                        }
+                    }
+
+                    item(key = "settings_group_advanced_about") {
+                        SettingsGroup(title = "ADVANCED & ABOUT") {
+                            SettingsHubRow(R.drawable.ic_settings_outline_24dp, "Plus Suite & Experimental", "Advanced tweaks & compatibility") {
+                                nav = SettingsNav.PlusSuite
+                            }
+                            GroupDivider()
+                            SettingsHubRow(SettingsSection.ABOUT.iconRes, "About OmniShizuku", "Version, licenses & links") {
+                                openSection(SettingsSection.ABOUT)
+                            }
                         }
                     }
                 }
@@ -3204,5 +3233,27 @@ private fun ChoiceDialog(
         },
         containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         shape = OmniShapes.Dialog
+    )
+}
+
+@Composable
+private fun SettingsHubRow(
+    @DrawableRes iconRes: Int,
+    title: String,
+    summary: String,
+    onClick: () -> Unit
+) {
+    SettingsRow(
+        icon = iconRes,
+        title = title,
+        summary = summary,
+        onClick = onClick,
+        trailing = {
+            Icon(
+                imageVector = Icons.Rounded.ChevronRight,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary
+            )
+        }
     )
 }
