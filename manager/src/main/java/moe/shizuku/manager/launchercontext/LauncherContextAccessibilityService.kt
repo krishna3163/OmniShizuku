@@ -1,10 +1,17 @@
 package moe.shizuku.manager.launchercontext
 
 import android.accessibilityservice.AccessibilityService
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.ApplicationInfo
+import android.content.pm.LauncherApps
 import android.content.pm.PackageManager
+import android.os.Process
+import androidx.core.content.ContextCompat
+import moe.shizuku.manager.security.AuthManager
+import moe.shizuku.manager.security.SecuritySettings
 import android.graphics.Color
 import android.graphics.PixelFormat
 import android.graphics.drawable.GradientDrawable
@@ -51,15 +58,40 @@ class LauncherContextAccessibilityService : AccessibilityService() {
     private var bar: View? = null
     private val hideBar = Runnable { dismissBar() }
 
+    private val packageChangeReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            applyLauncherRegistration()
+        }
+    }
+    private var receiverRegistered = false
+
     override fun onServiceConnected() {
         super.onServiceConnected()
-        val launchers = launcherPackages(this)
-        // Narrow the registration from "every app" to the launcher(s) only.
-        val info = serviceInfo
-        if (info != null && launchers.isNotEmpty()) {
-            info.packageNames = launchers.toTypedArray()
-            setServiceInfo(info)
+        applyLauncherRegistration()
+        // A launcher installed, removed or changed later must be picked up without a reconnect.
+        val filter = IntentFilter().apply {
+            addAction(Intent.ACTION_PACKAGE_ADDED)
+            addAction(Intent.ACTION_PACKAGE_REMOVED)
+            addAction(Intent.ACTION_PACKAGE_CHANGED)
+            addAction(Intent.ACTION_PACKAGE_REPLACED)
+            addDataScheme("package")
         }
+        if (!receiverRegistered) {
+            ContextCompat.registerReceiver(this, packageChangeReceiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
+            receiverRegistered = true
+        }
+    }
+
+    /**
+     * Narrows delivery from "every app" to the launcher packages. When no launcher is found the
+     * registration stays unrestricted, so every event is still checked against the launcher set
+     * in [onAccessibilityEvent] before any of its text is read.
+     */
+    private fun applyLauncherRegistration() {
+        val launchers = launcherPackages(this)
+        val info = serviceInfo ?: return
+        info.packageNames = if (launchers.isNotEmpty()) launchers.toTypedArray() else null
+        setServiceInfo(info)
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
@@ -80,6 +112,10 @@ class LauncherContextAccessibilityService : AccessibilityService() {
     }
 
     override fun onDestroy() {
+        if (receiverRegistered) {
+            runCatching { unregisterReceiver(packageChangeReceiver) }
+            receiverRegistered = false
+        }
         dismissBar()
         scope.cancel()
         super.onDestroy()
@@ -177,7 +213,32 @@ class LauncherContextAccessibilityService : AccessibilityService() {
         ).apply { marginStart = dp(6) }
     }
 
+    /** Opens OmniShizuku itself, where its own lock (PIN, biometrics, confirmations) applies. */
+    private fun openManagerForConfirmation() {
+        toast(getString(R.string.launcher_context_locked))
+        val launch = packageManager.getLaunchIntentForPackage(packageName) ?: return
+        launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        runCatching { startActivity(launch) }
+    }
+
+    private fun freezeNeedsManager(info: ApplicationInfo): Boolean {
+        val security = runCatching { FreezerRepository.loadState(this).securityConfig }.getOrNull()
+            ?: return true
+        val isSystem = (info.flags and ApplicationInfo.FLAG_SYSTEM) != 0
+        return security.pinEnabled || security.biometricEnabled || (isSystem && security.confirmSystemApps)
+    }
+
+    private fun accessNeedsManager(): Boolean {
+        val action = SecuritySettings.ProtectedAction.PERMISSIONS
+        return SecuritySettings.isActionProtected(action) && !AuthManager.isActionAuthenticatedInSession(action)
+    }
+
     private fun runFreeze(targetPackage: String, frozen: Boolean) {
+        val info = runCatching { packageManager.getApplicationInfo(targetPackage, 0) }.getOrNull()
+        if (info == null || freezeNeedsManager(info)) {
+            openManagerForConfirmation()
+            return
+        }
         scope.launch {
             val result = withContext(Dispatchers.IO) {
                 if (frozen) FreezerRepository.defrostPackage(this@LauncherContextAccessibilityService, targetPackage)
@@ -192,18 +253,26 @@ class LauncherContextAccessibilityService : AccessibilityService() {
     }
 
     private fun runAccess(targetPackage: String, uid: Int, granted: Boolean) {
+        if (accessNeedsManager()) {
+            openManagerForConfirmation()
+            return
+        }
         scope.launch {
             val message = withContext(Dispatchers.IO) {
                 if (!runCatching { Shizuku.pingBinder() }.getOrDefault(false)) {
                     return@withContext getString(R.string.launcher_context_service_not_running)
                 }
                 try {
-                    if (granted) AuthorizationManager.revoke(targetPackage, uid)
+                    val changed = if (granted) AuthorizationManager.revoke(targetPackage, uid)
                     else AuthorizationManager.grant(targetPackage, uid)
-                    getString(
-                        if (granted) R.string.launcher_context_access_revoked
-                        else R.string.launcher_context_access_granted
-                    )
+                    if (!changed) {
+                        getString(R.string.launcher_context_failed)
+                    } else {
+                        getString(
+                            if (granted) R.string.launcher_context_access_revoked
+                            else R.string.launcher_context_access_granted
+                        )
+                    }
                 } catch (_: SecurityException) {
                     getString(R.string.launcher_context_not_allowed)
                 } catch (_: Throwable) {
@@ -261,6 +330,21 @@ class LauncherContextAccessibilityService : AccessibilityService() {
                 .map { it.lowercase() }
                 .toSet()
             if (names.isEmpty()) return null
+            val apps = context.getSystemService(Context.LAUNCHER_APPS_SERVICE) as? LauncherApps
+            val profiles = runCatching { apps?.profiles }.getOrNull().orEmpty()
+            if (apps != null && profiles.size > 1) {
+                // Work or clone profiles: the same label can belong to another profile's copy and
+                // the event does not say which icon was pressed. Act only when exactly one copy
+                // matches across all profiles, and only when that copy is in this user's profile.
+                val found = mutableSetOf<Pair<String, android.os.UserHandle>>()
+                for (profile in profiles) {
+                    val list = runCatching { apps.getActivityList(null, profile) }.getOrNull() ?: return null
+                    list.filter { it.label.toString().trim().lowercase() in names }
+                        .forEach { found.add(it.applicationInfo.packageName to profile) }
+                }
+                val only = found.singleOrNull() ?: return null
+                return if (only.second == Process.myUserHandle()) only.first else null
+            }
             val pm = context.packageManager
             val launcher = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
             val matches = pm.queryIntentActivities(launcher, 0)
