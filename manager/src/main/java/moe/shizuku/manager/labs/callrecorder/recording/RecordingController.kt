@@ -87,6 +87,10 @@ object RecordingController {
         _notice.value = null
     }
 
+    fun reportBackgroundStartBlocked() {
+        _notice.value = "Android blocked automatic mic recording from background. Open Call Recorder or start manually."
+    }
+
     fun clearError() {
         if (_state.value is RecordingState.Error) {
             _state.value = RecordingState.Idle

@@ -12,6 +12,7 @@ import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
+import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import kotlinx.coroutines.CoroutineScope
@@ -191,9 +192,14 @@ class CallRecordingForegroundService : Service() {
                         ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
                     )
                     return true
-                } catch (_: SecurityException) {
+                } catch (err: SecurityException) {
                     // Android 14–17 (API 34–37) blocks FGS microphone type when started from
                     // background without an eligible foreground/while-in-use exemption.
+                    Log.w(
+                        "CallRecordingFGS",
+                        "Microphone FGS promotion denied from background; recording cannot start automatically.",
+                        err
+                    )
                 }
             }
 
@@ -209,6 +215,7 @@ class CallRecordingForegroundService : Service() {
                 } else {
                     startForeground(NOTIFICATION_ID, notification)
                 }
+                RecordingController.reportBackgroundStartBlocked()
                 false
             } catch (_: SecurityException) {
                 false

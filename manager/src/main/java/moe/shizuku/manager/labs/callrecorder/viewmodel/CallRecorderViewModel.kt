@@ -134,6 +134,13 @@ class CallRecorderViewModel(application: Application) : AndroidViewModel(applica
             _availableStorageBytes.value = freeBytes
             _usedStorageBytes.value = usedBytes
 
+            // Keep call-detection state in sync with READ_PHONE_STATE permission changes.
+            if (!permissionManager.hasPhoneState()) {
+                CallDetectionManager.markUnavailable()
+            } else if (CallDetectionManager.state.value is CallDetectionState.Unavailable) {
+                CallDetectionManager.reset()
+            }
+
             // Revocation safety: stop active recording if RECORD_AUDIO disappeared
             if (!permissionManager.hasRecordAudio() && recordingState.value is RecordingState.Recording) {
                 withContext(Dispatchers.IO) {

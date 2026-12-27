@@ -192,8 +192,10 @@ fun DetailHost(
                         bottomPadding = 0.dp,
                         onBack = onBack
                     )
-                    Detail.SHELL -> ShellScreen(
+                    Detail.SHELL -> moe.shizuku.manager.shell.UnifiedTerminalScreen(
                         bottomPadding = 0.dp,
+                        initialSection = 0,
+                        initialBackend = moe.shizuku.manager.shell.ShellBackend.SHIZUKU,
                         onBack = onBack
                     )
                     Detail.HIDING -> HidingScreen(
@@ -348,7 +350,11 @@ fun DetailHost(
                     Detail.SMART_PIXELS -> moe.shizuku.manager.essentials.SmartPixelsScreen(bottomPadding = 0.dp, onBack = onBack)
                     Detail.POCKET_MODE -> moe.shizuku.manager.essentials.PocketModeScreen(bottomPadding = 0.dp, onBack = onBack)
                     Detail.SHUT_UP -> moe.shizuku.manager.essentials.ShutUpScreen(bottomPadding = 0.dp, onBack = onBack)
-                    Detail.TERMINAL -> TerminalScreen(onBack = onBack)
+                    Detail.TERMINAL -> moe.shizuku.manager.shell.UnifiedTerminalScreen(
+                        bottomPadding = 0.dp,
+                        initialSection = 1,
+                        onBack = onBack
+                    )
                     Detail.INTENTS -> IntentsScreen(onBack = onBack)
                     Detail.PERMISSIONS -> PermissionsScreen(onBack = onBack)
                     Detail.THEME_PATCHER -> ModularPluginHostScreen(
@@ -418,7 +424,12 @@ fun DetailHost(
                         onOpenLabsStore = { onOpenDetail(Detail.LABS_STORE) }
                     )
                     Detail.UNIVERSAL_PIP -> moe.shizuku.manager.pip.UniversalPiPScreen(onBack = onBack)
-                    Detail.LOCAL_SHELL -> moe.shizuku.manager.shell.LocalShellScreen(onBack = onBack)
+                    Detail.LOCAL_SHELL -> moe.shizuku.manager.shell.UnifiedTerminalScreen(
+                        bottomPadding = 0.dp,
+                        initialSection = 0,
+                        initialBackend = moe.shizuku.manager.shell.ShellBackend.LOCAL,
+                        onBack = onBack
+                    )
                     Detail.DFROOT -> moe.shizuku.manager.dfroot.DFRootScreen(onBack = onBack)
                     Detail.SHIZUWALL -> moe.shizuku.manager.shizuwall.ShizuWallScreen(bottomPadding = 0.dp, onBack = onBack)
                     Detail.QUICK_TILES -> moe.shizuku.manager.quicktiles.QuickTileSettingsScreen(bottomPadding = 0.dp, onBack = onBack)

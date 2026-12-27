@@ -46,9 +46,7 @@ import moe.shizuku.manager.ui.screen.ShellScreen
 import moe.shizuku.manager.ui.screen.TerminalScreen
 
 enum class SystemToolTab(val label: String, val icon: ImageVector) {
-    LOCAL_SHELL("Local Shell", Icons.Outlined.Code),
-    TERMINAL_APPS("Terminal Apps", Icons.Rounded.Apps),
-    SHELL("Shell", Icons.Rounded.Terminal),
+    TERMINAL("Terminal", Icons.Rounded.Terminal),
     LOGS("Logs", Icons.AutoMirrored.Outlined.ReceiptLong)
 }
 
@@ -91,7 +89,7 @@ fun SystemToolsScreen(
                     fontWeight = FontWeight.SemiBold
                 )
                 Text(
-                    text = SystemToolTab.entries[selectedTab].label,
+                    text = SystemToolTab.entries[selectedTab.coerceIn(0, SystemToolTab.entries.lastIndex)].label,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -153,20 +151,11 @@ fun SystemToolsScreen(
                 .fillMaxWidth()
                 .weight(1f)
         ) {
-            when (SystemToolTab.entries[selectedTab]) {
-                SystemToolTab.LOCAL_SHELL -> LocalShellScreen(
+            when (SystemToolTab.entries[selectedTab.coerceIn(0, SystemToolTab.entries.lastIndex)]) {
+                SystemToolTab.TERMINAL -> moe.shizuku.manager.shell.UnifiedTerminalScreen(
                     bottomPadding = bottomPadding,
                     embedded = true,
-                    onBack = {}
-                )
-                SystemToolTab.TERMINAL_APPS -> TerminalScreen(
-                    bottomPadding = bottomPadding,
-                    embedded = true,
-                    onBack = {}
-                )
-                SystemToolTab.SHELL -> ShellScreen(
-                    bottomPadding = bottomPadding,
-                    embedded = true,
+                    initialSection = 0,
                     onBack = null
                 )
                 SystemToolTab.LOGS -> LogScreen(
