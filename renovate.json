@@ -14,24 +14,27 @@
   "packageRules": [
     {
       "groupName": "AndroidX & Jetpack Compose",
-      "matchPackagePrefixes": [
-        "androidx.",
-        "com.google.android.material"
+      "matchPackageNames": [
+        "/^androidx\\./",
+        "/^com\\.google\\.android\\.material/"
       ]
     },
     {
       "groupName": "Kotlin & KSP",
-      "matchPackagePrefixes": [
-        "org.jetbrains.kotlin",
-        "com.google.devtools.ksp"
+      "matchPackageNames": [
+        "/^org\\.jetbrains\\.kotlin/",
+        "/^com\\.google\\.devtools\\.ksp/"
       ]
     },
     {
-      "groupName": "Android Gradle Plugin & Gradle Wrapper",
+      "groupName": "Android Gradle Plugin",
       "matchPackageNames": [
         "com.android.application",
         "com.android.library"
-      ],
+      ]
+    },
+    {
+      "groupName": "Gradle Wrapper",
       "matchManagers": [
         "gradle-wrapper"
       ]
