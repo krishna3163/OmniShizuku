@@ -49,7 +49,7 @@ fun <T> OmniDropdown(
                 .fillMaxWidth()
                 .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable, enabled = enabled)
         )
-        ExposedDropdownMenu(
+        DropdownMenu(
             expanded = expanded && enabled,
             onDismissRequest = { expanded = false }
         ) {
