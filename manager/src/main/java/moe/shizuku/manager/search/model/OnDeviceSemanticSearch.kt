@@ -41,8 +41,15 @@ object OnDeviceSemanticSearch {
         }
     }
 
+    private val NON_ALNUM_CHAR_REGEX by lazy(LazyThreadSafetyMode.PUBLICATION) {
+        Regex("[^a-z0-9]")
+    }
+    private val NON_ALNUM_SPLIT_REGEX by lazy(LazyThreadSafetyMode.PUBLICATION) {
+        Regex("[^a-z0-9]+")
+    }
+
     fun normalizeWord(raw: String): String {
-        var w = raw.lowercase(Locale.ROOT).replace(Regex("[^a-z0-9]"), "")
+        var w = raw.lowercase(Locale.ROOT).replace(NON_ALNUM_CHAR_REGEX, "")
         if (w.length > 4 && w.endsWith("ing")) w = w.dropLast(3)
         else if (w.length > 4 && w.endsWith("ed")) w = w.dropLast(2)
         else if (w.length > 4 && w.endsWith("es")) w = w.dropLast(2)
@@ -52,7 +59,7 @@ object OnDeviceSemanticSearch {
 
     fun tokenize(text: String, dropStopWords: Boolean = true): List<String> {
         return text.lowercase(Locale.ROOT)
-            .split(Regex("[^a-z0-9]+"))
+            .split(NON_ALNUM_SPLIT_REGEX)
             .map { normalizeWord(it) }
             .filter { it.isNotEmpty() && (!dropStopWords || it !in STOP_WORDS) }
     }

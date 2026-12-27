@@ -23,7 +23,7 @@ class KeywordSearchEngine : AiSearchEngine {
         if (q.isEmpty()) {
             return items.take(maxResults).map { SearchResult(it, 1f, emptyList()) }
         }
-        val words = q.split(Regex("\\s+")).filter { it.length >= 2 }
+        val words = q.split(KEYWORD_WHITESPACE_REGEX).filter { it.length >= 2 }
 
         return items.mapNotNull { item ->
             val matchedFields = mutableListOf<String>()
@@ -75,4 +75,8 @@ class KeywordSearchEngine : AiSearchEngine {
     }
 
     override fun cancelDownload() {}
+}
+
+private val KEYWORD_WHITESPACE_REGEX by lazy(LazyThreadSafetyMode.PUBLICATION) {
+    Regex("\\s+")
 }
