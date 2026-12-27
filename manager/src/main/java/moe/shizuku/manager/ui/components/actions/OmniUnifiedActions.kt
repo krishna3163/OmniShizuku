@@ -349,7 +349,11 @@ fun OmniSplitButton(
                     onClick = onClick,
                     enabled = interactive,
                     colors = ButtonDefaults.textButtonColors(
-                        contentColor = MaterialTheme.colorScheme.onPrimary
+                        contentColor = if (interactive) {
+                            MaterialTheme.colorScheme.onPrimary
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        }
                     ),
                     contentPadding = PaddingValues(
                         start = dims.ButtonHorizontalPaddingMedium,
