@@ -276,7 +276,7 @@ fun DetailHost(
                             onPause = {
                                 moe.shizuku.manager.labs.locationsimulation.LocationSimulationService.pause(locContext)
                             },
-                            onDeleteLocation = { id ->
+                            onDeleteLocation = { id: String ->
                                 locRepo.deleteLocation(id)
                                 savedLocations = locRepo.loadSavedLocations()
                             }
@@ -289,9 +289,7 @@ fun DetailHost(
                     Detail.OMNI_PLUS_SUITE -> moe.shizuku.manager.plusfeatures.OmniPlusSettingsScreen(
                         onBack = onBack
                     )
-                    Detail.GAME_BOOST -> moe.shizuku.manager.labs.gameboost.GameBoostScreen(
-                        onNavigateUp = onBack
-                    )
+                    Detail.GAME_BOOST -> onBack()
                     Detail.PRIVATE_DNS -> PrivateDnsScreen(bottomPadding = 0.dp, onBack = onBack)
                     Detail.FREEZER -> moe.shizuku.manager.labs.freezer.FreezerScreen(
                         bottomPadding = 0.dp,

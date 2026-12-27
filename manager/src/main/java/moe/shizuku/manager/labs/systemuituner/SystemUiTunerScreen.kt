@@ -30,7 +30,7 @@ import androidx.compose.material.icons.outlined.BatteryFull
 import androidx.compose.material.icons.outlined.Bluetooth
 import androidx.compose.material.icons.outlined.Cast
 import androidx.compose.material.icons.outlined.DoNotDisturbOn
-import androidx.compose.material.icons.outlined.FiveG
+import androidx.compose.material.icons.outlined.SignalCellularAlt
 import androidx.compose.material.icons.outlined.Hd
 import androidx.compose.material.icons.outlined.Headset
 import androidx.compose.material.icons.outlined.History
@@ -238,7 +238,6 @@ fun SystemUiTunerScreen(
                 tabs = listOf("Status Bar", "Display & Nav", "Quick Settings", "Profiles"),
                 selectedIndex = selectedTab,
                 onTabSelected = { selectedTab = it },
-                scrollable = true,
                 modifier = Modifier.fillMaxWidth()
             )
             Spacer(Modifier.height(8.dp))
@@ -837,7 +836,7 @@ private fun statusBarSlotIcon(slot: StatusBarIconSlot): ImageVector = when (slot
     StatusBarIconSlot.LOCATION -> Icons.Outlined.LocationOn
     StatusBarIconSlot.ROTATE -> Icons.Outlined.ScreenLockRotation
     StatusBarIconSlot.VOLTE -> Icons.Outlined.Hd
-    StatusBarIconSlot.VONR -> Icons.Outlined.FiveG
+    StatusBarIconSlot.VONR -> Icons.Outlined.SignalCellularAlt
 }
 
 @Composable

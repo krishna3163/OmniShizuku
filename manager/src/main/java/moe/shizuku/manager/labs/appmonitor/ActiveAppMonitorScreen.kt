@@ -337,7 +337,6 @@ fun ActiveAppMonitorScreen(
                 chips = listOf("All", "Running", "Foreground", "Background", "System", "User"),
                 selectedIndex = filterIdx,
                 onChipSelected = { filterIdx = it },
-                scrollable = true,
                 contentPadding = PaddingValues(0.dp),
                 modifier = Modifier.fillMaxWidth()
             )
@@ -346,7 +345,6 @@ fun ActiveAppMonitorScreen(
                 chips = listOf("Sort: Mem", "Sort: RSS", "Sort: PSS", "Sort: Name", "Sort: PID"),
                 selectedIndex = sortIdx,
                 onChipSelected = { sortIdx = it },
-                scrollable = true,
                 contentPadding = PaddingValues(0.dp),
                 modifier = Modifier.fillMaxWidth()
             )

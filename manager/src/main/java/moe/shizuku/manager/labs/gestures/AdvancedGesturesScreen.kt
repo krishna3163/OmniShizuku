@@ -80,7 +80,6 @@ fun AdvancedGesturesScreen(
                 tabs = listOf("Overview", "Back Tap", "Twist", "Flip DND", "Shake"),
                 selectedIndex = selectedTab,
                 onTabSelected = { selectedTab = it },
-                scrollable = true,
                 modifier = Modifier.fillMaxWidth()
             )
 
