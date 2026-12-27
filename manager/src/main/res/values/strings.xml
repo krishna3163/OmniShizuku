@@ -2781,5 +2781,12 @@ Wi-Fi is required for the first restart because OmniShizuku must connect to the 
     <string name="app_management_action_failed">Action failed</string>
     <string name="freezer_unfreeze_button">Unfreeze</string>
     <string name="freezer_suspended_message">This app was frozen with OmniShizuku. Tap Unfreeze to use it again.</string>
+    <string name="launcher_context_accessibility_label">OmniShizuku launcher actions</string>
+    <string name="launcher_context_accessibility_description">When you long-press an app icon in your home launcher, shows a small bar with Freeze/Unfreeze and Allow/Revoke Shizuku access for that app. It only listens to long-press events in your launcher and never reads screen content.</string>
+    <string name="launcher_context_service_not_running">Shizuku is not running.</string>
+    <string name="launcher_context_not_allowed">Not allowed by this device.</string>
+    <string name="launcher_context_failed">Action failed.</string>
+    <string name="launcher_context_access_granted">Shizuku access allowed.</string>
+    <string name="launcher_context_access_revoked">Shizuku access revoked.</string>
 </resources>
 
