@@ -106,6 +106,12 @@ import moe.shizuku.manager.manage.PackageTools
 import moe.shizuku.manager.settings.DeveloperFeatures
 import moe.shizuku.manager.ui.theme.LocalAmoledTheme
 import moe.shizuku.manager.ui.theme.OmniTokens
+import moe.shizuku.manager.ui.components.actions.OmniButton
+import moe.shizuku.manager.ui.components.actions.OmniButtonVariant
+import moe.shizuku.manager.ui.components.communication.OmniCircularProgress
+import moe.shizuku.manager.ui.components.containment.OmniCard
+import moe.shizuku.manager.ui.components.containment.OmniCardVariant
+import moe.shizuku.manager.ui.components.feedback.OmniDialog
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import moe.shizuku.manager.labs.common.LabCapabilityDetector
@@ -1380,9 +1386,8 @@ fun LabsScreen(
                                                     } else null,
                                                     trailingContent = {
                                                         if (plugin != null && busyPluginId == plugin.id) {
-                                                            CircularProgressIndicator(
-                                                                modifier = Modifier.size(18.dp),
-                                                                strokeWidth = 2.dp
+                                                            OmniCircularProgress(
+                                                                modifier = Modifier.size(18.dp)
                                                             )
                                                         } else if (plugin?.installed == true) {
                                                             Icon(
@@ -1444,9 +1449,8 @@ fun LabsScreen(
                                                 } else null,
                                                 trailingContent = {
                                                     if (plugin != null && busyPluginId == plugin.id) {
-                                                        CircularProgressIndicator(
-                                                            modifier = Modifier.size(18.dp),
-                                                            strokeWidth = 2.dp
+                                                        OmniCircularProgress(
+                                                            modifier = Modifier.size(18.dp)
                                                         )
                                                     } else if (plugin?.installed == true) {
                                                         Icon(
@@ -2246,9 +2250,8 @@ private fun LabGridCard(
                     }
                 }
                 if (isBusy) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(16.dp),
-                        strokeWidth = 2.dp
+                    OmniCircularProgress(
+                        modifier = Modifier.size(16.dp)
                     )
                 } else if (entry.plugin != null && !entry.plugin.installed) {
                     Icon(
@@ -2331,12 +2334,10 @@ private fun LabsSuiteOverviewCard(
         )
     }
 
-    Card(
+    OmniCard(
+        variant = OmniCardVariant.FILLED,
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(18.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
-        )
+        shape = RoundedCornerShape(18.dp)
     ) {
         Column(
             modifier = Modifier.padding(14.dp),
