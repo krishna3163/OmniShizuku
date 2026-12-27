@@ -964,7 +964,8 @@
         <!-- Ghost Network Controller Background Components -->
         <receiver
             android:name=".labs.ghostnetwork.GhostAutomationReceiver"
-            android:exported="true">
+            android:exported="true"
+            android:permission="${applicationId}.permission.MANAGER">
             <intent-filter>
                 <action android:name="${applicationId}.action.GHOST_TURN_ON" />
                 <action android:name="${applicationId}.action.GHOST_TURN_OFF" />
