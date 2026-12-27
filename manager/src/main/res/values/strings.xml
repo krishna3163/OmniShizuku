@@ -2783,7 +2783,7 @@ Wi-Fi is required for the first restart because OmniShizuku must connect to the 
     <string name="freezer_unfreeze_button">Unfreeze</string>
     <string name="freezer_suspended_message">This app was frozen with OmniShizuku. Tap Unfreeze to use it again.</string>
     <string name="launcher_context_accessibility_label">OmniShizuku launcher actions</string>
-    <string name="launcher_context_accessibility_description">When you long-press an app icon in your home launcher, shows a small bar with Freeze/Unfreeze and Allow/Revoke Shizuku access for that app. It reads only the icon\'s label from long-press events sent by your launcher, never other screen content, and the bar appears only when that label identifies exactly one app in your profile. If your OmniShizuku lock, Freezer PIN or system-app confirmation applies, the bar opens OmniShizuku instead of acting.</string>
+    <string name="launcher_context_accessibility_description">When you long-press an app icon in your home launcher, shows a small bar with Freeze/Unfreeze and Allow/Revoke Shizuku access for that app. It reads only the icon\'s label from long-press events sent by your launcher, never other screen content, and the bar appears only when that label identifies exactly one app in your profile. Every change needs a second tap to confirm, allowing access is finished inside OmniShizuku, and if your OmniShizuku lock, Freezer PIN or system-app confirmation applies, OmniShizuku opens instead of acting.</string>
     <string name="launcher_context_locked">Locked. Confirm in OmniShizuku.</string>
     <string name="launcher_context_freeze">Freeze</string>
     <string name="launcher_context_unfreeze">Unfreeze</string>
@@ -2792,7 +2792,13 @@ Wi-Fi is required for the first restart because OmniShizuku must connect to the 
     <string name="launcher_context_service_not_running">Shizuku is not running.</string>
     <string name="launcher_context_not_allowed">Not allowed by this device.</string>
     <string name="launcher_context_failed">Action failed.</string>
-    <string name="launcher_context_access_granted">Shizuku access allowed.</string>
     <string name="launcher_context_access_revoked">Shizuku access revoked.</string>
+    <string name="launcher_context_matched_by_name">Matched by icon name</string>
+    <string name="launcher_context_confirm_freeze">Freeze %1$s?</string>
+    <string name="launcher_context_confirm_unfreeze">Unfreeze %1$s?</string>
+    <string name="launcher_context_confirm_revoke">Revoke Shizuku access for %1$s?</string>
+    <string name="launcher_context_confirm">Confirm</string>
+    <string name="launcher_context_cancel">Cancel</string>
+    <string name="launcher_context_confirm_in_app">Confirm access in OmniShizuku.</string>
 </resources>
 
