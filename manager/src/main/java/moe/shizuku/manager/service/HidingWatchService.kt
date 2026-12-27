@@ -10,6 +10,7 @@ import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
+import android.os.PowerManager
 import android.os.SystemClock
 import android.util.Log
 import androidx.core.app.NotificationCompat
@@ -67,10 +68,11 @@ class HidingWatchService : Service() {
         private const val CHANNEL_ID = "hiding"
         private const val NOTIFICATION_ID = 1452
 
-        private const val POLL_MS = 1200L
+        private const val POLL_MS = 2000L
+        private const val SCREEN_OFF_POLL_MS = 10_000L
 
         /** How often the state is looked at while hiding is paused and there is nothing to do. */
-        private const val IDLE_MS = 1500L
+        private const val IDLE_MS = 5000L
 
         /**
          * How often a dead server is asked for, at most.
@@ -240,8 +242,11 @@ class HidingWatchService : Service() {
 
     private suspend fun watch() {
         var paused = false
+        var lastNotifKey: Triple<String?, Boolean, Boolean>? = null
+        val powerManager = getSystemService(PowerManager::class.java)
 
         while (scope.isActive) {
+            val isScreenOn = powerManager?.isInteractive ?: true
             if (!Hiding.hasWorkToDo() && !ForceDark.hasWorkToDo()) {
                 holding.set(null)
                 Hiding.restoreAll()
@@ -279,10 +284,11 @@ class HidingWatchService : Service() {
                 if (!paused) {
                     holding.set(null)
                     Hiding.restoreAll()
+                    lastNotifKey = Triple(null, true, false)
                     notify(notification(hidingFor = null, paused = true))
                     paused = true
                 }
-                delay(IDLE_MS)
+                delay(if (isScreenOn) IDLE_MS else SCREEN_OFF_POLL_MS)
                 continue
             }
 
@@ -312,11 +318,16 @@ class HidingWatchService : Service() {
                 }
             }
 
+            val forcingDark = ForceDark.isApplied()
             syncGraceAlarm(Hiding.graceDeadlineMs())
-            notify(notification(hidingFor, paused = false, forcingDark = ForceDark.isApplied()))
+            val notifKey = Triple(hidingFor, false, forcingDark)
+            if (notifKey != lastNotifKey) {
+                lastNotifKey = notifKey
+                notify(notification(hidingFor, paused = false, forcingDark = forcingDark))
+            }
             logState(hidingFor)
             askForTheServerBack(hidingFor)
-            delay(POLL_MS)
+            delay(if (isScreenOn) POLL_MS else SCREEN_OFF_POLL_MS)
         }
     }
 

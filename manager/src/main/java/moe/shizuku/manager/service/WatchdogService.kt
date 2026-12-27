@@ -12,6 +12,7 @@ import android.content.pm.ServiceInfo
 import android.net.Uri
 import android.os.Build
 import android.os.IBinder
+import android.os.PowerManager
 import android.os.SystemClock
 import android.util.Log
 import androidx.core.app.NotificationCompat
@@ -187,9 +188,11 @@ class WatchdogService : Service() {
     }
 
     private fun startRecoveryLoop() {
-        serviceScope.launch {
+        val powerManager = getSystemService(PowerManager::class.java)
+        serviceScope.launch(Dispatchers.Default) {
             while (isActive) {
-                delay(RECOVERY_POLL_MS)
+                val isScreenOn = powerManager?.isInteractive ?: true
+                delay(if (isScreenOn) RECOVERY_POLL_MS else RECOVERY_POLL_SCREEN_OFF_MS)
                 if (ShizukuSettings.getManuallyStopped()) continue
                 if (!ShizukuSettings.isWatchdogStartAllowed()) continue
                 if (ShizukuStateMachine.isRunning()) continue
@@ -749,7 +752,8 @@ class WatchdogService : Service() {
          * have yet is not asked for constantly, short enough that it lands while the user is
          * still the one who noticed.
          */
-        private const val RECOVERY_POLL_MS = 30_000L
+        private const val RECOVERY_POLL_MS = 45_000L
+        private const val RECOVERY_POLL_SCREEN_OFF_MS = 120_000L
 
         /**
          * How many failed starts inside [BREAKER_WINDOW_MS] mean the start itself is broken.

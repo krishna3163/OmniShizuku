@@ -1,8 +1,11 @@
 package moe.shizuku.manager.home
 
 import android.view.HapticFeedbackConstants
-import androidx.activity.compose.BackHandler
+import androidx.activity.BackEventCompat
+import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
@@ -21,17 +24,24 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalView
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
 import androidx.compose.ui.unit.dp
 import android.content.Intent
 import androidx.compose.ui.platform.LocalContext
@@ -99,13 +109,54 @@ fun DetailHost(
     val context = LocalContext.current
     val reducedMotion = rememberReducedMotionEnabled()
 
-    BackHandler {
-        view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
-        onBack()
+    val backProgress = remember { Animatable(0f) }
+    var backSwipeEdge by remember { mutableIntStateOf(BackEventCompat.EDGE_LEFT) }
+    val backScope = rememberCoroutineScope()
+
+    // Reset predictive gesture offset when switching between detail destinations.
+    LaunchedEffect(detail) {
+        backProgress.snapTo(0f)
     }
 
+    PredictiveBackHandler(enabled = true) { progress ->
+        try {
+            progress.collect { event ->
+                backSwipeEdge = event.swipeEdge
+                backProgress.snapTo(event.progress.coerceIn(0f, 1f))
+            }
+            view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+            backProgress.snapTo(0f)
+            onBack()
+        } catch (_: CancellationException) {
+            backScope.launch {
+                backProgress.animateTo(
+                    targetValue = 0f,
+                    animationSpec = spring(stiffness = 600f, dampingRatio = 0.85f)
+                )
+            }
+        }
+    }
+
+    val p = backProgress.value
+    val swipeDirection = if (backSwipeEdge == BackEventCompat.EDGE_RIGHT) -1f else 1f
+
     Surface(
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier
+            .fillMaxSize()
+            .graphicsLayer {
+                if (p > 0f && !reducedMotion) {
+                    val scale = 1f - (p * 0.08f)
+                    scaleX = scale
+                    scaleY = scale
+                    translationX = swipeDirection * p * size.width * 0.14f
+                    shape = RoundedCornerShape((p * 28f).dp)
+                    clip = true
+                    shadowElevation = p * 16f
+                    alpha = 1f - (p * 0.12f)
+                } else if (p > 0f) {
+                    alpha = 1f - (p * 0.15f)
+                }
+            },
         color = MaterialTheme.colorScheme.background
     ) {
         Box(

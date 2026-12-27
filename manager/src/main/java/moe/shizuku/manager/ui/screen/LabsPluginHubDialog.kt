@@ -18,6 +18,8 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -36,6 +38,16 @@ import androidx.compose.material.icons.outlined.ShoppingBag
 import androidx.compose.material.icons.outlined.Star
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Extension
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import moe.shizuku.manager.ui.compose.GlassPillDefaults
+import moe.shizuku.manager.ui.compose.GlassPillSurface
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
@@ -163,22 +175,84 @@ internal fun LabsPluginHubDialog(
         if (uri != null) onInstallLocalZip(uri)
     }
 
-    AlertDialog(
+    Dialog(
         onDismissRequest = onDismiss,
-        title = { Text("Labs Plugin Hub") },
-        text = {
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        GlassPillSurface(
+            modifier = Modifier
+                .fillMaxWidth(0.95f)
+                .widthIn(max = 560.dp)
+                .heightIn(max = 680.dp)
+                .padding(vertical = 12.dp),
+            shape = RoundedCornerShape(28.dp),
+            containerColor = GlassPillDefaults.containerColor(alpha = 0.88f),
+            borderBrush = GlassPillDefaults.containerBorderBrush(alpha = 0.56f),
+            borderWidth = 1.dp,
+            shadowElevation = 12.dp
+        ) {
             Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(max = 460.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(0.dp)
             ) {
-                PrimaryTabRow(selectedTabIndex = selectedTab) {
+                // Header with close button
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 18.dp, end = 10.dp, top = 14.dp, bottom = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Extension,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(22.dp)
+                    )
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Labs Plugin Hub",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Text(
+                            text = "${plugins.size} plugins · ${builtInItems.size - disabledBuiltIns.size}/${builtInItems.size} built-ins active",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    IconButton(onClick = onDismiss) {
+                        Icon(Icons.Outlined.Close, contentDescription = stringResource(R.string.labs_custom_close))
+                    }
+                }
+
+                // Pill segmented tab selector
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 4.dp)
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
                     tabs.forEachIndexed { index, title ->
-                        Tab(
-                            selected = selectedTab == index,
+                        val isSelected = selectedTab == index
+                        FilterChip(
+                            selected = isSelected,
                             onClick = { selectedTab = index },
-                            text = {
+                            shape = RoundedCornerShape(999.dp),
+                            colors = FilterChipDefaults.filterChipColors(
+                                containerColor = GlassPillDefaults.containerColor(alpha = 0.45f),
+                                selectedContainerColor = GlassPillDefaults.activePillColor(alpha = 0.36f),
+                                labelColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                selectedLabelColor = MaterialTheme.colorScheme.primary
+                            ),
+                            border = FilterChipDefaults.filterChipBorder(
+                                enabled = true,
+                                selected = isSelected,
+                                borderColor = GlassPillDefaults.containerBorderColor(alpha = 0.42f),
+                                selectedBorderColor = GlassPillDefaults.activePillBorderColor(alpha = 0.65f)
+                            ),
+                            label = {
                                 Text(
                                     text = title,
                                     maxLines = 1,
@@ -190,24 +264,34 @@ internal fun LabsPluginHubDialog(
                 }
 
                 if (!statusMessage.isNullOrBlank()) {
-                    Surface(
-                        color = MaterialTheme.colorScheme.secondaryContainer,
-                        shape = MaterialTheme.shapes.small,
-                        modifier = Modifier.fillMaxWidth()
+                    GlassPillSurface(
+                        containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.56f),
+                        borderBrush = GlassPillDefaults.containerBorderBrush(alpha = 0.4f),
+                        shape = RoundedCornerShape(999.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 4.dp)
                     ) {
                         Text(
                             text = statusMessage,
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSecondaryContainer,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
                         )
                     }
                 }
 
+                HorizontalDivider(
+                    color = GlassPillDefaults.containerBorderColor(alpha = 0.28f),
+                    modifier = Modifier.padding(top = 6.dp)
+                )
+
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .verticalScroll(rememberScrollState()),
+                        .weight(1f, fill = false)
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     when (selectedTab) {
@@ -262,14 +346,22 @@ internal fun LabsPluginHubDialog(
                         )
                     }
                 }
-            }
-        },
-        confirmButton = {
-            OmniTextButton(onClick = onDismiss) {
-                Text(stringResource(R.string.labs_custom_close))
+
+                HorizontalDivider(color = GlassPillDefaults.containerBorderColor(alpha = 0.28f))
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.End
+                ) {
+                    OmniTextButton(onClick = onDismiss) {
+                        Text(stringResource(R.string.labs_custom_close))
+                    }
+                }
             }
         }
-    )
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
@@ -306,62 +398,82 @@ private fun PluginsTabContent(
         if (uri != null) onBackupPlugins(uri)
     }
 
-    Row(
+    Column(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        OmniTonalButton(
-            onClick = onInstallLocalZip,
-            modifier = Modifier.weight(1f)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Icon(Icons.Outlined.Archive, contentDescription = null, modifier = Modifier.size(16.dp))
-            Spacer(Modifier.width(6.dp))
-            Text("Scan ZIP / APK", maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
-        OmniOutlinedButton(
-            onClick = onOpenStore,
-            modifier = Modifier.weight(1f)
-        ) {
-            Icon(Icons.Outlined.ShoppingBag, contentDescription = null, modifier = Modifier.size(16.dp))
-            Spacer(Modifier.width(6.dp))
-            Text("Labs Store", maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
-        OmniOutlinedButton(
-            onClick = {
-                view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
-                onCheckUpdates()
-            },
-            enabled = !checkingUpdates
-        ) {
-            if (checkingUpdates) {
-                CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
-                Spacer(Modifier.width(4.dp))
-                Text("Checking...")
-            } else {
-                Icon(Icons.Outlined.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
-                Spacer(Modifier.width(4.dp))
-                Text("Check Updates")
+            OmniTonalButton(
+                onClick = onInstallLocalZip,
+                modifier = Modifier.weight(1f)
+            ) {
+                Icon(Icons.Outlined.Archive, contentDescription = null, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(6.dp))
+                Text("Scan ZIP / APK", maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            OmniOutlinedButton(
+                onClick = onOpenStore,
+                modifier = Modifier.weight(1f)
+            ) {
+                Icon(Icons.Outlined.ShoppingBag, contentDescription = null, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(6.dp))
+                Text("Labs Store", maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
-        IconButton(onClick = {
-            view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
-            try {
-                shareIntent.launch("omnishizuku_plugins_backup.json")
-            } catch (_: ActivityNotFoundException) {
-                Toast.makeText(context, "No file picker available on this device.", Toast.LENGTH_SHORT).show()
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            OmniOutlinedButton(
+                onClick = {
+                    view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                    onCheckUpdates()
+                },
+                enabled = !checkingUpdates,
+                modifier = Modifier.weight(1f)
+            ) {
+                if (checkingUpdates) {
+                    CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                    Spacer(Modifier.width(6.dp))
+                    Text("Checking...", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                } else {
+                    Icon(Icons.Outlined.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Check Updates", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
             }
-        }) {
-            Icon(Icons.Outlined.Backup, contentDescription = "Backup plugins", modifier = Modifier.size(24.dp))
-        }
-        IconButton(onClick = {
-            view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
-            try {
-                backupFilePicker.launch(arrayOf("application/json"))
-            } catch (_: ActivityNotFoundException) {
-                Toast.makeText(context, "No file picker available on this device.", Toast.LENGTH_SHORT).show()
+            GlassPillSurface(
+                shape = RoundedCornerShape(999.dp),
+                containerColor = GlassPillDefaults.containerColor(alpha = 0.50f),
+                borderBrush = GlassPillDefaults.containerBorderBrush(alpha = 0.42f)
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = {
+                        view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                        try {
+                            shareIntent.launch("omnishizuku_plugins_backup.json")
+                        } catch (_: ActivityNotFoundException) {
+                            Toast.makeText(context, "No file picker available on this device.", Toast.LENGTH_SHORT).show()
+                        }
+                    }) {
+                        Icon(Icons.Outlined.Backup, contentDescription = "Backup plugins", modifier = Modifier.size(20.dp))
+                    }
+                    IconButton(onClick = {
+                        view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                        try {
+                            backupFilePicker.launch(arrayOf("application/json"))
+                        } catch (_: ActivityNotFoundException) {
+                            Toast.makeText(context, "No file picker available on this device.", Toast.LENGTH_SHORT).show()
+                        }
+                    }) {
+                        Icon(Icons.Outlined.Restore, contentDescription = "Restore plugins", modifier = Modifier.size(20.dp))
+                    }
+                }
             }
-        }) {
-            Icon(Icons.Outlined.Restore, contentDescription = "Restore plugins", modifier = Modifier.size(24.dp))
         }
     }
 
@@ -379,9 +491,15 @@ private fun PluginsTabContent(
             onValueChange = { searchQuery = it },
             modifier = Modifier.fillMaxWidth(),
             singleLine = true,
+            shape = RoundedCornerShape(999.dp),
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedContainerColor = GlassPillDefaults.containerColor(alpha = 0.68f),
+                unfocusedContainerColor = GlassPillDefaults.containerColor(alpha = 0.48f),
+                focusedBorderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.65f),
+                unfocusedBorderColor = GlassPillDefaults.containerBorderColor(alpha = 0.45f)
+            ),
             leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
-            placeholder = { Text("Search plugins...") },
-            label = { Text("Search") }
+            placeholder = { Text("Search plugins...") }
         )
 
         // Filter chips

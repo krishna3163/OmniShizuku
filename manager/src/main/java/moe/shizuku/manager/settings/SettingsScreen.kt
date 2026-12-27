@@ -56,6 +56,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.snapshotFlow
@@ -727,7 +728,7 @@ fun SettingsScreen(
             }
             is SettingsNav.Section -> {
                 BackHandler { nav = SettingsNav.Hub }
-                val sectionListState = remember(current.section) { LazyListState() }
+                val sectionListState = rememberSaveable(current.section, saver = LazyListState.Saver) { LazyListState() }
                 ShizukuLazyScaffold(
                     title = stringResource(current.section.titleRes),
                     onNavigateUp = { nav = SettingsNav.Hub },
