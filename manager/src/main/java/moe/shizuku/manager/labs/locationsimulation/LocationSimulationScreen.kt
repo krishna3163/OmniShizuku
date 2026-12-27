@@ -3,9 +3,14 @@
 package moe.shizuku.manager.labs.locationsimulation
 
 import android.Manifest
+import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
 import android.provider.Settings
+import android.view.MotionEvent
+import android.webkit.JavascriptInterface
+import android.webkit.WebView
+import android.webkit.WebViewClient
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -30,6 +35,8 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -40,7 +47,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
+import java.util.Locale
 import moe.shizuku.manager.ui.compose.SlidingPillTabBar
 
 /**
@@ -218,6 +228,27 @@ fun LocationSimulationScreen(
 
         when (selectedTab) {
             0 -> {
+                val parsedLat = latText.trim().toDoubleOrNull()
+                val parsedLon = lonText.trim().toDoubleOrNull()
+                val mapLat = state.activeCoordinate?.latitude?.takeIf { isActive }
+                    ?: parsedLat?.takeIf { it in -90.0..90.0 }
+                    ?: 40.7128
+                val mapLon = state.activeCoordinate?.longitude?.takeIf { isActive }
+                    ?: parsedLon?.takeIf { it in -180.0..180.0 }
+                    ?: -74.0060
+                val hasExplicitPin = (isActive && state.activeCoordinate != null) ||
+                    (parsedLat != null && parsedLon != null && parsedLat in -90.0..90.0 && parsedLon in -180.0..180.0)
+
+                OsmMapPickerCard(
+                    latitude = mapLat,
+                    longitude = mapLon,
+                    showMarker = hasExplicitPin,
+                    onPickCoordinate = { lat, lon ->
+                        latText = String.format(Locale.US, "%.6f", lat)
+                        lonText = String.format(Locale.US, "%.6f", lon)
+                        validationError = null
+                    }
+                )
                 Card(
                     shape = RoundedCornerShape(16.dp),
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
@@ -407,4 +438,155 @@ private fun openDeveloperOptions(context: Context) {
         }
         runCatching { context.startActivity(fallback) }
     }
+}
+
+
+private class OsmMapBridge(
+    private val webView: WebView,
+    private val onPick: (Double, Double) -> Unit
+) {
+    @JavascriptInterface
+    fun onCoordinatePicked(lat: Double, lon: Double) {
+        if (!lat.isFinite() || !lon.isFinite()) return
+        if (lat !in -90.0..90.0 || lon !in -180.0..180.0) return
+        webView.post { onPick(lat, lon) }
+    }
+}
+
+@SuppressLint("SetJavaScriptEnabled", "ClickableViewAccessibility")
+@Composable
+private fun OsmMapPickerCard(
+    latitude: Double,
+    longitude: Double,
+    showMarker: Boolean,
+    onPickCoordinate: (Double, Double) -> Unit
+) {
+    val context = LocalContext.current
+    var pageLoaded by remember { mutableStateOf(false) }
+
+    val webView = remember(context) {
+        WebView(context).apply {
+            settings.javaScriptEnabled = true
+            settings.domStorageEnabled = true
+            settings.allowFileAccess = false
+            settings.allowContentAccess = false
+            addJavascriptInterface(OsmMapBridge(this, onPickCoordinate), "OmniMapBridge")
+            webViewClient = object : WebViewClient() {
+                override fun onPageFinished(view: WebView?, url: String?) {
+                    pageLoaded = true
+                }
+            }
+            setOnTouchListener { v, event ->
+                when (event.actionMasked) {
+                    MotionEvent.ACTION_DOWN, MotionEvent.ACTION_MOVE ->
+                        v.parent?.requestDisallowInterceptTouchEvent(true)
+                    MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL ->
+                        v.parent?.requestDisallowInterceptTouchEvent(false)
+                }
+                false
+            }
+            loadDataWithBaseURL(
+                "https://omnishizuku.local/",
+                buildLeafletHtml(latitude, longitude, showMarker),
+                "text/html",
+                "UTF-8",
+                null
+            )
+        }
+    }
+
+    LaunchedEffect(pageLoaded, latitude, longitude, showMarker) {
+        if (pageLoaded) {
+            val js = String.format(
+                Locale.US,
+                "window.setOmniLocation && window.setOmniLocation(%.6f, %.6f, %s);",
+                latitude,
+                longitude,
+                if (showMarker) "true" else "false"
+            )
+            webView.evaluateJavascript(js, null)
+        }
+    }
+
+    DisposableEffect(webView) {
+        onDispose {
+            runCatching {
+                webView.stopLoading()
+                webView.removeJavascriptInterface("OmniMapBridge")
+                webView.destroy()
+            }
+        }
+    }
+
+    Card(
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(
+                text = "Tap map to pick coordinates (OpenStreetMap)",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 4.dp)
+            )
+            AndroidView(
+                factory = { webView },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(260.dp)
+                    .clip(RoundedCornerShape(12.dp))
+            )
+        }
+    }
+}
+
+private fun buildLeafletHtml(initialLat: Double, initialLon: Double, showMarker: Boolean): String {
+    val latStr = String.format(Locale.US, "%.6f", initialLat)
+    val lonStr = String.format(Locale.US, "%.6f", initialLon)
+    return """
+        <!DOCTYPE html>
+        <html>
+        <head>
+          <meta charset="utf-8" />
+          <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+          <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+          <style>
+            html, body, #map { height: 100%; width: 100%; margin: 0; padding: 0; background: #e8ecef; }
+          </style>
+        </head>
+        <body>
+          <div id="map"></div>
+          <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+          <script>
+            var map = L.map('map', { zoomControl: true }).setView([$latStr, $lonStr], ${if (showMarker) 13 else 11});
+            L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+              maxZoom: 19,
+              attribution: '&copy; OpenStreetMap'
+            }).addTo(map);
+            var marker = null;
+            function placeMarker(lat, lon) {
+              if (!marker) {
+                marker = L.marker([lat, lon]).addTo(map);
+              } else {
+                marker.setLatLng([lat, lon]);
+              }
+            }
+            if ($showMarker) { placeMarker($latStr, $lonStr); }
+            map.on('click', function(e) {
+              placeMarker(e.latlng.lat, e.latlng.lng);
+              if (window.OmniMapBridge && window.OmniMapBridge.onCoordinatePicked) {
+                window.OmniMapBridge.onCoordinatePicked(e.latlng.lat, e.latlng.lng);
+              }
+            });
+            window.setOmniLocation = function(lat, lon, show) {
+              if (show) {
+                placeMarker(lat, lon);
+                map.setView([lat, lon], Math.max(map.getZoom(), 12), { animate: true });
+              }
+            };
+          </script>
+        </body>
+        </html>
+    """.trimIndent()
 }

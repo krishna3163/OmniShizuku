@@ -2,6 +2,7 @@ package moe.shizuku.manager.essentials
 
 import android.content.Context
 import android.os.BatteryManager
+import android.widget.Toast
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -250,6 +251,7 @@ fun BatteryCenterScreen(
                                 lastVerifiedLabel = protectionCapability.status.label
                             )
                         }
+                        item { BypassChargingCard(stats = stats) }
                         item { TelemetryCard(stats, levelHistory, wattsHistory, tempHistory, currentHistory) }
                         item {
                             GuardCard(
@@ -1083,3 +1085,146 @@ private fun duration(ms: Long): String {
 }
 
 private fun minutes(ms: Long): String = duration(ms)
+
+
+@Composable
+private fun BypassChargingCard(stats: RealBatteryStats) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var bypassState by remember { mutableStateOf(BypassChargingState()) }
+    var busy by remember { mutableStateOf(false) }
+
+    fun refreshProbe() {
+        scope.launch {
+            busy = true
+            bypassState = BypassChargingEngine.probe(context)
+            busy = false
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        refreshProbe()
+    }
+
+    val badgeColor = when (bypassState.status) {
+        BypassChargingStatus.ACTIVE -> MaterialTheme.colorScheme.primaryContainer
+        BypassChargingStatus.INACTIVE -> MaterialTheme.colorScheme.secondaryContainer
+        BypassChargingStatus.ROOT_REQUIRED, BypassChargingStatus.UNSUPPORTED -> MaterialTheme.colorScheme.surfaceContainerHighest
+        BypassChargingStatus.ERROR -> MaterialTheme.colorScheme.errorContainer
+    }
+    val badgeTextColor = when (bypassState.status) {
+        BypassChargingStatus.ACTIVE -> MaterialTheme.colorScheme.onPrimaryContainer
+        BypassChargingStatus.INACTIVE -> MaterialTheme.colorScheme.onSecondaryContainer
+        BypassChargingStatus.ROOT_REQUIRED, BypassChargingStatus.UNSUPPORTED -> MaterialTheme.colorScheme.onSurfaceVariant
+        BypassChargingStatus.ERROR -> MaterialTheme.colorScheme.onErrorContainer
+    }
+
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(24.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text(
+                            text = "Bypass Charging",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Surface(
+                            shape = RoundedCornerShape(8.dp),
+                            color = badgeColor
+                        ) {
+                            Text(
+                                text = bypassState.status.label,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = badgeTextColor,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                            )
+                        }
+                    }
+                    Text(
+                        text = if (bypassState.supported) {
+                            "Powers phone directly from charger without charging the battery"
+                        } else {
+                            "Verified root sysfs control (no fake toggle)"
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Switch(
+                    checked = bypassState.enabled,
+                    enabled = bypassState.supported && !busy,
+                    onCheckedChange = { enable ->
+                        scope.launch {
+                            busy = true
+                            val (ok, updated) = BypassChargingEngine.setEnabled(context, enable)
+                            bypassState = updated
+                            busy = false
+                            val msg = if (ok) {
+                                if (enable) "Bypass charging enabled (verified)" else "Bypass charging disabled (charging resumed)"
+                            } else {
+                                updated.detail
+                            }
+                            Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+                        }
+                    }
+                )
+            }
+
+            if (bypassState.enabled && !stats.isCharging) {
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = MaterialTheme.colorScheme.tertiaryContainer,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        text = "Charger not detected — plug in AC power to avoid battery drain while bypass is active.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onTertiaryContainer,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                    )
+                }
+            }
+
+            Text(
+                text = bypassState.detail,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                OutlinedButton(
+                    onClick = { refreshProbe() },
+                    enabled = !busy
+                ) {
+                    Icon(Icons.Outlined.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text(if (busy) "Checking..." else "Re-check Node")
+                }
+                Text(
+                    text = "Temp: ${"%.1f".format(Locale.ROOT, stats.temperatureCelsius)}°C",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+    }
+}
