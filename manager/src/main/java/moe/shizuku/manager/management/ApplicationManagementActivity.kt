@@ -675,6 +675,7 @@ private fun AppPermissionRow(
         DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
             DropdownMenuItem(
                 text = { Text(stringResource(R.string.app_menu_info)) },
+                leadingIcon = { MenuIcon(R.drawable.ic_outline_info_24) },
                 onClick = {
                     menuOpen = false
                     FreezerRepository.openAppInfo(context, packageName)
@@ -683,6 +684,9 @@ private fun AppPermissionRow(
             DropdownMenuItem(
                 text = {
                     Text(stringResource(if (frozen) R.string.app_menu_unfreeze else R.string.app_menu_freeze))
+                },
+                leadingIcon = {
+                    MenuIcon(if (frozen) R.drawable.baseline_play_arrow_24 else R.drawable.ic_tile_app_freezer)
                 },
                 onClick = {
                     menuOpen = false
@@ -705,6 +709,9 @@ private fun AppPermissionRow(
                 text = {
                     Text(stringResource(if (granted) R.string.app_menu_revoke else R.string.app_menu_grant))
                 },
+                leadingIcon = {
+                    MenuIcon(if (granted) R.drawable.ic_shield_off_24dp else R.drawable.ic_shield_24dp)
+                },
                 onClick = {
                     menuOpen = false
                     try {
@@ -726,6 +733,7 @@ private fun AppPermissionRow(
             )
             DropdownMenuItem(
                 text = { Text(stringResource(R.string.app_menu_uninstall)) },
+                leadingIcon = { MenuIcon(R.drawable.ic_delete_24) },
                 onClick = {
                     menuOpen = false
                     runCatching {
@@ -749,3 +757,8 @@ private fun isAppFrozen(context: android.content.Context, packageName: String): 
         val ai = context.packageManager.getApplicationInfo(packageName, 0)
         !ai.enabled || (ai.flags and ApplicationInfo.FLAG_SUSPENDED) != 0
     }.getOrDefault(false)
+
+@Composable
+private fun MenuIcon(@androidx.annotation.DrawableRes id: Int) {
+    Icon(painter = painterResource(id), contentDescription = null, modifier = Modifier.size(20.dp))
+}
