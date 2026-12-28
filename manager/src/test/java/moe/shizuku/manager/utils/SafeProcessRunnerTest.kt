@@ -9,9 +9,12 @@ import org.junit.Test
 
 class SafeProcessRunnerTest {
 
+    private val isWindows = System.getProperty("os.name").lowercase().contains("win")
+
     @Test
     fun run_succeedsForSimpleCommand() {
-        val result = SafeProcessRunner.run(listOf("echo", "omnishizuku"))
+        val cmd = if (isWindows) listOf("cmd", "/c", "echo", "omnishizuku") else listOf("echo", "omnishizuku")
+        val result = SafeProcessRunner.run(cmd)
         assertTrue(result.isSuccess)
         assertFalse(result.timedOut)
         assertFalse(result.truncated)
@@ -20,7 +23,8 @@ class SafeProcessRunnerTest {
 
     @Test
     fun run_reportsNonZeroExitCode() {
-        val result = SafeProcessRunner.run(listOf("sh", "-c", "exit 7"))
+        val cmd = if (isWindows) listOf("cmd", "/c", "exit", "7") else listOf("sh", "-c", "exit 7")
+        val result = SafeProcessRunner.run(cmd)
         assertFalse(result.isSuccess)
         assertFalse(result.timedOut)
         assertEquals(7, result.exitCode)
@@ -28,7 +32,8 @@ class SafeProcessRunnerTest {
 
     @Test
     fun run_timesOutAndDestroysProcess() {
-        val result = SafeProcessRunner.run(listOf("sleep", "5"), timeoutMs = 150L)
+        val cmd = if (isWindows) listOf("powershell", "-NoProfile", "-Command", "Start-Sleep -Seconds 5") else listOf("sleep", "5")
+        val result = SafeProcessRunner.run(cmd, timeoutMs = 150L)
         assertTrue(result.timedOut)
         assertFalse(result.isSuccess)
         assertEquals(-1, result.exitCode)
@@ -36,8 +41,13 @@ class SafeProcessRunnerTest {
 
     @Test
     fun run_truncatesOversizedOutput() {
+        val cmd = if (isWindows) {
+            listOf("cmd", "/c", "for /L %i in (1,1,200) do @echo omnishizuku")
+        } else {
+            listOf("sh", "-c", "printf '%2000s' ''")
+        }
         val result = SafeProcessRunner.run(
-            command = listOf("sh", "-c", "printf '%2000s' ''"),
+            command = cmd,
             maxOutputBytes = 64
         )
         assertTrue(result.truncated)
