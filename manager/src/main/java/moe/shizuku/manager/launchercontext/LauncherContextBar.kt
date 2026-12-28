@@ -32,6 +32,7 @@ import kotlinx.coroutines.withContext
 import moe.shizuku.manager.R
 import moe.shizuku.manager.authorization.AuthorizationManager
 import moe.shizuku.manager.labs.common.LabOperationResult
+import moe.shizuku.manager.labs.freezer.FreezeMethod
 import moe.shizuku.manager.labs.freezer.FreezerRepository
 import moe.shizuku.manager.management.AppDetailActivity
 import moe.shizuku.manager.security.AuthManager
@@ -289,7 +290,9 @@ class LauncherContextBar(private val service: AccessibilityService) {
         scope.launch {
             val result = withContext(Dispatchers.IO) {
                 if (frozen) FreezerRepository.defrostPackage(service, targetPackage)
-                else FreezerRepository.freezePackage(service, targetPackage)
+                // Always suspend from the bar: the app stays in the launcher, and tapping it shows
+                // the system dialog with the Unfreeze button.
+                else FreezerRepository.freezePackage(service, targetPackage, FreezeMethod.SUSPEND)
             }
             toast(
                 when (result) {
