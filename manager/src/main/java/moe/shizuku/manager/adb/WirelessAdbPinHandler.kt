@@ -1,9 +1,9 @@
 package moe.shizuku.manager.adb
 
 import android.accessibilityservice.AccessibilityService
+import android.content.ContextWrapper
 import android.os.Handler
 import android.os.Looper
-import android.util.Log
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.Toast
@@ -14,8 +14,7 @@ import moe.shizuku.manager.ShizukuSettings
  * Enters the wireless ADB pairing PIN into the system’s “Pair with device” dialog when the user
  * has opted into automatic entry.
  *
- * It only ever looks at the settings windows that host that dialog (declared in
- * `wireless_adb_pin_service_config.xml`), and only while [WirelessAdbPinManager] is set to
+ * It only ever looks at the settings windows that host that dialog (settings apps only, checked in code), and only while [WirelessAdbPinManager] is set to
  * [WirelessAdbPinMode.Automatic]. The PIN itself is the one the user stored in settings.
  *
  * On phones the user still opens the dialog themselves (Developer options → Wireless debugging
@@ -23,17 +22,12 @@ import moe.shizuku.manager.ShizukuSettings
  * PIN, and taps the pair button. On anything that does not present a typable PIN field it does
  * nothing and reports so.
  */
-class WirelessAdbPinService : AccessibilityService() {
+class WirelessAdbPinHandler(private val host: AccessibilityService) : ContextWrapper(host) {
 
     private val handler = Handler(Looper.getMainLooper())
     private var entering = false
 
-    override fun onServiceConnected() {
-        super.onServiceConnected()
-        Log.i(TAG, "Wireless ADB PIN service connected")
-    }
-
-    override fun onAccessibilityEvent(event: AccessibilityEvent?) {
+    fun onEvent(event: AccessibilityEvent?) {
         if (entering || event == null) return
         if (!WirelessAdbPinManager.isAutomatic(this)) return
 
@@ -48,7 +42,7 @@ class WirelessAdbPinService : AccessibilityService() {
     private val enterAgain = object : Runnable {
         private var attempts = 0
         override fun run() {
-            if (!WirelessAdbPinManager.isAutomatic(this@WirelessAdbPinService)) {
+            if (!WirelessAdbPinManager.isAutomatic(this@WirelessAdbPinHandler)) {
                 entering = false
                 attempts = 0
                 return
@@ -77,7 +71,7 @@ class WirelessAdbPinService : AccessibilityService() {
      */
     private fun tryEnterPin(): Boolean {
         val pin = WirelessAdbPinManager.pin(this) ?: return false
-        val windows = runCatching { windows }.getOrNull().orEmpty()
+        val windows = runCatching { host.windows }.getOrNull().orEmpty()
 
         for (window in windows) {
             val root = window.root ?: continue
@@ -145,16 +139,13 @@ class WirelessAdbPinService : AccessibilityService() {
 
     private fun toast(message: String) {
         handler.post {
-            Toast.makeText(this@WirelessAdbPinService, message, Toast.LENGTH_LONG).show()
+            Toast.makeText(this@WirelessAdbPinHandler, message, Toast.LENGTH_LONG).show()
         }
     }
 
-    override fun onInterrupt() {}
-
-    override fun onUnbind(intent: android.content.Intent?): Boolean {
+    fun release() {
         handler.removeCallbacksAndMessages(null)
         entering = false
-        return super.onUnbind(intent)
     }
 
     companion object {

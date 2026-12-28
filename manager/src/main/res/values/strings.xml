@@ -2767,7 +2767,7 @@ Wi-Fi is required for the first restart because OmniShizuku must connect to the 
 
     <!-- Essentials Services & Quick Settings Tiles -->
     <string name="essentials_accessibility_label">OmniShizuku Essentials Service</string>
-    <string name="essentials_accessibility_description">Enables Pocket Mode touch guard, Smart Pixels OLED grid, Notification Edge Lighting, Volume Key Remapping, Dynamic Island overlays, and automatic screen-off cleanup.</string>
+    <string name="essentials_accessibility_description">Enables Pocket Mode touch guard, Smart Pixels OLED grid, Notification Edge Lighting, Volume Key Remapping, Dynamic Island overlays, wireless ADB pairing-code reading and automatic PIN entry, the long-press Freeze/Unfreeze and access icons on your default home launcher, and automatic screen-off cleanup. Each part reads only what it needs: settings apps for pairing, your default launcher for the icons.</string>
     <string name="essentials_notification_listener_label">OmniShizuku Essentials Notifications</string>
     <string name="tile_smart_pixels">Smart Pixels</string>
     <string name="tile_edge_lighting">Edge Lighting</string>
@@ -2782,8 +2782,6 @@ Wi-Fi is required for the first restart because OmniShizuku must connect to the 
     <string name="home_join_telegram">Join Telegram</string>
     <string name="freezer_unfreeze_button">Unfreeze</string>
     <string name="freezer_suspended_message">This app was frozen with OmniShizuku. Tap Unfreeze to use it again.</string>
-    <string name="launcher_context_accessibility_label">OmniShizuku launcher actions</string>
-    <string name="launcher_context_accessibility_description">Shows a small bar next to an app icon when you long-press it in your default home launcher, with Freeze/Unfreeze, Revoke access and a shield that opens the app in OmniShizuku to allow access. It uses the pressed icon\'s label and position, only from your default launcher, and reads no other screen content. Your OmniShizuku lock, Freezer PIN and system-app confirmation still apply.</string>
     <string name="launcher_context_locked">Locked. Confirm in OmniShizuku.</string>
     <string name="launcher_context_freeze">Freeze</string>
     <string name="launcher_context_unfreeze">Unfreeze</string>

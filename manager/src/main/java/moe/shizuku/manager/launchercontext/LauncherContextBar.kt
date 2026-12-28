@@ -39,8 +39,9 @@ import moe.shizuku.manager.security.SecuritySettings
 import rikka.shizuku.Shizuku
 
 /**
- * Long-press icons for the user's default home launcher, driven by its own narrowly scoped
- * accessibility service (LauncherContextAccessibilityService).
+ * Long-press icons for the user's default home launcher, hosted by the shared
+ * OmniShizuku accessibility service (EssentialsAccessibilityService), which hands it only the
+ * default launcher's long-press events.
  *
  * A long-press on an app icon shows a small bar next to that icon: the app's own icon, then a
  * snowflake or sun (Freeze / Unfreeze) and a shield. One tap freezes, unfreezes or revokes; the
@@ -77,14 +78,52 @@ class LauncherContextBar(private val service: AccessibilityService) {
         val target = resolveUniquePackage(service, label) ?: return
         if (target == service.packageName || target == defaultLauncher) return
 
-        val bounds = Rect()
-        val source = event.source
-        val hasBounds = source != null && runCatching { source.getBoundsInScreen(bounds) }.isSuccess &&
-            !bounds.isEmpty
-        @Suppress("DEPRECATION")
-        runCatching { source?.recycle() }
+        val anchor = findAnchor(event, label, defaultLauncher)
+        mainHandler.post { show(target, anchor) }
+    }
 
-        mainHandler.post { show(target, if (hasBounds) bounds else null) }
+    /**
+     * Where the pressed icon is on screen. Launchers often report the long-press on a container
+     * (the whole workspace), whose bounds would put the bar at the screen edge, so a source that
+     * is too large is not trusted. Then the launcher's own window is searched for the one small
+     * node that carries the icon's label. Null (bar at the top centre) when nothing reliable is found.
+     */
+    private fun findAnchor(event: AccessibilityEvent, labels: List<String>, launcher: String): Rect? {
+        val metrics = service.resources.displayMetrics
+        fun small(r: Rect) =
+            !r.isEmpty && r.width() <= metrics.widthPixels / 3 && r.height() <= metrics.heightPixels / 4
+
+        val fromSource = runCatching {
+            val node = event.source ?: return@runCatching null
+            val r = Rect()
+            node.getBoundsInScreen(r)
+            @Suppress("DEPRECATION")
+            runCatching { node.recycle() }
+            r.takeIf { small(it) }
+        }.getOrNull()
+        if (fromSource != null) return fromSource
+
+        return runCatching {
+            val root = service.rootInActiveWindow ?: return@runCatching null
+            try {
+                if (root.packageName?.toString() != launcher) return@runCatching null
+                val found = mutableSetOf<Rect>()
+                for (name in labels.map { it.substringBefore(',').trim() }.filter { it.isNotEmpty() }.distinct()) {
+                    for (node in root.findAccessibilityNodeInfosByText(name).orEmpty()) {
+                        val r = Rect()
+                        node.getBoundsInScreen(r)
+                        if (small(r)) found.add(r)
+                        @Suppress("DEPRECATION")
+                        runCatching { node.recycle() }
+                    }
+                }
+                // Two icons with the same label (dock and grid) would be a guess.
+                found.singleOrNull()
+            } finally {
+                @Suppress("DEPRECATION")
+                runCatching { root.recycle() }
+            }
+        }.getOrNull()
     }
 
     fun dismiss() {
