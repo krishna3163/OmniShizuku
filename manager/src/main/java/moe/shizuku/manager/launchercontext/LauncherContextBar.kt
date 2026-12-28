@@ -39,8 +39,9 @@ import moe.shizuku.manager.security.SecuritySettings
 import rikka.shizuku.Shizuku
 
 /**
- * Long-press icons for the user's default home launcher, hosted by PairingLauncherAccessibilityService, which the system limits to
- * the settings apps and the default launcher.
+ * Long-press icons for the user's default home launcher, hosted by the shared
+ * OmniShizuku accessibility service (EssentialsAccessibilityService), which hands it only the
+ * default launcher's long-press events.
  *
  * A long-press on an app icon shows a small bar next to that icon: the app's own icon, then a
  * snowflake or sun (Freeze / Unfreeze) and a shield. One tap freezes, unfreezes or revokes; the
