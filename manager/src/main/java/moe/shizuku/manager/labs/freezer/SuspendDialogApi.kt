@@ -1,6 +1,5 @@
 package moe.shizuku.manager.labs.freezer
 
-import android.content.pm.SuspendDialogInfo
 import android.os.Build
 import android.os.IBinder
 import android.os.PersistableBundle
@@ -19,22 +18,35 @@ internal object SuspendDialogApi {
 
     private const val SHELL_PACKAGE = "com.android.shell"
 
+    /** SuspendDialogInfo.BUTTON_ACTION_UNSUSPEND */
+    private const val BUTTON_ACTION_UNSUSPEND = 1
+
     fun suspendWithUnfreezeButton(packageName: String, unfreezeLabel: String, message: String): Boolean {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return false
         return runCatching {
-            val info = SuspendDialogInfo.Builder()
-                .setTitle(packageName)
-                .setMessage(message)
-                .setNeutralButtonText(unfreezeLabel)
-                .setNeutralButtonAction(SuspendDialogInfo.BUTTON_ACTION_UNSUSPEND)
-                .build()
+            val info = buildDialogInfo(packageName, unfreezeLabel, message)
             val failed = invoke(arrayOf(packageName), true, info)
             failed.isNullOrEmpty()
         }.getOrDefault(false)
     }
 
+    /**
+     * SuspendDialogInfo is a system API, absent from the public SDK, so it is built by reflection.
+     * Any failure here makes the caller fall back to `pm suspend`.
+     */
+    private fun buildDialogInfo(title: String, buttonLabel: String, message: String): Any {
+        val builderClass = Class.forName("android.content.pm.SuspendDialogInfo\$Builder")
+        val builder = builderClass.getDeclaredConstructor().newInstance()
+        builderClass.getMethod("setTitle", String::class.java).invoke(builder, title)
+        builderClass.getMethod("setMessage", String::class.java).invoke(builder, message)
+        builderClass.getMethod("setNeutralButtonText", String::class.java).invoke(builder, buttonLabel)
+        builderClass.getMethod("setNeutralButtonAction", Int::class.javaPrimitiveType)
+            .invoke(builder, BUTTON_ACTION_UNSUSPEND)
+        return builderClass.getMethod("build").invoke(builder)!!
+    }
+
     /** Returns the packages that could not be (un)suspended, or null if the call returned nothing. */
-    private fun invoke(packages: Array<String>, suspended: Boolean, info: SuspendDialogInfo?): Array<String>? {
+    private fun invoke(packages: Array<String>, suspended: Boolean, info: Any?): Array<String>? {
         val stub = Class.forName("android.content.pm.IPackageManager\$Stub")
         val binder: IBinder = ShizukuBinderWrapper(ServiceManager.getService("package"))
         val pm = stub.getDeclaredMethod("asInterface", IBinder::class.java).invoke(null, binder)!!
