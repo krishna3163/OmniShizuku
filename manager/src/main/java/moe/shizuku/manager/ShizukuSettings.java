@@ -238,6 +238,31 @@ public class ShizukuSettings {
         getPreferences().edit().putBoolean(STARTUP_ANIMATION_CHIME, enabled).apply();
     }
 
+    public static final String FESTIVE_FIREWORKS_ENABLED = "festive_fireworks_enabled";
+
+    /**
+     * Returns true during the New Year festive window (Dec 25 through Jan 7 inclusive).
+     */
+    public static boolean isFestiveSeasonNow() {
+        java.util.Calendar cal = java.util.Calendar.getInstance();
+        int month = cal.get(java.util.Calendar.MONTH); // 0-based: 11 = Dec, 0 = Jan
+        int day = cal.get(java.util.Calendar.DAY_OF_MONTH);
+        return (month == java.util.Calendar.DECEMBER && day >= 25)
+                || (month == java.util.Calendar.JANUARY && day <= 7);
+    }
+
+    public static boolean isFestiveFireworksEnabled() {
+        android.content.SharedPreferences prefs = getPreferences();
+        if (prefs.contains(FESTIVE_FIREWORKS_ENABLED)) {
+            return prefs.getBoolean(FESTIVE_FIREWORKS_ENABLED, false);
+        }
+        return isFestiveSeasonNow();
+    }
+
+    public static void setFestiveFireworksEnabled(boolean enabled) {
+        getPreferences().edit().putBoolean(FESTIVE_FIREWORKS_ENABLED, enabled).apply();
+    }
+
     public static String getBugsinkDsn() {
         return getPreferences().getString(BUGSINK_DSN, "");
     }

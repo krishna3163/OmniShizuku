@@ -9,7 +9,6 @@ import androidx.appcompat.app.AppCompatDelegate;
 
 import moe.shizuku.manager.R;
 import moe.shizuku.manager.ShizukuSettings;
-import moe.shizuku.manager.utils.EnvironmentUtils;
 import rikka.core.util.ResourceUtils;
 
 public class ThemeHelper {
@@ -22,7 +21,7 @@ public class ThemeHelper {
     public static final String KEY_USE_SYSTEM_COLOR = "use_system_color";
 
     public static boolean isBlackNightTheme(Context context) {
-        return ShizukuSettings.getPreferences().getBoolean(KEY_BLACK_NIGHT_THEME, EnvironmentUtils.isWatch(context));
+        return ShizukuSettings.getPreferences().getBoolean(KEY_BLACK_NIGHT_THEME, true);
     }
 
     public static boolean isUsingSystemColor() {
