@@ -99,6 +99,7 @@ class AdbPairingHandler(private val host: AccessibilityService) : ContextWrapper
     }
 
     fun onEvent(event: AccessibilityEvent?) {
+        if (released) return
         if (pairing || event == null) return
 
         // The pairing dialog is always hosted by the settings app. Ignore every other
@@ -228,6 +229,7 @@ class AdbPairingHandler(private val host: AccessibilityService) : ContextWrapper
     }
 
     private fun pair(dialog: PairingDialog) {
+        if (released) return
         // Wireless pairing and the client below both arrived with Android 11 (API 30), and the
         // client's class does not exist before it. A pairing dialog cannot appear on an older
         // platform, so this is only making that explicit rather than reaching for a class that
@@ -324,13 +326,16 @@ class AdbPairingHandler(private val host: AccessibilityService) : ContextWrapper
         }
     }
 
-    private var serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    @Volatile
+    private var released = false
 
     /** Stops pending reads and background work when the shared service unbinds or is destroyed. */
     fun release() {
+        released = true
         handler.removeCallbacksAndMessages(null)
         serviceScope.cancel()
-        serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     }
 
     companion object {
