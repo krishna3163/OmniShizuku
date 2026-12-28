@@ -1140,7 +1140,7 @@ Wi-Fi is required for the first restart because OmniShizuku must connect to the 
     <string name="lab_volume_booster">Volume Booster</string>
     <string name="lab_bass_booster">Bass Booster</string>
     <string name="lab_advanced_gestures">Advanced Gestures</string>
-    <string name="lab_active_app_monitor">Active App Monitor</string>
+    <string name="lab_active_app_monitor">Running apps</string>
     <string name="lab_dfroot">Root &amp; Privilege Check</string>
     <string name="lab_quick_tiles">Quick Settings Tiles</string>
     <string name="lab_shizuwall">ShizuWall Firewall</string>
