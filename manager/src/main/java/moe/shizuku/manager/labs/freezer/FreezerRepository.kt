@@ -28,6 +28,8 @@ import moe.shizuku.manager.labs.common.ExecutionMode
 import moe.shizuku.manager.labs.common.LabCapability
 import moe.shizuku.manager.labs.common.LabCapabilityDetector
 import moe.shizuku.manager.labs.common.LabOperationEngine
+import moe.shizuku.manager.labs.common.LabOperationHistoryStore
+import moe.shizuku.manager.labs.common.LabOperationLogEntry
 import moe.shizuku.manager.labs.common.LabOperationResult
 import moe.shizuku.manager.labs.common.LabToolId
 import moe.shizuku.manager.labs.common.PermissionStatus
@@ -84,6 +86,14 @@ object FreezerRepository {
             preferredModes = listOf(ExecutionMode.SHIZUKU, ExecutionMode.ROOT)
         )
 
+    /** True when the Device Owner has hidden [packageName]. If that cannot be read, assume hidden. */
+    private fun isHiddenByOwner(context: Context, packageName: String): Boolean {
+        if (!isDeviceOwner(context)) return false
+        val dpm = context.getSystemService(DevicePolicyManager::class.java) ?: return false
+        val admin = ComponentName(context, "moe.shizuku.manager.deviceowner.OmniDeviceAdminReceiver")
+        return runCatching { dpm.isApplicationHidden(admin, packageName) }.getOrDefault(true)
+    }
+
     fun isDeviceOwner(context: Context): Boolean {
         val dpm = context.getSystemService(DevicePolicyManager::class.java) ?: return false
         return runCatching { dpm.isDeviceOwnerApp(context.packageName) }.getOrDefault(false)
@@ -106,7 +116,11 @@ object FreezerRepository {
                 false
             }
             val isEnabled = ai.enabled
-            val isFrozen = !isEnabled || isSuspended || pkg in state.managedFrozenPackages
+            // A saved entry alone is not proof: the system dialog's Unfreeze button restores an app
+            // without telling us. Only a device-owner-hidden app has no other sign of being frozen.
+            val savedFrozen = pkg in state.managedFrozenPackages &&
+                (!isEnabled || isSuspended || isHiddenByOwner(context, pkg))
+            val isFrozen = !isEnabled || isSuspended || savedFrozen
             val label = runCatching { ai.loadLabel(pm)?.toString() }.getOrNull()
                 ?.takeIf { it.isNotBlank() } ?: pkg
             val sizeBytes = runCatching {
@@ -214,7 +228,9 @@ object FreezerRepository {
 
         // Suspend: try the dialog-with-Unfreeze-button path first, fall back to `pm suspend`.
         // `pm suspend` cannot attach a button, so a tapped frozen app would only show "OK".
-        if (method == FreezeMethod.SUSPEND) {
+        // Only without a Freezer lock: the system dialog's button restores the app directly, which
+        // would bypass a PIN or biometric lock (see requiresFreezerScreen).
+        if (method == FreezeMethod.SUSPEND && !requiresFreezerScreen(context, packageName)) {
             val ok = withContext(Dispatchers.IO) {
                 SuspendDialogApi.suspendWithUnfreezeButton(
                     packageName = packageName,
@@ -224,6 +240,17 @@ object FreezerRepository {
             }
             if (ok) {
                 recordFreezeState(context, packageName, wasEnabled)
+                LabOperationHistoryStore.record(
+                    context,
+                    LabOperationLogEntry(
+                        toolId = LabToolId.FREEZER,
+                        action = "Freeze",
+                        target = packageName,
+                        mode = ExecutionMode.SHIZUKU,
+                        success = true,
+                        summary = "Frozen $packageName (suspended with Unfreeze button)"
+                    )
+                )
                 return LabOperationResult.Success(Unit, "Frozen $packageName", ExecutionMode.SHIZUKU)
             }
         }

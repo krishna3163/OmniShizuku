@@ -21,6 +21,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import moe.shizuku.manager.adb.AdbPairingHandler
+import moe.shizuku.manager.adb.TrustedSettingsPackages
 import moe.shizuku.manager.adb.WirelessAdbPinHandler
 import moe.shizuku.manager.agy.AgyCliEngine
 import moe.shizuku.manager.dnd.AutoDndManager
@@ -138,7 +139,7 @@ class EssentialsAccessibilityService : AccessibilityService() {
             AccessibilityEvent.TYPE_VIEW_FOCUSED,
             AccessibilityEvent.TYPE_VIEW_TEXT_CHANGED -> {
                 // Only the pairing handlers use these, and only for a settings app.
-                if (pkg.contains("settings", ignoreCase = true)) {
+                if (TrustedSettingsPackages.isTrusted(pkg)) {
                     runCatching { pairingHandler?.onEvent(event) }
                     runCatching { pinHandler?.onEvent(event) }
                 }
@@ -146,7 +147,7 @@ class EssentialsAccessibilityService : AccessibilityService() {
             }
         }
         if (event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED &&
-            pkg.contains("settings", ignoreCase = true)
+            TrustedSettingsPackages.isTrusted(pkg)
         ) {
             runCatching { pairingHandler?.onEvent(event) }
             runCatching { pinHandler?.onEvent(event) }

@@ -70,6 +70,9 @@ class AdbPairingHandler(private val host: AccessibilityService) : ContextWrapper
     private var readsLeft = 0
 
     /** Only TV needs driving; elsewhere the user drives the dialog themselves. */
+    /** Reports a TV pairing that never finished. Cancelled as soon as pairing succeeds or fails. */
+    private val pairingTimeout = Runnable { toast(getString(R.string.toast_pairing_timeout)) }
+
     private val isTelevision
         get() = EnvironmentUtils.isTelevision() && EnvironmentUtils.isTlsSupported()
 
@@ -92,9 +95,7 @@ class AdbPairingHandler(private val host: AccessibilityService) : ContextWrapper
         }
         runCatching { startActivity(intent) }
 
-        handler.postDelayed({
-            toast(getString(R.string.toast_pairing_timeout))
-        }, 60_000)
+        handler.postDelayed(pairingTimeout, 60_000)
     }
 
     fun onEvent(event: AccessibilityEvent?) {
@@ -307,10 +308,12 @@ class AdbPairingHandler(private val host: AccessibilityService) : ContextWrapper
         ShizukuReceiverStarter.start(this, reason = "pairing-accessibility")
 
         pairing = false
+        handler.removeCallbacks(pairingTimeout)
     }
 
     private fun finish(message: String) {
         pairing = false
+        handler.removeCallbacks(pairingTimeout)
         StartStatusReporter.failed(message, StartFailureKind.PAIRING)
         toast(message)
     }
@@ -357,10 +360,9 @@ class AdbPairingHandler(private val host: AccessibilityService) : ContextWrapper
          * configuration declares the two known ones, and has to be kept in step - a package it
          * does not name never reaches this method at all.
          */
-        private const val SETTINGS = "settings"
 
         private fun hostsPairingDialog(packageName: String?): Boolean =
-            packageName?.contains(SETTINGS, ignoreCase = true) == true
+            TrustedSettingsPackages.isTrusted(packageName)
 
         private val CODE_REGEX = Regex("""\d{3}\s?\d{3}""")
         private val HOST_PORT_REGEX = Regex("""(\d{1,3}(?:\.\d{1,3}){3}):(\d{2,5})""")

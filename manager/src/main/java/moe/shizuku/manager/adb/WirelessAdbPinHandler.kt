@@ -135,7 +135,7 @@ class WirelessAdbPinHandler(private val host: AccessibilityService) : ContextWra
     }
 
     private fun hostsPairingDialog(packageName: String?): Boolean =
-        packageName?.let { it.contains("settings", ignoreCase = true) } == true
+        TrustedSettingsPackages.isTrusted(packageName)
 
     private fun toast(message: String) {
         handler.post {
