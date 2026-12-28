@@ -289,7 +289,9 @@ class LauncherContextBar(private val service: AccessibilityService) {
         }
         scope.launch {
             val result = withContext(Dispatchers.IO) {
-                if (frozen) FreezerRepository.defrostPackage(service, targetPackage)
+                // Restore with the method that froze it. The bar suspends, but the saved method may
+                // be something else (for example a Device Owner hide), which would not clear a suspension.
+                if (frozen) FreezerRepository.defrostPackage(service, targetPackage, restoreMethod(targetPackage))
                 // Always suspend from the bar: the app stays in the launcher, and tapping it shows
                 // the system dialog with the Unfreeze button.
                 else FreezerRepository.freezePackage(service, targetPackage, FreezeMethod.SUSPEND)
@@ -301,6 +303,13 @@ class LauncherContextBar(private val service: AccessibilityService) {
                 }
             )
         }
+    }
+
+    /** SUSPEND when the app is suspended right now, otherwise the saved Freezer method. */
+    private fun restoreMethod(targetPackage: String): FreezeMethod {
+        val suspended = appInfo(targetPackage)
+            ?.let { (it.flags and ApplicationInfo.FLAG_SUSPENDED) != 0 } == true
+        return if (suspended) FreezeMethod.SUSPEND else FreezerRepository.loadState(service).freezeMethod
     }
 
     private fun onAccess(targetPackage: String, uid: Int, granted: Boolean) {
