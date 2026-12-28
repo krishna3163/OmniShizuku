@@ -1,15 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!--
-  The one OmniShizuku accessibility service. It hosts Essentials, ADB pairing-code reading,
-  automatic PIN entry and the launcher long-press bar. Events and window content are declared
-  for all of them, so the limits live in code: the pairing handlers act only on settings apps,
-  the launcher bar only on the default launcher, and Essentials only on window changes and keys.
--->
 <accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
-    android:accessibilityEventTypes="typeWindowStateChanged|typeWindowsChanged|typeWindowContentChanged|typeViewFocused|typeViewTextChanged|typeViewLongClicked"
+    android:accessibilityEventTypes="typeWindowStateChanged|typeWindowsChanged"
     android:accessibilityFeedbackType="feedbackGeneric"
     android:accessibilityFlags="flagRequestFilterKeyEvents|flagRetrieveInteractiveWindows"
     android:canRequestFilterKeyEvents="true"
-    android:canRetrieveWindowContent="true"
+    android:canRetrieveWindowContent="false"
     android:description="@string/essentials_accessibility_description"
     android:notificationTimeout="100" />

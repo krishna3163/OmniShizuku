@@ -8,5 +8,7 @@ package moe.shizuku.manager.adb
 internal object TrustedSettingsPackages {
     private val EXACT = setOf("com.android.settings", "com.android.tv.settings")
 
+    fun all(): Set<String> = EXACT
+
     fun isTrusted(packageName: String?): Boolean = packageName != null && packageName in EXACT
 }

@@ -13,7 +13,7 @@ import android.widget.Toast
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import moe.shizuku.manager.R
 import moe.shizuku.manager.adb.AdbPairingHandler
-import moe.shizuku.manager.essentials.service.EssentialsAccessibilityService
+import moe.shizuku.manager.accessibility.PairingLauncherAccessibilityService
 import moe.shizuku.manager.adb.AdbPairingTutorialActivity
 import moe.shizuku.manager.start.isDeveloperOptionsEnabled
 import moe.shizuku.manager.utils.EnvironmentUtils
@@ -174,7 +174,7 @@ private fun Context.showNavigateDialog() {
  * out of the pairing dialog without the user typing them.
  */
 fun Context.isAccessibilityEnabled(): Boolean {
-    val target = ComponentName(this, EssentialsAccessibilityService::class.java)
+    val target = ComponentName(this, PairingLauncherAccessibilityService::class.java)
     return getEnabledAccessibilityServices()?.any { entry ->
         ComponentName.unflattenFromString(entry) == target
     } ?: false
@@ -194,7 +194,7 @@ private fun Context.enableAccessibilityService(): Boolean {
     // On TV, connecting is what opens the pairing dialog, so ask for that before enabling.
     AdbPairingHandler.requestTvLaunch()
 
-    val accessibilityServiceName = "$packageName/${EssentialsAccessibilityService::class.java.canonicalName}"
+    val accessibilityServiceName = "$packageName/${PairingLauncherAccessibilityService::class.java.canonicalName}"
     val enabledServices = getEnabledAccessibilityServices()
     val newServices =
         if (enabledServices.isNullOrEmpty()) {

@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Pairing-code reading, automatic PIN entry and the launcher long-press bar.
+
+  Every accessibility service is a promise about what it will look at, and the promise is this
+  declaration: the system delivers events only from the two system settings apps (phones and TVs).
+  The service adds the user's default launcher to that list at run time, for the long-press bar
+  only. Window content is declared because the pairing handlers read the pairing dialog and the
+  bar reads the pressed icon's position; the code checks the source of each event as well.
+-->
+<accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
+    android:description="@string/pairing_launcher_accessibility_description"
+    android:packageNames="com.android.settings,com.android.tv.settings"
+    android:accessibilityFlags="flagDefault|flagRetrieveInteractiveWindows"
+    android:accessibilityEventTypes="typeWindowStateChanged|typeWindowContentChanged|typeViewFocused|typeViewTextChanged|typeViewLongClicked"
+    android:accessibilityFeedbackType="feedbackGeneric"
+    android:canRetrieveWindowContent="true"
+    android:notificationTimeout="100" />

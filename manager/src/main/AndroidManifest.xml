@@ -819,6 +819,21 @@
 
 
 
+        <!-- Wireless ADB pairing, automatic PIN entry and the launcher long-press bar.
+             Delivered events are limited by the system to the settings apps and the default launcher. -->
+        <service
+            android:name=".accessibility.PairingLauncherAccessibilityService"
+            android:label="@string/pairing_launcher_accessibility_label"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/accessibility_pairing_launcher_config" />
+        </service>
+
         <!-- Essentials Accessibility & Notification Listener Services (#1895/#1899 parity) -->
         <service
             android:name=".essentials.service.EssentialsAccessibilityService"
