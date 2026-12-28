@@ -1655,6 +1655,19 @@ private fun HomeScreen(
     var showWhatsNew by remember { mutableStateOf(false) }
     var manualUpdateResult by remember { mutableStateOf<SheveryAppUpdateResult?>(null) }
     val pullToRefreshState = rememberPullToRefreshState()
+    var festiveFireworksEnabled by remember {
+        mutableStateOf(ShizukuSettings.isFestiveFireworksEnabled())
+    }
+    DisposableEffect(Unit) {
+        val prefs = ShizukuSettings.getPreferences()
+        val fwListener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+            if (key == ShizukuSettings.FESTIVE_FIREWORKS_ENABLED) {
+                festiveFireworksEnabled = ShizukuSettings.isFestiveFireworksEnabled()
+            }
+        }
+        prefs.registerOnSharedPreferenceChangeListener(fwListener)
+        onDispose { prefs.unregisterOnSharedPreferenceChangeListener(fwListener) }
+    }
 
     if (showWhatsNew) {
         WhatsNewSheet(onDismiss = { showWhatsNew = false })
@@ -1667,8 +1680,17 @@ private fun HomeScreen(
         )
     }
 
-    Scaffold(
-        contentWindowInsets = WindowInsets(0.dp),
+    Box(modifier = Modifier.fillMaxSize()) {
+        if (festiveFireworksEnabled) {
+            FestiveFireworksLayer(
+                enabled = true,
+                modifier = Modifier.fillMaxSize()
+            )
+        }
+
+        Scaffold(
+            containerColor = if (festiveFireworksEnabled) Color.Transparent else MaterialTheme.colorScheme.background,
+            contentWindowInsets = WindowInsets(0.dp),
         topBar = {
             Column {
                 TopAppBar(
@@ -1768,8 +1790,8 @@ private fun HomeScreen(
                         Spacer(Modifier.width(4.dp))
                     },
                     colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.95f),
-                        scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer
+                        containerColor = if (festiveFireworksEnabled) Color.Transparent else MaterialTheme.colorScheme.surface.copy(alpha = 0.95f),
+                        scrolledContainerColor = if (festiveFireworksEnabled) MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.55f) else MaterialTheme.colorScheme.surfaceContainer
                     )
                 )
                 HorizontalDivider(
@@ -2073,6 +2095,7 @@ private fun HomeScreen(
             }
         )
     }
+}
 }
 }
 }
