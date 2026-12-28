@@ -55,16 +55,19 @@ object WirelessAdbPinManager {
     fun isAutomatic(context: Context): Boolean = mode(context) == WirelessAdbPinMode.Automatic
 
     /**
-     * Whether the OmniShizuku accessibility service (which hosts PIN entry) is currently enabled.
+     * Whether the WirelessAdbPinService accessibility service is currently enabled.
      */
     fun isAccessibilityEnabled(context: Context): Boolean {
-        // Hosted by the shared OmniShizuku accessibility service.
-        return moe.shizuku.manager.essentials.service.EssentialsHealth.isAccessibilityEnabled(context)
+        val serviceName = "${context.packageName}/.adb.WirelessAdbPinService"
+        return Settings.Secure.getString(
+            context.contentResolver,
+            Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES
+        )?.contains(serviceName) == true
     }
 
     /**
      * Opens the system Accessibility settings page so the user can enable the
-     * OmniShizuku accessibility service.
+     * WirelessAdbPinService.
      */
     fun openAccessibilitySettings(context: Context) {
         val intent = Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
