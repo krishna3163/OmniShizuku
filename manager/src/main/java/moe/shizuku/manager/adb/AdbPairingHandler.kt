@@ -1,6 +1,7 @@
 package moe.shizuku.manager.adb
 
 import android.accessibilityservice.AccessibilityService
+import android.content.ContextWrapper
 import android.content.Intent
 import android.os.Build
 import android.os.Handler
@@ -47,7 +48,7 @@ import java.util.concurrent.Executors
  * accessibility service that reads whatever is on screen is the shape of the thing scanners are
  * right to warn about.
  */
-class AdbPairingAccessibilityService : AccessibilityService() {
+class AdbPairingHandler(private val host: AccessibilityService) : ContextWrapper(host) {
 
     /**
      * What the pairing dialog says. The address is optional because Android 17's dialog does
@@ -69,13 +70,20 @@ class AdbPairingAccessibilityService : AccessibilityService() {
     private var readsLeft = 0
 
     /** Only TV needs driving; elsewhere the user drives the dialog themselves. */
+    /** Reports a TV pairing that never finished. Cancelled as soon as pairing succeeds or fails. */
+    private val pairingTimeout = Runnable { toast(getString(R.string.toast_pairing_timeout)) }
+
     private val isTelevision
         get() = EnvironmentUtils.isTelevision() && EnvironmentUtils.isTlsSupported()
 
-    override fun onServiceConnected() {
-        super.onServiceConnected()
-
-        if (!isTelevision) return
+    /**
+     * Called when the shared accessibility service connects. On TV the pairing dialog is opened
+     * for the user, but only when they just asked for pairing ([requestTvLaunch]); the shared
+     * service also connects for unrelated reasons.
+     */
+    fun onConnected() {
+        if (!isTelevision || !tvLaunchRequested) return
+        tvLaunchRequested = false
 
         val intent = Intent(this, MainActivity::class.java).apply {
             addFlags(
@@ -87,13 +95,10 @@ class AdbPairingAccessibilityService : AccessibilityService() {
         }
         runCatching { startActivity(intent) }
 
-        handler.postDelayed({
-            toast(getString(R.string.toast_pairing_timeout))
-            disableSelf()
-        }, 60_000)
+        handler.postDelayed(pairingTimeout, 60_000)
     }
 
-    override fun onAccessibilityEvent(event: AccessibilityEvent?) {
+    fun onEvent(event: AccessibilityEvent?) {
         if (pairing || event == null) return
 
         // The pairing dialog is always hosted by the settings app. Ignore every other
@@ -143,7 +148,7 @@ class AdbPairingAccessibilityService : AccessibilityService() {
      * sibling text views.
      */
     private fun readPairingDialog(): PairingDialog? {
-        val windows = runCatching { windows }.getOrNull().orEmpty()
+        val windows = runCatching { host.windows }.getOrNull().orEmpty()
 
         for (window in windows) {
             val root = window?.root ?: continue
@@ -201,7 +206,7 @@ class AdbPairingAccessibilityService : AccessibilityService() {
         return withTimeoutOrNull(timeoutMs) {
             suspendCancellableCoroutine { continuation ->
                 lateinit var mdns: AdbMdns
-                mdns = AdbMdns(this@AdbPairingAccessibilityService, AdbMdns.TLS_PAIRING) { port ->
+                mdns = AdbMdns(this@AdbPairingHandler, AdbMdns.TLS_PAIRING) { port ->
                     if (port > 0 && continuation.isActive) {
                         mdns.stop()
                         continuation.resume("127.0.0.1" to port)
@@ -303,40 +308,41 @@ class AdbPairingAccessibilityService : AccessibilityService() {
         ShizukuReceiverStarter.start(this, reason = "pairing-accessibility")
 
         pairing = false
-        if (isTelevision) disableSelf()
+        handler.removeCallbacks(pairingTimeout)
     }
 
     private fun finish(message: String) {
         pairing = false
+        handler.removeCallbacks(pairingTimeout)
         StartStatusReporter.failed(message, StartFailureKind.PAIRING)
         toast(message)
     }
 
     private fun toast(message: String) {
         serviceScope.launch(Dispatchers.Main) {
-            Toast.makeText(this@AdbPairingAccessibilityService, message, Toast.LENGTH_LONG).show()
+            Toast.makeText(this@AdbPairingHandler, message, Toast.LENGTH_LONG).show()
         }
     }
 
     private var serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
-    override fun onInterrupt() {}
-
-    override fun onUnbind(intent: Intent?): Boolean {
+    /** Stops pending reads and background work when the shared service unbinds or is destroyed. */
+    fun release() {
         handler.removeCallbacksAndMessages(null)
         serviceScope.cancel()
         serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-        return super.onUnbind(intent)
-    }
-
-    override fun onDestroy() {
-        handler.removeCallbacksAndMessages(null)
-        serviceScope.cancel()
-        super.onDestroy()
     }
 
     companion object {
         private const val TAG = "AdbPairingAccessibility"
+
+        @Volatile
+        private var tvLaunchRequested = false
+
+        /** Asks the next connect of the shared service to open the pairing dialog on TV. */
+        fun requestTvLaunch() {
+            tvLaunchRequested = true
+        }
 
         /** How many times a touch on Settings is followed up, and how far apart. */
         private const val READ_ATTEMPTS = 30
@@ -354,10 +360,9 @@ class AdbPairingAccessibilityService : AccessibilityService() {
          * configuration declares the two known ones, and has to be kept in step - a package it
          * does not name never reaches this method at all.
          */
-        private const val SETTINGS = "settings"
 
         private fun hostsPairingDialog(packageName: String?): Boolean =
-            packageName?.contains(SETTINGS, ignoreCase = true) == true
+            TrustedSettingsPackages.isTrusted(packageName)
 
         private val CODE_REGEX = Regex("""\d{3}\s?\d{3}""")
         private val HOST_PORT_REGEX = Regex("""(\d{1,3}(?:\.\d{1,3}){3}):(\d{2,5})""")

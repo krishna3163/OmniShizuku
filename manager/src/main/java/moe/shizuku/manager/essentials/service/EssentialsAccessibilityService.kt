@@ -20,6 +20,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
+import moe.shizuku.manager.adb.AdbPairingHandler
+import moe.shizuku.manager.adb.TrustedSettingsPackages
+import moe.shizuku.manager.adb.WirelessAdbPinHandler
 import moe.shizuku.manager.agy.AgyCliEngine
 import moe.shizuku.manager.dnd.AutoDndManager
 import moe.shizuku.manager.optimizer.OptimizerManager
@@ -44,8 +47,11 @@ class EssentialsAccessibilityService : AccessibilityService() {
     private var buttonRemap: ButtonRemapController? = null
     private var islandOverlay: IslandOverlayController? = null
 
-    // Long-press Freeze/Unfreeze and access icons for the default home launcher.
+    // The one accessibility service of OmniShizuku also hosts these. Each only acts on the events
+    // it needs: the pairing handlers on settings windows, the launcher bar on the default launcher.
     private var launcherBar: LauncherContextBar? = null
+    private var pairingHandler: AdbPairingHandler? = null
+    private var pinHandler: WirelessAdbPinHandler? = null
 
     @Volatile
     private var torchEnabled = false
@@ -115,6 +121,8 @@ class EssentialsAccessibilityService : AccessibilityService() {
         }
         ContextCompat.registerReceiver(this, screenReceiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
         launcherBar = LauncherContextBar(this)
+        pairingHandler = AdbPairingHandler(this).also { it.onConnected() }
+        pinHandler = WirelessAdbPinHandler(this)
         reloadAllControllers()
         Log.i(TAG, "EssentialsAccessibilityService connected")
     }
@@ -127,6 +135,22 @@ class EssentialsAccessibilityService : AccessibilityService() {
                 runCatching { launcherBar?.onEvent(event) }
                 return
             }
+            AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED,
+            AccessibilityEvent.TYPE_VIEW_FOCUSED,
+            AccessibilityEvent.TYPE_VIEW_TEXT_CHANGED -> {
+                // Only the pairing handlers use these, and only for a settings app.
+                if (TrustedSettingsPackages.isTrusted(pkg)) {
+                    runCatching { pairingHandler?.onEvent(event) }
+                    runCatching { pinHandler?.onEvent(event) }
+                }
+                return
+            }
+        }
+        if (event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED &&
+            TrustedSettingsPackages.isTrusted(pkg)
+        ) {
+            runCatching { pairingHandler?.onEvent(event) }
+            runCatching { pinHandler?.onEvent(event) }
         }
         if (event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
             buttonRemap?.isVolumeDialogVisible =
@@ -181,7 +205,11 @@ class EssentialsAccessibilityService : AccessibilityService() {
     private fun cleanup() {
         if (instance === this) instance = null
         runCatching { launcherBar?.destroy() }
+        runCatching { pairingHandler?.release() }
+        runCatching { pinHandler?.release() }
         launcherBar = null
+        pairingHandler = null
+        pinHandler = null
         mainHandler.removeCallbacksAndMessages(null)
         autoDndScope.cancel()
         runCatching { unregisterReceiver(screenReceiver) }
