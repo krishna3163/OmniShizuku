@@ -1,0 +1,58 @@
+package moe.shizuku.manager.labs.toolkit
+
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class ToolkitHostInitializerTest {
+
+    @After
+    fun tearDown() {
+        ToolkitHostInitializer.resetForTesting()
+    }
+
+    @Test
+    fun ensureInitialized_isIdempotentWhenReady() {
+        var invocations = 0
+        val first = ToolkitHostInitializer.ensureInitialized {
+            invocations += 1
+            7
+        }
+        val second = ToolkitHostInitializer.ensureInitialized {
+            invocations += 1
+            99
+        }
+
+        assertEquals(ToolkitInitState.Ready(7), first)
+        assertEquals(ToolkitInitState.Ready(7), second)
+        assertEquals(1, invocations)
+    }
+
+    @Test
+    fun ensureInitialized_exposesFailureAndAllowsRetry() {
+        val failed = ToolkitHostInitializer.ensureInitialized {
+            error("catalog boom")
+        }
+        assertTrue(failed is ToolkitInitState.Failed)
+        assertEquals("catalog boom", (failed as ToolkitInitState.Failed).reason)
+
+        val recovered = ToolkitHostInitializer.ensureInitialized {
+            ToolkitCatalog.entries.size
+        }
+        assertEquals(ToolkitInitState.Ready(ToolkitCatalog.entries.size), recovered)
+    }
+
+    @Test
+    fun catalog_hasUniqueIdsAndFiltersByCategoryAndQuery() {
+        val ids = ToolkitCatalog.entries.map { it.id }
+        assertEquals(ids.size, ids.toSet().size)
+
+        val wireless = ToolkitCatalog.filter(ToolkitCategory.WIRELESS, "")
+        assertTrue(wireless.isNotEmpty())
+        assertTrue(wireless.all { it.category == ToolkitCategory.WIRELESS })
+
+        val qrMatches = ToolkitCatalog.filter(ToolkitCategory.ALL, "QR")
+        assertEquals(listOf("qr_payload_builder"), qrMatches.map { it.id })
+    }
+}
