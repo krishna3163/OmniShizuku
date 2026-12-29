@@ -1,9 +1,12 @@
 package moe.shizuku.manager.pip
 
+import android.app.NotificationChannel
+import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.os.Build
 import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
@@ -72,11 +75,34 @@ fun UniversalPiPScreen(
     fun updatePipNotification(show: Boolean) {
         val notificationManager = NotificationManagerCompat.from(context)
         if (show) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
+                if (nm?.getNotificationChannel("universal_pip_channel") == null) {
+                    val ch = NotificationChannel(
+                        "universal_pip_channel",
+                        "UniversalPiP Quick Toggle",
+                        NotificationManager.IMPORTANCE_LOW
+                    ).apply {
+                        description = "Persistent notification to toggle Picture-in-Picture"
+                        setShowBadge(false)
+                    }
+                    nm?.createNotificationChannel(ch)
+                }
+            }
+            val canNotify = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+                ActivityCompat.checkSelfPermission(
+                    context,
+                    android.Manifest.permission.POST_NOTIFICATIONS
+                ) == PackageManager.PERMISSION_GRANTED
+            if (!canNotify) {
+                Toast.makeText(context, "Grant notification permission to show PiP toggle", Toast.LENGTH_SHORT).show()
+                return
+            }
             val intent = Intent(context, PipReceiver::class.java)
-            val channelId = "notifications"
-            val notificationBuilder = NotificationCompat.Builder(context, channelId)
+            val notificationBuilder = NotificationCompat.Builder(context, "universal_pip_channel")
                 .setSmallIcon(R.drawable.outline_info_24)
                 .setContentTitle("Tap to toggle " + context.getString(R.string.universalpip))
+                .setContentText("Switch to your video/app, then tap to enter PiP")
                 .setOngoing(true)
                 .setContentIntent(
                     PendingIntent.getBroadcast(
@@ -87,14 +113,7 @@ fun UniversalPiPScreen(
                     )
                 )
                 .setPriority(NotificationCompat.PRIORITY_LOW)
-
-            if (ActivityCompat.checkSelfPermission(
-                    context,
-                    android.Manifest.permission.POST_NOTIFICATIONS
-                ) == PackageManager.PERMISSION_GRANTED
-            ) {
-                notificationManager.notify(4, notificationBuilder.build())
-            }
+            notificationManager.notify(4, notificationBuilder.build())
         } else {
             notificationManager.cancel(4)
         }
@@ -176,7 +195,12 @@ fun UniversalPiPScreen(
                                         Toast.LENGTH_SHORT
                                     ).show()
                                 } else {
-                                    context.handlePip()
+                                    Toast.makeText(
+                                        context,
+                                        "Switch to your target app within 3s…",
+                                        Toast.LENGTH_SHORT
+                                    ).show()
+                                    context.handlePip(delayMs = 3000L)
                                 }
                             },
                             shape = RoundedCornerShape(999.dp),

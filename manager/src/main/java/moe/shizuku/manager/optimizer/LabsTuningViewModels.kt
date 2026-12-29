@@ -344,9 +344,8 @@ class LabsTerminalViewModel : ViewModel() {
     }
 
     fun executeCommand(rawCommand: String = _uiState.value.commandInput) {
-        val cmd = rawCommand.trim()
-        if (cmd.isEmpty() || _uiState.value.running) return
-        if (cmd.contains('\u0000') || cmd.contains('\n') || cmd.contains('\r')) return
+        val cmd = rawCommand.replace('\r', ' ').replace('\n', ' ').trim()
+        if (cmd.isEmpty() || cmd.contains('\u0000') || _uiState.value.running) return
 
         viewModelScope.launch {
             _uiState.update {
