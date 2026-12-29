@@ -31,6 +31,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
@@ -97,38 +98,75 @@ data class UpdateInfo(
 )
 
 /**
- * Theme-overridable color tokens matching the dark charcoal + vibrant lime In-App Update sheet.
+ * Theme-driven color tokens for [InAppUpdateBottomSheet].
+ *
+ * Defaults come straight from [MaterialTheme.colorScheme] via [defaultInAppUpdateSheetColors]
+ * so the sheet automatically adapts to Material You dynamic color, light/dark mode, and any
+ * user-selected theme accent.
  */
 data class InAppUpdateSheetColors(
-    val sheetTop: Color = Color(0xFF222620),
-    val sheetBottom: Color = Color(0xFF101310),
-    val scrim: Color = Color.Black.copy(alpha = 0.6f),
-    val dragHandle: Color = Color(0xFFB5BAB3),
-    val iconContainer: Color = Color(0xFF292D28),
-    val cardSurface: Color = Color(0xFF232722),
-    val changelogSurface: Color = Color(0xFF101310),
-    val divider: Color = Color.White.copy(alpha = 0.08f),
-    val titleText: Color = Color(0xFFECEFE9),
-    val sectionLabel: Color = Color(0xFFB8BDB6),
-    val mutedText: Color = Color(0xFFB3B8B1),
-    val installedVersionText: Color = Color(0xFFE8ECE7),
-    val sizeText: Color = Color(0xFFC8CDC6),
-    val bodyText: Color = Color(0xFFE0E4DF),
-    val newVersionText: Color = Color.White,
-    val accent: Color = Color(0xFF54FF00),
-    val accentTextLabel: Color = Color(0xFF52FF00),
-    val linkAccent: Color = Color(0xFF4CE600),
-    val onAccent: Color = Color(0xFF0A1A00),
-    val secondaryOutline: Color = Color(0xFF6D726B),
-    val preReleaseBadgeBg: Color = Color(0xFF1D4449),
-    val preReleaseBadgeText: Color = Color(0xFF83DFE5),
-    val stableBadgeBg: Color = Color(0xFF1E2E1A),
-    val stableBadgeText: Color = Color(0xFFA8DF9A),
-    val errorText: Color = Color(0xFFFF8A80)
+    val sheetTop: Color,
+    val sheetBottom: Color,
+    val scrim: Color,
+    val dragHandle: Color,
+    val iconContainer: Color,
+    val cardSurface: Color,
+    val changelogSurface: Color,
+    val divider: Color,
+    val titleText: Color,
+    val sectionLabel: Color,
+    val mutedText: Color,
+    val installedVersionText: Color,
+    val sizeText: Color,
+    val bodyText: Color,
+    val newVersionText: Color,
+    val accent: Color,
+    val accentTextLabel: Color,
+    val linkAccent: Color,
+    val onAccent: Color,
+    val secondaryOutline: Color,
+    val preReleaseBadgeBg: Color,
+    val preReleaseBadgeText: Color,
+    val stableBadgeBg: Color,
+    val stableBadgeText: Color,
+    val errorText: Color
 )
+
+@Composable
+fun defaultInAppUpdateSheetColors(): InAppUpdateSheetColors {
+    val cs = MaterialTheme.colorScheme
+    return InAppUpdateSheetColors(
+        sheetTop = cs.surfaceContainerHigh,
+        sheetBottom = cs.surfaceContainerLowest,
+        scrim = cs.scrim.copy(alpha = 0.6f),
+        dragHandle = cs.onSurfaceVariant.copy(alpha = 0.7f),
+        iconContainer = cs.surfaceContainerHighest,
+        cardSurface = cs.surfaceContainer,
+        changelogSurface = cs.surfaceContainerLowest,
+        divider = cs.outlineVariant.copy(alpha = 0.4f),
+        titleText = cs.onSurface,
+        sectionLabel = cs.onSurfaceVariant,
+        mutedText = cs.onSurfaceVariant,
+        installedVersionText = cs.onSurface,
+        sizeText = cs.onSurfaceVariant,
+        bodyText = cs.onSurface,
+        newVersionText = cs.onSurface,
+        accent = cs.primary,
+        accentTextLabel = cs.primary,
+        linkAccent = cs.primary,
+        onAccent = cs.onPrimary,
+        secondaryOutline = cs.outline,
+        preReleaseBadgeBg = cs.tertiaryContainer,
+        preReleaseBadgeText = cs.onTertiaryContainer,
+        stableBadgeBg = cs.primaryContainer,
+        stableBadgeText = cs.onPrimaryContainer,
+        errorText = cs.error
+    )
+}
 
 /**
  * Polished Material 3 edge-to-edge Modal Bottom Sheet for in-app updates.
+ * Automatically adapts to Material You dynamic colors via [MaterialTheme.colorScheme].
  */
 @Composable
 fun InAppUpdateBottomSheet(
@@ -143,7 +181,7 @@ fun InAppUpdateBottomSheet(
     onLinkClick: ((String) -> Unit)? = null,
     showStableBadge: Boolean = false,
     repoBaseUrl: String? = DEFAULT_REPO_BASE_URL,
-    colors: InAppUpdateSheetColors = InAppUpdateSheetColors()
+    colors: InAppUpdateSheetColors = defaultInAppUpdateSheetColors()
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val uriHandler = LocalUriHandler.current
@@ -572,7 +610,9 @@ private fun PrimaryUpdateButton(
                         LinearProgressIndicator(
                             progress = { clamped },
                             color = colors.accent,
-                            trackColor = Color.White.copy(alpha = 0.14f),
+                            trackColor = colors.onAccent.copy(alpha = 0.2f).takeIf {
+                                it.alpha > 0f
+                            } ?: colors.divider,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(6.dp)
@@ -581,7 +621,7 @@ private fun PrimaryUpdateButton(
                     } else {
                         LinearProgressIndicator(
                             color = colors.accent,
-                            trackColor = Color.White.copy(alpha = 0.14f),
+                            trackColor = colors.divider,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(6.dp)
