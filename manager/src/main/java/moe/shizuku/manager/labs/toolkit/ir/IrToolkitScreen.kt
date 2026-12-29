@@ -36,6 +36,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -74,6 +75,10 @@ fun IrToolkitScreen(
     var rc5Toggle by rememberSaveable { mutableStateOf(false) }
     var rawPatternInput by rememberSaveable { mutableStateOf("9000, 4500, 562, 562, 562") }
     var inspectedSignal by remember { mutableStateOf<IrSignal?>(null) }
+
+    DisposableEffect(engine) {
+        onDispose { engine.release() }
+    }
 
     LaunchedEffect(selectedTab) {
         val transport = if (selectedTab == 0) {

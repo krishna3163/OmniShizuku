@@ -3,6 +3,8 @@ package moe.shizuku.manager.labs.toolkit.ir
 import android.content.Context
 import android.hardware.ConsumerIrManager
 import android.hardware.usb.UsbManager
+import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -19,6 +21,9 @@ class IrTransmitterEngine(context: Context) {
         appContext.getSystemService(Context.CONSUMER_IR_SERVICE) as? ConsumerIrManager
     private val usbManager: UsbManager? =
         appContext.getSystemService(Context.USB_SERVICE) as? UsbManager
+
+    private val transmitInProgress = AtomicBoolean(false)
+    private val transmitExecutor = Executors.newSingleThreadExecutor()
 
     private val _state = MutableStateFlow(readInitialState())
     val state: StateFlow<IrToolkitState> = _state.asStateFlow()
@@ -135,29 +140,59 @@ class IrTransmitterEngine(context: Context) {
             }
             return false
         }
-
-        return try {
-            manager.transmit(signal.carrierHz, signal.patternUs)
-            _state.update {
-                it.copy(
-                    lastTransmittedName = signal.name,
-                    statusMessage = "Sent: ${signal.name}",
-                    errorMessage = null
-                )
-            }
-            true
-        } catch (e: SecurityException) {
-            _state.update { it.copy(errorMessage = "IR transmit permission denied.") }
-            false
-        } catch (e: IllegalArgumentException) {
-            _state.update {
-                it.copy(errorMessage = e.message ?: "Rejected IR carrier or pulse pattern.")
-            }
-            false
-        } catch (_: UnsupportedOperationException) {
-            _state.update { it.copy(errorMessage = "IR transmission is unsupported by this HAL.") }
-            false
+        if (transmitExecutor.isShutdown) {
+            _state.update { it.copy(errorMessage = "IR transmitter is no longer active.") }
+            return false
         }
+        if (!transmitInProgress.compareAndSet(false, true)) {
+            _state.update { it.copy(errorMessage = "Wait for the current IR transmission to finish.") }
+            return false
+        }
+
+        _state.update {
+            it.copy(
+                statusMessage = "Sending: ${signal.name}",
+                errorMessage = null
+            )
+        }
+
+        val patternCopy = signal.patternUs.copyOf()
+        transmitExecutor.execute {
+            try {
+                manager.transmit(signal.carrierHz, patternCopy)
+                _state.update {
+                    it.copy(
+                        lastTransmittedName = signal.name,
+                        statusMessage = "Sent: ${signal.name}",
+                        errorMessage = null
+                    )
+                }
+            } catch (_: SecurityException) {
+                _state.update {
+                    it.copy(
+                        statusMessage = "IR transmit failed",
+                        errorMessage = "IR transmit permission denied."
+                    )
+                }
+            } catch (e: IllegalArgumentException) {
+                _state.update {
+                    it.copy(
+                        statusMessage = "IR transmit failed",
+                        errorMessage = e.message ?: "Rejected IR carrier or pulse pattern."
+                    )
+                }
+            } catch (_: UnsupportedOperationException) {
+                _state.update {
+                    it.copy(
+                        statusMessage = "IR transmit failed",
+                        errorMessage = "IR transmission is unsupported by this HAL."
+                    )
+                }
+            } finally {
+                transmitInProgress.set(false)
+            }
+        }
+        return true
     }
 
     fun transmitNecHex(addressHex: String, commandHex: String, carrierHz: Int = 38_000): Boolean {
@@ -188,9 +223,21 @@ class IrTransmitterEngine(context: Context) {
             _state.update { it.copy(errorMessage = "Command: ${error.message}") }
             return false
         }
+        if (address !in 0..IrPatternCodec.RC5_MAX_ADDRESS) {
+            _state.update {
+                it.copy(errorMessage = "RC5 address must be between 00 and 1F.")
+            }
+            return false
+        }
+        if (command !in 0..IrPatternCodec.RC5_MAX_COMMAND) {
+            _state.update {
+                it.copy(errorMessage = "RC5 command must be between 00 and 3F.")
+            }
+            return false
+        }
         val signal = IrSignal(
             id = "custom_rc5_${address}_${command}_${toggle}",
-            name = "RC5 0x%02X / 0x%02X".format(address and 0x1F, command and 0x3F),
+            name = "RC5 0x%02X / 0x%02X".format(address, command),
             protocol = IrProtocol.RC5,
             carrierHz = carrierHz,
             patternUs = IrPatternCodec.encodeRc5(address, command, toggle)
@@ -211,5 +258,9 @@ class IrTransmitterEngine(context: Context) {
             patternUs = pattern
         )
         return transmit(signal)
+    }
+
+    fun release() {
+        transmitExecutor.shutdown()
     }
 }

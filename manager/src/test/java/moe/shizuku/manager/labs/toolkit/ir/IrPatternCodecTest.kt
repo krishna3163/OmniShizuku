@@ -9,22 +9,48 @@ import org.junit.Test
 class IrPatternCodecTest {
 
     @Test
-    fun encodeNec_producesStandard67PulseFrame() {
-        val pattern = IrPatternCodec.encodeNec(address = 0x00, command = 0x01)
-        assertEquals(67, pattern.size)
-        assertEquals(9_000, pattern[0])
-        assertEquals(4_500, pattern[1])
-        assertEquals(562, pattern.last())
-        assertTrue(pattern.all { it > 0 })
+    fun encodeNec_matchesExactFrameForAddress00Command01() {
+        val expected = intArrayOf(
+            9_000, 4_500,
+            562, 562, 562, 562, 562, 562, 562, 562, 562, 562, 562, 562, 562, 562, 562, 562,
+            562, 1_687, 562, 1_687, 562, 1_687, 562, 1_687, 562, 1_687, 562, 1_687, 562, 1_687, 562, 1_687,
+            562, 1_687, 562, 562, 562, 562, 562, 562, 562, 562, 562, 562, 562, 562, 562, 562,
+            562, 562, 562, 1_687, 562, 1_687, 562, 1_687, 562, 1_687, 562, 1_687, 562, 1_687, 562, 1_687,
+            562
+        )
+        assertArrayEquals(expected, IrPatternCodec.encodeNec(address = 0x00, command = 0x01))
     }
 
     @Test
-    fun encodeRc5_producesPositiveDurationsAndHonorsToggle() {
-        val frameA = IrPatternCodec.encodeRc5(address = 0x00, command = 0x0C, toggle = false)
-        val frameB = IrPatternCodec.encodeRc5(address = 0x00, command = 0x0C, toggle = true)
-        assertTrue(frameA.isNotEmpty())
-        assertTrue(frameA.all { it > 0 })
-        assertFalse(frameA.contentEquals(frameB))
+    fun encodeRc5_matchesExactMergedManchesterDurations() {
+        val expectedToggleFalse = intArrayOf(
+            889, 889, 1_778, 889, 889, 889, 889, 889,
+            889, 889, 889, 889, 889, 889, 889, 889,
+            889, 1_778, 889, 889, 1_778, 889, 889, 889
+        )
+        val expectedToggleTrue = intArrayOf(
+            889, 889, 889, 889, 1_778, 889, 889, 889,
+            889, 889, 889, 889, 889, 889, 889, 889,
+            889, 1_778, 889, 889, 1_778, 889, 889, 889
+        )
+        assertArrayEquals(
+            expectedToggleFalse,
+            IrPatternCodec.encodeRc5(address = 0x00, command = 0x0C, toggle = false)
+        )
+        assertArrayEquals(
+            expectedToggleTrue,
+            IrPatternCodec.encodeRc5(address = 0x00, command = 0x0C, toggle = true)
+        )
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun encodeRc5_rejectsOutOfRangeAddress() {
+        IrPatternCodec.encodeRc5(address = 0x20, command = 0x00)
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun encodeRc5_rejectsOutOfRangeCommand() {
+        IrPatternCodec.encodeRc5(address = 0x00, command = 0x40)
     }
 
     @Test
@@ -45,8 +71,11 @@ class IrPatternCodecTest {
     }
 
     @Test
-    fun parseHexByte_andValidateCarrierHz() {
+    fun parseHexByte_rejectsSignedValuesAndValidatesCarrierHz() {
         assertEquals(0x0F, IrPatternCodec.parseHexByte("0x0f").getOrThrow())
+        assertTrue(IrPatternCodec.parseHexByte("-1").isFailure)
+        assertTrue(IrPatternCodec.parseHexByte("+1").isFailure)
+        assertTrue(IrPatternCodec.parseHexByte("0x-1").isFailure)
         assertTrue(IrPatternCodec.parseHexByte("FFF").isFailure)
         assertTrue(IrPatternCodec.isValidCarrierHz(38_000))
         assertFalse(IrPatternCodec.isValidCarrierHz(5_000))

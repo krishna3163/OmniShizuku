@@ -12,6 +12,9 @@ object IrPatternCodec {
     const val MAX_PATTERN_ENTRIES = 512
     const val MAX_TOTAL_DURATION_US = 2_000_000L
 
+    const val RC5_MAX_ADDRESS = 0x1F
+    const val RC5_MAX_COMMAND = 0x3F
+
     private const val NEC_HEADER_MARK_US = 9_000
     private const val NEC_HEADER_SPACE_US = 4_500
     private const val NEC_BIT_MARK_US = 562
@@ -19,6 +22,7 @@ object IrPatternCodec {
     private const val NEC_ONE_SPACE_US = 1_687
 
     private const val RC5_HALF_BIT_US = 889
+    private val HEX_BYTE_REGEX = Regex("^[0-9A-Fa-f]{1,2}$")
 
     fun isValidCarrierHz(carrierHz: Int): Boolean =
         carrierHz in MIN_CARRIER_HZ..MAX_CARRIER_HZ
@@ -50,10 +54,14 @@ object IrPatternCodec {
      * Adjacent identical half-bit levels are merged into pulse/space durations starting with a mark.
      */
     fun encodeRc5(address: Int, command: Int, toggle: Boolean = false): IntArray {
-        val addr = address and 0x1F
-        val cmd = command and 0x3F
+        require(address in 0..RC5_MAX_ADDRESS) {
+            "RC5 address must be between 0x00 and 0x%02X.".format(RC5_MAX_ADDRESS)
+        }
+        require(command in 0..RC5_MAX_COMMAND) {
+            "RC5 command must be between 0x00 and 0x%02X.".format(RC5_MAX_COMMAND)
+        }
         val toggleBit = if (toggle) 1 else 0
-        val frame = (0b11 shl 12) or (toggleBit shl 11) or (addr shl 6) or cmd
+        val frame = (0b11 shl 12) or (toggleBit shl 11) or (address shl 6) or command
 
         // Build sequence of half-bit levels: true = mark (IR on), false = space (IR off).
         // RC5 convention: bit 1 = space->mark, bit 0 = mark->space.
@@ -133,11 +141,9 @@ object IrPatternCodec {
 
     fun parseHexByte(input: String): Result<Int> {
         val cleaned = input.trim().removePrefix("0x").removePrefix("0X")
-        if (cleaned.isEmpty() || cleaned.length > 2) {
+        if (!HEX_BYTE_REGEX.matches(cleaned)) {
             return Result.failure(IllegalArgumentException("Enter 1-2 hex digits (00-FF)."))
         }
-        val value = cleaned.toIntOrNull(16)
-            ?: return Result.failure(IllegalArgumentException("Invalid hex value '$input'."))
-        return Result.success(value)
+        return Result.success(cleaned.toInt(16))
     }
 }
