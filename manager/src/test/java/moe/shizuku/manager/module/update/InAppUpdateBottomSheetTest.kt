@@ -23,6 +23,24 @@ class InAppUpdateBottomSheetTest {
     }
 
     @Test
+    fun formatDownloadStats_formatsProgressSpeedAndEta() {
+        assertEquals(
+            "11 MB of 47 MB",
+            formatDownloadedOfTotal(11L * 1024 * 1024, 47L * 1024 * 1024)
+        )
+        assertEquals("3.9 MB/s", formatDownloadSpeed((3.9 * 1024 * 1024).toLong()))
+        assertEquals("9 seconds left", formatEta(9L))
+        assertEquals("1 second left", formatEta(1L))
+        assertEquals("2 minutes left", formatEta(125L))
+        assertEquals(
+            "3.9 MB/s · 9 seconds left",
+            formatSpeedAndEta((3.9 * 1024 * 1024).toLong(), 9L)
+        )
+        assertNull(formatEta(-1L))
+        assertNull(formatDownloadSpeed(0L))
+    }
+
+    @Test
     fun normalizeVersionLabel_addsPrefixOnce() {
         assertEquals("v8.0.0-dev.2", normalizeVersionLabel("8.0.0-dev.2"))
         assertEquals("v8.0.2-dev.11", normalizeVersionLabel("v8.0.2-dev.11"))

@@ -308,8 +308,22 @@ internal fun SheveryAppUpdateDialog(
             } else {
                 InAppUpdateState.Available
             }
-            AppUpdatePhase.Downloading -> InAppUpdateState.Downloading(updateState.progress)
-            AppUpdatePhase.Installing -> InAppUpdateState.Downloading(1f)
+            AppUpdatePhase.Downloading -> InAppUpdateState.Downloading(
+                progress = updateState.progress,
+                downloadedBytes = updateState.downloadedBytes,
+                totalBytes = updateState.totalBytes,
+                bytesPerSecond = updateState.bytesPerSecond,
+                etaSeconds = updateState.etaSeconds,
+                isInstalling = false
+            )
+            AppUpdatePhase.Installing -> InAppUpdateState.Downloading(
+                progress = 1f,
+                downloadedBytes = updateState.downloadedBytes,
+                totalBytes = updateState.totalBytes,
+                bytesPerSecond = 0L,
+                etaSeconds = 0L,
+                isInstalling = true
+            )
             AppUpdatePhase.Failed -> InAppUpdateState.Error(
                 updateState.errorMessage ?: stringResource(R.string.shevery_update_install_failed_title)
             )
@@ -319,6 +333,7 @@ internal fun SheveryAppUpdateDialog(
             UpdateInfo(
                 installedVersion = result.currentVersion,
                 newVersion = latestVersion,
+                appName = "OmniShizuku",
                 isPreRelease = result.isPreRelease,
                 downloadSizeBytes = result.downloadSizeBytes,
                 changelogMarkdown = result.releaseNotes.orEmpty(),

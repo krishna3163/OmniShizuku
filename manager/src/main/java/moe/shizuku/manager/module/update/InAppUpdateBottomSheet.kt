@@ -1,4 +1,7 @@
-@file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@file:OptIn(
+    androidx.compose.material3.ExperimentalMaterial3Api::class,
+    androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class
+)
 
 package moe.shizuku.manager.module.update
 
@@ -28,9 +31,10 @@ import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
@@ -73,10 +77,17 @@ sealed interface InAppUpdateState {
     data object Available : InAppUpdateState
 
     /**
-     * Active download state. Pass a negative [progress] for indeterminate progress,
-     * or `0f..1f` for determinate progress.
+     * Active download state. Pass a negative [progress] for indeterminate wavy progress,
+     * or `0f..1f` for determinate wavy progress with optional live byte/speed/ETA stats.
      */
-    data class Downloading(val progress: Float) : InAppUpdateState
+    data class Downloading(
+        val progress: Float,
+        val downloadedBytes: Long = 0L,
+        val totalBytes: Long = -1L,
+        val bytesPerSecond: Long = 0L,
+        val etaSeconds: Long = -1L,
+        val isInstalling: Boolean = false
+    ) : InAppUpdateState
 
     data object ReadyToInstall : InAppUpdateState
 
@@ -89,6 +100,7 @@ sealed interface InAppUpdateState {
 data class UpdateInfo(
     val installedVersion: String,
     val newVersion: String,
+    val appName: String = "OmniShizuku",
     val isPreRelease: Boolean = false,
     val downloadSizeBytes: Long? = null,
     val changelogMarkdown: String = "",
@@ -166,7 +178,8 @@ fun defaultInAppUpdateSheetColors(): InAppUpdateSheetColors {
 
 /**
  * Polished Material 3 edge-to-edge Modal Bottom Sheet for in-app updates.
- * Automatically adapts to Material You dynamic colors via [MaterialTheme.colorScheme].
+ * Automatically switches to a compact wavy-progress sheet while downloading, and adapts
+ * all colors dynamically to [MaterialTheme.colorScheme].
  */
 @Composable
 fun InAppUpdateBottomSheet(
@@ -185,7 +198,7 @@ fun InAppUpdateBottomSheet(
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val uriHandler = LocalUriHandler.current
-    val isDownloading = updateInfo.updateState is InAppUpdateState.Downloading
+    val downloadingState = updateInfo.updateState as? InAppUpdateState.Downloading
 
     val openUrl: (String) -> Unit = remember(onLinkClick, uriHandler) {
         { rawUrl ->
@@ -201,7 +214,7 @@ fun InAppUpdateBottomSheet(
 
     ModalBottomSheet(
         onDismissRequest = {
-            if (!isDownloading) onDismissRequest()
+            if (downloadingState == null) onDismissRequest()
         },
         sheetState = sheetState,
         shape = RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp),
@@ -209,6 +222,17 @@ fun InAppUpdateBottomSheet(
         scrimColor = colors.scrim,
         dragHandle = null
     ) {
+        if (downloadingState != null) {
+            CompactDownloadingSheetContent(
+                appName = updateInfo.appName,
+                newVersion = updateInfo.newVersion,
+                state = downloadingState,
+                colors = colors,
+                onCancelClick = onCancelDownloadClick
+            )
+            return@ModalBottomSheet
+        }
+
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -380,7 +404,7 @@ fun InAppUpdateBottomSheet(
                 )
             }
 
-            // Primary pinned capsule button (fixed 54dp height to prevent layout jump)
+            // Primary pinned capsule button
             PrimaryUpdateButton(
                 state = updateInfo.updateState,
                 colors = colors,
@@ -398,20 +422,11 @@ fun InAppUpdateBottomSheet(
             ) {
                 OutlinedButton(
                     onClick = onIgnoreClick,
-                    enabled = !isDownloading,
                     shape = CircleShape,
-                    border = BorderStroke(
-                        width = 1.dp,
-                        color = if (isDownloading) {
-                            colors.secondaryOutline.copy(alpha = 0.35f)
-                        } else {
-                            colors.secondaryOutline
-                        }
-                    ),
+                    border = BorderStroke(1.dp, colors.secondaryOutline),
                     colors = ButtonDefaults.outlinedButtonColors(
                         containerColor = Color.Transparent,
-                        contentColor = colors.accent,
-                        disabledContentColor = colors.accent.copy(alpha = 0.4f)
+                        contentColor = colors.accent
                     ),
                     contentPadding = PaddingValues(horizontal = 12.dp),
                     modifier = Modifier
@@ -428,7 +443,7 @@ fun InAppUpdateBottomSheet(
                 }
 
                 OutlinedButton(
-                    onClick = if (isDownloading) onCancelDownloadClick else onLaterClick,
+                    onClick = onLaterClick,
                     shape = CircleShape,
                     border = BorderStroke(1.dp, colors.secondaryOutline),
                     colors = ButtonDefaults.outlinedButtonColors(
@@ -441,7 +456,7 @@ fun InAppUpdateBottomSheet(
                         .height(50.dp)
                 ) {
                     Text(
-                        text = if (isDownloading) "Cancel" else "Later",
+                        text = "Later",
                         fontSize = 15.sp,
                         fontWeight = FontWeight.Medium,
                         maxLines = 1,
@@ -451,6 +466,172 @@ fun InAppUpdateBottomSheet(
             }
 
             Spacer(modifier = Modifier.height(16.dp))
+        }
+    }
+}
+
+/**
+ * Compact downloading sheet matching Material 3 Expressive wavy ("snake") progress design.
+ */
+@Composable
+private fun CompactDownloadingSheetContent(
+    appName: String,
+    newVersion: String,
+    state: InAppUpdateState.Downloading,
+    colors: InAppUpdateSheetColors,
+    onCancelClick: () -> Unit
+) {
+    val versionLabel = remember(newVersion) { normalizeVersionLabel(newVersion) }
+    val clamped = if (state.progress >= 0f) state.progress.coerceIn(0f, 1f) else -1f
+    val pct = if (clamped >= 0f) (clamped * 100f).toInt() else -1
+    val sizeSummary = remember(state.downloadedBytes, state.totalBytes) {
+        formatDownloadedOfTotal(state.downloadedBytes, state.totalBytes)
+    }
+    val speedEtaLine = remember(state.bytesPerSecond, state.etaSeconds, state.isInstalling) {
+        if (state.isInstalling) {
+            "Preparing installer…"
+        } else {
+            formatSpeedAndEta(state.bytesPerSecond, state.etaSeconds)
+        }
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(
+                brush = Brush.verticalGradient(
+                    colors = listOf(colors.sheetTop, colors.sheetBottom)
+                )
+            )
+            .navigationBarsPadding()
+            .padding(horizontal = 20.dp)
+            .padding(top = 24.dp, bottom = 16.dp)
+    ) {
+        Text(
+            text = if (state.isInstalling) "Installing update..." else "Downloading update...",
+            fontSize = 23.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = colors.titleText,
+            lineHeight = 28.sp,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+
+        Spacer(modifier = Modifier.height(4.dp))
+
+        Text(
+            text = "$appName $versionLabel",
+            fontSize = 14.sp,
+            color = colors.mutedText,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+
+        Spacer(modifier = Modifier.height(20.dp))
+
+        Surface(
+            shape = RoundedCornerShape(20.dp),
+            color = colors.cardSurface,
+            shadowElevation = 0.dp,
+            modifier = Modifier
+                .fillMaxWidth()
+                .semantics(mergeDescendants = true) {
+                    contentDescription = when {
+                        state.isInstalling -> "Installing update"
+                        pct >= 0 -> "Downloading update, $pct percent complete"
+                        else -> "Downloading update"
+                    }
+                    liveRegion = LiveRegionMode.Polite
+                }
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 18.dp, vertical = 18.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = sizeSummary ?: if (state.isInstalling) "Finalizing…" else "Preparing…",
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = colors.titleText,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
+                    )
+                    if (pct >= 0) {
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Text(
+                            text = "$pct%",
+                            fontSize = 22.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = colors.accent
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(14.dp))
+
+                if (clamped >= 0f && !state.isInstalling) {
+                    LinearWavyProgressIndicator(
+                        progress = { clamped },
+                        color = colors.accent,
+                        trackColor = colors.accent.copy(alpha = 0.2f),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                } else {
+                    LinearWavyProgressIndicator(
+                        color = colors.accent,
+                        trackColor = colors.accent.copy(alpha = 0.2f),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+
+                if (speedEtaLine != null) {
+                    Spacer(modifier = Modifier.height(14.dp))
+                    Text(
+                        text = speedEtaLine,
+                        fontSize = 14.sp,
+                        color = colors.sizeText,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(18.dp))
+
+        OutlinedButton(
+            onClick = onCancelClick,
+            enabled = !state.isInstalling,
+            shape = CircleShape,
+            border = BorderStroke(
+                width = 1.dp,
+                color = if (state.isInstalling) {
+                    colors.secondaryOutline.copy(alpha = 0.35f)
+                } else {
+                    colors.secondaryOutline
+                }
+            ),
+            colors = ButtonDefaults.outlinedButtonColors(
+                containerColor = Color.Transparent,
+                contentColor = colors.accent,
+                disabledContentColor = colors.accent.copy(alpha = 0.4f)
+            ),
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(52.dp)
+        ) {
+            Text(
+                text = "Cancel",
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Medium
+            )
         }
     }
 }
@@ -559,115 +740,37 @@ private fun PrimaryUpdateButton(
     onInstallClick: () -> Unit,
     onRetryClick: () -> Unit
 ) {
-    when (state) {
-        is InAppUpdateState.Downloading -> {
-            val clamped = if (state.progress >= 0f) state.progress.coerceIn(0f, 1f) else -1f
-            val pctText = if (clamped >= 0f) "${(clamped * 100f).toInt()}%" else "Preparing…"
-
-            Surface(
-                shape = CircleShape,
-                color = colors.cardSurface,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(54.dp)
-                    .semantics(mergeDescendants = true) {
-                        contentDescription = if (clamped >= 0f) {
-                            "Downloading update, $pctText complete"
-                        } else {
-                            "Preparing update download"
-                        }
-                        liveRegion = LiveRegionMode.Polite
-                    }
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(horizontal = 20.dp),
-                    verticalArrangement = Arrangement.Center
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = if (clamped >= 0f) "Downloading…" else "Preparing…",
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = colors.titleText
-                        )
-                        if (clamped >= 0f) {
-                            Text(
-                                text = pctText,
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = colors.accent
-                            )
-                        }
-                    }
-                    Spacer(modifier = Modifier.height(6.dp))
-                    if (clamped >= 0f) {
-                        LinearProgressIndicator(
-                            progress = { clamped },
-                            color = colors.accent,
-                            trackColor = colors.onAccent.copy(alpha = 0.2f).takeIf {
-                                it.alpha > 0f
-                            } ?: colors.divider,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(6.dp)
-                                .clip(CircleShape)
-                        )
-                    } else {
-                        LinearProgressIndicator(
-                            color = colors.accent,
-                            trackColor = colors.divider,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(6.dp)
-                                .clip(CircleShape)
-                        )
-                    }
-                }
-            }
-        }
-
-        is InAppUpdateState.Available,
-        is InAppUpdateState.ReadyToInstall,
-        is InAppUpdateState.Error -> {
-            val label = when (state) {
-                is InAppUpdateState.Available -> "Update"
-                is InAppUpdateState.ReadyToInstall -> "Install"
-                is InAppUpdateState.Error -> "Retry"
-                else -> "Update"
-            }
-            val onClick = when (state) {
-                is InAppUpdateState.Available -> onUpdateClick
-                is InAppUpdateState.ReadyToInstall -> onInstallClick
-                is InAppUpdateState.Error -> onRetryClick
-                else -> onUpdateClick
-            }
-            Button(
-                onClick = onClick,
-                shape = CircleShape,
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = colors.accent,
-                    contentColor = colors.onAccent
-                ),
-                contentPadding = PaddingValues(horizontal = 24.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(54.dp)
-            ) {
-                Text(
-                    text = label,
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-        }
+    val label = when (state) {
+        is InAppUpdateState.Available -> "Update"
+        is InAppUpdateState.ReadyToInstall -> "Install"
+        is InAppUpdateState.Error -> "Retry"
+        is InAppUpdateState.Downloading -> "Downloading…"
+    }
+    val onClick = when (state) {
+        is InAppUpdateState.Available -> onUpdateClick
+        is InAppUpdateState.ReadyToInstall -> onInstallClick
+        is InAppUpdateState.Error -> onRetryClick
+        is InAppUpdateState.Downloading -> ({})
+    }
+    Button(
+        onClick = onClick,
+        shape = CircleShape,
+        colors = ButtonDefaults.buttonColors(
+            containerColor = colors.accent,
+            contentColor = colors.onAccent
+        ),
+        contentPadding = PaddingValues(horizontal = 24.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(54.dp)
+    ) {
+        Text(
+            text = label,
+            fontSize = 16.sp,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
     }
 }
 
@@ -701,6 +804,51 @@ internal fun formatDownloadSize(bytes: Long?): String? {
         bytes >= kb -> String.format(Locale.US, "%.0f KB", bytes / kb)
         else -> "$bytes B"
     }
+}
+
+internal fun formatDownloadedOfTotal(downloadedBytes: Long, totalBytes: Long): String? {
+    if (downloadedBytes <= 0L && totalBytes <= 0L) return null
+    val readLabel = formatDownloadSize(downloadedBytes.coerceAtLeast(0L)) ?: "0 B"
+    val totalLabel = formatDownloadSize(totalBytes)
+    return if (totalLabel != null) {
+        "$readLabel of $totalLabel"
+    } else {
+        readLabel
+    }
+}
+
+internal fun formatDownloadSpeed(bytesPerSecond: Long): String? {
+    if (bytesPerSecond <= 0L) return null
+    val size = formatDownloadSize(bytesPerSecond) ?: return null
+    return "$size/s"
+}
+
+internal fun formatEta(etaSeconds: Long): String? {
+    if (etaSeconds < 0L) return null
+    return when {
+        etaSeconds < 60L -> {
+            val unit = if (etaSeconds == 1L) "second" else "seconds"
+            "$etaSeconds $unit left"
+        }
+        etaSeconds < 3600L -> {
+            val mins = etaSeconds / 60L
+            val unit = if (mins == 1L) "minute" else "minutes"
+            "$mins $unit left"
+        }
+        else -> {
+            val hours = etaSeconds / 3600L
+            val unit = if (hours == 1L) "hour" else "hours"
+            "$hours $unit left"
+        }
+    }
+}
+
+internal fun formatSpeedAndEta(bytesPerSecond: Long, etaSeconds: Long): String? {
+    val parts = listOfNotNull(
+        formatDownloadSpeed(bytesPerSecond),
+        formatEta(etaSeconds)
+    )
+    return parts.takeIf { it.isNotEmpty() }?.joinToString(" · ")
 }
 
 internal fun isSafeExternalUrl(url: String): Boolean {

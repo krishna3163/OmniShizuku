@@ -29,7 +29,11 @@ data class AppUpdateUiState(
     val progress: Float = -1f,
     val errorMessage: String? = null,
     val targetVersion: String? = null,
-    val pendingConfirmIntent: Intent? = null
+    val pendingConfirmIntent: Intent? = null,
+    val downloadedBytes: Long = 0L,
+    val totalBytes: Long = -1L,
+    val bytesPerSecond: Long = 0L,
+    val etaSeconds: Long = -1L
 )
 
 /**
@@ -68,21 +72,38 @@ object AppUpdateController {
 
         val apkFile = File(appContext.cacheDir, "shevery-app-update.apk")
         activeJob = scope.launch {
+            val expectedTotal = result.downloadSizeBytes?.takeIf { it > 0L } ?: -1L
             _state.value = AppUpdateUiState(
                 phase = AppUpdatePhase.Downloading,
                 progress = -1f,
-                targetVersion = result.latestVersion
+                targetVersion = result.latestVersion,
+                totalBytes = expectedTotal
             )
             postNotification(appContext, result.latestVersion, progress = -1, ongoing = true)
 
+            val downloadStartedAtMs = System.currentTimeMillis()
             var lastNotifiedPct = -1
             try {
                 AppUpdateDownloader.downloadToFile(
                     url = downloadUrl,
                     targetFile = apkFile,
                     onProgress = { read, total ->
-                        val frac = total?.takeIf { it > 0 }?.let { read.toFloat() / it } ?: -1f
-                        _state.value = _state.value.copy(progress = frac)
+                        val resolvedTotal = total?.takeIf { it > 0L } ?: expectedTotal
+                        val frac = if (resolvedTotal > 0L) read.toFloat() / resolvedTotal else -1f
+                        val elapsedMs = (System.currentTimeMillis() - downloadStartedAtMs).coerceAtLeast(1L)
+                        val speed = if (read > 0L) (read * 1000L) / elapsedMs else 0L
+                        val eta = if (resolvedTotal > read && speed > 0L) {
+                            (resolvedTotal - read) / speed
+                        } else {
+                            -1L
+                        }
+                        _state.value = _state.value.copy(
+                            progress = frac,
+                            downloadedBytes = read,
+                            totalBytes = resolvedTotal,
+                            bytesPerSecond = speed,
+                            etaSeconds = eta
+                        )
                         val pct = if (frac >= 0f) (frac.coerceIn(0f, 1f) * 100).toInt() else -1
                         if (pct < 0 && lastNotifiedPct < 0) {
                             lastNotifiedPct = 0
@@ -94,7 +115,11 @@ object AppUpdateController {
                     }
                 )
 
-                _state.value = _state.value.copy(phase = AppUpdatePhase.Installing, progress = 1f)
+                _state.value = _state.value.copy(
+                    phase = AppUpdatePhase.Installing,
+                    progress = 1f,
+                    etaSeconds = 0L
+                )
                 postNotification(appContext, result.latestVersion, progress = 100, ongoing = true, installing = true)
 
                 when (val outcome = AppUpdateInstaller.install(appContext, apkFile)) {
