@@ -3,11 +3,15 @@
 package moe.shizuku.manager.labs.toolkit.nfc
 
 import android.app.Activity
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.Intent
+import android.content.IntentFilter
+import android.nfc.NfcAdapter
 import android.provider.Settings
 import android.widget.Toast
+import androidx.core.content.ContextCompat
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -21,6 +25,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -138,7 +143,26 @@ fun NfcToolkitScreen(
         )
     }
 
-    DisposableEffect(lifecycleOwner, engine) {
+    DisposableEffect(lifecycleOwner, context, engine) {
+        val nfcReceiver = object : BroadcastReceiver() {
+            override fun onReceive(ctx: Context?, intent: Intent?) {
+                if (intent?.action == NfcAdapter.ACTION_ADAPTER_STATE_CHANGED) {
+                    val hardwareState = engine.currentAdapterState()
+                    if (hardwareState != NfcAdapterState.READY) {
+                        engine.stop()
+                    }
+                    if (uiState.adapterState != NfcAdapterState.SCANNING || hardwareState != NfcAdapterState.READY) {
+                        uiState = uiState.copy(adapterState = hardwareState)
+                    }
+                }
+            }
+        }
+        ContextCompat.registerReceiver(
+            context,
+            nfcReceiver,
+            IntentFilter(NfcAdapter.ACTION_ADAPTER_STATE_CHANGED),
+            ContextCompat.RECEIVER_NOT_EXPORTED,
+        )
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
                 Lifecycle.Event.ON_RESUME -> {
@@ -161,6 +185,7 @@ fun NfcToolkitScreen(
         }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose {
+            runCatching { context.unregisterReceiver(nfcReceiver) }
             lifecycleOwner.lifecycle.removeObserver(observer)
             engine.stop()
         }
@@ -196,51 +221,55 @@ fun NfcToolkitScreen(
             )
         },
     ) { innerPadding ->
-        Column(
+        LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding)
-                .padding(horizontal = 16.dp),
+                .padding(innerPadding),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            NfcStatusHeader(
-                state = uiState.adapterState,
-                statusMessage = uiState.statusMessage,
-                playPlatformSound = uiState.playPlatformSound,
-                onToggleSound = { enabled ->
-                    uiState = uiState.copy(playPlatformSound = enabled)
-                    if (uiState.adapterState == NfcAdapterState.SCANNING) {
-                        startScanning()
-                    }
-                },
-                onStart = startScanning,
-                onStop = stopScanning,
-                onOpenNfcSettings = {
-                    runCatching {
-                        context.startActivity(
-                            Intent(Settings.ACTION_NFC_SETTINGS)
-                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-                        )
-                    }.onFailure {
-                        Toast.makeText(context, "Could not open NFC settings", Toast.LENGTH_SHORT).show()
-                    }
-                },
-            )
+            item {
+                NfcStatusHeader(
+                    state = uiState.adapterState,
+                    statusMessage = uiState.statusMessage,
+                    playPlatformSound = uiState.playPlatformSound,
+                    onToggleSound = { enabled ->
+                        uiState = uiState.copy(playPlatformSound = enabled)
+                        if (uiState.adapterState == NfcAdapterState.SCANNING) {
+                            startScanning()
+                        }
+                    },
+                    onStart = startScanning,
+                    onStop = stopScanning,
+                    onOpenNfcSettings = {
+                        runCatching {
+                            context.startActivity(
+                                Intent(Settings.ACTION_NFC_SETTINGS)
+                                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                            )
+                        }.onFailure {
+                            Toast.makeText(context, "Could not open NFC settings", Toast.LENGTH_SHORT).show()
+                        }
+                    },
+                )
+            }
 
-            SlidingPillTabBar(
-                tabs = listOf("Reader", "History (${uiState.history.size})"),
-                selectedIndex = selectedTab,
-                onTabSelected = { selectedTab = it },
-                modifier = Modifier.fillMaxWidth(),
-            )
+            item {
+                SlidingPillTabBar(
+                    tabs = listOf("Reader", "History (${uiState.history.size})"),
+                    selectedIndex = selectedTab,
+                    onTabSelected = { selectedTab = it },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
 
             when (selectedTab) {
-                0 -> ReaderTabContent(
+                0 -> readerTabItems(
                     activeTag = uiState.activeTag,
                     onInspect = { inspectedTag = it },
                     onCopyText = { label, text -> copySensitive(context, label, text) },
                 )
-                else -> HistoryTabContent(
+                else -> historyTabItems(
                     history = uiState.history,
                     onInspect = { inspectedTag = it },
                 )
@@ -428,109 +457,100 @@ private fun NfcStatusHeader(
     }
 }
 
-@Composable
-private fun ReaderTabContent(
+private fun LazyListScope.readerTabItems(
     activeTag: NfcTagSnapshot?,
     onInspect: (NfcTagSnapshot) -> Unit,
     onCopyText: (String, String) -> Unit,
 ) {
     if (activeTag == null) {
-        Surface(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(20.dp),
-            color = MaterialTheme.colorScheme.surfaceContainerLow,
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(24.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+        item {
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(20.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
             ) {
-                Icon(
-                    imageVector = Icons.Rounded.Nfc,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(36.dp),
-                )
-                Text(
-                    text = "No tag inspected yet",
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Medium,
-                )
-                Text(
-                    text = "Start reader mode and tap a passive NFC tag to view its UID, supported technologies, and NDEF records.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(24.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Nfc,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(36.dp),
+                    )
+                    Text(
+                        text = "No tag inspected yet",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Medium,
+                    )
+                    Text(
+                        text = "Start reader mode and tap a passive NFC tag to view its UID, supported technologies, and NDEF records.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
         }
         return
     }
 
-    LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(bottom = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
+    item {
+        TagSummaryCard(
+            tag = activeTag,
+            onCopyText = onCopyText,
+            onClick = { onInspect(activeTag) },
+        )
+    }
+    if (activeTag.records.isNotEmpty()) {
         item {
-            TagSummaryCard(
-                tag = activeTag,
-                onCopyText = onCopyText,
-                onClick = { onInspect(activeTag) },
+            Text(
+                text = "NDEF Records (${activeTag.records.size})",
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.padding(top = 4.dp),
             )
         }
-        if (activeTag.records.isNotEmpty()) {
-            item {
-                Text(
-                    text = "NDEF Records (${activeTag.records.size})",
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.padding(top = 4.dp),
-                )
-            }
-            items(activeTag.records) { record ->
-                NdefRecordCard(record = record, onCopyText = onCopyText)
-            }
-        } else if (activeTag.diagnosticNote != null) {
-            item {
-                Text(
-                    text = activeTag.diagnosticNote,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
+        items(activeTag.records) { record ->
+            NdefRecordCard(record = record, onCopyText = onCopyText)
+        }
+    } else if (activeTag.diagnosticNote != null) {
+        item {
+            Text(
+                text = activeTag.diagnosticNote,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
     }
 }
 
-@Composable
-private fun HistoryTabContent(
+private fun LazyListScope.historyTabItems(
     history: List<NfcTagSnapshot>,
     onInspect: (NfcTagSnapshot) -> Unit,
 ) {
     if (history.isEmpty()) {
-        Surface(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(20.dp),
-            color = MaterialTheme.colorScheme.surfaceContainerLow,
-        ) {
-            Text(
-                text = "Scanned tags from this session appear here (up to ${NfcReaderEngine.MAX_HISTORY_ENTRIES}). History stays in memory only.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(20.dp),
-            )
+        item {
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(20.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+            ) {
+                Text(
+                    text = "Scanned tags from this session appear here (up to ${NfcReaderEngine.MAX_HISTORY_ENTRIES}). History stays in memory only.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(20.dp),
+                )
+            }
         }
         return
     }
 
-    LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(bottom = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        items(history, key = { "${it.uidHex}-${it.detectedAtMs}" }) { tag ->
+    items(history, key = { "${it.uidHex}-${it.detectedAtMs}" }) { tag ->
             Surface(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -568,7 +588,6 @@ private fun HistoryTabContent(
                 }
             }
         }
-    }
 }
 
 @Composable
@@ -679,13 +698,19 @@ private fun NdefRecordCard(
                     color = MaterialTheme.colorScheme.primary,
                     fontWeight = FontWeight.Medium,
                 )
+                val isPreview = copyValue.endsWith("…")
                 IconButton(
-                    onClick = { onCopyText("NFC NDEF payload", copyValue) },
+                    onClick = {
+                        onCopyText(
+                            if (isPreview) "NFC NDEF payload preview" else "NFC NDEF payload",
+                            copyValue,
+                        )
+                    },
                     modifier = Modifier.size(32.dp),
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.ContentCopy,
-                        contentDescription = "Copy record payload",
+                        contentDescription = if (isPreview) "Copy record preview" else "Copy record payload",
                         modifier = Modifier.size(16.dp),
                     )
                 }
