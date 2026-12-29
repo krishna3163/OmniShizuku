@@ -549,7 +549,9 @@ object SoundMasterEngine {
             _config.value = next
             prefs(context).edit().putString(KEY_CONFIG, json.encodeToString(next)).apply()
             if (next.mode == SoundMasterMode.SYSTEM_AUDIO) {
-                if (dynamicsProcessing == null && fallbackEqualizer == null) {
+                val desiredBands = next.bands.size.coerceIn(5, 31)
+                val dpNeedsRecreate = dynamicsProcessing != null && attachedBandCount != desiredBands
+                if ((dynamicsProcessing == null && fallbackEqualizer == null) || dpNeedsRecreate) {
                     attachSystemAudio(context)
                 } else {
                     applyToSystemAudio()
@@ -601,7 +603,7 @@ object SoundMasterEngine {
                 val bandCount = _config.value.bands.size.coerceIn(5, 31)
                 val dpConfig = DynamicsProcessing.Config.Builder(
                     DynamicsProcessing.VARIANT_FAVOR_FREQUENCY_RESOLUTION,
-                    1,
+                    2,
                     true, bandCount,
                     true, bandCount,
                     true, bandCount,
@@ -795,6 +797,8 @@ object SoundMasterEngine {
                 val mb = (totalDb * 100f).toInt().coerceIn(minMb, maxMb)
                 eq.setBandLevel(i.toShort(), mb.toShort())
             }
+        }.onFailure { err ->
+            appendLog("Fallback Equalizer update failed: ${err.message}")
         }
         runCatching {
             systemBassBoost?.let { bb ->
@@ -804,6 +808,8 @@ object SoundMasterEngine {
                     bb.setStrength(strength)
                 }
             }
+        }.onFailure { err ->
+            appendLog("Fallback BassBoost update failed: ${err.message}")
         }
     }
 

@@ -23,6 +23,7 @@ import moe.shizuku.manager.labs.enforcedoze.EnforceDozeManager
 import moe.shizuku.manager.labs.enforcedoze.EnforceDozeService
 import moe.shizuku.manager.labs.freezer.FreezerRepository
 import moe.shizuku.manager.labs.soundmaster.SoundMasterEngine
+import moe.shizuku.manager.labs.soundmaster.SoundMasterMode
 import moe.shizuku.manager.labs.soundmaster.SoundMasterPresets
 import moe.shizuku.manager.labs.systemuituner.SystemUiTunerManager
 import moe.shizuku.manager.tile.SettingsTileUtils
@@ -201,7 +202,13 @@ class SoundMasterTileService : BaseLabsTileService() {
 
     override fun onClick() {
         SoundMasterEngine.init(this)
-        SoundMasterEngine.updateConfig(this) { it.copy(masterEnabled = !it.masterEnabled) }
+        SoundMasterEngine.updateConfig(this) {
+            val nextEnabled = !it.masterEnabled
+            it.copy(
+                masterEnabled = nextEnabled,
+                mode = if (nextEnabled) SoundMasterMode.SYSTEM_AUDIO else it.mode
+            )
+        }
         onStartListening()
     }
 }
@@ -226,6 +233,9 @@ class EqualizerTileService : BaseLabsTileService() {
         val cur = SoundMasterEngine.config.value.activePresetId
         val nextIdx = (cycleIds.indexOf(cur) + 1) % cycleIds.size
         val nextPreset = SoundMasterPresets.ALL_PRESETS.firstOrNull { it.id == cycleIds[nextIdx] } ?: SoundMasterPresets.FLAT
+        if (SoundMasterEngine.config.value.mode != SoundMasterMode.SYSTEM_AUDIO) {
+            SoundMasterEngine.updateConfig(this) { it.copy(mode = SoundMasterMode.SYSTEM_AUDIO) }
+        }
         SoundMasterEngine.applyPreset(this, nextPreset)
         onStartListening()
     }

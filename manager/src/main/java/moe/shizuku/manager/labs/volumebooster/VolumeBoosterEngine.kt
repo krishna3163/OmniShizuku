@@ -9,6 +9,7 @@ import android.media.audiofx.LoudnessEnhancer
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import moe.shizuku.manager.labs.common.AudioEffectOwnershipCoordinator
 import java.util.UUID
 
 data class VolumeStreamState(
@@ -44,6 +45,14 @@ object VolumeBoosterEngine {
     private const val MAX_SAFE_GAIN_MB = 800 // +8 dB perceived DSP loudness cap
     private val json = Json { ignoreUnknownKeys = true }
     private var enhancer: LoudnessEnhancer? = null
+
+    init {
+        AudioEffectOwnershipCoordinator.registerReleaseCallback(
+            AudioEffectOwnershipCoordinator.Owner.VOLUME_BOOSTER
+        ) {
+            releaseEnhancer()
+        }
+    }
 
     private val trackedStreams = listOf(
         AudioManager.STREAM_MUSIC to "Media",
@@ -102,6 +111,7 @@ object VolumeBoosterEngine {
             saveStore(context, store.copy(boostEnabled = false, boostPercent = clampedPct))
             return@runCatching "DSP loudness boost disabled"
         }
+        AudioEffectOwnershipCoordinator.acquire(AudioEffectOwnershipCoordinator.Owner.VOLUME_BOOSTER)
         val instance = enhancer ?: LoudnessEnhancer(0).also { enhancer = it }
         instance.setTargetGain(targetMb)
         instance.enabled = true
@@ -116,6 +126,7 @@ object VolumeBoosterEngine {
             enhancer?.release()
         }
         enhancer = null
+        AudioEffectOwnershipCoordinator.release(AudioEffectOwnershipCoordinator.Owner.VOLUME_BOOSTER)
     }
 
     fun loadStore(context: Context): VolumeBoosterStore {
