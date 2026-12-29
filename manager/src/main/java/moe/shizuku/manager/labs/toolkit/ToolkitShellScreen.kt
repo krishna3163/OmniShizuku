@@ -23,6 +23,7 @@ import androidx.compose.material.icons.rounded.Clear
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Shield
+import androidx.compose.material.icons.rounded.Storefront
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -63,6 +64,8 @@ import moe.shizuku.manager.ui.compose.SlidingPillTabBar
 @Composable
 fun ToolkitShellScreen(
     onBack: () -> Unit,
+    initialCategory: ToolkitCategory = ToolkitCategory.ALL,
+    onOpenLabsStore: (() -> Unit)? = null,
     onLaunchTool: (ToolkitToolSpec) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
@@ -70,15 +73,19 @@ fun ToolkitShellScreen(
     val preferences = remember(context) { ToolkitPreferences(context) }
     val initState by ToolkitHostInitializer.state.collectAsState()
 
+    val categories = remember { ToolkitCategory.entries }
+    val initialTabIndex = remember(initialCategory) {
+        categories.indexOf(initialCategory).takeIf { it >= 0 } ?: 0
+    }
+
     var consentAccepted by remember { mutableStateOf(preferences.hasAcceptedCurrentConsent()) }
     var showConsentSheet by rememberSaveable { mutableStateOf(false) }
-    var selectedTabIndex by rememberSaveable { mutableIntStateOf(0) }
+    var selectedTabIndex by rememberSaveable(initialTabIndex) { mutableIntStateOf(initialTabIndex) }
     var searchQuery by rememberSaveable { mutableStateOf("") }
     var pinnedIds by remember { mutableStateOf(preferences.pinnedToolIds()) }
     var selectedTool by remember { mutableStateOf<ToolkitToolSpec?>(null) }
     var pendingLaunchTool by remember { mutableStateOf<ToolkitToolSpec?>(null) }
 
-    val categories = remember { ToolkitCategory.entries }
     val activeCategory = categories.getOrElse(selectedTabIndex) { ToolkitCategory.ALL }
     val visibleTools = remember(activeCategory, searchQuery, pinnedIds) {
         ToolkitCatalog.filter(activeCategory, searchQuery)
@@ -116,6 +123,14 @@ fun ToolkitShellScreen(
                     }
                 },
                 actions = {
+                    if (onOpenLabsStore != null) {
+                        IconButton(onClick = onOpenLabsStore) {
+                            Icon(
+                                imageVector = Icons.Rounded.Storefront,
+                                contentDescription = "Open Labs Store"
+                            )
+                        }
+                    }
                     IconButton(onClick = { showConsentSheet = true }) {
                         Icon(
                             imageVector = Icons.Rounded.Shield,

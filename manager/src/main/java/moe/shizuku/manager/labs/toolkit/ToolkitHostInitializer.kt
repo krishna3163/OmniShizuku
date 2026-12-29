@@ -1,6 +1,6 @@
 package moe.shizuku.manager.labs.toolkit
 
-import java.util.concurrent.atomic.AtomicReference
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -24,7 +24,7 @@ object ToolkitHostInitializer {
     private val _state = MutableStateFlow<ToolkitInitState>(ToolkitInitState.Uninitialized)
     val state: StateFlow<ToolkitInitState> = _state.asStateFlow()
 
-    private val activeAttempt = AtomicReference<Boolean>(false)
+    private val activeAttempt = AtomicBoolean(false)
 
     fun ensureInitialized(
         loadCatalogCount: () -> Int = { ToolkitCatalog.entries.size }
@@ -43,9 +43,9 @@ object ToolkitHostInitializer {
             val ready = ToolkitInitState.Ready(registeredToolCount = count)
             _state.value = ready
             ready
-        } catch (t: Throwable) {
+        } catch (e: Exception) {
             val failed = ToolkitInitState.Failed(
-                reason = t.message?.takeIf { it.isNotBlank() } ?: t::class.java.simpleName
+                reason = e.message?.takeIf { it.isNotBlank() } ?: e::class.java.simpleName
             )
             _state.value = failed
             failed

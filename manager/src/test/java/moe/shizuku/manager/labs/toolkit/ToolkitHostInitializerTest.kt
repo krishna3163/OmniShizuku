@@ -1,5 +1,6 @@
 package moe.shizuku.manager.labs.toolkit
 
+import moe.shizuku.manager.feature.dolphy.DolphySection
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -54,5 +55,15 @@ class ToolkitHostInitializerTest {
 
         val qrMatches = ToolkitCatalog.filter(ToolkitCategory.ALL, "QR")
         assertEquals(listOf("qr_payload_builder"), qrMatches.map { it.id })
+    }
+
+    @Test
+    fun navigationAdapter_mapsDolphySectionsToToolkitCategories() {
+        assertEquals(ToolkitCategory.WIRELESS, ToolkitNavigationAdapter.mapSectionToCategory(DolphySection.BLUETOOTH))
+        assertEquals(ToolkitCategory.INFRARED, ToolkitNavigationAdapter.mapSectionToCategory(DolphySection.IR))
+        assertEquals(ToolkitCategory.NFC_AND_HID, ToolkitNavigationAdapter.mapSectionToCategory(DolphySection.NFC))
+        assertEquals(ToolkitCategory.NETWORK, ToolkitNavigationAdapter.mapSectionToCategory(DolphySection.NETWORK))
+        assertEquals(ToolkitCategory.UTILITIES, ToolkitNavigationAdapter.mapSectionToCategory(DolphySection.QR))
+        assertEquals(ToolkitCategory.ALL, ToolkitNavigationAdapter.mapSectionToCategory(null))
     }
 }
