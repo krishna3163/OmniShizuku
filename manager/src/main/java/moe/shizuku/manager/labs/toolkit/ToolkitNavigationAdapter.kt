@@ -14,6 +14,7 @@ import moe.shizuku.manager.labs.toolkit.ir.IrToolkitScreen
 import moe.shizuku.manager.labs.toolkit.network.NetworkToolkitScreen
 import moe.shizuku.manager.labs.toolkit.nfc.NfcToolkitScreen
 import moe.shizuku.manager.labs.toolkit.qr.QrUtilityScreen
+import moe.shizuku.manager.labs.toolkit.store.DolphyPluginStoreScreen
 
 /**
  * Clean-room navigation bridge so `Detail.DOLPHY` in `DetailHost.kt` can route directly to
@@ -22,6 +23,7 @@ import moe.shizuku.manager.labs.toolkit.qr.QrUtilityScreen
  */
 object ToolkitNavigationAdapter {
 
+    const val TOOL_ID_PLUGIN_STORE = "dolphy_plugin_store"
     const val TOOL_ID_BLE_SCANNER = "ble_scanner"
     const val TOOL_ID_BLE_BEACON_LAB = "ble_beacon_lab"
     const val TOOL_ID_IR_REMOTE_HUB = "ir_remote_hub"
@@ -79,6 +81,10 @@ fun ToolkitHostScreen(
     val networkTab = toolId?.let(ToolkitNavigationAdapter::networkTabForToolId)
 
     when {
+        toolId == ToolkitNavigationAdapter.TOOL_ID_PLUGIN_STORE -> DolphyPluginStoreScreen(
+            onBack = { activeToolId = null },
+            modifier = modifier
+        )
         bleTab != null -> BleToolkitScreen(
             onBack = { activeToolId = null },
             initialTab = bleTab,
@@ -116,6 +122,7 @@ fun ToolkitHostScreen(
             onOpenLabsStore = onOpenLabsStore,
             onLaunchTool = { tool ->
                 if (
+                    tool.id == ToolkitNavigationAdapter.TOOL_ID_PLUGIN_STORE ||
                     ToolkitNavigationAdapter.bleTabForToolId(tool.id) != null ||
                     ToolkitNavigationAdapter.irTabForToolId(tool.id) != null ||
                     ToolkitNavigationAdapter.networkTabForToolId(tool.id) != null ||

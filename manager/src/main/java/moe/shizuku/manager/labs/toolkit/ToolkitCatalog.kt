@@ -9,6 +9,7 @@ import androidx.compose.material.icons.rounded.Nfc
 import androidx.compose.material.icons.rounded.Print
 import androidx.compose.material.icons.rounded.QrCode2
 import androidx.compose.material.icons.rounded.SettingsRemote
+import androidx.compose.material.icons.rounded.Storefront
 import androidx.compose.material.icons.rounded.Usb
 import androidx.compose.material.icons.rounded.WifiFind
 
@@ -19,6 +20,17 @@ import androidx.compose.material.icons.rounded.WifiFind
 object ToolkitCatalog {
 
     val entries: List<ToolkitToolSpec> = listOf(
+        ToolkitToolSpec(
+            id = "dolphy_plugin_store",
+            title = "Dolphy Plugin Store",
+            summary = "Browse and one-click install plugins from krishna3163/Dolphy-app-Plugins using the unified store UI.",
+            category = ToolkitCategory.UTILITIES,
+            icon = Icons.Rounded.Storefront,
+            privilege = PrivilegeRequirement.NONE,
+            hardware = HardwareRequirement.NONE,
+            status = ToolkitModuleStatus.READY,
+            safetyNote = "Downloads use HTTPS only, a 5 MB cap, path-traversal protection, and SHA-256 checks when provided."
+        ),
         ToolkitToolSpec(
             id = "ble_scanner",
             title = "BLE Device Inspector",
