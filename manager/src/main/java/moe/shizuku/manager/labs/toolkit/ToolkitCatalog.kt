@@ -27,7 +27,7 @@ object ToolkitCatalog {
             icon = Icons.Rounded.BluetoothSearching,
             privilege = PrivilegeRequirement.RUNTIME_PERMISSION,
             hardware = HardwareRequirement.BLUETOOTH_LE,
-            status = ToolkitModuleStatus.PLANNED_PHASE_2,
+            status = ToolkitModuleStatus.READY,
             safetyNote = "Scan results stay strictly local on this device."
         ),
         ToolkitToolSpec(
@@ -38,7 +38,7 @@ object ToolkitCatalog {
             icon = Icons.Rounded.Bluetooth,
             privilege = PrivilegeRequirement.RUNTIME_PERMISSION,
             hardware = HardwareRequirement.BLUETOOTH_LE,
-            status = ToolkitModuleStatus.PLANNED_PHASE_2,
+            status = ToolkitModuleStatus.READY,
             safetyNote = "Use only on devices and test benches you own or have permission to evaluate."
         ),
         ToolkitToolSpec(
