@@ -15,6 +15,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -88,6 +89,7 @@ fun OptimizerScreen(
     var featureFeedback by remember { mutableStateOf<Map<String, FeatureExecResult>>(emptyMap()) }
     var selectedMainTab by rememberSaveable { mutableIntStateOf(0) }
     var showUnsupportedTweaks by rememberSaveable { mutableStateOf(false) }
+    val listState = rememberLazyListState()
 
     val cpuHistory = remember { mutableStateListOf<Float>() }
     val gpuHistory = remember { mutableStateListOf<Float>() }
@@ -120,17 +122,20 @@ fun OptimizerScreen(
 
     // The dashboard is a live reading, not a snapshot from when the screen opened: the numbers
     // are only worth showing if they answer what the phone is doing now.
+    // Pause polling while scrolling or on non-telemetry tabs to eliminate scroll jank.
     LaunchedEffect(Unit) {
         while (true) {
-            val snap = SystemStats.snapshot(context)
-            snapshot = snap
-            appendHistorySample(cpuHistory, snap.cpu.usagePercent.toFloat())
-            val gpuSample = snap.gpu.busyPercent?.toFloat() ?: snap.gpu.currentMhz?.toFloat()
-            if (gpuSample != null) appendHistorySample(gpuHistory, gpuSample)
-            appendHistorySample(ramHistory, snap.memory.usedPercent.toFloat())
-            snap.thermal.hottestC?.let { appendHistorySample(thermalHistory, it) }
-            if (snap.battery.level >= 0) appendHistorySample(batteryHistory, snap.battery.level.toFloat())
-            delay(1_500)
+            if (!listState.isScrollInProgress && (selectedMainTab == 0 || selectedMainTab == 3)) {
+                val snap = SystemStats.snapshot(context)
+                snapshot = snap
+                appendHistorySample(cpuHistory, snap.cpu.usagePercent.toFloat())
+                val gpuSample = snap.gpu.busyPercent?.toFloat() ?: snap.gpu.currentMhz?.toFloat()
+                if (gpuSample != null) appendHistorySample(gpuHistory, gpuSample)
+                appendHistorySample(ramHistory, snap.memory.usedPercent.toFloat())
+                snap.thermal.hottestC?.let { appendHistorySample(thermalHistory, it) }
+                if (snap.battery.level >= 0) appendHistorySample(batteryHistory, snap.battery.level.toFloat())
+            }
+            delay(3_000)
         }
     }
 
@@ -225,7 +230,45 @@ fun OptimizerScreen(
                     .padding(horizontal = 16.dp, vertical = 6.dp)
             )
 
+            if (busy) {
+                LinearWavyProgressIndicator(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp)
+                )
+            }
+
+            result?.let { message ->
+                Surface(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 4.dp),
+                    shape = OmniShapes.CardCompact,
+                    color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.7f)
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            message,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSecondaryContainer,
+                            modifier = Modifier.weight(1f)
+                        )
+                        IconButton(
+                            onClick = { result = null },
+                            modifier = Modifier.size(20.dp)
+                        ) {
+                            Icon(Icons.Outlined.Close, contentDescription = "Dismiss", modifier = Modifier.size(14.dp))
+                        }
+                    }
+                }
+            }
+
             LazyColumn(
+                state = listState,
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f),
@@ -1280,20 +1323,6 @@ fun OptimizerScreen(
                 }
             }
 
-            result?.let { message ->
-                item {
-                    Text(
-                        message,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(horizontal = 4.dp)
-                    )
-                }
-            }
-
-            if (busy) {
-                item { LinearWavyProgressIndicator(modifier = Modifier.fillMaxWidth()) }
-            }
             } // end Hardware tab
             }
         }
