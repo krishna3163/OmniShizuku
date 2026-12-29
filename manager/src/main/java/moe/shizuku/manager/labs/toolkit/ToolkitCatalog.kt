@@ -117,12 +117,13 @@ object ToolkitCatalog {
         ToolkitToolSpec(
             id = "ipp_print_tester",
             title = "IPP Printer Check",
-            summary = "Query capabilities and send clean test pages to IPP-compatible network printers.",
+            summary = "Query capabilities and send clean plain-text test pages to IPP-compatible network printers.",
             category = ToolkitCategory.UTILITIES,
             icon = Icons.Rounded.Print,
             privilege = PrivilegeRequirement.NONE,
             hardware = HardwareRequirement.WIFI,
-            status = ToolkitModuleStatus.PLANNED_PHASE_4
+            status = ToolkitModuleStatus.READY,
+            safetyNote = "Use only on network printers you own or have permission to test."
         )
     )
 

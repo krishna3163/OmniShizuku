@@ -8,6 +8,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import moe.shizuku.manager.dolphy.viewmodel.DolphySection
 import moe.shizuku.manager.labs.toolkit.ble.BleToolkitScreen
+import moe.shizuku.manager.labs.toolkit.ipp.IppToolkitScreen
 import moe.shizuku.manager.labs.toolkit.ir.IrToolkitScreen
 import moe.shizuku.manager.labs.toolkit.network.NetworkToolkitScreen
 import moe.shizuku.manager.labs.toolkit.nfc.NfcToolkitScreen
@@ -28,6 +29,7 @@ object ToolkitNavigationAdapter {
     const val TOOL_ID_LAN_SERVICE_PROBE = "lan_service_probe"
     const val TOOL_ID_QR_PAYLOAD_BUILDER = "qr_payload_builder"
     const val TOOL_ID_NFC_TAG_INSPECTOR = "nfc_tag_inspector"
+    const val TOOL_ID_IPP_PRINT_TESTER = "ipp_print_tester"
 
     fun mapSectionToCategory(section: DolphySection?): ToolkitCategory = when (section) {
         DolphySection.BLUETOOTH -> ToolkitCategory.WIRELESS
@@ -98,6 +100,10 @@ fun ToolkitHostScreen(
             onBack = { activeToolId = null },
             modifier = modifier
         )
+        toolId == ToolkitNavigationAdapter.TOOL_ID_IPP_PRINT_TESTER -> IppToolkitScreen(
+            onBack = { activeToolId = null },
+            modifier = modifier
+        )
         else -> ToolkitShellScreen(
             onBack = onBackPress,
             initialCategory = ToolkitNavigationAdapter.mapSectionToCategory(initialSection),
@@ -108,7 +114,8 @@ fun ToolkitHostScreen(
                     ToolkitNavigationAdapter.irTabForToolId(tool.id) != null ||
                     ToolkitNavigationAdapter.networkTabForToolId(tool.id) != null ||
                     tool.id == ToolkitNavigationAdapter.TOOL_ID_QR_PAYLOAD_BUILDER ||
-                    tool.id == ToolkitNavigationAdapter.TOOL_ID_NFC_TAG_INSPECTOR
+                    tool.id == ToolkitNavigationAdapter.TOOL_ID_NFC_TAG_INSPECTOR ||
+                    tool.id == ToolkitNavigationAdapter.TOOL_ID_IPP_PRINT_TESTER
                 ) {
                     activeToolId = tool.id
                 }
