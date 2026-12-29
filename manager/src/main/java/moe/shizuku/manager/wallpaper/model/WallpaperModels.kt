@@ -90,13 +90,7 @@ data class WallpaperItem(
         }
 
     val parsedDimensions: Pair<Int, Int>?
-        get() {
-            val raw = resolution ?: return null
-            val match = Regex("(\\d{2,5})\\s*[xX×]\\s*(\\d{2,5})").find(raw) ?: return null
-            val w = match.groupValues[1].toIntOrNull() ?: return null
-            val h = match.groupValues[2].toIntOrNull() ?: return null
-            return w to h
-        }
+        get() = parseResolutionString(resolution)
 
     val inferredFormat: String
         get() {
@@ -157,9 +151,13 @@ data class WallpaperItem(
             )
         }
 
+        private val RESOLUTION_REGEX by lazy(LazyThreadSafetyMode.PUBLICATION) {
+            Regex("(\\d{2,5})\\s*[xX×]\\s*(\\d{2,5})")
+        }
+
         private fun parseResolutionString(resolution: String?): Pair<Int, Int>? {
             if (resolution.isNullOrBlank()) return null
-            val match = Regex("(\\d{2,5})\\s*[xX×]\\s*(\\d{2,5})").find(resolution) ?: return null
+            val match = RESOLUTION_REGEX.find(resolution) ?: return null
             val w = match.groupValues[1].toIntOrNull() ?: return null
             val h = match.groupValues[2].toIntOrNull() ?: return null
             return w to h

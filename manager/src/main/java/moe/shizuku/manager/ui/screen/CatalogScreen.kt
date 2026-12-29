@@ -1168,7 +1168,16 @@ private fun CatalogDetailsPager(
                 var lastError: String? = null
                 for (url in urls) {
                     try {
-                        val content = ModuleCatalog.download(url).toString(Charsets.UTF_8).take(20000)
+                        val content = ModuleCatalog.stream(url) { input ->
+                            val buf = ByteArray(64 * 1024)
+                            var total = 0
+                            while (total < buf.size) {
+                                val n = input.read(buf, total, buf.size - total)
+                                if (n <= 0) break
+                                total += n
+                            }
+                            String(buf, 0, total, Charsets.UTF_8).take(20000)
+                        }
                         if (content.isNotBlank()) {
                             readme = content
                             break

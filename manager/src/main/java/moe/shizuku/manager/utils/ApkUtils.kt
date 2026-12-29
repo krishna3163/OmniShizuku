@@ -160,11 +160,13 @@ fun getVersionName(): String =
         .versionName
         .orEmpty()
 
+private val SAFE_APK_LABEL_REGEX by lazy(LazyThreadSafetyMode.PUBLICATION) { Regex("[^a-z0-9._-]") }
+
 fun buildApkFilename(): String {
     val safeLabel =
         getAppLabel()
             .lowercase()
-            .replace("[^a-z0-9._-]".toRegex(), "-")
+            .replace(SAFE_APK_LABEL_REGEX, "-")
 
     return "$safeLabel-${getVersionName()}"
 }
