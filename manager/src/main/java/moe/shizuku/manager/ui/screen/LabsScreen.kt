@@ -1997,15 +1997,63 @@ private fun isOmniShizukuDefaultInstaller(context: Context): Boolean =
     }.getOrDefault(false)
 
 private fun openDefaultAppsSettings(context: Context) {
-    val intents = buildList {
-        add(Intent(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            add(
-                Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
-                    .setData(Uri.parse("package:${context.packageName}"))
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+        !context.packageManager.canRequestPackageInstalls()
+    ) {
+        val unknownSourcesIntent = Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES)
+            .setData(Uri.parse("package:${context.packageName}"))
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        if (runCatching { context.startActivity(unknownSourcesIntent); true }.getOrDefault(false)) {
+            Toast.makeText(
+                context,
+                "Allow 'Install unknown apps' for OmniShizuku first",
+                Toast.LENGTH_LONG
+            ).show()
+            return
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    val currentDefaultPkg = runCatching {
+        val apkIntent = Intent(Intent.ACTION_VIEW).apply {
+            addCategory(Intent.CATEGORY_DEFAULT)
+            setDataAndType(
+                Uri.parse("content://storage/emulated/0/omnishizuku-package.apk"),
+                "application/vnd.android.package-archive"
             )
         }
+        context.packageManager
+            .resolveActivity(apkIntent, PackageManager.MATCH_DEFAULT_ONLY)
+            ?.activityInfo
+            ?.packageName
+    }.getOrNull()
+
+    val targetPkg = if (!currentDefaultPkg.isNullOrBlank() &&
+        currentDefaultPkg != context.packageName &&
+        currentDefaultPkg != "android"
+    ) {
+        Toast.makeText(
+            context,
+            "Open 'Open by default' → Clear defaults, then pick OmniShizuku (Always) when opening an APK",
+            Toast.LENGTH_LONG
+        ).show()
+        currentDefaultPkg
+    } else {
+        Toast.makeText(
+            context,
+            "Open an .apk file and select OmniShizuku → Always to set it as default installer",
+            Toast.LENGTH_LONG
+        ).show()
+        context.packageName
+    }
+
+    val intents = buildList {
+        add(
+            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
+                .setData(Uri.parse("package:$targetPkg"))
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        )
+        add(Intent(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
     for (intent in intents) {
         if (runCatching { context.startActivity(intent); true }.getOrDefault(false)) return

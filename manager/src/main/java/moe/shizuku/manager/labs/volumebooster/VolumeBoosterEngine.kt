@@ -9,8 +9,11 @@ import android.media.audiofx.LoudnessEnhancer
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import moe.shizuku.manager.labs.common.AudioDspForegroundService
 import moe.shizuku.manager.labs.common.AudioEffectOwnershipCoordinator
+import moe.shizuku.manager.labs.common.AudioSessionTracker
 import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
 
 data class VolumeStreamState(
     val streamType: Int,
@@ -43,8 +46,29 @@ object VolumeBoosterEngine {
     private const val PREFS_NAME = "lab_volume_booster_prefs"
     private const val KEY_STORE = "store_json"
     private const val MAX_SAFE_GAIN_MB = 800 // +8 dB perceived DSP loudness cap
+    private const val DEFAULT_ON_PERCENT = 25
     private val json = Json { ignoreUnknownKeys = true }
-    private var enhancer: LoudnessEnhancer? = null
+    private val enhancers = ConcurrentHashMap<Int, LoudnessEnhancer>()
+
+    @Volatile
+    private var activeBoostEnabled = false
+    @Volatile
+    private var activeGainMb = 0
+    @Volatile
+    private var appContext: Context? = null
+
+    init {
+        AudioEffectOwnershipCoordinator.registerReleaseCallback(
+            AudioEffectOwnershipCoordinator.Owner.VOLUME_BOOSTER
+        ) {
+            releaseEnhancer()
+        }
+        AudioSessionTracker.registerListener { sessions ->
+            if (activeBoostEnabled && activeGainMb > 0) {
+                syncSessions(sessions, activeGainMb)
+            }
+        }
+    }
 
     init {
         AudioEffectOwnershipCoordinator.registerReleaseCallback(
@@ -102,31 +126,81 @@ object VolumeBoosterEngine {
         saveStore(context, store.copy(history = (listOf(entry) + store.history).take(20)))
     }
 
+    @Synchronized
     fun applyBoost(context: Context, enabled: Boolean, boostPercent: Int): Result<String> = runCatching {
-        val clampedPct = boostPercent.coerceIn(0, 100)
-        val targetMb = (clampedPct * MAX_SAFE_GAIN_MB) / 100
+        appContext = context.applicationContext
+        AudioSessionTracker.ensureStarted(context)
+        val rawPct = boostPercent.coerceIn(0, 100)
+        val effectivePct = if (enabled && rawPct == 0) DEFAULT_ON_PERCENT else rawPct
+        val targetMb = (effectivePct * MAX_SAFE_GAIN_MB) / 100
         if (!enabled || targetMb == 0) {
             releaseEnhancer()
             val store = loadStore(context)
-            saveStore(context, store.copy(boostEnabled = false, boostPercent = clampedPct))
+            saveStore(context, store.copy(boostEnabled = false, boostPercent = rawPct))
             return@runCatching "DSP loudness boost disabled"
         }
         AudioEffectOwnershipCoordinator.acquire(AudioEffectOwnershipCoordinator.Owner.VOLUME_BOOSTER)
-        val instance = enhancer ?: LoudnessEnhancer(0).also { enhancer = it }
-        instance.setTargetGain(targetMb)
-        instance.enabled = true
+        activeBoostEnabled = true
+        activeGainMb = targetMb
+
+        val targetSessions = buildSet {
+            add(0)
+            addAll(AudioSessionTracker.currentSessions())
+        }
+        syncSessions(targetSessions, targetMb)
+        if (enhancers.isEmpty()) {
+            releaseEnhancer()
+            error("LoudnessEnhancer unavailable on this device")
+        }
+
         val store = loadStore(context)
-        saveStore(context, store.copy(boostEnabled = true, boostPercent = clampedPct))
-        "DSP loudness boost active (+${"%.1f".format(targetMb / 100f)} dB, capped for safety)"
+        saveStore(context, store.copy(boostEnabled = true, boostPercent = effectivePct))
+        AudioDspForegroundService.sync(context, true, "Volume Booster active (+${"%.1f".format(targetMb / 100f)} dB)")
+        val appCount = (enhancers.keys - 0).size
+        val sessionSuffix = if (appCount > 0) " + $appCount app session(s)" else ""
+        "DSP loudness boost active (+${"%.1f".format(targetMb / 100f)} dB$sessionSuffix, capped for safety)"
     }
 
-    fun releaseEnhancer() {
-        runCatching {
-            enhancer?.enabled = false
-            enhancer?.release()
+    @Synchronized
+    private fun syncSessions(sessions: Set<Int>, targetMb: Int) {
+        val wanted = buildSet {
+            add(0)
+            addAll(sessions)
         }
-        enhancer = null
+        enhancers.keys.toList().forEach { sid ->
+            if (sid !in wanted) {
+                enhancers.remove(sid)?.let { inst ->
+                    runCatching {
+                        inst.enabled = false
+                        inst.release()
+                    }
+                }
+            }
+        }
+        wanted.forEach { sid ->
+            runCatching {
+                val inst = enhancers[sid] ?: LoudnessEnhancer(sid).also { enhancers[sid] = it }
+                inst.setTargetGain(targetMb)
+                inst.enabled = true
+            }.onFailure {
+                enhancers.remove(sid)?.let { old -> runCatching { old.release() } }
+            }
+        }
+    }
+
+    @Synchronized
+    fun releaseEnhancer() {
+        activeBoostEnabled = false
+        activeGainMb = 0
+        enhancers.values.forEach { inst ->
+            runCatching {
+                inst.enabled = false
+                inst.release()
+            }
+        }
+        enhancers.clear()
         AudioEffectOwnershipCoordinator.release(AudioEffectOwnershipCoordinator.Owner.VOLUME_BOOSTER)
+        appContext?.let { AudioDspForegroundService.sync(it, false) }
     }
 
     fun loadStore(context: Context): VolumeBoosterStore {

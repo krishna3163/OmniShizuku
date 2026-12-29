@@ -16,7 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -67,16 +67,27 @@ private fun buildDefaultReleases(): List<ChangelogRelease> {
     return listOf(
         ChangelogRelease(
             version = currentVersion,
-            title = "You're up to date",
+            title = "Audio DSP, Auto-Pair & Polish",
             installed = true,
             preRelease = isPreRelease,
+            timestampOrder = 4,
+            items = listOf(
+                ChangelogItem(ChangelogCategory.FIXES, "SoundMaster, Bass Booster & Volume Booster now attach to per-app media sessions (deep_buffer)"),
+                ChangelogItem(ChangelogCategory.FEATURES, "Automatic & Manual ADB wireless pairing mode selector"),
+                ChangelogItem(ChangelogCategory.FIXES, "Default APK installer guidance & What's New continuous timeline")
+            )
+        ),
+        ChangelogRelease(
+            version = "3.0.0-omni",
+            title = "SignalLock & RyTuneX Suite",
+            installed = false,
+            preRelease = false,
             timestampOrder = 3,
             items = listOf(
                 ChangelogItem(ChangelogCategory.FEATURES, "SignalLock Lab (band lock, cell lock, PLMN & AT console)"),
                 ChangelogItem(ChangelogCategory.FEATURES, "Axeron RyTuneX suite (Wakelock spotter, battery health & deep tweaks)"),
                 ChangelogItem(ChangelogCategory.FEATURES, "Startup, Root compatibility, and Experimental controls"),
-                ChangelogItem(ChangelogCategory.UI, "Timeline & Classic What's New changelog styles"),
-                ChangelogItem(ChangelogCategory.FIXES, "Labs TopAppBar title squeeze & stale cache banner layout")
+                ChangelogItem(ChangelogCategory.UI, "Timeline & Classic What's New changelog styles")
             )
         ),
         ChangelogRelease(
@@ -259,8 +270,7 @@ fun WhatsNewSheet(
             LazyColumn(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(max = 420.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                    .heightIn(max = 420.dp)
             ) {
                 if (filtered.isEmpty()) {
                     item(key = "empty_state") {
@@ -272,28 +282,36 @@ fun WhatsNewSheet(
                         )
                     }
                 }
-                items(
+                itemsIndexed(
                     items = filtered,
-                    key = { "${it.version}_${it.timestampOrder}" }
-                ) { rel ->
+                    key = { _, it -> "${it.version}_${it.timestampOrder}" }
+                ) { index, rel ->
+                    val isFirst = index == 0
+                    val isLast = index == filtered.lastIndex
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .then(
-                                if (style == ChangelogStyle.TIMELINE) {
+                                if (style == ChangelogStyle.TIMELINE && filtered.size > 1) {
                                     Modifier.drawBehind {
                                         val lineX = 10.dp.toPx()
-                                        drawLine(
-                                            color = timelineColor,
-                                            start = Offset(lineX, 16.dp.toPx()),
-                                            end = Offset(lineX, size.height),
-                                            strokeWidth = 2.dp.toPx()
-                                        )
+                                        val dotCenterY = 17.dp.toPx()
+                                        val startY = if (isFirst) dotCenterY else 0f
+                                        val endY = if (isLast) dotCenterY else size.height
+                                        if (endY > startY) {
+                                            drawLine(
+                                                color = timelineColor,
+                                                start = Offset(lineX, startY),
+                                                end = Offset(lineX, endY),
+                                                strokeWidth = 2.dp.toPx()
+                                            )
+                                        }
                                     }
                                 } else {
                                     Modifier
                                 }
                             )
+                            .padding(bottom = if (isLast) 0.dp else 10.dp)
                     ) {
                         if (style == ChangelogStyle.TIMELINE) {
                             Box(

@@ -414,6 +414,12 @@
             android:foregroundServiceType="location" />
 
         <service
+            android:name=".labs.common.AudioDspForegroundService"
+            android:enabled="true"
+            android:exported="false"
+            android:foregroundServiceType="mediaPlayback" />
+
+        <service
             android:name=".dhizuku.DhizukuService"
             android:enabled="true"
             android:exported="true"
