@@ -70,7 +70,8 @@ object ToolkitCatalog {
             icon = Icons.Rounded.Nfc,
             privilege = PrivilegeRequirement.NONE,
             hardware = HardwareRequirement.NFC,
-            status = ToolkitModuleStatus.PLANNED_PHASE_4
+            status = ToolkitModuleStatus.READY,
+            safetyNote = "Strictly read-only via foreground reader mode; no write, clone, or emulation actions."
         ),
         ToolkitToolSpec(
             id = "hid_key_tester",
