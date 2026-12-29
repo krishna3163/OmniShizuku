@@ -61,4 +61,18 @@ class NewYearTopBarTest {
         assertEquals(0, cd.minutes)
         assertEquals(0, cd.seconds)
     }
+
+    @Test
+    fun shouldShowNewYearWishOverlay_showsOncePerYearAfterMidnight() {
+        val dec31 = utcMillis(2026, Calendar.DECEMBER, 31, 23, 59, 59)
+        val jan1 = utcMillis(2027, Calendar.JANUARY, 1, 0, 0, 0)
+        val jan5 = utcMillis(2027, Calendar.JANUARY, 5, 10, 0, 0)
+        val jan8 = utcMillis(2027, Calendar.JANUARY, 8, 0, 0, 0)
+
+        assertFalse(shouldShowNewYearWishOverlay(dec31, lastShownYear = 0, timeZone = utc))
+        assertTrue(shouldShowNewYearWishOverlay(jan1, lastShownYear = 0, timeZone = utc))
+        assertFalse(shouldShowNewYearWishOverlay(jan1, lastShownYear = 2027, timeZone = utc))
+        assertTrue(shouldShowNewYearWishOverlay(jan5, lastShownYear = 2026, timeZone = utc))
+        assertFalse(shouldShowNewYearWishOverlay(jan8, lastShownYear = 0, timeZone = utc))
+    }
 }
