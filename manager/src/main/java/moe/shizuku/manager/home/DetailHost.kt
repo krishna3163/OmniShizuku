@@ -267,7 +267,7 @@ fun DetailHost(
                         bottomPadding = 0.dp,
                         onBack = onBack
                     )
-                    Detail.DOLPHY -> DolphyScreen(
+                    Detail.DOLPHY -> moe.shizuku.manager.labs.toolkit.ToolkitHostScreen(
                         onBackPress = onBack,
                         initialSection = dolphySection,
                         onOpenLabsStore = { onOpenDetail(Detail.LABS_STORE) }

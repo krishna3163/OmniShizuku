@@ -177,11 +177,13 @@ class DolphyStoreEngine(context: Context) {
             saveInstalledRegistry(nextInstalled)
             runCatching {
                 StoreHistoryStore.record(
-                    store = "Dolphy Store",
-                    action = if (_state.value.installed.containsKey(entry.id)) "Updated" else "Installed",
+                    context = appContext,
                     title = entry.name,
+                    targetId = entry.id,
+                    storeName = "Dolphy Store",
                     version = entry.version,
-                    status = "Success",
+                    status = if (_state.value.installed.containsKey(entry.id)) "Updated" else "Installed",
+                    backend = "Local Plugin",
                 )
             }
             _state.update {
@@ -208,11 +210,13 @@ class DolphyStoreEngine(context: Context) {
         saveInstalledRegistry(next)
         runCatching {
             StoreHistoryStore.record(
-                store = "Dolphy Store",
-                action = "Removed",
+                context = appContext,
                 title = record.name,
+                targetId = record.id,
+                storeName = "Dolphy Store",
                 version = record.version,
-                status = "Success",
+                status = "Removed",
+                backend = "Local Plugin",
             )
         }
         _state.update {
