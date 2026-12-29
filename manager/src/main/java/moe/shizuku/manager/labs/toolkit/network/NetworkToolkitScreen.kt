@@ -1,5 +1,15 @@
 package moe.shizuku.manager.labs.toolkit.network
 
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Build
+import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -24,6 +34,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -43,9 +54,14 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.core.app.ActivityCompat
+import androidx.core.content.ContextCompat
 import moe.shizuku.manager.ui.compose.GlassPillDefaults
 import moe.shizuku.manager.ui.compose.GlassPillSurface
 import moe.shizuku.manager.ui.compose.SlidingPillTabBar
+
+private const val LOCAL_NETWORK_PERMISSION = "android.permission.ACCESS_LOCAL_NETWORK"
+private const val ANDROID_17_API = 37
 
 /**
  * Clean-room Material 3 Expressive screen for DNS/TCP diagnostics and LAN mDNS discovery.
@@ -65,6 +81,35 @@ fun NetworkToolkitScreen(
     var hostInput by rememberSaveable { mutableStateOf("example.com") }
     var portInput by rememberSaveable { mutableStateOf("443") }
     var serviceType by rememberSaveable { mutableStateOf(NetworkToolkitState.DEFAULT_SERVICE_TYPE) }
+    var showOpenSettings by rememberSaveable { mutableStateOf(false) }
+
+    val localNetworkPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            showOpenSettings = false
+            engine.startDiscovery(serviceType)
+        } else {
+            val activity = findActivity(context)
+            showOpenSettings = activity != null &&
+                !ActivityCompat.shouldShowRequestPermissionRationale(activity, LOCAL_NETWORK_PERMISSION)
+        }
+    }
+
+    fun startDiscoveryWithPermission() {
+        if (Build.VERSION.SDK_INT >= ANDROID_17_API) {
+            val granted = ContextCompat.checkSelfPermission(
+                context,
+                LOCAL_NETWORK_PERMISSION
+            ) == PackageManager.PERMISSION_GRANTED
+            if (!granted) {
+                localNetworkPermissionLauncher.launch(LOCAL_NETWORK_PERMISSION)
+                return
+            }
+        }
+        showOpenSettings = false
+        engine.startDiscovery(serviceType)
+    }
 
     DisposableEffect(engine) {
         onDispose { engine.release() }
@@ -295,12 +340,27 @@ fun NetworkToolkitScreen(
                             Button(
                                 onClick = {
                                     if (state.isDiscovering) engine.stopDiscovery()
-                                    else engine.startDiscovery(serviceType)
+                                    else startDiscoveryWithPermission()
                                 },
                                 modifier = Modifier.fillMaxWidth(),
                                 shape = RoundedCornerShape(999.dp)
                             ) {
                                 Text(if (state.isDiscovering) "Stop Discovery" else "Start Discovery")
+                            }
+                            if (showOpenSettings) {
+                                OutlinedButton(
+                                    onClick = {
+                                        val intent = Intent(
+                                            Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                            Uri.fromParts("package", context.packageName, null)
+                                        )
+                                        context.startActivity(intent)
+                                    },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    shape = RoundedCornerShape(999.dp)
+                                ) {
+                                    Text("Open App Settings for Local Network Access")
+                                }
                             }
                         }
                     }
@@ -380,4 +440,13 @@ fun NetworkToolkitScreen(
             }
         }
     }
+}
+
+private fun findActivity(context: Context): Activity? {
+    var current: Context? = context
+    while (current is ContextWrapper) {
+        if (current is Activity) return current
+        current = current.baseContext
+    }
+    return null
 }

@@ -30,6 +30,7 @@ class NetworkDiagnosticsEngine(context: Context) {
     private val servicesLock = Any()
     private val servicesMap = LinkedHashMap<String, LanServiceRecord>()
 
+    @Volatile
     private var activeDiscoveryListener: NsdManager.DiscoveryListener? = null
 
     private val _state = MutableStateFlow(NetworkToolkitState())
@@ -179,6 +180,8 @@ class NetworkDiagnosticsEngine(context: Context) {
 
         val listener = object : NsdManager.DiscoveryListener {
             override fun onStartDiscoveryFailed(serviceType: String, errorCode: Int) {
+                if (activeDiscoveryListener !== this) return
+                activeDiscoveryListener = null
                 _state.update {
                     it.copy(
                         isDiscovering = false,
@@ -189,10 +192,13 @@ class NetworkDiagnosticsEngine(context: Context) {
             }
 
             override fun onStopDiscoveryFailed(serviceType: String, errorCode: Int) {
+                if (activeDiscoveryListener !== this) return
+                activeDiscoveryListener = null
                 _state.update { it.copy(isDiscovering = false) }
             }
 
             override fun onDiscoveryStarted(serviceType: String) {
+                if (activeDiscoveryListener !== this) return
                 _state.update {
                     it.copy(
                         isDiscovering = true,
@@ -205,6 +211,8 @@ class NetworkDiagnosticsEngine(context: Context) {
             }
 
             override fun onDiscoveryStopped(serviceType: String) {
+                if (activeDiscoveryListener !== this) return
+                activeDiscoveryListener = null
                 _state.update {
                     it.copy(
                         isDiscovering = false,
@@ -214,12 +222,14 @@ class NetworkDiagnosticsEngine(context: Context) {
             }
 
             override fun onServiceFound(serviceInfo: NsdServiceInfo) {
+                if (activeDiscoveryListener !== this) return
                 val record = LanServiceRecord(
                     serviceName = serviceInfo.serviceName.orEmpty(),
                     serviceType = serviceInfo.serviceType.orEmpty()
                 )
                 if (record.serviceName.isBlank()) return
                 val snapshot = synchronized(servicesLock) {
+                    if (activeDiscoveryListener !== this) return
                     if (!servicesMap.containsKey(record.serviceName) && servicesMap.size >= MAX_DISCOVERED_SERVICES) {
                         val oldestKey = servicesMap.keys.firstOrNull()
                         if (oldestKey != null) {
@@ -233,8 +243,10 @@ class NetworkDiagnosticsEngine(context: Context) {
             }
 
             override fun onServiceLost(serviceInfo: NsdServiceInfo) {
+                if (activeDiscoveryListener !== this) return
                 val name = serviceInfo.serviceName ?: return
                 val snapshot = synchronized(servicesLock) {
+                    if (activeDiscoveryListener !== this) return
                     servicesMap.remove(name)
                     servicesMap.values.toList()
                 }

@@ -11,6 +11,8 @@ class NetworkInputValidatorTest {
         assertEquals("example.com", NetworkInputValidator.validateHost("  example.com ").getOrThrow())
         assertEquals("192.168.1.1", NetworkInputValidator.validateHost("192.168.1.1").getOrThrow())
         assertEquals("2001:db8::1", NetworkInputValidator.validateHost("2001:db8::1").getOrThrow())
+        assertEquals("fe80::1%wlan0", NetworkInputValidator.validateHost("fe80::1%wlan0").getOrThrow())
+        assertEquals("fe80::1%3", NetworkInputValidator.validateHost("fe80::1%3").getOrThrow())
     }
 
     @Test
@@ -20,6 +22,10 @@ class NetworkInputValidatorTest {
         assertTrue(NetworkInputValidator.validateHost("example.com;id").isFailure)
         assertTrue(NetworkInputValidator.validateHost("-bad.local").isFailure)
         assertTrue(NetworkInputValidator.validateHost("a".repeat(254)).isFailure)
+        assertTrue(NetworkInputValidator.validateHost("fe80::1%").isFailure)
+        assertTrue(NetworkInputValidator.validateHost("fe80::1%a%b").isFailure)
+        assertTrue(NetworkInputValidator.validateHost("example.com%wlan0").isFailure)
+        assertTrue(NetworkInputValidator.validateHost("fe80::1%bad/if").isFailure)
     }
 
     @Test
