@@ -2,7 +2,7 @@ package moe.shizuku.manager.labs.toolkit
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import moe.shizuku.manager.feature.dolphy.DolphySection
+import moe.shizuku.manager.dolphy.viewmodel.DolphySection
 
 /**
  * Clean-room navigation bridge so `Detail.DOLPHY` in `DetailHost.kt` can route directly to

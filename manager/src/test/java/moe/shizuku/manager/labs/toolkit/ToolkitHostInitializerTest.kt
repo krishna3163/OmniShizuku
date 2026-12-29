@@ -1,6 +1,6 @@
 package moe.shizuku.manager.labs.toolkit
 
-import moe.shizuku.manager.feature.dolphy.DolphySection
+import moe.shizuku.manager.dolphy.viewmodel.DolphySection
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
