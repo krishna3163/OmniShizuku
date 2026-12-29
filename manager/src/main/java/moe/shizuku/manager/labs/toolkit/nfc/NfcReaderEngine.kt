@@ -83,8 +83,9 @@ class NfcReaderEngine(context: Context) {
         sessionToken.incrementAndGet()
         val activity = activeActivity
         activeActivity = null
-        if (activity != null && adapter != null) {
-            runCatching { adapter.disableReaderMode(activity) }
+        val nfc = adapter
+        if (activity != null && nfc != null) {
+            runCatching { nfc.disableReaderMode(activity) }
         }
     }
 

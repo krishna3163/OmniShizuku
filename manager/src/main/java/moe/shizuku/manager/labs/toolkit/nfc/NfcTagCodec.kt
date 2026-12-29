@@ -158,7 +158,13 @@ object NfcTagCodec {
                 break
             }
             val code = ch.code
-            if (ch == '\n' || ch == '\t' || (code >= 0x20 && code != 0x7F)) {
+            val isBidiOrZeroWidth =
+                code in 0x202A..0x202E ||
+                    code in 0x2066..0x2069 ||
+                    code in 0x200B..0x200F ||
+                    code == 0x061C ||
+                    code == 0xFEFF
+            if (!isBidiOrZeroWidth && (ch == '\n' || ch == '\t' || (code >= 0x20 && code != 0x7F))) {
                 sb.append(ch)
             }
         }
