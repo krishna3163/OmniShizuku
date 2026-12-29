@@ -365,6 +365,12 @@ fun LabsScreen(
     // search can find common alternate names without adding duplicate entries to the list.
     val builtInEntries = remember {
         listOf(
+            // First in System Controls: Developer options > Running services is gone on newer phones.
+            LabEntry(
+                R.string.lab_active_app_monitor, Icons.Outlined.Terminal, Detail.ACTIVE_APP_MONITOR,
+                LabCategory.SYSTEM_CONTROLS,
+                "running apps services processes developer options stop force stop active app monitor pid rss pss memory cpu"
+            ),
             LabEntry(
                 "AI Settings Assistant", Icons.Outlined.AutoAwesome, Detail.SETTINGS_ASSISTANT,
                 LabCategory.UTILITIES, "ai assistant settings search gemini nano embedding natural language help"
@@ -540,10 +546,6 @@ fun LabsScreen(
             LabEntry(
                 R.string.lab_advanced_gestures, Icons.Outlined.Speed, Detail.ADVANCED_GESTURES,
                 LabCategory.SYSTEM_CONTROLS, "back tap twist camera flip dnd shake torch gestures"
-            ),
-            LabEntry(
-                R.string.lab_active_app_monitor, Icons.Outlined.Terminal, Detail.ACTIVE_APP_MONITOR,
-                LabCategory.UTILITIES, "active app monitor pid rss pss memory process cpu"
             ),
             LabEntry(
                 R.string.lab_call_recorder, Icons.Outlined.Call, Detail.CALL_RECORDER,

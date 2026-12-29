@@ -260,7 +260,7 @@ fun ActiveAppMonitorScreen(
     }
 
     LabToolScaffold(
-        title = "Active App Monitor",
+        title = "Running apps",
         bottomPadding = bottomPadding,
         onBack = onBack
     ) {

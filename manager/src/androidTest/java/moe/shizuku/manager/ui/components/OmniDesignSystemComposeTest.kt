@@ -7,6 +7,7 @@ import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
@@ -61,15 +62,20 @@ class OmniDesignSystemComposeTest {
     @Test
     fun omniButtonHandlesClickDisabledAndLoadingStates() {
         var clicks = 0
+        // setContent may run only once per test, so the second state is driven by state.
+        var loading by mutableStateOf(false)
         setOmniContent {
-            OmniButton(text = "Active", onClick = { clicks++ })
+            OmniButton(
+                text = if (loading) "Loading" else "Active",
+                onClick = { clicks++ },
+                isLoading = loading
+            )
         }
         composeRule.onNodeWithText("Active").performClick()
         assertEquals(1, clicks)
 
-        setOmniContent {
-            OmniButton(text = "Loading", onClick = { clicks++ }, isLoading = true)
-        }
+        loading = true
+        composeRule.waitForIdle()
         val loadingNode = composeRule.onNodeWithText("Loading")
         loadingNode.assertIsNotEnabled()
         val stateDesc = loadingNode.fetchSemanticsNode().config.getOrElse(SemanticsProperties.StateDescription) { "" }
