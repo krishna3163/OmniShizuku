@@ -28,7 +28,8 @@ data class SheveryAppUpdateResult(
     val htmlUrl: String?,
     val isPreRelease: Boolean,
     val publishedAt: String?,
-    val error: String? = null
+    val error: String? = null,
+    val downloadSizeBytes: Long? = null
 )
 
 class SheveryUpdateChecker private constructor() {
@@ -85,10 +86,6 @@ class SheveryUpdateChecker private constructor() {
                 )
 
                 val releases = json.decodeFromString<List<GitHubRelease>>(body)
-                // GitHub orders /releases by created_at, not published_at, so a
-                // release drafted early but published late (e.g. r37: drafted
-                // Aug 21, published Sep 13) lands below older stables and is
-                // skipped by firstOrNull. Pick the newest by published_at instead.
                 val targetComparator = compareBy<GitHubRelease>(
                     { extractRevisionNumber(it.tagName) ?: -1 },
                     { it.publishedAt ?: "" }
@@ -133,6 +130,7 @@ class SheveryUpdateChecker private constructor() {
                     ?: apkAssets.firstOrNull { it.name.contains("release", ignoreCase = true) && !it.name.contains("debug", ignoreCase = true) }
                     ?: apkAssets.firstOrNull()
                 val downloadUrl = apkAsset?.browserDownloadUrl ?: targetRelease.htmlUrl
+                val downloadSizeBytes = apkAsset?.size?.takeIf { it > 0L }
 
                 ModuleSettings.setAppLastCheckTime(System.currentTimeMillis())
 
@@ -145,7 +143,8 @@ class SheveryUpdateChecker private constructor() {
                     downloadUrl = downloadUrl,
                     htmlUrl = targetRelease.htmlUrl,
                     isPreRelease = targetRelease.prerelease,
-                    publishedAt = targetRelease.publishedAt
+                    publishedAt = targetRelease.publishedAt,
+                    downloadSizeBytes = downloadSizeBytes
                 )
             }
         } catch (e: Exception) {
@@ -249,11 +248,6 @@ class SheveryUpdateChecker private constructor() {
             return rMatch?.groupValues?.get(1)?.toIntOrNull()
         }
 
-        /**
-         * True when [releaseTag] (e.g. "r35") is newer than the installed build.
-         * Used to suppress stale stored pendings: a banner saved before an update
-         * must not keep advertising the old version after a newer build is installed.
-         */
         fun isTagNewerThanInstalled(releaseTag: String?): Boolean {
             if (releaseTag.isNullOrBlank()) return false
             return isReleaseNewer(
