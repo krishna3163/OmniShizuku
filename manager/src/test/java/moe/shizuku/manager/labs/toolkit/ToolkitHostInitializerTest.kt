@@ -1,5 +1,7 @@
 package moe.shizuku.manager.labs.toolkit
 
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.atomic.AtomicInteger
 import moe.shizuku.manager.dolphy.viewmodel.DolphySection
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -28,6 +30,36 @@ class ToolkitHostInitializerTest {
         assertEquals(ToolkitInitState.Ready(7), first)
         assertEquals(ToolkitInitState.Ready(7), second)
         assertEquals(1, invocations)
+    }
+
+    @Test
+    fun ensureInitialized_runsLoaderOnceUnderConcurrency() {
+        val loaderStarted = CountDownLatch(1)
+        val allowFinish = CountDownLatch(1)
+        val invocations = AtomicInteger(0)
+
+        val firstThread = Thread {
+            ToolkitHostInitializer.ensureInitialized {
+                invocations.incrementAndGet()
+                loaderStarted.countDown()
+                allowFinish.await()
+                7
+            }
+        }
+        firstThread.start()
+        loaderStarted.await()
+
+        val concurrentState = ToolkitHostInitializer.ensureInitialized {
+            invocations.incrementAndGet()
+            99
+        }
+        assertEquals(ToolkitInitState.Initializing, concurrentState)
+
+        allowFinish.countDown()
+        firstThread.join()
+
+        assertEquals(ToolkitInitState.Ready(7), ToolkitHostInitializer.state.value)
+        assertEquals(1, invocations.get())
     }
 
     @Test

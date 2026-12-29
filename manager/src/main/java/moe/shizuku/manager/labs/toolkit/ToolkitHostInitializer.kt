@@ -1,6 +1,6 @@
 package moe.shizuku.manager.labs.toolkit
 
-import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.locks.ReentrantLock
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -24,7 +24,7 @@ object ToolkitHostInitializer {
     private val _state = MutableStateFlow<ToolkitInitState>(ToolkitInitState.Uninitialized)
     val state: StateFlow<ToolkitInitState> = _state.asStateFlow()
 
-    private val activeAttempt = AtomicBoolean(false)
+    private val attemptLock = ReentrantLock()
 
     fun ensureInitialized(
         loadCatalogCount: () -> Int = { ToolkitCatalog.entries.size }
@@ -33,29 +33,43 @@ object ToolkitHostInitializer {
         if (current is ToolkitInitState.Ready) {
             return current
         }
-        if (!activeAttempt.compareAndSet(false, true)) {
+        if (!attemptLock.tryLock()) {
             return _state.value
         }
 
-        _state.value = ToolkitInitState.Initializing
         return try {
+            val acquiredState = _state.value
+            if (acquiredState is ToolkitInitState.Ready) {
+                return acquiredState
+            }
+            _state.value = ToolkitInitState.Initializing
             val count = loadCatalogCount()
             val ready = ToolkitInitState.Ready(registeredToolCount = count)
             _state.value = ready
             ready
-        } catch (e: Exception) {
+        } catch (e: IllegalStateException) {
+            val failed = ToolkitInitState.Failed(
+                reason = e.message?.takeIf { it.isNotBlank() } ?: e::class.java.simpleName
+            )
+            _state.value = failed
+            failed
+        } catch (e: RuntimeException) {
             val failed = ToolkitInitState.Failed(
                 reason = e.message?.takeIf { it.isNotBlank() } ?: e::class.java.simpleName
             )
             _state.value = failed
             failed
         } finally {
-            activeAttempt.set(false)
+            attemptLock.unlock()
         }
     }
 
     internal fun resetForTesting() {
-        activeAttempt.set(false)
-        _state.value = ToolkitInitState.Uninitialized
+        attemptLock.lock()
+        try {
+            _state.value = ToolkitInitState.Uninitialized
+        } finally {
+            attemptLock.unlock()
+        }
     }
 }
