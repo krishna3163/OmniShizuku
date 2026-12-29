@@ -8,6 +8,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import moe.shizuku.manager.dolphy.viewmodel.DolphySection
 import moe.shizuku.manager.labs.toolkit.ble.BleToolkitScreen
+import moe.shizuku.manager.labs.toolkit.ir.IrToolkitScreen
 
 /**
  * Clean-room navigation bridge so `Detail.DOLPHY` in `DetailHost.kt` can route directly to
@@ -18,6 +19,8 @@ object ToolkitNavigationAdapter {
 
     const val TOOL_ID_BLE_SCANNER = "ble_scanner"
     const val TOOL_ID_BLE_BEACON_LAB = "ble_beacon_lab"
+    const val TOOL_ID_IR_REMOTE_HUB = "ir_remote_hub"
+    const val TOOL_ID_USB_IR_BRIDGE = "usb_ir_bridge"
 
     fun mapSectionToCategory(section: DolphySection?): ToolkitCategory = when (section) {
         DolphySection.BLUETOOTH -> ToolkitCategory.WIRELESS
@@ -33,6 +36,12 @@ object ToolkitNavigationAdapter {
         TOOL_ID_BLE_BEACON_LAB -> 1
         else -> null
     }
+
+    fun irTabForToolId(toolId: String): Int? = when (toolId) {
+        TOOL_ID_IR_REMOTE_HUB -> 0
+        TOOL_ID_USB_IR_BRIDGE -> 1
+        else -> null
+    }
 }
 
 /**
@@ -45,23 +54,33 @@ fun ToolkitHostScreen(
     onOpenLabsStore: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
-    var activeBleTab by rememberSaveable { mutableStateOf<Int?>(null) }
+    var activeToolId by rememberSaveable { mutableStateOf<String?>(null) }
 
-    val bleTab = activeBleTab
-    if (bleTab != null) {
-        BleToolkitScreen(
-            onBack = { activeBleTab = null },
+    val toolId = activeToolId
+    val bleTab = toolId?.let(ToolkitNavigationAdapter::bleTabForToolId)
+    val irTab = toolId?.let(ToolkitNavigationAdapter::irTabForToolId)
+
+    when {
+        bleTab != null -> BleToolkitScreen(
+            onBack = { activeToolId = null },
             initialTab = bleTab,
             modifier = modifier
         )
-    } else {
-        ToolkitShellScreen(
+        irTab != null -> IrToolkitScreen(
+            onBack = { activeToolId = null },
+            initialTab = irTab,
+            modifier = modifier
+        )
+        else -> ToolkitShellScreen(
             onBack = onBackPress,
             initialCategory = ToolkitNavigationAdapter.mapSectionToCategory(initialSection),
             onOpenLabsStore = onOpenLabsStore,
             onLaunchTool = { tool ->
-                ToolkitNavigationAdapter.bleTabForToolId(tool.id)?.let { tab ->
-                    activeBleTab = tab
+                if (
+                    ToolkitNavigationAdapter.bleTabForToolId(tool.id) != null ||
+                    ToolkitNavigationAdapter.irTabForToolId(tool.id) != null
+                ) {
+                    activeToolId = tool.id
                 }
             },
             modifier = modifier

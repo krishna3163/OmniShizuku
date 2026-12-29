@@ -49,7 +49,7 @@ object ToolkitCatalog {
             icon = Icons.Rounded.SettingsRemote,
             privilege = PrivilegeRequirement.NONE,
             hardware = HardwareRequirement.CONSUMER_IR,
-            status = ToolkitModuleStatus.PLANNED_PHASE_3,
+            status = ToolkitModuleStatus.READY,
             safetyNote = "Requires a built-in IR emitter or a supported USB-IR adapter."
         ),
         ToolkitToolSpec(
@@ -60,7 +60,7 @@ object ToolkitCatalog {
             icon = Icons.Rounded.Usb,
             privilege = PrivilegeRequirement.RUNTIME_PERMISSION,
             hardware = HardwareRequirement.USB_HOST,
-            status = ToolkitModuleStatus.PLANNED_PHASE_3
+            status = ToolkitModuleStatus.READY
         ),
         ToolkitToolSpec(
             id = "nfc_tag_inspector",
