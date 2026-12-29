@@ -8,19 +8,19 @@ import org.junit.Test
 class QrPayloadCodecTest {
 
     @Test
-    fun buildWifiPayload_escapesSpecialCharacters() {
+    fun buildWifiPayload_escapesSpecialCharactersAndPreservesSpaces() {
         val result = QrPayloadCodec.buildWifiPayload(
-            ssid = "Lab;Wi:Fi\\1",
+            ssid = " Lab;Wi:Fi\\1 ",
             password = "p,a\"ss\nword",
             security = WifiSecurityType.WPA,
             hidden = true
         ).getOrThrow()
-        assertEquals("WIFI:T:WPA;S:Lab\\;Wi\\:Fi\\\\1;P:p\\,a\\\"ssword;H:true;;", result)
+        assertEquals("WIFI:T:WPA;S: Lab\\;Wi\\:Fi\\\\1 ;P:p\\,a\\\"ssword;H:true;;", result)
     }
 
     @Test
     fun buildWifiPayload_validatesRequiredFields() {
-        assertTrue(QrPayloadCodec.buildWifiPayload("  ", "secret", WifiSecurityType.WPA).isFailure)
+        assertTrue(QrPayloadCodec.buildWifiPayload("", "secret", WifiSecurityType.WPA).isFailure)
         assertTrue(QrPayloadCodec.buildWifiPayload("OpenNet", "", WifiSecurityType.WPA).isFailure)
         assertEquals(
             "WIFI:T:nopass;S:Guest;P:;H:false;;",
@@ -29,14 +29,15 @@ class QrPayloadCodecTest {
     }
 
     @Test
-    fun buildVCardPayload_stripsLineInjectionCharacters() {
+    fun buildVCardPayload_stripsLineInjectionAndEscapesSpecialChars() {
         val vcard = QrPayloadCodec.buildVCardPayload(
             fullName = "Alice\r\nADMIN:true",
-            organization = "OmniLabs",
+            organization = "Research;Development, Inc.\\nLab",
             email = "alice@example.com"
         ).getOrThrow()
         assertTrue(vcard.startsWith("BEGIN:VCARD"))
         assertTrue(vcard.contains("FN:Alice  ADMIN:true"))
+        assertTrue(vcard.contains("ORG:Research\\;Development\\, Inc.\\\\nLab"))
         assertFalse(vcard.contains("\nADMIN:"))
         assertTrue(vcard.endsWith("END:VCARD"))
     }

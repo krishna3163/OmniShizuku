@@ -25,10 +25,23 @@ object QrPayloadCodec {
         return sb.toString()
     }
 
-    fun sanitizeVCardValue(value: String): String =
-        value.replace("\r", " ")
+    fun sanitizeVCardValue(value: String): String {
+        val singleLine = value
+            .replace("\r", " ")
             .replace("\n", " ")
             .trim()
+        val sb = StringBuilder(singleLine.length)
+        for (ch in singleLine) {
+            when (ch) {
+                '\\', ';', ',' -> {
+                    sb.append('\\')
+                    sb.append(ch)
+                }
+                else -> sb.append(ch)
+            }
+        }
+        return sb.toString()
+    }
 
     fun buildWifiPayload(
         ssid: String,
@@ -36,14 +49,13 @@ object QrPayloadCodec {
         security: WifiSecurityType,
         hidden: Boolean = false
     ): Result<String> {
-        val cleanSsid = ssid.trim()
-        if (cleanSsid.isEmpty()) {
+        if (ssid.isEmpty()) {
             return Result.failure(IllegalArgumentException("Wi-Fi SSID cannot be empty."))
         }
         if (security != WifiSecurityType.NOPASS && password.isEmpty()) {
             return Result.failure(IllegalArgumentException("Password is required for ${security.label} networks."))
         }
-        val escapedSsid = escapeWifiField(cleanSsid)
+        val escapedSsid = escapeWifiField(ssid)
         val escapedPass = if (security == WifiSecurityType.NOPASS) "" else escapeWifiField(password)
         val payload = buildString {
             append("WIFI:T:")

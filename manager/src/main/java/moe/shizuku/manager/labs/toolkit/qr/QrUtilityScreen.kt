@@ -46,6 +46,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import moe.shizuku.manager.security.SensitiveClipboard
 import moe.shizuku.manager.ui.compose.GlassPillDefaults
 import moe.shizuku.manager.ui.compose.GlassPillSurface
 import moe.shizuku.manager.ui.compose.SlidingPillTabBar
@@ -315,9 +316,17 @@ fun QrUtilityScreen(
                             ) {
                                 Button(
                                     onClick = {
-                                        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-                                        clipboard?.setPrimaryClip(ClipData.newPlainText("QR Payload", generatedPayload))
-                                        copiedMessage = "Copied payload to clipboard"
+                                        val isCredential =
+                                            activeType == QrPayloadType.WIFI &&
+                                                wifiSecurity != WifiSecurityType.NOPASS
+                                        if (isCredential) {
+                                            SensitiveClipboard.put(context, "QR Payload", generatedPayload)
+                                            copiedMessage = "Copied securely (auto-clear enabled)"
+                                        } else {
+                                            val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                                            clipboard?.setPrimaryClip(ClipData.newPlainText("QR Payload", generatedPayload))
+                                            copiedMessage = "Copied payload to clipboard"
+                                        }
                                     },
                                     modifier = Modifier.weight(1f),
                                     shape = RoundedCornerShape(999.dp)
