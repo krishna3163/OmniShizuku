@@ -55,6 +55,7 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import moe.shizuku.manager.R
+import moe.shizuku.manager.ShizukuSettings
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
@@ -99,6 +100,15 @@ fun AppOpeningSplashScreen(
         if (playChime) {
             StartupChimePlayer.play()
         }
+    }
+
+    val nyState = remember { currentNewYearState() }
+    if (nyState.isNewYearDay && ShizukuSettings.isFestiveFireworksEnabled()) {
+        NewYearSplashAnimation(
+            year = nyState.targetYear,
+            onAnimationEnd = onAnimationEnd
+        )
+        return
     }
 
     when (val preset = StartupAnimationPreset.fromId(animationType)) {
