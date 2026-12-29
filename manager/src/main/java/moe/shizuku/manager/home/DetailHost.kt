@@ -210,11 +210,13 @@ fun DetailHost(
                     Detail.HIDE_WIRELESS_DEBUGGING,
                     Detail.HIDE_ACCESSIBILITY,
                     Detail.HIDE_PRIVATE_DNS,
-                    Detail.HIDE_VPN -> LabsToggleScreen(
-                        feature = requireNotNull(detail.feature),
-                        bottomPadding = 0.dp,
-                        onBack = onBack
-                    )
+                    Detail.HIDE_VPN -> activeDetail.feature?.let { feature ->
+                        LabsToggleScreen(
+                            feature = feature,
+                            bottomPadding = 0.dp,
+                            onBack = onBack
+                        )
+                    }
                     Detail.DEVICE_INFO -> DeviceInfoScreen(
                         bottomPadding = 0.dp,
                         onBack = onBack
