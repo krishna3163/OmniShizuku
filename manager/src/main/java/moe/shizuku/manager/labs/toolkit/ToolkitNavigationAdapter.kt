@@ -9,6 +9,7 @@ import androidx.compose.ui.Modifier
 import moe.shizuku.manager.dolphy.viewmodel.DolphySection
 import moe.shizuku.manager.labs.toolkit.ble.BleToolkitScreen
 import moe.shizuku.manager.labs.toolkit.ir.IrToolkitScreen
+import moe.shizuku.manager.labs.toolkit.network.NetworkToolkitScreen
 
 /**
  * Clean-room navigation bridge so `Detail.DOLPHY` in `DetailHost.kt` can route directly to
@@ -21,6 +22,8 @@ object ToolkitNavigationAdapter {
     const val TOOL_ID_BLE_BEACON_LAB = "ble_beacon_lab"
     const val TOOL_ID_IR_REMOTE_HUB = "ir_remote_hub"
     const val TOOL_ID_USB_IR_BRIDGE = "usb_ir_bridge"
+    const val TOOL_ID_DNS_DIAGNOSTICS = "dns_diagnostics"
+    const val TOOL_ID_LAN_SERVICE_PROBE = "lan_service_probe"
 
     fun mapSectionToCategory(section: DolphySection?): ToolkitCategory = when (section) {
         DolphySection.BLUETOOTH -> ToolkitCategory.WIRELESS
@@ -42,6 +45,12 @@ object ToolkitNavigationAdapter {
         TOOL_ID_USB_IR_BRIDGE -> 1
         else -> null
     }
+
+    fun networkTabForToolId(toolId: String): Int? = when (toolId) {
+        TOOL_ID_DNS_DIAGNOSTICS -> 0
+        TOOL_ID_LAN_SERVICE_PROBE -> 1
+        else -> null
+    }
 }
 
 /**
@@ -59,6 +68,7 @@ fun ToolkitHostScreen(
     val toolId = activeToolId
     val bleTab = toolId?.let(ToolkitNavigationAdapter::bleTabForToolId)
     val irTab = toolId?.let(ToolkitNavigationAdapter::irTabForToolId)
+    val networkTab = toolId?.let(ToolkitNavigationAdapter::networkTabForToolId)
 
     when {
         bleTab != null -> BleToolkitScreen(
@@ -71,6 +81,11 @@ fun ToolkitHostScreen(
             initialTab = irTab,
             modifier = modifier
         )
+        networkTab != null -> NetworkToolkitScreen(
+            onBack = { activeToolId = null },
+            initialTab = networkTab,
+            modifier = modifier
+        )
         else -> ToolkitShellScreen(
             onBack = onBackPress,
             initialCategory = ToolkitNavigationAdapter.mapSectionToCategory(initialSection),
@@ -78,7 +93,8 @@ fun ToolkitHostScreen(
             onLaunchTool = { tool ->
                 if (
                     ToolkitNavigationAdapter.bleTabForToolId(tool.id) != null ||
-                    ToolkitNavigationAdapter.irTabForToolId(tool.id) != null
+                    ToolkitNavigationAdapter.irTabForToolId(tool.id) != null ||
+                    ToolkitNavigationAdapter.networkTabForToolId(tool.id) != null
                 ) {
                     activeToolId = tool.id
                 }

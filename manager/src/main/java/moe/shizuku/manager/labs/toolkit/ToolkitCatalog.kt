@@ -91,7 +91,7 @@ object ToolkitCatalog {
             icon = Icons.Rounded.WifiFind,
             privilege = PrivilegeRequirement.RUNTIME_PERMISSION,
             hardware = HardwareRequirement.WIFI,
-            status = ToolkitModuleStatus.PLANNED_PHASE_4
+            status = ToolkitModuleStatus.READY
         ),
         ToolkitToolSpec(
             id = "dns_diagnostics",
@@ -101,7 +101,7 @@ object ToolkitCatalog {
             icon = Icons.Rounded.Dns,
             privilege = PrivilegeRequirement.NONE,
             hardware = HardwareRequirement.NONE,
-            status = ToolkitModuleStatus.PLANNED_PHASE_4
+            status = ToolkitModuleStatus.READY
         ),
         ToolkitToolSpec(
             id = "qr_payload_builder",
