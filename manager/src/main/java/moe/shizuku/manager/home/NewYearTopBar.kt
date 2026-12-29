@@ -176,17 +176,15 @@ internal fun computeNewYearCountdown(
 }
 
 /**
- * Transparent festive New Year 2027 Top Bar designed to overlay the app's background
- * fireworks layer so bursts rising from below glow right through the header.
- *
- * Animations included:
- * 1. Transparent backdrop so lower fireworks glow through the top bar.
- * 2. Christmas tree spiraling golden lights traveling up to a glowing top star.
- * 3. Rotating golden crown tilted above "Happy".
- * 4. Top-left hanging golden ornament balls reflecting firework blast flashes.
- * 5. Bottom golden horizon line with left-to-right flowing particles and rising embers.
- * 6. Dim-to-bright pulsing "2027" with emitted sparkle particles and glowing underline.
- * 7. Dim-to-bright breathing golden borders around all 4 countdown tiles.
+ * Transparent festive New Year 2027 Top Bar aligned to the reference crop:
+ * - Transparent backdrop so lower fireworks glow right through the header.
+ * - Left: OmniShizuku icon + name + version beneath 2 reflective golden hanging ornaments.
+ * - Center: Rotating golden crown + "Happy New Year" + 4 live countdown tiles with
+ *   dim <-> bright breathing golden borders (cross-fading to celebration badge at midnight).
+ * - Right: Christmas tree with spiraling golden light up to a glowing star, and tilted
+ *   pulsing "2027" with emitted particles resting on the curved golden horizon swoosh.
+ * - Bottom golden horizon line with left lens-flare burst, flowing left->right particles,
+ *   and small rising embers.
  */
 @Composable
 fun NewYearTopBar(
@@ -213,7 +211,6 @@ fun NewYearTopBar(
 
     val infiniteTransition = rememberInfiniteTransition(label = "new_year_fx")
 
-    // Continuous 0..1 loop for particle streams, tree spiral light & horizon flow
     val flowPhase by infiniteTransition.animateFloat(
         initialValue = 0f,
         targetValue = 1f,
@@ -224,7 +221,6 @@ fun NewYearTopBar(
         label = "flow_phase"
     )
 
-    // Smooth dim <-> bright breathing for countdown borders, 2027 & firework glow
     val pulseGlow by infiniteTransition.animateFloat(
         initialValue = 0.35f,
         targetValue = 1f,
@@ -235,7 +231,6 @@ fun NewYearTopBar(
         label = "pulse_glow"
     )
 
-    // Faster firework blast cycle driving bauble light reflections
     val blastPhase by infiniteTransition.animateFloat(
         initialValue = 0f,
         targetValue = 1f,
@@ -246,7 +241,6 @@ fun NewYearTopBar(
         label = "blast_phase"
     )
 
-    // Gentle rotating / rocking crown animation above "Happy"
     val crownRotation by infiniteTransition.animateFloat(
         initialValue = -22f,
         targetValue = 10f,
@@ -257,20 +251,17 @@ fun NewYearTopBar(
         label = "crown_rotation"
     )
 
-    // Sharp peak intensity when firework bursts so hanging golden balls reflect the flash
     val blastFlash = remember(blastPhase) {
         val peak = sin(blastPhase * PI).toFloat().coerceIn(0f, 1f)
         peak * peak
     }
 
     Column(modifier = modifier.fillMaxWidth()) {
-        // Transparent Box so underlying FestiveFireworksLayer bursts glow right through!
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .background(Color.Transparent)
         ) {
-            // Animated fireworks, ornaments, spiraling Christmas tree, embers & rising particles
             TransparentNewYearBackdrop(
                 flowPhase = flowPhase,
                 pulseGlow = pulseGlow,
@@ -279,46 +270,74 @@ fun NewYearTopBar(
                 modifier = Modifier.matchParentSize()
             )
 
-            // Foreground content pushed below status bar
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .statusBarsPadding()
-                    .padding(horizontal = 14.dp, vertical = 10.dp)
+                    .padding(horizontal = 12.dp)
+                    .padding(top = 6.dp, bottom = 14.dp)
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically
+                    verticalAlignment = Alignment.Bottom
                 ) {
-                    // Left: OmniShizuku icon + name + version
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        modifier = Modifier.weight(0.36f)
+                    // Left: OmniShizuku icon + name + version + discreet utility pills below
+                    Column(
+                        modifier = Modifier.weight(0.35f),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        Image(
-                            painter = painterResource(R.drawable.ic_launcher_hd),
-                            contentDescription = stringResource(R.string.app_name),
-                            modifier = Modifier
-                                .size(38.dp)
-                                .clip(RoundedCornerShape(10.dp))
-                        )
-                        Column {
-                            Text(
-                                text = stringResource(R.string.app_name),
-                                color = Color.White,
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.Bold,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Image(
+                                painter = painterResource(R.drawable.ic_launcher_hd),
+                                contentDescription = stringResource(R.string.app_name),
+                                modifier = Modifier
+                                    .size(40.dp)
+                                    .clip(RoundedCornerShape(10.dp))
                             )
-                            Text(
-                                text = versionLabel,
-                                color = Color(0xFFE7DFC4),
-                                fontSize = 9.5.sp,
-                                fontFamily = FontFamily.Monospace,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
+                            Column {
+                                Text(
+                                    text = stringResource(R.string.app_name),
+                                    color = Color.White,
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = versionLabel,
+                                    color = Color(0xFFE7DFC4),
+                                    fontSize = 9.sp,
+                                    fontFamily = FontFamily.Monospace,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(5.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            FestiveActionPill(
+                                icon = Icons.Outlined.AutoAwesome,
+                                contentDescription = "What's New",
+                                pulseGlow = pulseGlow,
+                                onClick = onWhatsNewClick
+                            )
+                            FestiveActionPill(
+                                icon = if (isCheckingUpdate) Icons.Rounded.CheckCircle else Icons.Rounded.SystemUpdate,
+                                contentDescription = "Check for updates",
+                                pulseGlow = pulseGlow,
+                                onClick = onCheckUpdateClick
+                            )
+                            FestiveActionPill(
+                                icon = Icons.Rounded.Palette,
+                                contentDescription = "Appearance",
+                                pulseGlow = pulseGlow,
+                                onClick = onAppearanceClick
                             )
                         }
                     }
@@ -326,16 +345,16 @@ fun NewYearTopBar(
                     // Hairline vertical divider
                     Box(
                         modifier = Modifier
-                            .padding(horizontal = 6.dp)
+                            .padding(horizontal = 6.dp, vertical = 4.dp)
                             .width(1.dp)
-                            .height(50.dp)
-                            .background(GoldMid.copy(alpha = 0.28f + 0.32f * pulseGlow))
+                            .height(54.dp)
+                            .background(GoldMid.copy(alpha = 0.28f + 0.35f * pulseGlow))
                     )
 
-                    // Center: Rotating Crown + Happy New Year + Live countdown / Celebration badge
+                    // Center: Rotating Crown + Happy New Year + Live Countdown / Celebration Badge
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
-                        modifier = Modifier.weight(0.64f)
+                        modifier = Modifier.weight(0.45f)
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
@@ -343,10 +362,10 @@ fun NewYearTopBar(
                         ) {
                             CrownIcon(
                                 modifier = Modifier
-                                    .size(17.dp)
+                                    .size(16.dp)
                                     .rotate(crownRotation)
                             )
-                            Spacer(modifier = Modifier.width(4.dp))
+                            Spacer(modifier = Modifier.width(3.dp))
                             Text(
                                 text = "Happy",
                                 color = Color(0xFFFDF8EA),
@@ -362,7 +381,7 @@ fun NewYearTopBar(
                                 brush = Brush.linearGradient(
                                     colors = listOf(GoldLight, GoldMid, GoldDeep, GoldLight)
                                 ),
-                                fontSize = 23.sp,
+                                fontSize = 22.sp,
                                 fontFamily = FontFamily.Cursive,
                                 fontWeight = FontWeight.Bold
                             ),
@@ -384,7 +403,7 @@ fun NewYearTopBar(
                             } else {
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(3.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(2.dp),
                                     modifier = Modifier.semantics(mergeDescendants = true) {
                                         contentDescription =
                                             "${countdown.days} days, ${countdown.hours} hours, ${countdown.minutes} minutes, ${countdown.seconds} seconds until ${countdown.targetYear}"
@@ -401,55 +420,32 @@ fun NewYearTopBar(
                             }
                         }
                     }
-                }
 
-                Spacer(modifier = Modifier.height(8.dp))
-
-                // Bottom row: pulsing 2027 with particle emitter + glowing line + compact action pills
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    GlowingYearBadge(
-                        year = countdown.targetYear,
-                        pulseGlow = pulseGlow,
-                        flowPhase = flowPhase
-                    )
-
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                    // Bottom-right: Tilted pulsing "2027" sitting beneath the Christmas tree on the swoosh
+                    Box(
+                        contentAlignment = Alignment.BottomEnd,
+                        modifier = Modifier
+                            .weight(0.20f)
+                            .padding(bottom = 2.dp)
                     ) {
-                        FestiveActionPill(
-                            icon = Icons.Outlined.AutoAwesome,
-                            contentDescription = "What's New",
+                        GlowingYearBadge(
+                            year = countdown.targetYear,
                             pulseGlow = pulseGlow,
-                            onClick = onWhatsNewClick
-                        )
-                        FestiveActionPill(
-                            icon = if (isCheckingUpdate) Icons.Rounded.CheckCircle else Icons.Rounded.SystemUpdate,
-                            contentDescription = "Check for updates",
-                            pulseGlow = pulseGlow,
-                            onClick = onCheckUpdateClick
-                        )
-                        FestiveActionPill(
-                            icon = Icons.Rounded.Palette,
-                            contentDescription = "Appearance",
-                            pulseGlow = pulseGlow,
-                            onClick = onAppearanceClick
+                            flowPhase = flowPhase
                         )
                     }
                 }
             }
 
-            // Bottom golden glowing horizon line with left-to-right flowing particles & upward embers
+            // Bottom golden horizon line with left lens-flare burst, curved swoosh under 2027,
+            // flowing left->right particles, and small rising embers
             GoldenHorizonParticleLine(
                 flowPhase = flowPhase,
                 pulseGlow = pulseGlow,
+                blastFlash = blastFlash,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(22.dp)
+                    .height(26.dp)
                     .align(Alignment.BottomCenter)
             )
         }
@@ -464,13 +460,12 @@ private fun GlowingYearBadge(
 ) {
     Box(
         contentAlignment = Alignment.Center,
-        modifier = Modifier.padding(start = 2.dp, bottom = 2.dp)
+        modifier = Modifier.rotate(-6f)
     ) {
-        // Particles radiating upward & outward from 2027 + glowing base line
         Canvas(
             modifier = Modifier
-                .width(68.dp)
-                .height(28.dp)
+                .width(72.dp)
+                .height(34.dp)
         ) {
             val w = size.width
             val h = size.height
@@ -479,7 +474,7 @@ private fun GlowingYearBadge(
             drawCircle(
                 brush = Brush.radialGradient(
                     colors = listOf(
-                        GoldLight.copy(alpha = 0.28f * pulseGlow),
+                        GoldLight.copy(alpha = 0.34f * pulseGlow),
                         Color.Transparent
                     ),
                     center = Offset(w * 0.5f, h * 0.45f),
@@ -494,30 +489,32 @@ private fun GlowingYearBadge(
             for (i in 0 until particleCount) {
                 val t = (flowPhase + i * (1f / particleCount)) % 1f
                 val px = w * (0.12f + 0.76f * (i.toFloat() / (particleCount - 1))) +
-                    sin((t * 2f * PI + i).toDouble()).toFloat() * 5f
-                val py = h * (0.78f - t * 0.85f)
-                val alpha = (1f - t) * pulseGlow * 0.9f
+                    sin((t * 2f * PI + i).toDouble()).toFloat() * 4f
+                val py = h * (0.8f - t * 0.9f)
+                val alpha = (1f - t) * pulseGlow * 0.95f
                 drawCircle(
                     color = GoldLight.copy(alpha = alpha),
-                    radius = 1.8f + (1f - t) * 1.4f,
+                    radius = 1.6f + (1f - t) * 1.4f,
                     center = Offset(px, py)
                 )
             }
 
-            // Glowing golden line directly under 2027
-            drawLine(
+            // Curved glowing golden swoosh right under 2027
+            val swoosh = Path().apply {
+                moveTo(2f, h - 3f)
+                quadraticTo(w * 0.48f, h - 10f, w - 2f, h - 2f)
+            }
+            drawPath(
+                path = swoosh,
                 brush = Brush.horizontalGradient(
                     colors = listOf(
                         Color.Transparent,
-                        GoldLight.copy(alpha = 0.4f + 0.6f * pulseGlow),
-                        GoldMid.copy(alpha = 0.4f + 0.6f * pulseGlow),
+                        GoldLight.copy(alpha = 0.45f + 0.55f * pulseGlow),
+                        GoldMid.copy(alpha = 0.45f + 0.55f * pulseGlow),
                         Color.Transparent
                     )
                 ),
-                start = Offset(0f, h - 1.5f),
-                end = Offset(w, h - 1.5f),
-                strokeWidth = 2.6f,
-                cap = StrokeCap.Round
+                style = Stroke(width = 2.6f, cap = StrokeCap.Round)
             )
         }
 
@@ -525,11 +522,12 @@ private fun GlowingYearBadge(
             text = year.toString(),
             style = TextStyle(
                 brush = Brush.linearGradient(colors = listOf(GoldLight, GoldMid, GoldDeep)),
-                fontSize = 16.sp,
+                fontSize = 21.sp,
                 fontWeight = FontWeight.ExtraBold,
-                letterSpacing = 1.2.sp
+                letterSpacing = 0.6.sp
             ),
-            modifier = Modifier.alpha(0.42f + 0.58f * pulseGlow)
+            maxLines = 1,
+            modifier = Modifier.alpha(0.45f + 0.55f * pulseGlow)
         )
     }
 }
@@ -547,26 +545,26 @@ private fun CountdownTile(
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier
-            .width(38.dp)
-            .clip(RoundedCornerShape(7.dp))
+            .width(34.dp)
+            .clip(RoundedCornerShape(6.dp))
             .background(CountdownBoxBg)
-            .border(1.1.dp, GoldMid.copy(alpha = borderAlpha), RoundedCornerShape(7.dp))
+            .border(1.1.dp, GoldMid.copy(alpha = borderAlpha), RoundedCornerShape(6.dp))
             .padding(vertical = 3.dp)
     ) {
         Text(
             text = formatted,
             color = Color.White,
-            fontSize = 12.sp,
+            fontSize = 11.sp,
             fontWeight = FontWeight.Bold,
             fontFamily = FontFamily.Monospace,
-            lineHeight = 14.sp
+            lineHeight = 13.sp
         )
         Text(
             text = unit,
             color = GoldLight.copy(alpha = 0.65f + 0.35f * pulseGlow),
-            fontSize = 7.5.sp,
+            fontSize = 7.sp,
             fontWeight = FontWeight.Medium,
-            lineHeight = 9.sp,
+            lineHeight = 8.5.sp,
             maxLines = 1
         )
     }
@@ -577,7 +575,7 @@ private fun CountdownColon(pulseGlow: Float) {
     Text(
         text = ":",
         color = GoldLight.copy(alpha = 0.45f + 0.55f * pulseGlow),
-        fontSize = 11.sp,
+        fontSize = 10.sp,
         fontWeight = FontWeight.Bold
     )
 }
@@ -596,11 +594,11 @@ private fun CelebrationBadge(year: Int, pulseGlow: Float) {
             text = "✨ Happy New Year $year! ✨",
             style = TextStyle(
                 brush = Brush.linearGradient(colors = listOf(GoldLight, GoldMid, GoldLight)),
-                fontSize = 11.5.sp,
+                fontSize = 10.sp,
                 fontWeight = FontWeight.Bold
             ),
             maxLines = 1,
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
         )
     }
 }
@@ -615,17 +613,17 @@ private fun FestiveActionPill(
     Box(
         contentAlignment = Alignment.Center,
         modifier = Modifier
-            .size(28.dp)
+            .size(22.dp)
             .clip(CircleShape)
-            .background(Color.Black.copy(alpha = 0.4f))
-            .border(0.8.dp, GoldMid.copy(alpha = 0.28f + 0.35f * pulseGlow), CircleShape)
+            .background(Color.Black.copy(alpha = 0.38f))
+            .border(0.75.dp, GoldMid.copy(alpha = 0.25f + 0.35f * pulseGlow), CircleShape)
             .clickable(onClick = onClick)
     ) {
         Icon(
             imageVector = icon,
             contentDescription = contentDescription,
             tint = GoldLight,
-            modifier = Modifier.size(15.dp)
+            modifier = Modifier.size(12.dp)
         )
     }
 }
@@ -664,71 +662,67 @@ private fun TransparentNewYearBackdrop(
         val w = size.width
         val h = size.height
 
-        // Left & right ambient golden firework starbursts glowing softly over transparent backdrop
+        // Left big golden starburst right above OmniShizuku / divider
         drawStarburst(
-            center = Offset(w * 0.25f, h * 0.28f),
-            radius = h * 0.34f * (0.9f + 0.12f * blastFlash),
-            rays = 28,
-            alpha = (if (celebrateBurst) 0.7f else 0.42f) + 0.28f * blastFlash
+            center = Offset(w * 0.29f, h * 0.26f),
+            radius = h * 0.38f * (0.9f + 0.12f * blastFlash),
+            rays = 32,
+            alpha = (if (celebrateBurst) 0.75f else 0.48f) + 0.28f * blastFlash
         )
+
+        // Upper-right secondary golden firework starburst
         drawStarburst(
-            center = Offset(w * 0.78f, h * 0.32f),
-            radius = h * 0.26f * (0.88f + 0.12f * pulseGlow),
-            rays = 22,
-            alpha = (if (celebrateBurst) 0.62f else 0.35f) + 0.22f * (1f - blastFlash)
+            center = Offset(w * 0.80f, h * 0.28f),
+            radius = h * 0.27f * (0.88f + 0.12f * pulseGlow),
+            rays = 24,
+            alpha = (if (celebrateBurst) 0.66f else 0.4f) + 0.22f * (1f - blastFlash)
         )
+
         if (celebrateBurst) {
             drawStarburst(
-                center = Offset(w * 0.53f, h * 0.22f),
+                center = Offset(w * 0.55f, h * 0.22f),
                 radius = h * 0.32f * (0.86f + 0.14f * pulseGlow),
                 rays = 24,
                 alpha = 0.55f + 0.25f * pulseGlow
             )
         }
 
-        // Top-left hanging golden ornament balls reflecting firework blast light
+        // Exactly 2 top-left hanging golden ornament balls reflecting firework blast light
         drawReflectiveOrnament(
-            x = w * 0.045f,
-            stringEndY = h * 0.22f,
-            radius = 9f,
+            x = w * 0.032f,
+            stringEndY = h * 0.33f,
+            radius = 10f,
             blastFlash = blastFlash
         )
         drawReflectiveOrnament(
-            x = w * 0.11f,
-            stringEndY = h * 0.31f,
-            radius = 12f,
-            blastFlash = blastFlash
-        )
-        drawReflectiveOrnament(
-            x = w * 0.175f,
-            stringEndY = h * 0.19f,
-            radius = 7.5f,
+            x = w * 0.088f,
+            stringEndY = h * 0.24f,
+            radius = 13f,
             blastFlash = blastFlash
         )
 
-        // Right-side Christmas pine tree with light spiraling upward around the tree to the star
+        // Far-right tall golden Christmas tree sitting right above "2027"
         drawSpiralingChristmasTree(
-            centerX = w * 0.92f,
-            topY = h * 0.18f,
-            bottomY = h * 0.88f,
-            halfWidth = 30f,
+            centerX = w * 0.935f,
+            topY = h * 0.14f,
+            bottomY = h * 0.68f,
+            halfWidth = 28f,
             flowPhase = flowPhase,
             pulseGlow = pulseGlow
         )
 
         // Soft floating golden sparkles
         val sparkles = listOf(
-            Offset(w * 0.2f, h * 0.6f),
-            Offset(w * 0.42f, h * 0.17f),
-            Offset(w * 0.64f, h * 0.2f),
-            Offset(w * 0.84f, h * 0.22f),
-            Offset(w * 0.35f, h * 0.74f)
+            Offset(w * 0.2f, h * 0.58f),
+            Offset(w * 0.43f, h * 0.16f),
+            Offset(w * 0.66f, h * 0.19f),
+            Offset(w * 0.86f, h * 0.22f)
         )
         sparkles.forEachIndexed { idx, pt ->
             val p = (0.35f + 0.65f * sin((flowPhase * 2f * PI + idx * 1.1).toDouble()).toFloat().coerceAtLeast(0f))
             drawCircle(
                 color = GoldLight.copy(alpha = 0.6f * p),
-                radius = 1.8f + 1.5f * p,
+                radius = 1.6f + 1.4f * p,
                 center = pt
             )
         }
@@ -741,9 +735,8 @@ private fun DrawScope.drawReflectiveOrnament(
     radius: Float,
     blastFlash: Float
 ) {
-    // Hanging string from top edge
     drawLine(
-        color = GoldMid.copy(alpha = 0.55f),
+        color = GoldMid.copy(alpha = 0.58f),
         start = Offset(x, 0f),
         end = Offset(x, stringEndY - radius),
         strokeWidth = 1.2f
@@ -751,11 +744,10 @@ private fun DrawScope.drawReflectiveOrnament(
 
     val center = Offset(x, stringEndY)
 
-    // Blast light reflection halo around the ball
     drawCircle(
         brush = Brush.radialGradient(
             colors = listOf(
-                GoldLight.copy(alpha = 0.45f * blastFlash),
+                GoldLight.copy(alpha = 0.48f * blastFlash),
                 Color.Transparent
             ),
             center = center,
@@ -765,13 +757,12 @@ private fun DrawScope.drawReflectiveOrnament(
         center = center
     )
 
-    // Metallic golden sphere
     drawCircle(
         brush = Brush.radialGradient(
             colors = listOf(
-                GoldLight.copy(alpha = 0.7f + 0.3f * blastFlash),
-                GoldMid.copy(alpha = 0.85f),
-                GoldDeep.copy(alpha = 0.9f)
+                GoldLight.copy(alpha = 0.72f + 0.28f * blastFlash),
+                GoldMid.copy(alpha = 0.88f),
+                GoldDeep.copy(alpha = 0.92f)
             ),
             center = Offset(x + radius * 0.3f, stringEndY - radius * 0.25f),
             radius = radius * 1.4f
@@ -780,9 +771,8 @@ private fun DrawScope.drawReflectiveOrnament(
         center = center
     )
 
-    // Specular glint on the side facing the firework blast
     drawCircle(
-        color = Color.White.copy(alpha = 0.25f + 0.7f * blastFlash),
+        color = Color.White.copy(alpha = 0.25f + 0.72f * blastFlash),
         radius = radius * 0.28f,
         center = Offset(x + radius * 0.34f, stringEndY - radius * 0.28f)
     )
@@ -798,7 +788,6 @@ private fun DrawScope.drawSpiralingChristmasTree(
 ) {
     val treeHeight = bottomY - topY
 
-    // Tree outline silhouette (3 tiers)
     val treePath = Path().apply {
         moveTo(centerX, topY)
         lineTo(centerX - halfWidth * 0.55f, topY + treeHeight * 0.32f)
@@ -815,16 +804,15 @@ private fun DrawScope.drawSpiralingChristmasTree(
     }
     drawPath(
         path = treePath,
-        color = GoldMid.copy(alpha = 0.35f + 0.15f * pulseGlow),
+        color = GoldMid.copy(alpha = 0.36f + 0.16f * pulseGlow),
         style = Stroke(width = 1.5f)
     )
 
-    // Helical spiral path wrapping around the tree from bottom up to the star
     val turns = 3.5
     val spiralPoints = 36
     val spiralPath = Path()
     for (i in 0..spiralPoints) {
-        val progress = i.toFloat() / spiralPoints // 0 = bottom, 1 = top star
+        val progress = i.toFloat() / spiralPoints
         val y = bottomY - progress * treeHeight
         val radiusAtY = halfWidth * (1f - progress) * 0.9f
         val x = centerX + sin(progress * turns * 2.0 * PI).toFloat() * radiusAtY
@@ -832,11 +820,10 @@ private fun DrawScope.drawSpiralingChristmasTree(
     }
     drawPath(
         path = spiralPath,
-        color = GoldMid.copy(alpha = 0.22f),
+        color = GoldMid.copy(alpha = 0.25f),
         style = Stroke(width = 1.2f)
     )
 
-    // Moving bright light trail climbing around the tree toward the star
     val trailDots = 6
     for (d in 0 until trailDots) {
         val p = (flowPhase - d * 0.032f + 1f) % 1f
@@ -856,7 +843,6 @@ private fun DrawScope.drawSpiralingChristmasTree(
         )
     }
 
-    // Star at the top glows brighter right as the spiraling light reaches the apex
     val arrivalBoost = ((flowPhase - 0.82f) / 0.18f).coerceIn(0f, 1f)
     val starCenter = Offset(centerX, topY - 4f)
     val starGlowRadius = 10f + 10f * arrivalBoost + 4f * pulseGlow
@@ -902,25 +888,43 @@ private fun DrawScope.drawFivePointStar(
 private fun GoldenHorizonParticleLine(
     flowPhase: Float,
     pulseGlow: Float,
+    blastFlash: Float,
     modifier: Modifier = Modifier
 ) {
     Canvas(modifier = modifier) {
         val w = size.width
         val yLine = size.height - 2f
 
-        // Base glowing golden horizon line
+        // Base glowing golden horizon line sweeping cleanly left -> right
         drawLine(
             brush = Brush.horizontalGradient(
                 colors = listOf(
-                    GoldDeep.copy(alpha = 0.2f),
-                    GoldLight.copy(alpha = 0.45f + 0.45f * pulseGlow),
+                    GoldDeep.copy(alpha = 0.3f),
+                    GoldLight.copy(alpha = 0.65f + 0.35f * pulseGlow),
                     GoldMid.copy(alpha = 0.4f + 0.4f * pulseGlow),
-                    GoldDeep.copy(alpha = 0.2f)
+                    GoldLight.copy(alpha = 0.5f + 0.4f * pulseGlow),
+                    GoldDeep.copy(alpha = 0.25f)
                 )
             ),
             start = Offset(0f, yLine),
             end = Offset(w, yLine),
-            strokeWidth = 2.5f
+            strokeWidth = 2.6f
+        )
+
+        // Bright golden lens-flare burst on bottom-left beneath OmniShizuku icon
+        val flareCenter = Offset(w * 0.16f, yLine)
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(
+                    Color.White.copy(alpha = 0.65f * (0.6f + 0.4f * pulseGlow)),
+                    GoldLight.copy(alpha = 0.45f * (0.5f + 0.5f * blastFlash)),
+                    Color.Transparent
+                ),
+                center = flareCenter,
+                radius = 44f
+            ),
+            radius = 44f,
+            center = flareCenter
         )
 
         // Bright particles gliding continuously left -> right along the golden line
