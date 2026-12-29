@@ -69,7 +69,7 @@ fun ScreenSecurityScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Column { Text("Screen Security & DRM"); Text("View supported capture/security controls. No universal bypass is provided.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1) } },
+                title = { Column { Text("Screen Security & DRM"); Text("Configure supported capture, USB debugging, and biometric security controls.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1) } },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back")

@@ -1194,7 +1194,7 @@ fun LabsScreen(
                             start = 16.dp,
                             top = 10.dp,
                             end = 16.dp,
-                            bottom = bottomPadding + 8.dp
+                            bottom = bottomPadding + 24.dp
                         ),
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -1283,7 +1283,7 @@ fun LabsScreen(
                             start = 16.dp,
                             top = 10.dp,
                             end = 16.dp,
-                            bottom = bottomPadding + 8.dp
+                            bottom = bottomPadding + 24.dp
                         ),
                         verticalArrangement = Arrangement.spacedBy(13.dp)
                     ) {

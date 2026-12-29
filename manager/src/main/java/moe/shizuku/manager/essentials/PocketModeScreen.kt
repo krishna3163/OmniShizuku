@@ -118,6 +118,10 @@ fun PocketModeScreen(
     var useLight by remember { mutableStateOf(PocketModeEngine.isUseLight(context)) }
     var triggerDelay by remember { mutableFloatStateOf(PocketModeEngine.getTriggerDelay(context)) }
     var lockOnly by remember { mutableStateOf(PocketModeEngine.isLockOnly(context)) }
+    val hasProximitySensor = remember(context) {
+        val sm = context.getSystemService(Context.SENSOR_SERVICE) as? SensorManager
+        sm?.getDefaultSensor(Sensor.TYPE_PROXIMITY) != null
+    }
 
     Scaffold(
         topBar = {
@@ -145,6 +149,38 @@ fun PocketModeScreen(
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             EssentialsHealthBanner(requireAccessibility = true, requireOverlay = true)
+
+            if (!hasProximitySensor) {
+                Card(
+                    shape = RoundedCornerShape(16.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier.padding(14.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            Icons.Outlined.WarningAmber,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onErrorContainer
+                        )
+                        Column {
+                            Text(
+                                "No Proximity Sensor Detected",
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onErrorContainer
+                            )
+                            Text(
+                                "This device lacks a hardware proximity sensor; Pocket Mode triggers will not fire automatically.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onErrorContainer
+                            )
+                        }
+                    }
+                }
+            }
 
             // Master Toggle Card
             Card(

@@ -82,7 +82,7 @@ fun AutoDndScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Column { Text("Auto DND (Zen Mode)"); Text("Configure DND automation where supported. Requires required permissions.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1) } },
+                title = { Column { Text("Auto DND (Zen Mode)"); Text("Configure DND automation where supported. Requires notification policy access.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1) } },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back")
