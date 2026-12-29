@@ -31,7 +31,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
@@ -101,13 +100,13 @@ data class UpdateInfo(
  * Theme-overridable color tokens matching the dark charcoal + vibrant lime In-App Update sheet.
  */
 data class InAppUpdateSheetColors(
-    val sheetTop: Color = Color(0xFF181B17),
-    val sheetBottom: Color = Color(0xFF141713),
+    val sheetTop: Color = Color(0xFF222620),
+    val sheetBottom: Color = Color(0xFF101310),
     val scrim: Color = Color.Black.copy(alpha = 0.6f),
     val dragHandle: Color = Color(0xFFB5BAB3),
     val iconContainer: Color = Color(0xFF292D28),
     val cardSurface: Color = Color(0xFF232722),
-    val changelogSurface: Color = Color(0xFF141713),
+    val changelogSurface: Color = Color(0xFF101310),
     val divider: Color = Color.White.copy(alpha = 0.08f),
     val titleText: Color = Color(0xFFECEFE9),
     val sectionLabel: Color = Color(0xFFB8BDB6),
@@ -302,7 +301,7 @@ fun InAppUpdateBottomSheet(
                 Surface(
                     shape = RoundedCornerShape(20.dp),
                     color = colors.changelogSurface,
-                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.05f)),
+                    shadowElevation = 0.dp,
                     modifier = Modifier
                         .fillMaxWidth()
                         .heightIn(max = 220.dp)
