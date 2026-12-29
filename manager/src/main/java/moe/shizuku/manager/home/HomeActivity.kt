@@ -1667,9 +1667,43 @@ private fun HomeScreen(
         )
     }
 
+    val showNewYearBar = remember {
+        shouldShowNewYearTopBar(festiveEnabled = false)
+    }
+
     Scaffold(
         contentWindowInsets = WindowInsets(0.dp),
         topBar = {
+            if (showNewYearBar) {
+                NewYearTopBar(
+                    isCheckingUpdate = isCheckingUpdate,
+                    onWhatsNewClick = { showWhatsNew = true },
+                    onCheckUpdateClick = {
+                        if (!isCheckingUpdate) {
+                            isCheckingUpdate = true
+                            scope.launch {
+                                val res = runCatching {
+                                    SheveryUpdateChecker.getInstance().checkAppUpdate(context)
+                                }.getOrNull()
+                                isCheckingUpdate = false
+                                val latest = res?.latestVersion
+                                val url = res?.downloadUrl
+                                if (res != null && res.error == null && res.hasUpdate &&
+                                    !latest.isNullOrBlank() && !url.isNullOrBlank() &&
+                                    SheveryUpdateChecker.isTagNewerThanInstalled(latest)
+                                ) {
+                                    manualUpdateResult = res
+                                } else if (res?.error != null) {
+                                    Toast.makeText(context, res.error, Toast.LENGTH_SHORT).show()
+                                } else {
+                                    Toast.makeText(context, "OmniShizuku is up to date", Toast.LENGTH_SHORT).show()
+                                }
+                            }
+                        }
+                    },
+                    onAppearanceClick = onOpenAppearance
+                )
+            } else {
             Column {
                 TopAppBar(
                     title = {
@@ -1776,6 +1810,7 @@ private fun HomeScreen(
                     thickness = 1.dp,
                     color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f)
                 )
+            }
             }
         }
     ) { innerPadding ->
