@@ -150,6 +150,7 @@ private fun Context.showNavigateDialog() {
                 ).show()
                 return@setPositiveButton
             }
+            AdbPairingHandler.requestPairingSession()
             if (ensureAccessibilityService()) {
                 SettingsPage.Developer.HighlightWirelessDebugging.launch(this)
             }

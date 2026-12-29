@@ -20,7 +20,10 @@ import androidx.core.content.pm.PackageInfoCompat
 import androidx.core.content.pm.ShortcutInfoCompat
 import androidx.core.content.pm.ShortcutManagerCompat
 import androidx.core.graphics.drawable.IconCompat
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import moe.shizuku.manager.R
@@ -34,6 +37,7 @@ import moe.shizuku.manager.labs.common.LabOperationResult
 import moe.shizuku.manager.labs.common.LabToolId
 import moe.shizuku.manager.labs.common.PermissionStatus
 import moe.shizuku.manager.manage.InstalledPackages
+import moe.shizuku.manager.security.SecuritySettings
 import java.io.File
 import java.security.MessageDigest
 import java.security.SecureRandom
@@ -66,11 +70,33 @@ object FreezerRepository {
             .getOrDefault(FreezerStateStore())
     }
 
+    private val reconcileScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    fun canAttachDirectUnfreezeButton(context: Context, packageName: String): Boolean {
+        if (requiresFreezerScreen(context, packageName)) return false
+        return !SecuritySettings.isActionProtected(SecuritySettings.ProtectedAction.APP_OPEN)
+    }
+
+    private fun isPackageSuspended(context: Context, packageName: String): Boolean =
+        runCatching {
+            val flags = context.packageManager.getApplicationInfo(packageName, 0).flags
+            (flags and ApplicationInfo.FLAG_SUSPENDED) != 0
+        }.getOrDefault(false)
+
     fun saveState(context: Context, state: FreezerStateStore) {
+        val previous = loadState(context)
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .edit()
             .putString(KEY_STATE_JSON, json.encodeToString(FreezerStateStore.serializer(), state))
             .apply()
+        val lockNewlyEnabled =
+            (!previous.securityConfig.pinEnabled && state.securityConfig.pinEnabled) ||
+                (!previous.securityConfig.biometricEnabled && state.securityConfig.biometricEnabled) ||
+                (!previous.securityConfig.confirmSystemApps && state.securityConfig.confirmSystemApps)
+        if (lockNewlyEnabled && state.managedFrozenPackages.isNotEmpty()) {
+            val appContext = context.applicationContext
+            reconcileScope.launch { reconcileProtectedSuspensions(appContext) }
+        }
     }
 
     inline fun updateState(context: Context, transform: (FreezerStateStore) -> FreezerStateStore): FreezerStateStore {
@@ -213,7 +239,7 @@ object FreezerRepository {
             if (dpm != null && isDeviceOwner(context)) {
                 val hidden = runCatching { dpm.setApplicationHidden(admin, packageName, true) }.getOrDefault(false)
                 if (hidden) {
-                    recordFreezeState(context, packageName, wasEnabled)
+                    recordFreezeState(context, packageName, wasEnabled, FreezeMethod.DEVICE_OWNER_HIDE)
                     return LabOperationResult.Success(Unit, "Hidden $packageName via Device Owner.", ExecutionMode.STANDARD_API)
                 }
             }
@@ -228,9 +254,9 @@ object FreezerRepository {
 
         // Suspend: try the dialog-with-Unfreeze-button path first, fall back to `pm suspend`.
         // `pm suspend` cannot attach a button, so a tapped frozen app would only show "OK".
-        // Only without a Freezer lock: the system dialog's button restores the app directly, which
-        // would bypass a PIN or biometric lock (see requiresFreezerScreen).
-        if (method == FreezeMethod.SUSPEND && !requiresFreezerScreen(context, packageName)) {
+        // Only without a Freezer or app-open lock: the system dialog's button restores the app
+        // directly, which would bypass authentication.
+        if (method == FreezeMethod.SUSPEND && canAttachDirectUnfreezeButton(context, packageName)) {
             val ok = withContext(Dispatchers.IO) {
                 SuspendDialogApi.suspendWithUnfreezeButton(
                     packageName = packageName,
@@ -239,7 +265,7 @@ object FreezerRepository {
                 )
             }
             if (ok) {
-                recordFreezeState(context, packageName, wasEnabled)
+                recordFreezeState(context, packageName, wasEnabled, FreezeMethod.SUSPEND)
                 LabOperationHistoryStore.record(
                     context,
                     LabOperationLogEntry(
@@ -263,7 +289,7 @@ object FreezerRepository {
             command = cmd
         )
         if (result is LabOperationResult.Success) {
-            recordFreezeState(context, packageName, wasEnabled)
+            recordFreezeState(context, packageName, wasEnabled, method)
         }
         return when (result) {
             is LabOperationResult.Success -> LabOperationResult.Success(Unit, "Frozen $packageName", result.mode)
@@ -274,23 +300,34 @@ object FreezerRepository {
     suspend fun defrostPackage(
         context: Context,
         packageName: String,
-        method: FreezeMethod = loadState(context).freezeMethod
+        method: FreezeMethod? = null
     ): LabOperationResult<Unit> {
         if (!LabOperationEngine.validatePackageName(packageName)) {
             return LabOperationResult.Failure(PermissionStatus.PERMISSION_REQUIRED, "Invalid package name.")
         }
 
-        if (method == FreezeMethod.DEVICE_OWNER_HIDE && isDeviceOwner(context)) {
+        val state = loadState(context)
+        val resolvedMethod = method ?: state.managedFreezeMethods[packageName] ?: state.freezeMethod
+
+        if (resolvedMethod == FreezeMethod.DEVICE_OWNER_HIDE && isDeviceOwner(context)) {
             val dpm = context.getSystemService(DevicePolicyManager::class.java)
             val admin = ComponentName(context, "moe.shizuku.manager.deviceowner.OmniDeviceAdminReceiver")
             if (dpm != null && runCatching { dpm.setApplicationHidden(admin, packageName, false) }.getOrDefault(false)) {
-                recordDefrostState(context, packageName)
-                return LabOperationResult.Success(Unit, "Restored $packageName.", ExecutionMode.STANDARD_API)
+                if (!isPackageSuspended(context, packageName)) {
+                    recordDefrostState(context, packageName)
+                    return LabOperationResult.Success(Unit, "Restored $packageName.", ExecutionMode.STANDARD_API)
+                }
             }
         }
 
-        // Defrost safely handles both disabled-user and suspended states
-        val cmd = if (method == FreezeMethod.SUSPEND) {
+        // If the package was suspended by Freezer and already unsuspended externally (e.g., via
+        // Android's Unfreeze button), just clear the stale record without touching pm enable.
+        if (resolvedMethod == FreezeMethod.SUSPEND && !isPackageSuspended(context, packageName)) {
+            recordDefrostState(context, packageName)
+            return LabOperationResult.Success(Unit, "Defrosted $packageName", ExecutionMode.STANDARD_API)
+        }
+
+        val cmd = if (resolvedMethod == FreezeMethod.SUSPEND) {
             "pm unsuspend $packageName"
         } else {
             "pm enable $packageName"
@@ -303,9 +340,10 @@ object FreezerRepository {
             command = cmd
         )
         if (result is LabOperationResult.Success) {
-            // Also unsuspend if it was suspended
-            if (method != FreezeMethod.SUSPEND && Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-                LabOperationEngine.runPrivilegedShell(
+            if (resolvedMethod != FreezeMethod.SUSPEND && Build.VERSION.SDK_INT >= Build.VERSION_CODES.N &&
+                isPackageSuspended(context, packageName)
+            ) {
+                val unsuspendRes = LabOperationEngine.runPrivilegedShell(
                     context = context,
                     toolId = LabToolId.FREEZER,
                     action = "Unsuspend",
@@ -313,12 +351,32 @@ object FreezerRepository {
                     command = "pm unsuspend $packageName",
                     recordHistory = false
                 )
+                if (unsuspendRes is LabOperationResult.Failure && isPackageSuspended(context, packageName)) {
+                    return unsuspendRes
+                }
             }
             recordDefrostState(context, packageName)
         }
         return when (result) {
             is LabOperationResult.Success -> LabOperationResult.Success(Unit, "Defrosted $packageName", result.mode)
             is LabOperationResult.Failure -> result
+        }
+    }
+
+    /** Replaces direct-Unfreeze suspensions with plain `pm suspend` when a lock becomes active. */
+    suspend fun reconcileProtectedSuspensions(context: Context) {
+        val state = loadState(context)
+        state.managedFrozenPackages.forEach { pkg ->
+            if (!canAttachDirectUnfreezeButton(context, pkg) && isPackageSuspended(context, pkg)) {
+                LabOperationEngine.runPrivilegedShell(
+                    context = context,
+                    toolId = LabToolId.FREEZER,
+                    action = "Reconcile Suspend",
+                    target = pkg,
+                    command = "pm suspend $pkg",
+                    recordHistory = false
+                )
+            }
         }
     }
 
@@ -385,10 +443,16 @@ object FreezerRepository {
         }
     }
 
-    private fun recordFreezeState(context: Context, packageName: String, wasEnabled: Boolean) {
+    private fun recordFreezeState(
+        context: Context,
+        packageName: String,
+        wasEnabled: Boolean,
+        method: FreezeMethod
+    ) {
         updateState(context) { state ->
             state.copy(
                 managedFrozenPackages = state.managedFrozenPackages + packageName,
+                managedFreezeMethods = state.managedFreezeMethods + (packageName to method),
                 previousEnabledStates = state.previousEnabledStates + (packageName to wasEnabled),
                 recentFrozenTimestamps = state.recentFrozenTimestamps + (packageName to System.currentTimeMillis())
             )
@@ -398,7 +462,8 @@ object FreezerRepository {
     private fun recordDefrostState(context: Context, packageName: String) {
         updateState(context) { state ->
             state.copy(
-                managedFrozenPackages = state.managedFrozenPackages - packageName
+                managedFrozenPackages = state.managedFrozenPackages - packageName,
+                managedFreezeMethods = state.managedFreezeMethods - packageName
             )
         }
     }

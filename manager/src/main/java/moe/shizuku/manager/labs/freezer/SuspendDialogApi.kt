@@ -11,7 +11,7 @@ import rikka.shizuku.ShizukuBinderWrapper
  * dialog carries an "Unfreeze" button. `pm suspend` cannot attach a button; with this call the
  * button unsuspends the app straight from the dialog (SuspendDialogInfo.BUTTON_ACTION_UNSUSPEND).
  *
- * Needs Android 10+ and a running Shizuku. Callers must fall back to `pm suspend` when this
+ * Needs Android 12+ and a running Shizuku. Callers must fall back to `pm suspend` when this
  * returns false, because hidden-API signatures differ between Android versions.
  */
 internal object SuspendDialogApi {
@@ -22,7 +22,7 @@ internal object SuspendDialogApi {
     private const val BUTTON_ACTION_UNSUSPEND = 1
 
     fun suspendWithUnfreezeButton(packageName: String, unfreezeLabel: String, message: String): Boolean {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return false
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return false
         return runCatching {
             val info = buildDialogInfo(packageName, unfreezeLabel, message)
             val failed = invoke(arrayOf(packageName), true, info)

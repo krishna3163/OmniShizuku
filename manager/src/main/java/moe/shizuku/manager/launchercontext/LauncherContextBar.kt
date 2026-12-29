@@ -291,10 +291,21 @@ class LauncherContextBar(private val service: AccessibilityService) {
             val result = withContext(Dispatchers.IO) {
                 // Restore with the method that froze it. The bar suspends, but the saved method may
                 // be something else (for example a Device Owner hide), which would not clear a suspension.
-                if (frozen) FreezerRepository.defrostPackage(service, targetPackage, restoreMethod(targetPackage))
-                // Always suspend from the bar: the app stays in the launcher, and tapping it shows
-                // the system dialog with the Unfreeze button.
-                else FreezerRepository.freezePackage(service, targetPackage, FreezeMethod.SUSPEND)
+                if (frozen) {
+                    FreezerRepository.defrostPackage(service, targetPackage, restoreMethod(targetPackage))
+                } else {
+                    // Prefer SUSPEND from the bar so the app stays in the launcher with an Unfreeze
+                    // button; fall back to Device Owner hide if privileged shell is unavailable.
+                    val suspendResult = FreezerRepository.freezePackage(service, targetPackage, FreezeMethod.SUSPEND)
+                    if (suspendResult is LabOperationResult.Failure &&
+                        FreezerRepository.loadState(service).freezeMethod == FreezeMethod.DEVICE_OWNER_HIDE &&
+                        FreezerRepository.isDeviceOwner(service)
+                    ) {
+                        FreezerRepository.freezePackage(service, targetPackage, FreezeMethod.DEVICE_OWNER_HIDE)
+                    } else {
+                        suspendResult
+                    }
+                }
             }
             toast(
                 when (result) {

@@ -71,7 +71,10 @@ class AdbPairingHandler(private val host: AccessibilityService) : ContextWrapper
 
     /** Only TV needs driving; elsewhere the user drives the dialog themselves. */
     /** Reports a TV pairing that never finished. Cancelled as soon as pairing succeeds or fails. */
-    private val pairingTimeout = Runnable { toast(getString(R.string.toast_pairing_timeout)) }
+    private val pairingTimeout = Runnable {
+        clearPairingSession()
+        toast(getString(R.string.toast_pairing_timeout))
+    }
 
     private val isTelevision
         get() = EnvironmentUtils.isTelevision() && EnvironmentUtils.isTlsSupported()
@@ -99,7 +102,7 @@ class AdbPairingHandler(private val host: AccessibilityService) : ContextWrapper
     }
 
     fun onEvent(event: AccessibilityEvent?) {
-        if (released) return
+        if (released || !isPairingSessionActive()) return
         if (pairing || event == null) return
 
         // The pairing dialog is always hosted by the settings app. Ignore every other
@@ -118,25 +121,27 @@ class AdbPairingHandler(private val host: AccessibilityService) : ContextWrapper
 
     private val readAgain = object : Runnable {
         override fun run() {
-            if (pairing) return
+            if (released || pairing || !isPairingSessionActive()) return
             val self = this
 
-            readExecutor.execute {
-                if (pairing) return@execute
-                val dialog = runCatching { readPairingDialog() }.getOrNull()
-                handler.post {
-                    if (pairing) return@post
-                    if (dialog != null) {
-                        val signature = listOfNotNull(dialog.code, dialog.host, dialog.port?.toString())
-                            .joinToString(":")
-                        if (signature != lastAttempt) {
-                            lastAttempt = signature
-                            pair(dialog)
+            runCatching {
+                readExecutor.execute {
+                    if (released || pairing || !isPairingSessionActive()) return@execute
+                    val dialog = runCatching { readPairingDialog() }.getOrNull()
+                    handler.post {
+                        if (released || pairing || !isPairingSessionActive()) return@post
+                        if (dialog != null) {
+                            val signature = listOfNotNull(dialog.code, dialog.host, dialog.port?.toString())
+                                .joinToString(":")
+                            if (signature != lastAttempt) {
+                                lastAttempt = signature
+                                pair(dialog)
+                            }
+                            return@post
                         }
-                        return@post
-                    }
 
-                    if (readsLeft-- > 0) handler.postDelayed(self, READ_INTERVAL_MS)
+                        if (readsLeft-- > 0) handler.postDelayed(self, READ_INTERVAL_MS)
+                    }
                 }
             }
         }
@@ -310,11 +315,13 @@ class AdbPairingHandler(private val host: AccessibilityService) : ContextWrapper
         ShizukuReceiverStarter.start(this, reason = "pairing-accessibility")
 
         pairing = false
+        clearPairingSession()
         handler.removeCallbacks(pairingTimeout)
     }
 
     private fun finish(message: String) {
         pairing = false
+        clearPairingSession()
         handler.removeCallbacks(pairingTimeout)
         StartStatusReporter.failed(message, StartFailureKind.PAIRING)
         toast(message)
@@ -334,8 +341,12 @@ class AdbPairingHandler(private val host: AccessibilityService) : ContextWrapper
     /** Stops pending reads and background work when the shared service unbinds or is destroyed. */
     fun release() {
         released = true
+        pairing = false
+        lastAttempt = null
+        readsLeft = 0
         handler.removeCallbacksAndMessages(null)
         serviceScope.cancel()
+        readExecutor.shutdownNow()
     }
 
     companion object {
@@ -344,9 +355,34 @@ class AdbPairingHandler(private val host: AccessibilityService) : ContextWrapper
         @Volatile
         private var tvLaunchRequested = false
 
+        @Volatile
+        private var pairingSessionExpiresAt = 0L
+
+        private const val PAIRING_SESSION_TIMEOUT_MS = 5 * 60_000L
+
+        /** Marks an explicit automated-pairing session so unrelated Settings events are ignored. */
+        fun requestPairingSession() {
+            pairingSessionExpiresAt = System.currentTimeMillis() + PAIRING_SESSION_TIMEOUT_MS
+        }
+
+        fun clearPairingSession() {
+            pairingSessionExpiresAt = 0L
+        }
+
+        private fun isPairingSessionActive(): Boolean {
+            val expiresAt = pairingSessionExpiresAt
+            if (expiresAt <= 0L) return false
+            if (System.currentTimeMillis() > expiresAt) {
+                pairingSessionExpiresAt = 0L
+                return false
+            }
+            return true
+        }
+
         /** Asks the next connect of the shared service to open the pairing dialog on TV. */
         fun requestTvLaunch() {
             tvLaunchRequested = true
+            requestPairingSession()
         }
 
         /** How many times a touch on Settings is followed up, and how far apart. */
