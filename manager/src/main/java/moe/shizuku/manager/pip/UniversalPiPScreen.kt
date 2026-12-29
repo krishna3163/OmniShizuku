@@ -33,6 +33,7 @@ import moe.shizuku.manager.R
 import moe.shizuku.manager.pip.PipReceiver
 import moe.shizuku.manager.pip.PipStarterActivity.Companion.handlePip
 import moe.shizuku.manager.ui.component.AppIcon
+import rikka.shizuku.Shizuku
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -167,7 +168,17 @@ fun UniversalPiPScreen(
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         Button(
-                            onClick = { context.handlePip() },
+                            onClick = {
+                                if (!runCatching { Shizuku.pingBinder() }.getOrDefault(false)) {
+                                    Toast.makeText(
+                                        context,
+                                        "Start Shizuku first to toggle UniversalPip",
+                                        Toast.LENGTH_SHORT
+                                    ).show()
+                                } else {
+                                    context.handlePip()
+                                }
+                            },
                             shape = RoundedCornerShape(999.dp),
                             modifier = Modifier.fillMaxWidth()
                         ) {
@@ -191,6 +202,43 @@ fun UniversalPiPScreen(
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold
                     )
+                }
+            }
+
+            item {
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = MaterialTheme.shapes.extraLarge
+                ) {
+                    Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "Show Toggle Notification",
+                                    style = MaterialTheme.typography.bodyLarge
+                                )
+                                Text(
+                                    text = "Keep a persistent notification to toggle PIP anywhere",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            Switch(
+                                checked = persistentNoti,
+                                onCheckedChange = { checked ->
+                                    persistentNoti = checked
+                                    context.getSharedPreferences("universal_pip", Context.MODE_PRIVATE)
+                                        .edit().putBoolean("persistent_noti", checked).apply()
+                                    updatePipNotification(checked)
+                                }
+                            )
+                        }
+                    }
                 }
             }
 
@@ -266,43 +314,6 @@ fun UniversalPiPScreen(
                                 }
                             }
                         )
-                    }
-                }
-            }
-
-            item {
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = MaterialTheme.shapes.extraLarge
-                ) {
-                    Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = "Show Toggle Notification",
-                                    style = MaterialTheme.typography.bodyLarge
-                                )
-                                Text(
-                                    text = "Keep a persistent notification to toggle PIP anywhere",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                            Switch(
-                                checked = persistentNoti,
-                                onCheckedChange = { checked ->
-                                    persistentNoti = checked
-                                    context.getSharedPreferences("universal_pip", Context.MODE_PRIVATE)
-                                        .edit().putBoolean("persistent_noti", checked).apply()
-                                    updatePipNotification(checked)
-                                }
-                            )
-                        }
                     }
                 }
             }

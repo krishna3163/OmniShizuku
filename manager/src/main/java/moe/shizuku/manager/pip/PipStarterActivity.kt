@@ -6,6 +6,7 @@ import android.os.Handler
 import android.os.Looper
 import android.util.Log
 import android.view.KeyEvent
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.enableEdgeToEdge
 import androidx.constraintlayout.widget.ConstraintLayout
@@ -208,9 +209,9 @@ class PipStarterActivity : ComponentActivity() {
                     override fun onCommandResult(output: String, done: Boolean) {
                         if (done) {
                             callback(
-                                "\\d+".toRegex().findAll(output)
-                                    .filter { it.value != "0" }
-                                    .map { it.value.toInt() }
+                                Regex("""Display\s+(\d+)""").findAll(output)
+                                    .mapNotNull { it.groupValues[1].toIntOrNull() }
+                                    .filter { it != 0 }
                                     .maxOrNull() ?: 0
                             )
                         }
@@ -243,6 +244,16 @@ class PipStarterActivity : ComponentActivity() {
                             }
                         }
                     }
+
+                    override fun onCommandError(error: String) {
+                        mainHandler.post {
+                            Toast.makeText(
+                                this@handlePip,
+                                "Start Shizuku first to toggle UniversalPip",
+                                Toast.LENGTH_SHORT
+                            ).show()
+                        }
+                    }
                 }
             )
         }
@@ -254,8 +265,11 @@ class PipStarterActivity : ComponentActivity() {
                     object : PipShellRunner.CommandResultListener {
                         override fun onCommandResult(output: String, done: Boolean) {
                             if (done) {
-                                val parts = output.split(" ")
-                                val pkg = parts.getOrNull(4)?.substringBefore('/') ?: return
+                                val pkg = Regex("""u\d+\s+([A-Za-z0-9_.]+)/""")
+                                    .find(output)
+                                    ?.groupValues
+                                    ?.getOrNull(1)
+                                    ?: return
                                 val metrics = getWindowParams()
                                 PipShellRunner.command(
                                     "settings put global overlay_display_devices ${metrics.first}x${metrics.second}/240",
