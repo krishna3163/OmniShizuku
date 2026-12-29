@@ -106,12 +106,12 @@ object ToolkitCatalog {
         ToolkitToolSpec(
             id = "qr_payload_builder",
             title = "QR Utility Studio",
-            summary = "Generate and inspect structured Wi-Fi, vCard, and URL QR codes fully offline.",
+            summary = "Build and validate structured Wi-Fi, vCard, URL, and text QR payloads fully offline.",
             category = ToolkitCategory.UTILITIES,
             icon = Icons.Rounded.QrCode2,
             privilege = PrivilegeRequirement.NONE,
             hardware = HardwareRequirement.NONE,
-            status = ToolkitModuleStatus.PLANNED_PHASE_4
+            status = ToolkitModuleStatus.READY
         ),
         ToolkitToolSpec(
             id = "ipp_print_tester",

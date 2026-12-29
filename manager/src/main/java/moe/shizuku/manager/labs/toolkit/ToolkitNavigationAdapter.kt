@@ -10,6 +10,7 @@ import moe.shizuku.manager.dolphy.viewmodel.DolphySection
 import moe.shizuku.manager.labs.toolkit.ble.BleToolkitScreen
 import moe.shizuku.manager.labs.toolkit.ir.IrToolkitScreen
 import moe.shizuku.manager.labs.toolkit.network.NetworkToolkitScreen
+import moe.shizuku.manager.labs.toolkit.qr.QrUtilityScreen
 
 /**
  * Clean-room navigation bridge so `Detail.DOLPHY` in `DetailHost.kt` can route directly to
@@ -24,6 +25,7 @@ object ToolkitNavigationAdapter {
     const val TOOL_ID_USB_IR_BRIDGE = "usb_ir_bridge"
     const val TOOL_ID_DNS_DIAGNOSTICS = "dns_diagnostics"
     const val TOOL_ID_LAN_SERVICE_PROBE = "lan_service_probe"
+    const val TOOL_ID_QR_PAYLOAD_BUILDER = "qr_payload_builder"
 
     fun mapSectionToCategory(section: DolphySection?): ToolkitCategory = when (section) {
         DolphySection.BLUETOOTH -> ToolkitCategory.WIRELESS
@@ -86,6 +88,10 @@ fun ToolkitHostScreen(
             initialTab = networkTab,
             modifier = modifier
         )
+        toolId == ToolkitNavigationAdapter.TOOL_ID_QR_PAYLOAD_BUILDER -> QrUtilityScreen(
+            onBack = { activeToolId = null },
+            modifier = modifier
+        )
         else -> ToolkitShellScreen(
             onBack = onBackPress,
             initialCategory = ToolkitNavigationAdapter.mapSectionToCategory(initialSection),
@@ -94,7 +100,8 @@ fun ToolkitHostScreen(
                 if (
                     ToolkitNavigationAdapter.bleTabForToolId(tool.id) != null ||
                     ToolkitNavigationAdapter.irTabForToolId(tool.id) != null ||
-                    ToolkitNavigationAdapter.networkTabForToolId(tool.id) != null
+                    ToolkitNavigationAdapter.networkTabForToolId(tool.id) != null ||
+                    tool.id == ToolkitNavigationAdapter.TOOL_ID_QR_PAYLOAD_BUILDER
                 ) {
                     activeToolId = tool.id
                 }
