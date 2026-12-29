@@ -76,13 +76,13 @@ object ToolkitCatalog {
         ToolkitToolSpec(
             id = "hid_key_tester",
             title = "HID Input Studio",
-            summary = "Send benign keyboard test macros and accessibility key events over approved transports.",
+            summary = "Inspect hardware key events and test allowlisted benign navigation and media keys locally.",
             category = ToolkitCategory.NFC_AND_HID,
             icon = Icons.Rounded.Keyboard,
-            privilege = PrivilegeRequirement.SHIZUKU,
-            hardware = HardwareRequirement.BLUETOOTH_LE,
-            status = ToolkitModuleStatus.PLANNED_PHASE_4,
-            safetyNote = "No offensive scripts or automated payloads are bundled."
+            privilege = PrivilegeRequirement.NONE,
+            hardware = HardwareRequirement.NONE,
+            status = ToolkitModuleStatus.READY,
+            safetyNote = "No offensive scripts, BadUSB payloads, or automated shell injection are bundled."
         ),
         ToolkitToolSpec(
             id = "lan_service_probe",
