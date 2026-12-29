@@ -111,7 +111,7 @@ object OptimizerManager {
                 PerformanceProfile.CUSTOM -> getCustomScale(context)
             }
             val animations = writeAnimationScales(scale)
-            val power = when (profile) {
+            when (profile) {
                 PerformanceProfile.PERFORMANCE -> writePowerMode(0)
                 PerformanceProfile.BATTERY_SAVER -> writePowerMode(1)
                 PerformanceProfile.BALANCED, PerformanceProfile.CUSTOM -> writePowerMode(0)
@@ -121,7 +121,7 @@ object OptimizerManager {
                 prefs(context).edit().putInt(KEY_PROFILE, profile.id).apply()
                 record(context, "${profile.title} applied (animations ${scale}x)")
             }
-            animations && power
+            animations
         }
 
     /** Reads the animation scales once, before anything changes them. */

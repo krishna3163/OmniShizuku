@@ -566,7 +566,7 @@ fun LabsScreen(
             ),
             LabEntry(
                 R.string.tab_optimizer, Icons.Outlined.Speed, Detail.OPTIMIZER,
-                LabCategory.APP_MANAGEMENT, "app optimization performance axeron gaming beast fps booster"
+                LabCategory.SYSTEM_CONTROLS, "system tuning optimizer performance gaming cpu gpu zram battery"
             ),
             LabEntry(
                 R.string.tools_terminal, Icons.Outlined.Terminal, Detail.TERMINAL,

@@ -2340,7 +2340,7 @@ Wi-Fi is required for the first restart because OmniShizuku must connect to the 
     <string name="tab_carrier_tether">Carrier Tethering</string>
     <string name="tab_screen_security">Screen Security &amp; DRM</string>
     <string name="tab_autodnd">Auto DND (Zen Mode)</string>
-    <string name="tab_optimizer">Axeron Gaming Optimizer</string>
+    <string name="tab_optimizer">System Tuning &amp; Optimizer</string>
     <string name="tab_edge_lighting">Notification Edge Lighting</string>
     <string name="tab_media_keys">Volume Key Track Skipper</string>
     <string name="tab_essentials">Essentials Hub</string>
