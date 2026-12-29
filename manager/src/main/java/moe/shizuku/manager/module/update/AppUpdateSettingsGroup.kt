@@ -7,25 +7,28 @@ package moe.shizuku.manager.module.update
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenu
 import androidx.compose.material3.ExposedDropdownMenuAnchorType
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
-import androidx.compose.foundation.layout.Column
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
-import moe.shizuku.manager.utils.CustomTabsHelper
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -34,31 +37,23 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import java.io.File
-import kotlinx.coroutines.CancellationException
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.launch
-import android.content.Intent
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import moe.shizuku.manager.utils.SafeIntentUtils
-import androidx.compose.ui.res.painterResource
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.material3.Surface
 import moe.shizuku.manager.BuildConfig
 import moe.shizuku.manager.R
 import moe.shizuku.manager.module.ModuleSettings
-import moe.shizuku.manager.ui.theme.OmniTokens
+import moe.shizuku.manager.ui.components.actions.OmniTextButton
 import moe.shizuku.manager.ui.compose.GroupDivider
 import moe.shizuku.manager.ui.compose.SettingsGroup
 import moe.shizuku.manager.ui.compose.SettingsRow
 import moe.shizuku.manager.ui.compose.SwitchSettingsRow
-import moe.shizuku.manager.ui.components.actions.OmniTextButton
-import moe.shizuku.manager.ui.components.communication.OmniLinearProgress
 import moe.shizuku.manager.ui.theme.OmniShapes
+import moe.shizuku.manager.ui.theme.OmniTokens
+import moe.shizuku.manager.utils.CustomTabsHelper
+import moe.shizuku.manager.utils.SafeIntentUtils
 
 @Composable
 fun AppUpdateSettingsGroup() {
@@ -83,7 +78,6 @@ fun AppUpdateSettingsGroup() {
             pendingVersion.value = storedVersion
             pendingUrl.value = storedUrl
         } else {
-            // Stale or dismissed pending: drop it instead of advertising an old/dismissed version.
             ModuleSettings.clearPendingUpdate()
             pendingVersion.value = null
             pendingUrl.value = null
@@ -220,11 +214,11 @@ fun AppUpdateSettingsGroup() {
         AlertDialog(
             onDismissRequest = { isCheckingAppUpdate = false },
             title = { Text(stringResource(R.string.shevery_update_check_title)) },
-text = {
+            text = {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(16.dp),
-                    modifier = Modifier.padding(vertical =  8.dp),
+                    modifier = Modifier.padding(vertical = 8.dp),
                 ) {
                     LoadingIndicator(modifier = Modifier.size(28.dp))
                     Text(stringResource(R.string.shevery_update_checking))
@@ -291,9 +285,6 @@ internal fun SheveryAppUpdateDialog(
 ) {
     val context = LocalContext.current
     val updateState by AppUpdateController.state.collectAsStateWithLifecycle()
-    val phase = updateState.phase
-    val progress = updateState.progress
-    val errorMessage = updateState.errorMessage
 
     LaunchedEffect(updateState.pendingConfirmIntent) {
         val pending = updateState.pendingConfirmIntent ?: return@LaunchedEffect
@@ -309,166 +300,106 @@ internal fun SheveryAppUpdateDialog(
         if (launched) onDismiss()
     }
 
-    fun startDownload() {
-        AppUpdateController.startUpdate(context, result)
+    val latestVersion = result.latestVersion
+    if (result.hasUpdate && !latestVersion.isNullOrBlank()) {
+        val sheetState = when (updateState.phase) {
+            AppUpdatePhase.Idle -> if (updateState.pendingConfirmIntent != null) {
+                InAppUpdateState.ReadyToInstall
+            } else {
+                InAppUpdateState.Available
+            }
+            AppUpdatePhase.Downloading -> InAppUpdateState.Downloading(
+                progress = updateState.progress,
+                downloadedBytes = updateState.downloadedBytes,
+                totalBytes = updateState.totalBytes,
+                bytesPerSecond = updateState.bytesPerSecond,
+                etaSeconds = updateState.etaSeconds,
+                isInstalling = false
+            )
+            AppUpdatePhase.Installing -> InAppUpdateState.Downloading(
+                progress = 1f,
+                downloadedBytes = updateState.downloadedBytes,
+                totalBytes = updateState.totalBytes,
+                bytesPerSecond = 0L,
+                etaSeconds = 0L,
+                isInstalling = true
+            )
+            AppUpdatePhase.Failed -> InAppUpdateState.Error(
+                updateState.errorMessage ?: stringResource(R.string.shevery_update_install_failed_title)
+            )
+        }
+
+        val info = remember(result, latestVersion, sheetState) {
+            UpdateInfo(
+                installedVersion = result.currentVersion,
+                newVersion = latestVersion,
+                appName = "OmniShizuku",
+                isPreRelease = result.isPreRelease,
+                downloadSizeBytes = result.downloadSizeBytes,
+                changelogMarkdown = result.releaseNotes.orEmpty(),
+                downloadUrl = result.downloadUrl ?: result.htmlUrl.orEmpty(),
+                releaseUrl = result.htmlUrl,
+                updateState = sheetState
+            )
+        }
+
+        InAppUpdateBottomSheet(
+            updateInfo = info,
+            onUpdateClick = { AppUpdateController.startUpdate(context, result) },
+            onInstallClick = {
+                val pending = updateState.pendingConfirmIntent
+                if (pending != null && SafeIntentUtils.isSafeInstallerIntent(context, pending)) {
+                    runCatching {
+                        context.startActivity(SafeIntentUtils.sanitizeInstallerIntent(pending))
+                        AppUpdateController.consumePendingConfirmIntent()
+                        onDismiss()
+                    }
+                } else {
+                    AppUpdateController.startUpdate(context, result)
+                }
+            },
+            onRetryClick = { AppUpdateController.startUpdate(context, result) },
+            onIgnoreClick = {
+                ModuleSettings.dismissPendingUpdate(latestVersion)
+                AppUpdateController.resetError()
+                onDismiss()
+            },
+            onLaterClick = {
+                AppUpdateController.resetError()
+                onDismiss()
+            },
+            onCancelDownloadClick = {
+                AppUpdateController.cancelUpdate(context)
+                onDismiss()
+            },
+            onDismissRequest = {
+                AppUpdateController.resetError()
+                onDismiss()
+            },
+            onLinkClick = { url -> CustomTabsHelper.launchUrlOrCopy(context, url) }
+        )
+        return
     }
 
+    // Compact dialog for up-to-date or error check results
     AlertDialog(
-        onDismissRequest = {
-            if (phase != AppUpdatePhase.Installing) onDismiss()
-        },
+        onDismissRequest = onDismiss,
         title = {
-            when (phase) {
-                AppUpdatePhase.Idle -> if (result.hasUpdate) {
-                    Text(stringResource(R.string.shevery_update_available_title))
-                } else if (result.error != null) {
-                    Text(stringResource(R.string.shevery_update_check_failed, result.error))
-                } else {
-                    Text(stringResource(R.string.shevery_update_up_to_date, result.currentVersion))
-                }
-                AppUpdatePhase.Downloading -> Text(stringResource(R.string.shevery_update_downloading_title))
-                AppUpdatePhase.Installing -> Text(stringResource(R.string.shevery_update_installing))
-                AppUpdatePhase.Failed -> Text(stringResource(R.string.shevery_update_install_failed_title))
+            if (result.error != null) {
+                Text(stringResource(R.string.shevery_update_check_failed, result.error))
+            } else {
+                Text(stringResource(R.string.shevery_update_up_to_date, result.currentVersion))
             }
         },
-        text = {
-            when (phase) {
-AppUpdatePhase.Downloading -> {
-                    Column(
-                        modifier = Modifier.padding(vertical =  8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        if (progress >=  0f) {
-                            OmniLinearProgress(progress = progress.coerceIn(0f,  1f),
-                                modifier = Modifier.fillMaxWidth(),
-                            )
-                            Text(
-                                text = stringResource(R.string.shevery_update_download_progress, (progress.coerceIn(0f,  1f) * 100).toInt()),
-                                style = MaterialTheme.typography.bodyMedium,
-                            )
-                        } else {
-                            Column(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
-                                OmniLinearProgress(
-                                    progress = null,
-                                    modifier = Modifier.fillMaxWidth(),
-                                )
-                                Text(stringResource(R.string.shevery_update_preparing), style = MaterialTheme.typography.bodyMedium)
-                            }
-                        }
-                    }
-                }
-                AppUpdatePhase.Installing -> Column(
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    OmniLinearProgress(
-                        progress = null,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    Text(stringResource(R.string.shevery_update_installing), style = MaterialTheme.typography.bodyMedium)
-                }
-                AppUpdatePhase.Failed -> Column(
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-
-                    Text(errorMessage ?: "?", style = MaterialTheme.typography.bodyMedium)
-
-
-                }
-                AppUpdatePhase.Idle -> {
-                    if (result.hasUpdate && result.latestVersion != null) {
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-
-
-                            Text(
-                                text = stringResource(
-                                    R.string.shevery_update_available_msg, 
-                                    result.latestVersion, 
-                                    result.currentVersion
-                                ),
-                                style = MaterialTheme.typography.bodyMedium
-                            )
-                            if (!result.releaseNotes.isNullOrBlank()) {
-                                Text(
-                                    text = result.releaseNotes.take(400).let {
-                                        if (result.releaseNotes.length >400) "$it…" else it
-
-                                    },
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                            if (result.isPreRelease) {
-                                Text(
-                                    text = "⚠ Pre-release / Beta",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.error
-                                )
-                            }
-                        }
-                    } else if (result.error != null) {
-                        Text(result.error ?: "", style = MaterialTheme.typography.bodyMedium)
-                    } else {
-                        null
-
-
-                    }
-                }
-            }
+        text = if (result.error != null) {
+            { Text(result.error, style = MaterialTheme.typography.bodyMedium) }
+        } else {
+            null
         },
-        confirmButton = {
-            when (phase) {
-
-                AppUpdatePhase.Idle -> if (result.hasUpdate && result.downloadUrl != null) {
-                    OmniTextButton(onClick = { startDownload() }) {
-                        Text(stringResource(R.string.shevery_update_download_install))
-                    }
-                }
-                AppUpdatePhase.Failed -> OmniTextButton(onClick = { startDownload() }) {
-                    Text(stringResource(R.string.shevery_update_retry))
-                }
-                else -> Unit
-
-
-
-            }
-        },
+        confirmButton = {},
         dismissButton = {
-            when (phase) {
-
-                AppUpdatePhase.Idle -> if (result.hasUpdate && result.htmlUrl != null) {
-                    OmniTextButton(onClick = {
-                        CustomTabsHelper.launchUrlOrCopy(context, result.htmlUrl)
-                        onDismiss()
-                    }) {
-                        Text(stringResource(R.string.shevery_update_view_release))
-                    }
-                } else {
-                    OmniTextButton(onClick = onDismiss) {
-                        Text(stringResource(android.R.string.ok))
-                    }
-                }
-                AppUpdatePhase.Downloading -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OmniTextButton(onClick = { AppUpdateController.cancelUpdate(context) }) {
-                        Text(stringResource(android.R.string.cancel))
-                    }
-                    OmniTextButton(onClick = onDismiss) {
-                        Text("Background")
-                    }
-                }
-                AppUpdatePhase.Failed -> OmniTextButton(onClick = {
-                    val url = result.downloadUrl ?: result.htmlUrl ?: ""
-                    if (url.isNotBlank()) CustomTabsHelper.launchUrlOrCopy(context, url)
-                    onDismiss()
-                }) {
-                    Text(stringResource(R.string.shevery_update_download_manual))
-                }
-                AppUpdatePhase.Installing -> Unit
-
-
+            OmniTextButton(onClick = onDismiss) {
+                Text(stringResource(android.R.string.ok))
             }
         },
         containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
