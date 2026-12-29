@@ -14,6 +14,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import moe.shizuku.manager.labs.common.LabsShellHelper
 import moe.shizuku.manager.utils.ShizukuStateMachine
+import java.util.concurrent.ConcurrentHashMap
 
 data class MonitoredAppEntry(
     val packageName: String,
@@ -36,6 +37,24 @@ data class MonitoredAppEntry(
 )
 
 object ActiveAppMonitorEngine {
+    private data class CachedPkgMeta(
+        val appName: String,
+        val versionName: String,
+        val versionCode: Long,
+        val isSystem: Boolean,
+        val uid: Int,
+        val installSource: String?
+    )
+
+    private data class OomProcInfo(
+        val curState: String,
+        val pssKb: Int?
+    )
+
+    private val pkgMetaCache = ConcurrentHashMap<String, CachedPkgMeta>()
+    private val oomHeaderRegex = Regex("""\b\d+:([A-Za-z0-9._]+)(?::[^/\s]+)?/""")
+    private val oomStateRegex = Regex("""state:\s+cur=([A-Z]+).*?lastPss=([0-9.]+)(KB|MB|GB|B)""")
+
     suspend fun loadApps(context: Context): Pair<List<MonitoredAppEntry>, Boolean> = withContext(Dispatchers.IO) {
         val pm = context.packageManager
         val am = context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
@@ -51,8 +70,9 @@ object ActiveAppMonitorEngine {
             }
         }
 
-        // 2. If Shizuku is running, enrich real PID / RSS via `ps` (never fabricated)
+        // 2. If Shizuku is running, enrich real PID / RSS via `ps` and procState/PSS via `dumpsys activity oom`
         val psMap = mutableMapOf<String, MutableList<Pair<Int, Int>>>() // pkg -> (pid, rssKb)
+        val oomMap = mutableMapOf<String, MutableList<OomProcInfo>>()
         if (shizukuReady) {
             runCatching {
                 val res = LabsShellHelper.execShell("ps -A -o PID,RSS,NAME 2>/dev/null || ps -o pid,rss,args 2>/dev/null")
@@ -66,6 +86,36 @@ object ActiveAppMonitorEngine {
                             if (name.contains('.')) {
                                 psMap.getOrPut(name) { mutableListOf() }.add(pid to rssKb)
                             }
+                        }
+                    }
+                }
+            }
+            runCatching {
+                val oomRes = LabsShellHelper.execShell("dumpsys activity oom 2>/dev/null", timeoutSeconds = 4L)
+                if (oomRes.success && oomRes.stdout.isNotBlank()) {
+                    var currentPkg: String? = null
+                    for (line in oomRes.stdout.lineSequence()) {
+                        val headerMatch = oomHeaderRegex.find(line)
+                        if (headerMatch != null) {
+                            currentPkg = headerMatch.groupValues[1]
+                            continue
+                        }
+                        val pkg = currentPkg ?: continue
+                        val stateMatch = oomStateRegex.find(line)
+                        if (stateMatch != null) {
+                            val cur = stateMatch.groupValues[1]
+                            val num = stateMatch.groupValues[2].toDoubleOrNull()
+                            val unit = stateMatch.groupValues[3]
+                            val pssKb = num?.let {
+                                when (unit) {
+                                    "GB" -> (it * 1024 * 1024).toInt()
+                                    "MB" -> (it * 1024).toInt()
+                                    "KB" -> it.toInt()
+                                    else -> (it / 1024).toInt()
+                                }
+                            }?.takeIf { it > 0 }
+                            oomMap.getOrPut(pkg) { mutableListOf() }.add(OomProcInfo(cur, pssKb))
+                            currentPkg = null
                         }
                     }
                 }
@@ -84,20 +134,47 @@ object ActiveAppMonitorEngine {
         val entries = installed.mapNotNull { pi ->
             val ai = pi.applicationInfo ?: return@mapNotNull null
             val pkg = pi.packageName
-            val label = runCatching { pm.getApplicationLabel(ai).toString() }.getOrDefault(pkg)
-            val isSystem = (ai.flags and ApplicationInfo.FLAG_SYSTEM) != 0
+            val vCode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) pi.longVersionCode else {
+                @Suppress("DEPRECATION")
+                pi.versionCode.toLong()
+            }
+            val cacheKey = "$pkg:$vCode"
+            val meta = pkgMetaCache.getOrPut(cacheKey) {
+                val label = runCatching { pm.getApplicationLabel(ai).toString() }.getOrDefault(pkg)
+                val isSystem = (ai.flags and ApplicationInfo.FLAG_SYSTEM) != 0
+                val source = runCatching {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                        pm.getInstallSourceInfo(pkg).installingPackageName
+                    } else {
+                        @Suppress("DEPRECATION")
+                        pm.getInstallerPackageName(pkg)
+                    }
+                }.getOrNull()
+                CachedPkgMeta(
+                    appName = label,
+                    versionName = pi.versionName ?: "—",
+                    versionCode = vCode,
+                    isSystem = isSystem,
+                    uid = ai.uid,
+                    installSource = source
+                )
+            }
+
             val amProcs = runningByPkg[pkg].orEmpty()
             val psProcs = psMap[pkg].orEmpty()
+            val oomProcs = oomMap[pkg].orEmpty()
 
             val pids = (amProcs.map { it.pid } + psProcs.map { it.first }).distinct().filter { it > 0 }
-            val isRunning = pids.isNotEmpty()
+            val isRunning = pids.isNotEmpty() || oomProcs.isNotEmpty()
             val isForeground = amProcs.any {
                 it.importance <= ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND_SERVICE
-            }
+            } || oomProcs.any { it.curState in FOREGROUND_OOM_STATES }
+
             val importanceLabel = amProcs.minByOrNull { it.importance }?.let { importanceName(it.importance) }
+                ?: oomProcs.minByOrNull { oomPriority(it.curState) }?.let { oomStateName(it.curState) }
                 ?: if (isRunning) "Running (Shizuku)" else "Stopped"
 
-            // Memory: Debug.MemoryInfo only for accessible PIDs
+            // Memory: Debug.MemoryInfo for accessible PIDs, or OOM lastPss fallback from Shizuku
             var pssKb: Int? = null
             var privateDirtyKb: Int? = null
             var sharedDirtyKb: Int? = null
@@ -111,27 +188,18 @@ object ActiveAppMonitorEngine {
                     }
                 }
             }
-            val rssKb = if (psProcs.isNotEmpty()) psProcs.sumOf { it.second }.takeIf { it > 0 } else null
-            val vCode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) pi.longVersionCode else {
-                @Suppress("DEPRECATION")
-                pi.versionCode.toLong()
+            if (pssKb == null && oomProcs.isNotEmpty()) {
+                pssKb = oomProcs.mapNotNull { it.pssKb }.sum().takeIf { it > 0 }
             }
-            val source = runCatching {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                    pm.getInstallSourceInfo(pkg).installingPackageName
-                } else {
-                    @Suppress("DEPRECATION")
-                    pm.getInstallerPackageName(pkg)
-                }
-            }.getOrNull()
+            val rssKb = if (psProcs.isNotEmpty()) psProcs.sumOf { it.second }.takeIf { it > 0 } else null
 
             MonitoredAppEntry(
                 packageName = pkg,
-                appName = label,
-                versionName = pi.versionName ?: "—",
-                versionCode = vCode,
-                isSystem = isSystem,
-                uid = ai.uid,
+                appName = meta.appName,
+                versionName = meta.versionName,
+                versionCode = meta.versionCode,
+                isSystem = meta.isSystem,
+                uid = meta.uid,
                 isRunning = isRunning,
                 isForeground = isForeground,
                 pids = pids,
@@ -141,8 +209,9 @@ object ActiveAppMonitorEngine {
                 privateDirtyKb = privateDirtyKb,
                 sharedDirtyKb = sharedDirtyKb,
                 importanceLabel = importanceLabel,
-                installSource = source,
+                installSource = meta.installSource,
                 dataSource = when {
+                    psProcs.isNotEmpty() && oomProcs.isNotEmpty() -> "Shizuku (ps + oom)"
                     psProcs.isNotEmpty() && amProcs.isNotEmpty() -> "Shizuku + ActivityManager"
                     psProcs.isNotEmpty() -> "Shizuku (ps)"
                     amProcs.isNotEmpty() -> "ActivityManager"
@@ -177,6 +246,28 @@ object ActiveAppMonitorEngine {
             }
             context.startActivity(intent)
         }
+    }
+
+    private val FOREGROUND_OOM_STATES = setOf("TOP", "FG", "FGS", "BFGS", "PER", "VIS")
+
+    private fun oomPriority(state: String): Int = when (state) {
+        "TOP" -> 0
+        "FG" -> 1
+        "FGS", "BFGS" -> 2
+        "PER" -> 3
+        "VIS" -> 4
+        "SVC" -> 5
+        else -> 6
+    }
+
+    private fun oomStateName(state: String): String = when (state) {
+        "TOP", "FG" -> "Foreground"
+        "FGS", "BFGS" -> "Foreground Service"
+        "PER" -> "Persistent"
+        "VIS" -> "Visible"
+        "SVC" -> "Background Service"
+        "CAC", "CEM" -> "Cached"
+        else -> "Running ($state)"
     }
 
     private fun importanceName(importance: Int): String = when (importance) {
