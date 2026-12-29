@@ -440,6 +440,17 @@
         </service>
 
         <service
+            android:name=".labs.gestures.GestureMonitorService"
+            android:enabled="true"
+            android:exported="false"
+            android:foregroundServiceType="specialUse"
+            tools:targetApi="34">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Monitors hardware sensors for configured Advanced Gestures (Back Tap, Twist, Flip to DND, Shake)." />
+        </service>
+
+        <service
             android:name=".accessibility.AccessibilityDaemonService"
             android:enabled="true"
             android:exported="false"

@@ -1680,6 +1680,8 @@ private fun HomeScreen(
         )
     }
 
+    val newYearState = rememberNewYearCountdownState(enabled = festiveFireworksEnabled)
+
     Box(modifier = Modifier.fillMaxSize()) {
         if (festiveFireworksEnabled) {
             FestiveFireworksLayer(
@@ -1693,6 +1695,37 @@ private fun HomeScreen(
             contentWindowInsets = WindowInsets(0.dp),
         topBar = {
             Column {
+                if (festiveFireworksEnabled && newYearState.isFestiveWindow) {
+                    NewYearTopAppBar(
+                        state = newYearState,
+                        isCheckingUpdate = isCheckingUpdate,
+                        onOpenWhatsNew = { showWhatsNew = true },
+                        onCheckUpdate = {
+                            if (!isCheckingUpdate) {
+                                isCheckingUpdate = true
+                                scope.launch {
+                                    val res = runCatching {
+                                        SheveryUpdateChecker.getInstance().checkAppUpdate(context)
+                                    }.getOrNull()
+                                    isCheckingUpdate = false
+                                    val latest = res?.latestVersion
+                                    val url = res?.downloadUrl
+                                    if (res != null && res.error == null && res.hasUpdate &&
+                                        !latest.isNullOrBlank() && !url.isNullOrBlank() &&
+                                        SheveryUpdateChecker.isTagNewerThanInstalled(latest)
+                                    ) {
+                                        manualUpdateResult = res
+                                    } else if (res?.error != null) {
+                                        Toast.makeText(context, res.error, Toast.LENGTH_SHORT).show()
+                                    } else {
+                                        Toast.makeText(context, "OmniShizuku is up to date", Toast.LENGTH_SHORT).show()
+                                    }
+                                }
+                            }
+                        },
+                        onOpenAppearance = onOpenAppearance
+                    )
+                } else {
                 TopAppBar(
                     title = {
                         Row(
@@ -1794,6 +1827,7 @@ private fun HomeScreen(
                         scrolledContainerColor = if (festiveFireworksEnabled) MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.55f) else MaterialTheme.colorScheme.surfaceContainer
                     )
                 )
+                }
                 HorizontalDivider(
                     thickness = 1.dp,
                     color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f)

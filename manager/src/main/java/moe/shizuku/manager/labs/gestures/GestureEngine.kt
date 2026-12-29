@@ -104,11 +104,15 @@ object GestureEngine {
             .getOrDefault(GestureSettings())
     }
 
+    fun hasAnyGestureEnabled(settings: GestureSettings): Boolean =
+        settings.backTapEnabled || settings.twistEnabled || settings.flipToDndEnabled || settings.shakeEnabled
+
     fun saveSettings(context: Context, settings: GestureSettings) {
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .edit()
             .putString(KEY_SETTINGS, json.encodeToString(settings))
             .apply()
+        GestureMonitorService.sync(context)
     }
 
     fun getCapabilities(context: Context): GestureSensorCapabilities {

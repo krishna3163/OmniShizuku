@@ -77,7 +77,12 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import moe.shizuku.manager.R
 import moe.shizuku.manager.ui.component.rowKey
@@ -121,22 +126,33 @@ fun ShizuWallScreen(
     fun refreshState() {
         scope.launch {
             loading = true
-            val (pkgList, blockedList) = withContext(Dispatchers.IO) {
-                val installed = InstalledPackages.all(context, 0).map { pkg ->
+            isMasterActive = ShizuWallManager.isMasterEnabled(context)
+            val pkgList = withContext(Dispatchers.IO) {
+                InstalledPackages.all(context, 0).map { pkg ->
                     val appInfo = pkg.applicationInfo
                     val isSystem = (appInfo?.flags ?: 0) and ApplicationInfo.FLAG_SYSTEM != 0
                     val label = appInfo?.loadLabel(pm)?.toString() ?: pkg.packageName
                     ShizuWallAppItem(pkg = pkg, label = label, isSystem = isSystem)
                 }.sortedBy { it.label.lowercase() }
-                val blocked = installed.filter {
-                    PackageTools.readNetworkBlocked(context, it.pkg.packageName) == true
-                }.map { it.pkg.packageName }.toSet()
-                Pair(installed, blocked)
             }
+            // Show installed apps immediately instead of blocking on 200+ sequential shell checks.
             apps = pkgList
-            blockedSet = blockedList
-            isMasterActive = ShizuWallManager.isMasterEnabled(context)
             loading = false
+
+            val blockedList = withContext(Dispatchers.IO) {
+                val gate = Semaphore(8)
+                coroutineScope {
+                    pkgList.map { item ->
+                        async {
+                            gate.withPermit {
+                                val pkgName = item.pkg.packageName
+                                if (PackageTools.readNetworkBlocked(context, pkgName) == true) pkgName else null
+                            }
+                        }
+                    }.awaitAll().filterNotNull().toSet()
+                }
+            }
+            blockedSet = blockedList
         }
     }
 

@@ -136,7 +136,7 @@ internal fun PluginSafetyAuditDialog(
                                     modifier = Modifier.size(16.dp)
                                 )
                                 Text(
-                                    text = "${entry.stars} GitHub stars",
+                                    text = if (entry.stars > 0) "${entry.stars} GitHub stars" else "Star count not synced",
                                     style = MaterialTheme.typography.labelLarge,
                                     fontWeight = FontWeight.SemiBold
                                 )
@@ -147,16 +147,19 @@ internal fun PluginSafetyAuditDialog(
                                     )
                                 } else if (!entry.isHighTrustStars) {
                                     OmniStatusBadge(
-                                        label = "< 50 stars",
+                                        label = if (entry.stars > 0) "< 50 stars" else "Unverified stars",
                                         tone = OmniStatusTone.WARNING
                                     )
                                 }
                             }
                             Text(
-                                text = if (entry.isHighTrustStars) {
-                                    "Recommended: always prefer high-star plugins, download the ZIP first, and ask an AI agent to audit it before installing."
-                                } else {
-                                    "Caution: this plugin has fewer than 50 stars. Download the ZIP and audit every script/file with an AI agent before installing."
+                                text = when {
+                                    entry.isHighTrustStars ->
+                                        "Recommended: always prefer high-star plugins, download the ZIP first, and ask an AI agent to audit it before installing."
+                                    entry.stars == 0 ->
+                                        "Star count has not been synced from GitHub yet. Download the ZIP and audit every script/file with an AI agent before installing."
+                                    else ->
+                                        "Caution: this plugin has fewer than 50 stars. Download the ZIP and audit every script/file with an AI agent before installing."
                                 },
                                 style = MaterialTheme.typography.bodySmall
                             )
