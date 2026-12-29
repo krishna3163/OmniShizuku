@@ -14,7 +14,6 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
 import androidx.core.content.ContextCompat
-import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -32,7 +31,8 @@ class BleInspectorEngine(context: Context) {
     private val adapter: BluetoothAdapter?
         get() = bluetoothManager?.adapter
 
-    private val seenDevices = ConcurrentHashMap<String, BleScanRecord>()
+    private val devicesLock = Any()
+    private val seenDevices = HashMap<String, BleScanRecord>()
     private val _state = MutableStateFlow(initialState())
     val state: StateFlow<BleToolkitState> = _state.asStateFlow()
 
@@ -180,7 +180,9 @@ class BleInspectorEngine(context: Context) {
     }
 
     fun clearDevices() {
-        seenDevices.clear()
+        synchronized(devicesLock) {
+            seenDevices.clear()
+        }
         _state.update { it.copy(devices = emptyList()) }
     }
 
@@ -270,7 +272,11 @@ class BleInspectorEngine(context: Context) {
 
     private fun recordResult(result: ScanResult) {
         val device = result.device ?: return
-        val address = device.address ?: return
+        val address = try {
+            device.address
+        } catch (_: SecurityException) {
+            null
+        } ?: return
         val name = try {
             result.scanRecord?.deviceName ?: device.name
         } catch (_: SecurityException) {
@@ -279,6 +285,7 @@ class BleInspectorEngine(context: Context) {
         val uuids = result.scanRecord?.serviceUuids
             ?.map { it.uuid.toString() }
             .orEmpty()
+        val nowMs = System.currentTimeMillis()
 
         val record = BleScanRecord(
             address = address,
@@ -295,16 +302,39 @@ class BleInspectorEngine(context: Context) {
                 false
             },
             serviceUuids = uuids,
-            lastSeenMs = System.currentTimeMillis()
+            lastSeenMs = nowMs
         )
-        seenDevices[address] = record
-        val sorted = seenDevices.values
-            .sortedByDescending { it.rssiDbm }
-            .take(MAX_TRACKED_DEVICES)
+        val sorted = synchronized(devicesLock) {
+            pruneAndStore(address, record, nowMs)
+            seenDevices.values.sortedByDescending { it.rssiDbm }
+        }
         _state.update { it.copy(devices = sorted) }
+    }
+
+    private fun pruneAndStore(address: String, record: BleScanRecord, nowMs: Long) {
+        val iterator = seenDevices.entries.iterator()
+        while (iterator.hasNext()) {
+            val entry = iterator.next()
+            if (nowMs - entry.value.lastSeenMs > DEVICE_TTL_MS) {
+                iterator.remove()
+            }
+        }
+        if (!seenDevices.containsKey(address) && seenDevices.size >= MAX_TRACKED_DEVICES) {
+            val victimKey = seenDevices.entries
+                .minWithOrNull(
+                    compareBy<Map.Entry<String, BleScanRecord>> { it.value.rssiDbm }
+                        .thenBy { it.value.lastSeenMs }
+                )
+                ?.key
+            if (victimKey != null) {
+                seenDevices.remove(victimKey)
+            }
+        }
+        seenDevices[address] = record
     }
 
     companion object {
         private const val MAX_TRACKED_DEVICES = 100
+        private const val DEVICE_TTL_MS = 60_000L
     }
 }
