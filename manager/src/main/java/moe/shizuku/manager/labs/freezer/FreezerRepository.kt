@@ -328,28 +328,42 @@ object FreezerRepository {
             return LabOperationResult.Success(Unit, "Defrosted $packageName", ExecutionMode.STANDARD_API)
         }
 
-        val cmd = if (resolvedMethod == FreezeMethod.SUSPEND) {
-            "pm unsuspend $packageName"
+        val currentlySuspended = isPackageSuspended(context, packageName)
+        val cmd = if (resolvedMethod == FreezeMethod.SUSPEND || (currentlySuspended && resolvedMethod != FreezeMethod.DISABLE_USER)) {
+            "pm unsuspend --user 0 $packageName"
         } else {
-            "pm enable $packageName"
+            "pm enable --user 0 $packageName"
         }
-        val result = LabOperationEngine.runPrivilegedShell(
+        var result = LabOperationEngine.runPrivilegedShell(
             context = context,
             toolId = LabToolId.FREEZER,
             action = "Defrost",
             target = packageName,
             command = cmd
         )
+        if (result is LabOperationResult.Failure && resolvedMethod != FreezeMethod.SUSPEND && !currentlySuspended) {
+            // Some OEMs/Android 14+ builds reject `pm enable --user 0` on pre-disabled or default-state packages.
+            // Retry with `pm default-state --user 0` before reporting failure.
+            val fallbackRes = LabOperationEngine.runPrivilegedShell(
+                context = context,
+                toolId = LabToolId.FREEZER,
+                action = "Defrost Fallback",
+                target = packageName,
+                command = "pm default-state --user 0 $packageName",
+                recordHistory = false
+            )
+            if (fallbackRes is LabOperationResult.Success) {
+                result = fallbackRes
+            }
+        }
         if (result is LabOperationResult.Success) {
-            if (resolvedMethod != FreezeMethod.SUSPEND && Build.VERSION.SDK_INT >= Build.VERSION_CODES.N &&
-                isPackageSuspended(context, packageName)
-            ) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && isPackageSuspended(context, packageName)) {
                 val unsuspendRes = LabOperationEngine.runPrivilegedShell(
                     context = context,
                     toolId = LabToolId.FREEZER,
                     action = "Unsuspend",
                     target = packageName,
-                    command = "pm unsuspend $packageName",
+                    command = "pm unsuspend --user 0 $packageName",
                     recordHistory = false
                 )
                 if (unsuspendRes is LabOperationResult.Failure && isPackageSuspended(context, packageName)) {
@@ -360,7 +374,11 @@ object FreezerRepository {
         }
         return when (result) {
             is LabOperationResult.Success -> LabOperationResult.Success(Unit, "Defrosted $packageName", result.mode)
-            is LabOperationResult.Failure -> result
+            is LabOperationResult.Failure -> LabOperationResult.Failure(
+                status = result.status,
+                message = formatFreezerError(packageName, result.message),
+                recoverable = result.recoverable
+            )
         }
     }
 
@@ -457,6 +475,21 @@ object FreezerRepository {
                 previousEnabledStates = state.previousEnabledStates + (packageName to wasEnabled),
                 recentFrozenTimestamps = state.recentFrozenTimestamps + (packageName to System.currentTimeMillis())
             )
+        }
+    }
+
+    private fun formatFreezerError(packageName: String, raw: String): String {
+        val clean = raw.lineSequence().firstOrNull { it.isNotBlank() }?.trim().orEmpty()
+        return when {
+            clean.contains("SecurityException", ignoreCase = true) ||
+                clean.contains("Cannot enable", ignoreCase = true) ||
+                clean.contains("Unknown package", ignoreCase = true) ||
+                clean.contains("overlay", ignoreCase = true) ->
+                "Android blocked changing $packageName (protected/OEM package)."
+            clean.contains("Exception occurred while executing 'enable'", ignoreCase = true) ->
+                "Could not defrost $packageName: system rejected 'pm enable'."
+            clean.isNotBlank() -> clean.take(120)
+            else -> "Could not defrost $packageName."
         }
     }
 
