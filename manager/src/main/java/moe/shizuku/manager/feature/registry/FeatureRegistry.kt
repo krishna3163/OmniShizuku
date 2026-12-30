@@ -97,7 +97,7 @@ object FeatureRegistry {
         definition(Detail.VOLUME_BOOSTER, FeatureCategory.UTILITIES, "Volume Booster", "volume booster audio gain"),
         definition(Detail.BASS_BOOSTER, FeatureCategory.UTILITIES, "Bass Booster", "bass booster equalizer audio"),
         definition(Detail.ADVANCED_GESTURES, FeatureCategory.UTILITIES, "Advanced Gestures", "advanced gestures navigation"),
-        definition(Detail.ACTIVE_APP_MONITOR, FeatureCategory.SYSTEM_CONTROLS, "Running apps", "running apps services active app monitor foreground process")
+        definition(Detail.ACTIVE_APP_MONITOR, FeatureCategory.APP_MANAGEMENT, "Running apps", "running apps services active app monitor foreground process")
     )
 
     private val byDetail = all.associateBy { it.detail }

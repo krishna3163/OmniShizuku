@@ -255,7 +255,14 @@ abstract class HomeActivity : AppActivity() {
     private val incomingZipPath = mutableStateOf<String?>(null)
     private val incomingInstallApkPath = mutableStateOf<String?>(null)
 
+    private val incomingDetailName = mutableStateOf<String?>(null)
+
     private fun consumeZipIntent(intent: Intent?) {
+        // Quick Settings tiles open one Labs screen directly. Only these screens can be asked for.
+        intent?.getStringExtra(EXTRA_OPEN_DETAIL)?.let { name ->
+            if (name in TILE_DETAILS) incomingDetailName.value = name
+            intent.removeExtra(EXTRA_OPEN_DETAIL)
+        }
         intent?.getStringExtra(EXTRA_ZIP_PATH)?.let { path ->
             incomingZipPath.value = path
         }
@@ -444,6 +451,12 @@ abstract class HomeActivity : AppActivity() {
                 detailBackStackNames = emptyList()
                 pendingDolphySection = null
                 pendingInstallApkPath = null
+            }
+            val latestDetailName by incomingDetailName
+            LaunchedEffect(latestDetailName) {
+                val name = latestDetailName ?: return@LaunchedEffect
+                openDetail(moe.shizuku.manager.ui.Detail.valueOf(name))
+                incomingDetailName.value = null
             }
             val latestApkPath by incomingInstallApkPath
             LaunchedEffect(latestApkPath) {
@@ -1493,6 +1506,8 @@ abstract class HomeActivity : AppActivity() {
         private const val PERMISSION_USE_LOOPBACK_INTERFACE = "android.permission.USE_LOOPBACK_INTERFACE"
         private var hasPromptedTcpDialogThisSession = false
 
+        const val EXTRA_OPEN_DETAIL = "moe.shizuku.manager.extra.OPEN_DETAIL"
+        private val TILE_DETAILS = setOf("FREEZER", "ACTIVE_APP_MONITOR")
         const val EXTRA_ZIP_PATH = "moe.shizuku.manager.extra.ZIP_PATH"
         const val EXTRA_INSTALL_APK_PATH = "moe.shizuku.manager.extra.INSTALL_APK_PATH"
 

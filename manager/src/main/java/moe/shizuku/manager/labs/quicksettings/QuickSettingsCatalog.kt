@@ -41,7 +41,7 @@ object QuickSettingsCatalog {
         LabsTileSpec(
             id = "tile_freeze_all",
             title = "Freeze Group",
-            subtitle = "Safely freezes user-marked non-critical apps",
+            subtitle = "Freezes the group you choose",
             serviceClassName = "moe.shizuku.manager.labs.quicksettings.FreezeAllTileService",
             category = TileCategory.FREEZER,
             privilegeNote = "Shizuku / Root",
@@ -55,6 +55,24 @@ object QuickSettingsCatalog {
             category = TileCategory.FREEZER,
             privilegeNote = "Shizuku / Root",
             iconRes = R.drawable.ic_tile_defrost_all
+        ),
+        LabsTileSpec(
+            id = "tile_defrost_group",
+            title = "Defrost Group",
+            subtitle = "Defrosts the group you choose",
+            serviceClassName = "moe.shizuku.manager.labs.quicksettings.DefrostGroupTileService",
+            category = TileCategory.FREEZER,
+            privilegeNote = "Shizuku / Root",
+            iconRes = R.drawable.ic_tile_defrost_all
+        ),
+        LabsTileSpec(
+            id = "tile_running_apps",
+            title = "Running Apps",
+            subtitle = "Opens the running apps monitor",
+            serviceClassName = "moe.shizuku.manager.labs.quicksettings.RunningAppsTileService",
+            category = TileCategory.SYSTEM,
+            privilegeNote = "Shizuku / Root",
+            iconRes = R.drawable.ic_tile_apps
         ),
         LabsTileSpec(
             id = "tile_enforce_doze",
