@@ -7,7 +7,7 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.unit.dp
@@ -61,9 +61,9 @@ class ModularPluginsAndLabsSmokeTest {
         }
 
         composeRule.waitUntil(timeoutMillis = 5_000) {
-            composeRule.onAllNodesWithText("Search tools").fetchSemanticsNodes().isNotEmpty()
+            composeRule.onAllNodesWithTag("labs_search_input").fetchSemanticsNodes().isNotEmpty()
         }
-        composeRule.onNodeWithText("Search tools").performTextReplacement("debloater")
+        composeRule.onNodeWithTag("labs_search_input").performTextReplacement("debloater")
         composeRule.onNodeWithTag("labs_items_list").performScrollToNode(hasText("Universal Debloater (UAD)"))
         composeRule.onNodeWithText("Universal Debloater (UAD)").performClick()
         assert(opened == Detail.DEBLOATER)
