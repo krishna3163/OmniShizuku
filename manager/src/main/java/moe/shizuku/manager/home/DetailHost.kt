@@ -126,6 +126,9 @@ fun DetailHost(
             }
             view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
             backProgress.snapTo(0f)
+            // Let WindowOnBackInvokedDispatcher/BackProgressAnimator finish its current
+            // Choreographer frame before unmounting DetailHost and disposing this handler.
+            kotlinx.coroutines.delay(32)
             onBack()
         } catch (_: CancellationException) {
             backScope.launch {
