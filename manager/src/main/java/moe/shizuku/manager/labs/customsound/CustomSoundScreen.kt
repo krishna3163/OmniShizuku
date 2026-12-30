@@ -129,8 +129,14 @@ fun CustomSoundScreen(
                         if (!canWrite) {
                             OutlinedButton(
                                 onClick = {
-                                    CustomSoundEngine.openWriteSettingsScreen(context)
+                                    val grantedViaShizuku = CustomSoundEngine.grantWriteSettingsViaShizuku(context)
                                     canWrite = CustomSoundEngine.canWriteSystemSettings(context)
+                                    if (grantedViaShizuku && canWrite) {
+                                        Toast.makeText(context, "Granted via Shizuku", Toast.LENGTH_SHORT).show()
+                                    } else {
+                                        CustomSoundEngine.openWriteSettingsScreen(context)
+                                        canWrite = CustomSoundEngine.canWriteSystemSettings(context)
+                                    }
                                 },
                                 shape = CircleShape,
                                 modifier = Modifier.weight(1f)
@@ -210,6 +216,21 @@ fun CustomSoundScreen(
                                         },
                                         shape = CircleShape
                                     ) { Text("Pick") }
+                                } else if (cat.shizukuToggleSetting != null) {
+                                    val enabled = CustomSoundEngine.isShizukuToggleEnabled(context, cat) ?: true
+                                    OutlinedButton(
+                                        onClick = {
+                                            CustomSoundEngine.toggleViaShizuku(context, cat, !enabled)
+                                                .onSuccess {
+                                                    refreshTick++
+                                                    Toast.makeText(context, it, Toast.LENGTH_SHORT).show()
+                                                }
+                                                .onFailure {
+                                                    Toast.makeText(context, it.message ?: "Failed", Toast.LENGTH_SHORT).show()
+                                                }
+                                        },
+                                        shape = CircleShape
+                                    ) { Text(if (enabled) "Mute" else "Enable") }
                                 }
                             }
                         }
