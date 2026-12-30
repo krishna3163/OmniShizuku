@@ -639,10 +639,16 @@ fun LabsScreen(
                 "AI Settings Assistant", Icons.Outlined.AutoAwesome, Detail.SETTINGS_ASSISTANT,
                 LabCategory.DEVELOPER_DIAGNOSTICS, "ai assistant settings search gemini nano embedding natural language help"
             ),
-            LabEntry(
-                "Dolphy Hardware Lab", Icons.Outlined.Memory, Detail.DOLPHY,
-                LabCategory.DEVELOPER_DIAGNOSTICS, "dolphy hardware lab ble nfc ir flipper plugins companion"
-            ),
+            *(if (moe.shizuku.manager.BuildConfig.DOLPHY_INCLUDED) {
+                arrayOf(
+                    LabEntry(
+                        "Dolphy Hardware Lab", Icons.Outlined.Memory, Detail.DOLPHY,
+                        LabCategory.DEVELOPER_DIAGNOSTICS, "dolphy hardware lab ble nfc ir flipper plugins companion"
+                    )
+                )
+            } else {
+                emptyArray()
+            }),
 
             // 9. Plugins & Extensions
             LabEntry(
@@ -682,7 +688,7 @@ fun LabsScreen(
         buildSet {
             if (Detail.DEBLOATER !in disabledBuiltIns) add("plugin.debloater")
             if (Detail.ENFORCE_DOZE !in disabledBuiltIns) add("plugin.enforcedoze")
-            if (Detail.DOLPHY !in disabledBuiltIns) add("plugin.dolphy")
+            if (moe.shizuku.manager.BuildConfig.DOLPHY_INCLUDED && Detail.DOLPHY !in disabledBuiltIns) add("plugin.dolphy")
             if (Detail.SYSTEMUI_TUNER !in disabledBuiltIns) add("module.systemui_tuner")
         }
     }

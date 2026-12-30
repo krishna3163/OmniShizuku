@@ -185,6 +185,34 @@ jobs:
           mkdir -p manager/build/outputs/apk/shizuku-compat
           cp "$COMPAT_APK" "manager/build/outputs/apk/shizuku-compat/omnishizuku-${OMNI_VERSION_NAME}-shizukuCompat-release.apk"
 
+      - name: Build and verify signed Lite (no-Dolphy) release APK
+        if: github.event_name != 'pull_request' && steps.release_signing.outputs.configured == 'true'
+        env:
+          OMNI_VERSION_NAME: ${{ steps.version.outputs.version }}
+          RELEASE_KEYSTORE_FILE: ${{ steps.release_signing.outputs.keystore_path }}
+          RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+          RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+          RELEASE_STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
+        run: |
+          set -e -o pipefail
+          rm -f -- manager/build/outputs/apk/release/*.apk
+          ./gradlew :manager:assembleRelease -PexcludeDolphy=true -PdisableAbiSplits=true "-PomniVersionName=${OMNI_VERSION_NAME}" "-Dorg.gradle.jvmargs=-Xmx4096m -XX:MaxMetaspaceSize=768m -XX:+UseG1GC -Dfile.encoding=UTF-8" "-Dkotlin.daemon.jvmargs=-Xmx3072m -XX:MaxMetaspaceSize=768m -XX:+UseG1GC" -Dorg.gradle.workers.max=4 --stacktrace --no-daemon 2>&1 | tee -a build-release.log
+          APKSIGNER="$ANDROID_SDK_ROOT/build-tools/37.0.0/apksigner"
+          test -x "$APKSIGNER"
+          shopt -s nullglob
+          LITE_CANDIDATES=(
+            manager/build/outputs/apk/release/*universal-release.apk
+            manager/build/outputs/apk/release/*-release.apk
+          )
+          LITE_APK="${LITE_CANDIDATES[0]:-}"
+          if [ -z "$LITE_APK" ] || [ ! -f "$LITE_APK" ]; then
+            echo "::error::No signed Lite release APK was produced."
+            exit 1
+          fi
+          "$APKSIGNER" verify --verbose "$LITE_APK"
+          mkdir -p manager/build/outputs/apk/lite
+          cp "$LITE_APK" "manager/build/outputs/apk/lite/omnishizuku-${OMNI_VERSION_NAME}-lite-release.apk"
+
       - name: Remove temporary release keystore
         if: always()
         run: rm -f -- "$RUNNER_TEMP/omnishizuku-release-keystore.jks"
@@ -240,6 +268,14 @@ jobs:
         with:
           name: manager-shizuku-compat-apk
           path: manager/build/outputs/apk/shizuku-compat/*.apk
+          if-no-files-found: ignore
+
+      - name: Upload signed Lite (no-Dolphy) release APK
+        if: github.event_name != 'pull_request' && steps.release_signing.outputs.configured == 'true' && hashFiles('manager/build/outputs/apk/lite/*.apk') != ''
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: manager-lite-apk
+          path: manager/build/outputs/apk/lite/*.apk
           if-no-files-found: ignore
 
   publish:
