@@ -21,6 +21,7 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
+import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.Toast
@@ -85,25 +86,49 @@ class LauncherContextBar(private val service: AccessibilityService) {
     }
 
     /**
-     * Where the pressed icon is on screen. Launchers often report the long-press on a container
-     * (the whole workspace), whose bounds would put the bar at the screen edge, so a source that
-     * is too large is not trusted. Then the launcher's own window is searched for the one small
-     * node that carries the icon's label. Null (bar at the top centre) when nothing reliable is found.
+     * Where the pressed icon is on the screen as it is shown now. Launchers often report the
+     * long-press on a container (workspace or dock), so a source that is too large is not used as
+     * the position: the icon is looked for by its label, first inside that container, then in the
+     * launcher's windows. Only visible, on-screen nodes count, so other home pages are ignored.
+     * Null only when no such node is found.
      */
     private fun findAnchor(event: AccessibilityEvent, labels: List<String>, launcher: String): Rect? {
-        val metrics = service.resources.displayMetrics
+        val screen = screenSize()
+        val screenRect = Rect(0, 0, screen.first, screen.second)
         fun small(r: Rect) =
-            !r.isEmpty && r.width() <= metrics.widthPixels / 3 && r.height() <= metrics.heightPixels / 4
+            !r.isEmpty && r.width() <= screen.first / 3 && r.height() <= screen.second / 4
+        val names = labels.map { it.substringBefore(',').trim() }.filter { it.isNotEmpty() }.distinct()
 
-        val fromSource = runCatching {
-            val node = event.source ?: return@runCatching null
+        val source = runCatching { event.source }.getOrNull()
+        if (source != null) {
             val r = Rect()
-            node.getBoundsInScreen(r)
-            @Suppress("DEPRECATION")
-            runCatching { node.recycle() }
-            r.takeIf { small(it) }
-        }.getOrNull()
-        if (fromSource != null) return fromSource
+            source.getBoundsInScreen(r)
+            if (small(r) && Rect.intersects(screenRect, r)) return r
+        }
+
+        /** Visible icons with exactly this label under [root]; the focused or selected one first. */
+        fun iconsUnder(root: AccessibilityNodeInfo): List<Rect> = runCatching {
+            val found = mutableListOf<Pair<Rect, Boolean>>()
+            for (name in names) {
+                for (node in root.findAccessibilityNodeInfosByText(name).orEmpty()) {
+                    // The search also returns "Chrome Beta" for "Chrome"; only the same label counts.
+                    val same = listOf(node.text, node.contentDescription).any {
+                        it?.toString()?.substringBefore(',')?.trim().equals(name, ignoreCase = true)
+                    }
+                    val r = Rect()
+                    node.getBoundsInScreen(r)
+                    if (same && node.isVisibleToUser && small(r) && screenRect.contains(r.centerX(), r.centerY())) {
+                        found.add(r to (node.isAccessibilityFocused || node.isSelected))
+                    }
+                }
+            }
+            // The same label twice (dock and grid): the marked one, else the higher one (the grid).
+            found.sortedWith(compareByDescending<Pair<Rect, Boolean>> { it.second }.thenBy { it.first.top })
+                .map { it.first }
+        }.getOrDefault(emptyList())
+
+        // Inside the pressed container first: that alone tells the dock from the grid.
+        source?.let { iconsUnder(it).firstOrNull() }?.let { return it }
 
         // The launcher's own windows, not only the active one: its popup menu may be active by now.
         val roots = runCatching {
@@ -111,31 +136,7 @@ class LauncherContextBar(private val service: AccessibilityService) {
         }.getOrDefault(emptyList()).ifEmpty {
             listOfNotNull(service.rootInActiveWindow?.takeIf { it.packageName?.toString() == launcher })
         }
-        val names = labels.map { it.substringBefore(',').trim() }.filter { it.isNotEmpty() }.distinct()
-
-        return runCatching {
-            val found = mutableSetOf<Rect>()
-            for (root in roots) {
-                for (name in names) {
-                    for (node in root.findAccessibilityNodeInfosByText(name).orEmpty()) {
-                        // The search also returns "Chrome Beta" for "Chrome"; only the same label counts.
-                        val same = listOf(node.text, node.contentDescription).any {
-                            it?.toString()?.substringBefore(',')?.trim().equals(name, ignoreCase = true)
-                        }
-                        val r = Rect()
-                        node.getBoundsInScreen(r)
-                        if (same && node.isVisibleToUser && small(r)) found.add(r)
-                        @Suppress("DEPRECATION")
-                        runCatching { node.recycle() }
-                    }
-                }
-            }
-            // Two icons with the same label (dock and grid) would be a guess.
-            found.singleOrNull()
-        }.also {
-            @Suppress("DEPRECATION")
-            roots.forEach { root -> runCatching { root.recycle() } }
-        }.getOrNull()
+        return roots.firstNotNullOfOrNull { iconsUnder(it).firstOrNull() }
     }
 
     fun dismiss() {
@@ -204,7 +205,6 @@ class LauncherContextBar(private val service: AccessibilityService) {
             ) { onAccess(targetPackage, info.uid, granted) }
         )
 
-        val metrics = service.resources.displayMetrics
         row.measure(
             View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED),
             View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
@@ -231,8 +231,10 @@ class LauncherContextBar(private val service: AccessibilityService) {
                 x = (anchor.centerX() - width / 2).coerceIn(0, (screen.first - width).coerceAtLeast(0))
                 y = (anchor.centerY() - height / 2).coerceIn(0, (screen.second - height).coerceAtLeast(0))
             } else {
-                x = ((metrics.widthPixels - width) / 2).coerceAtLeast(0)
-                y = dp(72)
+                // Position unknown: the middle of the current screen.
+                val screen = screenSize()
+                x = ((screen.first - width) / 2).coerceAtLeast(0)
+                y = ((screen.second - height) / 2).coerceAtLeast(0)
             }
         }
 
