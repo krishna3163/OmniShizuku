@@ -117,11 +117,12 @@ fun BassBoosterScreen(
                     ) {
                         Column(Modifier.weight(1f)) {
                             Text("Bass Boost (${settings.activePresetName})", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                            val status = statusMessage
                             Text(
                                 when {
-                                    statusMessage != null && statusMessage!!.startsWith("BassBoost unavailable") -> statusMessage!!
+                                    status != null && status.startsWith("BassBoost unavailable") -> status
                                     settings.strengthPercent > 80 -> "Warning: High gain may cause speaker clipping."
-                                    statusMessage != null && settings.enabled -> statusMessage!!
+                                    status != null && settings.enabled -> status
                                     else -> "Coordinate with SoundMaster DSP to avoid double processing."
                                 },
                                 style = MaterialTheme.typography.bodySmall,

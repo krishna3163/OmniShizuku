@@ -827,7 +827,7 @@ fun CuratedAppFeedView(
                         label = { Text("Direct APK") }
                     )
                 }
-                items(categories) { cat ->
+                items(categories, key = { it }) { cat ->
                     FilterChip(
                         selected = selectedCategory == cat,
                         onClick = { selectedCategory = if (selectedCategory == cat) null else cat },

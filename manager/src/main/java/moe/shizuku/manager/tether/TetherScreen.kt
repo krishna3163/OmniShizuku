@@ -212,12 +212,12 @@ fun TetherScreen(
             }
             Spacer(Modifier.height(8.dp))
 
-            if (loading || dashboard == null) {
+            val dash = dashboard
+            if (loading || dash == null) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     CircularProgressIndicator()
                 }
             } else {
-                val dash = dashboard!!
                 when (selectedTab) {
                     0 -> TetherDashboardTab(
                         dash = dash,

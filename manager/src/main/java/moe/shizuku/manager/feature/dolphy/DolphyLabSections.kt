@@ -320,9 +320,10 @@ fun DolphyPluginStoreAndInstalledSection(
         if (loadingCatalog || previewLoading) {
             LinearWavyProgressIndicator(modifier = Modifier.fillMaxWidth())
         }
-        if (catalogWarning != null && !showInstalledOnly) {
+        val warning = catalogWarning
+        if (warning != null && !showInstalledOnly) {
             Text(
-                catalogWarning!!,
+                warning,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
                 style = MaterialTheme.typography.bodySmall,
                 color = OmniTokens.semanticWarning()

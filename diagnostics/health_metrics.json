@@ -1,0 +1,10 @@
+﻿{
+    "baseline_battery_summary":  "Current Battery Service state:\r\n  AC powered: true\r\n  USB powered: false\r\n  Wireless powered: false\r\n  Max charging current: 0\r\n  Max charging voltage: 0\r\n  Charge counter: 5810000\r\n  status: 2\r\n  health: 2\r\n  present: true\r\n  level: 83\r\n  scale: 100\r\n  voltage: 4372\r\n  temperature: 220\r\n  technology: Li-ion",
+    "model":  "RMP2102",
+    "timestamp":  "2026-12-30T22:33:27.4616710+05:30",
+    "device":  "192.168.1.6:43963",
+    "android":  "11 (SDK 30)",
+    "baseline_ram_summary":  "Total RAM: 2,870,548K (status normal)\r\n Free RAM:   966,868K (  156,488K cached pss +   671,320K cached \r\nkernel +   139,060K free)\r\n Used RAM: 2,431,917K (2,056,933K used pss +   374,984K kernel)",
+    "density":  240,
+    "resolution":  "1200x2000"
+}
