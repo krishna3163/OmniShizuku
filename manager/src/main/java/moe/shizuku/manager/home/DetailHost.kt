@@ -289,6 +289,10 @@ fun DetailHost(
                         bottomPadding = 0.dp,
                         onBack = onBack
                     )
+                    Detail.LOCAL_VPN -> moe.shizuku.manager.labs.localvpn.LocalVpnScreen(
+                        bottomPadding = 0.dp,
+                        onBack = onBack
+                    )
                     Detail.LOCATION_SIMULATION -> {
                         val locContext = LocalContext.current
                         val locRepo = remember(locContext) {
