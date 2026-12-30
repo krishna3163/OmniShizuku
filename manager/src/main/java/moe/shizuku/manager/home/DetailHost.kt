@@ -126,7 +126,8 @@ fun DetailHost(
             }
             view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
             backProgress.snapTo(0f)
-            // Let WindowOnBackInvokedDispatcher finish its current frame before unmounting DetailHost.
+            // Let WindowOnBackInvokedDispatcher/BackProgressAnimator finish its current
+            // Choreographer frame before unmounting DetailHost and disposing this handler.
             kotlinx.coroutines.delay(32)
             onBack()
         } catch (_: CancellationException) {
@@ -212,11 +213,13 @@ fun DetailHost(
                     Detail.HIDE_WIRELESS_DEBUGGING,
                     Detail.HIDE_ACCESSIBILITY,
                     Detail.HIDE_PRIVATE_DNS,
-                    Detail.HIDE_VPN -> LabsToggleScreen(
-                        feature = requireNotNull(detail.feature),
-                        bottomPadding = 0.dp,
-                        onBack = onBack
-                    )
+                    Detail.HIDE_VPN -> activeDetail.feature?.let { feature ->
+                        LabsToggleScreen(
+                            feature = feature,
+                            bottomPadding = 0.dp,
+                            onBack = onBack
+                        )
+                    }
                     Detail.DEVICE_INFO -> DeviceInfoScreen(
                         bottomPadding = 0.dp,
                         onBack = onBack

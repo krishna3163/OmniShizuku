@@ -115,9 +115,10 @@ fun LabsTuningHubScreen(
         }
     }
 
-    val uidBadgeText = remember(dashState.hardware, termState.shizukuUid) {
-        val uid = termState.shizukuUid ?: dashState.hardware?.appUid
-        if (uid != null) "UID $uid" else "ADB"
+    LaunchedEffect(optState.statusMessage) {
+        val msg = optState.statusMessage ?: return@LaunchedEffect
+        Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+        optimizeVm.clearStatus()
     }
 
     val systemDark = isSystemInDarkTheme()
@@ -163,7 +164,7 @@ fun LabsTuningHubScreen(
                             Column {
                                 Text(
                                     text = when (selectedTab) {
-                                        LabsHubTab.DASHBOARD -> "OmniShizuku Tuning"
+                                        LabsHubTab.DASHBOARD -> "Game Boost & Optimize"
                                         LabsHubTab.OPTIMIZE -> "Optimize"
                                         LabsHubTab.DEBLOAT -> "Debloat Manager"
                                         LabsHubTab.TERMINAL -> "Terminal"
@@ -190,24 +191,17 @@ fun LabsTuningHubScreen(
                             }
                         },
                         actions = {
-                            Surface(
-                                shape = RoundedCornerShape(50),
-                                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.85f),
-                                modifier = Modifier.padding(end = 6.dp)
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(5.dp)
-                                ) {
-                                    Box(Modifier.size(6.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary))
-                                    Text(uidBadgeText, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                            IconButton(
+                                onClick = {
+                                    when (selectedTab) {
+                                        LabsHubTab.DASHBOARD -> dashboardVm.refreshAll(context)
+                                        LabsHubTab.OPTIMIZE -> optimizeVm.loadAll(context)
+                                        LabsHubTab.TERMINAL -> terminalVm.refreshStatus()
+                                        else -> dashboardVm.refreshAll(context)
+                                    }
                                 }
-                            }
-                            if (selectedTab == LabsHubTab.OPTIMIZE) {
-                                IconButton(onClick = { optimizeVm.loadAll(context) }) { Icon(Icons.Outlined.Refresh, contentDescription = "Refresh") }
-                            } else {
-                                IconButton(onClick = { onOpenDetail(Detail.INSTALL) }) { Icon(Icons.Outlined.InstallMobile, contentDescription = "App Installer") }
+                            ) {
+                                Icon(Icons.Outlined.Refresh, contentDescription = "Refresh")
                             }
                         }
                     )
@@ -374,7 +368,8 @@ private fun DashboardTabContent(
                             Text("Android ${hw.androidVersion} (API ${hw.apiLevel}) • Security: ${hw.securityPatch}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Spacer(Modifier.height(2.dp))
                             Surface(shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f)) {
-                                Text("${hw.authorizationStatus} • UID ${hw.appUid}", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp))
+                                val cleanAuth = hw.authorizationStatus.replace(Regex("""\s*\([^)]*UID[^)]*\)"""), "")
+                                Text(cleanAuth, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp))
                             }
                         }
                     }
@@ -904,7 +899,8 @@ private fun OptimizeTabContent(
                     }
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Text("State: ${itemState.currentValue.ifBlank { "default" }} • ${spec.privilege.label}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                    val supportSuffix = if (!itemState.supported) " • Unsupported on this device" else ""
+                    Text("State: ${itemState.currentValue.ifBlank { "default" }} • ${spec.privilege.label}$supportSuffix", style = MaterialTheme.typography.labelSmall, color = if (itemState.supported) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                     if (!canToggle && spec.applyCommand != null) {
                         FilledTonalButton(onClick = { onExecuteFeature(spec, false) }, enabled = !state.busy && itemState.supported, shape = RoundedCornerShape(50)) { Text("Run") }
                     }
@@ -975,7 +971,7 @@ private fun TerminalTabContent(
                 Column(Modifier.weight(1f)) {
                     Text(
                         when {
-                            state.shizukuRunning -> "Shizuku Connected (UID ${state.shizukuUid ?: "?"})"
+                            state.shizukuRunning -> "Shizuku Connected"
                             state.rootAvailable -> "Root Shell Ready"
                             else -> "Shizuku Disconnected"
                         },
@@ -983,7 +979,7 @@ private fun TerminalTabContent(
                         fontWeight = FontWeight.Bold,
                         color = if (state.shizukuRunning || state.rootAvailable) Color(0xFF2E9E5B) else MaterialTheme.colorScheme.error
                     )
-                    Text("App UID: ${state.appUid} • Secrets auto-redacted", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("Privileged shell • Secrets auto-redacted", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 Row {
                     IconButton(onClick = onCopyAll, enabled = state.entries.isNotEmpty()) { Icon(Icons.Outlined.ContentCopy, "Copy") }
@@ -999,11 +995,13 @@ private fun TerminalTabContent(
                 }
             }
         }
-        if (state.history.isNotEmpty()) {
-            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                state.history.take(10).forEach { cmd ->
-                    FilterChip(selected = false, onClick = { onRunHistory(cmd) }, shape = RoundedCornerShape(50), label = { Text(cmd, maxLines = 1, overflow = TextOverflow.Ellipsis) })
-                }
+        val quickCommands = remember {
+            listOf("dumpsys battery", "getprop ro.product.model", "wm size", "pm list packages -3")
+        }
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            val chips = if (state.history.isNotEmpty()) state.history.take(10) else quickCommands
+            chips.forEach { cmd ->
+                FilterChip(selected = false, onClick = { onRunHistory(cmd) }, shape = RoundedCornerShape(50), label = { Text(cmd, maxLines = 1, overflow = TextOverflow.Ellipsis) })
             }
         }
         Surface(Modifier.fillMaxWidth().weight(1f), shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.surfaceContainerLowest, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))) {
@@ -1107,7 +1105,7 @@ private fun LabsSettingsTabContent(
                     HubIconBadge(Icons.Outlined.VerifiedUser, tint = Color(0xFF2E9E5B))
                     Column(Modifier.weight(1f)) {
                         Text("Privileged Service", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                        Text(hardware?.authorizationStatus?.let { "$it • App UID ${hardware.appUid}" } ?: "Checking...", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(hardware?.authorizationStatus?.replace(Regex("""\s*\([^)]*UID[^)]*\)"""), "") ?: "Checking...", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     FilledTonalButton(onClick = onRequestShizuku, shape = RoundedCornerShape(50)) { Text("Grant") }
                 }

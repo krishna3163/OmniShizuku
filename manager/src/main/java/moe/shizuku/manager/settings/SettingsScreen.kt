@@ -298,6 +298,9 @@ fun SettingsScreen(
     var blackNightTheme by remember {
         mutableStateOf(ThemeHelper.isBlackNightTheme(context))
     }
+    var festiveFireworks by remember {
+        mutableStateOf(ShizukuSettings.isFestiveFireworksEnabled())
+    }
     var useSystemColor by remember {
         mutableStateOf(ThemeHelper.isUsingSystemColor())
     }
@@ -557,6 +560,7 @@ fun SettingsScreen(
                 languageTag = prefs.getString(LANGUAGE, "SYSTEM") ?: "SYSTEM"
                 nightMode = ShizukuSettings.getNightMode()
                 blackNightTheme = ThemeHelper.isBlackNightTheme(context)
+                festiveFireworks = ShizukuSettings.isFestiveFireworksEnabled()
                 useSystemColor = ThemeHelper.isUsingSystemColor()
                 moduleAccessMode = ModuleSettings.getAccessMode()
                 customPermissions = ModuleSettings.getCustomPermissions()
@@ -830,6 +834,11 @@ fun SettingsScreen(
                                 nightMode = nightMode,
                                 blackNightTheme = blackNightTheme,
                                 useSystemColor = useSystemColor,
+                                festiveFireworks = festiveFireworks,
+                                onFestiveFireworksChange = { enabled ->
+                                    ShizukuSettings.setFestiveFireworksEnabled(enabled)
+                                    festiveFireworks = enabled
+                                },
                                 classicNav = classicNav,
                                 onLanguageClick = { showLanguageDialog = true },
                                 onNightClick = { showNightDialog = true },
@@ -1761,6 +1770,8 @@ private fun LazyListScope.appearanceSectionContent(
     nightMode: Int,
     blackNightTheme: Boolean,
     useSystemColor: Boolean,
+    festiveFireworks: Boolean,
+    onFestiveFireworksChange: (Boolean) -> Unit,
     classicNav: Boolean,
     onLanguageClick: () -> Unit,
     onNightClick: () -> Unit,
@@ -1818,6 +1829,14 @@ private fun LazyListScope.appearanceSectionContent(
                     onCheckedChange = onUseSystemColorChange
                 )
             }
+            GroupDivider()
+            SwitchSettingsRow(
+                icon = R.drawable.ic_outline_auto_awesome_24,
+                title = stringResource(R.string.settings_festive_fireworks),
+                summary = stringResource(R.string.settings_festive_fireworks_summary),
+                checked = festiveFireworks,
+                onCheckedChange = onFestiveFireworksChange
+            )
             GroupDivider()
             SwitchSettingsRow(
                 icon = R.drawable.ic_system_icon,

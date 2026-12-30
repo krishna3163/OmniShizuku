@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -260,7 +261,7 @@ fun ActiveAppMonitorScreen(
     }
 
     LabToolScaffold(
-        title = "Active App Monitor",
+        title = "Running apps",
         bottomPadding = bottomPadding,
         onBack = onBack
     ) {
@@ -357,7 +358,7 @@ fun ActiveAppMonitorScreen(
                 contentPadding = PaddingValues(bottom = bottomPadding + 16.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                items(filtered, key = { it.packageName }) { app ->
+                itemsIndexed(filtered, key = { index, app -> "${app.packageName}#$index" }) { _, app ->
                     val interaction = remember { MutableInteractionSource() }
                     GlassPillSurface(
                         modifier = Modifier

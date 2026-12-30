@@ -285,13 +285,21 @@ fun ThemeSettingsScreen(
             }
 
             // Colors & Dynamic Theme
+            val supportsDynamicColor = android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S
             ThemeSettingsSection(title = "Colors", icon = Icons.Outlined.Palette) {
                 ThemeToggleRow(
                     title = "Use System Colors",
-                    subtitle = "Follow wallpaper palette (Material You, Android 12+)",
-                    checked = config.useSystemColor,
+                    subtitle = if (supportsDynamicColor) {
+                        "Follow wallpaper palette (Material You, Android 12+)"
+                    } else {
+                        "Requires Android 12+ (Material You not available on this device)"
+                    },
+                    checked = supportsDynamicColor && config.useSystemColor,
+                    enabled = supportsDynamicColor,
                     onCheckedChange = { checked ->
-                        updateConfig(config.copy(useSystemColor = checked))
+                        if (supportsDynamicColor) {
+                            updateConfig(config.copy(useSystemColor = checked))
+                        }
                     }
                 )
 
@@ -638,12 +646,13 @@ private fun ThemeToggleRow(
     title: String,
     subtitle: String,
     checked: Boolean,
+    enabled: Boolean = true,
     onCheckedChange: (Boolean) -> Unit
 ) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable { onCheckedChange(!checked) }
+            .clickable(enabled = enabled) { onCheckedChange(!checked) }
             .padding(vertical = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
@@ -666,7 +675,8 @@ private fun ThemeToggleRow(
         }
         Switch(
             checked = checked,
-            onCheckedChange = onCheckedChange
+            onCheckedChange = onCheckedChange,
+            enabled = enabled
         )
     }
 }

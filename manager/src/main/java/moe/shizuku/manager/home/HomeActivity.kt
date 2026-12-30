@@ -255,7 +255,14 @@ abstract class HomeActivity : AppActivity() {
     private val incomingZipPath = mutableStateOf<String?>(null)
     private val incomingInstallApkPath = mutableStateOf<String?>(null)
 
+    private val incomingDetailName = mutableStateOf<String?>(null)
+
     private fun consumeZipIntent(intent: Intent?) {
+        // Quick Settings tiles open one Labs screen directly. Only these screens can be asked for.
+        intent?.getStringExtra(EXTRA_OPEN_DETAIL)?.let { name ->
+            if (name in TILE_DETAILS) incomingDetailName.value = name
+            intent.removeExtra(EXTRA_OPEN_DETAIL)
+        }
         intent?.getStringExtra(EXTRA_ZIP_PATH)?.let { path ->
             incomingZipPath.value = path
         }
@@ -444,6 +451,12 @@ abstract class HomeActivity : AppActivity() {
                 detailBackStackNames = emptyList()
                 pendingDolphySection = null
                 pendingInstallApkPath = null
+            }
+            val latestDetailName by incomingDetailName
+            LaunchedEffect(latestDetailName) {
+                val name = latestDetailName ?: return@LaunchedEffect
+                openDetail(moe.shizuku.manager.ui.Detail.valueOf(name))
+                incomingDetailName.value = null
             }
             val latestApkPath by incomingInstallApkPath
             LaunchedEffect(latestApkPath) {
@@ -1493,6 +1506,8 @@ abstract class HomeActivity : AppActivity() {
         private const val PERMISSION_USE_LOOPBACK_INTERFACE = "android.permission.USE_LOOPBACK_INTERFACE"
         private var hasPromptedTcpDialogThisSession = false
 
+        const val EXTRA_OPEN_DETAIL = "moe.shizuku.manager.extra.OPEN_DETAIL"
+        private val TILE_DETAILS = setOf("FREEZER", "ACTIVE_APP_MONITOR")
         const val EXTRA_ZIP_PATH = "moe.shizuku.manager.extra.ZIP_PATH"
         const val EXTRA_INSTALL_APK_PATH = "moe.shizuku.manager.extra.INSTALL_APK_PATH"
 
@@ -1655,6 +1670,19 @@ private fun HomeScreen(
     var showWhatsNew by remember { mutableStateOf(false) }
     var manualUpdateResult by remember { mutableStateOf<SheveryAppUpdateResult?>(null) }
     val pullToRefreshState = rememberPullToRefreshState()
+    var festiveFireworksEnabled by remember {
+        mutableStateOf(ShizukuSettings.isFestiveFireworksEnabled())
+    }
+    DisposableEffect(Unit) {
+        val prefs = ShizukuSettings.getPreferences()
+        val fwListener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+            if (key == ShizukuSettings.FESTIVE_FIREWORKS_ENABLED) {
+                festiveFireworksEnabled = ShizukuSettings.isFestiveFireworksEnabled()
+            }
+        }
+        prefs.registerOnSharedPreferenceChangeListener(fwListener)
+        onDispose { prefs.unregisterOnSharedPreferenceChangeListener(fwListener) }
+    }
 
     if (showWhatsNew) {
         WhatsNewSheet(onDismiss = { showWhatsNew = false })
@@ -1667,8 +1695,17 @@ private fun HomeScreen(
         )
     }
 
-    Scaffold(
-        contentWindowInsets = WindowInsets(0.dp),
+    Box(modifier = Modifier.fillMaxSize()) {
+        if (festiveFireworksEnabled) {
+            FestiveFireworksLayer(
+                enabled = true,
+                modifier = Modifier.fillMaxSize()
+            )
+        }
+
+        Scaffold(
+            containerColor = if (festiveFireworksEnabled) Color.Transparent else MaterialTheme.colorScheme.background,
+            contentWindowInsets = WindowInsets(0.dp),
         topBar = {
             Column {
                 TopAppBar(
@@ -1768,8 +1805,8 @@ private fun HomeScreen(
                         Spacer(Modifier.width(4.dp))
                     },
                     colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.95f),
-                        scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer
+                        containerColor = if (festiveFireworksEnabled) Color.Transparent else MaterialTheme.colorScheme.surface.copy(alpha = 0.95f),
+                        scrolledContainerColor = if (festiveFireworksEnabled) MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.55f) else MaterialTheme.colorScheme.surfaceContainer
                     )
                 )
                 HorizontalDivider(
@@ -2073,6 +2110,7 @@ private fun HomeScreen(
             }
         )
     }
+}
 }
 }
 }

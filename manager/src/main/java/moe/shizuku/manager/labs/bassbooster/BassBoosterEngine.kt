@@ -8,9 +8,12 @@ import android.media.audiofx.Equalizer
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import moe.shizuku.manager.labs.common.AudioDspForegroundService
 import moe.shizuku.manager.labs.common.AudioEffectOwnershipCoordinator
+import moe.shizuku.manager.labs.common.AudioSessionTracker
 import java.util.Locale
 import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
 
 @Serializable
 data class BassPreset(
@@ -37,8 +40,18 @@ object BassBoosterEngine {
     private const val MAX_BAND_OFFSET = 6
     private const val DEFAULT_BAND_COUNT = 5
     private val json = Json { ignoreUnknownKeys = true }
-    private var bassBoost: BassBoost? = null
-    private var equalizer: Equalizer? = null
+
+    private data class SessionEffects(
+        var bassBoost: BassBoost? = null,
+        var equalizer: Equalizer? = null
+    )
+
+    private val sessionEffects = ConcurrentHashMap<Int, SessionEffects>()
+
+    @Volatile
+    private var activeSettings: BassBoosterSettings? = null
+    @Volatile
+    private var appContext: Context? = null
 
     val bandLabels = listOf("31 Hz", "62 Hz", "125 Hz", "250 Hz", "500 Hz")
 
@@ -56,6 +69,12 @@ object BassBoosterEngine {
             AudioEffectOwnershipCoordinator.Owner.BASS_BOOSTER
         ) {
             release()
+        }
+        AudioSessionTracker.registerListener { sessions ->
+            val current = activeSettings
+            if (current != null && current.enabled) {
+                syncAllSessions(sessions, current)
+            }
         }
     }
 
@@ -79,7 +98,8 @@ object BassBoosterEngine {
 
     @Synchronized
     fun getActiveBandLabels(): List<String> {
-        val eq = equalizer ?: return bandLabels
+        val eq = sessionEffects[0]?.equalizer ?: sessionEffects.values.firstOrNull { it.equalizer != null }?.equalizer
+            ?: return bandLabels
         return runCatching {
             val count = eq.numberOfBands.toInt().coerceIn(1, DEFAULT_BAND_COUNT)
             List(count) { idx -> formatCenterFreq(eq.getCenterFreq(idx.toShort())) }
@@ -115,6 +135,8 @@ object BassBoosterEngine {
         settings: BassBoosterSettings,
         persist: Boolean = true
     ): Result<String> = runCatching {
+        appContext = context.applicationContext
+        AudioSessionTracker.ensureStarted(context)
         val sanitized = sanitizeSettings(settings)
         if (!sanitized.enabled) {
             release()
@@ -123,16 +145,13 @@ object BassBoosterEngine {
         }
 
         AudioEffectOwnershipCoordinator.acquire(AudioEffectOwnershipCoordinator.Owner.BASS_BOOSTER)
+        activeSettings = sanitized
 
-        var lastError: Throwable? = null
-        var strengthSupported = false
-        val bbOk = tryApplyBassBoost(sanitized.strengthPercent) { supported ->
-            strengthSupported = supported
-        }.onFailure { lastError = it }.isSuccess
-
-        val eqOk = tryApplyEqualizer(sanitized.bandOffsets)
-            .onFailure { if (lastError == null) lastError = it }
-            .isSuccess
+        val targetSessions = buildSet {
+            add(0)
+            addAll(AudioSessionTracker.currentSessions())
+        }
+        val (bbOk, eqOk, strengthSupported, lastError) = syncAllSessions(targetSessions, sanitized)
 
         if (!bbOk && !eqOk) {
             release()
@@ -141,27 +160,68 @@ object BassBoosterEngine {
         }
 
         if (persist) saveSettings(context, sanitized)
+        AudioDspForegroundService.sync(context, true, "Bass Booster active (${sanitized.strengthPercent}%)")
 
+        val appCount = (sessionEffects.keys - 0).size
+        val sessionSuffix = if (appCount > 0) " + $appCount app session(s)" else ""
         val clipSuffix = if (sanitized.strengthPercent > 80) " — clipping warning" else ""
         when {
             bbOk && eqOk && strengthSupported ->
-                "Bass Boost active (${sanitized.strengthPercent}%$clipSuffix)"
+                "Bass Boost active (${sanitized.strengthPercent}%$sessionSuffix$clipSuffix)"
             bbOk && eqOk ->
-                "Bass Boost active (fixed hardware strength; EQ active$clipSuffix)"
+                "Bass Boost active (fixed hardware strength; EQ active$sessionSuffix$clipSuffix)"
             !bbOk && eqOk ->
-                "Bass Boost active in Equalizer fallback (${sanitized.strengthPercent}%$clipSuffix)"
+                "Bass Boost active in Equalizer fallback (${sanitized.strengthPercent}%$sessionSuffix$clipSuffix)"
             else ->
-                "Bass Boost active (${sanitized.strengthPercent}%, EQ unavailable$clipSuffix)"
+                "Bass Boost active (${sanitized.strengthPercent}%, EQ unavailable$sessionSuffix$clipSuffix)"
         }
     }
 
+    private data class SyncSummary(
+        val bbOk: Boolean,
+        val eqOk: Boolean,
+        val strengthSupported: Boolean,
+        val lastError: Throwable?
+    )
+
+    @Synchronized
+    private fun syncAllSessions(sessions: Set<Int>, sanitized: BassBoosterSettings): SyncSummary {
+        val wanted = buildSet {
+            add(0)
+            addAll(sessions)
+        }
+        sessionEffects.keys.toList().forEach { sid ->
+            if (sid !in wanted) {
+                sessionEffects.remove(sid)?.let { releaseHolder(it) }
+            }
+        }
+        var anyBbOk = false
+        var anyEqOk = false
+        var anyStrengthSupported = false
+        var lastError: Throwable? = null
+
+        wanted.forEach { sid ->
+            val holder = sessionEffects.getOrPut(sid) { SessionEffects() }
+            val bbRes = tryApplyBassBoost(sid, holder, sanitized.strengthPercent) { supported ->
+                if (supported) anyStrengthSupported = true
+            }
+            if (bbRes.isSuccess) anyBbOk = true else if (sid == 0 || lastError == null) lastError = bbRes.exceptionOrNull()
+
+            val eqRes = tryApplyEqualizer(sid, holder, sanitized.bandOffsets)
+            if (eqRes.isSuccess) anyEqOk = true else if (sid == 0 && lastError == null) lastError = eqRes.exceptionOrNull()
+        }
+        return SyncSummary(anyBbOk, anyEqOk, anyStrengthSupported, lastError)
+    }
+
     private fun tryApplyBassBoost(
+        sessionId: Int,
+        holder: SessionEffects,
         strengthPercent: Int,
         onStrengthSupport: (Boolean) -> Unit
     ): Result<Unit> {
         repeat(2) { attempt ->
             val result = runCatching {
-                val bb = bassBoost ?: BassBoost(0, 0).also { bassBoost = it }
+                val bb = holder.bassBoost ?: BassBoost(0, sessionId).also { holder.bassBoost = it }
                 val supported = bb.strengthSupported
                 onStrengthSupport(supported)
                 if (supported) {
@@ -171,16 +231,20 @@ object BassBoosterEngine {
                 bb.enabled = true
             }
             if (result.isSuccess) return result
-            releaseBassBoost()
+            releaseBassBoost(holder)
             if (attempt == 1) return result
         }
         return Result.failure(IllegalStateException("BassBoost initialization failed"))
     }
 
-    private fun tryApplyEqualizer(bandOffsets: List<Int>): Result<Unit> {
+    private fun tryApplyEqualizer(
+        sessionId: Int,
+        holder: SessionEffects,
+        bandOffsets: List<Int>
+    ): Result<Unit> {
         repeat(2) { attempt ->
             val result = runCatching {
-                val eq = equalizer ?: Equalizer(0, 0).also { equalizer = it }
+                val eq = holder.equalizer ?: Equalizer(0, sessionId).also { holder.equalizer = it }
                 val range = eq.bandLevelRange
                 val min = range[0].toInt()
                 val max = range[1].toInt()
@@ -193,7 +257,7 @@ object BassBoosterEngine {
                 eq.enabled = true
             }
             if (result.isSuccess) return result
-            releaseEqualizer()
+            releaseEqualizer(holder)
             if (attempt == 1) return result
         }
         return Result.failure(IllegalStateException("Equalizer initialization failed"))
@@ -201,24 +265,31 @@ object BassBoosterEngine {
 
     @Synchronized
     fun release() {
-        releaseBassBoost()
-        releaseEqualizer()
+        activeSettings = null
+        sessionEffects.values.forEach { releaseHolder(it) }
+        sessionEffects.clear()
         AudioEffectOwnershipCoordinator.release(AudioEffectOwnershipCoordinator.Owner.BASS_BOOSTER)
+        appContext?.let { AudioDspForegroundService.sync(it, false) }
     }
 
-    private fun releaseBassBoost() {
-        runCatching {
-            bassBoost?.enabled = false
-            bassBoost?.release()
-        }
-        bassBoost = null
+    private fun releaseHolder(holder: SessionEffects) {
+        releaseBassBoost(holder)
+        releaseEqualizer(holder)
     }
 
-    private fun releaseEqualizer() {
+    private fun releaseBassBoost(holder: SessionEffects) {
         runCatching {
-            equalizer?.enabled = false
-            equalizer?.release()
+            holder.bassBoost?.enabled = false
+            holder.bassBoost?.release()
         }
-        equalizer = null
+        holder.bassBoost = null
+    }
+
+    private fun releaseEqualizer(holder: SessionEffects) {
+        runCatching {
+            holder.equalizer?.enabled = false
+            holder.equalizer?.release()
+        }
+        holder.equalizer = null
     }
 }

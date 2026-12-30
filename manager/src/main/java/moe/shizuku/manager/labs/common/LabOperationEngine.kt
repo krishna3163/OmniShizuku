@@ -185,7 +185,7 @@ object LabOperationEngine {
                         stderr = rootRes.err.joinToString("\n").trim()
                     )
                 } else {
-                    runShellResult(command) ?: ShellResult(
+                    runShellResult(command, timeoutMs = timeoutMs) ?: ShellResult(
                         exitCode = -1,
                         stdout = "",
                         stderr = "Shizuku shell returned null or timed out."

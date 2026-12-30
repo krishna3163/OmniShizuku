@@ -26,8 +26,12 @@ data class ShellResult(
  * Runs [cmd] as shell through Shizuku and returns structured stdout/stderr/exitCode,
  * or null if Shizuku binder is down / timed out / refused.
  */
-fun runShellResult(cmd: String): ShellResult? {
+fun runShellResult(
+    cmd: String,
+    timeoutMs: Long = SHELL_COMMAND_TIMEOUT_SECONDS * 1000L
+): ShellResult? {
     val process = newShellProcess(cmd) ?: return null
+    val effectiveTimeoutMs = timeoutMs.coerceAtLeast(1L)
     val future = shellOutputExecutor.submit<Pair<String, String>> {
         val out = process.inputStream.bufferedReader().use { it.readText() }
         val err = process.errorStream.bufferedReader().use { it.readText() }
@@ -35,9 +39,9 @@ fun runShellResult(cmd: String): ShellResult? {
     }
 
     return try {
-        val (out, err) = future.get(SHELL_COMMAND_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+        val (out, err) = future.get(effectiveTimeoutMs, TimeUnit.MILLISECONDS)
         val exitCode = try {
-            if (process.waitFor(2, TimeUnit.SECONDS)) process.exitValue() else -1
+            if (process.waitFor(minOf(2000L, effectiveTimeoutMs), TimeUnit.MILLISECONDS)) process.exitValue() else -1
         } catch (_: Exception) { -1 }
         ShellResult(exitCode = exitCode, stdout = out.trim(), stderr = err.trim())
     } catch (e: TimeoutException) {

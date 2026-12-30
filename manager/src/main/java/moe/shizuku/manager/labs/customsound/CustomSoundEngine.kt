@@ -13,16 +13,22 @@ import android.provider.Settings
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import moe.shizuku.manager.labs.common.LabsShellHelper
 import java.util.UUID
 
-enum class SoundCategory(val label: String, val ringtoneType: Int?, val supportedDirect: Boolean) {
+enum class SoundCategory(
+    val label: String,
+    val ringtoneType: Int?,
+    val supportedDirect: Boolean,
+    val shizukuToggleSetting: Pair<String, String>? = null
+) {
     RINGTONE("Ringtone", RingtoneManager.TYPE_RINGTONE, true),
     NOTIFICATION("Notification", RingtoneManager.TYPE_NOTIFICATION, true),
     ALARM("Alarm", RingtoneManager.TYPE_ALARM, true),
-    TOUCH("Touch Feedback", null, false),
-    CHARGING("Charging Sound", null, false),
-    LOCK("Lock Sound", null, false),
-    UNLOCK("Unlock Sound", null, false),
+    TOUCH("Touch Feedback", null, false, "system" to "sound_effects_enabled"),
+    CHARGING("Charging Sound", null, false, "global" to "charging_sounds_enabled"),
+    LOCK("Lock Sound", null, false, "system" to "lockscreen_sounds_enabled"),
+    UNLOCK("Unlock Sound", null, false, "system" to "lockscreen_sounds_enabled"),
     SCREENSHOT("Screenshot Sound", null, false),
     BOOT("Boot Sound", null, false)
 }
@@ -53,6 +59,29 @@ object CustomSoundEngine {
 
     fun canWriteSystemSettings(context: Context): Boolean = Settings.System.canWrite(context)
 
+    fun grantWriteSettingsViaShizuku(context: Context): Boolean =
+        LabsShellHelper.runShizukuShell("appops set ${context.packageName} WRITE_SETTINGS allow")
+
+    fun isShizukuToggleEnabled(context: Context, category: SoundCategory): Boolean? {
+        val (ns, key) = category.shizukuToggleSetting ?: return null
+        return runCatching {
+            val v = if (ns == "global") {
+                Settings.Global.getInt(context.contentResolver, key, 1)
+            } else {
+                Settings.System.getInt(context.contentResolver, key, 1)
+            }
+            v != 0
+        }.getOrNull()
+    }
+
+    fun toggleViaShizuku(context: Context, category: SoundCategory, enable: Boolean): Result<String> = runCatching {
+        val (ns, key) = category.shizukuToggleSetting ?: error("${category.label} requires Root.")
+        val valInt = if (enable) 1 else 0
+        val ok = LabsShellHelper.runShizukuShell("settings put $ns $key $valInt")
+        if (!ok) error("Shizuku is not running or permission denied.")
+        "${category.label} ${if (enable) "enabled" else "disabled"} via Shizuku"
+    }
+
     fun openWriteSettingsScreen(context: Context) {
         runCatching {
             val intent = Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS).apply {
@@ -77,7 +106,14 @@ object CustomSoundEngine {
     }
 
     fun getCurrentSoundLabel(context: Context, category: SoundCategory): String {
-        val type = category.ringtoneType ?: return "System-protected (read/write restricted)"
+        val type = category.ringtoneType
+        if (type == null) {
+            val toggle = isShizukuToggleEnabled(context, category)
+            return when {
+                toggle != null -> "${if (toggle) "ON" else "OFF"} (toggle via Shizuku • custom file needs Root)"
+                else -> "Requires Root (/system/media/audio)"
+            }
+        }
         return runCatching {
             val uri = RingtoneManager.getActualDefaultRingtoneUri(context, type) ?: return "None / Silent"
             RingtoneManager.getRingtone(context, uri)?.getTitle(context) ?: uri.lastPathSegment ?: "Unknown"

@@ -170,6 +170,8 @@ With %1$s, in any terminal app, you can connect to and interact with the shell r
     <string name="settings_user_interface">Appearance</string>
     <string name="settings_black_night_theme">Black night theme</string>
     <string name="settings_black_night_theme_summary">Use the pure black theme if night mode is enabled</string>
+    <string name="settings_festive_fireworks">Festive fireworks</string>
+    <string name="settings_festive_fireworks_summary">Launch colorful fireworks from bottom navigation bar to Home header (auto-ON during New Year, Dec 25 – Jan 7)</string>
     <string name="settings_startup">Startup</string>
     <string name="settings_translation_contributors">Translation contributors</string>
     <string name="settings_translation">Participate in translation</string>
@@ -1140,7 +1142,7 @@ Wi-Fi is required for the first restart because OmniShizuku must connect to the 
     <string name="lab_volume_booster">Volume Booster</string>
     <string name="lab_bass_booster">Bass Booster</string>
     <string name="lab_advanced_gestures">Advanced Gestures</string>
-    <string name="lab_active_app_monitor">Active App Monitor</string>
+    <string name="lab_active_app_monitor">Running apps</string>
     <string name="lab_dfroot">Root &amp; Privilege Check</string>
     <string name="lab_quick_tiles">Quick Settings Tiles</string>
     <string name="lab_shizuwall">ShizuWall Firewall</string>
@@ -2338,7 +2340,7 @@ Wi-Fi is required for the first restart because OmniShizuku must connect to the 
     <string name="tab_carrier_tether">Carrier Tethering</string>
     <string name="tab_screen_security">Screen Security &amp; DRM</string>
     <string name="tab_autodnd">Auto DND (Zen Mode)</string>
-    <string name="tab_optimizer">Axeron Gaming Optimizer</string>
+    <string name="tab_optimizer">System Tuning &amp; Optimizer</string>
     <string name="tab_edge_lighting">Notification Edge Lighting</string>
     <string name="tab_media_keys">Volume Key Track Skipper</string>
     <string name="tab_essentials">Essentials Hub</string>
@@ -2766,8 +2768,8 @@ Wi-Fi is required for the first restart because OmniShizuku must connect to the 
     <string name="app_management_granted_one">Granted Shizuku access to %1$s</string>
 
     <!-- Essentials Services & Quick Settings Tiles -->
-    <string name="essentials_accessibility_label">OmniShizuku Essentials Service</string>
-    <string name="essentials_accessibility_description">Enables Pocket Mode touch guard, Smart Pixels OLED grid, Notification Edge Lighting, Volume Key Remapping, Dynamic Island overlays, and automatic screen-off cleanup.</string>
+    <string name="essentials_accessibility_label">OmniShizuku</string>
+    <string name="essentials_accessibility_description">Enables Pocket Mode touch guard, Smart Pixels OLED grid, Notification Edge Lighting, Volume Key Remapping, Dynamic Island overlays, wireless ADB pairing-code reading and automatic PIN entry, the long-press Freeze/Unfreeze and access icons on your default home launcher, and automatic screen-off cleanup. Each part reads only what it needs: settings apps for pairing, your default launcher for the icons.</string>
     <string name="essentials_notification_listener_label">OmniShizuku Essentials Notifications</string>
     <string name="tile_smart_pixels">Smart Pixels</string>
     <string name="tile_edge_lighting">Edge Lighting</string>
@@ -2782,8 +2784,6 @@ Wi-Fi is required for the first restart because OmniShizuku must connect to the 
     <string name="home_join_telegram">Join Telegram</string>
     <string name="freezer_unfreeze_button">Unfreeze</string>
     <string name="freezer_suspended_message">This app was frozen with OmniShizuku. Tap Unfreeze to use it again.</string>
-    <string name="launcher_context_accessibility_label">OmniShizuku launcher actions</string>
-    <string name="launcher_context_accessibility_description">When you long-press an app icon in your home launcher, shows a small bar with Freeze/Unfreeze and Allow/Revoke Shizuku access for that app. It reads only the icon\'s label from long-press events sent by your launcher, never other screen content, and the bar appears only when that label identifies exactly one app in your profile. Every change needs a second tap to confirm, allowing access is finished inside OmniShizuku, and if your OmniShizuku lock, Freezer PIN or system-app confirmation applies, OmniShizuku opens instead of acting.</string>
     <string name="launcher_context_locked">Locked. Confirm in OmniShizuku.</string>
     <string name="launcher_context_freeze">Freeze</string>
     <string name="launcher_context_unfreeze">Unfreeze</string>
@@ -2792,13 +2792,13 @@ Wi-Fi is required for the first restart because OmniShizuku must connect to the 
     <string name="launcher_context_service_not_running">Shizuku is not running.</string>
     <string name="launcher_context_not_allowed">Not allowed by this device.</string>
     <string name="launcher_context_failed">Action failed.</string>
-    <string name="launcher_context_access_revoked">Shizuku access revoked.</string>
-    <string name="launcher_context_matched_by_name">Matched by icon name</string>
-    <string name="launcher_context_confirm_freeze">Freeze %1$s?</string>
-    <string name="launcher_context_confirm_unfreeze">Unfreeze %1$s?</string>
-    <string name="launcher_context_confirm_revoke">Revoke Shizuku access for %1$s?</string>
-    <string name="launcher_context_confirm">Confirm</string>
-    <string name="launcher_context_cancel">Cancel</string>
     <string name="launcher_context_confirm_in_app">Confirm access in OmniShizuku.</string>
+    <string name="launcher_context_access_revoked">Shizuku access revoked.</string>
+    <string name="app_menu_freeze">Freeze</string>
+    <string name="app_menu_unfreeze">Unfreeze</string>
+    <string name="app_menu_grant">Allow Shizuku access</string>
+    <string name="app_menu_revoke">Revoke Shizuku access</string>
+    <string name="app_management_action_failed">Action failed</string>
+    <string name="app_menu_freezer_locked">Protected by the Freezer lock. Use the Freezer screen.</string>
 </resources>
 

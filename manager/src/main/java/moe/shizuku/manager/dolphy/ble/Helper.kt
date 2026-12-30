@@ -6,11 +6,11 @@ import android.content.pm.PackageManager
 import android.os.Build
 import androidx.annotation.RequiresApi
 import androidx.core.app.ActivityCompat
-import java.util.Random
+import java.security.SecureRandom
 
 object Helper {
     private val hexDigits = charArrayOf('0', '1', '2', '3', '4', '5', '6', '7', '8', '9', 'a', 'b', 'c', 'd', 'e', 'f')
-    val random = Random()
+    val random = SecureRandom()
     var delay = 20
     val delays = intArrayOf(10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 6000, 8000, 10000, 12000, 15000, 18000, 20000)
     const val MAX_LOOP = 50_000_000

@@ -52,7 +52,10 @@ import androidx.compose.material.icons.automirrored.outlined.ViewList
 import androidx.compose.material.icons.automirrored.outlined.VolumeOff
 import androidx.compose.material.icons.automirrored.outlined.VolumeUp
 import androidx.compose.material.icons.filled.Clear
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.*
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -178,18 +181,6 @@ private val VALID_PACKAGE_NAME_REGEX = Regex("""^[a-zA-Z][a-zA-Z0-9_]*(\.[a-zA-Z
  * device. The home screen's Restart button is a fixed blue for the same reason.
  */
 private val ActiveGreen = Color(0xFF34C759)
-
-private enum class LabCategory(
-    @StringRes val titleRes: Int,
-    @StringRes val descriptionRes: Int
-) {
-    APP_MANAGEMENT(R.string.labs_category_app_management, R.string.labs_category_app_management_desc),
-    SYSTEM_CONTROLS(R.string.labs_category_system_controls, R.string.labs_category_system_controls_desc),
-    UTILITIES(R.string.labs_category_utilities, R.string.labs_category_utilities_desc),
-    PLUGINS(R.string.labs_category_plugins, R.string.labs_category_plugins_desc),
-    COMPANION_APPS(R.string.labs_category_companion_apps, R.string.labs_category_companion_apps_desc),
-    MY_SERVICES(R.string.labs_category_my_services, R.string.labs_category_my_services_desc)
-}
 
 /**
  * The things that are gone to rather than lived in.
@@ -365,29 +356,10 @@ fun LabsScreen(
     // search can find common alternate names without adding duplicate entries to the list.
     val builtInEntries = remember {
         listOf(
-            LabEntry(
-                "AI Settings Assistant", Icons.Outlined.AutoAwesome, Detail.SETTINGS_ASSISTANT,
-                LabCategory.UTILITIES, "ai assistant settings search gemini nano embedding natural language help"
-            ),
+            // 1. App Management
             LabEntry(
                 R.string.tab_manage, Icons.Outlined.AdminPanelSettings, Detail.APP_OPS,
                 LabCategory.APP_MANAGEMENT, "app permissions app ops"
-            ),
-            LabEntry(
-                R.string.essentials_battery_center_title, Icons.Outlined.BatteryChargingFull, Detail.BATTERY_CENTER,
-                LabCategory.SYSTEM_CONTROLS, "battery health charging cycle"
-            ),
-            LabEntry(
-                R.string.essentials_pocket_mode_title, Icons.Outlined.PhonelinkLock, Detail.POCKET_MODE,
-                LabCategory.SYSTEM_CONTROLS, "pocket proximity lock"
-            ),
-            LabEntry(
-                R.string.essentials_shut_up_title, Icons.AutoMirrored.Outlined.VolumeOff, Detail.SHUT_UP,
-                LabCategory.SYSTEM_CONTROLS, "shut up mute apps"
-            ),
-            LabEntry(
-                R.string.tab_shell, Icons.Outlined.Terminal, Detail.SHELL,
-                LabCategory.UTILITIES, "command line shell"
             ),
             LabEntry(
                 AppToggleFeature.FIREWALL.titleRes,
@@ -403,52 +375,13 @@ fun LabsScreen(
                 LabCategory.APP_MANAGEMENT,
                 "background execution run_any_in_background auto start startup launch at boot"
             ),
-            // The six hiding modes are one row rather than six: they are the same list with a
-            // different setting behind it, and six rows of the same shape was most of the list.
             LabEntry(
                 R.string.tab_hiding, Icons.Outlined.VisibilityOff, Detail.HIDING,
                 LabCategory.APP_MANAGEMENT, "hide apps packages"
             ),
             LabEntry(
-                R.string.tab_log, Icons.AutoMirrored.Outlined.ReceiptLong, Detail.LOG,
-                LabCategory.UTILITIES, "logs diagnostics"
-            ),
-            LabEntry(
-                R.string.tab_device_info, Icons.Outlined.PhoneAndroid, Detail.DEVICE_INFO,
-                LabCategory.UTILITIES, "device details phone hardware"
-            ),
-            LabEntry(
                 R.string.tab_force_dark, Icons.Outlined.Contrast, Detail.FORCE_DARK,
                 LabCategory.APP_MANAGEMENT, "dark mode applications"
-            ),
-            LabEntry(
-                R.string.tab_activities, Icons.Outlined.Widgets, Detail.ACTIVITIES,
-                LabCategory.UTILITIES, "launch activities"
-            ),
-            LabEntry(
-                R.string.tab_power, Icons.Outlined.PowerSettingsNew, Detail.POWER,
-                LabCategory.SYSTEM_CONTROLS, "power menu reboot"
-            ),
-            LabEntry(
-                R.string.tab_display, Icons.Outlined.DisplaySettings, Detail.DISPLAY,
-                LabCategory.SYSTEM_CONTROLS, "screen resolution density"
-            ),
-            LabEntry(
-                R.string.tab_rotation, Icons.Outlined.ScreenRotation, Detail.ROTATION,
-                LabCategory.SYSTEM_CONTROLS, "per app screen rotation portrait landscape auto orientation"
-            ),
-            LabEntry(
-                R.string.tab_wifi_passwords, Icons.Outlined.Password, Detail.WIFI_PASSWORDS,
-                LabCategory.SYSTEM_CONTROLS, "wireless network credentials"
-            ),
-            LabEntry(
-                R.string.tab_files, Icons.Outlined.FolderOpen, Detail.FILES,
-                LabCategory.UTILITIES, "file manager browse"
-            ),
-            LabEntry(
-                R.string.tab_install, Icons.Outlined.InstallMobile, Detail.INSTALL,
-                LabCategory.UTILITIES,
-                "install apk package apks apkm xapk split bundle bulk zip shizuku"
             ),
             LabEntry(
                 R.string.tab_debloater, Icons.Outlined.CleaningServices, Detail.DEBLOATER,
@@ -459,195 +392,272 @@ fun LabsScreen(
                 LabCategory.APP_MANAGEMENT, "freeze suspend applications"
             ),
             LabEntry(
-                R.string.tab_systemui_tuner, Icons.Outlined.Tune, Detail.SYSTEMUI_TUNER,
-                LabCategory.SYSTEM_CONTROLS, "system ui settings status bar"
+                R.string.lab_active_app_monitor, Icons.Outlined.Terminal, Detail.ACTIVE_APP_MONITOR,
+                LabCategory.APP_MANAGEMENT,
+                "running apps services processes developer options stop force stop active app monitor pid rss pss memory cpu"
+            ),
+
+            // 2. Device & Power
+            LabEntry(
+                R.string.essentials_battery_center_title, Icons.Outlined.BatteryChargingFull, Detail.BATTERY_CENTER,
+                LabCategory.DEVICE_POWER, "battery health charging cycle"
             ),
             LabEntry(
-                R.string.tab_enforce_doze, Icons.Outlined.Bedtime, Detail.ENFORCE_DOZE,
-                LabCategory.SYSTEM_CONTROLS, "doze battery idle"
+                R.string.tab_power, Icons.Outlined.PowerSettingsNew, Detail.POWER,
+                LabCategory.DEVICE_POWER, "power menu reboot"
             ),
             LabEntry(
-                R.string.tab_ghost_network_controller, Icons.Outlined.CellTower, Detail.GHOST_NETWORK_CONTROLLER,
-                LabCategory.SYSTEM_CONTROLS, "ghost network telephony sim presets scheduling diagnostics",
-                isBeta = true
-            ),
-            LabEntry(
-                icon = Icons.Outlined.LocationOn,
-                detail = Detail.LOCATION_SIMULATION,
-                category = LabCategory.SYSTEM_CONTROLS,
-                searchTerms = "location simulation mock gps coordinates route saved",
-                labelString = "Location Simulation",
-                isBeta = true
-            ),
-            LabEntry(
-                icon = Icons.Outlined.CellTower,
-                detail = Detail.SIGNAL_LOCK,
-                category = LabCategory.SYSTEM_CONTROLS,
-                searchTerms = "signal lock band lock cell lock plmn earfcn arfcn pci 4g lte 5g nr wcdma gsm volte vowifi radio hal modem at console",
-                labelString = "SignalLock"
-            ),
-            LabEntry(
-                icon = Icons.Outlined.AutoAwesome,
-                detail = Detail.OMNI_PLUS_SUITE,
-                category = LabCategory.SYSTEM_CONTROLS,
-                searchTerms = "omni plus suite startup root compat experimental",
-                labelString = "Plus Suite & Experimental",
-                isBeta = true
+                R.string.essentials_pocket_mode_title, Icons.Outlined.PhonelinkLock, Detail.POCKET_MODE,
+                LabCategory.DEVICE_POWER, "pocket proximity lock"
             ),
             LabEntry(
                 icon = Icons.Outlined.Speed,
                 detail = Detail.GAME_BOOST,
-                category = LabCategory.SYSTEM_CONTROLS,
+                category = LabCategory.DEVICE_POWER,
                 searchTerms = "game boost optimize preset refresh rate animation blur touch dns vulkan recording heat alert",
                 labelString = "Game Boost & Optimize"
             ),
             LabEntry(
-                R.string.tab_private_dns, Icons.Outlined.Dns, Detail.PRIVATE_DNS,
-                LabCategory.SYSTEM_CONTROLS, "dns domain name server"
-            ),
-            LabEntry(
-                R.string.tab_audio_master, Icons.AutoMirrored.Outlined.VolumeUp, Detail.AUDIO_MASTER,
-                LabCategory.SYSTEM_CONTROLS, "volume sound audio"
-            ),
-            LabEntry(
-                R.string.tab_carrier_tether, Icons.Outlined.WifiTethering, Detail.TETHER,
-                LabCategory.SYSTEM_CONTROLS, "hotspot tethering bypass proxy vpn"
-            ),
-            LabEntry(
-                R.string.lab_mixed_audio, Icons.Outlined.GraphicEq, Detail.MIXED_AUDIO,
-                LabCategory.SYSTEM_CONTROLS, "mixed audio appops focus multiple stream volume"
-            ),
-            LabEntry(
-                R.string.lab_sound_master, Icons.Outlined.Equalizer, Detail.SOUND_MASTER,
-                LabCategory.SYSTEM_CONTROLS, "per app volume soundmaster routing mixer equalizer"
-            ),
-            LabEntry(
-                R.string.lab_custom_haptic, Icons.Outlined.Speed, Detail.CUSTOM_HAPTIC,
-                LabCategory.SYSTEM_CONTROLS, "custom haptic vibration pattern editor intensity waveform"
-            ),
-            LabEntry(
-                R.string.lab_custom_sound, Icons.AutoMirrored.Outlined.VolumeUp, Detail.CUSTOM_SOUND,
-                LabCategory.SYSTEM_CONTROLS, "custom sound ringtone notification alarm import restore"
-            ),
-            LabEntry(
-                R.string.lab_volume_booster, Icons.AutoMirrored.Outlined.VolumeUp, Detail.VOLUME_BOOSTER,
-                LabCategory.SYSTEM_CONTROLS, "volume booster stream loudness dsp preset history"
-            ),
-            LabEntry(
-                R.string.lab_bass_booster, Icons.Outlined.GraphicEq, Detail.BASS_BOOSTER,
-                LabCategory.SYSTEM_CONTROLS, "bass booster subwoofer equalizer 31hz 62hz 125hz preset"
-            ),
-            LabEntry(
-                R.string.lab_advanced_gestures, Icons.Outlined.Speed, Detail.ADVANCED_GESTURES,
-                LabCategory.SYSTEM_CONTROLS, "back tap twist camera flip dnd shake torch gestures"
-            ),
-            LabEntry(
-                R.string.lab_active_app_monitor, Icons.Outlined.Terminal, Detail.ACTIVE_APP_MONITOR,
-                LabCategory.UTILITIES, "active app monitor pid rss pss memory process cpu"
-            ),
-            LabEntry(
-                R.string.lab_call_recorder, Icons.Outlined.Call, Detail.CALL_RECORDER,
-                LabCategory.SYSTEM_CONTROLS, "call recorder voice audio capture history playback privacy",
-                isBeta = true
-            ),
-            LabEntry(
-                R.string.universalpip, Icons.Outlined.PictureInPictureAlt, Detail.UNIVERSAL_PIP,
-                LabCategory.SYSTEM_CONTROLS, "force pip picture in picture virtual display floating window"
-            ),
-            LabEntry(
-                R.string.tab_screen_security, Icons.Outlined.ScreenshotMonitor, Detail.SECURITY,
-                LabCategory.SYSTEM_CONTROLS, "screen capture protection secure record screenshot drm restriction"
-            ),
-            LabEntry(
-                R.string.tab_autodnd, Icons.Outlined.DoNotDisturbOn, Detail.AUTODND,
-                LabCategory.SYSTEM_CONTROLS, "do not disturb notifications zen mode silence alerts"
-            ),
-            LabEntry(
-                R.string.tab_optimizer, Icons.Outlined.Speed, Detail.OPTIMIZER,
-                LabCategory.APP_MANAGEMENT, "app optimization performance axeron gaming beast fps booster"
-            ),
-            LabEntry(
-                R.string.tools_terminal, Icons.Outlined.Terminal, Detail.TERMINAL,
-                LabCategory.UTILITIES, "terminal command prompt bash sh"
-            ),
-            LabEntry(
-                R.string.localshell, Icons.Outlined.Code, Detail.LOCAL_SHELL,
-                LabCategory.UTILITIES, "localshell raw adb command intentshell script"
-            ),
-            LabEntry(
-                R.string.intents_title, Icons.Outlined.Bolt, Detail.INTENTS,
-                LabCategory.UTILITIES, "intent activity broadcast fire component"
-            ),
-            LabEntry(
-                R.string.tools_stealth, Icons.Outlined.HideSource, Detail.STEALTH,
-                LabCategory.UTILITIES, "hide shizuku root detection bypass detection"
-            ),
-            LabEntry(
-                R.string.settings_permissions, Icons.Outlined.VerifiedUser, Detail.PERMISSIONS,
-                LabCategory.UTILITIES, "permission access grant revoke manage"
-            ),
-            LabEntry(
-                R.string.lab_more_apps, Icons.Outlined.ShoppingBag, Detail.MORE_APPS,
-                LabCategory.UTILITIES, "more applications discover shizuku store repository"
-            ),
-            LabEntry(
-                R.string.lab_dfroot,
-                Icons.Outlined.DeveloperMode,
-                Detail.DFROOT,
-                LabCategory.SYSTEM_CONTROLS,
-                "root privilege check su shizuku uid environment"
-            ),
-            LabEntry(
-                R.string.lab_quick_tiles,
-                Icons.Outlined.DashboardCustomize,
-                Detail.QUICK_TILES,
-                LabCategory.SYSTEM_CONTROLS,
-                "quick settings tiles private dns usb debugging auto revert toggle qs panel shortcut"
-            ),
-            LabEntry(
-                R.string.lab_multi_device_shizuku,
-                Icons.Outlined.Devices,
-                Detail.MULTI_DEVICE_SHIZUKU,
-                LabCategory.SYSTEM_CONTROLS,
-                "multi device shizuku remote adb wireless pairing management"
-            ),
-            LabEntry(
-                R.string.lab_shizuwall,
-                Icons.Outlined.Shield,
-                Detail.SHIZUWALL,
-                LabCategory.SYSTEM_CONTROLS,
-                "shizuwall firewall network block internet security socket trackers iptables"
+                R.string.tab_enforce_doze, Icons.Outlined.Bedtime, Detail.ENFORCE_DOZE,
+                LabCategory.DEVICE_POWER, "doze battery idle"
             ),
             LabEntry(
                 R.string.lab_caffeinate,
                 Icons.Outlined.Coffee,
                 Detail.CAFFEINATE,
-                LabCategory.SYSTEM_CONTROLS,
+                LabCategory.DEVICE_POWER,
                 "caffeinate keep screen awake display timeout wake lock awake tile"
+            ),
+
+            // 3. Network & Connectivity
+            LabEntry(
+                R.string.tab_ghost_network_controller, Icons.Outlined.CellTower, Detail.GHOST_NETWORK_CONTROLLER,
+                LabCategory.NETWORK_CONNECTIVITY, "ghost network telephony sim presets scheduling diagnostics",
+                isBeta = true
+            ),
+            LabEntry(
+                R.string.tab_private_dns, Icons.Outlined.Dns, Detail.PRIVATE_DNS,
+                LabCategory.NETWORK_CONNECTIVITY, "dns domain name server"
+            ),
+            LabEntry(
+                R.string.tab_wifi_passwords, Icons.Outlined.Password, Detail.WIFI_PASSWORDS,
+                LabCategory.NETWORK_CONNECTIVITY, "wireless network credentials"
+            ),
+            LabEntry(
+                R.string.tab_carrier_tether, Icons.Outlined.WifiTethering, Detail.TETHER,
+                LabCategory.NETWORK_CONNECTIVITY, "hotspot tethering bypass proxy vpn"
+            ),
+            LabEntry(
+                icon = Icons.Outlined.CellTower,
+                detail = Detail.SIGNAL_LOCK,
+                category = LabCategory.NETWORK_CONNECTIVITY,
+                searchTerms = "signal lock band lock cell lock plmn earfcn arfcn pci 4g lte 5g nr wcdma gsm volte vowifi radio hal modem at console",
+                labelString = "SignalLock"
+            ),
+            LabEntry(
+                icon = Icons.Outlined.LocationOn,
+                detail = Detail.LOCATION_SIMULATION,
+                category = LabCategory.NETWORK_CONNECTIVITY,
+                searchTerms = "location simulation mock gps coordinates route saved",
+                labelString = "Location Simulation",
+                isBeta = true
+            ),
+            LabEntry(
+                R.string.lab_shizuwall,
+                Icons.Outlined.Shield,
+                Detail.SHIZUWALL,
+                LabCategory.NETWORK_CONNECTIVITY,
+                "shizuwall firewall network block internet security socket trackers iptables"
+            ),
+
+            // 4. Audio & Media
+            LabEntry(
+                R.string.lab_sound_master, Icons.Outlined.Equalizer, Detail.SOUND_MASTER,
+                LabCategory.AUDIO_MEDIA, "per app volume soundmaster routing mixer equalizer"
+            ),
+            LabEntry(
+                R.string.tab_audio_master, Icons.AutoMirrored.Outlined.VolumeUp, Detail.AUDIO_MASTER,
+                LabCategory.AUDIO_MEDIA, "volume sound audio"
+            ),
+            LabEntry(
+                R.string.lab_mixed_audio, Icons.Outlined.GraphicEq, Detail.MIXED_AUDIO,
+                LabCategory.AUDIO_MEDIA, "mixed audio appops focus multiple stream volume"
+            ),
+            LabEntry(
+                R.string.lab_custom_sound, Icons.AutoMirrored.Outlined.VolumeUp, Detail.CUSTOM_SOUND,
+                LabCategory.AUDIO_MEDIA, "custom sound ringtone notification alarm import restore"
+            ),
+            LabEntry(
+                R.string.lab_custom_haptic, Icons.Outlined.Speed, Detail.CUSTOM_HAPTIC,
+                LabCategory.AUDIO_MEDIA, "custom haptic vibration pattern editor intensity waveform"
+            ),
+            LabEntry(
+                R.string.lab_volume_booster, Icons.AutoMirrored.Outlined.VolumeUp, Detail.VOLUME_BOOSTER,
+                LabCategory.AUDIO_MEDIA, "volume booster stream loudness dsp preset history"
+            ),
+            LabEntry(
+                R.string.lab_bass_booster, Icons.Outlined.GraphicEq, Detail.BASS_BOOSTER,
+                LabCategory.AUDIO_MEDIA, "bass booster subwoofer equalizer 31hz 62hz 125hz preset"
+            ),
+            LabEntry(
+                R.string.lab_call_recorder, Icons.Outlined.Call, Detail.CALL_RECORDER,
+                LabCategory.AUDIO_MEDIA, "call recorder voice audio capture history playback privacy",
+                isBeta = true
+            ),
+            LabEntry(
+                R.string.universalpip, Icons.Outlined.PictureInPictureAlt, Detail.UNIVERSAL_PIP,
+                LabCategory.AUDIO_MEDIA, "force pip picture in picture virtual display floating window",
+                isBeta = true
+            ),
+
+            // 5. Display & Personalization
+            LabEntry(
+                R.string.tab_display, Icons.Outlined.DisplaySettings, Detail.DISPLAY,
+                LabCategory.DISPLAY_PERSONALIZATION, "screen resolution density"
+            ),
+            LabEntry(
+                R.string.tab_rotation, Icons.Outlined.ScreenRotation, Detail.ROTATION,
+                LabCategory.DISPLAY_PERSONALIZATION, "per app screen rotation portrait landscape auto orientation"
             ),
             LabEntry(
                 R.string.lab_theme_patcher, Icons.Outlined.ColorLens, Detail.THEME_PATCHER,
-                LabCategory.SYSTEM_CONTROLS, "theme patcher customization colors styles"
-            ),
-            LabEntry(
-                "Dolphy Hardware Lab", Icons.Outlined.Memory, Detail.DOLPHY,
-                LabCategory.UTILITIES, "dolphy hardware lab ble nfc ir flipper plugins companion"
+                LabCategory.DISPLAY_PERSONALIZATION, "theme patcher customization colors styles"
             ),
             LabEntry(
                 "Theme Settings", Icons.Outlined.Palette, Detail.THEME_SETTINGS,
-                LabCategory.SYSTEM_CONTROLS, "theme settings material you dynamic color customization"
-            ),
-            LabEntry(
-                "Labs Store", Icons.Outlined.Storefront, Detail.LABS_STORE,
-                LabCategory.PLUGINS, "labs store plugin market zip apk github audit install"
-            ),
-            LabEntry(
-                "Wallpaper Studio", Icons.Outlined.Wallpaper, Detail.WALLPAPER,
-                LabCategory.UTILITIES, "wallpaper studio hd 4k material you editor download collections"
+                LabCategory.DISPLAY_PERSONALIZATION, "theme settings material you dynamic color customization"
             ),
             LabEntry(
                 "Wallpaper Labs", Icons.Outlined.Science, Detail.WALLPAPER_LABS,
-                LabCategory.SYSTEM_CONTROLS, "wallpaper labs experiments palette parallax blur live video api"
+                LabCategory.DISPLAY_PERSONALIZATION, "wallpaper labs experiments palette parallax blur live video api"
+            ),
+            LabEntry(
+                "Wallpaper Studio", Icons.Outlined.Wallpaper, Detail.WALLPAPER,
+                LabCategory.DISPLAY_PERSONALIZATION, "wallpaper studio hd 4k material you editor download collections"
+            ),
+            LabEntry(
+                R.string.tab_systemui_tuner, Icons.Outlined.Tune, Detail.SYSTEMUI_TUNER,
+                LabCategory.DISPLAY_PERSONALIZATION, "system ui settings status bar"
+            ),
+            LabEntry(
+                R.string.lab_quick_tiles,
+                Icons.Outlined.DashboardCustomize,
+                Detail.QUICK_TILES,
+                LabCategory.DISPLAY_PERSONALIZATION,
+                "quick settings tiles private dns usb debugging auto revert toggle qs panel shortcut"
+            ),
+
+            // 6. Privacy & Security
+            LabEntry(
+                R.string.settings_permissions, Icons.Outlined.VerifiedUser, Detail.PERMISSIONS,
+                LabCategory.PRIVACY_SECURITY, "permission access grant revoke manage"
+            ),
+            LabEntry(
+                R.string.tab_screen_security, Icons.Outlined.ScreenshotMonitor, Detail.SECURITY,
+                LabCategory.PRIVACY_SECURITY, "screen capture protection secure record screenshot drm restriction"
+            ),
+            LabEntry(
+                R.string.lab_dfroot,
+                Icons.Outlined.DeveloperMode,
+                Detail.DFROOT,
+                LabCategory.PRIVACY_SECURITY,
+                "root privilege check su shizuku uid environment"
+            ),
+            LabEntry(
+                R.string.tools_stealth, Icons.Outlined.HideSource, Detail.STEALTH,
+                LabCategory.PRIVACY_SECURITY, "hide shizuku root detection bypass detection"
+            ),
+
+            // 7. Automation & Smart Controls
+            LabEntry(
+                R.string.tab_autodnd, Icons.Outlined.DoNotDisturbOn, Detail.AUTODND,
+                LabCategory.AUTOMATION, "do not disturb notifications zen mode silence alerts"
+            ),
+            LabEntry(
+                R.string.lab_advanced_gestures, Icons.Outlined.Speed, Detail.ADVANCED_GESTURES,
+                LabCategory.AUTOMATION, "back tap twist camera flip dnd shake torch gestures"
+            ),
+            LabEntry(
+                R.string.tab_activities, Icons.Outlined.Widgets, Detail.ACTIVITIES,
+                LabCategory.AUTOMATION, "launch activities"
+            ),
+            LabEntry(
+                R.string.intents_title, Icons.Outlined.Bolt, Detail.INTENTS,
+                LabCategory.AUTOMATION, "intent activity broadcast fire component"
+            ),
+            LabEntry(
+                R.string.essentials_shut_up_title, Icons.AutoMirrored.Outlined.VolumeOff, Detail.SHUT_UP,
+                LabCategory.AUTOMATION, "shut up mute apps"
+            ),
+            LabEntry(
+                R.string.lab_multi_device_shizuku,
+                Icons.Outlined.Devices,
+                Detail.MULTI_DEVICE_SHIZUKU,
+                LabCategory.AUTOMATION,
+                "multi device shizuku remote adb wireless pairing management"
+            ),
+            LabEntry(
+                icon = Icons.Outlined.AutoAwesome,
+                detail = Detail.OMNI_PLUS_SUITE,
+                category = LabCategory.AUTOMATION,
+                searchTerms = "omni plus suite startup root compat experimental",
+                labelString = "Plus Suite & Experimental",
+                isBeta = true
+            ),
+
+            // 8. Developer & Diagnostics
+            LabEntry(
+                R.string.tab_shell, Icons.Outlined.Terminal, Detail.SHELL,
+                LabCategory.DEVELOPER_DIAGNOSTICS, "command line shell"
+            ),
+            LabEntry(
+                R.string.localshell, Icons.Outlined.Code, Detail.LOCAL_SHELL,
+                LabCategory.DEVELOPER_DIAGNOSTICS, "localshell raw adb command intentshell script"
+            ),
+            LabEntry(
+                R.string.tools_terminal, Icons.Outlined.Terminal, Detail.TERMINAL,
+                LabCategory.DEVELOPER_DIAGNOSTICS, "terminal command prompt bash sh"
+            ),
+            LabEntry(
+                R.string.tab_log, Icons.AutoMirrored.Outlined.ReceiptLong, Detail.LOG,
+                LabCategory.DEVELOPER_DIAGNOSTICS, "logs diagnostics"
+            ),
+            LabEntry(
+                R.string.tab_device_info, Icons.Outlined.PhoneAndroid, Detail.DEVICE_INFO,
+                LabCategory.DEVELOPER_DIAGNOSTICS, "device details phone hardware"
+            ),
+            LabEntry(
+                R.string.tab_files, Icons.Outlined.FolderOpen, Detail.FILES,
+                LabCategory.DEVELOPER_DIAGNOSTICS, "file manager browse"
+            ),
+            LabEntry(
+                R.string.tab_install, Icons.Outlined.InstallMobile, Detail.INSTALL,
+                LabCategory.DEVELOPER_DIAGNOSTICS,
+                "install apk package apks apkm xapk split bundle bulk zip shizuku"
+            ),
+            LabEntry(
+                "AI Settings Assistant", Icons.Outlined.AutoAwesome, Detail.SETTINGS_ASSISTANT,
+                LabCategory.DEVELOPER_DIAGNOSTICS, "ai assistant settings search gemini nano embedding natural language help"
+            ),
+            *(if (moe.shizuku.manager.BuildConfig.DOLPHY_INCLUDED) {
+                arrayOf(
+                    LabEntry(
+                        "Dolphy Hardware Lab", Icons.Outlined.Memory, Detail.DOLPHY,
+                        LabCategory.DEVELOPER_DIAGNOSTICS, "dolphy hardware lab ble nfc ir flipper plugins companion"
+                    )
+                )
+            } else {
+                emptyArray()
+            }),
+
+            // 9. Plugins & Extensions
+            LabEntry(
+                "Labs Store", Icons.Outlined.Storefront, Detail.LABS_STORE,
+                LabCategory.PLUGINS_EXTENSIONS, "labs store plugin market zip apk github audit install"
+            ),
+            LabEntry(
+                R.string.lab_more_apps, Icons.Outlined.ShoppingBag, Detail.MORE_APPS,
+                LabCategory.PLUGINS_EXTENSIONS, "more applications discover shizuku store repository"
             ),
         )
     }
@@ -661,7 +671,7 @@ fun LabsScreen(
                 labelString = entry.name,
                 icon = Icons.Outlined.Extension,
                 detail = null,
-                category = LabCategory.PLUGINS,
+                category = LabCategory.PLUGINS_EXTENSIONS,
                 searchTerms = "${entry.name} ${entry.description} ${entry.author} ${entry.category} ${entry.repoFullName}",
                 packageName = entry.packageName,
                 releaseUrl = entry.htmlUrl,
@@ -678,7 +688,7 @@ fun LabsScreen(
         buildSet {
             if (Detail.DEBLOATER !in disabledBuiltIns) add("plugin.debloater")
             if (Detail.ENFORCE_DOZE !in disabledBuiltIns) add("plugin.enforcedoze")
-            if (Detail.DOLPHY !in disabledBuiltIns) add("plugin.dolphy")
+            if (moe.shizuku.manager.BuildConfig.DOLPHY_INCLUDED && Detail.DOLPHY !in disabledBuiltIns) add("plugin.dolphy")
             if (Detail.SYSTEMUI_TUNER !in disabledBuiltIns) add("module.systemui_tuner")
         }
     }
@@ -698,24 +708,39 @@ fun LabsScreen(
             cachedStoreEntries.filterNot { it.plugin?.id in knownPluginIds }
     }
 
-    val visibleEntries = entries
-    var filterActiveOnly by rememberSaveable { mutableStateOf(false) }
-    var filterPluginsOnly by rememberSaveable { mutableStateOf(false) }
-    var filterExperimentalOnly by rememberSaveable { mutableStateOf(false) }
+    var selectedCategoryName by rememberSaveable { mutableStateOf<String?>(null) }
+    val selectedCategory = remember(selectedCategoryName) {
+        selectedCategoryName?.let { name -> LabCategory.entries.firstOrNull { it.name == name } }
+    }
+    var statusFilter by rememberSaveable { mutableStateOf(LabStatusFilter.ALL) }
+    var sortOption by rememberSaveable { mutableStateOf(LabSortOption.DEFAULT) }
+    var showSortMenu by remember { mutableStateOf(false) }
+    var favorites by remember { mutableStateOf(LabsRegistry.loadFavorites(context)) }
+    var recents by remember { mutableStateOf(LabsRegistry.loadRecents(context)) }
+    var usageCounts by remember { mutableStateOf(LabsRegistry.loadUsageCounts(context)) }
 
-    val filteredByFilter = remember(visibleEntries, filterActiveOnly, filterPluginsOnly, filterExperimentalOnly, active) {
+    val visibleEntries = entries
+    val categoryCounts = remember(visibleEntries) {
+        visibleEntries.groupingBy { it.category }.eachCount()
+    }
+
+    val filteredByFilter = remember(
+        visibleEntries,
+        selectedCategory,
+        statusFilter,
+        favorites,
+        context
+    ) {
         visibleEntries.filter { entry ->
-            if (filterActiveOnly) {
-                val builtInActive = entry.detail != null && entry.detail in active
-                val pluginActive = entry.plugin?.installed == true && entry.plugin.enabled
-                if (!builtInActive && !pluginActive) return@filter false
+            if (selectedCategory != null && entry.category != selectedCategory) return@filter false
+            when (statusFilter) {
+                LabStatusFilter.ALL -> true
+                LabStatusFilter.FAVORITES -> entry.key() in favorites
+                LabStatusFilter.INSTALLED -> entry.plugin == null || entry.plugin.installed
+                LabStatusFilter.AVAILABLE -> entry.plugin != null && !entry.plugin.installed
+                LabStatusFilter.BETA -> entry.isBeta || entry.detail?.let { FeatureRegistry.get(it)?.experimental } == true
+                LabStatusFilter.COMPATIBLE -> LabsRegistry.isCompatible(context, entry.detail)
             }
-            if (filterPluginsOnly && entry.plugin == null) return@filter false
-            if (filterExperimentalOnly) {
-                val isExp = entry.detail?.let { FeatureRegistry.get(it)?.experimental } == true
-                if (!isExp) return@filter false
-            }
-            true
         }
     }
     val displayEntries = remember(filteredByFilter, context) {
@@ -723,8 +748,8 @@ fun LabsScreen(
             LabDisplayEntry(
                 entry = entry,
                 label = entry.labelString ?: if (entry.labelRes != 0) context.getString(entry.labelRes) else "",
-                categoryLabel = context.getString(entry.category.titleRes),
-                categoryDescription = context.getString(entry.category.descriptionRes)
+                categoryLabel = entry.category.title,
+                categoryDescription = entry.category.description
             )
         }
     }
@@ -733,18 +758,28 @@ fun LabsScreen(
             val registryKeywords = row.entry.detail
                 ?.let { FeatureRegistry.get(it)?.searchKeywords?.joinToString(" ") }
                 .orEmpty()
+            val synonyms = LabsRegistry.synonymsFor(row.entry.detail)
             LabsSearchItem(
                 value = row,
                 name = row.label,
-                description = "${row.entry.searchTerms} $registryKeywords",
-                aliases = registryKeywords,
+                description = "${row.entry.searchTerms} $registryKeywords $synonyms",
+                aliases = "$registryKeywords $synonyms",
                 category = row.categoryLabel
             )
         }
     }
-    val groupedEntries = remember(searchItems, query) {
+    val groupedEntries = remember(searchItems, query, sortOption, usageCounts, recents) {
         val filteredEntries = filterLabsSearchItems(searchItems, query).map { it.value }
-        filteredEntries
+        val sortedEntries = when (sortOption) {
+            LabSortOption.DEFAULT -> filteredEntries
+            LabSortOption.AZ -> filteredEntries.sortedBy { it.label.lowercase() }
+            LabSortOption.MOST_USED -> filteredEntries.sortedByDescending { usageCounts[it.entry.key()] ?: 0 }
+            LabSortOption.RECENT -> {
+                val rank = recents.withIndex().associate { (idx, id) -> id to idx }
+                filteredEntries.sortedBy { rank[it.entry.key()] ?: Int.MAX_VALUE }
+            }
+        }
+        sortedEntries
             .groupBy { it.entry.category }
             .toSortedMap(compareBy { it.ordinal })
     }
@@ -876,6 +911,10 @@ fun LabsScreen(
     }
 
     val onEntryClick: (LabEntry) -> Unit = { entry ->
+        val entryKey = entry.key()
+        LabsRegistry.recordUse(context, entryKey)
+        recents = LabsRegistry.loadRecents(context)
+        usageCounts = LabsRegistry.loadUsageCounts(context)
         val custom = entry.custom
         val plugin = entry.plugin
         when {
@@ -1027,7 +1066,7 @@ fun LabsScreen(
                 focusedBorderColor = OmniTokens.brandPrimary(),
                 unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant
             ),
-            placeholder = { Text(stringResource(R.string.labs_search_hint)) },
+            placeholder = { Text("Search tools, features, or actions...") },
             leadingIcon = {
                 Icon(
                     Icons.Outlined.Search,
@@ -1048,6 +1087,166 @@ fun LabsScreen(
                 null
             }
         )
+
+        // Material 3 Category, Status/Sort, and Recent filter rows — collapse on scroll down, expand on scroll up.
+        var showFilterRows by remember { mutableStateOf(true) }
+        LaunchedEffect(isGridView, listState, gridState) {
+            var prevIndex = if (isGridView) gridState.firstVisibleItemIndex else listState.firstVisibleItemIndex
+            var prevOffset = if (isGridView) gridState.firstVisibleItemScrollOffset else listState.firstVisibleItemScrollOffset
+            androidx.compose.runtime.snapshotFlow {
+                if (isGridView) {
+                    gridState.firstVisibleItemIndex to gridState.firstVisibleItemScrollOffset
+                } else {
+                    listState.firstVisibleItemIndex to listState.firstVisibleItemScrollOffset
+                }
+            }.collect { (index, offset) ->
+                if (index == 0 && offset <= 12) {
+                    showFilterRows = true
+                } else {
+                    val scrolledDown = index > prevIndex || (index == prevIndex && offset > prevOffset + 24)
+                    val scrolledUp = index < prevIndex || (index == prevIndex && offset + 24 < prevOffset)
+                    if (scrolledDown) {
+                        showFilterRows = false
+                    } else if (scrolledUp) {
+                        showFilterRows = true
+                    }
+                }
+                prevIndex = index
+                prevOffset = offset
+            }
+        }
+
+        val recentRows = remember(recents, visibleEntries, context) {
+            val byKey = visibleEntries.associateBy { it.key() }
+            recents.mapNotNull { id ->
+                val e = byKey[id] ?: return@mapNotNull null
+                val lbl = e.labelString ?: if (e.labelRes != 0) context.getString(e.labelRes) else ""
+                e to lbl
+            }.take(6)
+        }
+
+        androidx.compose.animation.AnimatedVisibility(
+            visible = showFilterRows,
+            enter = androidx.compose.animation.expandVertically() + androidx.compose.animation.fadeIn(),
+            exit = androidx.compose.animation.shrinkVertically() + androidx.compose.animation.fadeOut()
+        ) {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                // Material 3 Category Filter Chips (9 functional categories)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState())
+                        .padding(horizontal = 16.dp, vertical = 2.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    FilterChip(
+                        selected = selectedCategory == null,
+                        onClick = { selectedCategoryName = null },
+                        label = { Text("All (${visibleEntries.size})") }
+                    )
+                    LabCategory.entries.forEach { cat ->
+                        val count = categoryCounts[cat] ?: 0
+                        if (count > 0) {
+                            FilterChip(
+                                selected = selectedCategory == cat,
+                                onClick = {
+                                    selectedCategoryName = if (selectedCategory == cat) null else cat.name
+                                },
+                                label = { Text("${cat.title} ($count)") }
+                            )
+                        }
+                    }
+                }
+
+                // Material 3 Status Filters & Sort Options
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState())
+                        .padding(horizontal = 16.dp, vertical = 2.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    LabStatusFilter.entries.forEach { filter ->
+                        FilterChip(
+                            selected = statusFilter == filter,
+                            onClick = { statusFilter = filter },
+                            leadingIcon = if (filter == LabStatusFilter.FAVORITES) {
+                                {
+                                    Icon(
+                                        imageVector = Icons.Filled.Star,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                }
+                            } else null,
+                            label = { Text(filter.label) }
+                        )
+                    }
+                    Box {
+                        FilterChip(
+                            selected = sortOption != LabSortOption.DEFAULT,
+                            onClick = { showSortMenu = true },
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = Icons.Outlined.FilterList,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            },
+                            label = { Text("Sort: ${sortOption.label}") }
+                        )
+                        DropdownMenu(
+                            expanded = showSortMenu,
+                            onDismissRequest = { showSortMenu = false }
+                        ) {
+                            LabSortOption.entries.forEach { opt ->
+                                DropdownMenuItem(
+                                    text = { Text(opt.label) },
+                                    onClick = {
+                                        sortOption = opt
+                                        showSortMenu = false
+                                    }
+                                )
+                            }
+                        }
+                    }
+                }
+
+                // Recently Used quick-access strip
+                if (recentRows.isNotEmpty() && query.isBlank() && selectedCategory == null && statusFilter == LabStatusFilter.ALL) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState())
+                            .padding(horizontal = 16.dp, vertical = 4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "Recent:",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        recentRows.forEach { (recentEntry, recentLabel) ->
+                            FilterChip(
+                                selected = false,
+                                onClick = { onEntryClick(recentEntry) },
+                                leadingIcon = {
+                                    Icon(
+                                        imageVector = recentEntry.icon,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                },
+                                label = { Text(recentLabel, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                            )
+                        }
+                    }
+                }
+            }
+        }
 
         var hideDefaultInstallerBanner by remember {
             mutableStateOf(prefs.getBoolean("labs_hide_default_installer_banner", false))
@@ -1193,7 +1392,7 @@ fun LabsScreen(
                             start = 16.dp,
                             top = 10.dp,
                             end = 16.dp,
-                            bottom = bottomPadding + 8.dp
+                            bottom = bottomPadding + 24.dp
                         ),
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -1249,6 +1448,10 @@ fun LabsScreen(
                                         isActive = (entry.detail?.let { it in active } == true) ||
                                             (plugin?.installed == true && plugin.enabled),
                                         isBusy = plugin != null && busyPluginId == plugin.id,
+                                        isFavorite = entry.key() in favorites,
+                                        onToggleFavorite = {
+                                            favorites = LabsRegistry.toggleFavorite(context, entry.key())
+                                        },
                                         modifier = entry.detail?.let {
                                             Modifier.televisionReturnFocus(it)
                                         } ?: Modifier,
@@ -1282,7 +1485,7 @@ fun LabsScreen(
                             start = 16.dp,
                             top = 10.dp,
                             end = 16.dp,
-                            bottom = bottomPadding + 8.dp
+                            bottom = bottomPadding + 24.dp
                         ),
                         verticalArrangement = Arrangement.spacedBy(13.dp)
                     ) {
@@ -1996,15 +2199,63 @@ private fun isOmniShizukuDefaultInstaller(context: Context): Boolean =
     }.getOrDefault(false)
 
 private fun openDefaultAppsSettings(context: Context) {
-    val intents = buildList {
-        add(Intent(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            add(
-                Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
-                    .setData(Uri.parse("package:${context.packageName}"))
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+        !context.packageManager.canRequestPackageInstalls()
+    ) {
+        val unknownSourcesIntent = Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES)
+            .setData(Uri.parse("package:${context.packageName}"))
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        if (runCatching { context.startActivity(unknownSourcesIntent); true }.getOrDefault(false)) {
+            Toast.makeText(
+                context,
+                "Allow 'Install unknown apps' for OmniShizuku first",
+                Toast.LENGTH_LONG
+            ).show()
+            return
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    val currentDefaultPkg = runCatching {
+        val apkIntent = Intent(Intent.ACTION_VIEW).apply {
+            addCategory(Intent.CATEGORY_DEFAULT)
+            setDataAndType(
+                Uri.parse("content://storage/emulated/0/omnishizuku-package.apk"),
+                "application/vnd.android.package-archive"
             )
         }
+        context.packageManager
+            .resolveActivity(apkIntent, PackageManager.MATCH_DEFAULT_ONLY)
+            ?.activityInfo
+            ?.packageName
+    }.getOrNull()
+
+    val targetPkg = if (!currentDefaultPkg.isNullOrBlank() &&
+        currentDefaultPkg != context.packageName &&
+        currentDefaultPkg != "android"
+    ) {
+        Toast.makeText(
+            context,
+            "Open 'Open by default' → Clear defaults, then pick OmniShizuku (Always) when opening an APK",
+            Toast.LENGTH_LONG
+        ).show()
+        currentDefaultPkg
+    } else {
+        Toast.makeText(
+            context,
+            "Open an .apk file and select OmniShizuku → Always to set it as default installer",
+            Toast.LENGTH_LONG
+        ).show()
+        context.packageName
+    }
+
+    val intents = buildList {
+        add(
+            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
+                .setData(Uri.parse("package:$targetPkg"))
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        )
+        add(Intent(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
     for (intent in intents) {
         if (runCatching { context.startActivity(intent); true }.getOrDefault(false)) return
@@ -2147,7 +2398,7 @@ private fun LabPlugin.asLabEntry(): LabEntry {
         "call recorder" in keyLower
     return LabEntry(
         icon = resolvedIcon,
-        category = LabCategory.PLUGINS,
+        category = LabCategory.PLUGINS_EXTENSIONS,
         searchTerms = "$name $description ${definition.packageName.orEmpty()} ${definition.category} plugin ${if (installed) "installed" else "installable"}",
         labelString = name,
         plugin = this,
@@ -2161,7 +2412,7 @@ private fun CustomLabEntry.asLabEntry(): LabEntry = LabEntry(
         CustomLabAction.URL -> Icons.Outlined.Public
         CustomLabAction.SHELL -> Icons.Outlined.Terminal
     },
-    category = LabCategory.MY_SERVICES,
+    category = LabCategory.AUTOMATION,
     searchTerms = "$label $description $target ${action.name.lowercase()} custom service",
     labelString = label,
     custom = this
@@ -2311,6 +2562,8 @@ private fun LabGridCard(
     categoryLabel: String,
     isActive: Boolean,
     isBusy: Boolean = false,
+    isFavorite: Boolean = false,
+    onToggleFavorite: () -> Unit = {},
     onClick: () -> Unit,
     onLongClick: () -> Unit = {},
     modifier: Modifier = Modifier
@@ -2366,6 +2619,17 @@ private fun LabGridCard(
                 ) {
                     if (entry.isBeta) {
                         LabBetaBadge()
+                    }
+                    IconButton(
+                        onClick = onToggleFavorite,
+                        modifier = Modifier.size(22.dp)
+                    ) {
+                        Icon(
+                            imageVector = if (isFavorite) Icons.Filled.Star else Icons.Outlined.StarBorder,
+                            contentDescription = if (isFavorite) "Remove favorite" else "Add favorite",
+                            modifier = Modifier.size(16.dp),
+                            tint = if (isFavorite) OmniTokens.brandPrimary() else MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     }
                     if (isBusy) {
                         OmniCircularProgress(

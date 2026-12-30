@@ -567,7 +567,7 @@ internal fun DolphyNfcPanel(context: Context) {
     }
     val ndefHex = remember(ndefBytes) { ndefBytes.joinToString(" ") { "%02X".format(it) } }
     val decodedHexAscii = remember(rawHexInput) {
-        val bytes = rawHexInput.trim().split(Regex("\\s+")).mapNotNull { it.removePrefix("0x").toIntOrNull(16)?.toByte() }.toByteArray()
+        val bytes = rawHexInput.trim().split(DOLPHY_HEX_SPLIT_REGEX).mapNotNull { it.removePrefix("0x").toIntOrNull(16)?.toByte() }.toByteArray()
         if (bytes.isEmpty()) "Invalid hex"
         else bytes.map { b -> val c = b.toInt() and 0xFF; if (c in 32..126) c.toChar() else '.' }.joinToString("")
     }
@@ -934,4 +934,8 @@ internal fun DolphyIrTab(context: Context) {
             }
         }
     }
+}
+
+private val DOLPHY_HEX_SPLIT_REGEX by lazy(LazyThreadSafetyMode.PUBLICATION) {
+    Regex("\\s+")
 }

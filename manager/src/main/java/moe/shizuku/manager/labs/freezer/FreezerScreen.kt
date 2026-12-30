@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -852,7 +853,7 @@ private fun FreezerAppsTab(
                     }
                 }
             } else {
-                items(apps, key = { it.packageName }) { app ->
+                itemsIndexed(apps, key = { index, app -> "${app.packageName}#$index" }) { _, app ->
                     val isSelected = app.packageName in selectedPackages
                     Card(
                         shape = RoundedCornerShape(16.dp),
@@ -1033,7 +1034,7 @@ private fun FreezerFrozenTab(
         } else {
             val fmt = remember { SimpleDateFormat("MMM d, HH:mm", Locale.getDefault()) }
             LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(frozenApps, key = { it.packageName }) { app ->
+                itemsIndexed(frozenApps, key = { index, app -> "${app.packageName}#$index" }) { _, app ->
                     val ts = recentMap[app.packageName]
                     Card(
                         shape = RoundedCornerShape(14.dp),
@@ -1237,7 +1238,7 @@ private fun FreezerRecoveryTab(
                 }
             }
         }
-        items(disabledApps, key = { it.packageName }) { app ->
+        itemsIndexed(disabledApps, key = { index, app -> "${app.packageName}#$index" }) { _, app ->
                 Card(
                     shape = RoundedCornerShape(14.dp),
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),

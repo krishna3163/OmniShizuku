@@ -77,6 +77,7 @@ android {
     namespace = 'moe.shizuku.manager'
     defaultConfig {
         def isShizukuCompat = project.findProperty('shizukuCompat')?.toString()?.toBoolean() ?: false
+        def includeDolphy = !(project.findProperty('excludeDolphy')?.toString()?.toBoolean() ?: false)
         applicationId isShizukuCompat ? "moe.shizuku.privileged.api" : "com.krishna.omnishizuku"
         versionCode rootProject.ext.versionCode
         versionName rootProject.ext.versionName
@@ -92,6 +93,7 @@ android {
         buildConfigField "String", "BUILD_CHANNEL", "\"${resolvedChannel}\""
         buildConfigField "String", "GITHUB_REPO_URL", "\"https://github.com/krishna3163/OmniShizuku\""
         buildConfigField "boolean", "SHIZUKU_COMPAT_BUILD", "${isShizukuCompat}"
+        buildConfigField "boolean", "DOLPHY_INCLUDED", "${includeDolphy}"
         manifestPlaceholders = [
             glitchtipRelease: "${versionName}+${versionCode}",
             glitchtipEnvironment: resolvedChannel.toLowerCase(java.util.Locale.ROOT),
@@ -215,8 +217,9 @@ afterEvaluate {
             def versionName = rootProject.ext.versionName
             def versionPrefix = versionName.startsWith("v") ? versionName : "v${versionName}"
             def compatTag = (project.findProperty('shizukuCompat')?.toString()?.toBoolean() ?: false) ? "-shizukuCompat" : ""
+            def dolphyTag = (project.findProperty('excludeDolphy')?.toString()?.toBoolean() ?: false) ? "-lite" : ""
             def apkDirProvider = layout.buildDirectory.dir("outputs/apk/${buildType}")
-            def outApkFile = rootProject.layout.projectDirectory.file("out/apk/omnishizuku-${versionPrefix}${compatTag}-${buildType}.apk")
+            def outApkFile = rootProject.layout.projectDirectory.file("out/apk/omnishizuku-${versionPrefix}${compatTag}${dolphyTag}-${buildType}.apk")
             inputs.files(apkDirProvider.map { fileTree(it) { include '*.apk' } })
             outputs.file(outApkFile)
             if (buildType == 'release') {
@@ -297,7 +300,9 @@ dependencies {
     implementation project(':common')
     implementation project(':tasker')
     implementation project(':database')
-    implementation project(':dolphy')
+    if (!(project.findProperty('excludeDolphy')?.toString()?.toBoolean() ?: false)) {
+        implementation project(':dolphy')
+    }
     coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.1.5'
     compileOnly project(':nightdog')
     testImplementation project(':nightdog')

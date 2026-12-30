@@ -176,7 +176,7 @@ fun PrivateDnsScreen(
                 }
 
                 item {
-                    DnsHealthCard(report = healthReport)
+                    DnsHealthCard(report = healthReport, loading = loading)
                 }
 
                 applyStatusBanner?.let { banner ->
@@ -396,7 +396,7 @@ private fun providerVisual(preset: DnsPreset): Pair<ImageVector, Color> {
 }
 
 @Composable
-private fun DnsHealthCard(report: PrivateDnsManager.HealthReport?) {
+private fun DnsHealthCard(report: PrivateDnsManager.HealthReport?, loading: Boolean = false) {
     Surface(
         shape = RoundedCornerShape(22.dp),
         border = BorderStroke(1.dp, Color(0xFF60A5FA).copy(alpha = 0.45f)),
@@ -433,6 +433,25 @@ private fun DnsHealthCard(report: PrivateDnsManager.HealthReport?) {
                     tint = Color(0xFF60A5FA),
                     modifier = Modifier.size(18.dp)
                 )
+            }
+
+            if (report == null && loading) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(16.dp),
+                        strokeWidth = 2.dp,
+                        color = Color(0xFF60A5FA)
+                    )
+                    Text(
+                        "Reading system DNS settings and running probes…",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Color.White.copy(alpha = 0.85f)
+                    )
+                }
+                return@Column
             }
 
             if (report == null) {

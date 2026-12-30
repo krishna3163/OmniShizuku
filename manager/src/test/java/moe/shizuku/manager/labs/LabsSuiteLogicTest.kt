@@ -61,9 +61,9 @@ class LabsSuiteLogicTest {
     }
 
     @Test
-    fun quickSettingsCatalog_contains12DistinctNativeTiles() {
-        assertEquals(12, QuickSettingsCatalog.ALL_LABS_TILES.size)
-        assertEquals(12, QuickSettingsCatalog.ALL_LABS_TILES.map { it.id }.toSet().size)
-        assertEquals(12, QuickSettingsCatalog.ALL_LABS_TILES.map { it.serviceClassName }.toSet().size)
+    fun quickSettingsCatalog_contains14DistinctNativeTiles() {
+        assertEquals(14, QuickSettingsCatalog.ALL_LABS_TILES.size)
+        assertEquals(14, QuickSettingsCatalog.ALL_LABS_TILES.map { it.id }.toSet().size)
+        assertEquals(14, QuickSettingsCatalog.ALL_LABS_TILES.map { it.serviceClassName }.toSet().size)
     }
 }

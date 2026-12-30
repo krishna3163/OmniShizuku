@@ -221,8 +221,7 @@ fun ModularPluginHostScreen(
                 }
             }
 
-            if (pluginState?.definition?.componentClassName != null) {
-                val bundled = requireNotNull(pluginState)
+            pluginState?.takeIf { it.definition.componentClassName != null }?.let { bundled ->
                 OmniExpressiveCard(modifier = Modifier.fillMaxWidth()) {
                     OmniSwitchRow(
                         title = "Launch access",

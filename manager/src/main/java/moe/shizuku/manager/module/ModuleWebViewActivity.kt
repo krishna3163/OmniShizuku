@@ -149,8 +149,6 @@ class ModuleWebViewActivity : AppActivity() {
         Shizuku.addBinderDeadListener(binderDeadListener)
         Shizuku.addRequestPermissionResultListener(permissionResultListener)
 
-        connectionState = computeConnectionState()
-
         setContent {
             var reportedFullyDrawn by remember { mutableStateOf(false) }
             val reportDrawnOnce = {
@@ -158,6 +156,10 @@ class ModuleWebViewActivity : AppActivity() {
                     reportedFullyDrawn = true
                     runCatching { reportFullyDrawn() }
                 }
+            }
+            androidx.compose.runtime.LaunchedEffect(Unit) {
+                reportDrawnOnce()
+                connectionState = withContext(Dispatchers.IO) { computeConnectionState() }
             }
             val trusted = ModuleSettings.isModuleTrusted(module.id)
             val webNetworkAllowed = ModuleSettings.canUseWebNetwork(module)
@@ -355,7 +357,10 @@ class ModuleWebViewActivity : AppActivity() {
         if (binder == null || !Shizuku.pingBinder()) {
             return AxPluginConnectionState.SHIZUKU_UNAVAILABLE
         }
-        if (Shizuku.checkSelfPermission() != PackageManager.PERMISSION_GRANTED) {
+        val hasPermission = runCatching {
+            Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED
+        }.getOrDefault(false)
+        if (!hasPermission) {
             return AxPluginConnectionState.PERMISSION_DENIED
         }
         return AxPluginConnectionState.CONNECTED

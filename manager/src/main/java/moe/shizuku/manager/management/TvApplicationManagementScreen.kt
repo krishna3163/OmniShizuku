@@ -36,6 +36,7 @@ import androidx.core.graphics.drawable.toBitmap
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.tv.material3.ClickableSurfaceDefaults as TvClickableSurfaceDefaults
 import androidx.tv.material3.ExperimentalTvMaterial3Api
 import androidx.tv.material3.MaterialTheme as TvMaterialTheme
@@ -110,7 +111,7 @@ fun TvApplicationManagementScreen(
                 horizontalArrangement = Arrangement.spacedBy(16.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                items(packages, key = { pkg -> pkg.packageName }) { pkg ->
+                itemsIndexed(packages, key = { index, pkg -> "${pkg.packageName}#$index" }) { _, pkg ->
                     TvAppCard(
                         packageInfo = pkg,
                         tick = tick,
