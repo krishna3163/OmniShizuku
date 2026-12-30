@@ -9,10 +9,14 @@ import android.content.Intent
 import android.location.Geocoder
 import android.provider.Settings
 import android.view.MotionEvent
+import android.view.ViewGroup
 import android.webkit.JavascriptInterface
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import moe.shizuku.manager.labs.common.LabOperationEngine
+import moe.shizuku.manager.labs.common.LabOperationResult
+import moe.shizuku.manager.labs.common.LabToolId
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
@@ -242,15 +246,24 @@ fun LocationSimulationScreen(
                         OutlinedButton(
                             onClick = {
                                 scope.launch {
-                                    val granted = withContext(Dispatchers.IO) {
-                                        LabsShellHelper.runShizukuShell(
-                                            "appops set ${context.packageName} android:mock_location allow"
-                                        )
-                                    }
-                                    mockGrantStatus = if (granted) {
-                                        "Mock location permission granted via Shizuku."
-                                    } else {
-                                        "Shizuku not running — pick OmniShizuku in Developer Options."
+                                    val pkg = context.packageName
+                                    val cmd = "appops set $pkg android:mock_location allow || cmd appops set --user 0 $pkg android:mock_location allow"
+                                    val res = LabOperationEngine.runPrivilegedShell(
+                                        context = context,
+                                        toolId = LabToolId.LOCATION_SIMULATION,
+                                        action = "Grant mock location",
+                                        target = pkg,
+                                        command = cmd
+                                    )
+                                    mockGrantStatus = when (res) {
+                                        is LabOperationResult.Success -> "Mock location permission granted via Shizuku."
+                                        is LabOperationResult.Failure -> {
+                                            if (!LabsShellHelper.isShizukuAlive()) {
+                                                "Shizuku not running — pick OmniShizuku in Developer Options."
+                                            } else {
+                                                res.message
+                                            }
+                                        }
                                     }
                                 }
                             },
@@ -628,6 +641,11 @@ private fun OsmMapPickerCard(
 
     val webView = remember(context) {
         WebView(context).apply {
+            layoutParams = ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+            )
+            setBackgroundColor(android.graphics.Color.parseColor("#E8ECEF"))
             settings.javaScriptEnabled = true
             settings.domStorageEnabled = true
             settings.cacheMode = WebSettings.LOAD_DEFAULT
@@ -761,24 +779,39 @@ private fun buildLeafletHtml(initialLat: Double, initialLon: Double, showMarker:
         <head>
           <meta charset="utf-8" />
           <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-          <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" />
+          <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
           <style>
-            html, body, #map { height: 100%; width: 100%; margin: 0; padding: 0; background: #e8ecef; }
+            html, body, #map { height: 100vh; min-height: 260px; width: 100%; margin: 0; padding: 0; background: #e8ecef; }
           </style>
         </head>
         <body>
           <div id="map"></div>
-          <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+          <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
           <script>
-            if (typeof L === 'undefined') {
-              document.getElementById('map').innerHTML = '<div style="padding:16px;font-family:sans-serif;color:#444;">Map library could not load. Check internet connection.</div>';
-            } else {
+            function initOmniMap() {
+              if (typeof L === 'undefined') {
+                document.getElementById('map').innerHTML = '<div style="padding:16px;font-family:sans-serif;color:#444;">Map library could not load. Check internet connection.</div>';
+                return;
+              }
               var map = L.map('map', { zoomControl: true }).setView([$latStr, $lonStr], ${if (showMarker) 13 else 11});
+              var osm = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                maxZoom: 19,
+                attribution: '&copy; OpenStreetMap'
+              });
               var carto = L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
                 maxZoom: 19,
                 subdomains: 'abcd',
                 attribution: '&copy; OpenStreetMap &copy; CARTO'
-              }).addTo(map);
+              });
+              var switchedToOsm = false;
+              carto.on('tileerror', function() {
+                if (!switchedToOsm) {
+                  switchedToOsm = true;
+                  map.removeLayer(carto);
+                  osm.addTo(map);
+                }
+              });
+              carto.addTo(map);
               var marker = null;
               function placeMarker(lat, lon) {
                 if (!marker) {
@@ -800,6 +833,16 @@ private fun buildLeafletHtml(initialLat: Double, initialLon: Double, showMarker:
                   map.setView([lat, lon], Math.max(map.getZoom(), 12), { animate: true });
                 }
               };
+              setTimeout(function() { map.invalidateSize(); }, 250);
+            }
+            if (typeof L === 'undefined') {
+              var s = document.createElement('script');
+              s.src = 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js';
+              s.onload = initOmniMap;
+              s.onerror = initOmniMap;
+              document.head.appendChild(s);
+            } else {
+              initOmniMap();
             }
           </script>
         </body>
