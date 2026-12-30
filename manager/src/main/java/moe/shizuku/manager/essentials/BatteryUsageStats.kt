@@ -208,12 +208,13 @@ object BatteryUsageReader {
 
         for (line in lines) {
             val uidHeader = PACKAGE_IN_UID_SECTION_REGEX.find(line)
+            val activeUid = currentUidKey
             if (uidHeader != null && !line.trimStart().startsWith("Uid ")) {
                 currentUidKey = uidHeader.groupValues[1]
-            } else if (currentUidKey != null && !uidPackages.containsKey(currentUidKey!!)) {
+            } else if (activeUid != null && !uidPackages.containsKey(activeUid)) {
                 val pkgMatch = UID_APK_OR_PROC_REGEX.find(line) ?: UID_SERVICE_REGEX.find(line)
                 if (pkgMatch != null) {
-                    uidPackages[currentUidKey!!] = pkgMatch.groupValues[1]
+                    uidPackages[activeUid] = pkgMatch.groupValues[1]
                 }
             }
         }
@@ -285,19 +286,21 @@ object BatteryUsageReader {
         val cappedDeepSleepMs = fallbackDeepSleepMs.coerceIn(0L, screenOffMs)
         val heldAwakeMs = (screenOffMs - cappedDeepSleepMs).coerceAtLeast(0L)
 
-        val screenOnMah = if (amountOnPct != null && capacityMah != null && capacityMah > 0) {
-            ((amountOnPct!! / 100f) * capacityMah).roundToInt()
+        val onPct = amountOnPct
+        val offPct = amountOffPct
+        val screenOnMah = if (onPct != null && capacityMah != null && capacityMah > 0) {
+            ((onPct / 100f) * capacityMah).roundToInt()
         } else null
-        val screenOffMah = if (amountOffPct != null && capacityMah != null && capacityMah > 0) {
-            ((amountOffPct!! / 100f) * capacityMah).roundToInt()
+        val screenOffMah = if (offPct != null && capacityMah != null && capacityMah > 0) {
+            ((offPct / 100f) * capacityMah).roundToInt()
         } else null
 
-        val activeDrainPerHour = if (amountOnPct != null && screenOnMs > 60_000L) {
-            amountOnPct!! / (screenOnMs / 3_600_000f)
+        val activeDrainPerHour = if (onPct != null && screenOnMs > 60_000L) {
+            onPct / (screenOnMs / 3_600_000f)
         } else fallbackDrain.screenOnPercentPerHour
 
-        val idleDrainPerHour = if (amountOffPct != null && screenOffMs > 60_000L) {
-            amountOffPct!! / (screenOffMs / 3_600_000f)
+        val idleDrainPerHour = if (offPct != null && screenOffMs > 60_000L) {
+            offPct / (screenOffMs / 3_600_000f)
         } else fallbackDrain.screenOffPercentPerHour
 
         val totalPct = ((amountOnPct ?: 0f) + (amountOffPct ?: 0f)).takeIf { it > 0f }
@@ -311,10 +314,11 @@ object BatteryUsageReader {
             .take(15)
             .map { (uid, mah) ->
                 val pkg = uidPackages[uid] ?: uidPackageResolver(uid) ?: uid
+                val sysLabel = SYSTEM_UID_LABELS[uid]
                 val label = when {
-                    SYSTEM_UID_LABELS.containsKey(uid) && !pkg.contains(".") -> SYSTEM_UID_LABELS[uid]!!
+                    sysLabel != null && !pkg.contains(".") -> sysLabel
                     pkg.contains(".") -> packageLabelResolver(pkg)
-                    else -> SYSTEM_UID_LABELS[uid] ?: uid
+                    else -> sysLabel ?: uid
                 }
                 AppBatteryUsage(
                     packageName = if (pkg.contains(".")) pkg else label,

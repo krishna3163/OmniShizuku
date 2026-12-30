@@ -59,11 +59,15 @@ object MultiSourceAppUpdateChecker {
         if (installedByPkg.isEmpty()) return@withContext emptyList()
 
         val nameByPkg = knownEntries
-            .filter { !it.packageName.isNullOrBlank() }
-            .associate { it.packageName!! to it.name }
+            .mapNotNull { entry -> entry.packageName?.takeIf { it.isNotBlank() }?.let { it to entry.name } }
+            .toMap()
         val repoByPkg = knownEntries
-            .filter { !it.packageName.isNullOrBlank() && it.repoFullName.isNotBlank() }
-            .associate { it.packageName!! to it.repoFullName }
+            .mapNotNull { entry ->
+                val pkg = entry.packageName?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+                if (entry.repoFullName.isBlank()) return@mapNotNull null
+                pkg to entry.repoFullName
+            }
+            .toMap()
 
         coroutineScope {
             val krishnaDeferred = async { fetchTextOrNull(URL_KRISHNA_RELEASES_JSON) }

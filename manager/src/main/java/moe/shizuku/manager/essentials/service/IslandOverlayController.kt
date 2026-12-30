@@ -267,8 +267,9 @@ private fun IslandPill(
         }
     }
 
+    val mediaSnapshot = snap.media
     val mediaTitle = when {
-        config.media && snap.media != null -> snap.media!!.title
+        config.media && mediaSnapshot != null -> mediaSnapshot.title
         demoMode -> "Dynamic Island Active"
         else -> ""
     }
@@ -354,9 +355,10 @@ private fun IslandPill(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                if (!media?.artist.isNullOrBlank()) {
+                val artist = media?.artist
+                if (!artist.isNullOrBlank()) {
                     Text(
-                        text = media!!.artist,
+                        text = artist,
                         color = Color(0xFFB0B0B0),
                         fontSize = 12.sp,
                         maxLines = 1,
