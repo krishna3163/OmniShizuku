@@ -313,8 +313,8 @@ object ModuleCatalog {
             }
         }
 
-    private const val MAX_TEXT_RESPONSE_BYTES = 4L * 1024L * 1024L
-    private const val MAX_DOWNLOAD_BYTES = 8L * 1024L * 1024L
+    private const val MAX_TEXT_RESPONSE_BYTES = 2L * 1024L * 1024L
+    private const val MAX_DOWNLOAD_BYTES = 4L * 1024L * 1024L
 
     /** The bytes of an asset. A module is a few hundred kilobytes at most, so it is held whole. */
     suspend fun download(url: String): ByteArray =

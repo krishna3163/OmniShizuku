@@ -424,13 +424,17 @@ object LabPluginManager {
                 val owner = repo.substringBefore('/')
                 val repoName = repo.substringAfter('/')
                 val id = plugin.moduleId?.takeIf { it.isNotBlank() } ?: repoName
-                val result = ModuleInstaller.getInstance().installModule(
-                    context = context,
-                    moduleId = id,
-                    owner = owner,
-                    repo = repoName,
-                    onLog = onStatus
-                )
+                val result = runCatching {
+                    ModuleInstaller.getInstance().installModule(
+                        context = context,
+                        moduleId = id,
+                        owner = owner,
+                        repo = repoName,
+                        onLog = onStatus
+                    )
+                }.getOrElse { err ->
+                    Result.failure(err)
+                }
                 return@withContext result.fold(
                     onSuccess = { mod -> PreparedPluginScan.InstalledDirectly("${mod.name} module scanned and installed.", true) },
                     onFailure = { err -> PreparedPluginScan.Error(err.message ?: "Module install failed.") }
@@ -827,6 +831,9 @@ object LabPluginManager {
         }
         is PluginOperationResult.NeedsUserAction -> {
             result.intent?.let { intent ->
+                if (context !is android.app.Activity) {
+                    intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
                 runCatching { context.startActivity(intent) }
             }
             // Return a message indicating user action is needed
