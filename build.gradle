@@ -13,36 +13,57 @@ idea.module {
     excludeDirs += file('out')
 }
 
-subprojects {
-    def applySecurityResolutions = { Strategy ->
-        Strategy.force(
-            'org.bouncycastle:bcprov-jdk18on:1.86',
-            'org.bouncycastle:bcpkix-jdk18on:1.87',
-            'org.bouncycastle:bcutil-jdk18on:1.86',
-            'org.jdom:jdom2:2.0.6.1',
-            'org.bitbucket.b_c:jose4j:0.9.7',
-            'org.apache.commons:commons-compress:1.27.1',
-            'org.apache.commons:commons-lang3:3.21.0',
-            'org.apache.httpcomponents:httpclient:4.5.14',
-            'com.google.guava:guava:33.8.0-jre',
-            'org.json:json:20260814'
-        )
-        Strategy.eachDependency { details ->
-            if (details.requested.group == 'io.netty' &&
-                (details.requested.version == null || details.requested.version.startsWith('4.1.'))) {
-                details.useVersion('4.1.141.Final')
-                details.because('Align Netty 4.1.x artifacts to patched release for CVE remediation')
+def applySecurityResolutions = { Strategy ->
+    Strategy.force(
+        'org.bouncycastle:bcprov-jdk18on:1.86',
+        'org.bouncycastle:bcpkix-jdk18on:1.87',
+        'org.bouncycastle:bcutil-jdk18on:1.86',
+        'org.jdom:jdom2:2.0.6.1',
+        'org.bitbucket.b_c:jose4j:0.9.7',
+        'org.apache.commons:commons-compress:1.27.1',
+        'org.apache.commons:commons-lang3:3.21.0',
+        'org.apache.httpcomponents:httpclient:4.5.14',
+        'org.json:json:20260814'
+    )
+    Strategy.eachDependency { details ->
+        if (details.requested.group == 'com.google.guava' && details.requested.name == 'guava') {
+            def reqVer = details.requested.version ?: ''
+            if (reqVer.endsWith('-android')) {
+                details.useVersion('33.7.2-android')
+                details.because('Pin Guava Android variant to patched release for Dependabot CVE remediation')
+            } else {
+                details.useVersion('33.8.0-jre')
+                details.because('Pin Guava JRE variant to patched release for Dependabot CVE remediation')
             }
         }
+        if (details.requested.group == 'io.netty' &&
+            (details.requested.version == null || details.requested.version.startsWith('4.1.'))) {
+            details.useVersion('4.1.141.Final')
+            details.because('Align Netty 4.1.x artifacts to patched release for CVE remediation')
+        }
     }
-    buildscript.configurations.classpath.resolutionStrategy { strategy ->
+}
+
+buildscript.configurations.configureEach {
+    resolutionStrategy { strategy ->
         applySecurityResolutions(strategy)
+    }
+}
+
+allprojects {
+    buildscript.configurations.configureEach {
+        resolutionStrategy { strategy ->
+            applySecurityResolutions(strategy)
+        }
     }
     configurations.configureEach {
         resolutionStrategy { strategy ->
             applySecurityResolutions(strategy)
         }
     }
+}
+
+subprojects {
     plugins.withId("com.android.base") {
         android {
             compileSdk = 37
