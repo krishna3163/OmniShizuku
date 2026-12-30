@@ -964,7 +964,7 @@ fun UnifiedStoreDetailSheet(
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    items(photos) { photoUrl ->
+                    items(photos, key = { it }) { photoUrl ->
                         AsyncImage(
                             model = photoUrl,
                             contentDescription = null,

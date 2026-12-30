@@ -10,15 +10,15 @@ class NavigationGesturePrefs private constructor(
 
     companion object {
         private const val RES_NAME = "navigation_gesture_prefs"
+        @Volatile
         private var INSTANCE: NavigationGesturePrefs? = null
 
         fun getInstance(context: Context): NavigationGesturePrefs {
-            if (INSTANCE == null) {
-                INSTANCE = NavigationGesturePrefs(
-                    context.getSharedPreferences(RES_NAME, Context.MODE_PRIVATE)
-                )
+            return INSTANCE ?: synchronized(this) {
+                INSTANCE ?: NavigationGesturePrefs(
+                    context.applicationContext.getSharedPreferences(RES_NAME, Context.MODE_PRIVATE)
+                ).also { INSTANCE = it }
             }
-            return INSTANCE!!
         }
     }
 

@@ -108,8 +108,9 @@ fun OmniAiChatScreen(
     fun sendMessage(text: String) {
         val cleaned = text.trim()
         if (cleaned.isEmpty() || isStreaming) return
-        val fullUserText = if (!attachedLog.isNullOrBlank()) {
-            "$cleaned\n\n---\nSanitized diagnostic context:\n${DiagnosticPrivacyFilter.sanitizeLogs(attachedLog!!)}"
+        val logSnapshot = attachedLog
+        val fullUserText = if (!logSnapshot.isNullOrBlank()) {
+            "$cleaned\n\n---\nSanitized diagnostic context:\n${DiagnosticPrivacyFilter.sanitizeLogs(logSnapshot)}"
         } else {
             cleaned
         }
