@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="usb_ir_permission_denied_title">Доступ USB отклонён</string>
+    <string name="usb_ir_permission_denied_desc">Dolphy нужен доступ USB для ИК-донгла (%1$s). Нажмите Повторить и разрешите доступ.</string>
+    <string name="usb_ir_failed_title">ИК-донгл не готов</string>
+    <string name="usb_ir_failed_desc">Android разрешил доступ USB, но донгл не запустился (%1$s). %2$s. Отключите его, подключите снова и нажмите Повторить.</string>
+    <string name="usb_ir_unsupported_title">Устройство USB не поддерживается</string>
+    <string name="usb_ir_unsupported_desc">%1$s (%2$s) не может отправлять ИК в Dolphy. Поддерживаемые донглы: ZaZa / Tiqiaa / Tview и ElkSmart / Ocrustar.</string>
+    <string name="usb_ir_retry">Повторить</string>
+</resources>

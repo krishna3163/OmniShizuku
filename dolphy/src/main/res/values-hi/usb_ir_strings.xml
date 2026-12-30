@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="usb_ir_permission_denied_title">USB अनुमति अस्वीकृत</string>
+    <string name="usb_ir_permission_denied_desc">IR डोंगल (%1$s) का उपयोग करने के लिए Dolphy को USB पहुंच चाहिए। फिर कोशिश करें पर टैप करें और पहुंच दें।</string>
+    <string name="usb_ir_failed_title">IR डोंगल तैयार नहीं है</string>
+    <string name="usb_ir_failed_desc">Android ने USB पहुंच दी, लेकिन डोंगल शुरू नहीं हुआ (%1$s)। %2$s। इसे निकालें, दोबारा लगाएं और फिर कोशिश करें पर टैप करें।</string>
+    <string name="usb_ir_unsupported_title">USB डिवाइस समर्थित नहीं है</string>
+    <string name="usb_ir_unsupported_desc">%1$s (%2$s) Dolphy में IR नहीं भेज सकता। समर्थित डोंगल: ZaZa / Tiqiaa / Tview और ElkSmart / Ocrustar।</string>
+    <string name="usb_ir_retry">फिर कोशिश करें</string>
+</resources>
