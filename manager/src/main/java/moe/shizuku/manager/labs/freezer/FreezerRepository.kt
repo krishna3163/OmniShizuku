@@ -57,7 +57,8 @@ object FreezerRepository {
     fun requiresFreezerScreen(context: Context, packageName: String): Boolean {
         val security = runCatching { loadState(context).securityConfig }.getOrNull() ?: return true
         val isSystem = runCatching {
-            (context.packageManager.getApplicationInfo(packageName, 0).flags and
+            // MATCH_UNINSTALLED_PACKAGES also finds hidden apps, so they are not taken for system apps.
+            (context.packageManager.getApplicationInfo(packageName, PackageManager.MATCH_UNINSTALLED_PACKAGES).flags and
                 android.content.pm.ApplicationInfo.FLAG_SYSTEM) != 0
         }.getOrDefault(true)
         return security.pinEnabled || security.biometricEnabled || (isSystem && security.confirmSystemApps)

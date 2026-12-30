@@ -391,6 +391,11 @@ fun LabsScreen(
                 R.string.tab_freezer, Icons.Outlined.AcUnit, Detail.FREEZER,
                 LabCategory.APP_MANAGEMENT, "freeze suspend applications"
             ),
+            LabEntry(
+                R.string.lab_active_app_monitor, Icons.Outlined.Terminal, Detail.ACTIVE_APP_MONITOR,
+                LabCategory.APP_MANAGEMENT,
+                "running apps services processes developer options stop force stop active app monitor pid rss pss memory cpu"
+            ),
 
             // 2. Device & Power
             LabEntry(
@@ -400,11 +405,6 @@ fun LabsScreen(
             LabEntry(
                 R.string.tab_power, Icons.Outlined.PowerSettingsNew, Detail.POWER,
                 LabCategory.DEVICE_POWER, "power menu reboot"
-            ),
-            LabEntry(
-                R.string.lab_active_app_monitor, Icons.Outlined.Terminal, Detail.ACTIVE_APP_MONITOR,
-                LabCategory.DEVICE_POWER,
-                "running apps services processes developer options stop force stop active app monitor pid rss pss memory cpu"
             ),
             LabEntry(
                 R.string.essentials_pocket_mode_title, Icons.Outlined.PhonelinkLock, Detail.POCKET_MODE,
