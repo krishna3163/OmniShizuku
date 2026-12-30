@@ -313,8 +313,8 @@ object ModuleCatalog {
             }
         }
 
-    private const val MAX_TEXT_RESPONSE_BYTES = 2L * 1024L * 1024L
-    private const val MAX_DOWNLOAD_BYTES = 4L * 1024L * 1024L
+    private const val MAX_TEXT_RESPONSE_BYTES = 8L * 1024L * 1024L
+    private const val MAX_DOWNLOAD_BYTES = 16L * 1024L * 1024L
 
     /** The bytes of an asset. A module is a few hundred kilobytes at most, so it is held whole. */
     suspend fun download(url: String): ByteArray =
@@ -357,7 +357,11 @@ object ModuleCatalog {
                 out.write(buffer, 0, read)
             }
         }
-        return out.toByteArray()
+        return try {
+            out.toByteArray()
+        } catch (_: OutOfMemoryError) {
+            throw ModuleCatalogException("Response is too large for available device memory.")
+        }
     }
 
     /** How many repositories are checked at once: enough to be quick, few enough to be polite. */
