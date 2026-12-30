@@ -13,6 +13,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import moe.shizuku.manager.MainActivity
 import moe.shizuku.manager.home.HomeActivity
 import moe.shizuku.manager.labs.common.LabOperationResult
 import moe.shizuku.manager.labs.freezer.FreezerRepository
@@ -23,7 +24,7 @@ import kotlin.coroutines.resume
 
 /** An intent that opens OmniShizuku on one Labs screen. */
 internal fun labsScreenIntent(context: Context, detail: String): Intent =
-    Intent(context, HomeActivity::class.java)
+    Intent(context, MainActivity::class.java)
         .putExtra(HomeActivity.EXTRA_OPEN_DETAIL, detail)
         .setAction("moe.shizuku.manager.OPEN_$detail")
         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
@@ -35,9 +36,17 @@ internal fun labsScreenIntent(context: Context, detail: String): Intent =
  */
 class FreezerTileActionActivity : ComponentActivity() {
 
+    private var started = false
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putBoolean(KEY_STARTED, started)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        if (savedInstanceState != null) return finish()
+        // Recreated while the group chooser was open: show it again, but never repeat an operation.
+        if (savedInstanceState?.getBoolean(KEY_STARTED) == true) return finish()
 
         if (isLocked()) {
             toast("Unlock in App Freezer to continue")
@@ -77,6 +86,7 @@ class FreezerTileActionActivity : ComponentActivity() {
     }
 
     private fun run(packages: Set<String>, freeze: Boolean, name: String) {
+        started = true
         val app = applicationContext
         // Not tied to the activity: a long group must finish even if the user leaves.
         operationScope.launch {
@@ -87,7 +97,14 @@ class FreezerTileActionActivity : ComponentActivity() {
                 var done = 0
                 var failed = 0
                 var locked = 0
+                // Freezing again would overwrite the state that "Restore previous state" relies on.
+                val alreadyFrozen = if (freeze) {
+                    FreezerRepository.loadInstalledApps(app).filter { it.isFrozen }.map { it.packageName }.toSet()
+                } else {
+                    emptySet()
+                }
                 for (pkg in packages) {
+                    if (pkg in alreadyFrozen) continue
                     if (FreezerRepository.requiresFreezerScreen(app, pkg)) {
                         locked++
                         continue
@@ -144,6 +161,7 @@ class FreezerTileActionActivity : ComponentActivity() {
         const val ACTION_FREEZE_GROUP = "moe.shizuku.manager.tile.FREEZE_GROUP"
         const val ACTION_DEFROST_GROUP = "moe.shizuku.manager.tile.DEFROST_GROUP"
         const val ACTION_DEFROST_ALL = "moe.shizuku.manager.tile.DEFROST_ALL"
+        private const val KEY_STARTED = "started"
         private const val BINDER_TIMEOUT_MS = 5000L
         private val operationScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     }

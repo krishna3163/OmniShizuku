@@ -74,6 +74,7 @@ class LauncherContextBar(private val service: AccessibilityService) {
     private val mainHandler = Handler(Looper.getMainLooper())
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var bar: View? = null
+    private var latestPress = 0
     private val hideBar = Runnable { dismiss() }
 
     /** Called for every accessibility event of the host service; ignores all but launcher long-presses. */
@@ -88,13 +89,18 @@ class LauncherContextBar(private val service: AccessibilityService) {
         val target = resolveUniquePackage(service, label) ?: return
         if (target == service.packageName || target == defaultLauncher) return
 
+        val press = ++latestPress
         val icons = findIcons(event, label, defaultLauncher)
         if (icons.size == 1) {
-            mainHandler.post { show(target, icons.first()) }
+            mainHandler.post { if (press == latestPress) show(target, icons.first()) }
             return
         }
         // None or several: ask where the finger was.
-        scope.launch { show(target, pickByTouch(icons, lastTouchPoint())) }
+        scope.launch {
+            val touch = lastTouchPoint()
+            // A newer long-press wins over a slow touch read.
+            if (press == latestPress) show(target, pickByTouch(icons, touch))
+        }
     }
 
     /** The icon under the finger; without a usable touch position, the first candidate. */
