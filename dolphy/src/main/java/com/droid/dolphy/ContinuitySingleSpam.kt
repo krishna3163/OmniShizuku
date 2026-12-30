@@ -1,7 +1,7 @@
 package com.droid.dolphy
 
 import android.bluetooth.le.AdvertiseData
-import java.util.Random
+import java.security.SecureRandom
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 
@@ -13,7 +13,7 @@ class ContinuitySingleSpam(
     private var isSpamming = false
     private var blinkRunnable: Runnable? = null
     private val executor: ExecutorService = Executors.newSingleThreadExecutor()
-    private val rand = Random()
+    private val rand = SecureRandom()
 
     override fun start() {
         executor.execute {

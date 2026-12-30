@@ -54,7 +54,7 @@
     <uses-feature android:name="android.hardware.nfc.hce" android:required="false" />
     <uses-feature android:name="android.hardware.usb.host" android:required="false" />
 
-    <application>
+    <application android:allowBackup="false">
         <activity
             android:name=".UsbIrDialogActivity"
             android:exported="false"

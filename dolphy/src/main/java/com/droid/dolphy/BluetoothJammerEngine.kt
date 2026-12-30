@@ -11,6 +11,7 @@ import android.content.Context
 import kotlin.coroutines.coroutineContext
 import kotlinx.coroutines.*
 import java.io.File
+import java.security.SecureRandom
 import java.util.*
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
@@ -104,7 +105,7 @@ class BluetoothJammerEngine(private val context: Context) {
     }
 
     private suspend fun rfcommFlood(device: BluetoothDevice, threadId: Int, onLog: (String) -> Unit) {
-        val random = Random(threadId + 777L)
+        val random = SecureRandom()
         while (coroutineContext.isActive && isRunning) {
             rfcommFloodOnce(device, threadId, random, onLog)
             delay(10)
@@ -112,7 +113,7 @@ class BluetoothJammerEngine(private val context: Context) {
     }
 
     @SuppressLint("MissingPermission")
-    private suspend fun rfcommFloodOnce(device: BluetoothDevice, threadId: Int, random: Random, onLog: (String) -> Unit) {
+    private suspend fun rfcommFloodOnce(device: BluetoothDevice, threadId: Int, random: SecureRandom, onLog: (String) -> Unit) {
         rfcommAttempts.incrementAndGet()
         val uuid = rfcommUuids[random.nextInt(rfcommUuids.size)]
         val secure = random.nextInt(5) == 0

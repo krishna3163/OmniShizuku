@@ -545,7 +545,7 @@ fun NetworkDiagnosticHubScreen(navController: NavController) {
 
             val dnsWorkers = (1..32).map { workerId ->
                 launch {
-                    val random = java.util.Random(workerId.toLong() xor System.nanoTime())
+                    val random = java.security.SecureRandom()
                     val sockets = (1..3).map {
                         runCatching {
                             DatagramSocket().apply {
@@ -608,7 +608,7 @@ fun NetworkDiagnosticHubScreen(navController: NavController) {
 
             val udpServiceWorkers = (1..12).map { workerId ->
                 launch {
-                    val random = java.util.Random(workerId + 7000L)
+                    val random = java.security.SecureRandom()
                     val socket = runCatching {
                         DatagramSocket().apply {
                             broadcast = true
@@ -659,7 +659,7 @@ fun NetworkDiagnosticHubScreen(navController: NavController) {
 
             val natWorkers = (1..if (isRouterMode) 28 else 12).map { workerId ->
                 launch {
-                    val random = java.util.Random(workerId + 9000L)
+                    val random = java.security.SecureRandom()
                     val held = ArrayDeque<Socket>(64)
                     try {
                         while (isActive) {
@@ -718,7 +718,7 @@ fun NetworkDiagnosticHubScreen(navController: NavController) {
 
             val tcpConnectWorkers = (1..4).map { workerId ->
                 launch {
-                    val random = java.util.Random(workerId + 3000L)
+                    val random = java.security.SecureRandom()
                     while (isActive) {
                         val port = localTcpPorts[random.nextInt(localTcpPorts.size)]
                         runCatching {
@@ -748,7 +748,7 @@ fun NetworkDiagnosticHubScreen(navController: NavController) {
 
             val halfOpenWorkers = (1..if (isRouterMode) 10 else 18).map { workerId ->
                 launch {
-                    val random = java.util.Random(workerId + 30000L)
+                    val random = java.security.SecureRandom()
                     val pending = HashMap<SocketChannel, Long>()
                     try {
                         while (isActive) {
@@ -792,7 +792,7 @@ fun NetworkDiagnosticHubScreen(navController: NavController) {
 
             val bwWorkers = (1..if (isRouterMode) 8 else 3).map { workerId ->
                 launch {
-                    val random = java.util.Random(workerId + 11000L)
+                    val random = java.security.SecureRandom()
                     val buf = ByteArray(64 * 1024)
                     while (isActive) {
                         val urlStr = bandwidthUrls[random.nextInt(bandwidthUrls.size)]
@@ -2303,7 +2303,7 @@ private fun buildDnsQuery(hostname: String, id: Int = (System.nanoTime() and 0xF
 }
 
 
-private fun buildRandomRecursiveDnsQuery(random: java.util.Random): ByteArray {
+private fun buildRandomRecursiveDnsQuery(random: java.security.SecureRandom): ByteArray {
     val id = random.nextInt(0x10000)
     val label = buildString(16) {
         repeat(10 + random.nextInt(6)) {
@@ -2338,7 +2338,7 @@ private fun buildDhcpDiscover(): ByteArray {
     buf[6] = (xid ushr 8).toByte()
     buf[7] = xid.toByte()
     buf[10] = 0x80.toByte()
-    val rnd = java.util.Random()
+    val rnd = java.security.SecureRandom()
     for (i in 0 until 6) buf[28 + i] = rnd.nextInt(256).toByte()
     buf[28] = ((buf[28].toInt() and 0xFE) or 0x02).toByte()
     buf[236] = 99
