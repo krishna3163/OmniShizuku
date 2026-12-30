@@ -10,6 +10,7 @@ import android.graphics.Color
 import android.graphics.PixelFormat
 import android.graphics.Rect
 import android.graphics.drawable.GradientDrawable
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.Process
@@ -44,7 +45,7 @@ import rikka.shizuku.Shizuku
  * OmniShizuku accessibility service (EssentialsAccessibilityService), which hands it only the
  * default launcher's long-press events.
  *
- * A long-press on an app icon shows a small bar next to that icon: the app's own icon, then a
+ * A long-press on an app icon shows a small bar in the middle of that icon: the app's own icon, then a
  * snowflake or sun (Freeze / Unfreeze) and a shield. One tap freezes, unfreezes or revokes; the
  * shield opens the app in OmniShizuku to allow access, where the name is shown and consent asked.
  * Launchers draw their own menu and offer apps no way to extend it, so this is a bar beside that
@@ -104,26 +105,36 @@ class LauncherContextBar(private val service: AccessibilityService) {
         }.getOrNull()
         if (fromSource != null) return fromSource
 
+        // The launcher's own windows, not only the active one: its popup menu may be active by now.
+        val roots = runCatching {
+            service.windows.mapNotNull { it.root }.filter { it.packageName?.toString() == launcher }
+        }.getOrDefault(emptyList()).ifEmpty {
+            listOfNotNull(service.rootInActiveWindow?.takeIf { it.packageName?.toString() == launcher })
+        }
+        val names = labels.map { it.substringBefore(',').trim() }.filter { it.isNotEmpty() }.distinct()
+
         return runCatching {
-            val root = service.rootInActiveWindow ?: return@runCatching null
-            try {
-                if (root.packageName?.toString() != launcher) return@runCatching null
-                val found = mutableSetOf<Rect>()
-                for (name in labels.map { it.substringBefore(',').trim() }.filter { it.isNotEmpty() }.distinct()) {
+            val found = mutableSetOf<Rect>()
+            for (root in roots) {
+                for (name in names) {
                     for (node in root.findAccessibilityNodeInfosByText(name).orEmpty()) {
+                        // The search also returns "Chrome Beta" for "Chrome"; only the same label counts.
+                        val same = listOf(node.text, node.contentDescription).any {
+                            it?.toString()?.substringBefore(',')?.trim().equals(name, ignoreCase = true)
+                        }
                         val r = Rect()
                         node.getBoundsInScreen(r)
-                        if (small(r)) found.add(r)
+                        if (same && node.isVisibleToUser && small(r)) found.add(r)
                         @Suppress("DEPRECATION")
                         runCatching { node.recycle() }
                     }
                 }
-                // Two icons with the same label (dock and grid) would be a guess.
-                found.singleOrNull()
-            } finally {
-                @Suppress("DEPRECATION")
-                runCatching { root.recycle() }
             }
+            // Two icons with the same label (dock and grid) would be a guess.
+            found.singleOrNull()
+        }.also {
+            @Suppress("DEPRECATION")
+            roots.forEach { root -> runCatching { root.recycle() } }
         }.getOrNull()
     }
 
@@ -200,7 +211,6 @@ class LauncherContextBar(private val service: AccessibilityService) {
         )
         val width = row.measuredWidth
         val height = row.measuredHeight
-        val gap = dp(8)
 
         val params = WindowManager.LayoutParams(
             WindowManager.LayoutParams.WRAP_CONTENT,
@@ -216,13 +226,10 @@ class LauncherContextBar(private val service: AccessibilityService) {
             // LEFT, not START: x is measured from the left edge of the screen in every layout direction.
             gravity = Gravity.TOP or Gravity.LEFT
             if (anchor != null) {
-                // Centered on the pressed icon, below it when there is room, otherwise above.
-                x = (anchor.centerX() - width / 2).coerceIn(0, (metrics.widthPixels - width).coerceAtLeast(0))
-                y = if (anchor.bottom + gap + height <= metrics.heightPixels) {
-                    anchor.bottom + gap
-                } else {
-                    (anchor.top - gap - height).coerceAtLeast(0)
-                }
+                // In the middle of the pressed icon, kept on the screen.
+                val screen = screenSize()
+                x = (anchor.centerX() - width / 2).coerceIn(0, (screen.first - width).coerceAtLeast(0))
+                y = (anchor.centerY() - height / 2).coerceIn(0, (screen.second - height).coerceAtLeast(0))
             } else {
                 x = ((metrics.widthPixels - width) / 2).coerceAtLeast(0)
                 y = dp(72)
@@ -233,7 +240,37 @@ class LauncherContextBar(private val service: AccessibilityService) {
         if (runCatching { wm.addView(row, params) }.isSuccess) {
             bar = row
             mainHandler.postDelayed(hideBar, BAR_TIMEOUT_MS)
+            if (anchor != null) alignTo(wm, row, params)
         }
+    }
+
+    /**
+     * The window can land away from the asked position (status bar or cutout insets), while the
+     * icon's bounds are in screen coordinates. Measure where it landed and move it by the difference.
+     */
+    private fun alignTo(wm: WindowManager, view: View, params: WindowManager.LayoutParams) {
+        val wantedX = params.x
+        val wantedY = params.y
+        view.postDelayed({
+            if (bar !== view || !view.isLaidOut) return@postDelayed
+            val landed = IntArray(2)
+            view.getLocationOnScreen(landed)
+            if (landed[0] == wantedX && landed[1] == wantedY) return@postDelayed
+            params.x = wantedX - (landed[0] - wantedX)
+            params.y = wantedY - (landed[1] - wantedY)
+            runCatching { wm.updateViewLayout(view, params) }
+        }, ALIGN_DELAY_MS)
+    }
+
+    /** The whole screen, including the areas under the system bars. */
+    private fun screenSize(): Pair<Int, Int> {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            val wm = service.getSystemService(Context.WINDOW_SERVICE) as WindowManager
+            val bounds = wm.maximumWindowMetrics.bounds
+            return bounds.width() to bounds.height()
+        }
+        val metrics = service.resources.displayMetrics
+        return metrics.widthPixels to metrics.heightPixels
     }
 
     private fun iconButton(icon: Int, description: String, onTap: () -> Unit): View =
@@ -381,6 +418,7 @@ class LauncherContextBar(private val service: AccessibilityService) {
 
     companion object {
         private const val BAR_TIMEOUT_MS = 6000L
+        private const val ALIGN_DELAY_MS = 50L
 
         /**
          * The launcher the user actually chose. Any app can add a HOME intent filter, so only this
