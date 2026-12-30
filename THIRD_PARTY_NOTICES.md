@@ -95,3 +95,16 @@ When distributing builds that include Dolphy Enhanced code or adapted assets:
 2. Provide corresponding source code, Gradle build configuration, and exact
    dependency coordinates under GNU GPL-3.0.
 3. Document any future modifications to adapted upstream files clearly.
+
+<!-- DOLPHY_ENHANCED_VENDOR_START -->
+## Dolphy Enhanced (Embedded `:dolphy` Library Module)
+
+- **Upstream Repository:** https://github.com/cameleonnbss/dolphy-enhanced
+- **Original Upstream Project:** Dolphy by `unvoiddd` — GPL-3.0
+- **Version Vendored:** `3.9-enhanced` (versionCode 39)
+- **License:** GNU General Public License v3.0 (`licenses/GPL-3.0-dolphy-enhanced.txt`)
+- **Modifications for OmniShizuku:**
+  - Converted `:dolphy` from `com.android.application` to `com.android.library` aligned with OmniShizuku AGP `9.4.1` / Kotlin `2.4.21` / Compose BOM `2026.12.00` with real Chaquopy `17.2.0` (Python runtime enabled).
+  - Removed standalone `LAUNCHER` intent-filter, duplicate `ShizukuProvider`, and conflicting `<application>` attributes from `dolphy/src/main/AndroidManifest.xml` so Dolphy runs exclusively inside OmniShizuku.
+  - Added `DolphyHostInit.kt` (called from `com.droid.dolphy.MainActivity.onCreate`) so Dolphy initializes without replacing OmniShizuku's `Application` class.
+<!-- DOLPHY_ENHANCED_VENDOR_END -->
