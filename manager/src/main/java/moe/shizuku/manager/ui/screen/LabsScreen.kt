@@ -1082,90 +1082,34 @@ fun LabsScreen(
             }
         )
 
-        // Material 3 Category Filter Chips (9 functional categories)
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 2.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            FilterChip(
-                selected = selectedCategory == null,
-                onClick = { selectedCategoryName = null },
-                label = { Text("All (${visibleEntries.size})") }
-            )
-            LabCategory.entries.forEach { cat ->
-                val count = categoryCounts[cat] ?: 0
-                if (count > 0) {
-                    FilterChip(
-                        selected = selectedCategory == cat,
-                        onClick = {
-                            selectedCategoryName = if (selectedCategory == cat) null else cat.name
-                        },
-                        label = { Text("${cat.title} ($count)") }
-                    )
+        // Material 3 Category, Status/Sort, and Recent filter rows — collapse on scroll down, expand on scroll up.
+        var showFilterRows by remember { mutableStateOf(true) }
+        LaunchedEffect(isGridView, listState, gridState) {
+            var prevIndex = if (isGridView) gridState.firstVisibleItemIndex else listState.firstVisibleItemIndex
+            var prevOffset = if (isGridView) gridState.firstVisibleItemScrollOffset else listState.firstVisibleItemScrollOffset
+            androidx.compose.runtime.snapshotFlow {
+                if (isGridView) {
+                    gridState.firstVisibleItemIndex to gridState.firstVisibleItemScrollOffset
+                } else {
+                    listState.firstVisibleItemIndex to listState.firstVisibleItemScrollOffset
                 }
-            }
-        }
-
-        // Material 3 Status Filters & Sort Options
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 2.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            LabStatusFilter.entries.forEach { filter ->
-                FilterChip(
-                    selected = statusFilter == filter,
-                    onClick = { statusFilter = filter },
-                    leadingIcon = if (filter == LabStatusFilter.FAVORITES) {
-                        {
-                            Icon(
-                                imageVector = Icons.Filled.Star,
-                                contentDescription = null,
-                                modifier = Modifier.size(16.dp)
-                            )
-                        }
-                    } else null,
-                    label = { Text(filter.label) }
-                )
-            }
-            Box {
-                FilterChip(
-                    selected = sortOption != LabSortOption.DEFAULT,
-                    onClick = { showSortMenu = true },
-                    leadingIcon = {
-                        Icon(
-                            imageVector = Icons.Outlined.FilterList,
-                            contentDescription = null,
-                            modifier = Modifier.size(16.dp)
-                        )
-                    },
-                    label = { Text("Sort: ${sortOption.label}") }
-                )
-                DropdownMenu(
-                    expanded = showSortMenu,
-                    onDismissRequest = { showSortMenu = false }
-                ) {
-                    LabSortOption.entries.forEach { opt ->
-                        DropdownMenuItem(
-                            text = { Text(opt.label) },
-                            onClick = {
-                                sortOption = opt
-                                showSortMenu = false
-                            }
-                        )
+            }.collect { (index, offset) ->
+                if (index == 0 && offset <= 12) {
+                    showFilterRows = true
+                } else {
+                    val scrolledDown = index > prevIndex || (index == prevIndex && offset > prevOffset + 24)
+                    val scrolledUp = index < prevIndex || (index == prevIndex && offset + 24 < prevOffset)
+                    if (scrolledDown) {
+                        showFilterRows = false
+                    } else if (scrolledUp) {
+                        showFilterRows = true
                     }
                 }
+                prevIndex = index
+                prevOffset = offset
             }
         }
 
-        // Recently Used quick-access strip
         val recentRows = remember(recents, visibleEntries, context) {
             val byKey = visibleEntries.associateBy { it.key() }
             recents.mapNotNull { id ->
@@ -1174,33 +1118,126 @@ fun LabsScreen(
                 e to lbl
             }.take(6)
         }
-        if (recentRows.isNotEmpty() && query.isBlank() && selectedCategory == null && statusFilter == LabStatusFilter.ALL) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState())
-                    .padding(horizontal = 16.dp, vertical = 4.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = "Recent:",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                recentRows.forEach { (recentEntry, recentLabel) ->
+
+        androidx.compose.animation.AnimatedVisibility(
+            visible = showFilterRows,
+            enter = androidx.compose.animation.expandVertically() + androidx.compose.animation.fadeIn(),
+            exit = androidx.compose.animation.shrinkVertically() + androidx.compose.animation.fadeOut()
+        ) {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                // Material 3 Category Filter Chips (9 functional categories)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState())
+                        .padding(horizontal = 16.dp, vertical = 2.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
                     FilterChip(
-                        selected = false,
-                        onClick = { onEntryClick(recentEntry) },
-                        leadingIcon = {
-                            Icon(
-                                imageVector = recentEntry.icon,
-                                contentDescription = null,
-                                modifier = Modifier.size(16.dp)
-                            )
-                        },
-                        label = { Text(recentLabel, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                        selected = selectedCategory == null,
+                        onClick = { selectedCategoryName = null },
+                        label = { Text("All (${visibleEntries.size})") }
                     )
+                    LabCategory.entries.forEach { cat ->
+                        val count = categoryCounts[cat] ?: 0
+                        if (count > 0) {
+                            FilterChip(
+                                selected = selectedCategory == cat,
+                                onClick = {
+                                    selectedCategoryName = if (selectedCategory == cat) null else cat.name
+                                },
+                                label = { Text("${cat.title} ($count)") }
+                            )
+                        }
+                    }
+                }
+
+                // Material 3 Status Filters & Sort Options
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState())
+                        .padding(horizontal = 16.dp, vertical = 2.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    LabStatusFilter.entries.forEach { filter ->
+                        FilterChip(
+                            selected = statusFilter == filter,
+                            onClick = { statusFilter = filter },
+                            leadingIcon = if (filter == LabStatusFilter.FAVORITES) {
+                                {
+                                    Icon(
+                                        imageVector = Icons.Filled.Star,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                }
+                            } else null,
+                            label = { Text(filter.label) }
+                        )
+                    }
+                    Box {
+                        FilterChip(
+                            selected = sortOption != LabSortOption.DEFAULT,
+                            onClick = { showSortMenu = true },
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = Icons.Outlined.FilterList,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            },
+                            label = { Text("Sort: ${sortOption.label}") }
+                        )
+                        DropdownMenu(
+                            expanded = showSortMenu,
+                            onDismissRequest = { showSortMenu = false }
+                        ) {
+                            LabSortOption.entries.forEach { opt ->
+                                DropdownMenuItem(
+                                    text = { Text(opt.label) },
+                                    onClick = {
+                                        sortOption = opt
+                                        showSortMenu = false
+                                    }
+                                )
+                            }
+                        }
+                    }
+                }
+
+                // Recently Used quick-access strip
+                if (recentRows.isNotEmpty() && query.isBlank() && selectedCategory == null && statusFilter == LabStatusFilter.ALL) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState())
+                            .padding(horizontal = 16.dp, vertical = 4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "Recent:",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        recentRows.forEach { (recentEntry, recentLabel) ->
+                            FilterChip(
+                                selected = false,
+                                onClick = { onEntryClick(recentEntry) },
+                                leadingIcon = {
+                                    Icon(
+                                        imageVector = recentEntry.icon,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                },
+                                label = { Text(recentLabel, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                            )
+                        }
+                    }
                 }
             }
         }
