@@ -445,13 +445,11 @@ def tool_scaffold_lab(repo_root: Path, args: dict) -> dict:
         )
 
     # 3. LabsScreen.kt
-    labs_anchor_head = (
-        '            LabEntry(\n'
-        '                "Wallpaper Labs", Icons.Outlined.Science, Detail.WALLPAPER_LABS,\n'
-        '                LabCategory.SYSTEM_CONTROLS, "wallpaper labs experiments palette parallax blur live video api"\n'
-        '            ),'
+    labs_anchor = (
+        "        )\n"
+        "    }\n\n"
+        "    // Added last so they get a section of their own at the end of the list:"
     )
-    labs_anchor = f"{labs_anchor_head}\n        )"
     if labs_anchor not in labs_txt:
         raise RuntimeError("Could not find builtInEntries closing anchor in LabsScreen.kt")
     labs_entry = (
@@ -462,7 +460,7 @@ def tool_scaffold_lab(repo_root: Path, args: dict) -> dict:
     )
     new_labs_txt = labs_txt.replace(
         labs_anchor,
-        f"{labs_anchor_head}\n{labs_entry}\n        )",
+        f"{labs_entry}\n{labs_anchor}",
         1,
     )
 
