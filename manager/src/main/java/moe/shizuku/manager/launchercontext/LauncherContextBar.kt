@@ -8,14 +8,17 @@ import android.content.pm.LauncherApps
 import android.content.pm.PackageManager
 import android.graphics.Color
 import android.graphics.PixelFormat
+import android.graphics.Point
 import android.graphics.Rect
 import android.graphics.drawable.GradientDrawable
+import android.hardware.display.DisplayManager
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.Process
 import android.os.UserHandle
 import android.util.TypedValue
+import android.view.Display
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
@@ -33,13 +36,16 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import moe.shizuku.manager.R
 import moe.shizuku.manager.authorization.AuthorizationManager
+import moe.shizuku.manager.labs.common.LabOperationEngine
 import moe.shizuku.manager.labs.common.LabOperationResult
+import moe.shizuku.manager.labs.common.LabToolId
 import moe.shizuku.manager.labs.freezer.FreezeMethod
 import moe.shizuku.manager.labs.freezer.FreezerRepository
 import moe.shizuku.manager.management.AppDetailActivity
 import moe.shizuku.manager.security.AuthManager
 import moe.shizuku.manager.security.SecuritySettings
 import rikka.shizuku.Shizuku
+import kotlin.math.hypot
 
 /**
  * Long-press icons for the user's default home launcher, hosted by the shared
@@ -60,7 +66,8 @@ import rikka.shizuku.Shizuku
  *   one app in this profile has that label.
  * - The app-open lock, the permission lock, the Freezer PIN or biometrics, and the system-app
  *   confirmation are honoured: when one applies, OmniShizuku opens instead of acting.
- * - Only the pressed icon's label and position are read. No other window content is read.
+ * - Only the pressed icon's label and position are read, plus the last touch position when the
+ *   icon's position is ambiguous. No other window content is read and input is not watched.
  */
 class LauncherContextBar(private val service: AccessibilityService) {
 
@@ -81,18 +88,53 @@ class LauncherContextBar(private val service: AccessibilityService) {
         val target = resolveUniquePackage(service, label) ?: return
         if (target == service.packageName || target == defaultLauncher) return
 
-        val anchor = findAnchor(event, label, defaultLauncher)
-        mainHandler.post { show(target, anchor) }
+        val icons = findIcons(event, label, defaultLauncher)
+        if (icons.size == 1) {
+            mainHandler.post { show(target, icons.first()) }
+            return
+        }
+        // None or several: ask where the finger was.
+        scope.launch { show(target, pickByTouch(icons, lastTouchPoint())) }
+    }
+
+    /** The icon under the finger; without a usable touch position, the first candidate. */
+    private fun pickByTouch(icons: List<Rect>, touch: Point?): Rect? {
+        if (touch == null) return icons.firstOrNull()
+        if (icons.isEmpty()) return Rect(touch.x, touch.y, touch.x, touch.y)
+        fun distance(r: Rect) = hypot((r.centerX() - touch.x).toDouble(), (r.centerY() - touch.y).toDouble())
+        val nearest = icons.minBy { distance(it) }
+        // A position far from every icon is stale or wrongly mapped.
+        return if (distance(nearest) <= maxOf(nearest.width(), nearest.height())) nearest else icons.first()
+    }
+
+    /** Read once, only after a long-press that left the position open. Needs Shizuku or root. */
+    private suspend fun lastTouchPoint(): Point? {
+        val result = LabOperationEngine.runPrivilegedShell(
+            context = service,
+            toolId = LabToolId.FREEZER,
+            action = "Locate icon",
+            target = "launcher",
+            command = "getevent -p",
+            timeoutMs = TOUCH_TIMEOUT_MS,
+            recordHistory = false
+        )
+        val output = (result as? LabOperationResult.Success)?.data?.stdout ?: return null
+        val natural = LastTouch.parse(output) ?: return null
+        val display = service.getSystemService(DisplayManager::class.java)
+            ?.getDisplay(Display.DEFAULT_DISPLAY) ?: return null
+        val (x, y) = LastTouch.rotate(natural, display.rotation)
+        val screen = screenSize()
+        return Point((x * screen.first).toInt(), (y * screen.second).toInt())
     }
 
     /**
-     * Where the pressed icon is on the screen as it is shown now. Launchers often report the
+     * Where the pressed icon can be on the screen as it is shown now. Launchers often report the
      * long-press on a container (workspace or dock), so a source that is too large is not used as
      * the position: the icon is looked for by its label, first inside that container, then in the
      * launcher's windows. Only visible, on-screen nodes count, so other home pages are ignored.
-     * Null only when no such node is found.
+     * Best candidate first; empty when no such node is found.
      */
-    private fun findAnchor(event: AccessibilityEvent, labels: List<String>, launcher: String): Rect? {
+    private fun findIcons(event: AccessibilityEvent, labels: List<String>, launcher: String): List<Rect> {
         val screen = screenSize()
         val screenRect = Rect(0, 0, screen.first, screen.second)
         fun small(r: Rect) =
@@ -103,7 +145,7 @@ class LauncherContextBar(private val service: AccessibilityService) {
         if (source != null) {
             val r = Rect()
             source.getBoundsInScreen(r)
-            if (small(r) && Rect.intersects(screenRect, r)) return r
+            if (small(r) && Rect.intersects(screenRect, r)) return listOf(r)
         }
 
         /** Visible icons with exactly this label under [root]; the focused or selected one first. */
@@ -128,7 +170,7 @@ class LauncherContextBar(private val service: AccessibilityService) {
         }.getOrDefault(emptyList())
 
         // Inside the pressed container first: that alone tells the dock from the grid.
-        source?.let { iconsUnder(it).firstOrNull() }?.let { return it }
+        source?.let { iconsUnder(it) }?.takeIf { it.isNotEmpty() }?.let { return it }
 
         // The launcher's own windows, not only the active one: its popup menu may be active by now.
         val roots = runCatching {
@@ -136,7 +178,7 @@ class LauncherContextBar(private val service: AccessibilityService) {
         }.getOrDefault(emptyList()).ifEmpty {
             listOfNotNull(service.rootInActiveWindow?.takeIf { it.packageName?.toString() == launcher })
         }
-        return roots.firstNotNullOfOrNull { iconsUnder(it).firstOrNull() }
+        return roots.asSequence().map { iconsUnder(it) }.firstOrNull { it.isNotEmpty() }.orEmpty()
     }
 
     fun dismiss() {
@@ -421,6 +463,7 @@ class LauncherContextBar(private val service: AccessibilityService) {
     companion object {
         private const val BAR_TIMEOUT_MS = 6000L
         private const val ALIGN_DELAY_MS = 50L
+        private const val TOUCH_TIMEOUT_MS = 800L
 
         /**
          * The launcher the user actually chose. Any app can add a HOME intent filter, so only this
