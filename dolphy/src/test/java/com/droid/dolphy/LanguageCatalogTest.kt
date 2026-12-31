@@ -14,7 +14,9 @@ class LanguageCatalogTest {
         assertEquals("en", LanguageCatalog.find("en-US")?.tag)
         assertEquals("zh", LanguageCatalog.find("zh_CN")?.tag)
         assertEquals("zh", LanguageCatalog.find("zh-rCN")?.tag)
-        assertEquals("pt", LanguageCatalog.find("pt-BR")?.tag)
+        assertEquals("pt-BR", LanguageCatalog.find("pt-BR")?.tag)
+        assertEquals("pt-BR", LanguageCatalog.find("pt-rBR")?.tag)
+        assertEquals("pt", LanguageCatalog.find("pt-PT")?.tag)
     }
 
     @Test
@@ -40,10 +42,10 @@ class LanguageCatalogTest {
 
     @Test
     fun `every catalog entry has resources and a three-character badge`() {
-        assertEquals(16, LanguageCatalog.languages.size)
+        assertEquals(17, LanguageCatalog.languages.size)
         LanguageCatalog.languages.forEach { language ->
             assertTrue(language.badge.length <= 3)
-            assertTrue(language.tag.matches(Regex("[a-z]{2}")))
+            assertTrue(language.tag.matches(Regex("[a-z]{2}(-[A-Z]{2})?")))
         }
     }
 }

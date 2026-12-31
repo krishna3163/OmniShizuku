@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="home_usage_title">Uso atual</string>
-    <string name="home_usage_paused">A amostragem de uso pausa enquanto a tela inicial não está visível.</string>
+    <string name="home_usage_paused">A amostragem de uso pausa enquanto a tela Início não está visível.</string>
     <string name="home_usage_service_unavailable">Conecte o serviço do Shizuku para ver o uso ao vivo.</string>
     <string name="home_usage_permission_missing">Conceda a permissão do Shizuku a este app para ver o uso ao vivo.</string>
     <string name="home_usage_grant_permission">Conceder permissão</string>
@@ -16,6 +16,6 @@
     <string name="home_usage_sampling">Aguardando amostras válidas</string>
     <string name="home_usage_percent_per_hour">%1$.1f%% / hora</string>
     <string name="home_device_info_title">Info do dispositivo</string>
-    <string name="home_device_info_summary">Detalhes de bateria, sistema, armazenamento, térmico e Shizuku</string>
+    <string name="home_device_info_summary">Detalhes de bateria, sistema, armazenamento, térmicos e do Shizuku</string>
     <string name="home_device_info_view">Ver detalhes</string>
 </resources>

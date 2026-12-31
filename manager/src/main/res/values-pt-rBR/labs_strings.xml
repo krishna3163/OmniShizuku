@@ -29,19 +29,19 @@
     <string name="labs_custom_close">Fechar</string>
     <string name="labs_custom_run">Executar</string>
     <string name="labs_custom_cancel">Cancelar</string>
-    <string name="labs_custom_app_missing">App não encontrado: %1$s</string>
+    <string name="labs_custom_app_missing">Nenhum app executável para %1$s</string>
     <string name="labs_custom_url_failed">Nenhum app consegue abrir esse link</string>
     <string name="labs_custom_shell_confirm_title">Executar o comando?</string>
     <string name="labs_custom_shell_done">Comando concluído</string>
     <string name="labs_custom_shell_failed">O comando falhou</string>
     <string name="labs_search_hint">Pesquisar ferramentas</string>
     <string name="labs_clear_search">Limpar pesquisa</string>
-    <string name="labs_search_empty_title">Nenhuma ferramenta</string>
+    <string name="labs_search_empty_title">Nenhuma ferramenta correspondente</string>
     <string name="labs_search_empty_message">Tente outro nome, recurso ou categoria.</string>
     <string name="labs_tools_count">%1$d ferramentas</string>
     <string name="labs_total_tools">%1$d ferramentas disponíveis</string>
     <string name="labs_firewall_desc">Controle o acesso à rede de cada app. Os apps bloqueados têm o acesso à rede negado onde o backend suporta.</string>
-    <string name="labs_autostart_desc">Gerencie o AppOp RUN_ANY_IN_BACKGROUND do Android (lê os modos deny e ignore). Isso restringe a execução em segundo plano onde há suporte; não inicia apps no boot, não bloqueia universalmente os receivers de boot nem monitora a atividade em segundo plano. Modos ignore pré-existentes sem registro são preservados em vez de convertidos para allow. Requer Shizuku/ADB.</string>
+    <string name="labs_autostart_desc">Gerencie o AppOp RUN_ANY_IN_BACKGROUND do Android (lê os modos deny e ignore). Isso restringe a execução em segundo plano onde há suporte; não inicia apps no boot, não bloqueia universalmente os receivers de boot nem monitora a atividade em segundo plano. Modos deny/ignore pré-existentes sem registro são preservados em vez de redefinidos. Requer Shizuku/ADB.</string>
     <string name="labs_filter_background_allowed">2º plano permitido</string>
     <string name="labs_filter_background_restricted">2º plano restrito</string>
     <string name="labs_hiding_desc">Gerencie a visibilidade dos apps para sinais de sistema selecionados. A disponibilidade e o comportamento dependem do dispositivo e do backend.</string>
@@ -65,4 +65,10 @@
     <string name="activities_filter_exported">Exportadas</string>
     <string name="activities_filter_not_exported">Não exportadas</string>
     <string name="essentials_status_active">Ativo</string>
+    <string name="tab_background_execution_control">Controle de execução em segundo plano</string>
+    <string name="labs_toggle_failed">Não foi possível atualizar %1$s</string>
+    <string name="labs_background_toggle_failed">Não foi possível alterar a restrição em segundo plano de %1$s (recusada ou modo existente não rastreado preservado)</string>
+    <string name="labs_gate_partial_enable">Não foi possível reativar: %1$d de %2$d aplicativos falharam (%3$s). A lista continua pausada.</string>
+    <string name="labs_gate_partial_disable">Não foi possível pausar: %1$d de %2$d aplicativos falharam (%3$s). A lista continua ativa.</string>
+    <string name="lab_call_recorder">Gravador de chamadas</string>
 </resources>
