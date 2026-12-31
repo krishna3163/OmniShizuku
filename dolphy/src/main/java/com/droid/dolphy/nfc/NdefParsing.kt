@@ -14,7 +14,7 @@ fun summarizeNdef(message: NdefMessage): NdefSummary {
     val rawHex = message.toByteArray().toHexString(sep = " ")
     val records = message.records?.toList().orEmpty()
     if (records.isEmpty()) {
-        return NdefSummary(recordType = "Empty", content = "Пустое NDEF-сообщение", rawHex = rawHex)
+        return NdefSummary(recordType = "Empty", content = com.droid.dolphy.DolphyStrings.get(com.droid.dolphy.R.string.nfc_empty_ndef), rawHex = rawHex)
     }
 
     val parts = mutableListOf<Pair<String, String>>()
@@ -61,7 +61,7 @@ private fun decodeRecord(record: NdefRecord): Pair<String, String> {
             }
         }
     } catch (e: Exception) {
-        "Unknown" to ("Ошибка декодирования: ${e.message ?: e.javaClass.simpleName}\npayload=${record.payload.toHexString(sep = " ")}")
+        "Unknown" to (com.droid.dolphy.DolphyStrings.get(com.droid.dolphy.R.string.nfc_decode_error, e.message ?: e.javaClass.simpleName) + "\npayload=${record.payload.toHexString(sep = " ")}")
     }
 }
 

@@ -23,6 +23,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
@@ -57,7 +58,7 @@ fun PluginAboutScreen(navController: NavController) {
                         accent = accent,
                     )
                 }
-                item { SectionTitle("Минимальный плагин") }
+                item { SectionTitle(stringResource(R.string.plugin_about_minimal)) }
                 item {
                     CodeBlock(
                         """
@@ -93,12 +94,12 @@ fun PluginAboutScreen(navController: NavController) {
                         """.trimIndent(),
                     )
                 }
-                item { SectionTitle("Полный доступ") }
+                item { SectionTitle(stringResource(R.string.plugin_about_full_access)) }
                 item {
                     GuideCard(
                         icon = Icons.Default.Terminal,
-                        title = "Android, Root и Shizuku",
-                        body = "api.getContext(), api.getApplicationContext(), api.getClassLoader(), api.getAndroid() и api.getDevice() возвращают реальные Java-объекты Dolphy. Команды доступны через api.shellExec(), api.rootExec(), api.shizukuExec() и api.smartExec().",
+                        title = stringResource(R.string.plugin_about_android_root_shizuku),
+                        body = stringResource(R.string.plugin_about_android_root_shizuku_body),
                         accent = accent,
                     )
                 }
@@ -117,29 +118,29 @@ fun PluginAboutScreen(navController: NavController) {
                         """.trimIndent(),
                     )
                 }
-                item { SectionTitle("Радиоинтерфейсы") }
+                item { SectionTitle(stringResource(R.string.plugin_about_radio)) }
                 item {
                     GuideCard(
                         icon = Icons.Default.Bluetooth,
-                        title = "Bluetooth и BLE",
-                        body = "Через api.getAndroid() доступны advertising, GATT client/server, RFCOMM, bonding и сведения об адаптере. api.getDevice() предоставляет BLE scan, возможности оборудования и системные операции.",
+                        title = stringResource(R.string.plugin_about_bt_ble),
+                        body = stringResource(R.string.plugin_about_bt_ble_body),
                         accent = accent,
                     )
                 }
                 item {
                     GuideCard(
                         icon = Icons.Default.Wifi,
-                        title = "Wi-Fi и сеть",
-                        body = "Доступны результаты Wi-Fi-сканирования, интерфейсы, DHCP, каналы, NSD, сокеты, HTTP и прямой доступ к Android WifiManager. Root и Shizuku позволяют использовать системные сетевые инструменты устройства.",
+                        title = stringResource(R.string.plugin_about_wifi_net),
+                        body = stringResource(R.string.plugin_about_wifi_net_body),
                         accent = accent,
                     )
                 }
-                item { SectionTitle("Вмешательство в приложение") }
+                item { SectionTitle(stringResource(R.string.plugin_about_app_hooks)) }
                 item {
                     GuideCard(
                         icon = Icons.Default.Code,
-                        title = "Экраны, действия и сервисы",
-                        body = "hook_screen() добавляет слой, FAB или полностью заменяет штатный экран. hook_action() перехватывает именованные операции и может изменить данные, обработать или отменить действие. provide_service() подключает новую реализацию системной возможности с приоритетом и штатным fallback.",
+                        title = stringResource(R.string.plugin_about_screens_actions_services),
+                        body = stringResource(R.string.plugin_about_screens_actions_services_body),
                         accent = accent,
                     )
                 }
@@ -175,12 +176,12 @@ fun PluginAboutScreen(navController: NavController) {
                 item {
                     GuideCard(
                         icon = Icons.Default.Security,
-                        title = "Режимы экранных хуков",
-                        body = "replace заменяет экран, overlay рисует свободный слой поверх него, top и bottom добавляют Material 3-панель, fab добавляет компактное плавающее действие. Маски маршрутов поддерживают *, например ir_* или other/*.",
+                        title = stringResource(R.string.plugin_about_hook_modes),
+                        body = stringResource(R.string.plugin_about_hook_modes_body),
                         accent = accent,
                     )
                 }
-                item { SectionTitle("Состояние и настройки") }
+                item { SectionTitle(stringResource(R.string.plugin_about_state_prefs)) }
                 item {
                     CodeBlock(
                         """
@@ -197,8 +198,8 @@ fun PluginAboutScreen(navController: NavController) {
                 item {
                     GuideCard(
                         icon = Icons.Default.Security,
-                        title = "Доверенная модель",
-                        body = "Python-плагин выполняется внутри процесса Dolphy и может получить разрешения приложения, внутренние данные, Root и Shizuku. Устанавливайте только код, который вы прочитали или которому полностью доверяете.",
+                        title = stringResource(R.string.plugin_about_trusted_model),
+                        body = stringResource(R.string.plugin_about_trusted_model_body),
                         accent = accent,
                     )
                 }

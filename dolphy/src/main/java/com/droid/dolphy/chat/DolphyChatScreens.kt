@@ -42,6 +42,7 @@ import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import androidx.navigation.NavController
 import com.droid.dolphy.R
+import androidx.compose.ui.res.stringResource
 import com.droid.dolphy.MaterialBackground
 import com.droid.dolphy.SectionTopBar
 import kotlinx.coroutines.delay
@@ -515,7 +516,7 @@ fun DolphyChatWelcomeScreen(navController: NavController) {
             DolphyChatManager(context)
         } catch (e: Exception) {
             hasError = true
-            errorMessage = "Ошибка инициализации: ${e.message}"
+            errorMessage = com.droid.dolphy.DolphyStrings.get(R.string.chat_init_error, e.message ?: "")
             null
         }
     }
@@ -530,7 +531,7 @@ fun DolphyChatWelcomeScreen(navController: NavController) {
             bluetoothAdapter != null
         } catch (e: Exception) {
             hasError = true
-            errorMessage = "Ошибка Bluetooth: ${e.message}"
+            errorMessage = com.droid.dolphy.DolphyStrings.get(R.string.chat_bt_error, e.message ?: "")
             false
         }
     }
@@ -555,7 +556,7 @@ fun DolphyChatWelcomeScreen(navController: NavController) {
                 Spacer(modifier = Modifier.height(24.dp))
 
                 Text(
-                    text = "Произошла ошибка",
+                    text = stringResource(R.string.chat_error_occurred),
                     style = MaterialTheme.typography.headlineLarge,
                     color = MaterialTheme.colorScheme.error,
                     fontWeight = FontWeight.Bold,
@@ -582,7 +583,7 @@ fun DolphyChatWelcomeScreen(navController: NavController) {
                 Spacer(modifier = Modifier.height(24.dp))
 
                 Text(
-                    text = "Bluetooth недоступен",
+                    text = stringResource(R.string.tws_bt_unavailable),
                     style = MaterialTheme.typography.headlineLarge,
                     color = MaterialTheme.colorScheme.error,
                     fontWeight = FontWeight.Bold,
@@ -592,7 +593,7 @@ fun DolphyChatWelcomeScreen(navController: NavController) {
                 Spacer(modifier = Modifier.height(8.dp))
 
                 Text(
-                    text = "Для работы Dolphy Chat необходим Bluetooth",
+                    text = stringResource(R.string.chat_bt_required),
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.7f),
                     textAlign = TextAlign.Center
@@ -620,7 +621,7 @@ fun DolphyChatWelcomeScreen(navController: NavController) {
 
 
                 Text(
-                    text = "Чат по BLE, дистанция 10-30 метров",
+                    text = stringResource(R.string.chat_ble_distance),
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.7f),
                     textAlign = TextAlign.Center
@@ -634,7 +635,7 @@ fun DolphyChatWelcomeScreen(navController: NavController) {
                 OutlinedTextField(
                     value = userName,
                     onValueChange = { userName = it },
-                    label = { Text("Введите имя") },
+                    label = { Text(stringResource(R.string.chat_enter_name)) },
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
                     colors = TextFieldDefaults.colors(
@@ -664,7 +665,7 @@ fun DolphyChatWelcomeScreen(navController: NavController) {
                     enabled = userName.isNotBlank()
                 ) {
                     Text(
-                        text = "Далее",
+                        text = stringResource(R.string.common_next),
                         style = MaterialTheme.typography.bodyLarge,
                         fontWeight = FontWeight.Medium
                     )
@@ -722,31 +723,31 @@ fun DolphyChatMainScreen(userName: String, navController: NavController) {
                         )
                         Spacer(modifier = Modifier.height(8.dp))
                         Text(
-                            text = "Поиск устройств...",
+                            text = stringResource(R.string.chat_searching_devices),
                             style = MaterialTheme.typography.bodyLarge,
                             color = MaterialTheme.colorScheme.onBackground
                         )
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
-                            text = "Реклама включена",
+                            text = stringResource(R.string.chat_advertising_on),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f)
                         )
                     } else if (isAdvertising.value) {
                         Text(
-                            text = "Реклама включена",
+                            text = stringResource(R.string.chat_advertising_on),
                             style = MaterialTheme.typography.bodyLarge,
                             color = MaterialTheme.colorScheme.onBackground
                         )
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
-                            text = "Ожидание сканирования...",
+                            text = stringResource(R.string.chat_waiting_scan),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f)
                         )
                     } else {
                         Text(
-                            text = "Инициализация...",
+                            text = stringResource(R.string.chat_initializing),
                             style = MaterialTheme.typography.bodyLarge,
                             color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f)
                         )
@@ -770,7 +771,7 @@ fun DolphyChatMainScreen(userName: String, navController: NavController) {
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
-                                text = "Пользователи не найдены\nУбедитесь что у них запущен Dolphy Chat",
+                                text = stringResource(R.string.chat_no_users_found),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f),
                                 textAlign = TextAlign.Center
@@ -844,7 +845,7 @@ fun ChatUserCard(
                 Spacer(modifier = Modifier.height(4.dp))
 
                 Text(
-                    text = "Доступен для чата",
+                    text = stringResource(R.string.chat_available_for_chat),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f)
                 )
@@ -911,7 +912,7 @@ fun DolphyChatConversationScreen(
                 OutlinedTextField(
                     value = messageText,
                     onValueChange = { messageText = it },
-                    placeholder = { Text("Введите сообщение") },
+                    placeholder = { Text(stringResource(R.string.chat_enter_message)) },
                     modifier = Modifier.weight(1f),
                     shape = RoundedCornerShape(24.dp),
                     colors = TextFieldDefaults.colors(
@@ -938,7 +939,7 @@ fun DolphyChatConversationScreen(
                 ) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Filled.Send,
-                        contentDescription = "Отправить",
+                        contentDescription = stringResource(R.string.common_send),
                         tint = Color.White
                     )
                 }
