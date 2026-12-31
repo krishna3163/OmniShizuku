@@ -431,6 +431,11 @@ fun LabsScreen(
 
             // 3. Network & Connectivity
             LabEntry(
+                R.string.tab_local_vpn, Icons.Outlined.VpnKey, Detail.LOCAL_VPN,
+                LabCategory.NETWORK_CONNECTIVITY, "local vpn dns doh dot adblock tracker filter split tunnel diagnostics",
+                isBeta = true
+            ),
+            LabEntry(
                 R.string.tab_ghost_network_controller, Icons.Outlined.CellTower, Detail.GHOST_NETWORK_CONTROLLER,
                 LabCategory.NETWORK_CONNECTIVITY, "ghost network telephony sim presets scheduling diagnostics",
                 isBeta = true
@@ -2707,6 +2712,7 @@ private fun LabsSuiteOverviewCard(
             "App Freezer" to Detail.FREEZER,
             "System UI Tuner" to Detail.SYSTEMUI_TUNER,
             "EnforceDoze" to Detail.ENFORCE_DOZE,
+            "Local VPN Lab" to Detail.LOCAL_VPN,
             "Ghost Network" to Detail.GHOST_NETWORK_CONTROLLER,
             "Location Simulation" to Detail.LOCATION_SIMULATION,
             "SignalLock" to Detail.SIGNAL_LOCK,
