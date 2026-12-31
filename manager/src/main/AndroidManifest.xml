@@ -761,10 +761,10 @@
 
         <activity
             android:name=".pip.PipStarterActivity"
-            android:excludeFromRecents="true"
-            android:exported="false"
-            android:label=""
-            android:theme="@style/DialogActivityTheme" />
+                android:excludeFromRecents="true"
+                android:exported="false"
+                android:label=""
+                android:theme="@style/DialogActivityTheme" />
 
         <receiver
             android:name=".pip.PipReceiver"
@@ -1007,6 +1007,32 @@
             android:exported="true"
             android:icon="@drawable/ic_ghost_lab"
             android:label="Ghost Mode"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+
+        <!-- Local VPN Lab (on-device VpnService; requires explicit user consent) -->
+        <service
+            android:name=".labs.localvpn.LocalVpnService"
+            android:enabled="true"
+            android:exported="false"
+            android:foregroundServiceType="specialUse"
+            android:permission="android.permission.BIND_VPN_SERVICE"
+            tools:targetApi="34">
+            <intent-filter>
+                <action android:name="android.net.VpnService" />
+            </intent-filter>
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Runs the user-initiated on-device Local VPN service for DNS control, domain filtering, and network diagnostics." />
+        </service>
+        <service
+            android:name=".labs.localvpn.LocalVpnTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_ghost_lab"
+            android:label="@string/tile_local_vpn"
             android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
             <intent-filter>
                 <action android:name="android.service.quicksettings.action.QS_TILE" />

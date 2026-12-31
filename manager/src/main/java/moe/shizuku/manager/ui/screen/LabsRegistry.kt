@@ -163,6 +163,7 @@ object LabsRegistry {
         Detail.GAME_BOOST -> "fps cpu gpu ram thermal optimize"
         Detail.ENFORCE_DOZE -> "deep sleep standby idle battery"
         Detail.PRIVATE_DNS -> "adblock cloudflare nextdns dot"
+        Detail.LOCAL_VPN -> "vpn dns doh dot adblock tracker filter split tunnel"
         Detail.WIFI_PASSWORDS -> "saved wifi qr key"
         Detail.SOUND_MASTER, Detail.AUDIO_MASTER, Detail.MIXED_AUDIO -> "equalizer eq volume sound"
         Detail.UNIVERSAL_PIP -> "floating video window"
