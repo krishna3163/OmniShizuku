@@ -492,7 +492,7 @@ class FastPairSpam : Spammer {
 
     lateinit var devicesAdvertiseData: Array<AdvertiseData>
     private var loop = 0
-    private val executor = Executors.newSingleThreadExecutor()!!
+    private val executor = Executors.newSingleThreadExecutor()
 
     init {
         val serviceUUID = ParcelUuid(UUID.fromString("0000FE2C-0000-1000-8000-00805F9B34FB"))

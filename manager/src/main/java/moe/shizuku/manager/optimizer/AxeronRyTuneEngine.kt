@@ -199,11 +199,11 @@ object AxeronRyTuneEngine {
     suspend fun runFullMaintenance(): AxeronCommandOutcome = withContext(Dispatchers.IO) {
         val (ok, out) = runTraced(
             tag = "full_maintenance",
-            command = "sm fstrim 2>/dev/null; pm trim-caches 999999999999; am kill-all; logcat -b all -c 2>/dev/null; echo DONE"
+            command = "sm fstrim 2>/dev/null; pm trim-caches 512M; logcat -b all -c 2>/dev/null; echo DONE"
         )
         AxeronCommandOutcome(
             ok = ok,
-            message = if (ok) "TRIM, cache cleanup, memory compaction, and log flush finished." else "Maintenance error: $out",
+            message = if (ok) "TRIM, bounded cache cleanup, and log flush finished." else "Maintenance error: $out",
             rawOutput = out
         )
     }
@@ -213,19 +213,24 @@ object AxeronRyTuneEngine {
     // -------------------------------------------------------------------------
 
     suspend fun readDeepTweaksState(): AxeronDeepTweaksState = withContext(Dispatchers.IO) {
+        val gameDriverKey = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
+            "updatable_driver_all_apps"
+        } else {
+            "game_driver_all_apps"
+        }
         val (_, out) = runTraced(
             tag = "read_deep_tweaks",
             command = buildString {
-                append("echo GD=$(settings get global game_driver_all_apps 2>/dev/null); ")
+                append("echo GD=$(settings get global $gameDriverKey 2>/dev/null); ")
                 append("echo VK=$(getprop debug.hwui.renderer 2>/dev/null); ")
                 append("echo PH=$(device_config get activity_manager max_phantom_processes 2>/dev/null); ")
                 append("echo LG=$(settings get global send_action_app_error 2>/dev/null); ")
-                append("echo PB=$(settings get global predictive_back_system_animation 2>/dev/null); ")
+                append("echo PB=$(settings get global enable_back_animation 2>/dev/null); ")
                 append("echo HW=$(service call SurfaceFlinger 1008 2>/dev/null | head -n 1); ")
                 append("echo SA=$(settings get global stay_on_while_plugged_in 2>/dev/null); ")
                 append("echo LP=$(settings get global low_power_sticky 2>/dev/null); ")
                 append("echo PC=$(device_config get activity_manager use_compaction 2>/dev/null); ")
-                append("echo SI=$(settings get global smart_replies_in_notifications_flags 2>/dev/null); ")
+                append("echo SI=$(settings get global app_standby_enabled 2>/dev/null); ")
                 append("echo UR=$(device_config get activity_manager enable_userspace_reaper 2>/dev/null); ")
                 append("echo GP=$(getprop debug.hwui.profile 2>/dev/null)")
             }
@@ -254,10 +259,15 @@ object AxeronRyTuneEngine {
     }
 
     suspend fun setGameDriverForced(enable: Boolean): AxeronCommandOutcome = withContext(Dispatchers.IO) {
-        val cmd = if (enable) {
-            "settings put global game_driver_all_apps 1"
+        val key = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
+            "updatable_driver_all_apps"
         } else {
-            "settings delete global game_driver_all_apps"
+            "game_driver_all_apps"
+        }
+        val cmd = if (enable) {
+            "settings put global $key 1"
+        } else {
+            "settings delete global $key"
         }
         val (ok, out) = runTraced("game_driver", cmd)
         AxeronCommandOutcome(ok, if (ok) "Game driver ${if (enable) "forced for all apps" else "reset to default"}." else out, out)
@@ -265,15 +275,24 @@ object AxeronRyTuneEngine {
 
     suspend fun setVulkanRenderer(enable: Boolean): AxeronCommandOutcome = withContext(Dispatchers.IO) {
         val cmd = if (enable) {
-            "setprop debug.hwui.renderer skiavk"
+            "setprop debug.hwui.renderer skiavk 2>&1; getprop debug.hwui.renderer"
         } else {
-            "setprop debug.hwui.renderer \"\""
+            "setprop debug.hwui.renderer \"\" 2>&1; getprop debug.hwui.renderer"
         }
         val (ok, out) = runTraced("vulkan_renderer", cmd)
-        AxeronCommandOutcome(ok, if (ok) "HWUI renderer set to ${if (enable) "Skia Vulkan" else "system default"}." else out, out)
+        val verified = if (enable) out.lines().lastOrNull()?.trim().equals("skiavk", ignoreCase = true) else ok
+        AxeronCommandOutcome(
+            ok = ok && verified,
+            message = if (ok && verified) "HWUI renderer set to ${if (enable) "Skia Vulkan" else "system default"}."
+            else "SELinux/platform blocked debug.hwui.renderer (requires root).",
+            rawOutput = out
+        )
     }
 
     suspend fun bypassPhantomProcessKiller(enable: Boolean): AxeronCommandOutcome = withContext(Dispatchers.IO) {
+        if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.S) {
+            return@withContext AxeronCommandOutcome(false, "Phantom process killer only exists on Android 12+ (API 31+).", "")
+        }
         val cmd = if (enable) {
             "device_config put activity_manager max_phantom_processes 2147483647; " +
                 "device_config set_sync_disabled_for_tests persistent; " +
@@ -312,15 +331,24 @@ object AxeronRyTuneEngine {
     }
 
     suspend fun setPredictiveBack(enable: Boolean): AxeronCommandOutcome = withContext(Dispatchers.IO) {
-        val cmd = "settings put global predictive_back_system_animation ${if (enable) 1 else 0}"
+        if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.TIRAMISU) {
+            return@withContext AxeronCommandOutcome(false, "Predictive back requires Android 13+ (API 33+).", "")
+        }
+        val cmd = "settings put global enable_back_animation ${if (enable) 1 else 0}"
         val (ok, out) = runTraced("predictive_back", cmd)
         AxeronCommandOutcome(ok, if (ok) "Predictive back ${if (enable) "enabled" else "disabled"}." else out, out)
     }
 
     suspend fun setHwOverlaysDisabled(disable: Boolean): AxeronCommandOutcome = withContext(Dispatchers.IO) {
-        val cmd = "service call SurfaceFlinger 1008 i32 ${if (disable) 1 else 0}"
+        val cmd = "service call SurfaceFlinger 1008 i32 ${if (disable) 1 else 0} 2>&1"
         val (ok, out) = runTraced("hw_overlays", cmd)
-        AxeronCommandOutcome(ok, if (ok) "HW overlays ${if (disable) "disabled (GPU compositing)" else "restored"}." else out, out)
+        val binderError = out.contains("Exception", ignoreCase = true) || out.contains("Permission", ignoreCase = true)
+        AxeronCommandOutcome(
+            ok = ok && !binderError,
+            message = if (ok && !binderError) "HW overlays ${if (disable) "disabled (GPU compositing)" else "restored"}."
+            else "SurfaceFlinger denied HW overlay toggle on this device.",
+            rawOutput = out
+        )
     }
 
     suspend fun setStayAwakeCharging(enable: Boolean): AxeronCommandOutcome = withContext(Dispatchers.IO) {

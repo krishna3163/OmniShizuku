@@ -232,9 +232,6 @@ fun SoundMasterScreen(
                         selected = config.mode == mode,
                         onClick = {
                             SoundMasterEngine.updateConfig(context) { it.copy(mode = mode) }
-                            if (mode == SoundMasterMode.SYSTEM_AUDIO) {
-                                SoundMasterEngine.attachSystemAudio(context)
-                            }
                         },
                         label = { Text(mode.label, fontSize = 12.sp) }
                     )

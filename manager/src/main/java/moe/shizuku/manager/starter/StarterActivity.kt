@@ -344,15 +344,21 @@ private class ViewModel(context: Context, root: Boolean, dhizuku: Boolean, host:
             ShizukuSettings.setLastLaunchMode(ShizukuSettings.LaunchMethod.ROOT)
             ShizukuStateMachine.onStartRequested()
 
-            Shell.cmd(Starter.internalCommand).to(object : CallbackList<String?>() {
-                override fun onAddElement(s: String?) {
-                    appendLine(s.orEmpty())
+            runCatching {
+                Shell.cmd(Starter.internalCommand).to(object : CallbackList<String?>() {
+                    override fun onAddElement(s: String?) {
+                        appendLine(s.orEmpty())
+                    }
+                }).submit {
+                    if (it.code != 0) {
+                        ShizukuStateMachine.onStartFailed()
+                        appendLine("\nSend this to developer may help solve the problem.")
+                    }
                 }
-            }).submit {
-                if (it.code != 0) {
-                    ShizukuStateMachine.onStartFailed()
-                    appendLine("\nSend this to developer may help solve the problem.")
-                }
+            }.onFailure { err ->
+                ShizukuStateMachine.onStartFailed()
+                appendLine("\nRoot shell failed: ${err.message ?: err.javaClass.simpleName}")
+                postResult(NotRootedException())
             }
         }
     }

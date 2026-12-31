@@ -18,11 +18,14 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import moe.shizuku.manager.labs.common.AudioDspForegroundService
 import moe.shizuku.manager.labs.common.AudioEffectOwnershipCoordinator
+import moe.shizuku.manager.labs.common.AudioSessionTracker
 import moe.shizuku.manager.utils.LogRedactor
 import java.io.File
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.atan2
@@ -434,19 +437,43 @@ object SoundMasterEngine {
     private var auditionThread: Thread? = null
     @Volatile private var auditionRunning = false
 
-    private var dynamicsProcessing: DynamicsProcessing? = null
+    private data class SystemSessionHolder(
+        var dynamicsProcessing: DynamicsProcessing? = null,
+        var fallbackEqualizer: Equalizer? = null,
+        var bassBoost: BassBoost? = null
+    )
+
+    private val sessionEffects = ConcurrentHashMap<Int, SystemSessionHolder>()
     private var attachedBandCount: Int = 0
-    private var fallbackEqualizer: Equalizer? = null
-    private var systemBassBoost: BassBoost? = null
+    @Volatile private var appContext: Context? = null
     @Volatile private var activeConvolverIr: WavImpulseResponse? = null
 
     fun init(context: Context) {
-        if (initialized) return
+        appContext = context.applicationContext
+        AudioSessionTracker.ensureStarted(context)
+        if (initialized) {
+            if (_config.value.mode == SoundMasterMode.SYSTEM_AUDIO &&
+                _config.value.masterEnabled &&
+                sessionEffects.isEmpty() &&
+                AudioEffectOwnershipCoordinator.activeOwner.value == AudioEffectOwnershipCoordinator.Owner.NONE
+            ) {
+                attachSystemAudio(context)
+            }
+            return
+        }
         initialized = true
         AudioEffectOwnershipCoordinator.registerReleaseCallback(
             AudioEffectOwnershipCoordinator.Owner.SOUND_MASTER
         ) {
             detachSystemAudio()
+        }
+        AudioSessionTracker.registerListener { sessions ->
+            val cfg = _config.value
+            if (cfg.mode == SoundMasterMode.SYSTEM_AUDIO &&
+                AudioEffectOwnershipCoordinator.activeOwner.value == AudioEffectOwnershipCoordinator.Owner.SOUND_MASTER
+            ) {
+                syncSystemSessions(sessions, cfg)
+            }
         }
         val prefs = prefs(context)
         val raw = prefs.getString(KEY_CONFIG, null)
@@ -474,8 +501,9 @@ object SoundMasterEngine {
         saveOutputProfileSnapshot(context, updated.activeOutputProfile, updated)
         if (updated.mode == SoundMasterMode.SYSTEM_AUDIO) {
             val desiredBands = updated.bands.size.coerceIn(5, 31)
-            val dpNeedsRecreate = dynamicsProcessing != null && attachedBandCount != desiredBands
-            if ((dynamicsProcessing == null && fallbackEqualizer == null) || dpNeedsRecreate) {
+            val hasDp = sessionEffects.values.any { it.dynamicsProcessing != null }
+            val dpNeedsRecreate = hasDp && attachedBandCount != desiredBands
+            if (sessionEffects.isEmpty() || dpNeedsRecreate) {
                 attachSystemAudio(context)
             } else {
                 applyToSystemAudio()
@@ -549,7 +577,10 @@ object SoundMasterEngine {
             _config.value = next
             prefs(context).edit().putString(KEY_CONFIG, json.encodeToString(next)).apply()
             if (next.mode == SoundMasterMode.SYSTEM_AUDIO) {
-                if (dynamicsProcessing == null && fallbackEqualizer == null) {
+                val desiredBands = next.bands.size.coerceIn(5, 31)
+                val hasDp = sessionEffects.values.any { it.dynamicsProcessing != null }
+                val dpNeedsRecreate = hasDp && attachedBandCount != desiredBands
+                if (sessionEffects.isEmpty() || dpNeedsRecreate) {
                     attachSystemAudio(context)
                 } else {
                     applyToSystemAudio()
@@ -593,76 +624,137 @@ object SoundMasterEngine {
         return parsed
     }
 
+    @Synchronized
     fun attachSystemAudio(context: Context) {
+        appContext = context.applicationContext
+        AudioSessionTracker.ensureStarted(context)
         AudioEffectOwnershipCoordinator.acquire(AudioEffectOwnershipCoordinator.Owner.SOUND_MASTER)
+        val cfg = _config.value
+        val bandCount = cfg.bands.size.coerceIn(5, 31)
+        if (attachedBandCount != bandCount) {
+            releaseAllSessionEffects()
+            attachedBandCount = bandCount
+        }
+
+        val targetSessions = buildSet {
+            add(0)
+            addAll(AudioSessionTracker.currentSessions())
+        }
+        syncSystemSessions(targetSessions, cfg)
+
+        if (sessionEffects.isNotEmpty()) {
+            val appCount = (sessionEffects.keys - 0).size
+            val hasDp = sessionEffects.values.any { it.dynamicsProcessing != null }
+            val sessionLabel = if (appCount > 0) "session 0 + $appCount app session(s)" else "global session 0"
+            _systemStatus.value = SystemAudioAttachmentStatus(
+                supported = true,
+                attached = true,
+                driverName = if (hasDp) "Android DynamicsProcessing (API 28+)" else "Android Equalizer Effect",
+                detail = "Attached to $sessionLabel ($bandCount bands)."
+            )
+            AudioDspForegroundService.sync(context, cfg.masterEnabled, "SoundMaster DSP active ($sessionLabel)")
+            appendLog("System Audio Mode: attached to $sessionLabel")
+        } else {
+            _systemStatus.value = SystemAudioAttachmentStatus(
+                supported = false,
+                attached = false,
+                driverName = "Restricted by Android / OEM Audio HAL",
+                detail = "Global session 0 audio effects were blocked. Use App Audio Mode for full DSP."
+            )
+            AudioDspForegroundService.sync(context, false)
+            appendLog("System Audio Mode unavailable on this device")
+        }
+    }
+
+    @Synchronized
+    private fun syncSystemSessions(sessions: Set<Int>, cfg: DspConfig) {
+        val wanted = buildSet {
+            add(0)
+            addAll(sessions)
+        }
+        sessionEffects.keys.toList().forEach { sid ->
+            if (sid !in wanted) {
+                sessionEffects.remove(sid)?.let { releaseSessionHolder(it) }
+            }
+        }
+        val bandCount = cfg.bands.size.coerceIn(5, 31)
+        wanted.forEach { sid ->
+            val holder = sessionEffects.getOrPut(sid) { SystemSessionHolder() }
+            if (holder.dynamicsProcessing == null && holder.fallbackEqualizer == null) {
+                attachSessionHolder(sid, holder, bandCount, cfg)
+                if (holder.dynamicsProcessing == null && holder.fallbackEqualizer == null) {
+                    sessionEffects.remove(sid)
+                }
+            }
+            applyHolderConfig(holder, cfg)
+        }
+        attachedBandCount = bandCount
+        appContext?.let { ctx ->
+            if (sessionEffects.isNotEmpty()) {
+                val appCount = (sessionEffects.keys - 0).size
+                val hasDp = sessionEffects.values.any { it.dynamicsProcessing != null }
+                val sessionLabel = if (appCount > 0) "session 0 + $appCount app session(s)" else "global session 0"
+                _systemStatus.value = SystemAudioAttachmentStatus(
+                    supported = true,
+                    attached = true,
+                    driverName = if (hasDp) "Android DynamicsProcessing (API 28+)" else "Android Equalizer Effect",
+                    detail = "Attached to $sessionLabel ($bandCount bands)."
+                )
+                AudioDspForegroundService.sync(ctx, cfg.masterEnabled, "SoundMaster DSP active ($sessionLabel)")
+            }
+        }
+    }
+
+    private fun attachSessionHolder(
+        sessionId: Int,
+        holder: SystemSessionHolder,
+        bandCount: Int,
+        cfg: DspConfig
+    ) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             runCatching {
-                dynamicsProcessing?.release()
-                val bandCount = _config.value.bands.size.coerceIn(5, 31)
                 val dpConfig = DynamicsProcessing.Config.Builder(
                     DynamicsProcessing.VARIANT_FAVOR_FREQUENCY_RESOLUTION,
-                    1,
+                    2,
                     true, bandCount,
                     true, bandCount,
                     true, bandCount,
                     true
                 ).build()
-                val dp = DynamicsProcessing(0, 0, dpConfig)
-                dp.enabled = _config.value.masterEnabled
-                dynamicsProcessing = dp
-                attachedBandCount = bandCount
-                _systemStatus.value = SystemAudioAttachmentStatus(
-                    supported = true,
-                    attached = true,
-                    driverName = "Android DynamicsProcessing (API 28+)",
-                    detail = "Attached to global audio session 0 ($bandCount bands). OEM HAL behavior varies by device."
-                )
-                applyToSystemAudio()
-                appendLog("System Audio Mode: DynamicsProcessing attached on session 0")
+                val dp = DynamicsProcessing(0, sessionId, dpConfig)
+                dp.enabled = cfg.masterEnabled
+                holder.dynamicsProcessing = dp
                 return
             }.onFailure { err ->
-                val detail = err.message ?: err.javaClass.simpleName
-                appendLog("DynamicsProcessing session 0 rejected: $detail")
-                runCatching {
-                    OmniErrorCollector.capture(
-                        module = DiagnosticModule.SOUND_MASTER,
-                        operation = "attach_dynamics_processing",
-                        message = "DynamicsProcessing session 0 rejected: $detail",
-                        errorCode = "AUDIO_DSP_ATTACH_FAILED",
-                        throwable = err
-                    )
+                if (sessionId == 0) {
+                    val detail = err.message ?: err.javaClass.simpleName
+                    appendLog("DynamicsProcessing session 0 rejected: $detail")
+                    runCatching {
+                        OmniErrorCollector.capture(
+                            module = DiagnosticModule.SOUND_MASTER,
+                            operation = "attach_dynamics_processing",
+                            message = "DynamicsProcessing session 0 rejected: $detail",
+                            errorCode = "AUDIO_DSP_ATTACH_FAILED",
+                            throwable = err
+                        )
+                    }
                 }
             }
         }
 
-        // Fallback to standard Android Equalizer + BassBoost on session 0 if permitted
         runCatching {
-            fallbackEqualizer?.release()
-            systemBassBoost?.release()
-            val eq = Equalizer(0, 0)
-            eq.enabled = _config.value.masterEnabled
-            fallbackEqualizer = eq
-            systemBassBoost = runCatching {
-                BassBoost(0, 0).apply {
-                    enabled = _config.value.masterEnabled && _config.value.bassBoost.enabled
+            val eq = Equalizer(0, sessionId)
+            eq.enabled = cfg.masterEnabled
+            holder.fallbackEqualizer = eq
+            holder.bassBoost = runCatching {
+                BassBoost(0, sessionId).apply {
+                    enabled = cfg.masterEnabled && cfg.bassBoost.enabled
                 }
             }.getOrNull()
-            _systemStatus.value = SystemAudioAttachmentStatus(
-                supported = true,
-                attached = true,
-                driverName = "Android Equalizer Effect (${eq.numberOfBands} bands)",
-                detail = "DynamicsProcessing unavailable on session 0; using Equalizer + BassBoost fallback."
-            )
-            applyToSystemAudio()
-            appendLog("System Audio Mode: Fallback Equalizer attached on session 0")
         }.onFailure { err ->
-            _systemStatus.value = SystemAudioAttachmentStatus(
-                supported = false,
-                attached = false,
-                driverName = "Restricted by Android / OEM Audio HAL",
-                detail = "Global session 0 audio effects were blocked (${err.javaClass.simpleName}). Use App Audio Mode for full DSP."
-            )
-            appendLog("System Audio Mode unavailable on this device: ${err.message}")
+            if (sessionId == 0) {
+                appendLog("Fallback Equalizer session 0 failed: ${err.message}")
+            }
         }
     }
 
@@ -683,9 +775,21 @@ object SoundMasterEngine {
         return out
     }
 
+    @Synchronized
     private fun applyToSystemAudio() {
         val cfg = _config.value
-        val dp = dynamicsProcessing
+        sessionEffects.values.forEach { holder -> applyHolderConfig(holder, cfg) }
+        appContext?.let { ctx ->
+            if (sessionEffects.isNotEmpty()) {
+                val appCount = (sessionEffects.keys - 0).size
+                val sessionLabel = if (appCount > 0) "session 0 + $appCount app session(s)" else "global session 0"
+                AudioDspForegroundService.sync(ctx, cfg.masterEnabled, "SoundMaster DSP active ($sessionLabel)")
+            }
+        }
+    }
+
+    private fun applyHolderConfig(holder: SystemSessionHolder, cfg: DspConfig) {
+        val dp = holder.dynamicsProcessing
         if (dp != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             runCatching {
                 dp.enabled = cfg.masterEnabled
@@ -777,8 +881,8 @@ object SoundMasterEngine {
             }
             return
         }
-        val eq = fallbackEqualizer ?: return
-        val useHardwareBassBoost = systemBassBoost?.strengthSupported == true
+        val eq = holder.fallbackEqualizer ?: return
+        val useHardwareBassBoost = holder.bassBoost?.strengthSupported == true
         runCatching {
             eq.enabled = cfg.masterEnabled
             val range = eq.bandLevelRange
@@ -795,27 +899,42 @@ object SoundMasterEngine {
                 val mb = (totalDb * 100f).toInt().coerceIn(minMb, maxMb)
                 eq.setBandLevel(i.toShort(), mb.toShort())
             }
+        }.onFailure { err ->
+            appendLog("Fallback Equalizer update failed: ${err.message}")
         }
         runCatching {
-            systemBassBoost?.let { bb ->
+            holder.bassBoost?.let { bb ->
                 bb.enabled = cfg.masterEnabled && cfg.bassBoost.enabled
                 if (bb.strengthSupported) {
                     val strength = (cfg.bassBoost.strengthPercent * 10).coerceIn(0, 1000).toShort()
                     bb.setStrength(strength)
                 }
             }
+        }.onFailure { err ->
+            appendLog("Fallback BassBoost update failed: ${err.message}")
         }
     }
 
+    private fun releaseSessionHolder(holder: SystemSessionHolder) {
+        runCatching { holder.dynamicsProcessing?.release() }
+        holder.dynamicsProcessing = null
+        runCatching { holder.fallbackEqualizer?.release() }
+        holder.fallbackEqualizer = null
+        runCatching { holder.bassBoost?.release() }
+        holder.bassBoost = null
+    }
+
+    private fun releaseAllSessionEffects() {
+        sessionEffects.values.forEach { releaseSessionHolder(it) }
+        sessionEffects.clear()
+    }
+
+    @Synchronized
     fun detachSystemAudio() {
-        runCatching { dynamicsProcessing?.release() }
-        dynamicsProcessing = null
+        releaseAllSessionEffects()
         attachedBandCount = 0
-        runCatching { fallbackEqualizer?.release() }
-        fallbackEqualizer = null
-        runCatching { systemBassBoost?.release() }
-        systemBassBoost = null
         AudioEffectOwnershipCoordinator.release(AudioEffectOwnershipCoordinator.Owner.SOUND_MASTER)
+        appContext?.let { AudioDspForegroundService.sync(it, false) }
         _systemStatus.value = SystemAudioAttachmentStatus(
             supported = _systemStatus.value.supported,
             attached = false,
@@ -926,7 +1045,9 @@ object SoundMasterEngine {
                         if (phase3 > 2.0 * PI) phase3 -= 2.0 * PI
 
                         var s = raw
-                        if (cfg.masterEnabled) {
+                        val skipSoftwareDsp =
+                            cfg.mode == SoundMasterMode.SYSTEM_AUDIO && sessionEffects.isNotEmpty()
+                        if (cfg.masterEnabled && !skipSoftwareDsp) {
                             s *= preampLinear
                             for (f in filters) {
                                 s = f.process(s)

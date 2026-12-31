@@ -55,6 +55,8 @@ fun AdvancedGesturesScreen(
     val context = LocalContext.current
     var settings by remember { mutableStateOf(GestureEngine.loadSettings(context)) }
     var caps by remember { mutableStateOf(GestureEngine.getCapabilities(context)) }
+    var serviceRunning by remember { mutableStateOf(GestureMonitorService.isRunning) }
+    var lastDetected by remember { mutableStateOf(GestureMonitorService.lastDetectedSummary) }
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
 
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -62,6 +64,9 @@ fun AdvancedGesturesScreen(
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
                 caps = GestureEngine.getCapabilities(context)
+                GestureMonitorService.sync(context)
+                serviceRunning = GestureMonitorService.isRunning
+                lastDetected = GestureMonitorService.lastDetectedSummary
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -71,6 +76,7 @@ fun AdvancedGesturesScreen(
     fun update(next: GestureSettings) {
         settings = next
         GestureEngine.saveSettings(context, next)
+        serviceRunning = GestureEngine.hasAnyGestureEnabled(next)
     }
 
     fun testAction(action: GestureAction) {
@@ -113,6 +119,10 @@ fun AdvancedGesturesScreen(
                         ) {
                             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                 Text("Hardware & Permission Status", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                                Text("Gesture Monitor: ${if (serviceRunning) "Active (listening)" else "Idle (enable any gesture)"}")
+                                lastDetected?.let {
+                                    Text("Last detected: $it", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+                                }
                                 Text("Accelerometer: ${if (caps.hasAccelerometer) "Available" else "Not found"}")
                                 Text("Gyroscope: ${if (caps.hasGyroscope) "Available" else "Not found"}")
                                 Text("Proximity sensor: ${if (caps.hasProximity) "Available" else "Not found"}")

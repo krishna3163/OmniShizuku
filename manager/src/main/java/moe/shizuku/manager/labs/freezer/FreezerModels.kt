@@ -73,6 +73,7 @@ data class FreezerSecurityConfig(
 data class FreezerStateStore(
     val freezeMethod: FreezeMethod = FreezeMethod.DISABLE_USER,
     val managedFrozenPackages: Set<String> = emptySet(),
+    val managedFreezeMethods: Map<String, FreezeMethod> = emptyMap(),
     val previousEnabledStates: Map<String, Boolean> = emptyMap(),
     val favorites: Set<String> = emptySet(),
     val appCategories: Map<String, AppCategory> = emptyMap(),

@@ -88,8 +88,9 @@ object PackageInspect {
             val targetPath = if (directFile != null) {
                 directFile.absolutePath
             } else {
-                copyThroughDescriptor(path, copy!!)
-                copy.absolutePath
+                val copyFile = copy ?: return@withContext null
+                copyThroughDescriptor(path, copyFile)
+                copyFile.absolutePath
             }
             val info = manager.getPackageArchiveInfo(targetPath, flags)
                 ?: return@withContext null

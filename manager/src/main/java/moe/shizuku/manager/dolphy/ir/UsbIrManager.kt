@@ -266,7 +266,9 @@ object UsbIrManager {
             }
         }
         for (num in outEps.keys.intersect(inEps.keys).sorted()) {
-            return Pair(outEps[num]!!, inEps[num]!!)
+            val outEp = outEps[num]
+            val inEp = inEps[num]
+            if (outEp != null && inEp != null) return Pair(outEp, inEp)
         }
         return null
     }
@@ -517,8 +519,8 @@ object UsbIrManager {
             }
             if (pq.isEmpty()) return raw
             while (pq.size > 1) {
-                val left = pq.poll()!!
-                val right = pq.poll()!!
+                val left = pq.poll() ?: break
+                val right = pq.poll() ?: break
                 pq.add(Node(null, left.weight + right.weight, left, right))
             }
 
@@ -531,7 +533,7 @@ object UsbIrManager {
                 n.left?.let { buildCodes(it, prefix + "0") }
                 n.right?.let { buildCodes(it, prefix + "1") }
             }
-            buildCodes(pq.peek()!!, "")
+            pq.peek()?.let { buildCodes(it, "") }
 
             val out = mutableListOf<Byte>()
             val numCodes = codeMap.size

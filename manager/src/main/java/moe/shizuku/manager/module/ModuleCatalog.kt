@@ -227,7 +227,8 @@ object ModuleCatalog {
     /** The releases of [repoFullName], newest first, as GitHub lists them. */
     suspend fun releases(repoFullName: String): List<Release> =
         withContext(Dispatchers.IO) {
-            json.decodeFromString(get("https://api.github.com/repos/$repoFullName/releases"))
+            runCatching { json.decodeFromString<List<Release>>(get("https://api.github.com/repos/$repoFullName/releases")) }
+                .getOrDefault(emptyList())
         }
 
     /**
@@ -312,6 +313,9 @@ object ModuleCatalog {
             }
         }
 
+    private const val MAX_TEXT_RESPONSE_BYTES = 8L * 1024L * 1024L
+    private const val MAX_DOWNLOAD_BYTES = 16L * 1024L * 1024L
+
     /** The bytes of an asset. A module is a few hundred kilobytes at most, so it is held whole. */
     suspend fun download(url: String): ByteArray =
         withContext(Dispatchers.IO) {
@@ -319,7 +323,8 @@ object ModuleCatalog {
 
             client.newCall(request).execute().use { response ->
                 if (!response.isSuccessful) throw ModuleCatalogException(httpMessage(response.code))
-                response.body?.bytes() ?: throw ModuleCatalogException("The download came back empty.")
+                val body = response.body ?: throw ModuleCatalogException("The download came back empty.")
+                readBoundedBytes(body, MAX_DOWNLOAD_BYTES)
             }
         }
 
@@ -328,7 +333,34 @@ object ModuleCatalog {
 
         client.newCall(request).execute().use { response ->
             if (!response.isSuccessful) throw ModuleCatalogException(httpMessage(response.code))
-            return response.body?.string() ?: throw ModuleCatalogException("The answer came back empty.")
+            val body = response.body ?: throw ModuleCatalogException("The answer came back empty.")
+            return readBoundedBytes(body, MAX_TEXT_RESPONSE_BYTES).toString(Charsets.UTF_8)
+        }
+    }
+
+    private fun readBoundedBytes(body: okhttp3.ResponseBody, maxBytes: Long): ByteArray {
+        val contentLength = body.contentLength()
+        if (contentLength > maxBytes) {
+            throw ModuleCatalogException("Response exceeds ${maxBytes / (1024 * 1024)} MB limit.")
+        }
+        val out = java.io.ByteArrayOutputStream()
+        val buffer = ByteArray(8192)
+        var total = 0L
+        body.byteStream().use { input ->
+            while (true) {
+                val read = input.read(buffer)
+                if (read <= 0) break
+                total += read
+                if (total > maxBytes) {
+                    throw ModuleCatalogException("Response exceeds ${maxBytes / (1024 * 1024)} MB limit.")
+                }
+                out.write(buffer, 0, read)
+            }
+        }
+        return try {
+            out.toByteArray()
+        } catch (_: OutOfMemoryError) {
+            throw ModuleCatalogException("Response is too large for available device memory.")
         }
     }
 

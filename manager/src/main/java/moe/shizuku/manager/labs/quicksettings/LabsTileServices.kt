@@ -23,6 +23,7 @@ import moe.shizuku.manager.labs.enforcedoze.EnforceDozeManager
 import moe.shizuku.manager.labs.enforcedoze.EnforceDozeService
 import moe.shizuku.manager.labs.freezer.FreezerRepository
 import moe.shizuku.manager.labs.soundmaster.SoundMasterEngine
+import moe.shizuku.manager.labs.soundmaster.SoundMasterMode
 import moe.shizuku.manager.labs.soundmaster.SoundMasterPresets
 import moe.shizuku.manager.labs.systemuituner.SystemUiTunerManager
 import moe.shizuku.manager.tile.SettingsTileUtils
@@ -77,6 +78,18 @@ abstract class BaseLabsTileService : TileService() {
         launchAppIntent(launch)
     }
 
+    protected fun openLabsScreen(detail: String) = whenUnlocked {
+        launchAppIntent(labsScreenIntent(this, detail))
+    }
+
+    protected fun openFreezerAction(action: String) = whenUnlocked {
+        launchAppIntent(Intent(this, FreezerTileActionActivity::class.java).setAction(action))
+    }
+
+    private fun whenUnlocked(block: () -> Unit) {
+        if (isLocked) unlockAndRun { block() } else block()
+    }
+
     protected fun hasPrivilegedBridge(): Boolean {
         val shizukuOk = runCatching { ShizukuStateMachine.isRunning() || Shizuku.pingBinder() }.getOrDefault(false)
         val rootOk = runCatching { Shell.getShell().isRoot }.getOrDefault(false)
@@ -98,72 +111,74 @@ class AppFreezerTileService : BaseLabsTileService() {
     }
 
     override fun onClick() {
-        openOmniShizukuHome()
+        openLabsScreen("FREEZER")
     }
 }
 
+/*
+ * The freezer tiles below are never marked unavailable: when a tile starts the app process, the
+ * Shizuku binder has not arrived yet, and an unavailable tile cannot be tapped. The work runs in
+ * FreezerTileActionActivity, because this service is destroyed when the panel closes.
+ */
 class FreezeAllTileService : BaseLabsTileService() {
     override fun onStartListening() {
-        val ready = hasPrivilegedBridge()
+        val groups = FreezerRepository.loadState(this).customGroups
         updateTileState(
-            state = if (ready) Tile.STATE_INACTIVE else Tile.STATE_UNAVAILABLE,
+            state = Tile.STATE_INACTIVE,
             label = "Freeze Group",
-            subtitle = if (ready) "Tap to freeze favorites" else "Needs Shizuku/Root",
+            subtitle = groups.singleOrNull()?.name ?: "Choose group",
             iconRes = R.drawable.ic_tile_freeze_group
         )
     }
 
     override fun onClick() {
-        tileScope.launch {
-            val apps = FreezerRepository.loadInstalledApps(this@FreezeAllTileService)
-            val targets = apps.filter { !it.isSystemApp && !it.isFrozen && it.isFavorite }
-                .map { it.packageName }
-            if (targets.isEmpty()) {
-                updateTileState(
-                    state = Tile.STATE_INACTIVE,
-                    label = "Freeze Group",
-                    subtitle = "No favorites",
-                    iconRes = R.drawable.ic_tile_freeze_group
-                )
-                return@launch
-            }
-            var frozen = 0
-            for (pkg in targets) {
-                if (FreezerRepository.freezePackage(this@FreezeAllTileService, pkg) is moe.shizuku.manager.labs.common.LabOperationResult.Success) {
-                    frozen++
-                }
-            }
-            updateTileState(
-                state = if (frozen > 0) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE,
-                label = "Freeze Group",
-                subtitle = "$frozen frozen",
-                iconRes = R.drawable.ic_tile_freeze_group
-            )
-        }
+        openFreezerAction(FreezerTileActionActivity.ACTION_FREEZE_GROUP)
     }
 }
 
-class DefrostAllTileService : BaseLabsTileService() {
+class DefrostGroupTileService : BaseLabsTileService() {
     override fun onStartListening() {
-        val ready = hasPrivilegedBridge()
+        val groups = FreezerRepository.loadState(this).customGroups
         updateTileState(
-            state = if (ready) Tile.STATE_INACTIVE else Tile.STATE_UNAVAILABLE,
-            label = "Defrost All",
-            subtitle = if (ready) "Re-enable frozen" else "Needs Shizuku/Root",
+            state = Tile.STATE_INACTIVE,
+            label = "Defrost Group",
+            subtitle = groups.singleOrNull()?.name ?: "Choose group",
             iconRes = R.drawable.ic_tile_defrost_all
         )
     }
 
     override fun onClick() {
-        tileScope.launch {
-            val (defrosted, _) = FreezerRepository.defrostAllManaged(this@DefrostAllTileService)
-            updateTileState(
-                state = Tile.STATE_INACTIVE,
-                label = "Defrost All",
-                subtitle = "Defrosted $defrosted",
-                iconRes = R.drawable.ic_tile_defrost_all
-            )
-        }
+        openFreezerAction(FreezerTileActionActivity.ACTION_DEFROST_GROUP)
+    }
+}
+
+class DefrostAllTileService : BaseLabsTileService() {
+    override fun onStartListening() {
+        val frozen = FreezerRepository.loadState(this).managedFrozenPackages.size
+        updateTileState(
+            state = if (frozen > 0) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE,
+            label = "Defrost All",
+            subtitle = "$frozen frozen",
+            iconRes = R.drawable.ic_tile_defrost_all
+        )
+    }
+
+    override fun onClick() {
+        openFreezerAction(FreezerTileActionActivity.ACTION_DEFROST_ALL)
+    }
+}
+
+class RunningAppsTileService : BaseLabsTileService() {
+    override fun onStartListening() {
+        updateTileState(
+            state = Tile.STATE_INACTIVE,
+            label = "Running Apps",
+            iconRes = R.drawable.ic_tile_apps
+        )
+    }
+
+    override fun onClick() {
+        openLabsScreen("ACTIVE_APP_MONITOR")
     }
 }
 
@@ -201,7 +216,13 @@ class SoundMasterTileService : BaseLabsTileService() {
 
     override fun onClick() {
         SoundMasterEngine.init(this)
-        SoundMasterEngine.updateConfig(this) { it.copy(masterEnabled = !it.masterEnabled) }
+        SoundMasterEngine.updateConfig(this) {
+            val nextEnabled = !it.masterEnabled
+            it.copy(
+                masterEnabled = nextEnabled,
+                mode = if (nextEnabled) SoundMasterMode.SYSTEM_AUDIO else it.mode
+            )
+        }
         onStartListening()
     }
 }
@@ -226,6 +247,9 @@ class EqualizerTileService : BaseLabsTileService() {
         val cur = SoundMasterEngine.config.value.activePresetId
         val nextIdx = (cycleIds.indexOf(cur) + 1) % cycleIds.size
         val nextPreset = SoundMasterPresets.ALL_PRESETS.firstOrNull { it.id == cycleIds[nextIdx] } ?: SoundMasterPresets.FLAT
+        if (SoundMasterEngine.config.value.mode != SoundMasterMode.SYSTEM_AUDIO) {
+            SoundMasterEngine.updateConfig(this) { it.copy(mode = SoundMasterMode.SYSTEM_AUDIO) }
+        }
         SoundMasterEngine.applyPreset(this, nextPreset)
         onStartListening()
     }

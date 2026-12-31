@@ -28,12 +28,12 @@ class LabsScreenTest {
             }
         }
 
-        composeRule.onNodeWithText("Search tools").performTextReplacement("audio")
+        composeRule.onNodeWithTag("labs_search_input").performTextReplacement("audio")
         composeRule.onNodeWithTag("labs_items_list").performScrollToNode(hasText("Audio Stream Master"))
         composeRule.onNodeWithText("Audio Stream Master").assertIsDisplayed()
 
         composeRule.onNodeWithContentDescription("Clear search").performClick()
-        composeRule.onNodeWithText("Search tools").performTextReplacement("display")
+        composeRule.onNodeWithTag("labs_search_input").performTextReplacement("display")
         composeRule.onNodeWithTag("labs_items_list").performScrollToNode(hasText("Display"))
         composeRule.onNodeWithText("Display").assertIsDisplayed()
     }
@@ -47,7 +47,7 @@ class LabsScreenTest {
             }
         }
 
-        composeRule.onNodeWithText("Search tools").performTextReplacement("audio")
+        composeRule.onNodeWithTag("labs_search_input").performTextReplacement("audio")
         composeRule.onNodeWithTag("labs_items_list").performScrollToNode(hasText("Audio Stream Master"))
         composeRule.onNodeWithText("Audio Stream Master").performClick()
 

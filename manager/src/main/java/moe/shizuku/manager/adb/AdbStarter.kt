@@ -6,6 +6,7 @@ import android.os.Build
 import android.os.SystemClock
 import android.util.Log
 import java.io.EOFException
+import java.net.ConnectException
 import java.net.InetSocketAddress
 import java.net.Socket
 import java.net.SocketException
@@ -631,10 +632,16 @@ object AdbStarter {
                     attempt == maxAttempts ||
                     e is CancellationException ||
                     e is SocketTimeoutException ||
+                    e is ConnectException ||
                     // Not transient: retrying can't make the device trust our key, and the
                     // retry only produces a dead-socket error that hides the real reason.
                     e is AdbPairingRequiredException
-                ) throw e
+                ) {
+                    if (e !is CancellationException) {
+                        Diag.warn(TAG, "ADB connect failed (attempt $attempt/$maxAttempts): ${e.javaClass.simpleName}: ${e.message}")
+                    }
+                    throw e
+                }
                 delayTime += 1000
             }
         }

@@ -83,7 +83,10 @@ class ModuleJsBridge(
         if (!Shizuku.pingBinder()) {
             return AxPluginConnectionState.SHIZUKU_UNAVAILABLE
         }
-        if (Shizuku.checkSelfPermission() != PackageManager.PERMISSION_GRANTED) {
+        val hasPermission = runCatching {
+            Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED
+        }.getOrDefault(false)
+        if (!hasPermission) {
             return AxPluginConnectionState.PERMISSION_DENIED
         }
         return AxPluginConnectionState.CONNECTED
@@ -833,7 +836,10 @@ class ModuleJsBridge(
             )
             return "Shizuku service is not running."
         }
-        if (Shizuku.checkSelfPermission() != PackageManager.PERMISSION_GRANTED) {
+        val hasPermission = runCatching {
+            Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED
+        }.getOrDefault(false)
+        if (!hasPermission) {
             _connectionState.value = AxPluginConnectionState.PERMISSION_DENIED
             AxPluginDiagnostics.record(
                 module.id, "exec", AxPluginErrorCategory.SHIZUKU_PERMISSION_DENIED,

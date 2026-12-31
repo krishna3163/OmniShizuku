@@ -51,9 +51,12 @@ object UpdateHelper {
             if (commit == 0)  "$major.$minor.$patch" else "$major.$minor.$patch.r$commit"
 
         companion object {
+            private val VERSION_REGEX by lazy(LazyThreadSafetyMode.PUBLICATION) {
+                Regex("""(\d+)\.(\d+)\.(\d+)(?:\.r(\d+))?""")
+            }
+
             fun parse(tag: String): Version? {
-                val regex = Regex("""(\d+)\.(\d+)\.(\d+)(?:\.r(\d+))?""")
-                val match = regex.find(tag) ?: return null
+                val match = VERSION_REGEX.find(tag) ?: return null
                 val (major, minor, patch, commit) = match.destructured
                 return Version(
                     major.toInt(),

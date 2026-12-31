@@ -52,6 +52,7 @@ enum class LabToolId(val displayName: String, val shortCode: String) {
     CALL_RECORDER("Call Recorder", "callrecorder"),
     QUICK_SETTINGS("Quick Settings Tiles", "quicksettings"),
     GHOST_NETWORK_CONTROLLER("Ghost Network Controller", "ghostnetwork"),
+    LOCAL_VPN("Local VPN Lab", "localvpn"),
     LOCATION_SIMULATION("Location Simulation", "locationsim"),
     CUSTOM_HAPTIC("Custom Haptic", "haptics"),
     CUSTOM_SOUND("Custom Sound", "customsound"),

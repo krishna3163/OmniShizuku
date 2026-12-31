@@ -126,9 +126,18 @@ class SheveryUpdateChecker private constructor() {
                     installedAtMs
                 )
                 val apkAssets = targetRelease.assets.filter { it.name.endsWith(".apk", ignoreCase = true) }
-                val apkAsset = apkAssets.firstOrNull { it.name.contains("universal-release", ignoreCase = true) }
-                    ?: apkAssets.firstOrNull { it.name.contains("release", ignoreCase = true) && !it.name.contains("debug", ignoreCase = true) }
-                    ?: apkAssets.firstOrNull()
+                val nonCompatApks = apkAssets.filterNot { it.name.contains("shizuku-compat", ignoreCase = true) || it.name.contains("shizukuCompat", ignoreCase = true) }
+                val apkAsset = if (!BuildConfig.DOLPHY_INCLUDED) {
+                    nonCompatApks.firstOrNull { it.name.contains("lite", ignoreCase = true) }
+                        ?: nonCompatApks.firstOrNull { it.name.contains("universal-release", ignoreCase = true) }
+                        ?: nonCompatApks.firstOrNull { it.name.contains("release", ignoreCase = true) && !it.name.contains("debug", ignoreCase = true) }
+                        ?: apkAssets.firstOrNull()
+                } else {
+                    val fullApks = nonCompatApks.filterNot { it.name.contains("lite", ignoreCase = true) }
+                    fullApks.firstOrNull { it.name.contains("universal-release", ignoreCase = true) }
+                        ?: fullApks.firstOrNull { it.name.contains("release", ignoreCase = true) && !it.name.contains("debug", ignoreCase = true) }
+                        ?: apkAssets.firstOrNull()
+                }
                 val downloadUrl = apkAsset?.browserDownloadUrl ?: targetRelease.htmlUrl
                 val downloadSizeBytes = apkAsset?.size?.takeIf { it > 0L }
 

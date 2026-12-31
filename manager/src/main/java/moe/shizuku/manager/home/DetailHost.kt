@@ -126,6 +126,9 @@ fun DetailHost(
             }
             view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
             backProgress.snapTo(0f)
+            // Let WindowOnBackInvokedDispatcher/BackProgressAnimator finish its current
+            // Choreographer frame before unmounting DetailHost and disposing this handler.
+            kotlinx.coroutines.delay(32)
             onBack()
         } catch (_: CancellationException) {
             backScope.launch {
@@ -210,11 +213,13 @@ fun DetailHost(
                     Detail.HIDE_WIRELESS_DEBUGGING,
                     Detail.HIDE_ACCESSIBILITY,
                     Detail.HIDE_PRIVATE_DNS,
-                    Detail.HIDE_VPN -> LabsToggleScreen(
-                        feature = requireNotNull(detail.feature),
-                        bottomPadding = 0.dp,
-                        onBack = onBack
-                    )
+                    Detail.HIDE_VPN -> activeDetail.feature?.let { feature ->
+                        LabsToggleScreen(
+                            feature = feature,
+                            bottomPadding = 0.dp,
+                            onBack = onBack
+                        )
+                    }
                     Detail.DEVICE_INFO -> DeviceInfoScreen(
                         bottomPadding = 0.dp,
                         onBack = onBack
@@ -281,6 +286,10 @@ fun DetailHost(
                         onBack = onBack
                     )
                     Detail.GHOST_NETWORK_CONTROLLER -> moe.shizuku.manager.labs.ghostnetwork.GhostNetworkScreen(
+                        bottomPadding = 0.dp,
+                        onBack = onBack
+                    )
+                    Detail.LOCAL_VPN -> moe.shizuku.manager.labs.localvpn.LocalVpnScreen(
                         bottomPadding = 0.dp,
                         onBack = onBack
                     )

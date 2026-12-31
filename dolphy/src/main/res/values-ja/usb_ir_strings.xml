@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="usb_ir_permission_denied_title">USB 権限が拒否されました</string>
+    <string name="usb_ir_permission_denied_desc">Dolphy で IR ドングル（%1$s）を使うには USB アクセスが必要です。「再試行」をタップしてアクセスを許可してください。</string>
+    <string name="usb_ir_failed_title">IR ドングルの準備ができていません</string>
+    <string name="usb_ir_failed_desc">Android は USB アクセスを許可しましたが、ドングルが起動しませんでした（%1$s）。%2$s。抜き差しして「再試行」をタップしてください。</string>
+    <string name="usb_ir_unsupported_title">この USB デバイスは非対応です</string>
+    <string name="usb_ir_unsupported_desc">%1$s（%2$s）は Dolphy で IR を送信できません。対応ドングル：ZaZa / Tiqiaa / Tview、ElkSmart / Ocrustar。</string>
+    <string name="usb_ir_retry">再試行</string>
+</resources>

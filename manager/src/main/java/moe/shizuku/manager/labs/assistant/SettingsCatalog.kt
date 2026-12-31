@@ -355,16 +355,21 @@ object SettingsCatalog {
             ),
             destination = AssistantDestination.OpenTab(2)
         ),
-        AssistantSettingEntry(
-            id = "installed_plugins:dolphy",
-            title = "Dolphy Hardware & Companion Plugins",
-            description = "Manage Dolphy hardware plugins (BLE, NFC, IR, companion tools).",
-            category = AssistantCategory.INSTALLED_PLUGINS,
-            keywords = listOf("dolphy", "hardware", "ble", "nfc", "ir", "companion", "plugins"),
-            aliases = listOf("open dolphy plugins", "hardware plugins"),
-            destination = AssistantDestination.OpenDetail(Detail.DOLPHY)
-        ),
-
+    ) + (if (moe.shizuku.manager.BuildConfig.DOLPHY_INCLUDED) {
+        listOf(
+            AssistantSettingEntry(
+                id = "installed_plugins:dolphy",
+                title = "Dolphy Hardware & Companion Plugins",
+                description = "Manage Dolphy hardware plugins (BLE, NFC, IR, companion tools).",
+                category = AssistantCategory.INSTALLED_PLUGINS,
+                keywords = listOf("dolphy", "hardware", "ble", "nfc", "ir", "companion", "plugins"),
+                aliases = listOf("open dolphy plugins", "hardware plugins"),
+                destination = AssistantDestination.OpenDetail(Detail.DOLPHY)
+            )
+        )
+    } else {
+        emptyList()
+    }) + listOf(
         // --- Notifications ---
         AssistantSettingEntry(
             id = "notifications:watchdog_alerts",

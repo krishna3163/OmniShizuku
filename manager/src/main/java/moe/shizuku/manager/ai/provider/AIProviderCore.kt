@@ -203,7 +203,7 @@ object AIProviderManager {
         }
         if (apiKey != null && apiKey.isNotBlank()) {
             val saved = AISecureKeyStore.saveApiKey(normalized.id, apiKey)
-            saved.exceptionOrNull()?.let { return Result.failure(it) }
+            if (saved.isFailure) return Result.failure(saved.exceptionOrNull() ?: IllegalStateException("Failed to save API key"))
         }
         val mapped = current.map { existing ->
             when {

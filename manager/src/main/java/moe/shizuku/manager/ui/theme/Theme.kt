@@ -82,7 +82,7 @@ object ThemeState {
 @kotlinx.serialization.Serializable
 data class ThemeConfig(
     val useSystemColor: Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S,
-    val amoled: Boolean = false,
+    val amoled: Boolean = true,
     val seedColor: Int = 0xFFEAB308.toInt(), // OmniShizuku amber-yellow accent
     val paletteStyle: String = "TonalSpot",
     val specVersion: String = "2021",
@@ -107,7 +107,8 @@ object ThemeStore {
         val loaded = raw?.let { runCatching { json.decodeFromString(serializer, it) }.getOrNull() }
             ?: ThemeConfig(
                 useSystemColor = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
-                    ShizukuSettings.getPreferences().getBoolean(moe.shizuku.manager.app.ThemeHelper.KEY_USE_SYSTEM_COLOR, true)
+                    ShizukuSettings.getPreferences().getBoolean(moe.shizuku.manager.app.ThemeHelper.KEY_USE_SYSTEM_COLOR, true),
+                amoled = moe.shizuku.manager.app.ThemeHelper.isBlackNightTheme(context)
             )
         if (!prefs.getBoolean(KEY_DYNAMIC_DEFAULT_MIGRATED, false) && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             prefs.edit().putBoolean(KEY_DYNAMIC_DEFAULT_MIGRATED, true).apply()

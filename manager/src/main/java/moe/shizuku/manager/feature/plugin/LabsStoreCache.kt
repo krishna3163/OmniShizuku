@@ -3,6 +3,8 @@ package moe.shizuku.manager.feature.plugin
 import android.content.Context
 import androidx.room.*
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 
@@ -103,21 +105,31 @@ object LabsStoreCacheRepository {
                 rawJson = json.encodeToString(StorePluginRecord.serializer(), entry.toRecord())
             )
         }
-        LabsStoreCacheDatabase.getDatabase(context).labsStoreCacheDao().insertAll(cachedEntries)
+        runCatching {
+            LabsStoreCacheDatabase.getDatabase(context).labsStoreCacheDao().insertAll(cachedEntries)
+        }
     }
 
-    fun getAllEntries(context: Context) = LabsStoreCacheDatabase.getDatabase(context).labsStoreCacheDao().getAll()
+    fun getAllEntries(context: Context): Flow<List<CachedStoreEntry>> =
+        LabsStoreCacheDatabase.getDatabase(context).labsStoreCacheDao().getAll()
+            .catch { emit(emptyList()) }
 
     suspend fun getLastCacheTime(context: Context): Long? = withContext(Dispatchers.IO) {
-        LabsStoreCacheDatabase.getDatabase(context).labsStoreCacheDao().getLastCacheTime()
+        runCatching {
+            LabsStoreCacheDatabase.getDatabase(context).labsStoreCacheDao().getLastCacheTime()
+        }.getOrNull()
     }
 
     suspend fun clearCache(context: Context) = withContext(Dispatchers.IO) {
-        LabsStoreCacheDatabase.getDatabase(context).labsStoreCacheDao().clearAll()
+        runCatching {
+            LabsStoreCacheDatabase.getDatabase(context).labsStoreCacheDao().clearAll()
+        }
     }
 
     suspend fun getEntryById(context: Context, id: String): StorePluginEntry? = withContext(Dispatchers.IO) {
-        LabsStoreCacheDatabase.getDatabase(context).labsStoreCacheDao().getById(id)?.toStorePluginEntry()
+        runCatching {
+            LabsStoreCacheDatabase.getDatabase(context).labsStoreCacheDao().getById(id)?.toStorePluginEntry()
+        }.getOrNull()
     }
 
     internal fun CachedStoreEntry.toStorePluginEntry(): StorePluginEntry {

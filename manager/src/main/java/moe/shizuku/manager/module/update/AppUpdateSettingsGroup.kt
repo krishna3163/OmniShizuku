@@ -290,7 +290,12 @@ internal fun SheveryAppUpdateDialog(
         val pending = updateState.pendingConfirmIntent ?: return@LaunchedEffect
         val launched = runCatching {
             if (SafeIntentUtils.isSafeInstallerIntent(context, pending)) {
-                context.startActivity(SafeIntentUtils.sanitizeInstallerIntent(pending))
+                val safeIntent = SafeIntentUtils.sanitizeInstallerIntent(pending).apply {
+                    if (context !is android.app.Activity) {
+                        addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                    }
+                }
+                context.startActivity(safeIntent)
                 true
             } else {
                 false
@@ -350,7 +355,12 @@ internal fun SheveryAppUpdateDialog(
                 val pending = updateState.pendingConfirmIntent
                 if (pending != null && SafeIntentUtils.isSafeInstallerIntent(context, pending)) {
                     runCatching {
-                        context.startActivity(SafeIntentUtils.sanitizeInstallerIntent(pending))
+                        val safeIntent = SafeIntentUtils.sanitizeInstallerIntent(pending).apply {
+                            if (context !is android.app.Activity) {
+                                addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                            }
+                        }
+                        context.startActivity(safeIntent)
                         AppUpdateController.consumePendingConfirmIntent()
                         onDismiss()
                     }

@@ -25,7 +25,8 @@
 - [Screenshots](#-screenshots)
 - [Why Use OmniShizuku?](#-why-use-omnishizuku)
 - [Key Features](#-key-features)
-  - [Labs - Advanced System Tools (40 Tools)](#labs---advanced-system-tools)
+  - [Built-in Stores & Catalogs](#-built-in-stores--catalogs)
+  - [Labs - Advanced System Tools (60 Tools)](#labs---advanced-system-tools)
   - [Modules System](#modules-system)
   - [Call Recording](#call-recording)
   - [AI & Developer Features](#ai--developer-features)
@@ -87,61 +88,119 @@ Built with **Material Design 3 Expressive**, OmniShizuku empowers users to take 
 
 ## ✨ Key Features
 
+### 🛒 Built-in Stores & Catalogs
+
+OmniShizuku unifies app, module, and plugin discovery into cohesive Material 3 stores (with search, category filters, release/update checks, and direct download/install):
+
+| Store / Catalog | Where to Find | What It Provides |
+| --- | --- | --- |
+| **Shizuku Store** | Apps Tab (`Shizuku Apps → Shizuku Store`) & Labs | Built-in catalog to discover, browse, and download open-source Android apps powered by Shizuku. |
+| **Curated Shizuku** | Apps Tab (`Shizuku Apps → Curated Shizuku`) | Curated feed of recommended Shizuku-compatible apps with quick install and status tracking. |
+| **Root Catalog** | Apps Tab (`Root Apps → Root Catalog`) | Curated directory of open-source root utilities and companion apps for rooted devices. |
+| **AxPlugin Store** | Apps Tab (`AxManager → AxPlugin Store`) | Dedicated store for AxManager-compatible plugins alongside your installed AxManager plugins. |
+| **Module Store** | Apps Tab (`ADB / Magisk → Module Store`) | GitHub-backed catalog of ADB & Magisk-style Shizuku modules (`shevery-modules`) with WebUI support, update checks, and 1-tap install. |
+| **Labs Store** | Labs Tab (`Plugins & Extensions → Labs Store`) | Extensible plugin market for downloadable Labs extensions (`.zip`/`.apk` GitHub plugins) with offline cache sync and audit info. |
+| **Dolphy Plugin Store** | Labs Tab (`Dolphy Hardware Lab`) | Hardware lab store for BLE, NFC, IR (IRDB), and Flipper-compatible plugin packs & companion management *(included in Standard builds; excluded in `-PexcludeDolphy=true` Lite builds)*. |
+
 ### Labs - Advanced System Tools
 
-The Labs catalog houses 40 system-level tools categorized cleanly across App Management, System Controls, and Utilities:
+The Labs catalog houses **60 built-in system-level tools** (plus downloadable Labs Store & custom shell plugins) organized cleanly across **9 categories**:
 
 #### 📱 App Management (8 Tools)
 | Feature | Description |
 | --- | --- |
 | **App Ops** | Granular control over hidden app permissions, runtime op gates, and background privileges. |
 | **Firewall** | Network-level app firewall blocking Wi-Fi and mobile data per application without consuming a VPN slot. |
-| **Autostart** | Restrict applications from waking up or starting services automatically at device boot. |
+| **Autostart** | Restrict applications from waking up or starting background services automatically at device boot. |
 | **Hiding Modes** | Hide Developer Options, USB/Wireless Debugging, Accessibility services, Private DNS, and VPN states from detection. |
 | **Force Dark Mode** | System-wide forced dark theme across third-party applications, even without native dark theme support. |
 | **Universal Debloater (UAD)** | Community safety-ranked package debloater with safety ratings, explanations, and 1-tap restore. |
 | **App Freezer** | Instantly freeze and suspend background applications to reclaim RAM and halt battery drain. |
-| **Axeron Gaming Optimizer** | System-level performance tuning, game boost, animation tweaks, and process optimizations. |
+| **Active App Monitor** | Live inspector for running apps, services, PIDs, memory (RSS/PSS), and CPU usage with force-stop controls. |
 
-#### ⚙️ System Controls (18 Tools)
+#### 🔋 Device & Power (6 Tools)
 | Feature | Description |
 | --- | --- |
+| **Battery Center** | Hardware-backed battery health (SoH / design vs. full capacity), charging stats, cycles, and battery guard tools. |
 | **Power Menu** | Privileged reboot to System, Recovery, Bootloader/Fastboot, Safe Mode, or instant power off. |
-| **Display Tweaker** | Override display resolution, modify screen density (DPI), and force custom refresh rates. |
-| **Wi-Fi Passwords** | View, copy, and export saved Wi-Fi network credentials directly via privileged shell. |
-| **SystemUI Tuner** | Customize status bar icon visibility, battery icon styles, clock seconds, and immersive navigation. |
+| **Pocket Mode** | Proximity-based accidental touch and pocket lock protection. |
+| **Game Boost & Optimize** | System-level performance tuning, refresh rate, animation scaling, touch/DNS/Vulkan tweaks, and heat alerts. |
 | **Enforce Doze (Deep Sleep)** | Force immediate aggressive Doze deep sleep mode whenever the screen turns off. |
-| **Private DNS Controller** | Switch between encrypted DNS providers (Cloudflare, AdGuard, Quad9, Google, NextDNS, Custom) with auto-revert timers. |
-| **Audio Stream Master** | Independent fine-grained volume sliders for Media, Ring, Alarm, Call, Voice, and System audio streams. |
-| **Carrier Tethering** | Bypass carrier entitlement checks and restrictions on Wi-Fi hotspot and USB tethering. |
-| **Mixed Audio** | Multi-app concurrent audio playback bypass (prevent background apps from pausing when another app plays audio). |
-| **SoundMaster** | Per-app audio focus and volume routing mixer. |
-| **Universal Picture-in-Picture** | Force any unsupported app into Picture-in-Picture (PiP) mode using virtual display projection. |
-| **Screen Security & DRM** | Bypass `FLAG_SECURE` restrictions to allow screenshots and screen recording in secure/banking apps. |
-| **Auto DND (Zen Mode)** | Automated Do Not Disturb rules based on foreground app focus, custom schedules, and triggers. |
-| **Root & Privilege Check** | Built-in environment inspector for Shizuku UID and available `su` binaries. |
-| **Quick Settings Tiles** | Interactive manager and setup suite for 18 custom Quick Settings tiles. |
-| **ShizuWall Firewall** | Advanced firewall interface featuring an integrated tracker & telemetry scanner and socket monitor. |
 | **Caffeinate** | Keep device screen awake with a tile and persistent notification for reading or navigation. |
-| **Theme Patcher** | System-level accent colors, font styling, and UI theme modifications. |
 
-#### 🛠️ Utilities (14 Tools)
+#### 🌐 Network & Connectivity (7 Tools)
+| Feature | Description |
+| --- | --- |
+| **Ghost Network Controller (Beta)** | Telephony, SIM presets, scheduling, and network diagnostics controller. |
+| **Private DNS** | Switch between encrypted DNS providers (Cloudflare, AdGuard, Quad9, Google, NextDNS, Custom) with auto-revert timers. |
+| **Wi-Fi Passwords** | View, copy, and export saved Wi-Fi network credentials directly via privileged shell. |
+| **Carrier Tethering** | Bypass carrier entitlement checks and restrictions on Wi-Fi hotspot and USB tethering. |
+| **SignalLock** | Band/cell/PLMN lock, EARFCN/ARFCN/PCI inspection, 4G LTE / 5G NR / VoLTE / VoWiFi radio & modem console. |
+| **Location Simulation (Beta)** | Mock GPS location picker (OpenStreetMap), route simulation, and saved coordinate presets. |
+| **ShizuWall Firewall** | Advanced firewall interface featuring an integrated tracker & telemetry scanner, iptables rules, and socket monitor. |
+
+#### 🔊 Audio & Media (9 Tools)
+| Feature | Description |
+| --- | --- |
+| **SoundMaster** | Per-app audio focus, volume routing mixer, and equalizer controls. |
+| **Audio Stream Master** | Independent fine-grained volume sliders for Media, Ring, Alarm, Call, Voice, and System audio streams. |
+| **Mixed Audio** | Multi-app concurrent audio playback bypass (prevent background apps from pausing when another app plays audio). |
+| **Custom Sound** | Customize, import, and restore system sounds (ringtone, notification, alarm, touch, charging, lock/unlock, screenshot). |
+| **Custom Haptic** | Vibration pattern editor with custom intensity and waveform controls. |
+| **Volume Booster** | Stream loudness DSP booster with presets and history. |
+| **Bass Booster** | Subwoofer-style low-frequency equalizer (`31Hz`, `62Hz`, `125Hz`) with presets. |
+| **Call Recorder (Beta)** | Built-in local audio recording and optional call-state auto-recording using Android `MediaRecorder`. |
+| **Universal Picture-in-Picture (Beta)** | Force any unsupported app into Picture-in-Picture (PiP) mode using virtual display projection. |
+
+#### 🎨 Display & Personalization (8 Tools)
+| Feature | Description |
+| --- | --- |
+| **Display Tweaker** | Override display resolution, modify screen density (DPI), and force custom refresh rates. |
+| **Per-App Screen Rotation** | Force portrait, landscape, or auto-orientation on a per-application basis. |
+| **Theme Patcher** | System-level accent colors, font styling, and UI theme modifications. |
+| **Theme Settings** | Material You dynamic color and in-app theme customization. |
+| **Wallpaper Labs** | Experimental wallpaper engine with palette extraction, parallax, blur, and live video wallpaper tools. |
+| **Wallpaper Studio** | HD/4K wallpaper browser, collections, editor, and switcher (powered by WallYou integration). |
+| **SystemUI Tuner** | Customize status bar icon visibility, battery icon styles, clock seconds, and immersive navigation. |
+| **Quick Settings Tiles** | Interactive manager and setup suite for custom Quick Settings tiles (Private DNS, USB Debugging, Auto-Revert, etc.). |
+
+#### 🛡️ Privacy & Security (4 Tools)
+| Feature | Description |
+| --- | --- |
+| **Permissions Manager** | Overview and revocation/granting of elevated permissions across all installed packages. |
+| **Screen Security & DRM** | Bypass `FLAG_SECURE` restrictions to allow screenshots and screen recording in protected apps. |
+| **Root & Privilege Check** | Built-in environment inspector (`dfroot`) for Shizuku UID and available `su` binaries. |
+| **Stealth Mode** | Anti-detection measures to prevent target apps from detecting Shizuku, root, or debugging state. |
+
+#### 🤖 Automation & Smart Controls (7 Tools)
+| Feature | Description |
+| --- | --- |
+| **Auto DND (Zen Mode)** | Automated Do Not Disturb rules based on foreground app focus, custom schedules, and triggers. |
+| **Advanced Gestures** | Back tap, camera twist, flip-to-DND, and shake-for-torch gesture triggers. |
+| **Activities Launcher** | Inspect and launch exported, unexported, or hidden Android activities and intents. |
+| **Intents** | Fire custom explicit or implicit system intents, broadcast receivers, and services. |
+| **Shut Up** | Quick-mute notifications and audio for noisy or distracting apps. |
+| **Multi-Device Shizuku** | Remote ADB wireless pairing and management across multiple devices. |
+| **Plus Suite & Experimental (Beta)** | Experimental startup, root compatibility, and Omni Plus suite toggles. |
+
+#### 🛠️ Developer & Diagnostics (9 Tools)
 | Feature | Description |
 | --- | --- |
 | **Shell** | Interactive privileged command-line terminal with real-time streaming output. |
+| **LocalShell** | Standalone local shell interface for raw ADB commands and intent shell scripts. |
+| **Terminal Apps** | Quick switcher and launcher for external terminal emulators. |
 | **Log Viewer** | Real-time system logcat viewer with tag, package, level filtering, and export capabilities. |
 | **Device Info** | Comprehensive hardware, kernel, battery health, thermal sensors, and SoC dashboard. |
-| **Activities Launcher** | Inspect and launch exported, unexported, or hidden Android activities and intents. |
 | **Files** | Privileged filesystem browser with read/write access to protected `/data` and app directories. |
-| **App Installer Pro** | Privileged package installer supporting APK, APKS split bundles, and XAPK formats. |
-| **Terminal Apps** | Quick switcher and launcher for external terminal emulators. |
-| **LocalShell** | Standalone local shell interface. |
-| **Intents** | Fire custom explicit or implicit system intents, broadcast receivers, and services. |
-| **Stealth Mode** | Anti-detection measures to prevent target apps from detecting Shizuku, root, or debugging state. |
-| **Permissions Manager** | Overview and revocation/granting of elevated permissions across all installed packages. |
-| **Shizuku Store** | Built-in catalog to discover and download open-source apps built for Shizuku. |
-| **Call Recording** | Built-in local audio recording and optional call-state auto-recording using Android MediaRecorder. |
-| **WallYou Wallpapers** | In-app wallpaper browser, fetcher, and wallpaper switcher. |
+| **App Installer Pro** | Privileged package installer supporting APK, APKS, APKM, XAPK split bundles, and bulk ZIP installs. |
+| **AI Settings Assistant** | Natural-language settings search and help powered by on-device Gemini Nano / embeddings. |
+| **Dolphy Hardware Lab** | Clean-room BLE inspector, NFC tag reader, IR Remote Lab (USB IR / IRDB), Network/mDNS tools, and Dolphy plugins *(Standard builds only)*. |
+
+#### 🧩 Plugins & Extensions (2 Built-in + Store & Custom Plugins)
+| Feature | Description |
+| --- | --- |
+| **Labs Store** | Browse, audit, and install downloadable Labs plugins directly into the Labs catalog. |
+| **More Applications (Shizuku Store)** | Discover and install community open-source apps built for Shizuku. |
 
 ### Modules System
 
@@ -200,7 +259,7 @@ Built-in support for local audio recording and optional call-state auto-recordin
 | **Dhizuku Support** | ✅ | ❌ | ❌ | ❌ | ✅ | ✅ | ❌ |
 | **Autostart** | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | **Module System** | ✅ | ❌ | ❌ | ✅ | ✅ | ❌ | ❌ |
-| **Labs Advanced Tools (40 Tools)** | ✅ | ❌ | Partial | Partial | Partial | ❌ | Partial |
+| **Labs Advanced Tools (60 Tools)** | ✅ | ❌ | Partial | Partial | Partial | ❌ | Partial |
 | **App Debloater (UAD)** | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
 | **App Freezer** | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
 | **Firewall (Zero-VPN)** | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |

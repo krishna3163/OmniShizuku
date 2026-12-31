@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="usb_ir_permission_denied_title">USB 权限被拒绝</string>
+    <string name="usb_ir_permission_denied_desc">Dolphy 需要 USB 权限才能使用 IR 接收器（%1$s）。点按“重试”并允许访问。</string>
+    <string name="usb_ir_failed_title">IR 接收器未就绪</string>
+    <string name="usb_ir_failed_desc">Android 已允许 USB 访问，但接收器未启动（%1$s）。%2$s。拔下并重新插入，然后点按“重试”。</string>
+    <string name="usb_ir_unsupported_title">不支持此 USB 设备</string>
+    <string name="usb_ir_unsupported_desc">%1$s（%2$s）无法在 Dolphy 中发送 IR。支持的接收器：ZaZa / Tiqiaa / Tview 和 ElkSmart / Ocrustar。</string>
+    <string name="usb_ir_retry">重试</string>
+</resources>

@@ -15,6 +15,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -23,6 +24,7 @@ import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -42,6 +44,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import moe.shizuku.manager.ui.component.SparklineCanvas
 import moe.shizuku.manager.ui.component.appendHistorySample
+import moe.shizuku.manager.ui.compose.SlidingPillTabBar
 import moe.shizuku.manager.ui.theme.OmniDesignTokens
 import moe.shizuku.manager.ui.theme.OmniShapes
 import moe.shizuku.manager.ui.theme.OmniTokens
@@ -84,6 +87,9 @@ fun OptimizerScreen(
     var previewHardwareProfile by remember { mutableStateOf<ProfilePreviewReport?>(null) }
     var selectedCategory by remember { mutableStateOf(OptimizationCategory.DISPLAY_ANIMATIONS) }
     var featureFeedback by remember { mutableStateOf<Map<String, FeatureExecResult>>(emptyMap()) }
+    var selectedMainTab by rememberSaveable { mutableIntStateOf(0) }
+    var showUnsupportedTweaks by rememberSaveable { mutableStateOf(false) }
+    val listState = rememberLazyListState()
 
     val cpuHistory = remember { mutableStateListOf<Float>() }
     val gpuHistory = remember { mutableStateListOf<Float>() }
@@ -116,17 +122,20 @@ fun OptimizerScreen(
 
     // The dashboard is a live reading, not a snapshot from when the screen opened: the numbers
     // are only worth showing if they answer what the phone is doing now.
+    // Pause polling while scrolling or on non-telemetry tabs to eliminate scroll jank.
     LaunchedEffect(Unit) {
         while (true) {
-            val snap = SystemStats.snapshot(context)
-            snapshot = snap
-            appendHistorySample(cpuHistory, snap.cpu.usagePercent.toFloat())
-            val gpuSample = snap.gpu.busyPercent?.toFloat() ?: snap.gpu.currentMhz?.toFloat()
-            if (gpuSample != null) appendHistorySample(gpuHistory, gpuSample)
-            appendHistorySample(ramHistory, snap.memory.usedPercent.toFloat())
-            snap.thermal.hottestC?.let { appendHistorySample(thermalHistory, it) }
-            if (snap.battery.level >= 0) appendHistorySample(batteryHistory, snap.battery.level.toFloat())
-            delay(1_500)
+            if (!listState.isScrollInProgress && (selectedMainTab == 0 || selectedMainTab == 3)) {
+                val snap = SystemStats.snapshot(context)
+                snapshot = snap
+                appendHistorySample(cpuHistory, snap.cpu.usagePercent.toFloat())
+                val gpuSample = snap.gpu.busyPercent?.toFloat() ?: snap.gpu.currentMhz?.toFloat()
+                if (gpuSample != null) appendHistorySample(gpuHistory, gpuSample)
+                appendHistorySample(ramHistory, snap.memory.usedPercent.toFloat())
+                snap.thermal.hottestC?.let { appendHistorySample(thermalHistory, it) }
+                if (snap.battery.level >= 0) appendHistorySample(batteryHistory, snap.battery.level.toFloat())
+            }
+            delay(3_000)
         }
     }
 
@@ -195,18 +204,79 @@ fun OptimizerScreen(
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back")
                     }
+                },
+                actions = {
+                    TextButton(
+                        enabled = !busy,
+                        onClick = { confirmingAction = "restore" }
+                    ) {
+                        Text("Restore")
+                    }
                 }
             )
         }
     ) { innerPadding ->
-        LazyColumn(
+        Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding),
-            contentPadding = PaddingValues(start = 16.dp, top = 8.dp, end = 16.dp, bottom = bottomPadding + 16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+                .padding(innerPadding)
         ) {
-            item { SectionHeader("DASHBOARD") }
+            SlidingPillTabBar(
+                tabs = listOf("Overview", "Profiles", "Tweaks", "Hardware"),
+                selectedIndex = selectedMainTab,
+                onTabSelected = { selectedMainTab = it },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 6.dp)
+            )
+
+            if (busy) {
+                LinearWavyProgressIndicator(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp)
+                )
+            }
+
+            result?.let { message ->
+                Surface(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 4.dp),
+                    shape = OmniShapes.CardCompact,
+                    color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.7f)
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            message,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSecondaryContainer,
+                            modifier = Modifier.weight(1f)
+                        )
+                        IconButton(
+                            onClick = { result = null },
+                            modifier = Modifier.size(20.dp)
+                        ) {
+                            Icon(Icons.Outlined.Close, contentDescription = "Dismiss", modifier = Modifier.size(14.dp))
+                        }
+                    }
+                }
+            }
+
+            LazyColumn(
+                state = listState,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f),
+                contentPadding = PaddingValues(start = 16.dp, top = 8.dp, end = 16.dp, bottom = bottomPadding + 16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                if (selectedMainTab == 0) {
+                item { SectionHeader("DASHBOARD") }
             item {
                 val hot = snapshot?.thermal?.hottestC ?: 0f
                 if (hot >= 45f) {
@@ -246,7 +316,7 @@ fun OptimizerScreen(
                 AxeronRyTuneSuiteCard(onFeedback = { msg -> record(msg) })
             }
 
-            item { SectionHeader("OPTIMIZATION SCORE & PROFILES") }
+            item { SectionHeader("OPTIMIZATION SCORE") }
             scoreReport?.let { rep ->
                 item {
                     val animatedScore by animateFloatAsState(
@@ -466,23 +536,79 @@ fun OptimizerScreen(
                     }
                 }
             }
+            } // end Overview score card
 
+            if (selectedMainTab == 1) {
+                item {
+                    SectionHeader("HARDWARE-AWARE PRESETS")
+                }
+                item {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        HardwareAwareProfile.entries.forEach { preset ->
+                            Surface(
+                                modifier = Modifier
+                                    .width(210.dp)
+                                    .clickable(enabled = !busy) {
+                                        scope.launch {
+                                            previewHardwareProfile = DeviceOptimizations.previewHardwareProfile(context, preset)
+                                        }
+                                    },
+                                shape = OmniShapes.CardCompact,
+                                color = MaterialTheme.colorScheme.surfaceContainer,
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+                            ) {
+                                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Text(preset.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                                    Text(
+                                        preset.subtitle,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 3,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            if (selectedMainTab == 2) {
             item { SectionHeader("DEVICE OPTIMIZATION FEATURES") }
+            val allCategoryItems = featureStates.filter { it.spec.category == selectedCategory }
+            val unsupportedCount = allCategoryItems.count { !it.supported }
             item {
-                Row(
-                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    OptimizationCategory.entries.forEach { cat ->
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        OptimizationCategory.entries.forEach { cat ->
+                            FilterChip(
+                                selected = selectedCategory == cat,
+                                onClick = { selectedCategory = cat },
+                                label = { Text(cat.title) }
+                            )
+                        }
+                    }
+                    if (unsupportedCount > 0) {
                         FilterChip(
-                            selected = selectedCategory == cat,
-                            onClick = { selectedCategory = cat },
-                            label = { Text(cat.title) }
+                            selected = showUnsupportedTweaks,
+                            onClick = { showUnsupportedTweaks = !showUnsupportedTweaks },
+                            label = {
+                                Text(
+                                    if (showUnsupportedTweaks) "Hiding unsupported: OFF ($unsupportedCount shown)"
+                                    else "Show unsupported ($unsupportedCount)"
+                                )
+                            }
                         )
                     }
                 }
             }
-            val categoryItems = featureStates.filter { it.spec.category == selectedCategory }
+            val categoryItems = if (showUnsupportedTweaks) allCategoryItems else allCategoryItems.filter { it.supported }
             items(categoryItems.size) { idx ->
                 val state = categoryItems[idx]
                 val exec = featureFeedback[state.spec.id]
@@ -577,7 +703,9 @@ fun OptimizerScreen(
                     }
                 }
             }
+            } // end Tweaks tab
 
+            if (selectedMainTab == 1) {
             item { SectionHeader("PERFORMANCE PROFILES") }
             items(PerformanceProfile.entries.size) { index ->
                 val profile = PerformanceProfile.entries[index]
@@ -690,7 +818,9 @@ fun OptimizerScreen(
                     }
                 }
             }
+            } // end Profiles tab
 
+            if (selectedMainTab == 3) {
             item { SectionHeader("CPU & GPU") }
             item {
                 Card(
@@ -1193,19 +1323,7 @@ fun OptimizerScreen(
                 }
             }
 
-            result?.let { message ->
-                item {
-                    Text(
-                        message,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(horizontal = 4.dp)
-                    )
-                }
-            }
-
-            if (busy) {
-                item { LinearWavyProgressIndicator(modifier = Modifier.fillMaxWidth()) }
+            } // end Hardware tab
             }
         }
     }

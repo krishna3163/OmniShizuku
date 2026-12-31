@@ -89,6 +89,35 @@ fun DolphyScreen(
     onOpenLabsStore: () -> Unit = {}
 ) {
     val context = LocalContext.current
+    val openFullDolphyEnhanced: () -> Unit = {
+        if (!moe.shizuku.manager.BuildConfig.DOLPHY_INCLUDED) {
+            Toast.makeText(
+                context,
+                "Dolphy Hardware Lab is not included in the Lite edition.",
+                Toast.LENGTH_LONG
+            ).show()
+        } else {
+            runCatching {
+                val initClass = Class.forName("com.droid.dolphy.DolphyHostInit")
+                val instance = initClass.getField("INSTANCE").get(null)
+                initClass.getMethod("ensureInitialized", Context::class.java).invoke(instance, context)
+                val intent = Intent(context, Class.forName("com.droid.dolphy.MainActivity")).apply {
+                    addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                }
+                context.startActivity(intent)
+            }.onFailure { err ->
+                Toast.makeText(
+                    context,
+                    "Could not open Dolphy Enhanced: ${err.message ?: err.javaClass.simpleName}",
+                    Toast.LENGTH_LONG
+                ).show()
+            }
+        }
+    }
+    LaunchedEffect(Unit) {
+        openFullDolphyEnhanced()
+        onBackPress()
+    }
     var activeTab by remember(initialSection) {
         mutableStateOf(
             when (initialSection) {

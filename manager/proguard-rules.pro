@@ -283,3 +283,7 @@
 -keepclassmembers class kotlinx.coroutines.** {
     volatile <fields>;
 }
+
+# Embedded Dolphy host initializer (invoked via reflection to support -PexcludeDolphy=true Lite builds)
+-dontwarn com.droid.dolphy.**
+-keep class com.droid.dolphy.DolphyHostInit { *; }

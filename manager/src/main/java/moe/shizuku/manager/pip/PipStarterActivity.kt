@@ -6,6 +6,7 @@ import android.os.Handler
 import android.os.Looper
 import android.util.Log
 import android.view.KeyEvent
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.enableEdgeToEdge
 import androidx.constraintlayout.widget.ConstraintLayout
@@ -72,7 +73,7 @@ private object PipShellRunner {
                     listener.onCommandError("Command timed out")
                     return@execute
                 }
-                if (errordata.isNotBlank()) {
+                if (currentProcess.exitValue() != 0 && errordata.isNotBlank()) {
                     listener.onCommandError(errordata)
                 } else {
                     listener.onCommandResult(output, true)
@@ -208,9 +209,9 @@ class PipStarterActivity : ComponentActivity() {
                     override fun onCommandResult(output: String, done: Boolean) {
                         if (done) {
                             callback(
-                                "\\d+".toRegex().findAll(output)
-                                    .filter { it.value != "0" }
-                                    .map { it.value.toInt() }
+                                Regex("""Display\s+(\d+)""").findAll(output)
+                                    .mapNotNull { it.groupValues[1].toIntOrNull() }
+                                    .filter { it != 0 }
                                     .maxOrNull() ?: 0
                             )
                         }
@@ -223,14 +224,14 @@ class PipStarterActivity : ComponentActivity() {
             )
         }
 
-        fun Context.handlePip() {
+        fun Context.handlePip(delayMs: Long = 300L) {
             PipShellRunner.command(
                 "settings get global overlay_display_devices",
                 object : PipShellRunner.CommandResultListener {
                     override fun onCommandResult(output: String, done: Boolean) {
                         if (done) {
-                            if (output.trim().contains("null", true)) {
-                                enablePip()
+                            if (output.trim().contains("null", true) || output.isBlank()) {
+                                enablePip(delayMs)
                             } else {
                                 PipShellRunner.command(
                                     "am start -n $packageName/${PipStarterActivity::class.java.canonicalName} --display 0",
@@ -243,19 +244,41 @@ class PipStarterActivity : ComponentActivity() {
                             }
                         }
                     }
+
+                    override fun onCommandError(error: String) {
+                        mainHandler.post {
+                            Toast.makeText(
+                                this@handlePip,
+                                "Start Shizuku first to toggle UniversalPip",
+                                Toast.LENGTH_SHORT
+                            ).show()
+                        }
+                    }
                 }
             )
         }
 
-        fun Context.enablePip() {
+        fun Context.enablePip(delayMs: Long = 1500L) {
             mainHandler.postDelayed({
                 PipShellRunner.command(
                     "dumpsys window displays | grep -E 'mCurrentFocus'",
                     object : PipShellRunner.CommandResultListener {
                         override fun onCommandResult(output: String, done: Boolean) {
                             if (done) {
-                                val parts = output.split(" ")
-                                val pkg = parts.getOrNull(4)?.substringBefore('/') ?: return
+                                val pkg = Regex("""u\d+\s+([A-Za-z0-9_.]+)/""")
+                                    .find(output)
+                                    ?.groupValues
+                                    ?.getOrNull(1)
+                                if (pkg == null || pkg == packageName) {
+                                    mainHandler.post {
+                                        Toast.makeText(
+                                            this@enablePip,
+                                            "Open another app first (or use the PiP notification) to launch it in PiP",
+                                            Toast.LENGTH_SHORT
+                                        ).show()
+                                    }
+                                    return
+                                }
                                 val metrics = getWindowParams()
                                 PipShellRunner.command(
                                     "settings put global overlay_display_devices ${metrics.first}x${metrics.second}/240",
@@ -284,7 +307,7 @@ class PipStarterActivity : ComponentActivity() {
                         }
                     }
                 )
-            }, 1500L)
+            }, delayMs)
         }
 
         fun disablePip() {

@@ -93,7 +93,7 @@ object BypassChargingEngine {
         }
 
         for (node in KNOWN_NODES) {
-            val check = Shell.cmd("[ -w '${node.path}' ] && cat '${node.path}'").exec()
+            val check = runCatching { Shell.cmd("[ -w '${node.path}' ] && cat '${node.path}'").exec() }.getOrNull() ?: continue
             if (check.isSuccess) {
                 val raw = check.out.firstOrNull()?.trim().orEmpty()
                 if (raw.isNotEmpty()) {
@@ -130,16 +130,16 @@ object BypassChargingEngine {
             }
             val node = current.activeNode
             val targetVal = if (enable) node.enableValue else node.disableValue
-            val writeRes = Shell.cmd("echo $targetVal > '${node.path}'").exec()
-            if (!writeRes.isSuccess) {
-                val err = writeRes.err.joinToString(" ").ifBlank { "Write rejected by kernel." }
+            val writeRes = runCatching { Shell.cmd("echo $targetVal > '${node.path}'").exec() }.getOrNull()
+            if (writeRes == null || !writeRes.isSuccess) {
+                val err = writeRes?.err?.joinToString(" ")?.ifBlank { "Write rejected by kernel." } ?: "Root shell unavailable."
                 return@withContext false to current.copy(
                     status = BypassChargingStatus.ERROR,
                     detail = "Failed writing $targetVal to ${node.path}: $err"
                 )
             }
-            val readBack = Shell.cmd("cat '${node.path}'").exec()
-            val actual = readBack.out.firstOrNull()?.trim().orEmpty()
+            val readBack = runCatching { Shell.cmd("cat '${node.path}'").exec() }.getOrNull()
+            val actual = readBack?.out?.firstOrNull()?.trim().orEmpty()
             val verified = actual == targetVal
             val updated = current.copy(
                 status = when {

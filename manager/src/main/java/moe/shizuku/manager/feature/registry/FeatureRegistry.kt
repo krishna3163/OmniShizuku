@@ -39,6 +39,7 @@ object FeatureRegistry {
         definition(Detail.SYSTEMUI_TUNER, FeatureCategory.SYSTEM_CONTROLS, "System UI tuner", "status bar icons clock seconds quick settings navigation immersive per app system ui"),
         definition(Detail.ENFORCE_DOZE, FeatureCategory.SYSTEM_CONTROLS, "Doze controller", "idle doze battery"),
         definition(Detail.GHOST_NETWORK_CONTROLLER, FeatureCategory.SYSTEM_CONTROLS, "Ghost Network Controller", "ghost network telephony sim presets scheduling diagnostics"),
+        definition(Detail.LOCAL_VPN, FeatureCategory.SYSTEM_CONTROLS, "Local VPN Lab", "local vpn dns doh dot adblock tracker filter split tunnel diagnostics"),
         definition(Detail.LOCATION_SIMULATION, FeatureCategory.SYSTEM_CONTROLS, "Location Simulation", "mock location gps route simulation labs"),
         definition(Detail.SIGNAL_LOCK, FeatureCategory.SYSTEM_CONTROLS, "SignalLock", "signal lock band lock cell lock plmn earfcn arfcn pci lte 5g nr wcdma gsm volte vowifi radio hal modem at console"),
         definition(Detail.OMNI_PLUS_SUITE, FeatureCategory.SYSTEM_CONTROLS, "Plus Suite & Experimental", "omni plus suite startup root compat experimental", experimental = true),
@@ -80,7 +81,11 @@ object FeatureRegistry {
         definition(Detail.PERMISSIONS, FeatureCategory.UTILITIES, "Permission manager", "runtime permissions access"),
         definition(Detail.STEALTH, FeatureCategory.UTILITIES, "Stealth controls", "visibility detection"),
         definition(Detail.LOOKBACK, FeatureCategory.UTILITIES, "Screen recording", "screen capture playback"),
-        definition(Detail.DOLPHY, FeatureCategory.UTILITIES, "Dolphy Hardware Lab", "dolphy infrared ir ble nfc rfid badusb flipper"),
+    ) + (if (moe.shizuku.manager.BuildConfig.DOLPHY_INCLUDED) {
+        listOf(definition(Detail.DOLPHY, FeatureCategory.UTILITIES, "Dolphy Hardware Lab", "dolphy infrared ir ble nfc rfid badusb flipper"))
+    } else {
+        emptyList()
+    }) + listOf(
         definition(Detail.DFROOT, FeatureCategory.SYSTEM_CONTROLS, "Root & Privilege Check", "root su shizuku environment check"),
         definition(Detail.LABS_STORE, FeatureCategory.COMPANION_APPS, "Labs Store", "plugins store zip apk modules catalog"),
         definition(Detail.MORE_APPS, FeatureCategory.COMPANION_APPS, "Shizuku Store", "catalog applications"),
@@ -97,7 +102,7 @@ object FeatureRegistry {
         definition(Detail.VOLUME_BOOSTER, FeatureCategory.UTILITIES, "Volume Booster", "volume booster audio gain"),
         definition(Detail.BASS_BOOSTER, FeatureCategory.UTILITIES, "Bass Booster", "bass booster equalizer audio"),
         definition(Detail.ADVANCED_GESTURES, FeatureCategory.UTILITIES, "Advanced Gestures", "advanced gestures navigation"),
-        definition(Detail.ACTIVE_APP_MONITOR, FeatureCategory.UTILITIES, "Active App Monitor", "active app monitor foreground process")
+        definition(Detail.ACTIVE_APP_MONITOR, FeatureCategory.APP_MANAGEMENT, "Running apps", "running apps services active app monitor foreground process")
     )
 
     private val byDetail = all.associateBy { it.detail }

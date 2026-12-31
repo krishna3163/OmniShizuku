@@ -191,7 +191,7 @@ object DeviceOptimizations {
             minApi = Build.VERSION_CODES.R,
             readCommand = "settings get system peak_refresh_rate",
             applyCommand = "settings delete system peak_refresh_rate",
-            resetCommand = "settings put system peak_refresh_rate 60.0"
+            resetCommand = "settings delete system peak_refresh_rate"
         ),
         OptimizationFeatureSpec(
             id = "disp_win_anim",
@@ -226,7 +226,7 @@ object DeviceOptimizations {
             safety = SafetyLevel.MODERATE,
             privilege = OptimizationPrivilege.SHIZUKU,
             readCommand = "wm size",
-            applyCommand = "wm size",
+            applyCommand = null,
             resetCommand = "wm size reset"
         ),
 
@@ -335,7 +335,7 @@ object DeviceOptimizations {
             minApi = Build.VERSION_CODES.P,
             readCommand = "settings get global private_dns_mode",
             applyCommand = "settings put global private_dns_mode opportunistic",
-            resetCommand = "settings put global private_dns_mode opportunistic",
+            resetCommand = "settings delete global private_dns_mode",
             expectedAppliedValue = "opportunistic"
         ),
         OptimizationFeatureSpec(

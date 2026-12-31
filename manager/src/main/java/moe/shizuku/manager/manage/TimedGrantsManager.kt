@@ -64,7 +64,7 @@ class TimedGrantsManager(
             return null
         }
         val durationMs = when (option) {
-            TimedGrantOption.ALLOW_FIVE_MINUTES -> option.defaultDurationMs!!
+            TimedGrantOption.ALLOW_FIVE_MINUTES -> option.defaultDurationMs ?: (5 * 60_000L)
             TimedGrantOption.CUSTOM_EXPIRY -> (customDurationMs ?: 0L).coerceIn(MIN_DURATION_MS, MAX_DURATION_MS)
             TimedGrantOption.ALLOW_ONCE -> ALLOW_ONCE_MAX_WINDOW_MS
             else -> return null

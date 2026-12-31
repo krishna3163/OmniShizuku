@@ -49,9 +49,6 @@ class ShizukuApplication : Application(), Configuration.Provider {
             if (Build.VERSION.SDK_INT >= 28) {
                 HiddenApiBypass.setHiddenApiExemptions("")
             }
-            if (atLeast30) {
-                System.loadLibrary("adb")
-            }
         }
     }
 
@@ -120,6 +117,10 @@ class ShizukuApplication : Application(), Configuration.Provider {
         // Defer disk I/O, WorkManager SQLite init, Binder IPC, and non-critical module
         // initialization off the main thread onto the shared background scope to keep cold startup fast.
         startupScope.launch {
+            if (atLeast30) {
+                runCatching { System.loadLibrary("adb") }
+                    .onFailure { Log.w("ShizukuApplication", "Failed to preload libadb", it) }
+            }
             if (isUserUnlockedCompat()) {
                 runCatching { io.sentry.android.core.SentryAndroid.init(this@ShizukuApplication) }
                     .onFailure { Log.w("ShizukuApplication", "SentryAndroid init failed", it) }

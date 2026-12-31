@@ -6,13 +6,20 @@ import android.Manifest
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
+import android.location.Geocoder
 import android.provider.Settings
 import android.view.MotionEvent
+import android.view.ViewGroup
 import android.webkit.JavascriptInterface
+import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import moe.shizuku.manager.labs.common.LabOperationEngine
+import moe.shizuku.manager.labs.common.LabOperationResult
+import moe.shizuku.manager.labs.common.LabToolId
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -21,14 +28,22 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -41,17 +56,28 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
-import java.util.Locale
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import moe.shizuku.manager.labs.common.LabsShellHelper
 import moe.shizuku.manager.ui.compose.SlidingPillTabBar
+import org.json.JSONArray
+import java.net.HttpURLConnection
+import java.net.URL
+import java.net.URLEncoder
+import java.util.Locale
 
 /**
  * Native Material 3 Location Simulation Lab screen matching OmniShizuku's design system.
@@ -68,6 +94,7 @@ fun LocationSimulationScreen(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     var selectedTab by remember { mutableIntStateOf(0) }
     var latText by remember { mutableStateOf(state.activeCoordinate?.latitude?.toString().orEmpty()) }
     var lonText by remember { mutableStateOf(state.activeCoordinate?.longitude?.toString().orEmpty()) }
@@ -75,6 +102,11 @@ fun LocationSimulationScreen(
     var validationError by remember { mutableStateOf<String?>(null) }
     var hasLocationPerm by remember { mutableStateOf(LocationSimulationService.hasLocationPermission(context)) }
     var pendingStart by remember { mutableStateOf<Pair<SimulatedCoordinate, String>?>(null) }
+    var searchQuery by remember { mutableStateOf("") }
+    var searchingPlace by remember { mutableStateOf(false) }
+    var searchResults by remember { mutableStateOf<List<PlaceSearchResult>>(emptyList()) }
+    var searchError by remember { mutableStateOf<String?>(null) }
+    var mockGrantStatus by remember { mutableStateOf<String?>(null) }
 
     val permissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestMultiplePermissions()
@@ -200,12 +232,53 @@ fun LocationSimulationScreen(
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    FilledTonalButton(
-                        onClick = { openDeveloperOptions(context) },
+                    Row(
                         modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(12.dp)
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Text("Open Developer Options")
+                        FilledTonalButton(
+                            onClick = { openDeveloperOptions(context) },
+                            modifier = Modifier.weight(1f),
+                            shape = RoundedCornerShape(12.dp)
+                        ) {
+                            Text("Developer Options", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                        OutlinedButton(
+                            onClick = {
+                                scope.launch {
+                                    val pkg = context.packageName
+                                    val cmd = "appops set $pkg android:mock_location allow || cmd appops set --user 0 $pkg android:mock_location allow"
+                                    val res = LabOperationEngine.runPrivilegedShell(
+                                        context = context,
+                                        toolId = LabToolId.LOCATION_SIMULATION,
+                                        action = "Grant mock location",
+                                        target = pkg,
+                                        command = cmd
+                                    )
+                                    mockGrantStatus = when (res) {
+                                        is LabOperationResult.Success -> "Mock location permission granted via Shizuku."
+                                        is LabOperationResult.Failure -> {
+                                            if (!LabsShellHelper.isShizukuAlive()) {
+                                                "Shizuku not running — pick OmniShizuku in Developer Options."
+                                            } else {
+                                                res.message
+                                            }
+                                        }
+                                    }
+                                }
+                            },
+                            modifier = Modifier.weight(1f),
+                            shape = RoundedCornerShape(12.dp)
+                        ) {
+                            Text("Grant via Shizuku", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                    mockGrantStatus?.let { status ->
+                        Text(
+                            text = status,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.primary
+                        )
                     }
                 }
 
@@ -238,6 +311,108 @@ fun LocationSimulationScreen(
                     ?: -74.0060
                 val hasExplicitPin = (isActive && state.activeCoordinate != null) ||
                     (parsedLat != null && parsedLon != null && parsedLat in -90.0..90.0 && parsedLon in -180.0..180.0)
+
+                fun performPlaceSearch() {
+                    val q = searchQuery.trim()
+                    if (q.isEmpty() || searchingPlace) return
+                    searchingPlace = true
+                    searchError = null
+                    scope.launch {
+                        val results = searchPlaces(context, q)
+                        searchingPlace = false
+                        searchResults = results
+                        if (results.isEmpty()) {
+                            searchError = "No places found for \"$q\". Check internet or try another name."
+                        }
+                    }
+                }
+
+                Card(
+                    shape = RoundedCornerShape(16.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            OutlinedTextField(
+                                value = searchQuery,
+                                onValueChange = { searchQuery = it },
+                                modifier = Modifier.weight(1f),
+                                singleLine = true,
+                                label = { Text("Search place") },
+                                placeholder = { Text("City, address, landmark...") },
+                                leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
+                                trailingIcon = {
+                                    if (searchQuery.isNotEmpty()) {
+                                        IconButton(onClick = {
+                                            searchQuery = ""
+                                            searchResults = emptyList()
+                                            searchError = null
+                                        }) {
+                                            Icon(Icons.Outlined.Close, contentDescription = "Clear")
+                                        }
+                                    }
+                                },
+                                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                                keyboardActions = KeyboardActions(onSearch = { performPlaceSearch() })
+                            )
+                            Button(
+                                onClick = { performPlaceSearch() },
+                                enabled = searchQuery.isNotBlank() && !searchingPlace,
+                                shape = RoundedCornerShape(12.dp)
+                            ) {
+                                if (searchingPlace) {
+                                    CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                                } else {
+                                    Text("Go")
+                                }
+                            }
+                        }
+                        searchError?.let { err ->
+                            Text(err, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                        }
+                        searchResults.forEach { place ->
+                            Surface(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .clickable {
+                                        latText = String.format(Locale.US, "%.6f", place.latitude)
+                                        lonText = String.format(Locale.US, "%.6f", place.longitude)
+                                        labelText = place.shortName
+                                        searchResults = emptyList()
+                                        validationError = null
+                                    },
+                                shape = RoundedCornerShape(10.dp),
+                                color = MaterialTheme.colorScheme.surfaceContainerHigh
+                            ) {
+                                Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+                                    Text(
+                                        place.shortName,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        fontWeight = FontWeight.SemiBold,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        place.displayName,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
 
                 OsmMapPickerCard(
                     latitude = mapLat,
@@ -466,8 +641,16 @@ private fun OsmMapPickerCard(
 
     val webView = remember(context) {
         WebView(context).apply {
+            layoutParams = ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+            )
+            setBackgroundColor(android.graphics.Color.parseColor("#E8ECEF"))
             settings.javaScriptEnabled = true
             settings.domStorageEnabled = true
+            settings.cacheMode = WebSettings.LOAD_DEFAULT
+            settings.mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
+            settings.userAgentString = "Mozilla/5.0 (Linux; Android 13) OmniShizuku/3.0"
             settings.allowFileAccess = false
             settings.allowContentAccess = false
             addJavascriptInterface(OsmMapBridge(this, onPickCoordinate), "OmniMapBridge")
@@ -486,7 +669,7 @@ private fun OsmMapPickerCard(
                 false
             }
             loadDataWithBaseURL(
-                "https://omnishizuku.local/",
+                "https://www.openstreetmap.org/",
                 buildLeafletHtml(latitude, longitude, showMarker),
                 "text/html",
                 "UTF-8",
@@ -541,6 +724,52 @@ private fun OsmMapPickerCard(
     }
 }
 
+private data class PlaceSearchResult(
+    val shortName: String,
+    val displayName: String,
+    val latitude: Double,
+    val longitude: Double
+)
+
+private suspend fun searchPlaces(context: Context, query: String): List<PlaceSearchResult> = withContext(Dispatchers.IO) {
+    val nominatim = runCatching {
+        val encoded = URLEncoder.encode(query, "UTF-8")
+        val url = URL("https://nominatim.openstreetmap.org/search?format=json&limit=5&q=$encoded")
+        val conn = (url.openConnection() as HttpURLConnection).apply {
+            requestMethod = "GET"
+            connectTimeout = 6000
+            readTimeout = 6000
+            setRequestProperty("User-Agent", "OmniShizuku/3.0 (Android)")
+            setRequestProperty("Accept", "application/json")
+        }
+        if (conn.responseCode in 200..299) {
+            val body = conn.inputStream.bufferedReader().use { it.readText() }
+            val arr = JSONArray(body)
+            (0 until arr.length()).mapNotNull { i ->
+                val obj = arr.optJSONObject(i) ?: return@mapNotNull null
+                val lat = obj.optString("lat").toDoubleOrNull() ?: return@mapNotNull null
+                val lon = obj.optString("lon").toDoubleOrNull() ?: return@mapNotNull null
+                val display = obj.optString("display_name", query)
+                val short = display.substringBefore(',').trim().ifEmpty { query }
+                PlaceSearchResult(short, display, lat, lon)
+            }
+        } else {
+            emptyList()
+        }
+    }.getOrDefault(emptyList())
+    if (nominatim.isNotEmpty()) return@withContext nominatim
+
+    runCatching {
+        @Suppress("DEPRECATION")
+        val list = Geocoder(context, Locale.getDefault()).getFromLocationName(query, 5).orEmpty()
+        list.map { addr ->
+            val line = (0..addr.maxAddressLineIndex).mapNotNull { idx -> addr.getAddressLine(idx) }.joinToString(", ")
+            val short = addr.locality ?: addr.featureName ?: line.substringBefore(',').ifEmpty { query }
+            PlaceSearchResult(short, line.ifEmpty { short }, addr.latitude, addr.longitude)
+        }
+    }.getOrDefault(emptyList())
+}
+
 private fun buildLeafletHtml(initialLat: Double, initialLon: Double, showMarker: Boolean): String {
     val latStr = String.format(Locale.US, "%.6f", initialLat)
     val lonStr = String.format(Locale.US, "%.6f", initialLon)
@@ -552,39 +781,69 @@ private fun buildLeafletHtml(initialLat: Double, initialLon: Double, showMarker:
           <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
           <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
           <style>
-            html, body, #map { height: 100%; width: 100%; margin: 0; padding: 0; background: #e8ecef; }
+            html, body, #map { height: 100vh; min-height: 260px; width: 100%; margin: 0; padding: 0; background: #e8ecef; }
           </style>
         </head>
         <body>
           <div id="map"></div>
           <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
           <script>
-            var map = L.map('map', { zoomControl: true }).setView([$latStr, $lonStr], ${if (showMarker) 13 else 11});
-            L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-              maxZoom: 19,
-              attribution: '&copy; OpenStreetMap'
-            }).addTo(map);
-            var marker = null;
-            function placeMarker(lat, lon) {
-              if (!marker) {
-                marker = L.marker([lat, lon]).addTo(map);
-              } else {
-                marker.setLatLng([lat, lon]);
+            function initOmniMap() {
+              if (typeof L === 'undefined') {
+                document.getElementById('map').innerHTML = '<div style="padding:16px;font-family:sans-serif;color:#444;">Map library could not load. Check internet connection.</div>';
+                return;
               }
+              var map = L.map('map', { zoomControl: true }).setView([$latStr, $lonStr], ${if (showMarker) 13 else 11});
+              var osm = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                maxZoom: 19,
+                attribution: '&copy; OpenStreetMap'
+              });
+              var carto = L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
+                maxZoom: 19,
+                subdomains: 'abcd',
+                attribution: '&copy; OpenStreetMap &copy; CARTO'
+              });
+              var switchedToOsm = false;
+              carto.on('tileerror', function() {
+                if (!switchedToOsm) {
+                  switchedToOsm = true;
+                  map.removeLayer(carto);
+                  osm.addTo(map);
+                }
+              });
+              carto.addTo(map);
+              var marker = null;
+              function placeMarker(lat, lon) {
+                if (!marker) {
+                  marker = L.marker([lat, lon]).addTo(map);
+                } else {
+                  marker.setLatLng([lat, lon]);
+                }
+              }
+              if ($showMarker) { placeMarker($latStr, $lonStr); }
+              map.on('click', function(e) {
+                placeMarker(e.latlng.lat, e.latlng.lng);
+                if (window.OmniMapBridge && window.OmniMapBridge.onCoordinatePicked) {
+                  window.OmniMapBridge.onCoordinatePicked(e.latlng.lat, e.latlng.lng);
+                }
+              });
+              window.setOmniLocation = function(lat, lon, show) {
+                if (show) {
+                  placeMarker(lat, lon);
+                  map.setView([lat, lon], Math.max(map.getZoom(), 12), { animate: true });
+                }
+              };
+              setTimeout(function() { map.invalidateSize(); }, 250);
             }
-            if ($showMarker) { placeMarker($latStr, $lonStr); }
-            map.on('click', function(e) {
-              placeMarker(e.latlng.lat, e.latlng.lng);
-              if (window.OmniMapBridge && window.OmniMapBridge.onCoordinatePicked) {
-                window.OmniMapBridge.onCoordinatePicked(e.latlng.lat, e.latlng.lng);
-              }
-            });
-            window.setOmniLocation = function(lat, lon, show) {
-              if (show) {
-                placeMarker(lat, lon);
-                map.setView([lat, lon], Math.max(map.getZoom(), 12), { animate: true });
-              }
-            };
+            if (typeof L === 'undefined') {
+              var s = document.createElement('script');
+              s.src = 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js';
+              s.onload = initOmniMap;
+              s.onerror = initOmniMap;
+              document.head.appendChild(s);
+            } else {
+              initOmniMap();
+            }
           </script>
         </body>
         </html>

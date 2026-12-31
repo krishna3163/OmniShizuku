@@ -39,9 +39,11 @@ object InstalledPackages {
      * same answer from this side and only one of them is true.
      */
     fun all(context: Context, flags: Int): List<PackageInfo> {
-        val fromShell = ShizukuSystemApis.getInstalledPackages(
-            flags.toLong(), UserHandleCompat.myUserId()
-        )
+        val fromShell = runCatching {
+            ShizukuSystemApis.getInstalledPackages(
+                flags.toLong(), UserHandleCompat.myUserId()
+            )
+        }.getOrDefault(emptyList())
         if (fromShell.isNotEmpty()) {
             AppIconCache.preloadLabels(context.packageManager, fromShell)
             return fromShell
@@ -63,9 +65,11 @@ object InstalledPackages {
      * rather than the whole list.
      */
     fun one(context: Context, packageName: String, flags: Int): PackageInfo? {
-        val fromShell = ShizukuSystemApis.getPackageInfo(
-            packageName, flags.toLong(), UserHandleCompat.myUserId()
-        )
+        val fromShell = runCatching {
+            ShizukuSystemApis.getPackageInfo(
+                packageName, flags.toLong(), UserHandleCompat.myUserId()
+            )
+        }.getOrNull()
         if (fromShell != null) return fromShell
 
         return runCatching { context.packageManager.getPackageInfo(packageName, flags) }.getOrNull()
