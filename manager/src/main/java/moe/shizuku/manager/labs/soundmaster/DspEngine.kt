@@ -469,7 +469,8 @@ object SoundMasterEngine {
         }
         AudioSessionTracker.registerListener { sessions ->
             val cfg = _config.value
-            if (cfg.mode == SoundMasterMode.SYSTEM_AUDIO &&
+            if (cfg.masterEnabled &&
+                cfg.mode == SoundMasterMode.SYSTEM_AUDIO &&
                 AudioEffectOwnershipCoordinator.activeOwner.value == AudioEffectOwnershipCoordinator.Owner.SOUND_MASTER
             ) {
                 syncSystemSessions(sessions, cfg)
@@ -489,7 +490,7 @@ object SoundMasterEngine {
             }
         }
         appendLog("SoundMaster DSP initialized (${_config.value.mode.label})")
-        if (_config.value.mode == SoundMasterMode.SYSTEM_AUDIO) {
+        if (_config.value.masterEnabled && _config.value.mode == SoundMasterMode.SYSTEM_AUDIO) {
             attachSystemAudio(context)
         }
     }
@@ -499,7 +500,7 @@ object SoundMasterEngine {
         _config.value = updated
         prefs(context).edit().putString(KEY_CONFIG, json.encodeToString(updated)).apply()
         saveOutputProfileSnapshot(context, updated.activeOutputProfile, updated)
-        if (updated.mode == SoundMasterMode.SYSTEM_AUDIO) {
+        if (updated.masterEnabled && updated.mode == SoundMasterMode.SYSTEM_AUDIO) {
             val desiredBands = updated.bands.size.coerceIn(5, 31)
             val hasDp = sessionEffects.values.any { it.dynamicsProcessing != null }
             val dpNeedsRecreate = hasDp && attachedBandCount != desiredBands
@@ -508,7 +509,7 @@ object SoundMasterEngine {
             } else {
                 applyToSystemAudio()
             }
-        } else {
+        } else if (sessionEffects.isNotEmpty() || AudioEffectOwnershipCoordinator.activeOwner.value == AudioEffectOwnershipCoordinator.Owner.SOUND_MASTER) {
             detachSystemAudio()
         }
     }

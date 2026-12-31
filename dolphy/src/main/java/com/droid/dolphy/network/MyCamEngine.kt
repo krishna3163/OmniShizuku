@@ -59,7 +59,7 @@ object MyCamEngine {
             get() = "Basic " + Base64.getEncoder()
                 .encodeToString("$user:$password".toByteArray(Charsets.UTF_8))
         val label: String
-            get() = "$user / ${if (password.isEmpty()) "(пустой пароль)" else password}"
+            get() = "$user / ${if (password.isEmpty()) com.droid.dolphy.DolphyStrings.get(com.droid.dolphy.R.string.mycam_empty_password) else password}"
     }
 
     /** Стандартные логины/пароли камер — перебираются на каждой найденной камере. */
@@ -132,29 +132,29 @@ object MyCamEngine {
 
         val localIp = localIpv4()
         if (localIp == null) {
-            onLog("Не удалось определить локальный IP — проверьте подключение к Wi-Fi")
+            onLog(com.droid.dolphy.DolphyStrings.get(com.droid.dolphy.R.string.mycam_no_local_ip))
             return ScanResult(null, false, 0)
         }
         val (addr, ifName) = localIp
         val prefix = addr.hostAddress?.substringBeforeLast('.')
         if (prefix == null) {
-            onLog("Не удалось определить подсеть")
+            onLog(com.droid.dolphy.DolphyStrings.get(com.droid.dolphy.R.string.mycam_no_subnet))
             return ScanResult(null, false, 0)
         }
-        onLog("Локальный IP: ${addr.hostAddress} ($ifName)")
-        onLog("Подсеть: $prefix.0/24, перебираю ${CREDENTIALS.size} стандартных паролей")
-        if (forceAll) onLog("Режим: проверка всех устройств сети")
+        onLog(com.droid.dolphy.DolphyStrings.get(com.droid.dolphy.R.string.mycam_local_ip, addr.hostAddress ?: "", ifName))
+        onLog(com.droid.dolphy.DolphyStrings.get(com.droid.dolphy.R.string.mycam_subnet_info, prefix, CREDENTIALS.size))
+        if (forceAll) onLog(com.droid.dolphy.DolphyStrings.get(com.droid.dolphy.R.string.mycam_mode_all_devices))
 
         onStatus(Status.Searching)
         val openPorts = scanSubnet(prefix, onLog)
         if (openPorts.isEmpty()) {
-            onLog("Устройства с открытыми портами не найдены после двух проходов")
-            onLog("Проверьте: телефон в той же Wi-Fi сети, что камеры; изоляция клиентов (AP isolation) отключена")
+            onLog(com.droid.dolphy.DolphyStrings.get(com.droid.dolphy.R.string.mycam_no_open_ports))
+            onLog(com.droid.dolphy.DolphyStrings.get(com.droid.dolphy.R.string.mycam_check_wifi_ap_isolation))
             return ScanResult(null, false, 0)
         }
-        onLog("Найдено устройств с открытыми портами: ${openPorts.size}")
+        onLog(com.droid.dolphy.DolphyStrings.get(com.droid.dolphy.R.string.mycam_found_open_devices, openPorts.size))
         openPorts.forEach { (ip, ports) ->
-            onLog("$ip: открытые порты ${ports.sorted().joinToString()}")
+            onLog(com.droid.dolphy.DolphyStrings.get(com.droid.dolphy.R.string.mycam_open_ports_for_ip, ip, ports.sorted().joinToString()))
         }
 
         val hosts = openPorts.entries
@@ -173,40 +173,40 @@ object MyCamEngine {
                 val page = httpGet("$baseUrl/", authHeader = null)
                 if (page == null) {
                     onStatus(Status.NoReply)
-                    onLog("$ip: нет ответа на запрос")
+                    onLog(com.droid.dolphy.DolphyStrings.get(com.droid.dolphy.R.string.mycam_no_http_response, ip))
                     onStatus(Status.NextDevice)
                     continue
                 }
                 hostsResponded++
                 if (!forceAll && !detectCamera(page)) {
-                    onLog("$ip: устройство ответило, но не похоже на камеру")
+                    onLog(com.droid.dolphy.DolphyStrings.get(com.droid.dolphy.R.string.mycam_not_a_camera, ip))
                     onStatus(Status.NextDevice)
                     continue
                 }
                 cameraSeen = true
                 if (forceAll) {
-                    onLog("$ip: принудительная проверка устройства (HTTP $httpPort)")
+                    onLog(com.droid.dolphy.DolphyStrings.get(com.droid.dolphy.R.string.mycam_force_check_http, ip, httpPort))
                 } else {
-                    onLog("$ip: найдена веб-камера (HTTP $httpPort)")
+                    onLog(com.droid.dolphy.DolphyStrings.get(com.droid.dolphy.R.string.mycam_found_webcam_http, ip, httpPort))
                 }
                 onStatus(Status.CheckingPassword)
 
                 val target = probeCamera(ip, ports, baseUrl, page, onLog)
                 if (target != null) return ScanResult(target, true, hostsResponded)
 
-                onLog("$ip: видео получить не удалось — ни один пароль не подошёл или поток не найден")
+                onLog(com.droid.dolphy.DolphyStrings.get(com.droid.dolphy.R.string.mycam_no_video_found, ip))
                 onStatus(Status.NextDevice)
             } else {
                 val rtspPort = ports.firstOrNull(RTSP_PORTS::contains) ?: continue
                 cameraSeen = true
-                onLog("$ip: открыт RTSP-порт $rtspPort")
+                onLog(com.droid.dolphy.DolphyStrings.get(com.droid.dolphy.R.string.mycam_rtsp_open, ip, rtspPort))
                 onStatus(Status.CheckingPassword)
                 val found = probeRtspOnly(ip, rtspPort, onLog)
                 if (found != null) {
-                    onLog("$ip: RTSP-поток доступен (${found.second.label})")
+                    onLog(com.droid.dolphy.DolphyStrings.get(com.droid.dolphy.R.string.mycam_rtsp_available, ip, found.second.label))
                     return ScanResult(CameraTarget.Rtsp(found.first), true, hostsResponded)
                 }
-                onLog("$ip: RTSP-поток недоступен ни с одним паролем из списка")
+                onLog(com.droid.dolphy.DolphyStrings.get(com.droid.dolphy.R.string.mycam_rtsp_unavailable, ip))
                 onStatus(Status.NextDevice)
             }
         }
@@ -228,26 +228,26 @@ object MyCamEngine {
         for (path in mjpegCandidates) {
             val url = if (path.startsWith("http")) path else baseUrl + path
             if (isMjpegStream(url, null)) {
-                onLog("$ip: найден MJPEG-поток без авторизации $path")
+                onLog(com.droid.dolphy.DolphyStrings.get(com.droid.dolphy.R.string.mycam_mjpeg_no_auth, ip, path))
                 return CameraTarget.Mjpeg(url, null)
             }
         }
         for (path in snapshotCandidates) {
             val url = if (path.startsWith("http")) path else baseUrl + path
             if (isJpegSnapshot(url, null)) {
-                onLog("$ip: доступен поток снимков без авторизации $path")
+                onLog(com.droid.dolphy.DolphyStrings.get(com.droid.dolphy.R.string.mycam_snapshot_no_auth, ip, path))
                 return CameraTarget.Snapshot(url, null)
             }
         }
 
         for (cred in CREDENTIALS) {
-            onLog("$ip: проверяю логин ${cred.label}")
+            onLog(com.droid.dolphy.DolphyStrings.get(com.droid.dolphy.R.string.mycam_checking_cred, ip, cred.label))
             val auth = cred.basicHeader
 
             for (path in mjpegCandidates) {
                 val url = if (path.startsWith("http")) path else baseUrl + path
                 if (isMjpegStream(url, auth)) {
-                    onLog("$ip: пароль подошёл (${cred.label}), MJPEG-поток $path")
+                    onLog(com.droid.dolphy.DolphyStrings.get(com.droid.dolphy.R.string.mycam_mjpeg_auth_ok, ip, cred.label, path))
                     return CameraTarget.Mjpeg(url, auth)
                 }
             }
@@ -255,7 +255,7 @@ object MyCamEngine {
             for (path in snapshotCandidates) {
                 val url = if (path.startsWith("http")) path else baseUrl + path
                 if (isJpegSnapshot(url, auth)) {
-                    onLog("$ip: пароль подошёл (${cred.label}), поток снимков $path")
+                    onLog(com.droid.dolphy.DolphyStrings.get(com.droid.dolphy.R.string.mycam_snapshot_auth_ok, ip, cred.label, path))
                     return CameraTarget.Snapshot(url, auth)
                 }
             }
@@ -264,11 +264,11 @@ object MyCamEngine {
                 val url = rtspUrlWithCredentials(raw, cred)
                 when (rtspProbe(url, auth)) {
                     RtspProbe.OK -> {
-                        onLog("$ip: пароль подошёл (${cred.label}), RTSP-поток отвечает")
+                        onLog(com.droid.dolphy.DolphyStrings.get(com.droid.dolphy.R.string.mycam_rtsp_auth_ok, ip, cred.label))
                         return CameraTarget.Rtsp(url)
                     }
-                    RtspProbe.BAD_AUTH -> onLog("$ip: RTSP-сервер отклонил логин ${cred.user} (401)")
-                    RtspProbe.FAIL -> onLog("$ip: RTSP-сервер не ответил на DESCRIBE")
+                    RtspProbe.BAD_AUTH -> onLog(com.droid.dolphy.DolphyStrings.get(com.droid.dolphy.R.string.mycam_rtsp_bad_auth, ip, cred.user))
+                    RtspProbe.FAIL -> onLog(com.droid.dolphy.DolphyStrings.get(com.droid.dolphy.R.string.mycam_rtsp_describe_fail, ip))
                 }
             }
 
@@ -277,7 +277,7 @@ object MyCamEngine {
                 for (path in RTSP_PATHS) {
                     val url = "rtsp://${cred.user}:${cred.password}@$ip:$rtspPort$path"
                     if (rtspProbe(url, auth) == RtspProbe.OK) {
-                        onLog("$ip: пароль подошёл (${cred.label}), RTSP-поток по пути $path")
+                        onLog(com.droid.dolphy.DolphyStrings.get(com.droid.dolphy.R.string.mycam_rtsp_path_ok, ip, cred.label, path))
                         return CameraTarget.Rtsp(url)
                     }
                 }
@@ -289,7 +289,7 @@ object MyCamEngine {
 
     private fun probeRtspOnly(ip: String, port: Int, onLog: (String) -> Unit): Pair<String, Credentials>? {
         for (cred in CREDENTIALS) {
-            onLog("$ip: проверяю логин ${cred.label}")
+            onLog(com.droid.dolphy.DolphyStrings.get(com.droid.dolphy.R.string.mycam_checking_cred, ip, cred.label))
             for (path in RTSP_PATHS) {
                 val url = "rtsp://${cred.user}:${cred.password}@$ip:$port$path"
                 if (rtspProbe(url, cred.basicHeader) == RtspProbe.OK) return url to cred
@@ -316,9 +316,9 @@ object MyCamEngine {
             }.awaitAll().filterNotNull().groupBy({ it.first }, { it.second })
         }
 
-        val first = runPass("Сканирую 254 адреса × ${ports.size} портов…")
+        val first = runPass(com.droid.dolphy.DolphyStrings.get(com.droid.dolphy.R.string.mycam_scan_pass1, ports.size))
         if (first.isNotEmpty()) return@coroutineScope first
-        runPass("Первый проход ничего не нашёл — повторяю сканирование…")
+        runPass(com.droid.dolphy.DolphyStrings.get(com.droid.dolphy.R.string.mycam_scan_pass2))
     }
 
     private fun portOpen(ip: String, port: Int): Boolean = try {

@@ -12,6 +12,7 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.ContextWrapper
+import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -93,6 +94,7 @@ import androidx.compose.runtime.MutableState
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -114,7 +116,9 @@ import androidx.compose.ui.unit.sp
 import androidx.fragment.app.FragmentActivity
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import moe.shizuku.manager.R
 import moe.shizuku.manager.module.catalog.TokenStore
 import moe.shizuku.manager.module.discovery.ModuleDiscoveryManager
@@ -676,11 +680,14 @@ fun ModulesScreen(
                             onRunAction = {
                                 authorizeModuleAction {
                                     if (ModuleSettings.shouldRequireReCommandForAction(module)) {
-                                        pendingCommand = ModuleCommandRequest(
-                                            module = module,
-                                            source = ModuleCommandSource.ACTION,
-                                            command = module.actionCommandPreview()
-                                        )
+                                        scope.launch {
+                                            val preview = module.actionCommandPreview()
+                                            pendingCommand = ModuleCommandRequest(
+                                                module = module,
+                                                source = ModuleCommandSource.ACTION,
+                                                command = preview
+                                            )
+                                        }
                                     } else {
                                         performModuleAction(module)
                                     }
@@ -744,11 +751,14 @@ fun ModulesScreen(
                 {
                     if (ModuleSettings.recommandForAction()) {
                         AdbModuleManager.clearLiveOutput()
-                        pendingCommand = ModuleCommandRequest(
-                            module = installedModule,
-                            source = ModuleCommandSource.ACTION,
-                            command = installedModule.actionCommandPreview()
-                        )
+                        scope.launch {
+                            val preview = installedModule.actionCommandPreview()
+                            pendingCommand = ModuleCommandRequest(
+                                module = installedModule,
+                                source = ModuleCommandSource.ACTION,
+                                command = preview
+                            )
+                        }
                     } else {
                         runModuleAction(installedModule)
                     }
@@ -872,10 +882,16 @@ private tailrec fun Context.findFragmentActivity(): FragmentActivity? = when (th
     else -> null
 }
 
-private fun AdbModule.actionCommandPreview(): String {
-    val script = actionScript ?: return "sh action.sh"
-    val content = runCatching { script.readText().trim() }.getOrDefault("")
-    return buildString {
+private suspend fun AdbModule.actionCommandPreview(): String = withContext(Dispatchers.IO) {
+    val script = actionScript ?: return@withContext "sh action.sh"
+    val content = runCatching {
+        script.bufferedReader().use { reader ->
+            val buf = CharArray(MAX_RECOMMAND_COMMAND_CHARS)
+            val read = reader.read(buf)
+            if (read > 0) String(buf, 0, read).trim() else ""
+        }
+    }.getOrDefault("")
+    buildString {
         append("sh ")
         append(script.absolutePath)
         if (content.isNotBlank()) {
@@ -1163,23 +1179,26 @@ private fun ModuleChips(module: AdbModule, trusted: Boolean, contentColor: Color
 
 @Composable
 private fun ModuleBanner(module: AdbModule) {
-    val bannerFile = module.banner
-    if (bannerFile != null && bannerFile.exists()) {
-        val bitmap = remember(bannerFile.absolutePath, bannerFile.lastModified()) {
-            moe.shizuku.manager.utils.decodeSampledBitmapFromFile(bannerFile, 1024, 512)
-        }
-        if (bitmap != null) {
-            val imageBitmap = remember(bitmap) { bitmap.asImageBitmap() }
-            Image(
-                bitmap = imageBitmap,
-                contentDescription = null,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(110.dp),
-                contentScale = ContentScale.Crop
-            )
+    val bannerFile = module.banner ?: return
+    val bitmap by produceState<Bitmap?>(initialValue = null, bannerFile.absolutePath) {
+        value = withContext(Dispatchers.IO) {
+            if (bannerFile.exists()) {
+                moe.shizuku.manager.utils.decodeSampledBitmapFromFile(bannerFile, 1024, 512)
+            } else {
+                null
+            }
         }
     }
+    val resolvedBitmap = bitmap ?: return
+    val imageBitmap = remember(resolvedBitmap) { resolvedBitmap.asImageBitmap() }
+    Image(
+        bitmap = imageBitmap,
+        contentDescription = null,
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(110.dp),
+        contentScale = ContentScale.Crop
+    )
 }
 
 @Composable

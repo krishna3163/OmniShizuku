@@ -35,6 +35,7 @@ jobs:
       - name: Build dev debug APK
         env:
           OMNI_VERSION_NAME: v3.0.0-dev.${{ github.run_number }}
+          SENTRY_DSN: ${{ secrets.SENTRY_DSN }}
         run: |
           chmod +x gradlew 2>/dev/null || true
           ./gradlew :manager:assembleDebug "-PomniVersionName=${OMNI_VERSION_NAME}" --stacktrace --no-daemon

@@ -192,7 +192,7 @@ private fun MjpegView(url: String, authHeader: String?, onInterrupted: (String) 
     var frame by remember { mutableStateOf<Bitmap?>(null) }
     LaunchedEffect(url, authHeader) {
         MyCamEngine.mjpegFrames(url, authHeader)
-            .catch { e -> onInterrupted("Поток прерван: ${e.message ?: "нет ответа"}") }
+            .catch { e -> onInterrupted(com.droid.dolphy.DolphyStrings.get(com.droid.dolphy.R.string.mycam_stream_interrupted, e.message ?: com.droid.dolphy.DolphyStrings.get(com.droid.dolphy.R.string.mycam_no_response))) }
             .collect { frame = it }
     }
     Box(
@@ -220,7 +220,7 @@ private fun SnapshotView(url: String, authHeader: String?, onInterrupted: (Strin
     var frame by remember { mutableStateOf<Bitmap?>(null) }
     LaunchedEffect(url, authHeader) {
         MyCamEngine.snapshotFrames(url, authHeader)
-            .catch { e -> onInterrupted("Поток снимков прерван: ${e.message ?: "нет ответа"}") }
+            .catch { e -> onInterrupted(com.droid.dolphy.DolphyStrings.get(com.droid.dolphy.R.string.mycam_snapshot_interrupted, e.message ?: com.droid.dolphy.DolphyStrings.get(com.droid.dolphy.R.string.mycam_no_response))) }
             .collect { frame = it }
     }
     Box(
@@ -254,7 +254,7 @@ private fun RtspView(url: String, onError: (String) -> Unit) {
             setMediaSource(source)
             addListener(object : Player.Listener {
                 override fun onPlayerError(error: PlaybackException) {
-                    onError("Ошибка воспроизведения RTSP: ${error.errorCodeName}")
+                    onError(com.droid.dolphy.DolphyStrings.get(com.droid.dolphy.R.string.mycam_rtsp_error, error.errorCodeName))
                 }
             })
             playWhenReady = true

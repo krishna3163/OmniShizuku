@@ -52,13 +52,13 @@ class FlipperWidgetProvider : AppWidgetProvider() {
 
         private val mainItems = listOf("BLE", "IR")
 
-        private val irMenuItems = listOf(
-            "Ун. ТВ",
-            "Ун. Audio",
-            "Ун. AC",
-            "Ун. Proj",
-            "ИК шторм",
-            "ИК глушилка"
+        private val irMenuItemResIds = listOf(
+            R.string.widget_ir_univ_tv,
+            R.string.widget_ir_univ_audio,
+            R.string.widget_ir_univ_ac,
+            R.string.widget_ir_univ_proj,
+            R.string.widget_ir_storm,
+            R.string.widget_ir_jammer
         )
 
         private val bleSections = listOf(BleSection.IOS, BleSection.SAMSUNG, BleSection.ANDROID, BleSection.WINDOWS)
@@ -159,9 +159,9 @@ class FlipperWidgetProvider : AppWidgetProvider() {
                 )
 
                 if (screen == WidgetScreen.IR && irMode == IrMode.MENU) {
-                    views.setTextViewText(R.id.ir_header_title, "IR меню")
+                    views.setTextViewText(R.id.ir_header_title, context.getString(R.string.widget_ir_menu))
                     irIds.forEachIndexed { i, viewId ->
-                        val label = irMenuItems.getOrNull(i).orEmpty()
+                        val label = irMenuItemResIds.getOrNull(i)?.let { context.getString(it) }.orEmpty()
                         views.setTextViewText(viewId, label)
                         views.setViewVisibility(viewId, android.view.View.VISIBLE)
                         val isSelected = index == i
@@ -175,12 +175,14 @@ class FlipperWidgetProvider : AppWidgetProvider() {
                         views.setTextColor(viewId, color)
                     }
                 } else if (screen == WidgetScreen.IR) {
-                    val title = when (irCategory) {
-                        UniversalCategory.TV -> "Ун. ТВ"
-                        UniversalCategory.AUDIO -> "Ун. Audio"
-                        UniversalCategory.AC -> "Ун. AC"
-                        UniversalCategory.PROJECTOR -> "Ун. Proj"
-                    }
+                    val title = context.getString(
+                        when (irCategory) {
+                            UniversalCategory.TV -> R.string.widget_ir_univ_tv
+                            UniversalCategory.AUDIO -> R.string.widget_ir_univ_audio
+                            UniversalCategory.AC -> R.string.widget_ir_univ_ac
+                            UniversalCategory.PROJECTOR -> R.string.widget_ir_univ_proj
+                        }
+                    )
                     views.setTextViewText(R.id.ir_header_title, title)
                     val actions = actionsForCategory(irCategory)
                     irIds.forEachIndexed { i, viewId ->
@@ -308,7 +310,7 @@ class FlipperWidgetProvider : AppWidgetProvider() {
         private fun moveDown(screen: WidgetScreen, irMode: IrMode, irCategory: UniversalCategory, index: Int): Int = when (screen) {
             WidgetScreen.MAIN -> (index + 1).coerceAtMost(mainItems.lastIndex)
             WidgetScreen.IR -> {
-                val max = if (irMode == IrMode.MENU) irMenuItems.lastIndex else actionsForCategory(irCategory).lastIndex
+                val max = if (irMode == IrMode.MENU) irMenuItemResIds.lastIndex else actionsForCategory(irCategory).lastIndex
                 (index + 1).coerceAtMost(max)
             }
             WidgetScreen.BLE -> if (index <= 1) index + 2 else index

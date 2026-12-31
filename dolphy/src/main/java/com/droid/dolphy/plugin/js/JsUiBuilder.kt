@@ -310,7 +310,7 @@ class JsUiBuilder {
                     title = strProp(props, "title", ""),
                     message = strProp(props, "message", strProp(props, "text", "")),
                     confirmText = strProp(props, "confirmText", "OK"),
-                    dismissText = strProp(props, "dismissText", "Отмена"),
+                    dismissText = strProp(props, "dismissText", com.droid.dolphy.DolphyStrings.get(com.droid.dolphy.R.string.common_cancel)),
                     onConfirmId = reg(props["onConfirm"]),
                     onDismissId = reg(props["onDismiss"]),
                     buttons = buttons,
