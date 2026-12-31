@@ -199,9 +199,13 @@ fun LocalVpnScreen(bottomPadding: Dp = 0.dp, onBack: () -> Unit) {
                         }
                     }
                 )
-                LocalVpnTab.APPS -> LocalVpnAppPicker(config.appRouting, { next -> saveAndReload { it.copy(appRouting = next) } }) {
-                    scope.launch { repository.resetRouting(); LocalVpnService.reloadConfig(context) }
-                }
+                LocalVpnTab.APPS -> LocalVpnAppPicker(
+                    routing = config.appRouting,
+                    onRoutingChange = { next -> saveAndReload { it.copy(appRouting = next) } },
+                    onResetRouting = {
+                        scope.launch { repository.resetRouting(); LocalVpnService.reloadConfig(context) }
+                    }
+                )
                 LocalVpnTab.PROFILES -> ProfilesSection(config, { pendingProfile = it }) {
                     scope.launch {
                         val restored = repository.restorePreviousProfile()
