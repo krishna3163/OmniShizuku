@@ -12,7 +12,7 @@
     <string name="home_adb_description">Para dispositivos sem root, é necessário usar o adb para iniciar o OmniShizuku (requer conexão com um computador). Esse processo precisa ser repetido sempre que o dispositivo for reiniciado. <b>&lt;a href="%1$s"&gt;Leia a ajuda&lt;/a&gt;</b>.</string>
     <string name="home_adb_button_view_help"><![CDATA[Ler a ajuda]]></string>
     <string name="home_adb_button_view_command"><![CDATA[Ver o comando]]></string>
-    <string name="home_adb_dialog_view_command_message"><![CDATA[&lt;font face=monospace&gt;%1$s&lt;/font&gt;<br/><br/>* Existem algumas outras considerações, por favor confirme se você leu o documento de ajuda primeiro.]]></string>
+    <string name="home_adb_dialog_view_command_message"><![CDATA[<font face=monospace>%1$s</font><br/><br/>* Existem algumas outras considerações, por favor confirme se você leu o documento de ajuda primeiro.]]></string>
     <string name="home_adb_dialog_view_command_copy_button"><![CDATA[Copiar]]></string>
     <string name="home_adb_dialog_view_command_button_send"><![CDATA[Enviar]]></string>
     <string name="home_wireless_adb_title">Iniciar pela depuração sem fio</string>
@@ -73,7 +73,7 @@
     <string name="app_management_select_all"><![CDATA[Selecionar tudo]]></string>
     <string name="app_management_deselect_all"><![CDATA[Desmarcar tudo]]></string>
     <string name="app_management_dialog_adb_is_limited_title"><![CDATA[A permissão do ADB é limitada]]></string>
-    <string name="app_management_dialog_adb_is_limited_message"><![CDATA[É bem provável que o fabricante do seu dispositivo limite a permissão do ADB.&lt;p&gt;Pode haver uma solução para seu sistema <b>&lt;a href="%1$s"&gt;neste documento&lt;/a&gt;</b>.]]></string>
+    <string name="app_management_dialog_adb_is_limited_message"><![CDATA[É bem provável que o fabricante do seu dispositivo limite a permissão do ADB.<p>Pode haver uma solução para seu sistema <b><a href="%1$s">neste documento</a></b>.]]></string>
     <string name="app_management_item_summary_requires_root">* requer que o OmniShizuku seja executado com root</string>
     <string name="home_terminal_title">Usar o OmniShizuku em apps de terminal</string>
     <string name="home_terminal_description">Execute comandos pelo OmniShizuku no app de terminal que você preferir</string>
@@ -1413,7 +1413,7 @@ foi copiado para a área de transferência.]]></string>
     <string name="tools_modules">Módulos</string>
     <string name="tab_modules">Módulos</string>
     <string name="catalog_apps_title">Loja Shizuku</string>
-    <string name="catalog_search">Pesquisar apps, tópicos, idiomas…</string>
+    <string name="catalog_search">Pesquisar apps, tópicos, linguagens…</string>
     <string name="catalog_filter_sort">Ordenar</string>
     <string name="catalog_filter_category">Categoria</string>
     <string name="catalog_filter_updated">Atualizado</string>
