@@ -128,7 +128,7 @@ class KtorServerManager(private val context: Context) {
 
     fun start(port: Int = 8080): Int {
         if (server != null) {
-            log("Сервер уже запущен на порту $actualPort")
+            log(com.droid.dolphy.DolphyStrings.get(com.droid.dolphy.R.string.ktor_already_running, actualPort))
             return actualPort
         }
 
@@ -138,7 +138,7 @@ class KtorServerManager(private val context: Context) {
         } catch (_: Exception) {
         }
 
-        log("Инициализация Netty на порту $port...")
+        log(com.droid.dolphy.DolphyStrings.get(com.droid.dolphy.R.string.ktor_init_netty, port))
         for (tryPort in port..(port + 30)) {
             try {
                 actualPort = tryPort
@@ -164,7 +164,7 @@ class KtorServerManager(private val context: Context) {
                     intercept(ApplicationCallPipeline.Call) {
                         val remoteHost = call.request.local.remoteHost
                         if (!isLocalClient(remoteHost)) {
-                            log("Отклонено внешнее подключение: $remoteHost")
+                            log(com.droid.dolphy.DolphyStrings.get(com.droid.dolphy.R.string.ktor_external_rejected, remoteHost))
                             call.respondText(
                                 "Local network only",
                                 ContentType.Text.Plain,
@@ -242,7 +242,7 @@ class KtorServerManager(private val context: Context) {
                                     }
                                     call.respondBytes(bytes, contentType)
                                 } catch (e: Exception) {
-                                    log("Ошибка аудио: ${e.message}")
+                                    log(com.droid.dolphy.DolphyStrings.get(com.droid.dolphy.R.string.ktor_audio_error, e.message ?: ""))
                                     call.respond(HttpStatusCode.NotFound)
                                 }
                             } else {
@@ -256,7 +256,7 @@ class KtorServerManager(private val context: Context) {
                             _deviceCount.value = sessions.size
                             val remote = call.request.local.remoteHost
                             if (isCustomHtmlMode()) {
-                                log("Заход на сайт (WS) ip=$remote id=${sessionId.take(8)}")
+                                log(com.droid.dolphy.DolphyStrings.get(com.droid.dolphy.R.string.ktor_ws_visit, remote, sessionId.take(8)))
                             }
                             try {
                                 for (frame in incoming) {
@@ -271,18 +271,18 @@ class KtorServerManager(private val context: Context) {
                                                 }
                                             }
                                             text == "CLIENT:VISIT" || text.startsWith("CLIENT:VISIT") -> {
-                                                log("Заход на сайт: $remote")
+                                                log(com.droid.dolphy.DolphyStrings.get(com.droid.dolphy.R.string.ktor_http_visit, remote))
                                             }
                                             text.startsWith("CLIENT:TEXT:") -> {
                                                 val payload = text.removePrefix("CLIENT:TEXT:")
                                                 if (payload.isNotBlank()) {
-                                                    log("Ввод: $payload")
+                                                    log(com.droid.dolphy.DolphyStrings.get(com.droid.dolphy.R.string.ktor_input, payload))
                                                 }
                                             }
                                             text.startsWith("CLIENT:INPUT:") -> {
                                                 val payload = text.removePrefix("CLIENT:INPUT:")
                                                 if (payload.isNotBlank()) {
-                                                    log("Ввод: $payload")
+                                                    log(com.droid.dolphy.DolphyStrings.get(com.droid.dolphy.R.string.ktor_input, payload))
                                                 }
                                             }
                                         }
@@ -294,7 +294,7 @@ class KtorServerManager(private val context: Context) {
                                 sessions.remove(sessionId)
                                 _deviceCount.value = sessions.size
                                 if (isCustomHtmlMode()) {
-                                    log("Выход с сайта id=${sessionId.take(8)}")
+                                    log(com.droid.dolphy.DolphyStrings.get(com.droid.dolphy.R.string.ktor_ws_leave, sessionId.take(8)))
                                 }
                             }
                         }
@@ -312,7 +312,7 @@ class KtorServerManager(private val context: Context) {
                     }
                 }
                 if (!healthy) {
-                    log("Порт $tryPort: health не OK, пробуем другой…")
+                    log(com.droid.dolphy.DolphyStrings.get(com.droid.dolphy.R.string.ktor_port_health_retry, tryPort))
                     try {
                         engine.stop(0, 0, TimeUnit.MILLISECONDS)
                     } catch (_: Exception) {
@@ -320,10 +320,10 @@ class KtorServerManager(private val context: Context) {
                     server = null
                     continue
                 }
-                log("Сервер запущен на порту $tryPort (health OK)")
+                log(com.droid.dolphy.DolphyStrings.get(com.droid.dolphy.R.string.ktor_started, tryPort))
                 return tryPort
             } catch (e: Exception) {
-                log("Порт $tryPort не работает: ${e.javaClass.simpleName}: ${e.message}")
+                log(com.droid.dolphy.DolphyStrings.get(com.droid.dolphy.R.string.ktor_port_failed, tryPort, e.javaClass.simpleName, e.message ?: ""))
                 try {
                     server?.stop(0, 0, TimeUnit.MILLISECONDS)
                 } catch (_: Exception) {
@@ -331,7 +331,7 @@ class KtorServerManager(private val context: Context) {
                 server = null
             }
         }
-        log("Не удалось запустить сервер (все порты заняты)")
+        log(com.droid.dolphy.DolphyStrings.get(com.droid.dolphy.R.string.ktor_all_ports_busy))
         return -1
     }
 
@@ -354,7 +354,7 @@ class KtorServerManager(private val context: Context) {
                 call.respondText(html, ContentType.Text.Html.withCharset(Charsets.UTF_8))
             }
         } catch (e: Exception) {
-            log("Ошибка HTML: ${e.message}")
+            log(com.droid.dolphy.DolphyStrings.get(com.droid.dolphy.R.string.ktor_html_error, e.message ?: ""))
             try {
                 call.respondText(FALLBACK_HTML, ContentType.Text.Html.withCharset(Charsets.UTF_8))
             } catch (_: Exception) {
@@ -371,7 +371,7 @@ class KtorServerManager(private val context: Context) {
         server = null
         sessions.clear()
         _deviceCount.value = 0
-        log("Локальный сервер остановлен")
+        log(com.droid.dolphy.DolphyStrings.get(com.droid.dolphy.R.string.ktor_stopped))
     }
 
     fun broadcast(message: String) {

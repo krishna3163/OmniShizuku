@@ -64,7 +64,7 @@ object NfcTagAnalyzer {
         } else if(techSimple.contains("IsoDep")) {
             Triple("NFC Type 4 Tag", false, null)
         } else {
-            Triple("Метка", false, null)
+            Triple(com.droid.dolphy.DolphyStrings.get(com.droid.dolphy.R.string.nfc_tag_title), false, null)
         }
 
         val (passwordSupported, passwordEnabled) = if(ntag != null) {
@@ -78,15 +78,15 @@ object NfcTagAnalyzer {
             if(ntag != null) {
                 append("NTAG: ${ntag.name}")
             } else {
-                append("Тип метки: неизвестно")
+                append(com.droid.dolphy.DolphyStrings.get(com.droid.dolphy.R.string.nfc_tag_type_unknown))
             }
 
             if(isReadOnly == true) append(" • Read-only")
             if(passwordSupported == true) {
                 when(passwordEnabled) {
-                    true -> append(" • Password: включено")
-                    false -> append(" • Password: выключено")
-                    null -> append(" • Password: неизвестно")
+                    true -> append(com.droid.dolphy.DolphyStrings.get(com.droid.dolphy.R.string.nfc_pwd_enabled))
+                    false -> append(com.droid.dolphy.DolphyStrings.get(com.droid.dolphy.R.string.nfc_pwd_disabled))
+                    null -> append(com.droid.dolphy.DolphyStrings.get(com.droid.dolphy.R.string.nfc_pwd_unknown))
                 }
             }
             if(emvDetected) append(" • EMV")
@@ -187,16 +187,16 @@ object NfcTagAnalyzer {
                 val paymentSystem = detectPaymentSystem(aids, appLabels)
 
                 return buildString {
-                    appendLine("Тип: EMV Contactless")
-                    appendLine("Стандарт: ISO 14443-4")
-                    appendLine("Поддержка APDU: Да")
-                    appendLine("Платежная система: ${paymentSystem ?: "Не определена"}")
-                    appendLine("Приложений на карте: ${aids.size}")
+                    appendLine(com.droid.dolphy.DolphyStrings.get(com.droid.dolphy.R.string.nfc_emv_type_line))
+                    appendLine(com.droid.dolphy.DolphyStrings.get(com.droid.dolphy.R.string.nfc_emv_standard_line))
+                    appendLine(com.droid.dolphy.DolphyStrings.get(com.droid.dolphy.R.string.nfc_emv_apdu_yes))
+                    appendLine(com.droid.dolphy.DolphyStrings.get(com.droid.dolphy.R.string.nfc_emv_payment_system, paymentSystem ?: com.droid.dolphy.DolphyStrings.get(com.droid.dolphy.R.string.nfc_payment_undefined)))
+                    appendLine(com.droid.dolphy.DolphyStrings.get(com.droid.dolphy.R.string.nfc_emv_apps_count, aids.size))
                     appendLine("AID: ${if(aids.isNotEmpty()) aids.joinToString(", ") else "—"}")
                     append("PPSE: 2PAY.SYS.DDF01")
                     if(appLabels.isNotEmpty()) {
                         appendLine()
-                        append("Метка приложения: ${appLabels.joinToString(", ")}")
+                        append(com.droid.dolphy.DolphyStrings.get(com.droid.dolphy.R.string.nfc_emv_app_label, appLabels.joinToString(", ")))
                     }
                 }
             }
@@ -215,7 +215,7 @@ object NfcTagAnalyzer {
         if(aidUpper.any { it.startsWith("A000000025") }) return "American Express"
         if(aidUpper.any { it.startsWith("A000000065") }) return "JCB"
         if(aidUpper.any { it.startsWith("A000000333") }) return "UnionPay"
-        if(aidUpper.any { it.startsWith("A000000658") }) return "Мир"
+        if(aidUpper.any { it.startsWith("A000000658") }) return com.droid.dolphy.DolphyStrings.get(com.droid.dolphy.R.string.nfc_payment_mir)
         if(aidUpper.any { it.startsWith("A000000524") }) return "RuPay"
         if(aidUpper.any { it.startsWith("A000000152") }) return "Discover"
 
@@ -226,7 +226,7 @@ object NfcTagAnalyzer {
             "AMEX" in labelText || "AMERICAN EXPRESS" in labelText -> "American Express"
             "JCB" in labelText -> "JCB"
             "UNIONPAY" in labelText -> "UnionPay"
-            "MIR" in labelText || "МИР" in labelText -> "Мир"
+            "MIR" in labelText || "МИР" in labelText -> com.droid.dolphy.DolphyStrings.get(com.droid.dolphy.R.string.nfc_payment_mir)
             "RUPAY" in labelText -> "RuPay"
             "DISCOVER" in labelText -> "Discover"
             else -> null

@@ -1,6 +1,8 @@
 package com.droid.dolphy.chat
 
 import com.droid.dolphy.DolphyIconButton
+import com.droid.dolphy.R
+import androidx.compose.ui.res.stringResource
 
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.background
@@ -138,7 +140,7 @@ fun GlobalChatScreen(navController: NavController) {
                 OutlinedTextField(
                     value = messageText,
                     onValueChange = { messageText = it },
-                    placeholder = { Text("Введите сообщение") },
+                    placeholder = { Text(stringResource(R.string.chat_enter_message)) },
                     modifier = Modifier.weight(1f),
                     shape = RoundedCornerShape(24.dp),
                     colors = TextFieldDefaults.colors(
@@ -168,7 +170,7 @@ fun GlobalChatScreen(navController: NavController) {
                 ) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Filled.Send,
-                        contentDescription = "Отправить",
+                        contentDescription = stringResource(R.string.common_send),
                         tint = Color.White
                     )
                 }
