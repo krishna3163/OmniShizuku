@@ -122,8 +122,16 @@ class ShizukuApplication : Application(), Configuration.Provider {
                     .onFailure { Log.w("ShizukuApplication", "Failed to preload libadb", it) }
             }
             if (isUserUnlockedCompat()) {
-                runCatching { io.sentry.android.core.SentryAndroid.init(this@ShizukuApplication) }
-                    .onFailure { Log.w("ShizukuApplication", "SentryAndroid init failed", it) }
+                runCatching {
+                    io.sentry.android.core.SentryAndroid.init(this@ShizukuApplication) { options ->
+                        if (options.release.isNullOrBlank()) {
+                            options.release = "${BuildConfig.VERSION_NAME}+${BuildConfig.VERSION_CODE}"
+                        }
+                        if (options.environment.isNullOrBlank()) {
+                            options.environment = BuildConfig.BUILD_CHANNEL.lowercase(java.util.Locale.ROOT)
+                        }
+                    }
+                }.onFailure { Log.w("ShizukuApplication", "SentryAndroid init failed", it) }
             }
             runCatching { moe.shizuku.manager.service.WatchdogManager.reconcileService(this@ShizukuApplication) }
             runCatching { moe.shizuku.manager.service.SheveryNotificationManager.setup(this@ShizukuApplication) }

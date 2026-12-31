@@ -70,6 +70,7 @@ jobs:
       - name: Build host APK
         env:
           OMNI_VERSION_NAME: ${{ steps.version.outputs.version }}
+          SENTRY_DSN: ${{ secrets.SENTRY_DSN }}
         run: |
           set -e -o pipefail
           chmod +x gradlew 2>/dev/null || true
@@ -106,6 +107,7 @@ jobs:
         if: github.event_name != 'pull_request' && steps.release_signing.outputs.configured == 'true'
         env:
           OMNI_VERSION_NAME: ${{ steps.version.outputs.version }}
+          SENTRY_DSN: ${{ secrets.SENTRY_DSN }}
           RELEASE_KEYSTORE_FILE: ${{ steps.release_signing.outputs.keystore_path }}
           RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
           RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
