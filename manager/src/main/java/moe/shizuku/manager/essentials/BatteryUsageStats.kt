@@ -215,15 +215,6 @@ object BatteryUsageReader {
                 val pkgMatch = UID_APK_OR_PROC_REGEX.find(line) ?: UID_SERVICE_REGEX.find(line)
                 if (pkgMatch != null) {
                     uidPackages[activeUid] = pkgMatch.groupValues[1]
-=======
-            val activeUid = currentUidKey
-            if (uidHeader != null && !line.trimStart().startsWith("Uid ")) {
-                currentUidKey = uidHeader.groupValues[1]
-            } else if (activeUid != null && !uidPackages.containsKey(activeUid)) {
-                val pkgMatch = UID_APK_OR_PROC_REGEX.find(line) ?: UID_SERVICE_REGEX.find(line)
-                if (pkgMatch != null) {
-                    uidPackages[activeUid] = pkgMatch.groupValues[1]
->>>>>>> origin/dev
                 }
             }
         }
