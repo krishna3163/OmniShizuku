@@ -181,6 +181,7 @@ jobs:
       - name: Build debug APK
         env:
           OMNI_VERSION_NAME: ${{ inputs.tag }}
+          SENTRY_DSN: ${{ secrets.SENTRY_DSN }}
         run: |
           chmod +x gradlew 2>/dev/null || true
           ./gradlew :shell:assembleDebug :stub:assembleDebug :manager:assembleDebug "-PomniVersionName=${OMNI_VERSION_NAME}" "-Dorg.gradle.jvmargs=-Xmx4096m -XX:MaxMetaspaceSize=768m -XX:+UseG1GC -Dfile.encoding=UTF-8" "-Dkotlin.daemon.jvmargs=-Xmx3072m -XX:MaxMetaspaceSize=768m -XX:+UseG1GC" -Dorg.gradle.workers.max=4 --stacktrace --no-daemon
@@ -216,6 +217,7 @@ jobs:
       - name: Build signed release APKs and AAB
         env:
           OMNI_VERSION_NAME: ${{ inputs.tag }}
+          SENTRY_DSN: ${{ secrets.SENTRY_DSN }}
           RELEASE_KEYSTORE_FILE: ${{ steps.release_signing.outputs.keystore_path }}
           RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
           RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
