@@ -140,7 +140,7 @@ data class SystemAudioAttachmentStatus(
 
 @Serializable
 data class DspConfig(
-    val masterEnabled: Boolean = true,
+    val masterEnabled: Boolean = false,
     val mode: SoundMasterMode = SoundMasterMode.SYSTEM_AUDIO,
     val eqBandMode: EqBandMode = EqBandMode.BANDS_10,
     val activePresetId: String = "flat",
