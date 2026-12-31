@@ -6,6 +6,7 @@ import moe.shizuku.manager.labs.soundmaster.BiquadFilter
 import moe.shizuku.manager.labs.soundmaster.BiquadFilterType
 import moe.shizuku.manager.labs.soundmaster.BrickwallLimiter
 import moe.shizuku.manager.labs.soundmaster.CompressorConfig
+import moe.shizuku.manager.labs.soundmaster.DspConfig
 import moe.shizuku.manager.labs.soundmaster.DynamicRangeCompressor
 import moe.shizuku.manager.labs.soundmaster.EqBandMode
 import moe.shizuku.manager.labs.soundmaster.FftAnalyzer
@@ -157,5 +158,11 @@ class SoundMasterDspTest {
         assertEquals(2, entries.size)
         assertEquals("oratory1990/in-ear/1MORE Quad Driver", entries[0].relativeDir)
         assertEquals(4, OutputProfileType.entries.size)
+    }
+
+    @Test
+    fun dspConfig_defaultsToMasterDisabled() {
+        val defaultConfig = DspConfig()
+        assertEquals(false, defaultConfig.masterEnabled)
     }
 }
