@@ -327,13 +327,14 @@ fun CatalogScreen(
     var updatedWithin by remember { mutableStateOf(UpdatedWithin.ANY) }
     var onlyWithApk by remember { mutableStateOf(false) }
     var favoritesOnly by remember { mutableStateOf(false) }
-    var favoriteIds by remember(context) {
-        mutableStateOf(
+    var favoriteIds by remember { mutableStateOf<Set<String>>(emptySet()) }
+    LaunchedEffect(context) {
+        favoriteIds = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
             context.getSharedPreferences(CATALOG_PREFERENCES, Context.MODE_PRIVATE)
                 .getStringSet(CATALOG_FAVORITES, emptySet())
                 .orEmpty()
                 .toSet()
-        )
+        }
     }
     var detailRepos by remember { mutableStateOf<List<ModuleRepo>>(emptyList()) }
     var detailInitialPage by remember { mutableIntStateOf(0) }
