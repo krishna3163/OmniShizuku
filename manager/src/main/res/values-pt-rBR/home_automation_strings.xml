@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="home_automation_connectors_disabled_hint">Os conectores estão desativados no momento. Ative-os em Configurações → Automação para permitir intents de broadcast recebidos.</string>
+    <string name="home_automation_enable_connectors_button">Abrir configurações de automação</string>
+    <string name="home_automation_connectors_enabled_status">Conectores ativos</string>
+    <string name="automation_action_label">Ação</string>
+    <string name="automation_extra_auth_label">Extras (token de autenticação)</string>
+    <string name="home_automation_shell_command_label">Comando shell / Termux</string>
+    <string name="home_automation_copy_shell">Copiar comando shell</string>
+</resources>

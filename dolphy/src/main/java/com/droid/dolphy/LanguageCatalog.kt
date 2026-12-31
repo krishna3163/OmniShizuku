@@ -40,6 +40,7 @@ object LanguageCatalog {
         AppLanguage("de", "Deutsch", "German", "DE"),
         AppLanguage("it", "Italiano", "Italian", "IT"),
         AppLanguage("pt", "Português", "Portuguese", "PT"),
+        AppLanguage("pt-BR", "Português (Brasil)", "Portuguese (Brazil)", "BR"),
         AppLanguage("tr", "Türkçe", "Turkish", "TR"),
         AppLanguage("uk", "Українська", "Ukrainian", "UK"),
         AppLanguage("pl", "Polski", "Polish", "PL"),
