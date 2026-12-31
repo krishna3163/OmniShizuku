@@ -35,7 +35,11 @@ class DolphyPluginSession(
     private val prefs = context.getSharedPreferences("dolphy_runtime_${plugin.manifest.id}", Context.MODE_PRIVATE)
     private val state = mutableMapOf<String, String>()
     private var closed = false
+    private var lastSourceCode: String = ""
     private var refreshListener: (() -> Unit)? = null
+    private val jsSession by lazy {
+        DolphyJsPluginSession(context, plugin, bridge, prefs)
+    }
     private val pythonInterpreter by lazy {
         DolphyPythonInterpreter(context, plugin, bridge, prefs) {
             if (!closed) {
@@ -133,17 +137,30 @@ class DolphyPluginSession(
         if (actionId == "toggle_refresh") {
             state["refresh_count"] = ((state["refresh_count"]?.toIntOrNull() ?: 0) + 1).toString()
         }
-        if (plugin.manifest.runtime != DolphyPluginRuntimeType.JAVASCRIPT && actionId != "toggle_refresh") {
-            runCatching { pythonInterpreter.invokeAction(actionId, value) }
-                .onFailure { err ->
+        if (actionId != "toggle_refresh") {
+            if (plugin.manifest.runtime == DolphyPluginRuntimeType.JAVASCRIPT) {
+                val jsErr = jsSession.invokeAction(lastSourceCode, actionId, value)
+                if (jsErr != null) {
                     DolphyAuditLogStore.log(
                         context,
                         plugin.manifest.id,
                         "ACTION_ERROR",
-                        err.message ?: err.javaClass.simpleName,
+                        jsErr,
                         isError = true
                     )
                 }
+            } else {
+                runCatching { pythonInterpreter.invokeAction(actionId, value) }
+                    .onFailure { err ->
+                        DolphyAuditLogStore.log(
+                            context,
+                            plugin.manifest.id,
+                            "ACTION_ERROR",
+                            err.message ?: err.javaClass.simpleName,
+                            isError = true
+                        )
+                    }
+            }
         }
         DolphyAuditLogStore.log(context, plugin.manifest.id, "ACTION", "Triggered '$actionId'")
     }
@@ -152,23 +169,39 @@ class DolphyPluginSession(
         if (closed) return
         closed = true
         refreshListener = null
+        runCatching { jsSession.unload() }
         runCatching { pythonInterpreter.unload() }
         bridge.stopAllBleScans()
         state.clear()
     }
 
     private fun evaluatePluginUi(sourceCode: String): DolphyExecutionResult {
+        lastSourceCode = sourceCode
         if (plugin.manifest.runtime == DolphyPluginRuntimeType.JAVASCRIPT) {
-            val msg = "JavaScript (Rhino) engine is not bundled in OmniShizuku :manager build; only Python .dolphyplugin packages execute in-process."
+            val jsResult = jsSession.render(sourceCode)
+            if (jsResult.error != null) {
+                return DolphyExecutionResult(
+                    uiRoot = DolphyUiNode.CardNode(
+                        title = "${plugin.manifest.name} — JS Runtime Error",
+                        children = listOf(
+                            DolphyUiNode.TextNode(jsResult.error, isMonospace = true),
+                            DolphyUiNode.ButtonNode("toggle_refresh", "Retry")
+                        )
+                    ),
+                    statusNote = jsResult.statusNote,
+                    error = jsResult.error
+                )
+            }
             return DolphyExecutionResult(
-                uiRoot = DolphyUiNode.CardNode(
-                    title = "${plugin.manifest.name} (Unsupported Runtime)",
-                    children = listOf(
-                        DolphyUiNode.TextNode(msg),
-                        DolphyUiNode.TextNode("Use the Dolphy Companion APK for Rhino JS plugins.", isMonospace = true)
+                uiRoot = DolphyUiNode.ColumnNode(
+                    listOf(
+                        jsResult.uiRoot,
+                        DolphyUiNode.DividerNode,
+                        DolphyUiNode.TextNode(trustBoundaryNotice, isMonospace = true),
+                        DolphyUiNode.ButtonNode("toggle_refresh", "Refresh Plugin State")
                     )
                 ),
-                error = msg
+                statusNote = jsResult.statusNote
             )
         }
 
