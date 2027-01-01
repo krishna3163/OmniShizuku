@@ -196,20 +196,21 @@ object SignalLockEngine {
         )
     }
 
+    private val earfcnRx = Regex("""mEarfcn=(\d+)""")
+    private val nrarfcnRx = Regex("""mNrarfcn=(\d+)""")
+    private val pciRx = Regex("""mPci=(\d+)""")
+    private val bwRx = Regex("""mBandwidth=(\d+)""")
+    private val rsrpRx = Regex("""rsrp=(-?\d+)""")
+    private val rsrqRx = Regex("""rsrq=(-?\d+)""")
+    private val sinrRx = Regex("""rssnr=(-?\d+)""")
+    private val bandsRx = Regex("""mBands=\[(\d+)""")
+    private val regRx = Regex("""mRegistered=YES""")
+
     private fun readVisibleCells(): List<CellTowerInfo> {
         val (code, raw) = runSh("dumpsys telephony.registry | grep -i -m 12 'CellInfoLte\\|CellInfoNr\\|CellInfoWcdma'")
         if (code != 0 || raw.isBlank()) return emptyList()
 
         val result = mutableListOf<CellTowerInfo>()
-        val earfcnRx = Regex("""mEarfcn=(\d+)""")
-        val nrarfcnRx = Regex("""mNrarfcn=(\d+)""")
-        val pciRx = Regex("""mPci=(\d+)""")
-        val bwRx = Regex("""mBandwidth=(\d+)""")
-        val rsrpRx = Regex("""rsrp=(-?\d+)""")
-        val rsrqRx = Regex("""rsrq=(-?\d+)""")
-        val sinrRx = Regex("""rssnr=(-?\d+)""")
-        val bandsRx = Regex("""mBands=\[(\d+)""")
-        val regRx = Regex("""mRegistered=YES""")
 
         raw.lineSequence().forEach { line ->
             val rat = when {

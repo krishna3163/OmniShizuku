@@ -3819,11 +3819,12 @@ fun SettingsScreen(spamViewModel: SpamViewModel, dolphyViewModel: DolphyViewMode
                                         stringResource(R.string.settings_root_title),
                                         style = MaterialTheme.typography.bodyLarge
                                     )
+                                    val currentRootStatus = rootStatus
                                     Text(
                                         when {
-                                            rootStatus == null -> stringResource(R.string.settings_root_checking)
-                                            rootStatus!!.rooted -> stringResource(R.string.settings_root_yes) +
-                                                " · " + rootStatus!!.label
+                                            currentRootStatus == null -> stringResource(R.string.settings_root_checking)
+                                            currentRootStatus.rooted -> stringResource(R.string.settings_root_yes) +
+                                                " · " + currentRootStatus.label
                                             else -> stringResource(R.string.settings_root_no)
                                         },
                                         style = MaterialTheme.typography.bodySmall,
@@ -4753,7 +4754,8 @@ fun AnimatedBleButton(
         label = "progress"
     )
 
-    if (isLiquidGlassChrome()) {
+    val liquidBackdrop = LocalLiquidGlassBackdrop.current
+    if (isLiquidGlassChrome() && liquidBackdrop != null) {
         val pulseTint =
             if (isActive) {
                 activeColor.copy(alpha = 0.75f + 0.25f * progress)
@@ -4766,7 +4768,7 @@ fun AnimatedBleButton(
                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                 onClick()
             },
-            backdrop = LocalLiquidGlassBackdrop.current!!,
+            backdrop = liquidBackdrop,
             modifier = modifier.fillMaxWidth(),
             tint = pulseTint,
             surfaceColor = pulseTint,
@@ -5443,14 +5445,15 @@ fun GradientButton(
     val context = LocalContext.current
     val useFlatOrangeStyle = flatOrangeStyle && accentColor.toArgb() == OrangeAccent.toArgb()
 
-    if (isLiquidGlassChrome() && enabled) {
+    val liquidBackdrop = LocalLiquidGlassBackdrop.current
+    if (isLiquidGlassChrome() && enabled && liquidBackdrop != null) {
         val tint = if (isActive) lerp(accentColor, Color.White, 0.22f) else accentColor
         LiquidButton(
             onClick = {
                 vibrate(context)
                 onClick()
             },
-            backdrop = LocalLiquidGlassBackdrop.current!!,
+            backdrop = liquidBackdrop,
             modifier = modifier.fillMaxWidth(),
             tint = tint,
             surfaceColor = tint,
@@ -5520,14 +5523,15 @@ fun ModernGradientButton(
     isActive: Boolean = false
 ) {
     val context = LocalContext.current
-    if (isLiquidGlassChrome() && enabled) {
+    val liquidBackdrop = LocalLiquidGlassBackdrop.current
+    if (isLiquidGlassChrome() && enabled && liquidBackdrop != null) {
         val tint = if (isActive) GreenSuccess else accentColor
         LiquidButton(
             onClick = {
                 vibrate(context)
                 onClick()
             },
-            backdrop = LocalLiquidGlassBackdrop.current!!,
+            backdrop = liquidBackdrop,
             modifier = modifier.fillMaxWidth(),
             tint = tint,
             surfaceColor = tint,
@@ -6562,14 +6566,15 @@ class SpamViewModel(private val application: Application) : AndroidViewModel(app
         if (ActivityCompat.checkSelfPermission(application, Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED) return
 
         _selectedDevice.value?.let { device ->
-            classicSpamRunnable = object : Runnable {
+            val runnable = object : Runnable {
                 override fun run() {
                     if (ActivityCompat.checkSelfPermission(application, Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED) return
                     device.createBond()
                     handler.postDelayed(this, _sliderValue.value.toLong().coerceAtLeast(50))
                 }
             }
-            handler.post(classicSpamRunnable!!)
+            classicSpamRunnable = runnable
+            handler.post(runnable)
             _isSpamming.value = true
         }
     }
@@ -6674,7 +6679,7 @@ class SpamViewModel(private val application: Application) : AndroidViewModel(app
         val startError = startAdvertiseCycleOnce(preset, payloadBytes)
         if (startError != null) return AdvertiseStartResult.Error(startError)
 
-        customAdvertiseLoopRunnable = object : Runnable {
+        val loopRunnable = object : Runnable {
             override fun run() {
                 if (_activeAdvertisePresetId.value != preset.id) return
                 stopCustomAdvertiseInternal(clearActive = false, clearLoop = false)
@@ -6687,7 +6692,8 @@ class SpamViewModel(private val application: Application) : AndroidViewModel(app
                 handler.postDelayed(this, (preset.intervalMs + jitter).toLong())
             }
         }
-        handler.postDelayed(customAdvertiseLoopRunnable!!, preset.intervalMs.toLong())
+        customAdvertiseLoopRunnable = loopRunnable
+        handler.postDelayed(loopRunnable, preset.intervalMs.toLong())
         return AdvertiseStartResult.Started
     }
 

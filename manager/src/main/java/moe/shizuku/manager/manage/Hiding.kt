@@ -152,6 +152,7 @@ object Hiding {
     private const val PREF_PREFIX_APP_GRACE = "hiding_app_grace_"
     private const val PREF_GRACE_DEADLINE_MS = "hiding_grace_deadline_ms"
     private const val PREF_GRACE_PACKAGE = "hiding_grace_package"
+    private const val PREF_PINNED_APPS = "hiding_pinned_apps"
 
     const val DEFAULT_GRACE_SECONDS = 60
 
@@ -497,8 +498,29 @@ object Hiding {
      * where a watch that cannot see is still better than no watch - and where the transport
      * lists are refused for exactly this reason.
      */
-    fun foregroundPackage(): String? =
-        if (hasUsageAccess()) foregroundFromUsage() else foregroundFromShell()
+    fun pinnedApps(): Set<String> =
+        ShizukuSettings.getPreferences().getStringSet(PREF_PINNED_APPS, emptySet()).orEmpty().toSet()
+
+    fun isPinned(packageName: String): Boolean = packageName in pinnedApps()
+
+    fun setPinned(packageName: String, pinned: Boolean) {
+        if (packageName.isBlank()) return
+        val next = pinnedApps().toMutableSet()
+        if (pinned) next.add(packageName) else next.remove(packageName)
+        ShizukuSettings.getPreferences().edit().putStringSet(PREF_PINNED_APPS, next).apply()
+    }
+
+    fun foregroundPackage(): String? {
+        if (hasUsageAccess()) {
+            val fromUsage = foregroundFromUsage()
+            if (fromUsage != null) return fromUsage
+            // Fall back to shell when UsageEvents temporarily returns null (e.g. transient
+            // system dialogs or missed pause/resume ordering) and Shizuku is alive.
+            if (shellAvailable()) return foregroundFromShell()
+            return null
+        }
+        return foregroundFromShell()
+    }
 
     private var lastEventQuery = 0L
     private var cachedForeground: String? = null
@@ -508,29 +530,46 @@ object Hiding {
             .getSystemService(UsageStatsManager::class.java) ?: return cachedForeground
 
         val now = System.currentTimeMillis()
-        // Ten minutes back the first time, only the new events after that.
+        // Ten minutes back the first time; advance only to the latest event seen so batched
+        // events at the millisecond boundary are never skipped.
         val since = if (lastEventQuery == 0L) now - FIRST_LOOK_BACK_MILLIS else lastEventQuery
         val events = runCatching { manager.queryEvents(since, now) }.getOrNull()
             ?: return cachedForeground
 
         val event = UsageEvents.Event()
         var foreground = cachedForeground
+        var latestEventTime = 0L
         while (events.hasNextEvent()) {
             events.getNextEvent(event)
+            if (event.timeStamp > latestEventTime) {
+                latestEventTime = event.timeStamp
+            }
             when (event.eventType) {
-                UsageEvents.Event.ACTIVITY_RESUMED -> foreground = event.packageName
-                // Nothing is in front while an app is on its way out, which is the state a
-                // recents swipe and a return to the home screen both pass through.
+                UsageEvents.Event.ACTIVITY_RESUMED -> {
+                    if (event.packageName !in TRANSIENT_SYSTEM_PACKAGES) {
+                        foreground = event.packageName
+                    }
+                }
                 UsageEvents.Event.ACTIVITY_PAUSED -> if (foreground == event.packageName) {
                     foreground = null
                 }
             }
         }
 
-        lastEventQuery = now
+        if (latestEventTime > 0L) {
+            lastEventQuery = latestEventTime + 1L
+        } else if (lastEventQuery == 0L) {
+            lastEventQuery = now
+        }
         cachedForeground = foreground
         return foreground
     }
+
+    private val TRANSIENT_SYSTEM_PACKAGES = setOf(
+        "com.android.systemui",
+        "com.android.permissioncontroller",
+        "com.google.android.permissioncontroller"
+    )
 
     /**
      * The same question asked of the shell, for a device with no usage access.

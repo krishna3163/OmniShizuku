@@ -405,6 +405,15 @@ object AxeronRyTuneEngine {
     // Wakelock Spotter Engine (dumpsys power + dumpsys alarm)
     // -------------------------------------------------------------------------
 
+    private val wakeLockRegex = Regex("""(\S+_WAKE_LOCK)\s+'([^']+)'\s+(?:ACQ=([0-9hms-]+)\s+)?.*?\(uid=(\d+)(?:,\s*pid=(\d+))?""")
+    private val alarmPkgRegex = Regex("""(u0a\d+):([a-zA-Z0-9._]+)""")
+    private val wakeCountRegex = Regex("""(\d+)\s+wakeups""")
+    private val alarmCountRegex = Regex("""(\d+)\s+alarms""")
+    private val durDayRegex = Regex("""(\d+)d""")
+    private val durHourRegex = Regex("""(\d+)h""")
+    private val durMinRegex = Regex("""(\d+)m""")
+    private val durSecRegex = Regex("""(\d+)s""")
+
     suspend fun scanWakelocks(context: Context): AxeronWakelockReport = withContext(Dispatchers.IO) {
         val pm = context.packageManager
         val cmd = "echo \"---POWER---\"; dumpsys power 2>/dev/null | grep -A 60 \"Wake Locks:\"; " +
@@ -414,7 +423,6 @@ object AxeronRyTuneEngine {
         val powerSection = raw.substringAfter("---POWER---", "").substringBefore("---ALARMS---")
         val alarmSection = raw.substringAfter("---ALARMS---", "")
 
-        val wakeLockRegex = Regex("""(\S+_WAKE_LOCK)\s+'([^']+)'\s+(?:ACQ=([0-9hms-]+)\s+)?.*?\(uid=(\d+)(?:,\s*pid=(\d+))?""")
         val activeLocks = mutableListOf<AxeronActiveWakelock>()
         for (line in powerSection.lineSequence()) {
             val match = wakeLockRegex.find(line) ?: continue
@@ -440,9 +448,6 @@ object AxeronRyTuneEngine {
         }
 
         val wakeupsByPkg = mutableMapOf<String, Pair<Int, Int>>()
-        val alarmPkgRegex = Regex("""(u0a\d+):([a-zA-Z0-9._]+)""")
-        val wakeCountRegex = Regex("""(\d+)\s+wakeups""")
-        val alarmCountRegex = Regex("""(\d+)\s+alarms""")
         var currentPkg: String? = null
         for (line in alarmSection.lineSequence()) {
             alarmPkgRegex.find(line)?.let { m ->
@@ -694,10 +699,10 @@ object AxeronRyTuneEngine {
 
     private fun parseDurationSeconds(acq: String): Long {
         var total = 0L
-        Regex("""(\d+)d""").find(acq)?.groupValues?.get(1)?.toLongOrNull()?.let { total += it * 86_400L }
-        Regex("""(\d+)h""").find(acq)?.groupValues?.get(1)?.toLongOrNull()?.let { total += it * 3_600L }
-        Regex("""(\d+)m""").find(acq)?.groupValues?.get(1)?.toLongOrNull()?.let { total += it * 60L }
-        Regex("""(\d+)s""").find(acq)?.groupValues?.get(1)?.toLongOrNull()?.let { total += it }
+        durDayRegex.find(acq)?.groupValues?.get(1)?.toLongOrNull()?.let { total += it * 86_400L }
+        durHourRegex.find(acq)?.groupValues?.get(1)?.toLongOrNull()?.let { total += it * 3_600L }
+        durMinRegex.find(acq)?.groupValues?.get(1)?.toLongOrNull()?.let { total += it * 60L }
+        durSecRegex.find(acq)?.groupValues?.get(1)?.toLongOrNull()?.let { total += it }
         return total
     }
 }
