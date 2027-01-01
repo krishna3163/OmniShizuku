@@ -95,8 +95,16 @@ object WallpaperApplyManager {
         backupCurrentWallpaper(context, wm)
 
         val metrics = context.resources.displayMetrics
-        val targetW = metrics.widthPixels.coerceAtLeast(1)
-        val targetH = metrics.heightPixels.coerceAtLeast(1)
+        val screenW = metrics.widthPixels.coerceAtLeast(1)
+        val screenH = metrics.heightPixels.coerceAtLeast(1)
+        val (targetW, targetH) = if (fitMode == WallpaperFitMode.SCROLLABLE) {
+            val scrollW = maxOf(wm.desiredMinimumWidth, screenW * 2)
+            val scrollH = maxOf(wm.desiredMinimumHeight, screenH)
+            runCatching { wm.suggestDesiredDimensions(scrollW, scrollH) }
+            scrollW to scrollH
+        } else {
+            screenW to screenH
+        }
         val prepared = WallpaperImageProcessor.cropAndScaleForScreen(
             source = bitmap,
             targetW = targetW,

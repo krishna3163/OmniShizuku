@@ -51,7 +51,13 @@ object ShizukuHelper {
                 val errFuture = pool.submit(Callable { readFully(process.errorStream) })
 
                 val code = try {
-                    process.waitFor()
+                    val finished = process.waitFor(15, TimeUnit.SECONDS)
+                    if (!finished) {
+                        runCatching { process.destroyForcibly() }
+                        -124
+                    } else {
+                        process.exitValue()
+                    }
                 } catch (e: Exception) {
                     Log.w(TAG, "waitFor failed", e)
                     try {
@@ -62,13 +68,13 @@ object ShizukuHelper {
                 }
 
                 val out = try {
-                    outFuture.get(90, TimeUnit.SECONDS)
+                    outFuture.get(15, TimeUnit.SECONDS).take(65_536)
                 } catch (e: Exception) {
                     Log.w(TAG, "stdout read", e)
                     ""
                 }
                 val err = try {
-                    errFuture.get(10, TimeUnit.SECONDS)
+                    errFuture.get(10, TimeUnit.SECONDS).take(65_536)
                 } catch (e: Exception) {
                     Log.w(TAG, "stderr read", e)
                     ""
