@@ -2,7 +2,6 @@ package moe.shizuku.manager.tether
 
 import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,12 +19,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Bluetooth
 import androidx.compose.material.icons.outlined.CellTower
 import androidx.compose.material.icons.outlined.CloudQueue
-import androidx.compose.material.icons.outlined.Dashboard
-import androidx.compose.material.icons.outlined.Devices
-import androidx.compose.material.icons.outlined.Dns
 import androidx.compose.material.icons.outlined.Lan
 import androidx.compose.material.icons.outlined.Public
 import androidx.compose.material.icons.outlined.Refresh
@@ -33,27 +30,27 @@ import androidx.compose.material.icons.outlined.Restore
 import androidx.compose.material.icons.outlined.Router
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.SettingsEthernet
-import androidx.compose.material.icons.outlined.SettingsInputComponent
-import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.Usb
 import androidx.compose.material.icons.outlined.Wifi
 import androidx.compose.material.icons.outlined.WifiTethering
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Slider
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -65,6 +62,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
@@ -76,9 +75,15 @@ import moe.shizuku.manager.labs.common.LabOperationEngine
 import moe.shizuku.manager.labs.tethering.CarrierTetheringController
 import moe.shizuku.manager.labs.tethering.TetheringAutomationConfig
 import moe.shizuku.manager.labs.tethering.TetheringDashboardState
-import moe.shizuku.manager.ui.component.LabToolScaffold
+import moe.shizuku.manager.labs.toolbox.HexSocketBadge
+import moe.shizuku.manager.labs.toolbox.HowItWorksCard
+import moe.shizuku.manager.labs.toolbox.ToolboxPalette
+import moe.shizuku.manager.labs.toolbox.ToolboxSegmentedRow
+import moe.shizuku.manager.labs.toolbox.ToolboxSliderCard
+import moe.shizuku.manager.labs.toolbox.ToolboxTipRow
 import moe.shizuku.manager.ui.theme.OmniTokens
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TetherScreen(
     bottomPadding: Dp = 0.dp,
@@ -111,7 +116,16 @@ fun TetherScreen(
     if (showRestoreConfirmation) {
         AlertDialog(
             onDismissRequest = { showRestoreConfirmation = false },
-            icon = { Icon(Icons.Outlined.Restore, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
+            containerColor = ToolboxPalette.CardSurfaceElevated,
+            titleContentColor = ToolboxPalette.TextPrimary,
+            textContentColor = ToolboxPalette.TextSecondary,
+            icon = {
+                Icon(
+                    Icons.Outlined.Restore,
+                    contentDescription = null,
+                    tint = ToolboxPalette.SwitchOrange
+                )
+            },
             title = { Text("Remove tethering setting overrides?") },
             text = {
                 Text(
@@ -119,38 +133,71 @@ fun TetherScreen(
                 )
             },
             confirmButton = {
-                TextButton(onClick = {
-                    showRestoreConfirmation = false
-                    scope.launch {
-                        val res = TetherManager.removeGlobalOverrides()
-                        Toast.makeText(context, res.message, Toast.LENGTH_LONG).show()
-                        refresh()
+                TextButton(
+                    onClick = {
+                        showRestoreConfirmation = false
+                        scope.launch {
+                            val res = TetherManager.removeGlobalOverrides()
+                            Toast.makeText(context, res.message, Toast.LENGTH_LONG).show()
+                            refresh()
+                        }
                     }
-                }) { Text("Remove overrides") }
+                ) {
+                    Text(
+                        "Remove overrides",
+                        color = ToolboxPalette.SwitchOrange,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
             },
             dismissButton = {
-                TextButton(onClick = { showRestoreConfirmation = false }) { Text("Cancel") }
+                TextButton(onClick = { showRestoreConfirmation = false }) {
+                    Text("Cancel", color = ToolboxPalette.TextSecondary)
+                }
             }
         )
     }
 
-    LabToolScaffold(
-        title = "Carrier Tethering Controller",
-        description = "Hotspot, USB/Bluetooth/Ethernet tethering status, connected clients, and read-only carrier info.",
-        onBack = onBack,
-        bottomPadding = bottomPadding,
-        actions = {
-            IconButton(onClick = { CarrierTetheringController.openOfficialTetherSettings(context) }) {
-                Icon(Icons.Outlined.Settings, contentDescription = "System Tethering Settings")
-            }
-            IconButton(onClick = { refresh() }, enabled = !loading) {
-                Icon(Icons.Outlined.Refresh, contentDescription = "Refresh")
-            }
+    Scaffold(
+        containerColor = ToolboxPalette.BgCanvas,
+        topBar = {
+            TopAppBar(
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = ToolboxPalette.BgCanvas,
+                    navigationIconContentColor = ToolboxPalette.TextPrimary,
+                    titleContentColor = ToolboxPalette.TextPrimary,
+                    actionIconContentColor = ToolboxPalette.TextPrimary
+                ),
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Icon(
+                            Icons.AutoMirrored.Outlined.ArrowBack,
+                            contentDescription = "Back"
+                        )
+                    }
+                },
+                title = {
+                    Text(
+                        text = "Carrier Tethering",
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                },
+                actions = {
+                    IconButton(onClick = { CarrierTetheringController.openOfficialTetherSettings(context) }) {
+                        Icon(Icons.Outlined.Settings, contentDescription = "System Tethering Settings")
+                    }
+                    IconButton(onClick = { refresh() }, enabled = !loading) {
+                        Icon(Icons.Outlined.Refresh, contentDescription = "Refresh")
+                    }
+                }
+            )
         }
-    ) {
+    ) { innerPadding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                .padding(innerPadding)
                 .padding(horizontal = 16.dp)
         ) {
             capability?.let { cap ->
@@ -159,79 +206,47 @@ fun TetherScreen(
                     actionLabel = "Grant Shizuku",
                     onAction = { LabOperationEngine.requestShizukuPermissionIfNeeded() }
                 )
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(10.dp))
             }
 
             Surface(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp),
-                color = MaterialTheme.colorScheme.surfaceContainerLow,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+                shape = RoundedCornerShape(20.dp),
+                color = ToolboxPalette.CardSurface,
+                border = BorderStroke(1.dp, ToolboxPalette.Divider)
             ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState())
-                        .padding(4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    listOf(
-                        "Dashboard" to Icons.Outlined.Dashboard,
-                        "Clients" to Icons.Outlined.Devices,
-                        "Carrier & Policy" to Icons.Outlined.CellTower,
-                        "Automation" to Icons.Outlined.Tune
-                    ).forEachIndexed { idx, (label, icon) ->
-                        val selected = selectedTab == idx
-                        Surface(
-                            onClick = { selectedTab = idx },
-                            shape = RoundedCornerShape(12.dp),
-                            color = if (selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                Icon(
-                                    icon,
-                                    contentDescription = null,
-                                    tint = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                                Text(
-                                    label,
-                                    style = MaterialTheme.typography.labelMedium,
-                                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                                    color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 1
-                                )
-                            }
-                        }
-                    }
-                }
+                ToolboxSegmentedRow(
+                    options = listOf("Dashboard", "Clients", "Carrier", "Auto"),
+                    selectedIndex = selectedTab,
+                    onSelect = { selectedTab = it },
+                    modifier = Modifier.padding(6.dp)
+                )
             }
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(12.dp))
 
             val dash = dashboard
             if (loading || dash == null) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator()
+                    CircularProgressIndicator(color = ToolboxPalette.SwitchOrange)
                 }
             } else {
                 when (selectedTab) {
                     0 -> TetherDashboardTab(
                         dash = dash,
                         network = network,
+                        bottomPadding = bottomPadding,
                         onOpenSettings = { CarrierTetheringController.openOfficialTetherSettings(context) }
                     )
-                    1 -> TetherClientsTab(dash = dash)
+                    1 -> TetherClientsTab(dash = dash, bottomPadding = bottomPadding)
                     2 -> TetherCarrierTab(
                         dash = dash,
+                        bottomPadding = bottomPadding,
                         onRestoreOverrides = { showRestoreConfirmation = true },
                         onOpenSettings = { CarrierTetheringController.openOfficialTetherSettings(context) }
                     )
                     3 -> TetherAutomationTab(
                         config = autoConfig,
+                        bottomPadding = bottomPadding,
                         onUpdate = { next ->
                             autoConfig = next
                             CarrierTetheringController.saveAutomationConfig(context, next)
@@ -248,6 +263,7 @@ fun TetherScreen(
 private fun TetherDashboardTab(
     dash: TetheringDashboardState,
     network: TetherNetworkDiagnostics?,
+    bottomPadding: Dp,
     onOpenSettings: () -> Unit
 ) {
     Column(
@@ -257,36 +273,104 @@ private fun TetherDashboardTab(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Surface(
-            shape = RoundedCornerShape(20.dp),
-            color = MaterialTheme.colorScheme.surfaceContainerLow,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)),
+            shape = RoundedCornerShape(24.dp),
+            color = ToolboxPalette.CardSurface,
+            border = BorderStroke(1.dp, ToolboxPalette.Divider),
             modifier = Modifier.fillMaxWidth()
         ) {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Icon(Icons.Outlined.WifiTethering, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
-                    Text("Tethering Interfaces", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    HexSocketBadge(
+                        icon = Icons.Outlined.WifiTethering,
+                        size = 44.dp,
+                        containerColor = if (
+                            dash.wifiHotspotActive ||
+                            dash.usbTetheringActive ||
+                            dash.bluetoothTetheringActive ||
+                            dash.ethernetTetheringActive
+                        ) ToolboxPalette.PlugActiveBlueGrey else ToolboxPalette.SocketHoleDark,
+                        contentColor = ToolboxPalette.TextPrimary,
+                        showSocketPins = true
+                    )
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            "Tethering Interfaces",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = ToolboxPalette.TextPrimary
+                        )
+                        Text(
+                            "Hotspot, USB, Bluetooth & Ethernet state",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = ToolboxPalette.TextSecondary
+                        )
+                    }
                 }
+
+                HorizontalDivider(color = ToolboxPalette.Divider)
+
                 TetherStateRow(Icons.Outlined.Wifi, "Wi-Fi Hotspot", dash.wifiHotspotActive)
                 TetherStateRow(Icons.Outlined.Usb, "USB Tethering", dash.usbTetheringActive)
                 TetherStateRow(Icons.Outlined.Bluetooth, "Bluetooth Tethering", dash.bluetoothTetheringActive)
                 TetherStateRow(Icons.Outlined.SettingsEthernet, "Ethernet Tethering", dash.ethernetTetheringActive)
-                dash.hotspotSsid?.let { Text("Hotspot SSID: $it", style = MaterialTheme.typography.bodySmall) }
-                dash.hotspotBand?.let { Text("Band: $it", style = MaterialTheme.typography.bodySmall) }
-                dash.hotspotSecurity?.let { Text("Security: $it (password never logged)", style = MaterialTheme.typography.bodySmall) }
+
+                if (dash.hotspotSsid != null || dash.hotspotBand != null || dash.hotspotSecurity != null) {
+                    HorizontalDivider(color = ToolboxPalette.Divider)
+                    dash.hotspotSsid?.let {
+                        Text(
+                            "Hotspot SSID: $it",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = ToolboxPalette.TextSecondary
+                        )
+                    }
+                    dash.hotspotBand?.let {
+                        Text(
+                            "Band: $it",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = ToolboxPalette.TextSecondary
+                        )
+                    }
+                    dash.hotspotSecurity?.let {
+                        Text(
+                            "Security: $it (password never logged)",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = ToolboxPalette.TextMuted
+                        )
+                    }
+                }
 
                 Surface(
-                    shape = RoundedCornerShape(14.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    shape = RoundedCornerShape(16.dp),
+                    color = ToolboxPalette.CardSurfaceElevated,
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Icon(Icons.Outlined.Lan, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(14.dp))
-                            Text("Active Network Interfaces", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Icon(
+                                Icons.Outlined.Lan,
+                                contentDescription = null,
+                                tint = ToolboxPalette.TextSecondary,
+                                modifier = Modifier.size(14.dp)
+                            )
+                            Text(
+                                "Active Network Interfaces",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = ToolboxPalette.TextPrimary
+                            )
                         }
                         if (dash.activeInterfaces.isEmpty()) {
-                            Text("None", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(
+                                "None",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = ToolboxPalette.TextMuted
+                            )
                         } else {
                             FlowRow(
                                 horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -295,12 +379,12 @@ private fun TetherDashboardTab(
                                 dash.activeInterfaces.forEach { iface ->
                                     Surface(
                                         shape = RoundedCornerShape(8.dp),
-                                        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
+                                        color = ToolboxPalette.PlugActiveBlueGrey.copy(alpha = 0.45f)
                                     ) {
                                         Text(
                                             iface,
                                             style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                            color = ToolboxPalette.TextPrimary,
                                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                                         )
                                     }
@@ -315,47 +399,136 @@ private fun TetherDashboardTab(
         network?.let { net ->
             Surface(
                 shape = RoundedCornerShape(20.dp),
-                color = MaterialTheme.colorScheme.surfaceContainerLow,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)),
+                color = ToolboxPalette.CardSurface,
+                border = BorderStroke(1.dp, ToolboxPalette.Divider),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Icon(Icons.Outlined.CellTower, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
-                        Text("Upstream Network Diagnostics", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Icon(
+                            Icons.Outlined.CellTower,
+                            contentDescription = null,
+                            tint = ToolboxPalette.BannerText,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Text(
+                            "Upstream Network Diagnostics",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = ToolboxPalette.TextPrimary
+                        )
                     }
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Icon(Icons.Outlined.Public, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(15.dp))
-                            Text("Connected", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Icon(
+                                Icons.Outlined.Public,
+                                contentDescription = null,
+                                tint = ToolboxPalette.TextSecondary,
+                                modifier = Modifier.size(15.dp)
+                            )
+                            Text(
+                                "Connected",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = ToolboxPalette.TextSecondary
+                            )
                         }
                         BoolStatusPill(net.connected)
-                        Text("Validated", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(
+                            "Validated",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = ToolboxPalette.TextSecondary
+                        )
                         BoolStatusPill(net.validated == true)
                     }
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Text("Transports: ${net.activeTransports.joinToString().ifBlank { "None" }}", style = MaterialTheme.typography.bodySmall)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            "Transports: ${net.activeTransports.joinToString().ifBlank { "None" }}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = ToolboxPalette.TextPrimary
+                        )
                         net.interfaceName?.let { iface ->
-                            Surface(shape = RoundedCornerShape(8.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
-                                Text(iface, style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp))
+                            Surface(
+                                shape = RoundedCornerShape(8.dp),
+                                color = ToolboxPalette.CardSurfaceElevated
+                            ) {
+                                Text(
+                                    iface,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = ToolboxPalette.TextSecondary,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                )
                             }
                         }
                     }
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
                         net.gateway?.let { gw ->
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                Icon(Icons.Outlined.Router, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(14.dp))
-                                Text("Gateway", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                Surface(shape = RoundedCornerShape(8.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
-                                    Text(gw, style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp))
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Icon(
+                                    Icons.Outlined.Router,
+                                    contentDescription = null,
+                                    tint = ToolboxPalette.TextSecondary,
+                                    modifier = Modifier.size(14.dp)
+                                )
+                                Text(
+                                    "Gateway",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = ToolboxPalette.TextSecondary
+                                )
+                                Surface(
+                                    shape = RoundedCornerShape(8.dp),
+                                    color = ToolboxPalette.CardSurfaceElevated
+                                ) {
+                                    Text(
+                                        gw,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = ToolboxPalette.TextPrimary,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                    )
                                 }
                             }
                         }
                         if (net.ipv4Addresses.isNotEmpty()) {
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                Icon(Icons.Outlined.CloudQueue, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(14.dp))
-                                Surface(shape = RoundedCornerShape(8.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
-                                    Text(net.ipv4Addresses.first(), style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp))
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Icon(
+                                    Icons.Outlined.CloudQueue,
+                                    contentDescription = null,
+                                    tint = ToolboxPalette.TextSecondary,
+                                    modifier = Modifier.size(14.dp)
+                                )
+                                Surface(
+                                    shape = RoundedCornerShape(8.dp),
+                                    color = ToolboxPalette.CardSurfaceElevated
+                                ) {
+                                    Text(
+                                        net.ipv4Addresses.first(),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = ToolboxPalette.TextPrimary,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                    )
                                 }
                             }
                         }
@@ -367,12 +540,31 @@ private fun TetherDashboardTab(
         Button(
             onClick = onOpenSettings,
             shape = RoundedCornerShape(999.dp),
-            modifier = Modifier.fillMaxWidth()
+            colors = ButtonDefaults.buttonColors(
+                containerColor = ToolboxPalette.ActivePillBg,
+                contentColor = ToolboxPalette.ActivePillText
+            ),
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(48.dp)
         ) {
             Icon(Icons.Outlined.Settings, contentDescription = null, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(8.dp))
-            Text("Configure Hotspot & Tethering in Android Settings")
+            Text(
+                "Configure Hotspot & Tethering",
+                fontWeight = FontWeight.SemiBold
+            )
         }
+
+        HowItWorksCard(
+            text = "Monitors active Wi-Fi hotspot, USB, Bluetooth, and Ethernet tethering interfaces alongside upstream gateway diagnostics using read-only Android and Shizuku inspection. Carrier provisioning flags remain untouched unless you explicitly restore defaults."
+        )
+
+        ToolboxTipRow(
+            text = "Use the Carrier tab to inspect DUN and entitlement overrides or safely remove local global tethering overrides."
+        )
+
+        Spacer(Modifier.height(bottomPadding + 16.dp))
     }
 }
 
@@ -383,19 +575,31 @@ private fun TetherStateRow(icon: ImageVector, label: String, active: Boolean) {
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
-            Text(label, style = MaterialTheme.typography.bodyMedium)
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Icon(
+                icon,
+                contentDescription = null,
+                tint = if (active) ToolboxPalette.TextPrimary else ToolboxPalette.TextSecondary,
+                modifier = Modifier.size(18.dp)
+            )
+            Text(
+                label,
+                style = MaterialTheme.typography.bodyMedium,
+                color = ToolboxPalette.TextPrimary
+            )
         }
         Surface(
             shape = RoundedCornerShape(999.dp),
-            color = if (active) Color(0xFF166534) else MaterialTheme.colorScheme.surfaceContainerHighest
+            color = if (active) ToolboxPalette.PlugActiveBlueGrey else ToolboxPalette.SocketHoleDark
         ) {
             Text(
                 text = if (active) "Active" else "Off",
                 style = MaterialTheme.typography.labelSmall,
                 fontWeight = FontWeight.SemiBold,
-                color = if (active) Color(0xFFDCFCE7) else MaterialTheme.colorScheme.onSurfaceVariant,
+                color = if (active) ToolboxPalette.TextPrimary else ToolboxPalette.TextMuted,
                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp)
             )
         }
@@ -406,58 +610,97 @@ private fun TetherStateRow(icon: ImageVector, label: String, active: Boolean) {
 private fun BoolStatusPill(ok: Boolean) {
     Surface(
         shape = RoundedCornerShape(999.dp),
-        color = if (ok) Color(0xFF166534) else MaterialTheme.colorScheme.surfaceContainerHighest
+        color = if (ok) Color(0xFF166534) else ToolboxPalette.SocketHoleDark
     ) {
         Text(
-            text = if (ok) "✓ True" else "False",
+            text = if (ok) "True" else "False",
             style = MaterialTheme.typography.labelSmall,
             fontWeight = FontWeight.SemiBold,
-            color = if (ok) Color(0xFFDCFCE7) else MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+            color = if (ok) Color(0xFFDCFCE7) else ToolboxPalette.TextMuted,
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp)
         )
     }
 }
 
 @Composable
-private fun TetherClientsTab(dash: TetheringDashboardState) {
+private fun TetherClientsTab(dash: TetheringDashboardState, bottomPadding: Dp) {
     Column(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState()),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+        verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        Text(
-            "Connected / Neighbor Clients (${dash.connectedClients.size})",
-            style = MaterialTheme.typography.titleSmall,
-            fontWeight = FontWeight.Bold
-        )
-        Text(
-            "Client IP/MAC visibility depends on Android version and Shizuku/Root access to neighbor tables. Client blocking is not supported on stock non-root Android.",
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
+        Surface(
+            shape = RoundedCornerShape(20.dp),
+            color = ToolboxPalette.CardSurface,
+            border = BorderStroke(1.dp, ToolboxPalette.Divider),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(
+                    "Connected / Neighbor Clients (${dash.connectedClients.size})",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = ToolboxPalette.TextPrimary
+                )
+                Text(
+                    "Client IP/MAC visibility depends on Android version and Shizuku/Root access to neighbor tables. Client blocking is not supported on stock non-root Android.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = ToolboxPalette.TextSecondary
+                )
+            }
+        }
+
         if (dash.connectedClients.isEmpty()) {
-            Text("No active tethered clients detected.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Surface(
+                shape = RoundedCornerShape(20.dp),
+                color = ToolboxPalette.CardSurface,
+                border = BorderStroke(1.dp, ToolboxPalette.Divider),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(
+                    "No active tethered clients detected.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = ToolboxPalette.TextMuted,
+                    modifier = Modifier.padding(16.dp)
+                )
+            }
         } else {
             dash.connectedClients.forEach { client ->
-                Card(
-                    shape = RoundedCornerShape(14.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+                Surface(
+                    shape = RoundedCornerShape(20.dp),
+                    color = ToolboxPalette.CardSurface,
+                    border = BorderStroke(1.dp, ToolboxPalette.Divider),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Column(Modifier.padding(12.dp)) {
-                        Text(client.ipAddress, fontWeight = FontWeight.SemiBold)
-                        Text("MAC: ${client.macAddress ?: "Unavailable"} · ${client.interfaceName} · ${client.state}", style = MaterialTheme.typography.bodySmall)
+                    Column(
+                        Modifier.padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Text(
+                            client.ipAddress,
+                            style = MaterialTheme.typography.bodyLarge,
+                            fontWeight = FontWeight.SemiBold,
+                            color = ToolboxPalette.TextPrimary
+                        )
+                        Text(
+                            "MAC: ${client.macAddress ?: "Unavailable"} · ${client.interfaceName} · ${client.state}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = ToolboxPalette.TextSecondary
+                        )
                     }
                 }
             }
         }
+
+        Spacer(Modifier.height(bottomPadding + 16.dp))
     }
 }
 
 @Composable
 private fun TetherCarrierTab(
     dash: TetheringDashboardState,
+    bottomPadding: Dp,
     onRestoreOverrides: () -> Unit,
     onOpenSettings: () -> Unit
 ) {
@@ -466,22 +709,32 @@ private fun TetherCarrierTab(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState()),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Card(
-            shape = RoundedCornerShape(14.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
+        Surface(
+            shape = RoundedCornerShape(20.dp),
+            color = ToolboxPalette.CardSurface,
+            border = BorderStroke(1.dp, ToolboxPalette.Divider),
+            modifier = Modifier.fillMaxWidth()
         ) {
-            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("Read-Only Carrier & Provisioning Info", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                Text("Carrier: ${c.carrierName ?: "Unavailable"}")
-                Text("SIM State: ${c.simStateLabel}")
-                Text("Network Operator: ${c.networkOperator ?: "Unavailable"}")
-                Text("Mobile Network Type: ${c.mobileNetworkType ?: "Unavailable"}")
-                c.subscriptionCount?.let { Text("Active Subscriptions: $it") }
-                Text("tether_dun_required: ${c.tetherDunRequired ?: "Default"}")
-                Text("tether_entitlement_check_state: ${c.entitlementCheckState ?: "Default"}")
-                Text("tether_supported: ${c.tetherSupported ?: "Default"}")
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    "Read-Only Carrier & Provisioning Info",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = ToolboxPalette.TextPrimary
+                )
+                HorizontalDivider(color = ToolboxPalette.Divider)
+                CarrierInfoRow("Carrier", c.carrierName ?: "Unavailable")
+                CarrierInfoRow("SIM State", c.simStateLabel)
+                CarrierInfoRow("Network Operator", c.networkOperator ?: "Unavailable")
+                CarrierInfoRow("Mobile Network Type", c.mobileNetworkType ?: "Unavailable")
+                c.subscriptionCount?.let { CarrierInfoRow("Active Subscriptions", it.toString()) }
+                HorizontalDivider(color = ToolboxPalette.Divider)
+                CarrierInfoRow("tether_dun_required", c.tetherDunRequired?.toString() ?: "Default")
+                CarrierInfoRow("tether_entitlement_check_state", c.entitlementCheckState?.toString() ?: "Default")
+                CarrierInfoRow("tether_supported", c.tetherSupported?.toString() ?: "Default")
+                Spacer(Modifier.height(2.dp))
                 Text(
                     "OmniShizuku respects carrier provisioning and entitlement rules and does not bypass carrier restrictions.",
                     style = MaterialTheme.typography.labelSmall,
@@ -489,53 +742,161 @@ private fun TetherCarrierTab(
                 )
             }
         }
-        OutlinedButton(onClick = onRestoreOverrides, modifier = Modifier.fillMaxWidth()) {
-            Text("Restore Carrier & System Tethering Defaults")
+
+        OutlinedButton(
+            onClick = onRestoreOverrides,
+            shape = RoundedCornerShape(999.dp),
+            border = BorderStroke(1.dp, ToolboxPalette.Divider),
+            colors = ButtonDefaults.outlinedButtonColors(contentColor = ToolboxPalette.SwitchOrange),
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(48.dp)
+        ) {
+            Text(
+                "Restore Carrier & System Tethering Defaults",
+                fontWeight = FontWeight.SemiBold
+            )
         }
-        OutlinedButton(onClick = onOpenSettings, modifier = Modifier.fillMaxWidth()) {
-            Text("Open Official Android Tethering Settings")
+
+        OutlinedButton(
+            onClick = onOpenSettings,
+            shape = RoundedCornerShape(999.dp),
+            border = BorderStroke(1.dp, ToolboxPalette.Divider),
+            colors = ButtonDefaults.outlinedButtonColors(contentColor = ToolboxPalette.TextPrimary),
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(48.dp)
+        ) {
+            Text(
+                "Open Official Android Tethering Settings",
+                fontWeight = FontWeight.Medium
+            )
         }
+
+        Spacer(Modifier.height(bottomPadding + 16.dp))
+    }
+}
+
+@Composable
+private fun CarrierInfoRow(label: String, value: String) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            label,
+            style = MaterialTheme.typography.bodySmall,
+            color = ToolboxPalette.TextSecondary,
+            modifier = Modifier.weight(1f)
+        )
+        Text(
+            value,
+            style = MaterialTheme.typography.bodySmall,
+            fontWeight = FontWeight.Medium,
+            color = ToolboxPalette.TextPrimary
+        )
     }
 }
 
 @Composable
 private fun TetherAutomationTab(
     config: TetheringAutomationConfig,
+    bottomPadding: Dp,
     onUpdate: (TetheringAutomationConfig) -> Unit
 ) {
     Column(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState()),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
+        Surface(
+            shape = RoundedCornerShape(20.dp),
+            color = ToolboxPalette.CardSurface,
+            border = BorderStroke(1.dp, ToolboxPalette.Divider),
+            modifier = Modifier.fillMaxWidth()
         ) {
-            Text("Auto-off after inactivity preference", modifier = Modifier.weight(1f))
-            Switch(
-                checked = config.autoOffOnInactivity,
-                onCheckedChange = { onUpdate(config.copy(autoOffOnInactivity = it)) }
-            )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        "Auto-off after inactivity",
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.Medium,
+                        color = ToolboxPalette.TextPrimary
+                    )
+                    Text(
+                        "Turn off hotspot preference when idle",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = ToolboxPalette.TextSecondary
+                    )
+                }
+                Switch(
+                    checked = config.autoOffOnInactivity,
+                    onCheckedChange = { onUpdate(config.copy(autoOffOnInactivity = it)) },
+                    colors = SwitchDefaults.colors(
+                        checkedThumbColor = ToolboxPalette.TextPrimary,
+                        checkedTrackColor = ToolboxPalette.SwitchOrange,
+                        uncheckedThumbColor = ToolboxPalette.TextSecondary,
+                        uncheckedTrackColor = ToolboxPalette.SwitchOff
+                    )
+                )
+            }
         }
-        Text("Inactivity timeout: ${config.inactivityMinutes} min")
-        Slider(
+
+        ToolboxSliderCard(
+            label = "Inactivity timeout",
+            valueText = "${config.inactivityMinutes} min",
             value = config.inactivityMinutes.toFloat(),
-            onValueChange = { onUpdate(config.copy(inactivityMinutes = it.toInt())) },
-            valueRange = 5f..60f
+            valueRange = 5f..60f,
+            onValueChange = { onUpdate(config.copy(inactivityMinutes = it.toInt())) }
         )
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
+
+        Surface(
+            shape = RoundedCornerShape(20.dp),
+            color = ToolboxPalette.CardSurface,
+            border = BorderStroke(1.dp, ToolboxPalette.Divider),
+            modifier = Modifier.fillMaxWidth()
         ) {
-            Text("Show hotspot shortcut reminder when charging", modifier = Modifier.weight(1f))
-            Switch(
-                checked = config.notifyOnChargingStart,
-                onCheckedChange = { onUpdate(config.copy(notifyOnChargingStart = it)) }
-            )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        "Charging shortcut reminder",
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.Medium,
+                        color = ToolboxPalette.TextPrimary
+                    )
+                    Text(
+                        "Show hotspot reminder when charging starts",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = ToolboxPalette.TextSecondary
+                    )
+                }
+                Switch(
+                    checked = config.notifyOnChargingStart,
+                    onCheckedChange = { onUpdate(config.copy(notifyOnChargingStart = it)) },
+                    colors = SwitchDefaults.colors(
+                        checkedThumbColor = ToolboxPalette.TextPrimary,
+                        checkedTrackColor = ToolboxPalette.SwitchOrange,
+                        uncheckedThumbColor = ToolboxPalette.TextSecondary,
+                        uncheckedTrackColor = ToolboxPalette.SwitchOff
+                    )
+                )
+            }
         }
+
+        Spacer(Modifier.height(bottomPadding + 16.dp))
     }
 }

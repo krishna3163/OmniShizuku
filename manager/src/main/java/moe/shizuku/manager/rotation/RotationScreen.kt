@@ -6,6 +6,7 @@ import android.content.pm.PackageManager
 import android.graphics.drawable.Drawable
 import android.net.Uri
 import android.provider.Settings
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -82,6 +83,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import moe.shizuku.manager.essentials.service.EssentialsAccessibilityService
+import moe.shizuku.manager.labs.toolbox.ToolboxPalette
 import moe.shizuku.manager.tuner.RotationPerApp
 
 private enum class AppFilter(val label: String) {
@@ -162,11 +164,14 @@ fun RotationScreen(
     val configuredCount = rules.size
 
     Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
+        containerColor = ToolboxPalette.BgCanvas,
         topBar = {
             TopAppBar(
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.background
+                    containerColor = ToolboxPalette.BgCanvas,
+                    navigationIconContentColor = ToolboxPalette.TextPrimary,
+                    titleContentColor = ToolboxPalette.TextPrimary,
+                    actionIconContentColor = ToolboxPalette.TextPrimary
                 ),
                 navigationIcon = {
                     IconButton(onClick = onBack) {
@@ -186,7 +191,7 @@ fun RotationScreen(
                         Text(
                             text = "$configuredCount configured",
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = ToolboxPalette.TextSecondary
                         )
                     }
                 },
@@ -214,6 +219,12 @@ fun RotationScreen(
                                 )
                             }
                         },
+                        colors = SwitchDefaults.colors(
+                            checkedThumbColor = ToolboxPalette.TextPrimary,
+                            checkedTrackColor = ToolboxPalette.SwitchOrange,
+                            uncheckedThumbColor = ToolboxPalette.TextSecondary,
+                            uncheckedTrackColor = ToolboxPalette.SwitchOff
+                        ),
                         modifier = Modifier.padding(end = 4.dp)
                     )
                     Box {
@@ -222,15 +233,16 @@ fun RotationScreen(
                                 imageVector = Icons.Outlined.FilterList,
                                 contentDescription = "Filter apps",
                                 tint = if (activeFilter != AppFilter.ALL) {
-                                    MaterialTheme.colorScheme.primary
+                                    ToolboxPalette.SwitchOrange
                                 } else {
-                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                    ToolboxPalette.TextSecondary
                                 }
                             )
                         }
                         DropdownMenu(
                             expanded = showFilterMenu,
-                            onDismissRequest = { showFilterMenu = false }
+                            onDismissRequest = { showFilterMenu = false },
+                            containerColor = ToolboxPalette.CardSurfaceElevated
                         ) {
                             AppFilter.entries.forEach { filter ->
                                 DropdownMenuItem(
@@ -255,7 +267,7 @@ fun RotationScreen(
                         Icon(
                             imageVector = Icons.Outlined.Tune,
                             contentDescription = "Rotation settings",
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            tint = ToolboxPalette.TextSecondary
                         )
                     }
                 }
@@ -271,7 +283,7 @@ fun RotationScreen(
             Text(
                 text = "Auto follows the system rotation. Portrait and Landscape hold the display while the app is open and put it back when you leave.",
                 style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = ToolboxPalette.TextSecondary,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
             )
 
@@ -283,7 +295,7 @@ fun RotationScreen(
                     Icon(
                         imageVector = Icons.Outlined.Search,
                         contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        tint = ToolboxPalette.TextSecondary
                     )
                 },
                 trailingIcon = if (searchQuery.isNotEmpty()) {
@@ -299,8 +311,15 @@ fun RotationScreen(
                 singleLine = true,
                 shape = RoundedCornerShape(28.dp),
                 colors = OutlinedTextFieldDefaults.colors(
-                    unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
-                    focusedBorderColor = MaterialTheme.colorScheme.primary
+                    focusedTextColor = ToolboxPalette.TextPrimary,
+                    unfocusedTextColor = ToolboxPalette.TextPrimary,
+                    unfocusedBorderColor = ToolboxPalette.Divider,
+                    focusedBorderColor = ToolboxPalette.PlugActiveBlueGrey,
+                    focusedContainerColor = ToolboxPalette.CardSurfaceElevated,
+                    unfocusedContainerColor = ToolboxPalette.SocketHoleDark,
+                    focusedPlaceholderColor = ToolboxPalette.TextMuted,
+                    unfocusedPlaceholderColor = ToolboxPalette.TextMuted,
+                    cursorColor = ToolboxPalette.SwitchOrange
                 ),
                 modifier = Modifier
                     .fillMaxWidth()
@@ -315,7 +334,7 @@ fun RotationScreen(
                     Text(
                         text = "Loading apps…",
                         style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = ToolboxPalette.TextSecondary
                     )
                 }
             } else if (filteredApps.isEmpty()) {
@@ -326,13 +345,14 @@ fun RotationScreen(
                     Text(
                         text = "No matching apps",
                         style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = ToolboxPalette.TextSecondary
                     )
                 }
             } else {
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(vertical = 4.dp)
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     itemsIndexed(filteredApps, key = { index, app -> "${app.packageName}#$index" }) { _, app ->
                         val mode = rules[app.packageName]
@@ -353,7 +373,9 @@ fun RotationScreen(
 
         ModalBottomSheet(
             onDismissRequest = { selectedApp = null },
-            sheetState = sheetState
+            sheetState = sheetState,
+            containerColor = ToolboxPalette.CardSurfaceElevated,
+            contentColor = ToolboxPalette.TextPrimary
         ) {
             Column(
                 modifier = Modifier
@@ -371,7 +393,7 @@ fun RotationScreen(
                 Text(
                     text = app.packageName,
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = ToolboxPalette.TextSecondary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -412,6 +434,9 @@ fun RotationScreen(
 
         AlertDialog(
             onDismissRequest = { showSettingsDialog = false },
+            containerColor = ToolboxPalette.CardSurfaceElevated,
+            titleContentColor = ToolboxPalette.TextPrimary,
+            textContentColor = ToolboxPalette.TextSecondary,
             title = { Text("Rotation settings") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -459,7 +484,7 @@ fun RotationScreen(
                         }
                     }
 
-                    HorizontalDivider()
+                    HorizontalDivider(color = ToolboxPalette.Divider)
 
                     Row(
                         modifier = Modifier
@@ -479,18 +504,18 @@ fun RotationScreen(
                             imageVector = Icons.Outlined.DeleteOutline,
                             contentDescription = null,
                             tint = if (rules.isNotEmpty()) {
-                                MaterialTheme.colorScheme.error
+                                ToolboxPalette.SwitchOrange
                             } else {
-                                MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
+                                ToolboxPalette.TextSecondary.copy(alpha = 0.4f)
                             }
                         )
                         Spacer(modifier = Modifier.width(12.dp))
                         Text(
                             text = "Clear all rules ($configuredCount)",
                             color = if (rules.isNotEmpty()) {
-                                MaterialTheme.colorScheme.error
+                                ToolboxPalette.SwitchOrange
                             } else {
-                                MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
+                                ToolboxPalette.TextSecondary.copy(alpha = 0.4f)
                             }
                         )
                     }
@@ -516,11 +541,17 @@ private fun RotationAppRow(
         runCatching { app.icon?.toBitmap(96, 96)?.asImageBitmap() }.getOrNull()
     }
 
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(18.dp),
+        color = if (isConfigured) ToolboxPalette.CardSurfaceElevated else ToolboxPalette.CardSurface,
+        border = BorderStroke(1.dp, if (isConfigured) ToolboxPalette.PlugActiveBlueGrey else ToolboxPalette.Divider),
+        modifier = Modifier.fillMaxWidth()
+    ) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 12.dp),
+            .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         if (iconBitmap != null) {
@@ -536,13 +567,13 @@ private fun RotationAppRow(
                 modifier = Modifier
                     .size(44.dp)
                     .clip(RoundedCornerShape(12.dp))
-                    .background(MaterialTheme.colorScheme.surfaceVariant),
+                    .background(ToolboxPalette.SocketHoleDark),
                 contentAlignment = Alignment.Center
             ) {
                 Text(
                     text = app.label.take(1).uppercase(),
                     style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = ToolboxPalette.TextSecondary
                 )
             }
         }
@@ -554,9 +585,9 @@ private fun RotationAppRow(
                 text = app.label,
                 style = MaterialTheme.typography.bodyLarge,
                 color = if (isConfigured) {
-                    MaterialTheme.colorScheme.onSurface
+                    ToolboxPalette.TextPrimary
                 } else {
-                    MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f)
+                    ToolboxPalette.TextPrimary.copy(alpha = 0.65f)
                 },
                 fontWeight = if (isConfigured) FontWeight.Medium else FontWeight.Normal,
                 maxLines = 1,
@@ -567,7 +598,7 @@ private fun RotationAppRow(
                 Text(
                     text = app.packageName,
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.78f),
+                    color = ToolboxPalette.TextSecondary.copy(alpha = 0.78f),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f, fill = false)
@@ -584,20 +615,20 @@ private fun RotationAppRow(
                 Text(
                     text = mode.shortLabel,
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.primary,
+                    color = ToolboxPalette.SwitchOrange,
                     modifier = Modifier.padding(end = 6.dp)
                 )
                 Icon(
                     imageVector = iconForMode(mode),
                     contentDescription = mode.label,
-                    tint = MaterialTheme.colorScheme.primary,
+                    tint = ToolboxPalette.SwitchOrange,
                     modifier = Modifier.size(20.dp)
                 )
             } else {
                 Icon(
                     imageVector = Icons.Outlined.Block,
                     contentDescription = "Not configured",
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f),
+                    tint = ToolboxPalette.TextSecondary.copy(alpha = 0.65f),
                     modifier = Modifier.size(20.dp)
                 )
             }
@@ -605,10 +636,11 @@ private fun RotationAppRow(
             Icon(
                 imageVector = Icons.Outlined.ChevronRight,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f),
+                tint = ToolboxPalette.TextSecondary,
                 modifier = Modifier.size(20.dp)
             )
         }
+    }
     }
 }
 
@@ -651,7 +683,7 @@ private fun RotationOptionRow(
             .fillMaxWidth()
             .clip(RoundedCornerShape(12.dp))
             .background(
-                if (selected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
+                if (selected) ToolboxPalette.PlugActiveBlueGrey.copy(alpha = 0.45f)
                 else Color.Transparent
             )
             .clickable(onClick = onClick)
@@ -661,8 +693,8 @@ private fun RotationOptionRow(
         Icon(
             imageVector = icon,
             contentDescription = null,
-            tint = if (selected) MaterialTheme.colorScheme.primary
-            else MaterialTheme.colorScheme.onSurfaceVariant,
+            tint = if (selected) ToolboxPalette.SwitchOrange
+            else ToolboxPalette.TextSecondary,
             modifier = Modifier.size(22.dp)
         )
         Spacer(modifier = Modifier.width(14.dp))
@@ -671,19 +703,19 @@ private fun RotationOptionRow(
                 text = title,
                 style = MaterialTheme.typography.bodyLarge,
                 fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                color = MaterialTheme.colorScheme.onSurface
+                color = ToolboxPalette.TextPrimary
             )
             Text(
                 text = subtitle,
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = ToolboxPalette.TextSecondary
             )
         }
         if (selected) {
             Icon(
                 imageVector = Icons.Outlined.Check,
                 contentDescription = "Selected",
-                tint = MaterialTheme.colorScheme.primary,
+                tint = ToolboxPalette.SwitchOrange,
                 modifier = Modifier.size(20.dp)
             )
         }
@@ -701,7 +733,7 @@ private fun StatusLine(title: String, value: String, ok: Boolean) {
         Text(
             text = value,
             style = MaterialTheme.typography.bodySmall,
-            color = if (ok) Color(0xFF81C784) else MaterialTheme.colorScheme.error
+            color = if (ok) Color(0xFF81C784) else ToolboxPalette.SwitchOrange
         )
     }
 }

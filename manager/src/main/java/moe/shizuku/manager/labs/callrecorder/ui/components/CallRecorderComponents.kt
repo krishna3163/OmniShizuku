@@ -54,6 +54,7 @@ import androidx.compose.ui.unit.dp
 import moe.shizuku.manager.labs.callrecorder.domain.model.CallRecordEntry
 import moe.shizuku.manager.labs.callrecorder.domain.model.DiagnosticLevel
 import moe.shizuku.manager.labs.callrecorder.domain.model.PlaybackState
+import moe.shizuku.manager.labs.toolbox.ToolboxPalette
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -68,9 +69,9 @@ fun AnimatedRecordingWaveform(
 ) {
     val barCount = 24
     val baseColor = when {
-        isActive && !isPaused -> MaterialTheme.colorScheme.primary
-        isPaused -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f)
-        else -> MaterialTheme.colorScheme.outlineVariant
+        isActive && !isPaused -> ToolboxPalette.SwitchOrange
+        isPaused -> ToolboxPalette.TextSecondary.copy(alpha = 0.6f)
+        else -> ToolboxPalette.Divider
     }
 
     Row(
@@ -107,10 +108,10 @@ fun AnimatedRecordingWaveform(
 fun DiagnosticBadge(level: DiagnosticLevel, modifier: Modifier = Modifier) {
     val (bg, fg) = when (level) {
         DiagnosticLevel.SUPPORTED -> Color(0xFF16A34A).copy(alpha = 0.14f) to Color(0xFF15803D)
-        DiagnosticLevel.BEST_EFFORT -> MaterialTheme.colorScheme.primary.copy(alpha = 0.16f) to MaterialTheme.colorScheme.primary
+        DiagnosticLevel.BEST_EFFORT -> ToolboxPalette.PlugActiveBlueGrey.copy(alpha = 0.45f) to ToolboxPalette.BannerText
         DiagnosticLevel.EXPERIMENTAL -> Color(0xFFD97706).copy(alpha = 0.16f) to Color(0xFFB45309)
         DiagnosticLevel.ACTION_NEEDED -> Color(0xFFEAB308).copy(alpha = 0.20f) to Color(0xFF854D0E)
-        DiagnosticLevel.UNAVAILABLE -> MaterialTheme.colorScheme.error.copy(alpha = 0.14f) to MaterialTheme.colorScheme.error
+        DiagnosticLevel.UNAVAILABLE -> ToolboxPalette.SwitchOrange.copy(alpha = 0.22f) to ToolboxPalette.SwitchOrange
     }
     Surface(
         color = bg,
@@ -139,8 +140,8 @@ fun AudioPlayerBar(
 ) {
     Card(
         shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)),
+        colors = CardDefaults.cardColors(containerColor = ToolboxPalette.CardSurfaceElevated, contentColor = ToolboxPalette.TextPrimary),
+        border = BorderStroke(1.dp, ToolboxPalette.PlugActiveBlueGrey),
         modifier = modifier.fillMaxWidth()
     ) {
         Column(modifier = Modifier.padding(14.dp)) {
@@ -151,8 +152,8 @@ fun AudioPlayerBar(
             ) {
                 Surface(
                     shape = CircleShape,
-                    color = MaterialTheme.colorScheme.primary,
-                    contentColor = MaterialTheme.colorScheme.onPrimary,
+                    color = ToolboxPalette.ActivePillBg,
+                    contentColor = ToolboxPalette.ActivePillText,
                     modifier = Modifier.size(40.dp)
                 ) {
                     IconButton(onClick = onTogglePlay) {
@@ -176,7 +177,7 @@ fun AudioPlayerBar(
                         color = if (playback.errorMessage != null) {
                             MaterialTheme.colorScheme.error
                         } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant
+                            ToolboxPalette.TextSecondary
                         },
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
@@ -191,8 +192,9 @@ fun AudioPlayerBar(
                 value = (playback.positionMs.toFloat() / duration.toFloat()).coerceIn(0f, 1f),
                 onValueChange = { fraction -> onSeekTo((fraction * duration).toLong()) },
                 colors = SliderDefaults.colors(
-                    thumbColor = MaterialTheme.colorScheme.primary,
-                    activeTrackColor = MaterialTheme.colorScheme.primary
+                    thumbColor = ToolboxPalette.SwitchOrange,
+                    activeTrackColor = ToolboxPalette.SwitchOrange,
+                    inactiveTrackColor = ToolboxPalette.Divider
                 ),
                 modifier = Modifier.fillMaxWidth()
             )
@@ -207,11 +209,14 @@ fun LegalConsentDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
+        containerColor = ToolboxPalette.CardSurfaceElevated,
+        titleContentColor = ToolboxPalette.TextPrimary,
+        textContentColor = ToolboxPalette.TextSecondary,
         icon = {
             Icon(
                 Icons.Outlined.Gavel,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary
+                tint = ToolboxPalette.SwitchOrange
             )
         },
         title = { Text("Call Recording Consent Notice") },
@@ -224,12 +229,12 @@ fun LegalConsentDialog(
                 Text(
                     "OmniShizuku does not play automatic consent announcements, upload audio to the cloud, or record silently. You are solely responsible for complying with applicable laws.",
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = ToolboxPalette.TextSecondary
                 )
                 Text(
                     "Note: Android restricts third-party apps from capturing two-sided cellular audio directly. Shizuku does not bypass CAPTURE_AUDIO_OUTPUT restrictions.",
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = ToolboxPalette.TextSecondary
                 )
             }
         },
@@ -255,6 +260,9 @@ fun RenameRecordingDialog(
     var text by remember(entry.id) { mutableStateOf(entry.title) }
     AlertDialog(
         onDismissRequest = onDismiss,
+        containerColor = ToolboxPalette.CardSurfaceElevated,
+        titleContentColor = ToolboxPalette.TextPrimary,
+        textContentColor = ToolboxPalette.TextSecondary,
         title = { Text("Rename Recording") },
         text = {
             OutlinedTextField(
@@ -289,11 +297,14 @@ fun DeleteRecordingDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
+        containerColor = ToolboxPalette.CardSurfaceElevated,
+        titleContentColor = ToolboxPalette.TextPrimary,
+        textContentColor = ToolboxPalette.TextSecondary,
         icon = {
             Icon(
                 Icons.Outlined.DeleteOutline,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.error
+                tint = ToolboxPalette.SwitchOrange
             )
         },
         title = { Text("Delete Recording?") },
@@ -307,8 +318,8 @@ fun DeleteRecordingDialog(
             Button(
                 onClick = onConfirm,
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.error,
-                    contentColor = MaterialTheme.colorScheme.onError
+                    containerColor = ToolboxPalette.SwitchOrange,
+                    contentColor = ToolboxPalette.TextPrimary
                 )
             ) {
                 Text("Delete")
@@ -330,7 +341,10 @@ fun RecordingDetailsDialog(
     val dateFormat = remember { SimpleDateFormat("MMM d, yyyy · HH:mm:ss", Locale.getDefault()) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        icon = { Icon(Icons.Outlined.Info, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
+        containerColor = ToolboxPalette.CardSurfaceElevated,
+        titleContentColor = ToolboxPalette.TextPrimary,
+        textContentColor = ToolboxPalette.TextSecondary,
+        icon = { Icon(Icons.Outlined.Info, contentDescription = null, tint = ToolboxPalette.SwitchOrange) },
         title = { Text(entry.title, maxLines = 2, overflow = TextOverflow.Ellipsis) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -360,7 +374,7 @@ private fun DetailRow(label: String, value: String) {
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
-        Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(label, style = MaterialTheme.typography.bodySmall, color = ToolboxPalette.TextSecondary)
         Spacer(Modifier.width(12.dp))
         Text(
             value,

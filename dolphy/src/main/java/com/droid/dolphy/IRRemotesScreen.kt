@@ -1106,12 +1106,12 @@ fun IRTvHome(navController: NavController) {
         }
     }
 
-    val loadedBrands = brands ?: run {
+    if (brands == null) {
         LoadingScreen()
         return
     }
 
-    if (loadedBrands.isEmpty()) {
+    if (brands!!.isEmpty()) {
         SimpleMessageScreen(stringResource(R.string.ir_tv_db_not_found))
         return
     }
@@ -1211,12 +1211,12 @@ fun IRFlipperHome(navController: NavController) {
         searchResults = results
     }
 
-    val loadedCategories = categories ?: run {
+    if (categories == null) {
         LoadingScreen()
         return
     }
 
-    if (loadedCategories.isEmpty()) {
+    if (categories!!.isEmpty()) {
         if (IrPackStore.isInstalled(context)) {
             SimpleMessageScreen(stringResource(R.string.ir_flipper_db_not_found))
         } else {
@@ -1239,7 +1239,7 @@ fun IRFlipperHome(navController: NavController) {
     )
     val catRows = buildList {
         add(Triple(Icons.Default.Tv, stringResource(R.string.ir_cat_tvs), "other/ir_tv_home"))
-        loadedCategories.forEach { catId ->
+        categories!!.forEach { catId ->
             add(
                 Triple(
                     categoryIcon(catId),
@@ -2454,9 +2454,9 @@ fun UserIrRemotesScreen(navController: NavController) {
                         }
                     }
                     item {
-                        importError?.let { errorText ->
+                        if (importError != null) {
                             Text(
-                                text = errorText,
+                                text = importError!!,
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.error
                             )
@@ -2559,12 +2559,12 @@ fun TVBrandScreen(navController: NavController, brandEnc: String) {
         }
     }
 
-    val loadedModels = models ?: run {
+    if (models == null) {
         LoadingScreen()
         return
     }
 
-    if (loadedModels.isEmpty()) {
+    if (models!!.isEmpty()) {
         SimpleMessageScreen(stringResource(R.string.ir_remotes_for_brand_not_found, brand))
         return
     }
@@ -2573,7 +2573,7 @@ fun TVBrandScreen(navController: NavController, brandEnc: String) {
             .fillMaxSize()
     ) {
         SectionTopBar(title = brand, onBack = { navController.popBackStack() }, transparent = true)
-        SimpleListScreen(items = loadedModels) { model ->
+        SimpleListScreen(items = models!!) { model ->
                         navController.navigate("other/tv_remote/${Uri.encode(brand)}/${Uri.encode(model)}")
         }
     }
@@ -2620,12 +2620,12 @@ fun TVRemoteScreen(navController: NavController, brandEnc: String, remoteEnc: St
         }
     }
 
-    val loadedButtons = buttons ?: run {
+    if (buttons == null) {
         LoadingScreen()
         return
     }
 
-    if (loadedButtons.isEmpty()) {
+    if (buttons!!.isEmpty()) {
         SimpleMessageScreen(stringResource(R.string.ir_no_commands_for, displayName))
         return
     }
@@ -2648,7 +2648,7 @@ fun TVRemoteScreen(navController: NavController, brandEnc: String, remoteEnc: St
         )
 
         IrRemoteControlLayout(
-            buttons = loadedButtons,
+            buttons = buttons!!,
             metaLines = listOf(stringResource(R.string.ir_meta_brand, brand)),
             modifier = Modifier
                 .fillMaxSize()
@@ -2675,12 +2675,12 @@ fun FlipperCategoryScreen(navController: NavController, catEnc: String) {
         }
     }
 
-    val loadedBrands = brands ?: run {
+    if (brands == null) {
         LoadingScreen()
         return
     }
 
-    if (loadedBrands.isEmpty()) {
+    if (brands!!.isEmpty()) {
         SimpleMessageScreen(stringResource(R.string.ir_brands_not_found_category, localizeFlipperCategory(res, cat)))
         return
     }
@@ -2689,7 +2689,7 @@ fun FlipperCategoryScreen(navController: NavController, catEnc: String) {
             .fillMaxSize()
     ) {
         SectionTopBar(title = localizeFlipperCategory(res, cat), onBack = { navController.popBackStack() }, transparent = true)
-        SimpleListScreen(items = loadedBrands) { brand ->
+        SimpleListScreen(items = brands!!) { brand ->
                         navController.navigate("other/flipper_brand/${Uri.encode(cat)}/${Uri.encode(brand)}")
         }
     }
@@ -2710,12 +2710,12 @@ fun FlipperBrandScreen(navController: NavController, catEnc: String, brandEnc: S
         }
     }
 
-    val loadedRemotes = remotes ?: run {
+    if (remotes == null) {
         LoadingScreen()
         return
     }
 
-    if (loadedRemotes.isEmpty()) {
+    if (remotes!!.isEmpty()) {
         SimpleMessageScreen(stringResource(R.string.ir_remotes_for_brand_not_found, brand))
         return
     }
@@ -2724,7 +2724,7 @@ fun FlipperBrandScreen(navController: NavController, catEnc: String, brandEnc: S
             .fillMaxSize()
     ) {
         SectionTopBar(title = brand, onBack = { navController.popBackStack() }, transparent = true)
-        SimpleListScreen(items = loadedRemotes) { model ->
+        SimpleListScreen(items = remotes!!) { model ->
                         navController.navigate("other/flipper_remote/${Uri.encode(cat)}/${Uri.encode(brand)}/${Uri.encode(model)}")
         }
     }
@@ -2749,12 +2749,12 @@ fun FlipperRemoteScreen(navController: NavController, catEnc: String, brandEnc: 
         }
     }
 
-    val loadedFlipperButtons = buttons ?: run {
+    if (buttons == null) {
         LoadingScreen()
         return
     }
 
-    if (loadedFlipperButtons.isEmpty()) {
+    if (buttons!!.isEmpty()) {
         SimpleMessageScreen(stringResource(R.string.ir_no_commands_for, displayName))
         return
     }
@@ -2777,7 +2777,7 @@ fun FlipperRemoteScreen(navController: NavController, catEnc: String, brandEnc: 
         )
 
         IrRemoteControlLayout(
-            buttons = loadedFlipperButtons,
+            buttons = buttons!!,
             metaLines = listOf(
                 stringResource(R.string.ir_meta_category_only, cat),
                 stringResource(R.string.ir_meta_brand, brand)
@@ -4013,10 +4013,9 @@ fun IRJammerScreen(navController: NavController? = null) {
             alwaysCollapsed = true,
         )
 
-        val jammerButtons = buttons
         when {
-            jammerButtons == null -> LoadingScreen()
-            jammerButtons.isEmpty() -> Text(
+            buttons == null -> LoadingScreen()
+            buttons!!.isEmpty() -> Text(
                 text = stringResource(R.string.ir_file_not_found, sourceLabel),
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onBackground,
@@ -4040,11 +4039,12 @@ fun IRJammerScreen(navController: NavController? = null) {
                             sentCommands = 0
                             jammerJob = scope.launch(Dispatchers.Default) {
                                 try {
+                                    val list = buttons!!
                                     var cycle = 0
 
                                     while (kotlinx.coroutines.currentCoroutineContext().isActive && isSending) {
                                         cycle++
-                                        for ((index, btn) in jammerButtons.withIndex()) {
+                                        for ((index, btn) in list.withIndex()) {
                                             if (!kotlinx.coroutines.currentCoroutineContext().isActive || !isSending) break
                                             withContext(Dispatchers.IO) {
                                                 transmitIr(context, btn)
@@ -4079,7 +4079,7 @@ fun IRJammerScreen(navController: NavController? = null) {
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Text(
-                        text = "$sentCommands / ${jammerButtons.size}",
+                        text = "$sentCommands / ${buttons!!.size}",
                         style = MaterialTheme.typography.bodyLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )

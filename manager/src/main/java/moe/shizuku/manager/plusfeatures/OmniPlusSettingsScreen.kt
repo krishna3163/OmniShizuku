@@ -1,5 +1,6 @@
 package moe.shizuku.manager.plusfeatures
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -20,19 +21,22 @@ import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.PrimaryTabRow
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
-import androidx.compose.material3.Tab
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -53,6 +57,8 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import moe.shizuku.manager.labs.toolbox.ToolboxPalette
+import moe.shizuku.manager.labs.toolbox.ToolboxSegmentedRow
 import moe.shizuku.manager.service.WatchdogManager
 import moe.shizuku.manager.utils.runShellResult
 
@@ -126,14 +132,29 @@ fun OmniPlusSettingsScreen(onBack: () -> Unit, bottomPadding: Dp = 0.dp) {
     val tabs = listOf("Startup", "Root", "Experimental")
 
     Scaffold(
+        containerColor = ToolboxPalette.BgCanvas,
         topBar = {
             TopAppBar(
-                title = { Text("Plus Suite & Experimental", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                title = {
+                    Text(
+                        "Plus Suite & Experimental",
+                        color = ToolboxPalette.TextPrimary,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back")
                     }
-                }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = ToolboxPalette.BgCanvas,
+                    titleContentColor = ToolboxPalette.TextPrimary,
+                    navigationIconContentColor = ToolboxPalette.TextPrimary,
+                    actionIconContentColor = ToolboxPalette.TextPrimary
+                )
             )
         }
     ) { padding ->
@@ -142,15 +163,14 @@ fun OmniPlusSettingsScreen(onBack: () -> Unit, bottomPadding: Dp = 0.dp) {
                 .fillMaxSize()
                 .padding(padding)
         ) {
-            PrimaryTabRow(selectedTabIndex = selectedTab) {
-                tabs.forEachIndexed { idx, title ->
-                    Tab(
-                        selected = selectedTab == idx,
-                        onClick = { selectedTab = idx },
-                        text = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) }
-                    )
-                }
-            }
+            ToolboxSegmentedRow(
+                options = tabs,
+                selectedIndex = selectedTab,
+                onSelect = { selectedTab = it },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 6.dp)
+            )
 
             statusMessage?.let { msg ->
                 Surface(
@@ -158,7 +178,8 @@ fun OmniPlusSettingsScreen(onBack: () -> Unit, bottomPadding: Dp = 0.dp) {
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp, vertical = 8.dp),
                     shape = RoundedCornerShape(12.dp),
-                    color = MaterialTheme.colorScheme.secondaryContainer
+                    color = ToolboxPalette.BannerBg,
+                    border = BorderStroke(1.dp, ToolboxPalette.Divider)
                 ) {
                     Row(
                         modifier = Modifier
@@ -169,11 +190,11 @@ fun OmniPlusSettingsScreen(onBack: () -> Unit, bottomPadding: Dp = 0.dp) {
                         Text(
                             text = msg,
                             style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSecondaryContainer,
+                            color = ToolboxPalette.BannerText,
                             modifier = Modifier.weight(1f).padding(vertical = 4.dp)
                         )
                         IconButton(onClick = { statusMessage = null }) {
-                            Icon(Icons.Outlined.Close, contentDescription = "Dismiss")
+                            Icon(Icons.Outlined.Close, contentDescription = "Dismiss", tint = ToolboxPalette.BannerText)
                         }
                     }
                 }
@@ -194,7 +215,7 @@ fun OmniPlusSettingsScreen(onBack: () -> Unit, bottomPadding: Dp = 0.dp) {
                             Text(
                                 text = "Synced toggles apply immediately to app settings; remaining Plus toggles are preview preferences.",
                                 style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                color = ToolboxPalette.TextSecondary,
                                 modifier = Modifier.padding(horizontal = 2.dp, vertical = 4.dp)
                             )
                         }
@@ -244,7 +265,8 @@ fun OmniPlusSettingsScreen(onBack: () -> Unit, bottomPadding: Dp = 0.dp) {
                                 },
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                                 singleLine = true,
-                                modifier = Modifier.fillMaxWidth()
+                                modifier = Modifier.fillMaxWidth(),
+                                colors = plusTextFieldColors()
                             )
                         }
                         item { PlusSwitch("Auto-disable USB debugging", "Turn off USB debugging when stopping", startup.autoDisableUsbDebugging) { updateStartup(startup.copy(autoDisableUsbDebugging = it)) } }
@@ -285,7 +307,8 @@ fun OmniPlusSettingsScreen(onBack: () -> Unit, bottomPadding: Dp = 0.dp) {
                                     }
                                 },
                                 singleLine = true,
-                                modifier = Modifier.fillMaxWidth()
+                                modifier = Modifier.fillMaxWidth(),
+                                colors = plusTextFieldColors()
                             )
                         }
 
@@ -329,7 +352,8 @@ fun OmniPlusSettingsScreen(onBack: () -> Unit, bottomPadding: Dp = 0.dp) {
                                     Text(msg)
                                 },
                                 singleLine = true,
-                                modifier = Modifier.fillMaxWidth()
+                                modifier = Modifier.fillMaxWidth(),
+                                colors = plusTextFieldColors()
                             )
                         }
                         item { PlusSwitch("Auto-Hide While Foregrounded", "Hide active sensitive apps automatically", rootCompat.autoHideWhileForegrounded) { updateRoot(rootCompat.copy(autoHideWhileForegrounded = it)) } }
@@ -365,7 +389,9 @@ fun OmniPlusSettingsScreen(onBack: () -> Unit, bottomPadding: Dp = 0.dp) {
                                     FilterChip(
                                         selected = experimental.dockStyle == d,
                                         onClick = { updateExp(experimental.copy(dockStyle = d)) },
-                                        label = { Text(d.label, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                                        label = { Text(d.label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                                        colors = plusChipColors(),
+                                        border = plusChipBorder(experimental.dockStyle == d)
                                     )
                                 }
                             }
@@ -381,7 +407,9 @@ fun OmniPlusSettingsScreen(onBack: () -> Unit, bottomPadding: Dp = 0.dp) {
                                     FilterChip(
                                         selected = experimental.navBarCorners == n,
                                         onClick = { updateExp(experimental.copy(navBarCorners = n)) },
-                                        label = { Text(n.label, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                                        label = { Text(n.label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                                        colors = plusChipColors(),
+                                        border = plusChipBorder(experimental.navBarCorners == n)
                                     )
                                 }
                             }
@@ -397,7 +425,9 @@ fun OmniPlusSettingsScreen(onBack: () -> Unit, bottomPadding: Dp = 0.dp) {
                                     FilterChip(
                                         selected = experimental.switchRowDesign == s,
                                         onClick = { updateExp(experimental.copy(switchRowDesign = s)) },
-                                        label = { Text(s.label, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                                        label = { Text(s.label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                                        colors = plusChipColors(),
+                                        border = plusChipBorder(experimental.switchRowDesign == s)
                                     )
                                 }
                             }
@@ -410,7 +440,11 @@ fun OmniPlusSettingsScreen(onBack: () -> Unit, bottomPadding: Dp = 0.dp) {
                         item {
                             Button(
                                 modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-                                onClick = { showWhatsNew = true }
+                                onClick = { showWhatsNew = true },
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = ToolboxPalette.ActivePillBg,
+                                    contentColor = ToolboxPalette.ActivePillText
+                                )
                             ) {
                                 Text("Preview What's New Styles")
                             }
@@ -434,7 +468,7 @@ private fun PlusSection(title: String) {
         text = title,
         style = MaterialTheme.typography.labelLarge,
         fontWeight = FontWeight.Bold,
-        color = MaterialTheme.colorScheme.primary,
+        color = ToolboxPalette.PlugActiveLight,
         modifier = Modifier.padding(top = 12.dp, bottom = 2.dp)
     )
 }
@@ -450,7 +484,8 @@ private fun PlusSwitch(
     val cardShape = RoundedCornerShape(14.dp)
     Surface(
         shape = cardShape,
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        color = ToolboxPalette.CardSurface,
+        border = BorderStroke(1.dp, if (checked) ToolboxPalette.PlugActiveBlueGrey else ToolboxPalette.Divider),
         modifier = Modifier
             .clip(cardShape)
             .clickable(enabled = enabled) { onCheckedChange(!checked) }
@@ -463,10 +498,54 @@ private fun PlusSwitch(
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Column(Modifier.weight(1f)) {
-                Text(title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
-                Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, color = ToolboxPalette.TextPrimary)
+                Text(subtitle, style = MaterialTheme.typography.bodySmall, color = ToolboxPalette.TextSecondary)
             }
-            Switch(checked = checked, onCheckedChange = onCheckedChange, enabled = enabled)
+            Switch(
+                checked = checked,
+                onCheckedChange = onCheckedChange,
+                enabled = enabled,
+                colors = SwitchDefaults.colors(
+                    checkedThumbColor = ToolboxPalette.ActivePillBg,
+                    checkedTrackColor = ToolboxPalette.SwitchOrange,
+                    checkedBorderColor = ToolboxPalette.SwitchOrange,
+                    uncheckedThumbColor = ToolboxPalette.TextMuted,
+                    uncheckedTrackColor = ToolboxPalette.SwitchOff,
+                    uncheckedBorderColor = ToolboxPalette.Divider,
+                    disabledCheckedTrackColor = ToolboxPalette.SwitchOrange.copy(alpha = 0.4f),
+                    disabledUncheckedTrackColor = ToolboxPalette.SwitchOff.copy(alpha = 0.4f)
+                )
+            )
         }
     }
 }
+
+@Composable
+private fun plusChipColors() = FilterChipDefaults.filterChipColors(
+    containerColor = ToolboxPalette.SocketHoleDark,
+    labelColor = ToolboxPalette.TextSecondary,
+    selectedContainerColor = ToolboxPalette.ActivePillBg,
+    selectedLabelColor = ToolboxPalette.ActivePillText
+)
+
+@Composable
+private fun plusChipBorder(selected: Boolean) = FilterChipDefaults.filterChipBorder(
+    enabled = true,
+    selected = selected,
+    borderColor = ToolboxPalette.Divider,
+    selectedBorderColor = ToolboxPalette.ActivePillBg
+)
+
+@Composable
+private fun plusTextFieldColors() = OutlinedTextFieldDefaults.colors(
+    focusedBorderColor = ToolboxPalette.PlugActiveBlueGrey,
+    unfocusedBorderColor = ToolboxPalette.Divider,
+    errorBorderColor = ToolboxPalette.SwitchOrange,
+    focusedTextColor = ToolboxPalette.TextPrimary,
+    unfocusedTextColor = ToolboxPalette.TextPrimary,
+    focusedLabelColor = ToolboxPalette.TextSecondary,
+    unfocusedLabelColor = ToolboxPalette.TextMuted,
+    cursorColor = ToolboxPalette.SwitchOrange,
+    focusedContainerColor = ToolboxPalette.SocketHoleDark,
+    unfocusedContainerColor = ToolboxPalette.SocketHoleDark
+)

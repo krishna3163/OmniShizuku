@@ -31,15 +31,19 @@ import androidx.compose.material.icons.outlined.Terminal
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -58,6 +62,7 @@ import moe.shizuku.manager.ui.component.ScrollToTopButton
 import moe.shizuku.manager.R
 import moe.shizuku.manager.ShizukuApplication
 import moe.shizuku.manager.ShizukuSettings
+import moe.shizuku.manager.labs.toolbox.ToolboxPalette
 import moe.shizuku.manager.starter.Starter
 import rikka.core.util.ClipboardUtils
 import org.json.JSONArray
@@ -97,10 +102,25 @@ fun IntentsScreen(onBack: () -> Unit) {
         }
     }
 
-    Column(modifier = Modifier.fillMaxSize()) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(ToolboxPalette.BgCanvas)
+    ) {
         TopAppBar(
-            title = { Column { Text(stringResource(R.string.intents_title)); Text(stringResource(R.string.intents_subtitle), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1) } },
+            title = {
+                Column {
+                    Text(stringResource(R.string.intents_title), color = ToolboxPalette.TextPrimary, fontWeight = FontWeight.SemiBold)
+                    Text(stringResource(R.string.intents_subtitle), style = MaterialTheme.typography.bodySmall, color = ToolboxPalette.TextSecondary, maxLines = 1)
+                }
+            },
             windowInsets = WindowInsets(0.dp, 0.dp, 0.dp, 0.dp),
+            colors = TopAppBarDefaults.topAppBarColors(
+                containerColor = ToolboxPalette.BgCanvas,
+                titleContentColor = ToolboxPalette.TextPrimary,
+                navigationIconContentColor = ToolboxPalette.TextPrimary,
+                actionIconContentColor = ToolboxPalette.TextPrimary
+            ),
             navigationIcon = {
                 IconButton(onClick = onBack) {
                     Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
@@ -122,15 +142,16 @@ fun IntentsScreen(onBack: () -> Unit) {
             item {
                 Text(
                     text = stringResource(R.string.intents_description),
-                    style = MaterialTheme.typography.bodyMedium
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = ToolboxPalette.TextSecondary
                 )
             }
 
             item {
                 Surface(
                     shape = RoundedCornerShape(20.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainerLow,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)),
+                    color = ToolboxPalette.CardSurface,
+                    border = BorderStroke(1.dp, ToolboxPalette.Divider),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(
@@ -138,13 +159,13 @@ fun IntentsScreen(onBack: () -> Unit) {
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Icon(Icons.Outlined.Tune, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
-                            Text("Intent builder", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                            Icon(Icons.Outlined.Tune, contentDescription = null, tint = ToolboxPalette.PlugActiveLight, modifier = Modifier.size(18.dp))
+                            Text("Intent builder", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = ToolboxPalette.TextPrimary)
                         }
                         Text(
                             "Choose a supported action, add optional string extras, then copy its shell command.",
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = ToolboxPalette.TextSecondary
                         )
                         Row(
                             modifier = Modifier.horizontalScroll(rememberScrollState()),
@@ -154,7 +175,9 @@ fun IntentsScreen(onBack: () -> Unit) {
                                 FilterChip(
                                     selected = builderAction == action,
                                     onClick = { builderAction = action },
-                                    label = { Text(stringResource(label)) }
+                                    label = { Text(stringResource(label)) },
+                                    colors = intentsChipColors(),
+                                    border = intentsChipBorder(builderAction == action)
                                 )
                             }
                         }
@@ -164,7 +187,8 @@ fun IntentsScreen(onBack: () -> Unit) {
                             label = { Text("Extra name") },
                             singleLine = true,
                             shape = RoundedCornerShape(14.dp),
-                            modifier = Modifier.fillMaxWidth()
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = intentsTextFieldColors()
                         )
                         OutlinedTextField(
                             value = extraValue,
@@ -172,7 +196,8 @@ fun IntentsScreen(onBack: () -> Unit) {
                             label = { Text("String value") },
                             singleLine = true,
                             shape = RoundedCornerShape(14.dp),
-                            modifier = Modifier.fillMaxWidth()
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = intentsTextFieldColors()
                         )
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             PillButtonQuiet(
@@ -193,7 +218,7 @@ fun IntentsScreen(onBack: () -> Unit) {
                                 Text(
                                     builderExtras.joinToString { "${it.first}=${it.second}" },
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    color = ToolboxPalette.TextSecondary
                                 )
                             }
                         }
@@ -201,7 +226,7 @@ fun IntentsScreen(onBack: () -> Unit) {
                         val command = buildBroadcast(builderAction, auth, builderExtras)
                         Surface(
                             shape = RoundedCornerShape(14.dp),
-                            color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.7f),
+                            color = ToolboxPalette.SocketHoleDark,
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Row(
@@ -213,6 +238,7 @@ fun IntentsScreen(onBack: () -> Unit) {
                                     command,
                                     fontFamily = FontFamily.Monospace,
                                     style = MaterialTheme.typography.bodySmall,
+                                    color = ToolboxPalette.TextPrimary,
                                     modifier = Modifier.weight(1f)
                                 )
                                 IconButton(onClick = {
@@ -234,17 +260,18 @@ fun IntentsScreen(onBack: () -> Unit) {
                             Text("Copy command")
                         }
                         if (intentHistory.isNotEmpty()) {
-                            Text("Recent commands", style = MaterialTheme.typography.titleSmall)
+                            Text("Recent commands", style = MaterialTheme.typography.titleSmall, color = ToolboxPalette.TextPrimary)
                             intentHistory.forEach { saved ->
                                 Surface(
                                     onClick = { copy("Copied", saved) },
                                     shape = RoundedCornerShape(12.dp),
-                                    color = MaterialTheme.colorScheme.surfaceContainer
+                                    color = ToolboxPalette.SocketHoleDark
                                 ) {
                                     Text(
                                         saved,
                                         fontFamily = FontFamily.Monospace,
                                         style = MaterialTheme.typography.labelSmall,
+                                        color = ToolboxPalette.TextPrimary,
                                         maxLines = 2,
                                         modifier = Modifier.fillMaxWidth().padding(10.dp)
                                     )
@@ -261,16 +288,16 @@ fun IntentsScreen(onBack: () -> Unit) {
 
             item {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Icon(Icons.Outlined.Link, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
-                    Text("Security & Authentication", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                    Icon(Icons.Outlined.Link, contentDescription = null, tint = ToolboxPalette.TextSecondary, modifier = Modifier.size(18.dp))
+                    Text("Security & Authentication", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = ToolboxPalette.TextPrimary)
                 }
             }
 
             item {
                 Surface(
                     shape = RoundedCornerShape(20.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainerLow,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)),
+                    color = ToolboxPalette.CardSurface,
+                    border = BorderStroke(1.dp, ToolboxPalette.Divider),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -280,10 +307,18 @@ fun IntentsScreen(onBack: () -> Unit) {
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
-                                Text(stringResource(R.string.intents_require_token), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
-                                Text(stringResource(R.string.intents_require_token_summary), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(stringResource(R.string.intents_require_token), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, color = ToolboxPalette.TextPrimary)
+                                Text(stringResource(R.string.intents_require_token_summary), style = MaterialTheme.typography.bodySmall, color = ToolboxPalette.TextSecondary)
                             }
                             Switch(
+                                colors = SwitchDefaults.colors(
+                                    checkedThumbColor = ToolboxPalette.ActivePillBg,
+                                    checkedTrackColor = ToolboxPalette.SwitchOrange,
+                                    checkedBorderColor = ToolboxPalette.SwitchOrange,
+                                    uncheckedThumbColor = ToolboxPalette.TextMuted,
+                                    uncheckedTrackColor = ToolboxPalette.SwitchOff,
+                                    uncheckedBorderColor = ToolboxPalette.Divider
+                                ),
                                 checked = requireToken,
                                 onCheckedChange = { checked ->
                                     requireToken = checked
@@ -291,15 +326,15 @@ fun IntentsScreen(onBack: () -> Unit) {
                                 }
                             )
                         }
-                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
+                        HorizontalDivider(color = ToolboxPalette.Divider)
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
-                                Text(stringResource(R.string.intents_token), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
-                                Text(token, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(stringResource(R.string.intents_token), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, color = ToolboxPalette.TextPrimary)
+                                Text(token, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall, color = ToolboxPalette.TextSecondary)
                             }
                             PillButtonQuiet(onClick = { copy("Copied", token) }) {
                                 Icon(Icons.Outlined.ContentCopy, contentDescription = null, modifier = Modifier.size(15.dp))
@@ -307,15 +342,15 @@ fun IntentsScreen(onBack: () -> Unit) {
                                 Text(stringResource(R.string.intents_copy))
                             }
                         }
-                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
+                        HorizontalDivider(color = ToolboxPalette.Divider)
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
-                                Text(stringResource(R.string.intents_regenerate), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
-                                Text("Generate a new authorization token", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(stringResource(R.string.intents_regenerate), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, color = ToolboxPalette.TextPrimary)
+                                Text("Generate a new authorization token", style = MaterialTheme.typography.bodySmall, color = ToolboxPalette.TextSecondary)
                             }
                             PillButtonQuiet(onClick = { token = ShizukuSettings.generateAuthToken() }) {
                                 Icon(Icons.Outlined.Refresh, contentDescription = null, modifier = Modifier.size(15.dp))
@@ -329,8 +364,8 @@ fun IntentsScreen(onBack: () -> Unit) {
 
             item {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Icon(Icons.Outlined.Terminal, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
-                    Text("Broadcast Commands", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                    Icon(Icons.Outlined.Terminal, contentDescription = null, tint = ToolboxPalette.TextSecondary, modifier = Modifier.size(18.dp))
+                    Text("Broadcast Commands", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = ToolboxPalette.TextPrimary)
                 }
             }
 
@@ -387,8 +422,8 @@ fun IntentsScreen(onBack: () -> Unit) {
 
             item {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Icon(Icons.Outlined.SettingsApplications, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
-                    Text(stringResource(R.string.intents_values), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                    Icon(Icons.Outlined.SettingsApplications, contentDescription = null, tint = ToolboxPalette.TextSecondary, modifier = Modifier.size(18.dp))
+                    Text(stringResource(R.string.intents_values), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = ToolboxPalette.TextPrimary)
                 }
             }
 
@@ -428,8 +463,8 @@ private fun CopyRow(
 ) {
     Surface(
         shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)),
+        color = ToolboxPalette.CardSurface,
+        border = BorderStroke(1.dp, ToolboxPalette.Divider),
         modifier = Modifier.fillMaxWidth()
     ) {
         Row(
@@ -438,10 +473,10 @@ private fun CopyRow(
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(label, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
-                Text(value, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(label, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, color = ToolboxPalette.TextPrimary)
+                Text(value, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.labelSmall, color = ToolboxPalette.TextSecondary)
                 if (!extraNote.isNullOrBlank()) {
-                    Text(extraNote, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f))
+                    Text(extraNote, style = MaterialTheme.typography.labelSmall, color = ToolboxPalette.TextMuted)
                 }
             }
             PillButtonQuiet(onClick = { onCopy(value) }) {
@@ -497,3 +532,32 @@ private fun buildBroadcast(
 }
 
 private fun shellQuote(value: String): String = "'${value.replace("'", "'\\''")}'"
+
+@Composable
+private fun intentsChipColors() = FilterChipDefaults.filterChipColors(
+    containerColor = ToolboxPalette.SocketHoleDark,
+    labelColor = ToolboxPalette.TextSecondary,
+    selectedContainerColor = ToolboxPalette.ActivePillBg,
+    selectedLabelColor = ToolboxPalette.ActivePillText
+)
+
+@Composable
+private fun intentsChipBorder(selected: Boolean) = FilterChipDefaults.filterChipBorder(
+    enabled = true,
+    selected = selected,
+    borderColor = ToolboxPalette.Divider,
+    selectedBorderColor = ToolboxPalette.ActivePillBg
+)
+
+@Composable
+private fun intentsTextFieldColors() = OutlinedTextFieldDefaults.colors(
+    focusedBorderColor = ToolboxPalette.PlugActiveBlueGrey,
+    unfocusedBorderColor = ToolboxPalette.Divider,
+    focusedTextColor = ToolboxPalette.TextPrimary,
+    unfocusedTextColor = ToolboxPalette.TextPrimary,
+    focusedLabelColor = ToolboxPalette.TextSecondary,
+    unfocusedLabelColor = ToolboxPalette.TextMuted,
+    cursorColor = ToolboxPalette.SwitchOrange,
+    focusedContainerColor = ToolboxPalette.SocketHoleDark,
+    unfocusedContainerColor = ToolboxPalette.SocketHoleDark
+)

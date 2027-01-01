@@ -14,11 +14,10 @@ import android.webkit.JavascriptInterface
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
-import moe.shizuku.manager.labs.common.LabOperationEngine
-import moe.shizuku.manager.labs.common.LabOperationResult
-import moe.shizuku.manager.labs.common.LabToolId
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -36,17 +35,18 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.LocationOn
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -61,6 +61,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -71,8 +72,15 @@ import androidx.compose.ui.viewinterop.AndroidView
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import moe.shizuku.manager.labs.common.LabOperationEngine
+import moe.shizuku.manager.labs.common.LabOperationResult
+import moe.shizuku.manager.labs.common.LabToolId
 import moe.shizuku.manager.labs.common.LabsShellHelper
-import moe.shizuku.manager.ui.compose.SlidingPillTabBar
+import moe.shizuku.manager.labs.toolbox.HexSocketBadge
+import moe.shizuku.manager.labs.toolbox.HowItWorksCard
+import moe.shizuku.manager.labs.toolbox.ToolboxPalette
+import moe.shizuku.manager.labs.toolbox.ToolboxSegmentedRow
+import moe.shizuku.manager.labs.toolbox.ToolboxTipRow
 import org.json.JSONArray
 import java.net.HttpURLConnection
 import java.net.URL
@@ -80,7 +88,7 @@ import java.net.URLEncoder
 import java.util.Locale
 
 /**
- * Native Material 3 Location Simulation Lab screen matching OmniShizuku's design system.
+ * Android Toolbox dark-charcoal Location Simulation Lab screen.
  * Checks runtime location permission, provides a direct Developer Options shortcut to pick
  * OmniShizuku as the mock location app, and keeps mock status transparent.
  */
@@ -136,65 +144,113 @@ fun LocationSimulationScreen(
     }
 
     val isActive = state.status == LocationSimulationStatus.ACTIVE
+    val darkFieldColors = OutlinedTextFieldDefaults.colors(
+        focusedTextColor = ToolboxPalette.TextPrimary,
+        unfocusedTextColor = ToolboxPalette.TextPrimary,
+        focusedBorderColor = ToolboxPalette.PlugActiveBlueGrey,
+        unfocusedBorderColor = ToolboxPalette.Divider,
+        focusedLabelColor = ToolboxPalette.BannerText,
+        unfocusedLabelColor = ToolboxPalette.TextSecondary,
+        focusedPlaceholderColor = ToolboxPalette.TextMuted,
+        unfocusedPlaceholderColor = ToolboxPalette.TextMuted,
+        focusedLeadingIconColor = ToolboxPalette.BannerText,
+        unfocusedLeadingIconColor = ToolboxPalette.TextSecondary,
+        focusedTrailingIconColor = ToolboxPalette.TextPrimary,
+        unfocusedTrailingIconColor = ToolboxPalette.TextSecondary,
+        cursorColor = ToolboxPalette.SwitchOrange,
+        focusedContainerColor = ToolboxPalette.CardSurfaceElevated,
+        unfocusedContainerColor = ToolboxPalette.SocketHoleDark
+    )
 
     Column(
         modifier = modifier
             .fillMaxSize()
+            .background(ToolboxPalette.BgCanvas)
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 16.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
+        Surface(
+            shape = RoundedCornerShape(24.dp),
+            color = ToolboxPalette.CardSurface,
+            border = BorderStroke(1.dp, ToolboxPalette.Divider),
+            modifier = Modifier.fillMaxWidth()
         ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = "Location Simulation",
-                    style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold)
-                )
-                Text(
-                    text = "Transparent mock-location testing lab",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-            Surface(
-                shape = RoundedCornerShape(999.dp),
-                color = if (isActive) {
-                    MaterialTheme.colorScheme.primaryContainer
-                } else {
-                    MaterialTheme.colorScheme.surfaceContainerHigh
-                }
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(16.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    text = if (isActive) "Active" else "Idle",
-                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                Row(
+                    modifier = Modifier.weight(1f),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    HexSocketBadge(
+                        icon = Icons.Outlined.LocationOn,
+                        size = 44.dp,
+                        containerColor = if (isActive) {
+                            ToolboxPalette.PlugActiveBlueGrey
+                        } else {
+                            ToolboxPalette.SocketHoleDark
+                        },
+                        contentColor = ToolboxPalette.TextPrimary,
+                        showSocketPins = true
+                    )
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            text = "Location Simulation",
+                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                            color = ToolboxPalette.TextPrimary
+                        )
+                        Text(
+                            text = "Transparent mock-location testing lab",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = ToolboxPalette.TextSecondary
+                        )
+                    }
+                }
+                Surface(
+                    shape = RoundedCornerShape(999.dp),
                     color = if (isActive) {
-                        MaterialTheme.colorScheme.onPrimaryContainer
+                        ToolboxPalette.ActivePillBg
                     } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    },
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
-                )
+                        ToolboxPalette.SocketHoleDark
+                    }
+                ) {
+                    Text(
+                        text = if (isActive) "Active" else "Idle",
+                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                        color = if (isActive) {
+                            ToolboxPalette.ActivePillText
+                        } else {
+                            ToolboxPalette.TextMuted
+                        },
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                    )
+                }
             }
         }
 
         // Setup requirements card with direct Developer Options redirect & permission grant button
-        Card(
-            shape = RoundedCornerShape(16.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+        Surface(
+            shape = RoundedCornerShape(20.dp),
+            color = ToolboxPalette.CardSurface,
+            border = BorderStroke(1.dp, ToolboxPalette.Divider),
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(
-                modifier = Modifier.padding(14.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Text(
                     text = "Setup Checklist",
-                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold)
+                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                    color = ToolboxPalette.TextPrimary
                 )
+                HorizontalDivider(color = ToolboxPalette.Divider)
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -203,45 +259,67 @@ fun LocationSimulationScreen(
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = "Location Permission",
-                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium)
+                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                            color = ToolboxPalette.TextPrimary
                         )
                         Text(
-                            text = if (hasLocationPerm) "Granted (required for Android 14+ foreground service)" else "Required before starting simulation",
+                            text = if (hasLocationPerm) {
+                                "Granted (required for Android 14+ foreground service)"
+                            } else {
+                                "Required before starting simulation"
+                            },
                             style = MaterialTheme.typography.bodySmall,
                             color = if (hasLocationPerm) {
-                                MaterialTheme.colorScheme.primary
+                                Color(0xFF86EFAC)
                             } else {
-                                MaterialTheme.colorScheme.error
+                                ToolboxPalette.SwitchOrange
                             }
                         )
                     }
                     if (!hasLocationPerm) {
-                        FilledTonalButton(onClick = requestLocationPermission) {
-                            Text("Grant")
+                        Button(
+                            onClick = requestLocationPermission,
+                            shape = RoundedCornerShape(999.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = ToolboxPalette.ActivePillBg,
+                                contentColor = ToolboxPalette.ActivePillText
+                            )
+                        ) {
+                            Text("Grant", fontWeight = FontWeight.SemiBold)
                         }
                     }
                 }
 
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
                         text = "Mock Location App",
-                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium)
+                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                        color = ToolboxPalette.TextPrimary
                     )
                     Text(
                         text = "Open Developer Options → Select mock location app → choose OmniShizuku. Mock status is never concealed.",
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = ToolboxPalette.TextSecondary
                     )
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        FilledTonalButton(
+                        Button(
                             onClick = { openDeveloperOptions(context) },
                             modifier = Modifier.weight(1f),
-                            shape = RoundedCornerShape(12.dp)
+                            shape = RoundedCornerShape(12.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = ToolboxPalette.ActivePillBg,
+                                contentColor = ToolboxPalette.ActivePillText
+                            )
                         ) {
-                            Text("Developer Options", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(
+                                "Developer Options",
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                fontWeight = FontWeight.SemiBold
+                            )
                         }
                         OutlinedButton(
                             onClick = {
@@ -268,7 +346,9 @@ fun LocationSimulationScreen(
                                 }
                             },
                             modifier = Modifier.weight(1f),
-                            shape = RoundedCornerShape(12.dp)
+                            shape = RoundedCornerShape(12.dp),
+                            border = BorderStroke(1.dp, ToolboxPalette.Divider),
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = ToolboxPalette.TextPrimary)
                         ) {
                             Text("Grant via Shizuku", maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
@@ -277,7 +357,7 @@ fun LocationSimulationScreen(
                         Text(
                             text = status,
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.primary
+                            color = ToolboxPalette.BannerText
                         )
                     }
                 }
@@ -286,18 +366,25 @@ fun LocationSimulationScreen(
                     Text(
                         text = msg,
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error
+                        color = ToolboxPalette.SwitchOrange
                     )
                 }
             }
         }
 
-        SlidingPillTabBar(
-            tabs = listOf("Fixed", "Route", "Saved"),
-            selectedIndex = selectedTab,
-            onTabSelected = { selectedTab = it },
-            modifier = Modifier.fillMaxWidth()
-        )
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(20.dp),
+            color = ToolboxPalette.CardSurface,
+            border = BorderStroke(1.dp, ToolboxPalette.Divider)
+        ) {
+            ToolboxSegmentedRow(
+                options = listOf("Fixed", "Route", "Saved"),
+                selectedIndex = selectedTab,
+                onSelect = { selectedTab = it },
+                modifier = Modifier.padding(6.dp)
+            )
+        }
 
         when (selectedTab) {
             0 -> {
@@ -327,9 +414,10 @@ fun LocationSimulationScreen(
                     }
                 }
 
-                Card(
-                    shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+                Surface(
+                    shape = RoundedCornerShape(20.dp),
+                    color = ToolboxPalette.CardSurface,
+                    border = BorderStroke(1.dp, ToolboxPalette.Divider),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(
@@ -360,29 +448,45 @@ fun LocationSimulationScreen(
                                         }
                                     }
                                 },
+                                shape = RoundedCornerShape(12.dp),
+                                colors = darkFieldColors,
                                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                                 keyboardActions = KeyboardActions(onSearch = { performPlaceSearch() })
                             )
                             Button(
                                 onClick = { performPlaceSearch() },
                                 enabled = searchQuery.isNotBlank() && !searchingPlace,
-                                shape = RoundedCornerShape(12.dp)
+                                shape = RoundedCornerShape(12.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = ToolboxPalette.ActivePillBg,
+                                    contentColor = ToolboxPalette.ActivePillText,
+                                    disabledContainerColor = ToolboxPalette.SocketHoleDark,
+                                    disabledContentColor = ToolboxPalette.TextMuted
+                                )
                             ) {
                                 if (searchingPlace) {
-                                    CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                                    CircularProgressIndicator(
+                                        modifier = Modifier.size(16.dp),
+                                        strokeWidth = 2.dp,
+                                        color = ToolboxPalette.SwitchOrange
+                                    )
                                 } else {
-                                    Text("Go")
+                                    Text("Go", fontWeight = FontWeight.SemiBold)
                                 }
                             }
                         }
                         searchError?.let { err ->
-                            Text(err, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                            Text(
+                                err,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = ToolboxPalette.SwitchOrange
+                            )
                         }
                         searchResults.forEach { place ->
                             Surface(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clip(RoundedCornerShape(10.dp))
+                                    .clip(RoundedCornerShape(12.dp))
                                     .clickable {
                                         latText = String.format(Locale.US, "%.6f", place.latitude)
                                         lonText = String.format(Locale.US, "%.6f", place.longitude)
@@ -390,21 +494,22 @@ fun LocationSimulationScreen(
                                         searchResults = emptyList()
                                         validationError = null
                                     },
-                                shape = RoundedCornerShape(10.dp),
-                                color = MaterialTheme.colorScheme.surfaceContainerHigh
+                                shape = RoundedCornerShape(12.dp),
+                                color = ToolboxPalette.CardSurfaceElevated
                             ) {
                                 Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
                                     Text(
                                         place.shortName,
                                         style = MaterialTheme.typography.bodyMedium,
                                         fontWeight = FontWeight.SemiBold,
+                                        color = ToolboxPalette.TextPrimary,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
                                     Text(
                                         place.displayName,
                                         style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        color = ToolboxPalette.TextSecondary,
                                         maxLines = 2,
                                         overflow = TextOverflow.Ellipsis
                                     )
@@ -424,9 +529,11 @@ fun LocationSimulationScreen(
                         validationError = null
                     }
                 )
-                Card(
-                    shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+
+                Surface(
+                    shape = RoundedCornerShape(20.dp),
+                    color = ToolboxPalette.CardSurface,
+                    border = BorderStroke(1.dp, ToolboxPalette.Divider),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(
@@ -439,6 +546,7 @@ fun LocationSimulationScreen(
                             label = { Text("Place label (optional)") },
                             singleLine = true,
                             shape = RoundedCornerShape(12.dp),
+                            colors = darkFieldColors,
                             modifier = Modifier.fillMaxWidth()
                         )
                         Row(
@@ -452,6 +560,7 @@ fun LocationSimulationScreen(
                                 singleLine = true,
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
                                 shape = RoundedCornerShape(12.dp),
+                                colors = darkFieldColors,
                                 modifier = Modifier.weight(1f)
                             )
                             OutlinedTextField(
@@ -461,6 +570,7 @@ fun LocationSimulationScreen(
                                 singleLine = true,
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
                                 shape = RoundedCornerShape(12.dp),
+                                colors = darkFieldColors,
                                 modifier = Modifier.weight(1f)
                             )
                         }
@@ -468,7 +578,7 @@ fun LocationSimulationScreen(
                             Text(
                                 text = it,
                                 style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.error
+                                color = ToolboxPalette.SwitchOrange
                             )
                         }
                         Row(
@@ -492,17 +602,27 @@ fun LocationSimulationScreen(
                                         onStartFixed(coord, labelText.trim())
                                     }
                                 },
-                                shape = RoundedCornerShape(12.dp),
-                                modifier = Modifier.weight(1f)
+                                shape = RoundedCornerShape(999.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = ToolboxPalette.ActivePillBg,
+                                    contentColor = ToolboxPalette.ActivePillText
+                                ),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(46.dp)
                             ) {
-                                Text("Start")
+                                Text("Start", fontWeight = FontWeight.SemiBold)
                             }
                             OutlinedButton(
                                 onClick = onStop,
-                                shape = RoundedCornerShape(12.dp),
-                                modifier = Modifier.weight(1f)
+                                shape = RoundedCornerShape(999.dp),
+                                border = BorderStroke(1.dp, ToolboxPalette.Divider),
+                                colors = ButtonDefaults.outlinedButtonColors(contentColor = ToolboxPalette.SwitchOrange),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(46.dp)
                             ) {
-                                Text("Stop")
+                                Text("Stop", fontWeight = FontWeight.SemiBold)
                             }
                         }
                         OutlinedButton(
@@ -524,48 +644,64 @@ fun LocationSimulationScreen(
                                     validationError = null
                                 }
                             },
-                            shape = RoundedCornerShape(12.dp),
-                            modifier = Modifier.fillMaxWidth()
+                            shape = RoundedCornerShape(999.dp),
+                            border = BorderStroke(1.dp, ToolboxPalette.Divider),
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = ToolboxPalette.TextPrimary),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(46.dp)
                         ) {
-                            Text("Save Location")
+                            Text("Save Location", fontWeight = FontWeight.Medium)
                         }
                     }
                 }
+
+                HowItWorksCard(
+                    text = "Uses Android's official mock location provider API through a transparent foreground service. Apps can always see that coordinates are mocked when checking the mock flag."
+                )
+
+                ToolboxTipRow(
+                    text = "Tap anywhere on the map or search a landmark to auto-fill latitude and longitude, then save favorites for quick reuse."
+                )
             }
             1 -> {
-                Card(
-                    shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+                Surface(
+                    shape = RoundedCornerShape(20.dp),
+                    color = ToolboxPalette.CardSurface,
+                    border = BorderStroke(1.dp, ToolboxPalette.Divider),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(
-                        modifier = Modifier.padding(14.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Text(
                             text = "Route simulation engine ready",
-                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold)
+                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                            color = ToolboxPalette.TextPrimary
                         )
+                        HorizontalDivider(color = ToolboxPalette.Divider)
                         Text(
                             text = "Progress: ${(state.routeProgress * 100).toInt()}% • Bearing: ${state.bearingDegrees.toInt()}° • ETA: ${state.remainingSeconds}s",
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = ToolboxPalette.TextSecondary
                         )
                     }
                 }
             }
             else -> {
                 if (savedLocations.isEmpty()) {
-                    Card(
-                        shape = RoundedCornerShape(16.dp),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+                    Surface(
+                        shape = RoundedCornerShape(20.dp),
+                        color = ToolboxPalette.CardSurface,
+                        border = BorderStroke(1.dp, ToolboxPalette.Divider),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Text(
                             text = "No saved locations yet. Save coordinates from the Fixed tab to reuse them here.",
                             style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(14.dp)
+                            color = ToolboxPalette.TextMuted,
+                            modifier = Modifier.padding(16.dp)
                         )
                     }
                 } else {
@@ -577,19 +713,24 @@ fun LocationSimulationScreen(
                                 labelText = item.name
                                 selectedTab = 0
                             },
-                            shape = RoundedCornerShape(14.dp),
-                            color = MaterialTheme.colorScheme.surfaceContainerLow,
+                            shape = RoundedCornerShape(20.dp),
+                            color = ToolboxPalette.CardSurface,
+                            border = BorderStroke(1.dp, ToolboxPalette.Divider),
                             modifier = Modifier.fillMaxWidth()
                         ) {
-                            Column(modifier = Modifier.padding(14.dp)) {
+                            Column(
+                                modifier = Modifier.padding(14.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
                                 Text(
                                     text = item.name,
-                                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Medium)
+                                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Medium),
+                                    color = ToolboxPalette.TextPrimary
                                 )
                                 Text(
                                     text = "${"%.5f".format(item.coordinate.latitude)}, ${"%.5f".format(item.coordinate.longitude)}",
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    color = ToolboxPalette.TextSecondary
                                 )
                             }
                         }
@@ -597,7 +738,7 @@ fun LocationSimulationScreen(
                 }
             }
         }
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(20.dp))
     }
 }
 
@@ -614,7 +755,6 @@ private fun openDeveloperOptions(context: Context) {
         runCatching { context.startActivity(fallback) }
     }
 }
-
 
 private class OsmMapBridge(
     private val webView: WebView,
@@ -645,7 +785,7 @@ private fun OsmMapPickerCard(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT
             )
-            setBackgroundColor(android.graphics.Color.parseColor("#E8ECEF"))
+            setBackgroundColor(android.graphics.Color.parseColor("#1C1C20"))
             settings.javaScriptEnabled = true
             settings.domStorageEnabled = true
             settings.cacheMode = WebSettings.LOAD_DEFAULT
@@ -701,16 +841,17 @@ private fun OsmMapPickerCard(
         }
     }
 
-    Card(
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+    Surface(
+        shape = RoundedCornerShape(20.dp),
+        color = ToolboxPalette.CardSurface,
+        border = BorderStroke(1.dp, ToolboxPalette.Divider),
         modifier = Modifier.fillMaxWidth()
     ) {
-        Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(
                 text = "Tap map to pick coordinates (OpenStreetMap)",
                 style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = ToolboxPalette.TextSecondary,
                 modifier = Modifier.padding(horizontal = 4.dp)
             )
             AndroidView(
@@ -718,7 +859,7 @@ private fun OsmMapPickerCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(260.dp)
-                    .clip(RoundedCornerShape(12.dp))
+                    .clip(RoundedCornerShape(14.dp))
             )
         }
     }
@@ -781,7 +922,7 @@ private fun buildLeafletHtml(initialLat: Double, initialLon: Double, showMarker:
           <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
           <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
           <style>
-            html, body, #map { height: 100vh; min-height: 260px; width: 100%; margin: 0; padding: 0; background: #e8ecef; }
+            html, body, #map { height: 100vh; min-height: 260px; width: 100%; margin: 0; padding: 0; background: #1c1c20; }
           </style>
         </head>
         <body>
@@ -790,7 +931,7 @@ private fun buildLeafletHtml(initialLat: Double, initialLon: Double, showMarker:
           <script>
             function initOmniMap() {
               if (typeof L === 'undefined') {
-                document.getElementById('map').innerHTML = '<div style="padding:16px;font-family:sans-serif;color:#444;">Map library could not load. Check internet connection.</div>';
+                document.getElementById('map').innerHTML = '<div style="padding:16px;font-family:sans-serif;color:#a2a6ae;">Map library could not load. Check internet connection.</div>';
                 return;
               }
               var map = L.map('map', { zoomControl: true }).setView([$latStr, $lonStr], ${if (showMarker) 13 else 11});
@@ -798,20 +939,20 @@ private fun buildLeafletHtml(initialLat: Double, initialLon: Double, showMarker:
                 maxZoom: 19,
                 attribution: '&copy; OpenStreetMap'
               });
-              var carto = L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
+              var cartoDark = L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
                 maxZoom: 19,
                 subdomains: 'abcd',
                 attribution: '&copy; OpenStreetMap &copy; CARTO'
               });
               var switchedToOsm = false;
-              carto.on('tileerror', function() {
+              cartoDark.on('tileerror', function() {
                 if (!switchedToOsm) {
                   switchedToOsm = true;
-                  map.removeLayer(carto);
+                  map.removeLayer(cartoDark);
                   osm.addTo(map);
                 }
               });
-              carto.addTo(map);
+              cartoDark.addTo(map);
               var marker = null;
               function placeMarker(lat, lon) {
                 if (!marker) {

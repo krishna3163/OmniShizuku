@@ -12,7 +12,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.*
-import moe.shizuku.manager.ui.theme.OmniTokens
+import moe.shizuku.manager.labs.toolbox.HexSocketBadge
+import moe.shizuku.manager.labs.toolbox.ToolboxPalette
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -80,9 +81,20 @@ fun AutoDndScreen(
     )
 
     Scaffold(
+        containerColor = ToolboxPalette.BgCanvas,
         topBar = {
             TopAppBar(
-                title = { Column { Text("Auto DND (Zen Mode)"); Text("Configure DND automation where supported. Requires notification policy access.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1) } },
+                title = {
+                    Column {
+                        Text("Auto DND (Zen Mode)", color = ToolboxPalette.TextPrimary, fontWeight = FontWeight.SemiBold)
+                        Text(
+                            "Configure DND automation where supported. Requires notification policy access.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = ToolboxPalette.TextSecondary,
+                            maxLines = 1
+                        )
+                    }
+                },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back")
@@ -92,7 +104,13 @@ fun AutoDndScreen(
                     IconButton(onClick = { refresh() }) {
                         Icon(Icons.Outlined.Refresh, contentDescription = "Refresh")
                     }
-                }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = ToolboxPalette.BgCanvas,
+                    titleContentColor = ToolboxPalette.TextPrimary,
+                    navigationIconContentColor = ToolboxPalette.TextPrimary,
+                    actionIconContentColor = ToolboxPalette.TextPrimary
+                )
             )
         }
 
@@ -109,8 +127,8 @@ fun AutoDndScreen(
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(20.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainerLow,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
+                    color = ToolboxPalette.CardSurface,
+                    border = BorderStroke(1.dp, if (enabled) ToolboxPalette.PlugActiveBlueGrey else ToolboxPalette.Divider)
                 ) {
                     Row(
                         modifier = Modifier
@@ -118,30 +136,29 @@ fun AutoDndScreen(
                             .padding(16.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Surface(
-                            modifier = Modifier.size(40.dp),
-                            shape = CircleShape,
-                            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.18f)
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(Icons.Outlined.Bedtime, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
-                            }
-                        }
+                        HexSocketBadge(
+                            icon = Icons.Outlined.Bedtime,
+                            size = 42.dp,
+                            containerColor = if (enabled) ToolboxPalette.PlugActiveBlueGrey else ToolboxPalette.SocketHoleDark,
+                            contentColor = if (enabled) ToolboxPalette.PlugActiveLight else ToolboxPalette.TextSecondary
+                        )
                         Spacer(Modifier.width(12.dp))
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 "Auto DND Interruption Guard",
                                 fontWeight = FontWeight.Bold,
-                                fontSize = 15.sp
+                                fontSize = 15.sp,
+                                color = ToolboxPalette.TextPrimary
                             )
                             Spacer(Modifier.height(2.dp))
                             Text(
                                 "Active Zen State: ${zenModeNames[currentZen] ?: "Mode $currentZen"}",
                                 fontSize = 12.sp,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                color = ToolboxPalette.TextSecondary
                             )
                         }
                         Switch(
+                            colors = dndSwitchColors(),
                             checked = enabled,
                             onCheckedChange = { checked ->
                                 enabled = checked
@@ -157,18 +174,18 @@ fun AutoDndScreen(
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(20.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainerLow,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
+                    color = ToolboxPalette.CardSurface,
+                    border = BorderStroke(1.dp, if (scheduleEnabled) ToolboxPalette.PlugActiveBlueGrey else ToolboxPalette.Divider)
                 ) {
                     Column(modifier = Modifier.padding(16.dp)) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Icon(Icons.Outlined.EventAvailable, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
+                            Icon(Icons.Outlined.EventAvailable, contentDescription = null, tint = ToolboxPalette.TextSecondary, modifier = Modifier.size(20.dp))
                             Spacer(Modifier.width(10.dp))
                             Column(modifier = Modifier.weight(1f)) {
-                                Text("DND Schedule", fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                                Text("DND Schedule", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = ToolboxPalette.TextPrimary)
                                 Text(
                                     if (scheduleEnabled && scheduleDays != 0) {
                                         "Window ${formatMinuteOfDay(scheduleStart)} - ${formatMinuteOfDay(scheduleEnd)}"
@@ -176,10 +193,11 @@ fun AutoDndScreen(
                                         "Apply the DND profile on the selected days"
                                     },
                                     fontSize = 12.sp,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    color = ToolboxPalette.TextSecondary
                                 )
                             }
                             Switch(
+                                colors = dndSwitchColors(),
                                 checked = scheduleEnabled,
                                 onCheckedChange = { checked ->
                                     scheduleEnabled = checked
@@ -198,7 +216,7 @@ fun AutoDndScreen(
                                 Surface(
                                     modifier = Modifier.weight(1f),
                                     shape = RoundedCornerShape(10.dp),
-                                    color = if (selected && scheduleEnabled) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
+                                    color = if (selected && scheduleEnabled) ToolboxPalette.ActivePillBg else ToolboxPalette.SocketHoleDark,
                                     onClick = {
                                         if (scheduleEnabled) {
                                             val updated = scheduleDays xor (1 shl bit)
@@ -213,7 +231,7 @@ fun AutoDndScreen(
                                             label,
                                             fontSize = 12.sp,
                                             fontWeight = FontWeight.SemiBold,
-                                            color = if (selected && scheduleEnabled) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
+                                            color = if (selected && scheduleEnabled) ToolboxPalette.ActivePillText else ToolboxPalette.TextSecondary
                                         )
                                     }
                                 }
@@ -224,6 +242,8 @@ fun AutoDndScreen(
 
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             OutlinedButton(
+                                border = BorderStroke(1.dp, ToolboxPalette.Divider),
+                                colors = ButtonDefaults.outlinedButtonColors(contentColor = ToolboxPalette.TextPrimary),
                                 onClick = {
                                     pickTime(scheduleStart) { picked ->
                                         scheduleStart = picked
@@ -240,6 +260,8 @@ fun AutoDndScreen(
                                 Text("Start ${formatMinuteOfDay(scheduleStart)}")
                             }
                             OutlinedButton(
+                                border = BorderStroke(1.dp, ToolboxPalette.Divider),
+                                colors = ButtonDefaults.outlinedButtonColors(contentColor = ToolboxPalette.TextPrimary),
                                 onClick = {
                                     pickTime(scheduleEnd) { picked ->
                                         scheduleEnd = picked
@@ -264,8 +286,8 @@ fun AutoDndScreen(
                             if (activeNow) "Inside the window now · DND profile is applied"
                             else "Outside the window · normal interruptions are restored",
                             fontSize = 12.sp,
-                            color = if (activeNow) MaterialTheme.colorScheme.primary
-                            else MaterialTheme.colorScheme.onSurfaceVariant
+                            color = if (activeNow) ToolboxPalette.SwitchOrange
+                            else ToolboxPalette.TextSecondary
                         )
                     }
                 }
@@ -276,16 +298,17 @@ fun AutoDndScreen(
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(20.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainerLow,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
+                    color = ToolboxPalette.CardSurface,
+                    border = BorderStroke(1.dp, ToolboxPalette.Divider)
                 ) {
                     Column(modifier = Modifier.padding(16.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Icon(Icons.Outlined.DoNotDisturbOn, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
+                            Icon(Icons.Outlined.DoNotDisturbOn, contentDescription = null, tint = ToolboxPalette.TextSecondary, modifier = Modifier.size(18.dp))
                             Text(
                                 "Triggered DND Profile",
                                 fontWeight = FontWeight.Bold,
-                                fontSize = 15.sp
+                                fontSize = 15.sp,
+                                color = ToolboxPalette.TextPrimary
                             )
                         }
                         Spacer(Modifier.height(8.dp))
@@ -306,6 +329,10 @@ fun AutoDndScreen(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 RadioButton(
+                                    colors = RadioButtonDefaults.colors(
+                                        selectedColor = ToolboxPalette.SwitchOrange,
+                                        unselectedColor = ToolboxPalette.TextMuted
+                                    ),
                                     selected = targetZen == mode,
                                     onClick = {
                                         targetZen = mode
@@ -314,8 +341,8 @@ fun AutoDndScreen(
                                 )
                                 Spacer(Modifier.width(8.dp))
                                 Column {
-                                    Text(title, fontSize = 14.sp, fontWeight = FontWeight.Medium)
-                                    Text(subtitle, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text(title, fontSize = 14.sp, fontWeight = FontWeight.Medium, color = ToolboxPalette.TextPrimary)
+                                    Text(subtitle, fontSize = 12.sp, color = ToolboxPalette.TextSecondary)
                                 }
                             }
                         }
@@ -324,6 +351,10 @@ fun AutoDndScreen(
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Button(
                                 shape = RoundedCornerShape(999.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = ToolboxPalette.ActivePillBg,
+                                    contentColor = ToolboxPalette.ActivePillText
+                                ),
                                 onClick = {
                                     scope.launch {
                                         val ok = AutoDndManager.setZenMode(targetZen)
@@ -342,6 +373,8 @@ fun AutoDndScreen(
 
                             OutlinedButton(
                                 shape = RoundedCornerShape(999.dp),
+                                border = BorderStroke(1.dp, ToolboxPalette.Divider),
+                                colors = ButtonDefaults.outlinedButtonColors(contentColor = ToolboxPalette.TextPrimary),
                                 onClick = {
                                     scope.launch {
                                         val ok = AutoDndManager.setZenMode(0)
@@ -368,13 +401,14 @@ fun AutoDndScreen(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Icon(Icons.Outlined.SportsEsports, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
+                    Icon(Icons.Outlined.SportsEsports, contentDescription = null, tint = ToolboxPalette.TextSecondary, modifier = Modifier.size(20.dp))
                     Spacer(Modifier.width(10.dp))
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("Trigger Apps", fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                        Text("(Games, Camera, Navigation)", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("Trigger Apps", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = ToolboxPalette.TextPrimary)
+                        Text("(Games, Camera, Navigation)", fontSize = 12.sp, color = ToolboxPalette.TextSecondary)
                     }
                     Switch(
+                        colors = dndSwitchColors(),
                         checked = appRules,
                         onCheckedChange = { checked ->
                             appRules = checked
@@ -386,7 +420,7 @@ fun AutoDndScreen(
                 Text(
                     "App rules need the Essentials accessibility service to see the foreground app.",
                     fontSize = 11.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = ToolboxPalette.TextSecondary
                 )
             }
 
@@ -395,14 +429,27 @@ fun AutoDndScreen(
                     OutlinedTextField(
                         value = newAppPkg,
                         onValueChange = { newAppPkg = it },
-                        placeholder = { Text("Package (e.g. com.dts.freefireth)") },
+                        placeholder = { Text("Package (e.g. com.dts.freefireth)", color = ToolboxPalette.TextMuted) },
                         shape = RoundedCornerShape(14.dp),
                         modifier = Modifier.weight(1f),
-                        singleLine = true
+                        singleLine = true,
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = ToolboxPalette.PlugActiveBlueGrey,
+                            unfocusedBorderColor = ToolboxPalette.Divider,
+                            focusedTextColor = ToolboxPalette.TextPrimary,
+                            unfocusedTextColor = ToolboxPalette.TextPrimary,
+                            cursorColor = ToolboxPalette.SwitchOrange,
+                            focusedContainerColor = ToolboxPalette.SocketHoleDark,
+                            unfocusedContainerColor = ToolboxPalette.SocketHoleDark
+                        )
                     )
                     Spacer(Modifier.width(8.dp))
                     FilledTonalButton(
                         shape = RoundedCornerShape(999.dp),
+                        colors = ButtonDefaults.filledTonalButtonColors(
+                            containerColor = ToolboxPalette.ActivePillBg,
+                            contentColor = ToolboxPalette.ActivePillText
+                        ),
                         onClick = {
                             if (newAppPkg.isNotBlank()) {
                                 val updated = selectedApps + newAppPkg.trim()
@@ -422,8 +469,9 @@ fun AutoDndScreen(
             items(selectedApps.toList(), key = { it }) { pkg ->
                 Card(
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(8.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+                    shape = RoundedCornerShape(14.dp),
+                    colors = CardDefaults.cardColors(containerColor = ToolboxPalette.CardSurface),
+                    border = BorderStroke(1.dp, ToolboxPalette.Divider)
                 ) {
                     Row(
                         modifier = Modifier
@@ -432,7 +480,7 @@ fun AutoDndScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Text(pkg, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                        Text(pkg, fontSize = 14.sp, fontWeight = FontWeight.Medium, color = ToolboxPalette.TextPrimary)
                         IconButton(
                             onClick = {
                                 val updated = selectedApps - pkg
@@ -440,7 +488,7 @@ fun AutoDndScreen(
                                 AutoDndManager.setTargetApps(context, updated)
                             }
                         ) {
-                            Icon(Icons.Outlined.Delete, contentDescription = "Remove")
+                            Icon(Icons.Outlined.Delete, contentDescription = "Remove", tint = ToolboxPalette.SwitchOrange)
                         }
                     }
                 }
@@ -451,3 +499,13 @@ fun AutoDndScreen(
 
 private fun formatMinuteOfDay(minuteOfDay: Int): String =
     String.format("%02d:%02d", minuteOfDay / 60, minuteOfDay % 60)
+
+@Composable
+private fun dndSwitchColors() = SwitchDefaults.colors(
+    checkedThumbColor = ToolboxPalette.ActivePillBg,
+    checkedTrackColor = ToolboxPalette.SwitchOrange,
+    checkedBorderColor = ToolboxPalette.SwitchOrange,
+    uncheckedThumbColor = ToolboxPalette.TextMuted,
+    uncheckedTrackColor = ToolboxPalette.SwitchOff,
+    uncheckedBorderColor = ToolboxPalette.Divider
+)

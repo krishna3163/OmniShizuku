@@ -41,8 +41,10 @@ import moe.shizuku.manager.ui.component.appendHistorySample
 import moe.shizuku.manager.essentials.protection.BatteryProtectionManager
 import moe.shizuku.manager.essentials.protection.DeviceBatteryProfile
 import moe.shizuku.manager.essentials.protection.UniversalBatteryProtectionCard
-import moe.shizuku.manager.ui.compose.SlidingPillFilterChipRow
-import moe.shizuku.manager.ui.compose.SlidingPillTabBar
+import moe.shizuku.manager.labs.toolbox.HowItWorksCard
+import moe.shizuku.manager.labs.toolbox.ToolboxPalette
+import moe.shizuku.manager.labs.toolbox.ToolboxSegmentedRow
+import moe.shizuku.manager.labs.toolbox.ToolboxTipRow
 import moe.shizuku.manager.ui.theme.OmniDesignTokens
 import com.sameerasw.essentials.utils.DeviceUtils
 import com.sameerasw.essentials.utils.battery.BatteryInfoUtil
@@ -153,20 +155,36 @@ fun BatteryCenterScreen(
     if (showInfoDialog) {
         AlertDialog(
             onDismissRequest = { showInfoDialog = false },
+            containerColor = ToolboxPalette.CardSurfaceElevated,
+            titleContentColor = ToolboxPalette.TextPrimary,
+            textContentColor = ToolboxPalette.TextSecondary,
             title = { Text("Battery Center & Guard") },
             text = {
                 Text("Health, charging telemetry and guard alerts.\n\nNotifications plus the actions this phone allows: the Pixel charging limit and battery saver. Other charging controls need hardware support, and the guard does not pretend to have them.")
             },
             confirmButton = {
-                TextButton(onClick = { showInfoDialog = false }) { Text("OK") }
+                TextButton(onClick = { showInfoDialog = false }) { Text("OK", color = ToolboxPalette.ActivePillBg) }
             }
         )
     }
 
     Scaffold(
+        containerColor = ToolboxPalette.BgCanvas,
         topBar = {
             TopAppBar(
-                title = { Text("Battery Center & Guard", fontWeight = FontWeight.Bold, fontSize = 18.sp) },
+                title = {
+                    Text(
+                        "Battery Center",
+                        color = ToolboxPalette.TextPrimary,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 18.sp
+                    )
+                },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = ToolboxPalette.BgCanvas,
+                    navigationIconContentColor = ToolboxPalette.TextPrimary,
+                    actionIconContentColor = ToolboxPalette.TextSecondary
+                ),
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back")
@@ -193,16 +211,23 @@ fun BatteryCenterScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                .background(ToolboxPalette.BgCanvas)
                 .padding(innerPadding)
         ) {
-            SlidingPillTabBar(
-                tabs = listOf("Overview", "Charging", "Apps", "Health"),
-                selectedIndex = selectedTab,
-                onTabSelected = { selectedTab = it },
+            Surface(
+                shape = RoundedCornerShape(20.dp),
+                color = ToolboxPalette.CardSurface,
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp, vertical = 8.dp)
-            )
+            ) {
+                ToolboxSegmentedRow(
+                    options = listOf("Overview", "Charging", "Apps", "Health"),
+                    selectedIndex = selectedTab,
+                    onSelect = { selectedTab = it },
+                    modifier = Modifier.padding(4.dp)
+                )
+            }
             LazyColumn(
                 modifier = Modifier
                     .fillMaxSize()
@@ -365,8 +390,8 @@ fun BatteryCenterScreen(
                         }
                         item {
                             Card(
-                                shape = RoundedCornerShape(20.dp),
-                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+                                shape = RoundedCornerShape(24.dp),
+                                colors = CardDefaults.cardColors(containerColor = ToolboxPalette.CardSurface),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Column(
@@ -400,10 +425,20 @@ fun BatteryCenterScreen(
                                     Text(
                                         "Tracked: ${sessions.size} charge sessions (max 40) · ${drain.samples} readings (max 200). Health is shown when published by kernel.",
                                         style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        color = ToolboxPalette.TextMuted
                                     )
                                 }
                             }
+                        }
+                        item {
+                            HowItWorksCard(
+                                text = "Live telemetry reads BatteryManager voltage, current, temperature, and kernel properties every 1.5s while this screen is open. Background guard checks run roughly every 15 minutes via WorkManager to track drain rates and charge sessions."
+                            )
+                        }
+                        item {
+                            ToolboxTipRow(
+                                text = "Keeping daily charge limits between 80%–85% and avoiding sustained temperatures above 42 °C reduces long-term lithium-ion wear."
+                            )
                         }
                     }
                 }
@@ -595,8 +630,8 @@ private fun TelemetryCard(
     currentHistory: List<Float>
 ) {
     Card(
-        shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+        shape = RoundedCornerShape(24.dp),
+        colors = CardDefaults.cardColors(containerColor = ToolboxPalette.CardSurface),
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(
@@ -725,8 +760,8 @@ private fun GuardCard(
     onAlertOvernight: (Boolean) -> Unit
 ) {
     Card(
-        shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+        shape = RoundedCornerShape(24.dp),
+        colors = CardDefaults.cardColors(containerColor = ToolboxPalette.CardSurface),
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(
@@ -746,13 +781,22 @@ private fun GuardCard(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-                Switch(checked = enabled, onCheckedChange = onEnabled)
+                Switch(
+                    checked = enabled,
+                    onCheckedChange = onEnabled,
+                    colors = SwitchDefaults.colors(
+                        checkedThumbColor = ToolboxPalette.TextPrimary,
+                        checkedTrackColor = ToolboxPalette.SwitchOrange,
+                        uncheckedThumbColor = ToolboxPalette.TextSecondary,
+                        uncheckedTrackColor = ToolboxPalette.SwitchOff
+                    )
+                )
             }
 
-            SlidingPillFilterChipRow(
-                chips = listOf("Alert only", "Protection"),
+            ToolboxSegmentedRow(
+                options = listOf("Alert only", "Protection"),
                 selectedIndex = if (mode == GuardMode.ALERT) 0 else 1,
-                onChipSelected = { idx ->
+                onSelect = { idx ->
                     onMode(if (idx == 0) GuardMode.ALERT else GuardMode.PROTECTION)
                 }
             )
@@ -819,8 +863,8 @@ private fun AnalyticsCard(
     onClear: () -> Unit
 ) {
     Card(
-        shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+        shape = RoundedCornerShape(24.dp),
+        colors = CardDefaults.cardColors(containerColor = ToolboxPalette.CardSurface),
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(
@@ -925,8 +969,8 @@ private fun BatterySparkTile(
     Surface(
         modifier = modifier,
         shape = RoundedCornerShape(14.dp),
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
+        color = ToolboxPalette.CardSurfaceElevated,
+        border = BorderStroke(1.dp, ToolboxPalette.Divider)
     ) {
         Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(
@@ -978,8 +1022,8 @@ private fun ProtectionCard(
     onChargeLimit: (Boolean) -> Unit
 ) {
     Card(
-        shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+        shape = RoundedCornerShape(24.dp),
+        colors = CardDefaults.cardColors(containerColor = ToolboxPalette.CardSurface),
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(
@@ -1046,7 +1090,12 @@ private fun SliderSetting(
             onValueChange = { onChange(it.toInt()) },
             valueRange = from..to,
             steps = steps,
-            enabled = enabled
+            enabled = enabled,
+            colors = SliderDefaults.colors(
+                thumbColor = ToolboxPalette.ActivePillBg,
+                activeTrackColor = ToolboxPalette.SwitchOrange,
+                inactiveTrackColor = ToolboxPalette.CardSurfaceElevated
+            )
         )
     }
 }
@@ -1072,7 +1121,17 @@ private fun SwitchSetting(
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
-        Switch(checked = checked, onCheckedChange = onChange, enabled = enabled)
+        Switch(
+            checked = checked,
+            onCheckedChange = onChange,
+            enabled = enabled,
+            colors = SwitchDefaults.colors(
+                checkedThumbColor = ToolboxPalette.TextPrimary,
+                checkedTrackColor = ToolboxPalette.SwitchOrange,
+                uncheckedThumbColor = ToolboxPalette.TextSecondary,
+                uncheckedTrackColor = ToolboxPalette.SwitchOff
+            )
+        )
     }
 }
 
@@ -1122,7 +1181,7 @@ private fun BypassChargingCard(stats: RealBatteryStats) {
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(24.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
+        colors = CardDefaults.cardColors(containerColor = ToolboxPalette.CardSurface)
     ) {
         Column(
             modifier = Modifier.padding(16.dp),
@@ -1168,6 +1227,12 @@ private fun BypassChargingCard(stats: RealBatteryStats) {
                 Switch(
                     checked = bypassState.enabled,
                     enabled = bypassState.supported && !busy,
+                    colors = SwitchDefaults.colors(
+                        checkedThumbColor = ToolboxPalette.TextPrimary,
+                        checkedTrackColor = ToolboxPalette.SwitchOrange,
+                        uncheckedThumbColor = ToolboxPalette.TextSecondary,
+                        uncheckedTrackColor = ToolboxPalette.SwitchOff
+                    ),
                     onCheckedChange = { enable ->
                         scope.launch {
                             busy = true

@@ -93,7 +93,14 @@ import moe.shizuku.manager.install.AppInstall
 import moe.shizuku.manager.install.PackageInspect
 import moe.shizuku.manager.ui.component.PillButton
 import moe.shizuku.manager.ui.component.ScrollToTopButton
-import moe.shizuku.manager.ui.component.SegmentedCard
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CheckboxDefaults
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.TopAppBarDefaults
+import moe.shizuku.manager.labs.toolbox.ToolboxPalette
 import moe.shizuku.manager.ui.component.SegmentedColumn
 import moe.shizuku.manager.ui.component.SegmentedListItem
 
@@ -407,10 +414,16 @@ fun InstallerScreen(path: String?, bottomPadding: Dp, onBack: () -> Unit) {
         }
     }
 
-    Column(modifier = Modifier.fillMaxSize()) {
+    Column(modifier = Modifier.fillMaxSize().background(ToolboxPalette.BgCanvas)) {
         TopAppBar(
             title = { Text("APK Installer Lab") },
             windowInsets = WindowInsets(0.dp, 0.dp, 0.dp, 0.dp),
+            colors = TopAppBarDefaults.topAppBarColors(
+                containerColor = ToolboxPalette.BgCanvas,
+                titleContentColor = ToolboxPalette.TextPrimary,
+                navigationIconContentColor = ToolboxPalette.TextPrimary,
+                actionIconContentColor = ToolboxPalette.TextPrimary
+            ),
             navigationIcon = {
                 IconButton(onClick = onBack) {
                     Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
@@ -445,7 +458,7 @@ fun InstallerScreen(path: String?, bottomPadding: Dp, onBack: () -> Unit) {
             ) {
             item {
                 val activeBackendInfo = backends.firstOrNull { it.backend == activeProfile.backend }
-                SegmentedCard {
+                Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), color = ToolboxPalette.CardSurface, border = BorderStroke(1.dp, ToolboxPalette.Divider)) {
                     Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -454,7 +467,7 @@ fun InstallerScreen(path: String?, bottomPadding: Dp, onBack: () -> Unit) {
                         ) {
                             Column(Modifier.weight(1f)) {
                                 Text("Profile: ${activeProfile.name}", style = MaterialTheme.typography.titleSmall)
-                                Text(activeProfile.description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(activeProfile.description, style = MaterialTheme.typography.bodySmall, color = ToolboxPalette.TextSecondary)
                             }
                             TextButton(onClick = { showProfileEditor = true }) { Text("Save / Edit") }
                         }
@@ -469,7 +482,19 @@ fun InstallerScreen(path: String?, bottomPadding: Dp, onBack: () -> Unit) {
                                         activeProfile = prof
                                         InstallProfileStore.setActive(context, prof.id)
                                     },
-                                    label = { Text(prof.name) }
+                                    label = { Text(prof.name) },
+                                    colors = FilterChipDefaults.filterChipColors(
+                                        selectedContainerColor = ToolboxPalette.ActivePillBg,
+                                        selectedLabelColor = ToolboxPalette.ActivePillText,
+                                        containerColor = ToolboxPalette.SocketHoleDark,
+                                        labelColor = ToolboxPalette.TextSecondary
+                                    ),
+                                    border = FilterChipDefaults.filterChipBorder(
+                                        enabled = true,
+                                        selected = prof.id == activeProfile.id,
+                                        borderColor = ToolboxPalette.Divider,
+                                        selectedBorderColor = ToolboxPalette.ActivePillBg
+                                    )
                                 )
                             }
                         }
@@ -486,14 +511,26 @@ fun InstallerScreen(path: String?, bottomPadding: Dp, onBack: () -> Unit) {
                                         activeProfile = activeProfile.copy(backend = mode)
                                         InstallProfileStore.saveProfile(context, activeProfile)
                                     },
-                                    label = { Text(if (avail?.available == true) mode.title else "${mode.title} (Unavailable)") }
+                                    label = { Text(if (avail?.available == true) mode.title else "${mode.title} (Unavailable)") },
+                                    colors = FilterChipDefaults.filterChipColors(
+                                        selectedContainerColor = ToolboxPalette.ActivePillBg,
+                                        selectedLabelColor = ToolboxPalette.ActivePillText,
+                                        containerColor = ToolboxPalette.SocketHoleDark,
+                                        labelColor = ToolboxPalette.TextSecondary
+                                    ),
+                                    border = FilterChipDefaults.filterChipBorder(
+                                        enabled = true,
+                                        selected = activeProfile.backend == mode,
+                                        borderColor = ToolboxPalette.Divider,
+                                        selectedBorderColor = ToolboxPalette.ActivePillBg
+                                    )
                                 )
                             }
                         }
                         if (activeBackendInfo != null && !activeBackendInfo.available) {
                             Surface(
                                 shape = androidx.compose.foundation.shape.RoundedCornerShape(10.dp),
-                                color = MaterialTheme.colorScheme.errorContainer
+                                color = ToolboxPalette.SwitchOrange.copy(alpha = 0.16f)
                             ) {
                                 Row(
                                     modifier = Modifier.fillMaxWidth().padding(10.dp),
@@ -503,7 +540,7 @@ fun InstallerScreen(path: String?, bottomPadding: Dp, onBack: () -> Unit) {
                                     Text(
                                         activeBackendInfo.reason,
                                         style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onErrorContainer,
+                                        color = ToolboxPalette.TextPrimary,
                                         modifier = Modifier.weight(1f)
                                     )
                                     if (activeProfile.backend == InstallBackendMode.STANDARD && !InstallExecutionEngine.canInstallUnknownApps(context)) {
@@ -518,7 +555,7 @@ fun InstallerScreen(path: String?, bottomPadding: Dp, onBack: () -> Unit) {
                 }
             }
             item {
-                SegmentedCard {
+                Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), color = ToolboxPalette.CardSurface, border = BorderStroke(1.dp, ToolboxPalette.Divider)) {
                     SegmentedListItem(
                         headlineContent = {
                             Text(
@@ -589,7 +626,7 @@ fun InstallerScreen(path: String?, bottomPadding: Dp, onBack: () -> Unit) {
 
             if (batchQueue.isNotEmpty()) {
                 item {
-                    SegmentedCard {
+                    Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), color = ToolboxPalette.CardSurface, border = BorderStroke(1.dp, ToolboxPalette.Divider)) {
                         Column(
                             modifier = Modifier.padding(16.dp),
                             verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -602,7 +639,7 @@ fun InstallerScreen(path: String?, bottomPadding: Dp, onBack: () -> Unit) {
                                 Text(
                                     stringResource(R.string.install_bulk_limit, MAX_BATCH_INSTALLS),
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.error
+                                    color = ToolboxPalette.SwitchOrange
                                 )
                             }
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -622,7 +659,12 @@ fun InstallerScreen(path: String?, bottomPadding: Dp, onBack: () -> Unit) {
                                         enabled = !batchRunning,
                                         onCheckedChange = {
                                             batchSelected = if (checked) batchSelected - index else batchSelected + index
-                                        }
+                                        },
+                                        colors = CheckboxDefaults.colors(
+                                            checkedColor = ToolboxPalette.SwitchOrange,
+                                            uncheckedColor = ToolboxPalette.TextMuted,
+                                            checkmarkColor = ToolboxPalette.ActivePillBg
+                                        )
                                     )
                                     Text(
                                         text = if (batchRunning && batchCurrent == index + 1) {
@@ -631,7 +673,7 @@ fun InstallerScreen(path: String?, bottomPadding: Dp, onBack: () -> Unit) {
                                             name
                                         },
                                         style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        color = ToolboxPalette.TextSecondary
                                     )
                                 }
                             }
@@ -661,7 +703,7 @@ fun InstallerScreen(path: String?, bottomPadding: Dp, onBack: () -> Unit) {
                                         stringResource(R.string.install_bulk_failed, entry.name)
                                     },
                                     style = MaterialTheme.typography.labelLarge,
-                                    color = if (success) OmniTokens.brandPrimary() else MaterialTheme.colorScheme.error
+                                    color = if (success) OmniTokens.brandPrimary() else ToolboxPalette.SwitchOrange
                                 )
                                 if (!success) {
                                     val message = (entry.outcome as? AppInstall.Outcome.Failed)?.message.orEmpty()
@@ -673,7 +715,7 @@ fun InstallerScreen(path: String?, bottomPadding: Dp, onBack: () -> Unit) {
                                         detail,
                                         style = MaterialTheme.typography.bodySmall,
                                         fontFamily = FontFamily.Monospace,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        color = ToolboxPalette.TextSecondary
                                     )
                                 }
                             }
@@ -683,7 +725,7 @@ fun InstallerScreen(path: String?, bottomPadding: Dp, onBack: () -> Unit) {
             }
 
             item {
-                SegmentedCard {
+                Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), color = ToolboxPalette.CardSurface, border = BorderStroke(1.dp, ToolboxPalette.Divider)) {
                     SegmentedColumn {
                         Toggle(
                             R.string.install_replace,
@@ -740,7 +782,7 @@ fun InstallerScreen(path: String?, bottomPadding: Dp, onBack: () -> Unit) {
             }
 
             item {
-                SegmentedCard {
+                Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), color = ToolboxPalette.CardSurface, border = BorderStroke(1.dp, ToolboxPalette.Divider)) {
                     SegmentedColumn {
                         Choice(
                             R.string.install_user,
@@ -766,7 +808,7 @@ fun InstallerScreen(path: String?, bottomPadding: Dp, onBack: () -> Unit) {
             }
 
             item {
-                SegmentedCard {
+                Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), color = ToolboxPalette.CardSurface, border = BorderStroke(1.dp, ToolboxPalette.Divider)) {
                     Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -808,7 +850,19 @@ fun InstallerScreen(path: String?, bottomPadding: Dp, onBack: () -> Unit) {
                                             activeProfile = activeProfile.copy(installMode = InstallUiMode.SESSION)
                                             InstallProfileStore.saveProfile(context, activeProfile)
                                         },
-                                        label = { Text("Session Mode") }
+                                        label = { Text("Session Mode") },
+                                        colors = FilterChipDefaults.filterChipColors(
+                                            selectedContainerColor = ToolboxPalette.ActivePillBg,
+                                            selectedLabelColor = ToolboxPalette.ActivePillText,
+                                            containerColor = ToolboxPalette.SocketHoleDark,
+                                            labelColor = ToolboxPalette.TextSecondary
+                                        ),
+                                        border = FilterChipDefaults.filterChipBorder(
+                                            enabled = true,
+                                            selected = activeProfile.installMode == InstallUiMode.SESSION,
+                                            borderColor = ToolboxPalette.Divider,
+                                            selectedBorderColor = ToolboxPalette.ActivePillBg
+                                        )
                                     )
                                     FilterChip(
                                         selected = activeProfile.installMode == InstallUiMode.DIALOG,
@@ -816,7 +870,19 @@ fun InstallerScreen(path: String?, bottomPadding: Dp, onBack: () -> Unit) {
                                             activeProfile = activeProfile.copy(installMode = InstallUiMode.DIALOG)
                                             InstallProfileStore.saveProfile(context, activeProfile)
                                         },
-                                        label = { Text("Dialog Mode") }
+                                        label = { Text("Dialog Mode") },
+                                        colors = FilterChipDefaults.filterChipColors(
+                                            selectedContainerColor = ToolboxPalette.ActivePillBg,
+                                            selectedLabelColor = ToolboxPalette.ActivePillText,
+                                            containerColor = ToolboxPalette.SocketHoleDark,
+                                            labelColor = ToolboxPalette.TextSecondary
+                                        ),
+                                        border = FilterChipDefaults.filterChipBorder(
+                                            enabled = true,
+                                            selected = activeProfile.installMode == InstallUiMode.DIALOG,
+                                            borderColor = ToolboxPalette.Divider,
+                                            selectedBorderColor = ToolboxPalette.ActivePillBg
+                                        )
                                     )
                                     FilterChip(
                                         selected = activeProfile.autoDeleteSource,
@@ -824,7 +890,19 @@ fun InstallerScreen(path: String?, bottomPadding: Dp, onBack: () -> Unit) {
                                             activeProfile = activeProfile.copy(autoDeleteSource = !activeProfile.autoDeleteSource)
                                             InstallProfileStore.saveProfile(context, activeProfile)
                                         },
-                                        label = { Text("Auto-Delete APK") }
+                                        label = { Text("Auto-Delete APK") },
+                                        colors = FilterChipDefaults.filterChipColors(
+                                            selectedContainerColor = ToolboxPalette.ActivePillBg,
+                                            selectedLabelColor = ToolboxPalette.ActivePillText,
+                                            containerColor = ToolboxPalette.SocketHoleDark,
+                                            labelColor = ToolboxPalette.TextSecondary
+                                        ),
+                                        border = FilterChipDefaults.filterChipBorder(
+                                            enabled = true,
+                                            selected = activeProfile.autoDeleteSource,
+                                            borderColor = ToolboxPalette.Divider,
+                                            selectedBorderColor = ToolboxPalette.ActivePillBg
+                                        )
                                     )
                                     FilterChip(
                                         selected = activeProfile.manualDexOpt,
@@ -832,7 +910,19 @@ fun InstallerScreen(path: String?, bottomPadding: Dp, onBack: () -> Unit) {
                                             activeProfile = activeProfile.copy(manualDexOpt = !activeProfile.manualDexOpt)
                                             InstallProfileStore.saveProfile(context, activeProfile)
                                         },
-                                        label = { Text("Manual DexOpt") }
+                                        label = { Text("Manual DexOpt") },
+                                        colors = FilterChipDefaults.filterChipColors(
+                                            selectedContainerColor = ToolboxPalette.ActivePillBg,
+                                            selectedLabelColor = ToolboxPalette.ActivePillText,
+                                            containerColor = ToolboxPalette.SocketHoleDark,
+                                            labelColor = ToolboxPalette.TextSecondary
+                                        ),
+                                        border = FilterChipDefaults.filterChipBorder(
+                                            enabled = true,
+                                            selected = activeProfile.manualDexOpt,
+                                            borderColor = ToolboxPalette.Divider,
+                                            selectedBorderColor = ToolboxPalette.ActivePillBg
+                                        )
                                     )
                                     FilterChip(
                                         selected = activeProfile.selectAllSplitsDefault,
@@ -840,7 +930,19 @@ fun InstallerScreen(path: String?, bottomPadding: Dp, onBack: () -> Unit) {
                                             activeProfile = activeProfile.copy(selectAllSplitsDefault = !activeProfile.selectAllSplitsDefault)
                                             InstallProfileStore.saveProfile(context, activeProfile)
                                         },
-                                        label = { Text("Select All Splits") }
+                                        label = { Text("Select All Splits") },
+                                        colors = FilterChipDefaults.filterChipColors(
+                                            selectedContainerColor = ToolboxPalette.ActivePillBg,
+                                            selectedLabelColor = ToolboxPalette.ActivePillText,
+                                            containerColor = ToolboxPalette.SocketHoleDark,
+                                            labelColor = ToolboxPalette.TextSecondary
+                                        ),
+                                        border = FilterChipDefaults.filterChipBorder(
+                                            enabled = true,
+                                            selected = activeProfile.selectAllSplitsDefault,
+                                            borderColor = ToolboxPalette.Divider,
+                                            selectedBorderColor = ToolboxPalette.ActivePillBg
+                                        )
                                     )
                                     FilterChip(
                                         selected = activeProfile.selectAllApksBatchDefault,
@@ -848,7 +950,19 @@ fun InstallerScreen(path: String?, bottomPadding: Dp, onBack: () -> Unit) {
                                             activeProfile = activeProfile.copy(selectAllApksBatchDefault = !activeProfile.selectAllApksBatchDefault)
                                             InstallProfileStore.saveProfile(context, activeProfile)
                                         },
-                                        label = { Text("Select All Batch") }
+                                        label = { Text("Select All Batch") },
+                                        colors = FilterChipDefaults.filterChipColors(
+                                            selectedContainerColor = ToolboxPalette.ActivePillBg,
+                                            selectedLabelColor = ToolboxPalette.ActivePillText,
+                                            containerColor = ToolboxPalette.SocketHoleDark,
+                                            labelColor = ToolboxPalette.TextSecondary
+                                        ),
+                                        border = FilterChipDefaults.filterChipBorder(
+                                            enabled = true,
+                                            selected = activeProfile.selectAllApksBatchDefault,
+                                            borderColor = ToolboxPalette.Divider,
+                                            selectedBorderColor = ToolboxPalette.ActivePillBg
+                                        )
                                     )
                                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
                                         FilterChip(
@@ -856,7 +970,19 @@ fun InstallerScreen(path: String?, bottomPadding: Dp, onBack: () -> Unit) {
                                             onClick = {
                                                 options = options.copy(requestUpdateOwnership = !options.requestUpdateOwnership)
                                             },
-                                            label = { Text("Update Ownership") }
+                                            label = { Text("Update Ownership") },
+                                            colors = FilterChipDefaults.filterChipColors(
+                                                selectedContainerColor = ToolboxPalette.ActivePillBg,
+                                                selectedLabelColor = ToolboxPalette.ActivePillText,
+                                                containerColor = ToolboxPalette.SocketHoleDark,
+                                                labelColor = ToolboxPalette.TextSecondary
+                                            ),
+                                            border = FilterChipDefaults.filterChipBorder(
+                                                enabled = true,
+                                                selected = options.requestUpdateOwnership,
+                                                borderColor = ToolboxPalette.Divider,
+                                                selectedBorderColor = ToolboxPalette.ActivePillBg
+                                            )
                                         )
                                     }
                                 }
@@ -875,7 +1001,19 @@ fun InstallerScreen(path: String?, bottomPadding: Dp, onBack: () -> Unit) {
                                                 )
                                                 InstallProfileStore.saveProfile(context, activeProfile)
                                             },
-                                            label = { Text(pref.label) }
+                                            label = { Text(pref.label) },
+                                            colors = FilterChipDefaults.filterChipColors(
+                                                selectedContainerColor = ToolboxPalette.ActivePillBg,
+                                                selectedLabelColor = ToolboxPalette.ActivePillText,
+                                                containerColor = ToolboxPalette.SocketHoleDark,
+                                                labelColor = ToolboxPalette.TextSecondary
+                                            ),
+                                            border = FilterChipDefaults.filterChipBorder(
+                                                enabled = true,
+                                                selected = activeProfile.effectiveToastPreference() == pref,
+                                                borderColor = ToolboxPalette.Divider,
+                                                selectedBorderColor = ToolboxPalette.ActivePillBg
+                                            )
                                         )
                                     }
                                 }
@@ -892,7 +1030,19 @@ fun InstallerScreen(path: String?, bottomPadding: Dp, onBack: () -> Unit) {
                                                 activeProfile = activeProfile.copy(installReason = reason.code)
                                                 InstallProfileStore.saveProfile(context, activeProfile)
                                             },
-                                            label = { Text(reason.label) }
+                                            label = { Text(reason.label) },
+                                            colors = FilterChipDefaults.filterChipColors(
+                                                selectedContainerColor = ToolboxPalette.ActivePillBg,
+                                                selectedLabelColor = ToolboxPalette.ActivePillText,
+                                                containerColor = ToolboxPalette.SocketHoleDark,
+                                                labelColor = ToolboxPalette.TextSecondary
+                                            ),
+                                            border = FilterChipDefaults.filterChipBorder(
+                                                enabled = true,
+                                                selected = options.installReason == reason.code,
+                                                borderColor = ToolboxPalette.Divider,
+                                                selectedBorderColor = ToolboxPalette.ActivePillBg
+                                            )
                                         )
                                     }
                                 }
@@ -910,7 +1060,19 @@ fun InstallerScreen(path: String?, bottomPadding: Dp, onBack: () -> Unit) {
                                                     activeProfile = activeProfile.copy(packageSource = srcOpt.code)
                                                     InstallProfileStore.saveProfile(context, activeProfile)
                                                 },
-                                                label = { Text(srcOpt.label) }
+                                                label = { Text(srcOpt.label) },
+                                                colors = FilterChipDefaults.filterChipColors(
+                                                    selectedContainerColor = ToolboxPalette.ActivePillBg,
+                                                    selectedLabelColor = ToolboxPalette.ActivePillText,
+                                                    containerColor = ToolboxPalette.SocketHoleDark,
+                                                    labelColor = ToolboxPalette.TextSecondary
+                                                ),
+                                                border = FilterChipDefaults.filterChipBorder(
+                                                    enabled = true,
+                                                    selected = options.packageSource == srcOpt.code,
+                                                    borderColor = ToolboxPalette.Divider,
+                                                    selectedBorderColor = ToolboxPalette.ActivePillBg
+                                                )
                                             )
                                         }
                                     }
@@ -918,17 +1080,17 @@ fun InstallerScreen(path: String?, bottomPadding: Dp, onBack: () -> Unit) {
                                 adbVerifyStatus?.let { adbSt ->
                                     Surface(
                                         shape = androidx.compose.foundation.shape.RoundedCornerShape(10.dp),
-                                        color = MaterialTheme.colorScheme.surfaceContainerHigh
+                                        color = ToolboxPalette.SocketHoleDark
                                     ) {
                                         Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                             Text("Advanced: ADB Install Verification", style = MaterialTheme.typography.labelLarge)
                                             Text(
                                                 "${adbSt.capabilityNote} Changing `verifier_verify_adb_installs` does NOT disable Play Protect or system package installer warnings.",
                                                 style = MaterialTheme.typography.bodySmall,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                color = ToolboxPalette.TextSecondary
                                             )
                                             if (adbSt.supported) {
-                                                OutlinedButton(onClick = {
+                                                OutlinedButton(border = BorderStroke(1.dp, ToolboxPalette.Divider), colors = ButtonDefaults.outlinedButtonColors(contentColor = ToolboxPalette.TextPrimary), onClick = {
                                                     scope.launch {
                                                         val next = !(adbSt.enabled ?: true)
                                                         InstallExecutionEngine.setAdbVerification(context, next)
@@ -948,7 +1110,7 @@ fun InstallerScreen(path: String?, bottomPadding: Dp, onBack: () -> Unit) {
             }
 
             item {
-                SegmentedCard {
+                Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), color = ToolboxPalette.CardSurface, border = BorderStroke(1.dp, ToolboxPalette.Divider)) {
                     Column(modifier = Modifier.padding(16.dp)) {
                         OutlinedTextField(
                             value = options.installerPackage.orEmpty(),
@@ -960,8 +1122,7 @@ fun InstallerScreen(path: String?, bottomPadding: Dp, onBack: () -> Unit) {
                                 Text(stringResource(R.string.install_spoof_source_desc))
                             },
                             singleLine = true,
-                            modifier = Modifier.fillMaxWidth().televisionTextInput(OutlinedTextFieldDefaults.shape)
-                        )
+                            modifier = Modifier.fillMaxWidth().televisionTextInput(OutlinedTextFieldDefaults.shape), colors = OutlinedTextFieldDefaults.colors(focusedContainerColor = ToolboxPalette.SocketHoleDark, unfocusedContainerColor = ToolboxPalette.SocketHoleDark, focusedBorderColor = ToolboxPalette.PlugActiveBlueGrey, unfocusedBorderColor = ToolboxPalette.Divider, focusedTextColor = ToolboxPalette.TextPrimary, unfocusedTextColor = ToolboxPalette.TextPrimary, focusedLabelColor = ToolboxPalette.PlugActiveLight, unfocusedLabelColor = ToolboxPalette.TextSecondary, cursorColor = ToolboxPalette.SwitchOrange))
 
                         // Sits under the spoofed source because it is the same claim from the other
                         // end: which package the app is told installed it, and which URI it is
@@ -977,8 +1138,7 @@ fun InstallerScreen(path: String?, bottomPadding: Dp, onBack: () -> Unit) {
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(top = 12.dp)
-                                .televisionTextInput(OutlinedTextFieldDefaults.shape)
-                        )
+                                .televisionTextInput(OutlinedTextFieldDefaults.shape), colors = OutlinedTextFieldDefaults.colors(focusedContainerColor = ToolboxPalette.SocketHoleDark, unfocusedContainerColor = ToolboxPalette.SocketHoleDark, focusedBorderColor = ToolboxPalette.PlugActiveBlueGrey, unfocusedBorderColor = ToolboxPalette.Divider, focusedTextColor = ToolboxPalette.TextPrimary, unfocusedTextColor = ToolboxPalette.TextPrimary, focusedLabelColor = ToolboxPalette.PlugActiveLight, unfocusedLabelColor = ToolboxPalette.TextSecondary, cursorColor = ToolboxPalette.SwitchOrange))
                     }
                 }
             }
@@ -997,6 +1157,12 @@ fun InstallerScreen(path: String?, bottomPadding: Dp, onBack: () -> Unit) {
                     androidx.compose.material3.FilledTonalButton(
                         modifier = Modifier.weight(1f),
                         enabled = target != null && !running && !batchRunning,
+                        colors = ButtonDefaults.filledTonalButtonColors(
+                            containerColor = ToolboxPalette.PlugActiveBlueGrey,
+                            contentColor = ToolboxPalette.TextPrimary,
+                            disabledContainerColor = ToolboxPalette.SocketHoleDark,
+                            disabledContentColor = ToolboxPalette.TextMuted
+                        ),
                         onClick = { target?.let { file -> scope.launch { perform(file, silent = true) } } }
                     ) { Text("Silent Install") }
                 }
@@ -1036,7 +1202,7 @@ fun InstallerScreen(path: String?, bottomPadding: Dp, onBack: () -> Unit) {
             // it worked but what it ran with, since the options are the reason this screen exists.
             if (result != null || output.isNotEmpty()) {
                 item {
-                    SegmentedCard {
+                    Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), color = ToolboxPalette.CardSurface, border = BorderStroke(1.dp, ToolboxPalette.Divider)) {
                         Column(modifier = Modifier.padding(16.dp)) {
                             result?.let { outcome ->
                                 Text(
@@ -1051,7 +1217,7 @@ fun InstallerScreen(path: String?, bottomPadding: Dp, onBack: () -> Unit) {
                                         is AppInstall.Outcome.Done ->
                                             OmniTokens.brandPrimary()
                                         is AppInstall.Outcome.Failed ->
-                                            MaterialTheme.colorScheme.error
+                                            ToolboxPalette.SwitchOrange
                                     }
                                 )
 
@@ -1064,7 +1230,7 @@ fun InstallerScreen(path: String?, bottomPadding: Dp, onBack: () -> Unit) {
                                     Text(
                                         text = stringResource(R.string.install_options_heading),
                                         style = MaterialTheme.typography.labelMedium,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        color = ToolboxPalette.TextSecondary,
                                         modifier = Modifier.padding(top = 10.dp)
                                     )
                                     rows.forEach { row ->
@@ -1079,7 +1245,7 @@ fun InstallerScreen(path: String?, bottomPadding: Dp, onBack: () -> Unit) {
                                                 tint = if (row.applied) {
                                                     OmniTokens.brandPrimary()
                                                 } else {
-                                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                                    ToolboxPalette.TextSecondary
                                                 },
                                                 modifier = Modifier.size(18.dp)
                                             )
@@ -1093,7 +1259,7 @@ fun InstallerScreen(path: String?, bottomPadding: Dp, onBack: () -> Unit) {
                                                     Text(
                                                         text = note,
                                                         style = MaterialTheme.typography.labelSmall,
-                                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                        color = ToolboxPalette.TextSecondary
                                                     )
                                                 }
                                             }
@@ -1134,18 +1300,21 @@ fun InstallerScreen(path: String?, bottomPadding: Dp, onBack: () -> Unit) {
         var profCustomCmd by remember(activeProfile.id) { mutableStateOf(activeProfile.customCommandTemplate) }
         AlertDialog(
             onDismissRequest = { showProfileEditor = false },
+            containerColor = ToolboxPalette.CardSurfaceElevated,
+            titleContentColor = ToolboxPalette.TextPrimary,
+            textContentColor = ToolboxPalette.TextSecondary,
             title = { Text("Save Install Profile") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(value = profName, onValueChange = { profName = it }, label = { Text("Profile Name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                    OutlinedTextField(value = profDesc, onValueChange = { profDesc = it }, label = { Text("Description") }, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(value = profName, onValueChange = { profName = it }, label = { Text("Profile Name") }, singleLine = true, modifier = Modifier.fillMaxWidth(), colors = OutlinedTextFieldDefaults.colors(focusedContainerColor = ToolboxPalette.SocketHoleDark, unfocusedContainerColor = ToolboxPalette.SocketHoleDark, focusedBorderColor = ToolboxPalette.PlugActiveBlueGrey, unfocusedBorderColor = ToolboxPalette.Divider, focusedTextColor = ToolboxPalette.TextPrimary, unfocusedTextColor = ToolboxPalette.TextPrimary, focusedLabelColor = ToolboxPalette.PlugActiveLight, unfocusedLabelColor = ToolboxPalette.TextSecondary, cursorColor = ToolboxPalette.SwitchOrange))
+                    OutlinedTextField(value = profDesc, onValueChange = { profDesc = it }, label = { Text("Description") }, modifier = Modifier.fillMaxWidth(), colors = OutlinedTextFieldDefaults.colors(focusedContainerColor = ToolboxPalette.SocketHoleDark, unfocusedContainerColor = ToolboxPalette.SocketHoleDark, focusedBorderColor = ToolboxPalette.PlugActiveBlueGrey, unfocusedBorderColor = ToolboxPalette.Divider, focusedTextColor = ToolboxPalette.TextPrimary, unfocusedTextColor = ToolboxPalette.TextPrimary, focusedLabelColor = ToolboxPalette.PlugActiveLight, unfocusedLabelColor = ToolboxPalette.TextSecondary, cursorColor = ToolboxPalette.SwitchOrange))
                     if (activeProfile.backend == InstallBackendMode.CUSTOM) {
-                        OutlinedTextField(value = profCustomCmd, onValueChange = { profCustomCmd = it }, label = { Text("Custom Shell Template") }, modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(value = profCustomCmd, onValueChange = { profCustomCmd = it }, label = { Text("Custom Shell Template") }, modifier = Modifier.fillMaxWidth(), colors = OutlinedTextFieldDefaults.colors(focusedContainerColor = ToolboxPalette.SocketHoleDark, unfocusedContainerColor = ToolboxPalette.SocketHoleDark, focusedBorderColor = ToolboxPalette.PlugActiveBlueGrey, unfocusedBorderColor = ToolboxPalette.Divider, focusedTextColor = ToolboxPalette.TextPrimary, unfocusedTextColor = ToolboxPalette.TextPrimary, focusedLabelColor = ToolboxPalette.PlugActiveLight, unfocusedLabelColor = ToolboxPalette.TextSecondary, cursorColor = ToolboxPalette.SwitchOrange))
                     }
                 }
             },
             confirmButton = {
-                Button(onClick = {
+                Button(colors = ButtonDefaults.buttonColors(containerColor = ToolboxPalette.SwitchOrange, contentColor = ToolboxPalette.TextPrimary), onClick = {
                     val saved = activeProfile.copy(
                         id = if (profName == activeProfile.name) activeProfile.id else "prof_${System.currentTimeMillis()}",
                         name = profName.ifBlank { "Custom Profile" },
@@ -1187,16 +1356,16 @@ fun InstallerScreen(path: String?, bottomPadding: Dp, onBack: () -> Unit) {
 
     if (showHistorySheet) {
         val entries = remember { InstallHistoryStore.load(context) }
-        ModalBottomSheet(onDismissRequest = { showHistorySheet = false }) {
+        ModalBottomSheet(onDismissRequest = { showHistorySheet = false }, containerColor = ToolboxPalette.CardSurfaceElevated, contentColor = ToolboxPalette.TextPrimary) {
             Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Installer History & Diagnostics", style = MaterialTheme.typography.titleLarge)
                 if (entries.isEmpty()) {
-                    Text("No installation records yet.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("No installation records yet.", color = ToolboxPalette.TextSecondary)
                 } else {
                     entries.take(25).forEach { entry ->
                         Surface(
                             shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp),
-                            color = MaterialTheme.colorScheme.surfaceContainer,
+                            color = ToolboxPalette.CardSurface,
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Column(Modifier.padding(10.dp)) {
@@ -1204,10 +1373,10 @@ fun InstallerScreen(path: String?, bottomPadding: Dp, onBack: () -> Unit) {
                                 Text(
                                     "${entry.reason.label} · ${entry.backend} · ${entry.durationMs}ms",
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = if (entry.reason.name == "SUCCESS") MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
+                                    color = if (entry.reason.name == "SUCCESS") ToolboxPalette.PlugActiveLight else ToolboxPalette.SwitchOrange
                                 )
                                 if (entry.diagnostic.isNotBlank()) {
-                                    Text(entry.diagnostic, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text(entry.diagnostic, style = MaterialTheme.typography.bodySmall, color = ToolboxPalette.TextSecondary)
                                 }
                             }
                         }
@@ -1225,7 +1394,7 @@ private fun ValidationInspectionCard(
     targetSdk: Int?
 ) {
     val sizeMb = String.format(java.util.Locale.US, "%.2f MB", report.fileSizeBytes / (1024f * 1024f))
-    SegmentedCard {
+    Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), color = ToolboxPalette.CardSurface, border = BorderStroke(1.dp, ToolboxPalette.Divider)) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text("Pre-Flight Validation & Security", style = MaterialTheme.typography.titleSmall)
             Text(
@@ -1235,12 +1404,12 @@ private fun ValidationInspectionCard(
             Text(
                 "Version Check: ${report.versionComparison.label}",
                 style = MaterialTheme.typography.bodySmall,
-                color = if (report.isDowngrade) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
+                color = if (report.isDowngrade) ToolboxPalette.SwitchOrange else ToolboxPalette.TextPrimary
             )
             Text(
                 "ABIs: ${report.abis.ifEmpty { listOf("Universal / Pure DEX") }.joinToString(", ")} (${if (report.abiCompatible) "Compatible" else "Incompatible"})",
                 style = MaterialTheme.typography.bodySmall,
-                color = if (report.abiCompatible) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
+                color = if (report.abiCompatible) ToolboxPalette.PlugActiveLight else ToolboxPalette.SwitchOrange
             )
             report.signerSha256?.let { sha ->
                 Text("Signer SHA-256: ${sha.take(24)}…", style = MaterialTheme.typography.labelSmall, fontFamily = FontFamily.Monospace)
@@ -1248,7 +1417,7 @@ private fun ValidationInspectionCard(
             if (report.specialPermissions.isNotEmpty()) {
                 Surface(
                     shape = androidx.compose.foundation.shape.RoundedCornerShape(10.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh
+                    color = ToolboxPalette.SocketHoleDark
                 ) {
                     Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(
@@ -1259,7 +1428,7 @@ private fun ValidationInspectionCard(
                             Text(
                                 "• ${sp.title}: ${sp.explanation}",
                                 style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                color = ToolboxPalette.TextSecondary
                             )
                         }
                     }
@@ -1268,11 +1437,11 @@ private fun ValidationInspectionCard(
             if (report.warnings.isNotEmpty()) {
                 Surface(
                     shape = androidx.compose.foundation.shape.RoundedCornerShape(10.dp),
-                    color = MaterialTheme.colorScheme.errorContainer
+                    color = ToolboxPalette.SwitchOrange.copy(alpha = 0.16f)
                 ) {
                     Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         report.warnings.forEach { warn ->
-                            Text("• $warn", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onErrorContainer)
+                            Text("• $warn", style = MaterialTheme.typography.labelSmall, color = ToolboxPalette.TextPrimary)
                         }
                     }
                 }
@@ -1288,7 +1457,7 @@ private fun SplitSelectorCard(
     onToggleSplit: (String) -> Unit,
     onSelectAll: () -> Unit
 ) {
-    SegmentedCard {
+    Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), color = ToolboxPalette.CardSurface, border = BorderStroke(1.dp, ToolboxPalette.Divider)) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -1306,7 +1475,12 @@ private fun SplitSelectorCard(
                 ) {
                     androidx.compose.material3.Checkbox(
                         checked = checked,
-                        onCheckedChange = { onToggleSplit(split.displayName) }
+                        onCheckedChange = { onToggleSplit(split.displayName) },
+                        colors = CheckboxDefaults.colors(
+                                            checkedColor = ToolboxPalette.SwitchOrange,
+                                            uncheckedColor = ToolboxPalette.TextMuted,
+                                            checkmarkColor = ToolboxPalette.ActivePillBg
+                                        )
                     )
                     Column(Modifier.weight(1f)) {
                         Text(split.displayName, style = MaterialTheme.typography.bodySmall)
@@ -1320,7 +1494,7 @@ private fun SplitSelectorCard(
                         Text(
                             tag,
                             style = MaterialTheme.typography.labelSmall,
-                            color = if (split.compatible) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error
+                            color = if (split.compatible) ToolboxPalette.TextSecondary else ToolboxPalette.SwitchOrange
                         )
                     }
                 }
@@ -1345,7 +1519,7 @@ private fun PackageDetailsCard(
 ) {
     var permissionsOpen by remember { mutableStateOf(false) }
 
-    SegmentedCard {
+    Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), color = ToolboxPalette.CardSurface, border = BorderStroke(1.dp, ToolboxPalette.Divider)) {
         SegmentedColumn {
             when {
                 reading -> item {
@@ -1431,7 +1605,7 @@ private fun PackageDetailsCard(
                                     installedVersion
                                         ?: stringResource(R.string.install_details_not_installed),
                                     style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    color = ToolboxPalette.TextSecondary
                                 )
                             },
                             centerSlots = true
@@ -1470,7 +1644,7 @@ private fun PackageDetailsCard(
                                     text = permission,
                                     style = MaterialTheme.typography.bodySmall,
                                     fontFamily = FontFamily.Monospace,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    color = ToolboxPalette.TextSecondary,
                                     modifier = Modifier.padding(start = 16.dp, top = 2.dp)
                                 )
                             }
@@ -1498,7 +1672,7 @@ private fun Detail(label: String, value: String) {
             Text(
                 value,
                 style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = ToolboxPalette.TextSecondary
             )
         },
         centerSlots = true
@@ -1534,7 +1708,7 @@ private fun Choice(
         centerSlots = true
     )
 
-    DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+    DropdownMenu(expanded = open, onDismissRequest = { open = false }, containerColor = ToolboxPalette.CardSurfaceElevated) {
         choices.forEach { (text, value) ->
             DropdownMenuItem(
                 text = { Text(text) },
@@ -1708,7 +1882,7 @@ private fun isArchive(path: String): Boolean =
 /** What a zip does, in the place its package details would otherwise be. */
 @Composable
 private fun BundleNoteCard(isZip: Boolean) {
-    SegmentedCard {
+    Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), color = ToolboxPalette.CardSurface, border = BorderStroke(1.dp, ToolboxPalette.Divider)) {
         SegmentedListItem(
             headlineContent = {
                 Text(

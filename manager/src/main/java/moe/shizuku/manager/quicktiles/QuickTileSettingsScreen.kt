@@ -45,21 +45,26 @@ import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Usb
 import androidx.compose.material.icons.outlined.Widgets
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.ui.graphics.Color
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -83,6 +88,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import moe.shizuku.manager.R
 import moe.shizuku.manager.labs.quicksettings.QuickSettingsCatalog
+import moe.shizuku.manager.labs.toolbox.ToolboxPalette
 import moe.shizuku.manager.labs.quicksettings.TileCategory
 import moe.shizuku.manager.tile.CustomAppTileConfig
 import moe.shizuku.manager.tile.CustomAppTileManager
@@ -165,16 +171,20 @@ fun QuickTileSettingsScreen(
                 pickerSlot = null
                 appSearchQuery = ""
             },
+            containerColor = ToolboxPalette.CardSurfaceElevated,
+            titleContentColor = ToolboxPalette.TextPrimary,
+            textContentColor = ToolboxPalette.TextSecondary,
             title = { Text("Choose App for Custom App $slot") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(
                         value = appSearchQuery,
                         onValueChange = { appSearchQuery = it },
-                        placeholder = { Text("Search apps...") },
-                        leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
+                        placeholder = { Text("Search apps...", color = ToolboxPalette.TextMuted) },
+                        leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null, tint = ToolboxPalette.TextSecondary) },
                         singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = qsTextFieldColors()
                     )
                     LazyColumn(
                         modifier = Modifier
@@ -200,11 +210,11 @@ fun QuickTileSettingsScreen(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Column(Modifier.weight(1f)) {
-                                    Text(app.label, fontWeight = FontWeight.Medium)
+                                    Text(app.label, fontWeight = FontWeight.Medium, color = ToolboxPalette.TextPrimary)
                                     Text(
                                         app.packageName,
                                         style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        color = ToolboxPalette.TextSecondary
                                     )
                                 }
                             }
@@ -217,22 +227,23 @@ fun QuickTileSettingsScreen(
                     pickerSlot = null
                     appSearchQuery = ""
                 }) {
-                    Text("Close")
+                    Text("Close", color = ToolboxPalette.ActivePillBg)
                 }
             }
         )
     }
 
     Scaffold(
+        containerColor = ToolboxPalette.BgCanvas,
         topBar = {
             TopAppBar(
                 title = {
                     Column {
-                        Text("Quick Settings Tiles", fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                        Text("Quick Settings Tiles", fontWeight = FontWeight.Bold, fontSize = 18.sp, color = ToolboxPalette.TextPrimary)
                         Text(
                             "Customize Quick Settings Tile behavior and Auto-Revert",
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = ToolboxPalette.TextSecondary
                         )
                     }
                 },
@@ -246,6 +257,12 @@ fun QuickTileSettingsScreen(
                         Icon(Icons.Outlined.Refresh, contentDescription = "Refresh")
                     }
                 },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = ToolboxPalette.BgCanvas,
+                    titleContentColor = ToolboxPalette.TextPrimary,
+                    navigationIconContentColor = ToolboxPalette.TextPrimary,
+                    actionIconContentColor = ToolboxPalette.TextPrimary
+                ),
                 windowInsets = WindowInsets(0.dp, 0.dp, 0.dp, 0.dp)
             )
         }
@@ -260,8 +277,8 @@ fun QuickTileSettingsScreen(
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp, vertical = 4.dp),
                 shape = RoundedCornerShape(18.dp),
-                color = MaterialTheme.colorScheme.surfaceContainerLow,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+                color = ToolboxPalette.CardSurface,
+                border = BorderStroke(1.dp, ToolboxPalette.Divider)
             ) {
                 Row(
                     modifier = Modifier
@@ -281,7 +298,7 @@ fun QuickTileSettingsScreen(
                         Surface(
                             onClick = { selectedTab = idx },
                             shape = RoundedCornerShape(14.dp),
-                            color = if (selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent
+                            color = if (selected) ToolboxPalette.ActivePillBg else Color.Transparent
                         ) {
                             Column(
                                 modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
@@ -291,14 +308,14 @@ fun QuickTileSettingsScreen(
                                 Icon(
                                     icon,
                                     contentDescription = null,
-                                    tint = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    tint = if (selected) ToolboxPalette.ActivePillText else ToolboxPalette.TextSecondary,
                                     modifier = Modifier.size(18.dp)
                                 )
                                 Text(
                                     label,
                                     style = MaterialTheme.typography.labelSmall,
                                     fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                                    color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    color = if (selected) ToolboxPalette.ActivePillText else ToolboxPalette.TextSecondary,
                                     maxLines = 1
                                 )
                             }
@@ -324,8 +341,8 @@ fun QuickTileSettingsScreen(
                         item {
                             Surface(
                                 modifier = Modifier.fillMaxWidth(),
-                                color = MaterialTheme.colorScheme.surfaceContainerLow,
-                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)),
+                                color = ToolboxPalette.CardSurface,
+                                border = BorderStroke(1.dp, if (usbDebuggingEnabled) ToolboxPalette.PlugActiveBlueGrey else ToolboxPalette.Divider),
                                 shape = RoundedCornerShape(20.dp)
                             ) {
                                 Row(
@@ -337,13 +354,13 @@ fun QuickTileSettingsScreen(
                                     Surface(
                                         modifier = Modifier.size(44.dp),
                                         shape = RoundedCornerShape(12.dp),
-                                        color = if (usbDebuggingEnabled) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHighest
+                                        color = if (usbDebuggingEnabled) ToolboxPalette.PlugActiveBlueGrey else ToolboxPalette.SocketHoleDark
                                     ) {
                                         Box(contentAlignment = Alignment.Center) {
                                             Icon(
                                                 Icons.Outlined.Usb,
                                                 contentDescription = null,
-                                                tint = if (usbDebuggingEnabled) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+                                                tint = if (usbDebuggingEnabled) ToolboxPalette.PlugActiveLight else ToolboxPalette.TextSecondary,
                                                 modifier = Modifier.size(24.dp)
                                             )
                                         }
@@ -360,7 +377,7 @@ fun QuickTileSettingsScreen(
                                             if (devOptionsEnabled) "Developer options are enabled"
                                             else "Developer options are disabled",
                                             style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            color = ToolboxPalette.TextSecondary
                                         )
                                         if (usbDebuggingEnabled && devOptionsEnabled) {
                                             Surface(
@@ -377,6 +394,7 @@ fun QuickTileSettingsScreen(
                                         }
                                     }
                                     Switch(
+                                        colors = qsSwitchColors(),
                                         checked = usbDebuggingEnabled,
                                         onCheckedChange = { target ->
                                             scope.launch {
@@ -398,8 +416,8 @@ fun QuickTileSettingsScreen(
                         item {
                             Surface(
                                 modifier = Modifier.fillMaxWidth(),
-                                color = MaterialTheme.colorScheme.surfaceContainerLow,
-                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)),
+                                color = ToolboxPalette.CardSurface,
+                                border = BorderStroke(1.dp, ToolboxPalette.Divider),
                                 shape = RoundedCornerShape(20.dp)
                             ) {
                                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -410,18 +428,19 @@ fun QuickTileSettingsScreen(
                                         Surface(
                                             modifier = Modifier.size(44.dp),
                                             shape = RoundedCornerShape(12.dp),
-                                            color = MaterialTheme.colorScheme.surfaceContainerHighest
+                                            color = ToolboxPalette.SocketHoleDark
                                         ) {
                                             Box(contentAlignment = Alignment.Center) {
-                                                Icon(Icons.Outlined.History, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                                                Icon(Icons.Outlined.History, contentDescription = null, tint = ToolboxPalette.TextSecondary)
                                             }
                                         }
                                         Spacer(Modifier.width(14.dp))
                                         Column(Modifier.weight(1f)) {
                                             Text("Auto-revert after delay", fontWeight = FontWeight.SemiBold)
-                                            Text("Automatically turn off USB debugging after a delay", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                            Text("Automatically turn off USB debugging after a delay", style = MaterialTheme.typography.bodySmall, color = ToolboxPalette.TextSecondary)
                                         }
                                         Switch(
+                                            colors = qsSwitchColors(),
                                             checked = usbAutoRevert,
                                             onCheckedChange = {
                                                 usbAutoRevert = it
@@ -441,7 +460,8 @@ fun QuickTileSettingsScreen(
                                             },
                                             label = { Text("Revert delay (seconds)") },
                                             singleLine = true,
-                                            modifier = Modifier.fillMaxWidth()
+                                            modifier = Modifier.fillMaxWidth(),
+                                            colors = qsTextFieldColors()
                                         )
                                     }
                                 }
@@ -452,8 +472,8 @@ fun QuickTileSettingsScreen(
                             Surface(
                                 modifier = Modifier.fillMaxWidth(),
                                 shape = RoundedCornerShape(18.dp),
-                                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f),
-                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.25f))
+                                color = ToolboxPalette.BannerBg,
+                                border = BorderStroke(1.dp, ToolboxPalette.Divider)
                             ) {
                                 Row(
                                     modifier = Modifier.padding(14.dp),
@@ -463,16 +483,16 @@ fun QuickTileSettingsScreen(
                                     Surface(
                                         modifier = Modifier.size(34.dp),
                                         shape = RoundedCornerShape(10.dp),
-                                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.2f)
+                                        color = ToolboxPalette.SocketHoleDark
                                     ) {
                                         Box(contentAlignment = Alignment.Center) {
-                                            Icon(Icons.Outlined.Lightbulb, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
+                                            Icon(Icons.Outlined.Lightbulb, contentDescription = null, tint = ToolboxPalette.BannerText, modifier = Modifier.size(18.dp))
                                         }
                                     }
                                     Text(
                                         "Tip: Add the 'USB Debugging' tile to your quick settings panel to toggle it with a single tap anytime.",
                                         style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurface
+                                        color = ToolboxPalette.BannerText
                                     )
                                 }
                             }
@@ -484,9 +504,10 @@ fun QuickTileSettingsScreen(
                             Card(
                                 modifier = Modifier.fillMaxWidth(),
                                 colors = CardDefaults.cardColors(
-                                    containerColor = if (dnsMode != "off") MaterialTheme.colorScheme.primaryContainer
-                                    else MaterialTheme.colorScheme.surfaceVariant
+                                    containerColor = if (dnsMode != "off") ToolboxPalette.CardSurfaceElevated
+                                    else ToolboxPalette.CardSurface
                                 ),
+                                border = BorderStroke(1.dp, if (dnsMode != "off") ToolboxPalette.PlugActiveBlueGrey else ToolboxPalette.Divider),
                                 shape = RoundedCornerShape(16.dp)
                             ) {
                                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -494,8 +515,8 @@ fun QuickTileSettingsScreen(
                                         Icon(
                                             Icons.Outlined.Dns,
                                             contentDescription = null,
-                                            tint = if (dnsMode != "off") MaterialTheme.colorScheme.onPrimaryContainer
-                                            else MaterialTheme.colorScheme.onSurfaceVariant,
+                                            tint = if (dnsMode != "off") ToolboxPalette.PlugActiveLight
+                                            else ToolboxPalette.TextSecondary,
                                             modifier = Modifier.size(32.dp)
                                         )
                                         Spacer(Modifier.width(16.dp))
@@ -508,14 +529,12 @@ fun QuickTileSettingsScreen(
                                                 },
                                                 fontWeight = FontWeight.Bold,
                                                 style = MaterialTheme.typography.titleMedium,
-                                                color = if (dnsMode != "off") MaterialTheme.colorScheme.onPrimaryContainer
-                                                else MaterialTheme.colorScheme.onSurfaceVariant
+                                                color = ToolboxPalette.TextPrimary
                                             )
                                             Text(
                                                 "Quick Settings tile cycles through chosen DNS presets.",
                                                 style = MaterialTheme.typography.bodySmall,
-                                                color = if (dnsMode != "off") MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
-                                                else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f)
+                                                color = ToolboxPalette.TextSecondary
                                             )
                                         }
                                     }
@@ -526,18 +545,19 @@ fun QuickTileSettingsScreen(
                         item {
                             Card(
                                 modifier = Modifier.fillMaxWidth(),
-                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)),
+                                colors = CardDefaults.cardColors(containerColor = ToolboxPalette.CardSurface),
+                                border = BorderStroke(1.dp, ToolboxPalette.Divider),
                                 shape = RoundedCornerShape(16.dp)
                             ) {
                                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                     Text("Tile Cycle States", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleSmall)
-                                    Text("Choose which DNS options to include when cycling the tile:", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text("Choose which DNS options to include when cycling the tile:", style = MaterialTheme.typography.bodySmall, color = ToolboxPalette.TextSecondary)
 
                                     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().clickable {
                                         cycleOff = !cycleOff
                                         QuickTileSettingsManager.setCycleDnsOff(context, cycleOff)
                                     }) {
-                                        Checkbox(checked = cycleOff, onCheckedChange = {
+                                        Checkbox(colors = qsCheckboxColors(), checked = cycleOff, onCheckedChange = {
                                             cycleOff = it
                                             QuickTileSettingsManager.setCycleDnsOff(context, it)
                                         })
@@ -548,7 +568,7 @@ fun QuickTileSettingsScreen(
                                         cycleAuto = !cycleAuto
                                         QuickTileSettingsManager.setCycleDnsAuto(context, cycleAuto)
                                     }) {
-                                        Checkbox(checked = cycleAuto, onCheckedChange = {
+                                        Checkbox(colors = qsCheckboxColors(), checked = cycleAuto, onCheckedChange = {
                                             cycleAuto = it
                                             QuickTileSettingsManager.setCycleDnsAuto(context, it)
                                         })
@@ -559,13 +579,13 @@ fun QuickTileSettingsScreen(
                                         cycleCloudflare = !cycleCloudflare
                                         QuickTileSettingsManager.setCycleDnsCloudflare(context, cycleCloudflare)
                                     }) {
-                                        Checkbox(checked = cycleCloudflare, onCheckedChange = {
+                                        Checkbox(colors = qsCheckboxColors(), checked = cycleCloudflare, onCheckedChange = {
                                             cycleCloudflare = it
                                             QuickTileSettingsManager.setCycleDnsCloudflare(context, it)
                                         })
                                         Column {
                                             Text("Cloudflare (1.1.1.1)")
-                                            Text("one.one.one.one · Performance & Privacy", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                            Text("one.one.one.one · Performance & Privacy", style = MaterialTheme.typography.labelSmall, color = ToolboxPalette.TextSecondary)
                                         }
                                     }
 
@@ -573,13 +593,13 @@ fun QuickTileSettingsScreen(
                                         cycleAdguard = !cycleAdguard
                                         QuickTileSettingsManager.setCycleDnsAdguard(context, cycleAdguard)
                                     }) {
-                                        Checkbox(checked = cycleAdguard, onCheckedChange = {
+                                        Checkbox(colors = qsCheckboxColors(), checked = cycleAdguard, onCheckedChange = {
                                             cycleAdguard = it
                                             QuickTileSettingsManager.setCycleDnsAdguard(context, it)
                                         })
                                         Column {
                                             Text("AdGuard DNS")
-                                            Text("dns.adguard-dns.com · Ad & Tracker Blocking", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                            Text("dns.adguard-dns.com · Ad & Tracker Blocking", style = MaterialTheme.typography.labelSmall, color = ToolboxPalette.TextSecondary)
                                         }
                                     }
 
@@ -587,13 +607,13 @@ fun QuickTileSettingsScreen(
                                         cycleQuad9 = !cycleQuad9
                                         QuickTileSettingsManager.setCycleDnsQuad9(context, cycleQuad9)
                                     }) {
-                                        Checkbox(checked = cycleQuad9, onCheckedChange = {
+                                        Checkbox(colors = qsCheckboxColors(), checked = cycleQuad9, onCheckedChange = {
                                             cycleQuad9 = it
                                             QuickTileSettingsManager.setCycleDnsQuad9(context, it)
                                         })
                                         Column {
                                             Text("Quad9")
-                                            Text("dns.quad9.net · Malware & Phishing Protection", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                            Text("dns.quad9.net · Malware & Phishing Protection", style = MaterialTheme.typography.labelSmall, color = ToolboxPalette.TextSecondary)
                                         }
                                     }
                                 }
@@ -603,7 +623,8 @@ fun QuickTileSettingsScreen(
                         item {
                             Card(
                                 modifier = Modifier.fillMaxWidth(),
-                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)),
+                                colors = CardDefaults.cardColors(containerColor = ToolboxPalette.CardSurface),
+                                border = BorderStroke(1.dp, ToolboxPalette.Divider),
                                 shape = RoundedCornerShape(16.dp)
                             ) {
                                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -611,13 +632,14 @@ fun QuickTileSettingsScreen(
                                         modifier = Modifier.fillMaxWidth(),
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        Icon(Icons.Outlined.History, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                                        Icon(Icons.Outlined.History, contentDescription = null, tint = ToolboxPalette.PlugActiveLight)
                                         Spacer(Modifier.width(12.dp))
                                         Column(Modifier.weight(1f)) {
                                             Text("Auto-revert Private DNS", fontWeight = FontWeight.SemiBold)
-                                            Text("Revert back to the previous DNS mode after delay", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                            Text("Revert back to the previous DNS mode after delay", style = MaterialTheme.typography.bodySmall, color = ToolboxPalette.TextSecondary)
                                         }
                                         Switch(
+                                            colors = qsSwitchColors(),
                                             checked = dnsAutoRevert,
                                             onCheckedChange = {
                                                 dnsAutoRevert = it
@@ -637,7 +659,8 @@ fun QuickTileSettingsScreen(
                                             },
                                             label = { Text("Revert delay (seconds)") },
                                             singleLine = true,
-                                            modifier = Modifier.fillMaxWidth()
+                                            modifier = Modifier.fillMaxWidth(),
+                                            colors = qsTextFieldColors()
                                         )
                                     }
                                 }
@@ -649,7 +672,8 @@ fun QuickTileSettingsScreen(
                         item {
                             Card(
                                 modifier = Modifier.fillMaxWidth(),
-                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+                                colors = CardDefaults.cardColors(containerColor = ToolboxPalette.CardSurface),
+                                border = BorderStroke(1.dp, ToolboxPalette.Divider),
                                 shape = RoundedCornerShape(16.dp)
                             ) {
                                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -660,7 +684,7 @@ fun QuickTileSettingsScreen(
                                         else
                                             "Pull down Quick Settings, tap Edit (pencil), and drag any OmniShizuku Labs tile into your active grid.",
                                         style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        color = ToolboxPalette.TextSecondary
                                     )
                                 }
                             }
@@ -678,14 +702,15 @@ fun QuickTileSettingsScreen(
                                     category.label,
                                     style = MaterialTheme.typography.titleSmall,
                                     fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.primary
+                                    color = ToolboxPalette.PlugActiveLight
                                 )
                             }
                             items(tiles, key = { it.id }) { spec ->
                                 Card(
                                     modifier = Modifier.fillMaxWidth(),
                                     shape = RoundedCornerShape(14.dp),
-                                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
+                                    colors = CardDefaults.cardColors(containerColor = ToolboxPalette.CardSurface),
+                                    border = BorderStroke(1.dp, ToolboxPalette.Divider)
                                 ) {
                                     Row(
                                         modifier = Modifier
@@ -697,7 +722,7 @@ fun QuickTileSettingsScreen(
                                         Icon(
                                             painter = painterResource(id = spec.iconRes),
                                             contentDescription = null,
-                                            tint = MaterialTheme.colorScheme.primary,
+                                            tint = ToolboxPalette.PlugActiveLight,
                                             modifier = Modifier.size(24.dp)
                                         )
                                         Spacer(Modifier.width(12.dp))
@@ -706,16 +731,16 @@ fun QuickTileSettingsScreen(
                                             Text(
                                                 spec.subtitle,
                                                 style = MaterialTheme.typography.bodySmall,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                color = ToolboxPalette.TextSecondary
                                             )
                                             Text(
                                                 "Requires: ${spec.privilegeNote}",
                                                 style = MaterialTheme.typography.labelSmall,
-                                                color = MaterialTheme.colorScheme.primary
+                                                color = ToolboxPalette.PlugActiveLight
                                             )
                                         }
                                         Spacer(Modifier.width(8.dp))
-                                        OutlinedButton(onClick = {
+                                        OutlinedButton(border = BorderStroke(1.dp, ToolboxPalette.Divider), colors = qsOutlinedButtonColors(), onClick = {
                                             QuickSettingsCatalog.requestAddTile(context, spec) { msg ->
                                                 Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
                                             }
@@ -732,7 +757,8 @@ fun QuickTileSettingsScreen(
                         item {
                             Card(
                                 modifier = Modifier.fillMaxWidth(),
-                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+                                colors = CardDefaults.cardColors(containerColor = ToolboxPalette.CardSurface),
+                                border = BorderStroke(1.dp, ToolboxPalette.Divider),
                                 shape = RoundedCornerShape(16.dp)
                             ) {
                                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -740,15 +766,16 @@ fun QuickTileSettingsScreen(
                                     Text(
                                         "Jump straight to any Android Settings screen from your Quick Settings shade.",
                                         style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        color = ToolboxPalette.TextSecondary
                                     )
                                     OutlinedTextField(
                                         value = settingsQuery,
                                         onValueChange = { settingsQuery = it },
-                                        placeholder = { Text("Filter settings tiles...") },
-                                        leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
+                                        placeholder = { Text("Filter settings tiles...", color = ToolboxPalette.TextMuted) },
+                                        leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null, tint = ToolboxPalette.TextSecondary) },
                                         singleLine = true,
-                                        modifier = Modifier.fillMaxWidth()
+                                        modifier = Modifier.fillMaxWidth(),
+                                        colors = qsTextFieldColors()
                                     )
                                 }
                             }
@@ -763,7 +790,8 @@ fun QuickTileSettingsScreen(
                             Card(
                                 modifier = Modifier.fillMaxWidth(),
                                 shape = RoundedCornerShape(14.dp),
-                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
+                                colors = CardDefaults.cardColors(containerColor = ToolboxPalette.CardSurface),
+                                border = BorderStroke(1.dp, ToolboxPalette.Divider)
                             ) {
                                 Row(
                                     modifier = Modifier
@@ -775,7 +803,7 @@ fun QuickTileSettingsScreen(
                                     Icon(
                                         painter = painterResource(id = spec.iconRes),
                                         contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.primary,
+                                        tint = ToolboxPalette.PlugActiveLight,
                                         modifier = Modifier.size(24.dp)
                                     )
                                     Spacer(Modifier.width(12.dp))
@@ -784,11 +812,11 @@ fun QuickTileSettingsScreen(
                                         Text(
                                             spec.subtitle,
                                             style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            color = ToolboxPalette.TextSecondary
                                         )
                                     }
                                     Spacer(Modifier.width(8.dp))
-                                    OutlinedButton(onClick = {
+                                    OutlinedButton(border = BorderStroke(1.dp, ToolboxPalette.Divider), colors = qsOutlinedButtonColors(), onClick = {
                                         QuickSettingsCatalog.requestAddTile(context, spec) { msg ->
                                             Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
                                         }
@@ -804,7 +832,8 @@ fun QuickTileSettingsScreen(
                         item {
                             Card(
                                 modifier = Modifier.fillMaxWidth(),
-                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+                                colors = CardDefaults.cardColors(containerColor = ToolboxPalette.CardSurface),
+                                border = BorderStroke(1.dp, ToolboxPalette.Divider),
                                 shape = RoundedCornerShape(16.dp)
                             ) {
                                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -812,7 +841,7 @@ fun QuickTileSettingsScreen(
                                     Text(
                                         "Assign any installed app to a Quick Settings slot. Each tile displays the app's name and icon and launches it directly.",
                                         style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        color = ToolboxPalette.TextSecondary
                                     )
                                 }
                             }
@@ -824,7 +853,8 @@ fun QuickTileSettingsScreen(
                             Card(
                                 modifier = Modifier.fillMaxWidth(),
                                 shape = RoundedCornerShape(14.dp),
-                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
+                                colors = CardDefaults.cardColors(containerColor = ToolboxPalette.CardSurface),
+                                border = BorderStroke(1.dp, ToolboxPalette.Divider)
                             ) {
                                 Column(
                                     modifier = Modifier
@@ -839,7 +869,7 @@ fun QuickTileSettingsScreen(
                                         Icon(
                                             painter = painterResource(id = R.drawable.ic_tile_custom_app),
                                             contentDescription = null,
-                                            tint = MaterialTheme.colorScheme.primary,
+                                            tint = ToolboxPalette.PlugActiveLight,
                                             modifier = Modifier.size(24.dp)
                                         )
                                         Spacer(Modifier.width(12.dp))
@@ -848,7 +878,7 @@ fun QuickTileSettingsScreen(
                                             Text(
                                                 if (assignedPkg != null) "$assignedLabel ($assignedPkg)" else "No app assigned",
                                                 style = MaterialTheme.typography.bodySmall,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                color = ToolboxPalette.TextSecondary
                                             )
                                         }
                                         if (assignedPkg != null) {
@@ -866,12 +896,16 @@ fun QuickTileSettingsScreen(
                                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                                     ) {
                                         OutlinedButton(
+                                            border = BorderStroke(1.dp, ToolboxPalette.Divider),
+                                            colors = qsOutlinedButtonColors(),
                                             onClick = { pickerSlot = cfg.slot },
                                             modifier = Modifier.weight(1f)
                                         ) {
                                             Text(if (assignedPkg != null) "Change App" else "Choose App")
                                         }
                                         OutlinedButton(
+                                            border = BorderStroke(1.dp, ToolboxPalette.Divider),
+                                            colors = qsOutlinedButtonColors(),
                                             onClick = {
                                                 val serviceClass = CustomAppTileManager.serviceClassNameForSlot(cfg.slot)
                                                 val tileTitle = cfg.appLabel ?: "Custom App ${cfg.slot}"
@@ -909,3 +943,38 @@ fun QuickTileSettingsScreen(
         }
     }
 }
+
+@Composable
+private fun qsSwitchColors() = SwitchDefaults.colors(
+    checkedThumbColor = ToolboxPalette.ActivePillBg,
+    checkedTrackColor = ToolboxPalette.SwitchOrange,
+    checkedBorderColor = ToolboxPalette.SwitchOrange,
+    uncheckedThumbColor = ToolboxPalette.TextMuted,
+    uncheckedTrackColor = ToolboxPalette.SwitchOff,
+    uncheckedBorderColor = ToolboxPalette.Divider
+)
+
+@Composable
+private fun qsCheckboxColors() = CheckboxDefaults.colors(
+    checkedColor = ToolboxPalette.SwitchOrange,
+    uncheckedColor = ToolboxPalette.TextMuted,
+    checkmarkColor = ToolboxPalette.ActivePillBg
+)
+
+@Composable
+private fun qsOutlinedButtonColors() = ButtonDefaults.outlinedButtonColors(
+    contentColor = ToolboxPalette.TextPrimary
+)
+
+@Composable
+private fun qsTextFieldColors() = OutlinedTextFieldDefaults.colors(
+    focusedBorderColor = ToolboxPalette.PlugActiveBlueGrey,
+    unfocusedBorderColor = ToolboxPalette.Divider,
+    focusedTextColor = ToolboxPalette.TextPrimary,
+    unfocusedTextColor = ToolboxPalette.TextPrimary,
+    focusedLabelColor = ToolboxPalette.TextSecondary,
+    unfocusedLabelColor = ToolboxPalette.TextMuted,
+    cursorColor = ToolboxPalette.SwitchOrange,
+    focusedContainerColor = ToolboxPalette.SocketHoleDark,
+    unfocusedContainerColor = ToolboxPalette.SocketHoleDark
+)

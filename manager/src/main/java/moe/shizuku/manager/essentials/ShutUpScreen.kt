@@ -26,6 +26,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import moe.shizuku.manager.essentials.service.EssentialsAccessibilityService
+import moe.shizuku.manager.labs.toolbox.HexSocketBadge
+import moe.shizuku.manager.labs.toolbox.ToolboxPalette
 
 /**
  * "Shut Up!" - the stored rules behind the media muter.
@@ -184,15 +186,16 @@ fun ShutUpScreen(
     }
 
     Scaffold(
+        containerColor = ToolboxPalette.BgCanvas,
         topBar = {
             TopAppBar(
                 title = {
                     Column {
-                        Text("Shut Up! Media Muter", fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                        Text("Shut Up! Media Muter", fontWeight = FontWeight.Bold, fontSize = 18.sp, color = ToolboxPalette.TextPrimary)
                         Text(
                             "Per-app media volume, applied while the app is open",
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = ToolboxPalette.TextSecondary
                         )
                     }
                 },
@@ -200,7 +203,13 @@ fun ShutUpScreen(
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back")
                     }
-                }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = ToolboxPalette.BgCanvas,
+                    titleContentColor = ToolboxPalette.TextPrimary,
+                    navigationIconContentColor = ToolboxPalette.TextPrimary,
+                    actionIconContentColor = ToolboxPalette.TextPrimary
+                )
             )
         }
     ) { innerPadding ->
@@ -215,8 +224,8 @@ fun ShutUpScreen(
             // Master switch
             Surface(
                 shape = RoundedCornerShape(20.dp),
-                color = MaterialTheme.colorScheme.surfaceContainerLow,
-                border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)),
+                color = ToolboxPalette.CardSurface,
+                border = androidx.compose.foundation.BorderStroke(1.dp, if (isEnabled) ToolboxPalette.PlugActiveBlueGrey else ToolboxPalette.Divider),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Row(
@@ -226,20 +235,17 @@ fun ShutUpScreen(
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Surface(
-                        modifier = Modifier.size(40.dp),
-                        shape = RoundedCornerShape(12.dp),
-                        color = MaterialTheme.colorScheme.primaryContainer
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(Icons.Outlined.VolumeOff, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.size(20.dp))
-                        }
-                    }
+                    HexSocketBadge(
+                        icon = Icons.Outlined.VolumeOff,
+                        size = 42.dp,
+                        containerColor = if (isEnabled) ToolboxPalette.PlugActiveBlueGrey else ToolboxPalette.SocketHoleDark,
+                        contentColor = if (isEnabled) ToolboxPalette.PlugActiveLight else ToolboxPalette.TextSecondary
+                    )
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
                             "Enable Shut Up!",
                             fontWeight = FontWeight.Bold,
-                            fontSize = 16.sp
+                            fontSize = 16.sp, color = ToolboxPalette.TextPrimary
                         )
                         Spacer(modifier = Modifier.height(2.dp))
                         Text(
@@ -252,10 +258,11 @@ fun ShutUpScreen(
                                     "Watching the foreground app: targets are set to their own level, then restored."
                             },
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = ToolboxPalette.TextSecondary
                         )
                     }
                     Switch(
+                        colors = shutUpSwitchColors(),
                         checked = isEnabled,
                         onCheckedChange = { checked ->
                             isEnabled = checked
@@ -269,8 +276,8 @@ fun ShutUpScreen(
             // Target apps, each with the level it is set to
             Surface(
                 shape = RoundedCornerShape(20.dp),
-                color = MaterialTheme.colorScheme.surfaceContainerLow,
-                border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)),
+                color = ToolboxPalette.CardSurface,
+                border = androidx.compose.foundation.BorderStroke(1.dp, ToolboxPalette.Divider),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(
@@ -284,27 +291,30 @@ fun ShutUpScreen(
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Surface(
-                            modifier = Modifier.size(40.dp),
-                            shape = RoundedCornerShape(12.dp),
-                            color = androidx.compose.ui.graphics.Color(0xFF0E7490).copy(alpha = 0.25f)
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(Icons.Outlined.Layers, contentDescription = null, tint = androidx.compose.ui.graphics.Color(0xFF38BDF8), modifier = Modifier.size(20.dp))
-                            }
-                        }
+                        HexSocketBadge(
+                            icon = Icons.Outlined.Layers,
+                            size = 42.dp,
+                            containerColor = ToolboxPalette.SocketHoleDark,
+                            contentColor = ToolboxPalette.PlugActiveLight
+                        )
                         Column(modifier = Modifier.weight(1f)) {
-                            Text("Target Applications", fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                            Text("Target Applications", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = ToolboxPalette.TextPrimary)
                             Text(
                                 "${mutedApps.size} apps with their own level",
                                 style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                color = ToolboxPalette.TextSecondary
                             )
                         }
                         FilledTonalButton(
                             onClick = { showAppPicker = !showAppPicker },
                             enabled = isEnabled,
-                            shape = RoundedCornerShape(999.dp)
+                            shape = RoundedCornerShape(999.dp),
+                            colors = ButtonDefaults.filledTonalButtonColors(
+                                containerColor = ToolboxPalette.ActivePillBg,
+                                contentColor = ToolboxPalette.ActivePillText,
+                                disabledContainerColor = ToolboxPalette.SocketStripBg,
+                                disabledContentColor = ToolboxPalette.TextMuted
+                            )
                         ) {
                             Icon(Icons.Outlined.Tune, contentDescription = null, modifier = Modifier.size(15.dp))
                             Spacer(Modifier.width(6.dp))
@@ -316,10 +326,19 @@ fun ShutUpScreen(
                         OutlinedTextField(
                             value = searchQuery,
                             onValueChange = { searchQuery = it },
-                            placeholder = { Text("Search installed apps...") },
+                            placeholder = { Text("Search installed apps...", color = ToolboxPalette.TextMuted) },
                             modifier = Modifier.fillMaxWidth(),
                             singleLine = true,
-                            leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) }
+                            leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null, tint = ToolboxPalette.TextSecondary) },
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedBorderColor = ToolboxPalette.PlugActiveBlueGrey,
+                                unfocusedBorderColor = ToolboxPalette.Divider,
+                                focusedTextColor = ToolboxPalette.TextPrimary,
+                                unfocusedTextColor = ToolboxPalette.TextPrimary,
+                                cursorColor = ToolboxPalette.SwitchOrange,
+                                focusedContainerColor = ToolboxPalette.SocketHoleDark,
+                                unfocusedContainerColor = ToolboxPalette.SocketHoleDark
+                            )
                         )
 
                         val filtered = installedApps.filter {
@@ -348,12 +367,13 @@ fun ShutUpScreen(
                                             Text(
                                                 app.label,
                                                 fontWeight = FontWeight.Medium,
+                                                color = ToolboxPalette.TextPrimary,
                                                 maxLines = 1
                                             )
                                             Text(
                                                 app.packageName,
                                                 style = MaterialTheme.typography.labelSmall,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                color = ToolboxPalette.TextSecondary,
                                                 maxLines = 1
                                             )
                                         }
@@ -361,10 +381,15 @@ fun ShutUpScreen(
                                             Text(
                                                 "$level%",
                                                 style = MaterialTheme.typography.labelLarge,
-                                                color = MaterialTheme.colorScheme.primary
+                                                color = ToolboxPalette.SwitchOrange
                                             )
                                         }
                                         Checkbox(
+                                            colors = CheckboxDefaults.colors(
+                                                checkedColor = ToolboxPalette.SwitchOrange,
+                                                uncheckedColor = ToolboxPalette.TextMuted,
+                                                checkmarkColor = ToolboxPalette.ActivePillBg
+                                            ),
                                             checked = selected,
                                             onCheckedChange = {
                                                 ShutUpEngine.toggleApp(context, app.packageName)
@@ -386,7 +411,7 @@ fun ShutUpScreen(
                                                 if (level == 0) Icons.Outlined.VolumeOff
                                                 else Icons.Outlined.VolumeUp,
                                                 contentDescription = null,
-                                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                tint = ToolboxPalette.TextSecondary,
                                                 modifier = Modifier.size(18.dp)
                                             )
                                             Slider(
@@ -402,6 +427,7 @@ fun ShutUpScreen(
                                                 },
                                                 valueRange = 0f..100f,
                                                 steps = 9,
+                                                colors = shutUpSliderColors(),
                                                 modifier = Modifier
                                                     .weight(1f)
                                                     .padding(horizontal = 8.dp)
@@ -415,7 +441,7 @@ fun ShutUpScreen(
                         Text(
                             "Android cannot route one app's audio through another process, so this sets the media stream while the app is in front and puts it back when you leave.",
                             style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = ToolboxPalette.TextSecondary
                         )
                     }
                 }
@@ -424,7 +450,8 @@ fun ShutUpScreen(
             // General
             Card(
                 shape = RoundedCornerShape(20.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+                colors = CardDefaults.cardColors(containerColor = ToolboxPalette.CardSurface),
+                border = androidx.compose.foundation.BorderStroke(1.dp, ToolboxPalette.Divider),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(
@@ -433,24 +460,24 @@ fun ShutUpScreen(
                         .padding(20.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Text("General", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                    Text("General", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = ToolboxPalette.TextPrimary)
 
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("Volume Restore Delay", fontWeight = FontWeight.Medium)
+                        Text("Volume Restore Delay", fontWeight = FontWeight.Medium, color = ToolboxPalette.TextPrimary)
                         Text(
                             "${restoreDelay}s",
-                            color = MaterialTheme.colorScheme.primary,
+                            color = ToolboxPalette.SwitchOrange,
                             fontWeight = FontWeight.Bold
                         )
                     }
                     Text(
                         "Seconds to wait after leaving a muted app before the previous media volume is restored.",
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = ToolboxPalette.TextSecondary
                     )
                     Slider(
                         value = restoreDelay.toFloat(),
@@ -460,6 +487,7 @@ fun ShutUpScreen(
                         },
                         valueRange = 1f..15f,
                         steps = 13,
+                        colors = shutUpSliderColors(),
                         enabled = isEnabled
                     )
 
@@ -488,7 +516,8 @@ fun ShutUpScreen(
             // Automation
             Card(
                 shape = RoundedCornerShape(20.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+                colors = CardDefaults.cardColors(containerColor = ToolboxPalette.CardSurface),
+                border = androidx.compose.foundation.BorderStroke(1.dp, ToolboxPalette.Divider),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(
@@ -497,7 +526,7 @@ fun ShutUpScreen(
                         .padding(20.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Text("Automation", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                    Text("Automation", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = ToolboxPalette.TextPrimary)
 
                     SettingRow(
                         title = "Game mode",
@@ -525,10 +554,10 @@ fun ShutUpScreen(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text("Bluetooth level", fontWeight = FontWeight.Medium)
+                            Text("Bluetooth level", fontWeight = FontWeight.Medium, color = ToolboxPalette.TextPrimary)
                             Text(
                                 "$bluetoothLevel%",
-                                color = MaterialTheme.colorScheme.primary,
+                                color = ToolboxPalette.SwitchOrange,
                                 fontWeight = FontWeight.Bold
                             )
                         }
@@ -540,12 +569,13 @@ fun ShutUpScreen(
                             },
                             valueRange = 0f..100f,
                             steps = 9,
+                            colors = shutUpSliderColors(),
                             enabled = isEnabled
                         )
                         Text(
                             "Applied to every target while a Bluetooth audio device is the output.",
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = ToolboxPalette.TextSecondary
                         )
                     }
                 }
@@ -554,7 +584,8 @@ fun ShutUpScreen(
             // Quick controls
             Card(
                 shape = RoundedCornerShape(20.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+                colors = CardDefaults.cardColors(containerColor = ToolboxPalette.CardSurface),
+                border = androidx.compose.foundation.BorderStroke(1.dp, ToolboxPalette.Divider),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(
@@ -563,19 +594,19 @@ fun ShutUpScreen(
                         .padding(20.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Text("Quick Controls", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                    Text("Quick Controls", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = ToolboxPalette.TextPrimary)
                     Text(
                         "Add the \"Shut Up!\" tile from the notification panel's edit screen to switch the rules on and off without opening the app.",
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = ToolboxPalette.TextSecondary
                     )
                     Text(
                         "Foreground detection needs the OmniShizuku accessibility service, which the Essentials features already use.",
                         style = MaterialTheme.typography.labelSmall,
                         color = if (accessibilityConnected) {
-                            MaterialTheme.colorScheme.onSurfaceVariant
+                            ToolboxPalette.TextSecondary
                         } else {
-                            MaterialTheme.colorScheme.error
+                            ToolboxPalette.SwitchOrange
                         }
                     )
                 }
@@ -601,17 +632,37 @@ private fun SettingRow(
         verticalAlignment = Alignment.CenterVertically
     ) {
         Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
-            Text(title, fontWeight = FontWeight.Medium)
+            Text(title, fontWeight = FontWeight.Medium, color = ToolboxPalette.TextPrimary)
             Text(
                 summary,
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = ToolboxPalette.TextSecondary
             )
         }
         Switch(
+            colors = shutUpSwitchColors(),
             checked = checked,
             onCheckedChange = onCheckedChange,
             enabled = enabled
         )
     }
 }
+
+@Composable
+private fun shutUpSwitchColors() = SwitchDefaults.colors(
+    checkedThumbColor = ToolboxPalette.ActivePillBg,
+    checkedTrackColor = ToolboxPalette.SwitchOrange,
+    checkedBorderColor = ToolboxPalette.SwitchOrange,
+    uncheckedThumbColor = ToolboxPalette.TextMuted,
+    uncheckedTrackColor = ToolboxPalette.SwitchOff,
+    uncheckedBorderColor = ToolboxPalette.Divider,
+    disabledCheckedTrackColor = ToolboxPalette.SwitchOrange.copy(alpha = 0.4f),
+    disabledUncheckedTrackColor = ToolboxPalette.SwitchOff.copy(alpha = 0.4f)
+)
+
+@Composable
+private fun shutUpSliderColors() = SliderDefaults.colors(
+    thumbColor = ToolboxPalette.ActivePillBg,
+    activeTrackColor = ToolboxPalette.SwitchOrange,
+    inactiveTrackColor = ToolboxPalette.SocketStripBg
+)

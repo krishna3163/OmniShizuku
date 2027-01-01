@@ -3,6 +3,7 @@ package moe.shizuku.manager.ui.component
 import android.content.ComponentName
 import android.content.Intent
 import android.net.Uri
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -14,14 +15,18 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -40,6 +45,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import moe.shizuku.manager.R
+import moe.shizuku.manager.labs.toolbox.ToolboxPalette
 import moe.shizuku.manager.manage.Activities
 
 /**
@@ -258,7 +264,9 @@ internal fun IntentForm(draft: IntentDraft, bottomPadding: Dp, onPick: () -> Uni
                                     }
                                 )
                             )
-                        }
+                        },
+                        colors = formChipColors(),
+                        border = formChipBorder(draft.operation == operation)
                     )
                 }
             }
@@ -285,7 +293,12 @@ internal fun IntentForm(draft: IntentDraft, bottomPadding: Dp, onPick: () -> Uni
         }
 
         item {
-            SegmentedCard {
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(18.dp),
+                color = ToolboxPalette.CardSurface,
+                border = BorderStroke(1.dp, ToolboxPalette.Divider)
+            ) {
                 Column(
                     modifier = Modifier.padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -303,7 +316,12 @@ internal fun IntentForm(draft: IntentDraft, bottomPadding: Dp, onPick: () -> Uni
         }
 
         item {
-            SegmentedCard {
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(18.dp),
+                color = ToolboxPalette.CardSurface,
+                border = BorderStroke(1.dp, ToolboxPalette.Divider)
+            ) {
                 Column(
                     modifier = Modifier.padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -319,7 +337,7 @@ internal fun IntentForm(draft: IntentDraft, bottomPadding: Dp, onPick: () -> Uni
                     // Outlined, because it opens a picker rather than doing something on the spot:
                     // a text button has no border and no container, so this sat under the fields
                     // as bare words and read as a label rather than as the way to fill them.
-                    OutlinedButton(onClick = onPick) {
+                    OutlinedButton(onClick = onPick, border = BorderStroke(1.dp, ToolboxPalette.Divider), colors = ButtonDefaults.outlinedButtonColors(contentColor = ToolboxPalette.TextPrimary)) {
                         Icon(Icons.Filled.Search, contentDescription = null)
                         Text(
                             text = stringResource(R.string.intent_choose_activity),
@@ -343,7 +361,12 @@ internal fun IntentForm(draft: IntentDraft, bottomPadding: Dp, onPick: () -> Uni
         item { FormTitle(stringResource(R.string.intent_extras)) }
 
         items(draft.extras, key = { it.id }) { extra ->
-            SegmentedCard {
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(18.dp),
+                color = ToolboxPalette.CardSurface,
+                border = BorderStroke(1.dp, ToolboxPalette.Divider)
+            ) {
                 Column(
                     modifier = Modifier.padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -408,7 +431,9 @@ internal fun IntentForm(draft: IntentDraft, bottomPadding: Dp, onPick: () -> Uni
                                 draft.flags + flag.value
                             }
                         },
-                        label = { Text(stringResource(flag.labelRes)) }
+                        label = { Text(stringResource(flag.labelRes)) },
+                        colors = formChipColors(),
+                        border = formChipBorder(flag.value in draft.flags)
                     )
                 }
             }
@@ -456,14 +481,27 @@ private fun ExtraTypeMenu(selected: ExtraType, onSelect: (ExtraType) -> Unit) {
     Box {
         // The six types are a menu, so this is drawn as something that opens one: the borders and
         // the arrow are what say it can be changed, and neither was there before.
-        OutlinedButton(onClick = { open = true }) {
+        OutlinedButton(
+            onClick = { open = true },
+            border = BorderStroke(1.dp, ToolboxPalette.Divider),
+            colors = ButtonDefaults.outlinedButtonColors(contentColor = ToolboxPalette.TextPrimary)
+        ) {
             Text(selected.name.lowercase().replaceFirstChar { it.uppercase() })
             Icon(Icons.Filled.ArrowDropDown, contentDescription = null)
         }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+        DropdownMenu(
+            expanded = open,
+            onDismissRequest = { open = false },
+            containerColor = ToolboxPalette.CardSurfaceElevated
+        ) {
             ExtraType.entries.forEach { candidate ->
                 DropdownMenuItem(
-                    text = { Text(candidate.name.lowercase().replaceFirstChar { it.uppercase() }) },
+                    text = {
+                        Text(
+                            candidate.name.lowercase().replaceFirstChar { it.uppercase() },
+                            color = if (candidate == selected) ToolboxPalette.SwitchOrange else ToolboxPalette.TextPrimary
+                        )
+                    },
                     onClick = {
                         onSelect(candidate)
                         open = false
@@ -482,7 +520,18 @@ private fun Field(value: String, onValueChange: (String) -> Unit, label: String)
         modifier = Modifier.fillMaxWidth().televisionTextInput(OutlinedTextFieldDefaults.shape),
         label = { Text(label) },
         singleLine = true,
-        textStyle = MaterialTheme.typography.bodyMedium
+        textStyle = MaterialTheme.typography.bodyMedium,
+        colors = OutlinedTextFieldDefaults.colors(
+            focusedBorderColor = ToolboxPalette.PlugActiveBlueGrey,
+            unfocusedBorderColor = ToolboxPalette.Divider,
+            focusedTextColor = ToolboxPalette.TextPrimary,
+            unfocusedTextColor = ToolboxPalette.TextPrimary,
+            focusedLabelColor = ToolboxPalette.TextSecondary,
+            unfocusedLabelColor = ToolboxPalette.TextMuted,
+            cursorColor = ToolboxPalette.SwitchOrange,
+            focusedContainerColor = ToolboxPalette.SocketHoleDark,
+            unfocusedContainerColor = ToolboxPalette.SocketHoleDark
+        )
     )
 }
 
@@ -491,6 +540,7 @@ private fun FormTitle(text: String) {
     Text(
         text = text,
         style = MaterialTheme.typography.titleMedium,
+        color = ToolboxPalette.TextPrimary,
         modifier = Modifier.padding(start = 4.dp, top = 8.dp)
     )
 }
@@ -504,9 +554,25 @@ private fun FormNote(text: String, error: Boolean) {
             .padding(bottom = 4.dp),
         style = MaterialTheme.typography.bodySmall,
         color = if (error) {
-            MaterialTheme.colorScheme.error
+            ToolboxPalette.SwitchOrange
         } else {
-            MaterialTheme.colorScheme.onSurfaceVariant
+            ToolboxPalette.TextSecondary
         }
     )
 }
+
+@Composable
+private fun formChipColors() = FilterChipDefaults.filterChipColors(
+    containerColor = ToolboxPalette.SocketHoleDark,
+    labelColor = ToolboxPalette.TextSecondary,
+    selectedContainerColor = ToolboxPalette.ActivePillBg,
+    selectedLabelColor = ToolboxPalette.ActivePillText
+)
+
+@Composable
+private fun formChipBorder(selected: Boolean) = FilterChipDefaults.filterChipBorder(
+    enabled = true,
+    selected = selected,
+    borderColor = ToolboxPalette.Divider,
+    selectedBorderColor = ToolboxPalette.ActivePillBg
+)

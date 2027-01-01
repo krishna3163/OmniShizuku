@@ -55,6 +55,37 @@ import kotlinx.coroutines.withContext
 import moe.shizuku.manager.ui.component.televisionTextInput
 import moe.shizuku.manager.ui.theme.OmniTokens
 import moe.shizuku.manager.R
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.outlined.Contrast
+import androidx.compose.material.icons.outlined.StarBorder
+import androidx.compose.material.icons.outlined.WarningAmber
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
+import moe.shizuku.manager.labs.toolbox.HexSocketBadge
+import moe.shizuku.manager.labs.toolbox.HowItWorksCard
+import moe.shizuku.manager.labs.toolbox.ToolboxActions
+import moe.shizuku.manager.labs.toolbox.ToolboxPalette
+import moe.shizuku.manager.labs.toolbox.ToolboxPermissionBanner
+import moe.shizuku.manager.labs.toolbox.ToolboxTipRow
 import moe.shizuku.manager.manage.ForceDark
 import moe.shizuku.manager.manage.InstalledPackages
 import moe.shizuku.manager.service.HidingWatchService
@@ -234,42 +265,141 @@ fun ForceDarkScreen(bottomPadding: Dp, onBack: () -> Unit) {
         )
     }
 
-    Column(modifier = Modifier.fillMaxSize()) {
-        TopAppBar(
-            title = {
-                Column {
-                    Text(stringResource(R.string.tab_force_dark))
-                    Text(
-                        text = if (!gateOn) {
-                            stringResource(R.string.force_dark_gate_disabled)
-                        } else {
-                            stringResource(R.string.force_dark_count, forced.size)
-                        },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            },
-            windowInsets = WindowInsets(0.dp, 0.dp, 0.dp, 0.dp),
-            navigationIcon = {
-                IconButton(onClick = onBack) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
-                }
-            },
-            actions = {
-                IconButton(onClick = { showInfoDialog = true }) {
-                    Icon(Icons.Outlined.Info, contentDescription = "Info")
-                }
-                // In the header, where one look at the title says which mode is being switched,
-                // and inset the way the title is: this bar has no padding of its own, so a switch
-                // put in it without any lands on the glass.
-                ExpressiveSwitch(
-                    checked = gateOn,
-                    onCheckedChange = { checked -> setGate(checked) },
-                    modifier = Modifier.padding(end = 16.dp)
+    var favorites by remember { mutableStateOf(ToolboxActions.loadFavorites(context)) }
+    val isFav = "dark_every_app" in favorites
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(ToolboxPalette.BgCanvas)
+    ) {
+        // Minimal newui.zip Top Bar (Back, Info, Star)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 8.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            IconButton(onClick = onBack) {
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = ToolboxPalette.TextPrimary)
+            }
+            Spacer(Modifier.weight(1f))
+            IconButton(onClick = { showInfoDialog = true }) {
+                Icon(Icons.Outlined.Info, contentDescription = "Info", tint = ToolboxPalette.TextSecondary)
+            }
+            IconButton(onClick = { favorites = ToolboxActions.toggleFavorite(context, "dark_every_app") }) {
+                Icon(
+                    imageVector = if (isFav) Icons.Filled.Star else Icons.Outlined.StarBorder,
+                    contentDescription = "Favorite",
+                    tint = if (isFav) ToolboxPalette.AmberTint else ToolboxPalette.TextSecondary,
                 )
             }
-        )
+        }
+
+        // newui.zip #042 "Dark for every app" Socket Plug-In Hero + Off/On Switch + Tips
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(104.dp)
+                    .clip(RoundedCornerShape(22.dp))
+                    .background(ToolboxPalette.SocketStripBg.copy(alpha = 0.55f)),
+            ) {
+                val cordColor = if (gateOn) ToolboxPalette.ActivePillBg else ToolboxPalette.TextMuted.copy(alpha = 0.65f)
+                val stripColor = ToolboxPalette.SocketStripBg.copy(alpha = 0.85f)
+                val holeColor = ToolboxPalette.SocketHoleDark
+                val pinDotColor = ToolboxPalette.TextSecondary.copy(alpha = 0.7f)
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    val cy = size.height / 2f
+                    val leftX = size.width * 0.25f
+                    val rightX = size.width * 0.72f
+                    val cord = Path().apply {
+                        moveTo(0f, size.height)
+                        cubicTo(size.width * 0.08f, size.height * 0.78f, size.width * 0.12f, cy, leftX, cy)
+                    }
+                    drawPath(
+                        path = cord,
+                        color = cordColor,
+                        style = Stroke(width = 10f, cap = StrokeCap.Round),
+                    )
+                    drawRoundRect(
+                        color = stripColor,
+                        topLeft = Offset(rightX - 80f, cy - 68f),
+                        size = Size(160f, 136f),
+                        cornerRadius = CornerRadius(34f, 34f),
+                    )
+                    drawCircle(holeColor, radius = 44f, center = Offset(rightX, cy))
+                    drawCircle(pinDotColor, radius = 6.5f, center = Offset(rightX - 16f, cy - 6f))
+                    drawCircle(pinDotColor, radius = 6.5f, center = Offset(rightX + 16f, cy - 6f))
+                    drawCircle(pinDotColor, radius = 7.5f, center = Offset(rightX, cy + 12f))
+                }
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(start = 56.dp),
+                    contentAlignment = Alignment.CenterStart,
+                ) {
+                    HexSocketBadge(
+                        icon = Icons.Outlined.Contrast,
+                        size = 52.dp,
+                        containerColor = if (gateOn) ToolboxPalette.ActivePillBg else ToolboxPalette.SocketStripBg,
+                        contentColor = if (gateOn) ToolboxPalette.ActivePillText else ToolboxPalette.TextPrimary,
+                    )
+                }
+            }
+            Column {
+                Text(
+                    text = "Dark for every app",
+                    color = ToolboxPalette.TextPrimary,
+                    fontSize = 24.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                )
+                Text(
+                    text = if (!gateOn) "For apps without a dark theme" else "${forced.size} app(s) forced dark",
+                    color = ToolboxPalette.TextSecondary,
+                    fontSize = 12.5.sp,
+                )
+            }
+            if (!running) {
+                ToolboxPermissionBanner(
+                    text = "Needs Shizuku running to force dark mode",
+                    onClick = { showInfoDialog = true },
+                )
+            }
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(ToolboxPalette.CardSurface)
+                    .clickable { setGate(!gateOn) }
+                    .padding(horizontal = 18.dp, vertical = 10.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = if (gateOn) "On" else "Off",
+                    color = ToolboxPalette.TextPrimary,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                Switch(
+                    checked = gateOn,
+                    onCheckedChange = { checked -> setGate(checked) },
+                    colors = SwitchDefaults.colors(
+                        checkedThumbColor = ToolboxPalette.ActivePillText,
+                        checkedTrackColor = ToolboxPalette.ActivePillBg,
+                        uncheckedThumbColor = ToolboxPalette.TextSecondary,
+                        uncheckedTrackColor = ToolboxPalette.SocketHoleDark,
+                    ),
+                )
+            }
+            ToolboxTipRow("Close and open an app again to see it. Apps with a real dark theme are left alone.")
+        }
 
         val allVisibleForced = shown.isNotEmpty() && shown.all { it.packageName in forced }
         TextButton(

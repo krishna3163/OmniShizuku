@@ -88,12 +88,29 @@ import moe.shizuku.manager.labs.common.LabOperationHistoryStore
 import moe.shizuku.manager.labs.common.LabOperationResult
 import moe.shizuku.manager.labs.common.LabToolId
 import moe.shizuku.manager.manage.InstalledPackages
-import moe.shizuku.manager.ui.component.LabToolScaffold
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CheckboxDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.ui.unit.sp
+import moe.shizuku.manager.labs.toolbox.HexSocketBadge
+import moe.shizuku.manager.labs.toolbox.HowItWorksCard
+import moe.shizuku.manager.labs.toolbox.ToolboxPalette
+import moe.shizuku.manager.labs.toolbox.ToolboxSegmentedRow
+import moe.shizuku.manager.labs.toolbox.ToolboxTipRow
 import moe.shizuku.manager.ui.theme.OmniTokens
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun EnforceDozeScreen(
     bottomPadding: Dp = 0.dp,
@@ -177,24 +194,47 @@ fun EnforceDozeScreen(
         )
     }
 
-    LabToolScaffold(
-        title = "EnforceDoze",
-        description = "Deep Doze battery optimization, whitelist management, and idle sensor/network controls.",
-        onBack = onBack,
-        bottomPadding = bottomPadding,
-        actions = {
-            IconButton(onClick = { showHistory = true }) {
-                Icon(Icons.Outlined.History, contentDescription = "Activity Log")
-            }
-            IconButton(onClick = { refresh() }, enabled = !loading) {
-                Icon(Icons.Outlined.Refresh, contentDescription = "Refresh")
-            }
+    Scaffold(
+        containerColor = ToolboxPalette.BgCanvas,
+        topBar = {
+            TopAppBar(
+                title = {
+                    Text(
+                        "Enforce Doze",
+                        color = ToolboxPalette.TextPrimary,
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                },
+                windowInsets = WindowInsets(0.dp, 0.dp, 0.dp, 0.dp),
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = ToolboxPalette.BgCanvas,
+                    navigationIconContentColor = ToolboxPalette.TextPrimary,
+                    actionIconContentColor = ToolboxPalette.TextSecondary
+                ),
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                    }
+                },
+                actions = {
+                    IconButton(onClick = { showHistory = true }) {
+                        Icon(Icons.Outlined.History, contentDescription = "Activity Log")
+                    }
+                    IconButton(onClick = { refresh() }, enabled = !loading) {
+                        Icon(Icons.Outlined.Refresh, contentDescription = "Refresh")
+                    }
+                }
+            )
         }
-    ) {
+    ) { innerPadding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                .background(ToolboxPalette.BgCanvas)
+                .padding(innerPadding)
                 .padding(horizontal = 16.dp)
+                .padding(bottom = bottomPadding)
         ) {
             capability?.let { cap ->
                 LabCapabilityBanner(
@@ -207,51 +247,15 @@ fun EnforceDozeScreen(
 
             Surface(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp),
-                color = MaterialTheme.colorScheme.surfaceContainerLow,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+                shape = RoundedCornerShape(20.dp),
+                color = ToolboxPalette.CardSurface
             ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState())
-                        .padding(4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    listOf(
-                        "Dashboard" to Icons.Outlined.Dashboard,
-                        "Whitelist" to Icons.Outlined.Checklist,
-                        "Sensors & Net" to Icons.Outlined.Sensors,
-                        "Advanced" to Icons.Outlined.Tune
-                    ).forEachIndexed { idx, (label, icon) ->
-                        val selected = selectedTab == idx
-                        Surface(
-                            onClick = { selectedTab = idx },
-                            shape = RoundedCornerShape(12.dp),
-                            color = if (selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                Icon(
-                                    icon,
-                                    contentDescription = null,
-                                    tint = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                                Text(
-                                    label,
-                                    style = MaterialTheme.typography.labelMedium,
-                                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                                    color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 1
-                                )
-                            }
-                        }
-                    }
-                }
+                ToolboxSegmentedRow(
+                    options = listOf("Dashboard", "Whitelist", "Sensors", "Advanced"),
+                    selectedIndex = selectedTab,
+                    onSelect = { selectedTab = it },
+                    modifier = Modifier.padding(4.dp)
+                )
             }
             Spacer(Modifier.height(8.dp))
 
@@ -360,9 +364,8 @@ private fun DozeDashboardTab(
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         Surface(
-            shape = RoundedCornerShape(20.dp),
-            color = MaterialTheme.colorScheme.surfaceContainerLow,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)),
+            shape = RoundedCornerShape(24.dp),
+            color = ToolboxPalette.CardSurface,
             modifier = Modifier.fillMaxWidth()
         ) {
             Row(
@@ -371,15 +374,12 @@ private fun DozeDashboardTab(
                     .padding(14.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Surface(
-                    modifier = Modifier.size(40.dp),
-                    shape = RoundedCornerShape(12.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainerHighest
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(Icons.Outlined.Shield, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
-                    }
-                }
+                HexSocketBadge(
+                    icon = Icons.Outlined.Shield,
+                    size = 46.dp,
+                    containerColor = if (config.enabled) ToolboxPalette.PlugActiveBlueGrey else ToolboxPalette.SocketHoleDark,
+                    contentColor = ToolboxPalette.TextPrimary
+                )
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     Text("EnforceDoze Service", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
@@ -397,14 +397,18 @@ private fun DozeDashboardTab(
                         )
                     }
                 }
-                Switch(checked = config.enabled, onCheckedChange = onToggleEnabled)
+                Switch(checked = config.enabled, onCheckedChange = onToggleEnabled, colors = SwitchDefaults.colors(
+                        checkedThumbColor = ToolboxPalette.TextPrimary,
+                        checkedTrackColor = ToolboxPalette.SwitchOrange,
+                        uncheckedThumbColor = ToolboxPalette.TextSecondary,
+                        uncheckedTrackColor = ToolboxPalette.SwitchOff
+                    ))
             }
         }
 
         Surface(
-            shape = RoundedCornerShape(20.dp),
-            color = MaterialTheme.colorScheme.surfaceContainerLow,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)),
+            shape = RoundedCornerShape(24.dp),
+            color = ToolboxPalette.CardSurface,
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -533,17 +537,39 @@ private fun DozeDashboardTab(
         }
 
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = onForceIdle, shape = RoundedCornerShape(999.dp), modifier = Modifier.weight(1f)) {
+            Button(
+                onClick = onForceIdle,
+                shape = CircleShape,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = ToolboxPalette.SwitchOrange,
+                    contentColor = ToolboxPalette.TextPrimary
+                ),
+                modifier = Modifier.weight(1f)
+            ) {
                 Icon(Icons.Outlined.Bolt, contentDescription = null, modifier = Modifier.size(16.dp))
                 Spacer(Modifier.width(6.dp))
                 Text("Force Idle Now")
             }
-            OutlinedButton(onClick = onUnforceIdle, shape = RoundedCornerShape(999.dp), modifier = Modifier.weight(1f)) {
+            OutlinedButton(
+                onClick = onUnforceIdle,
+                shape = CircleShape,
+                border = BorderStroke(1.dp, ToolboxPalette.Divider),
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = ToolboxPalette.TextPrimary),
+                modifier = Modifier.weight(1f)
+            ) {
                 Icon(Icons.Outlined.StopCircle, contentDescription = null, modifier = Modifier.size(16.dp))
                 Spacer(Modifier.width(6.dp))
                 Text("Exit Idle Safely")
             }
         }
+        Spacer(Modifier.height(4.dp))
+        HowItWorksCard(
+            text = "Enforce Doze triggers Android's Deep Doze idle state right after screen-off (via dumpsys deviceidle force-idle) using Shizuku, cutting background wakeups and standby drain."
+        )
+        ToolboxTipRow(
+            text = "Keep messaging and alarm apps in the Whitelist tab so delayed notifications don't interrupt important alerts."
+        )
+        Spacer(Modifier.height(12.dp))
     }
 }
 
@@ -575,10 +601,19 @@ private fun DozeWhitelistTab(
         OutlinedTextField(
             value = query,
             onValueChange = { query = it },
-            placeholder = { Text("Search apps to whitelist/unwhitelist") },
-            leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
+            placeholder = { Text("Search apps to whitelist/unwhitelist", color = ToolboxPalette.TextMuted) },
+            leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null, tint = ToolboxPalette.TextSecondary) },
             singleLine = true,
-            shape = RoundedCornerShape(14.dp),
+            shape = CircleShape,
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedContainerColor = ToolboxPalette.CardSurface,
+                unfocusedContainerColor = ToolboxPalette.CardSurface,
+                focusedBorderColor = ToolboxPalette.ActivePillBg,
+                unfocusedBorderColor = Color.Transparent,
+                focusedTextColor = ToolboxPalette.TextPrimary,
+                unfocusedTextColor = ToolboxPalette.TextPrimary,
+                cursorColor = ToolboxPalette.ActivePillBg
+            ),
             modifier = Modifier.fillMaxWidth()
         )
         Spacer(Modifier.height(8.dp))
@@ -588,7 +623,7 @@ private fun DozeWhitelistTab(
                 val isRecommended = pkg in EnforceDozeManager.RECOMMENDED_EXCLUSIONS
                 Card(
                     shape = RoundedCornerShape(12.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+                    colors = CardDefaults.cardColors(containerColor = ToolboxPalette.CardSurface),
                     modifier = Modifier
                         .fillMaxWidth()
                         .clickable { if (isWhitelisted) onRemove(pkg) else onAdd(pkg) }
@@ -597,7 +632,15 @@ private fun DozeWhitelistTab(
                         modifier = Modifier.padding(10.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Checkbox(checked = isWhitelisted, onCheckedChange = { if (it) onAdd(pkg) else onRemove(pkg) })
+                        Checkbox(
+                            checked = isWhitelisted,
+                            onCheckedChange = { if (it) onAdd(pkg) else onRemove(pkg) },
+                            colors = CheckboxDefaults.colors(
+                                checkedColor = ToolboxPalette.ActivePillBg,
+                                uncheckedColor = ToolboxPalette.TextMuted,
+                                checkmarkColor = ToolboxPalette.ActivePillText
+                            )
+                        )
                         Spacer(Modifier.width(8.dp))
                         Column(Modifier.weight(1f)) {
                             Text(name, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -630,7 +673,7 @@ private fun DozeSensorsAndNetworkTab(
     ) {
         Card(
             shape = RoundedCornerShape(14.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
+            colors = CardDefaults.cardColors(containerColor = ToolboxPalette.CardSurface)
         ) {
             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Motion Sensors (${sensors.size} detected)", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
@@ -643,14 +686,19 @@ private fun DozeSensorsAndNetworkTab(
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Text("Restrict motion sensors during Doze", modifier = Modifier.weight(1f))
-                    Switch(checked = config.disableMotionSensorsInDoze, onCheckedChange = onToggleSensors)
+                    Switch(checked = config.disableMotionSensorsInDoze, onCheckedChange = onToggleSensors, colors = SwitchDefaults.colors(
+                        checkedThumbColor = ToolboxPalette.TextPrimary,
+                        checkedTrackColor = ToolboxPalette.SwitchOrange,
+                        uncheckedThumbColor = ToolboxPalette.TextSecondary,
+                        uncheckedTrackColor = ToolboxPalette.SwitchOff
+                    ))
                 }
             }
         }
 
         Card(
             shape = RoundedCornerShape(14.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
+            colors = CardDefaults.cardColors(containerColor = ToolboxPalette.CardSurface)
         ) {
             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Network Management During Doze", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
@@ -660,7 +708,12 @@ private fun DozeSensorsAndNetworkTab(
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Text("Disable Wi-Fi in Doze (restored on screen-on)", modifier = Modifier.weight(1f))
-                    Switch(checked = config.disableWifiInDoze, onCheckedChange = onToggleWifi)
+                    Switch(checked = config.disableWifiInDoze, onCheckedChange = onToggleWifi, colors = SwitchDefaults.colors(
+                        checkedThumbColor = ToolboxPalette.TextPrimary,
+                        checkedTrackColor = ToolboxPalette.SwitchOrange,
+                        uncheckedThumbColor = ToolboxPalette.TextSecondary,
+                        uncheckedTrackColor = ToolboxPalette.SwitchOff
+                    ))
                 }
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -675,7 +728,12 @@ private fun DozeSensorsAndNetworkTab(
                             color = OmniTokens.semanticWarning()
                         )
                     }
-                    Switch(checked = config.disableMobileDataInDozeRootOnly, onCheckedChange = onToggleMobileData)
+                    Switch(checked = config.disableMobileDataInDozeRootOnly, onCheckedChange = onToggleMobileData, colors = SwitchDefaults.colors(
+                        checkedThumbColor = ToolboxPalette.TextPrimary,
+                        checkedTrackColor = ToolboxPalette.SwitchOrange,
+                        uncheckedThumbColor = ToolboxPalette.TextSecondary,
+                        uncheckedTrackColor = ToolboxPalette.SwitchOff
+                    ))
                 }
             }
         }
@@ -697,7 +755,12 @@ private fun DozeAdvancedTab(
         Slider(
             value = config.screenOffDelaySeconds.toFloat(),
             onValueChange = { onUpdate(config.copy(screenOffDelaySeconds = it.toInt())) },
-            valueRange = 0f..300f
+            valueRange = 0f..300f,
+            colors = SliderDefaults.colors(
+                thumbColor = ToolboxPalette.ActivePillBg,
+                activeTrackColor = ToolboxPalette.SwitchOrange,
+                inactiveTrackColor = ToolboxPalette.CardSurfaceElevated
+            )
         )
 
         DozeSwitchRow("Trigger Doze on screen-off", config.triggerOnScreenOff) {
@@ -721,7 +784,7 @@ private fun DozeAdvancedTab(
 
         Card(
             shape = RoundedCornerShape(14.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
+            colors = CardDefaults.cardColors(containerColor = ToolboxPalette.CardSurface)
         ) {
             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text("Tasker / Automation Intent", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
@@ -741,8 +804,13 @@ private fun DozeSwitchRow(label: String, checked: Boolean, onCheckedChange: (Boo
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
-        Text(label, modifier = Modifier.weight(1f))
-        Switch(checked = checked, onCheckedChange = onCheckedChange)
+        Text(label, color = ToolboxPalette.TextPrimary, modifier = Modifier.weight(1f))
+        Switch(checked = checked, onCheckedChange = onCheckedChange, colors = SwitchDefaults.colors(
+                        checkedThumbColor = ToolboxPalette.TextPrimary,
+                        checkedTrackColor = ToolboxPalette.SwitchOrange,
+                        uncheckedThumbColor = ToolboxPalette.TextSecondary,
+                        uncheckedTrackColor = ToolboxPalette.SwitchOff
+                    ))
     }
 }
 

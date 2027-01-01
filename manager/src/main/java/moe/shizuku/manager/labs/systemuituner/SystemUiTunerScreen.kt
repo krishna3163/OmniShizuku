@@ -1,4 +1,4 @@
-@file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class, androidx.compose.material3.ExperimentalMaterial3Api::class)
 
 package moe.shizuku.manager.labs.systemuituner
 
@@ -23,6 +23,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.AirplanemodeActive
 import androidx.compose.material.icons.outlined.Alarm
 import androidx.compose.material.icons.outlined.AutoAwesome
@@ -73,6 +74,7 @@ import androidx.compose.material.icons.outlined.Workspaces
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -80,12 +82,19 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.RadioButton
+import androidx.compose.material3.RadioButtonDefaults
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -113,8 +122,9 @@ import moe.shizuku.manager.labs.common.LabOperationHistoryDialog
 import moe.shizuku.manager.labs.common.LabOperationHistoryStore
 import moe.shizuku.manager.labs.common.LabOperationResult
 import moe.shizuku.manager.labs.common.LabToolId
-import moe.shizuku.manager.ui.component.LabToolScaffold
-import moe.shizuku.manager.ui.compose.SlidingPillTabBar
+import moe.shizuku.manager.labs.toolbox.HexSocketBadge
+import moe.shizuku.manager.labs.toolbox.ToolboxPalette
+import moe.shizuku.manager.labs.toolbox.ToolboxSegmentedRow
 import java.util.UUID
 
 @Composable
@@ -163,6 +173,9 @@ fun SystemUiTunerScreen(
         var jsonText by remember { mutableStateOf("") }
         AlertDialog(
             onDismissRequest = { showImportDialog = false },
+            containerColor = ToolboxPalette.CardSurfaceElevated,
+            titleContentColor = ToolboxPalette.TextPrimary,
+            textContentColor = ToolboxPalette.TextSecondary,
             title = { Text("Import System UI Profile JSON") },
             text = {
                 OutlinedTextField(
@@ -170,25 +183,31 @@ fun SystemUiTunerScreen(
                     onValueChange = { jsonText = it },
                     label = { Text("Paste profile JSON") },
                     minLines = 4,
-                    maxLines = 8
+                    maxLines = 8,
+                    colors = tunerTextFieldColors()
                 )
             },
             confirmButton = {
-                Button(onClick = {
-                    val imported = SystemUiTunerManager.importProfileJson(jsonText)
-                    if (imported != null) {
-                        store = SystemUiTunerManager.updateStore(context) {
-                            it.copy(customProfiles = it.customProfiles + imported.copy(id = UUID.randomUUID().toString(), isBuiltIn = false))
+                Button(
+                    onClick = {
+                        val imported = SystemUiTunerManager.importProfileJson(jsonText)
+                        if (imported != null) {
+                            store = SystemUiTunerManager.updateStore(context) {
+                                it.copy(customProfiles = it.customProfiles + imported.copy(id = UUID.randomUUID().toString(), isBuiltIn = false))
+                            }
+                            showImportDialog = false
+                            Toast.makeText(context, "Imported \"${imported.name}\"", Toast.LENGTH_SHORT).show()
+                        } else {
+                            Toast.makeText(context, "Invalid profile JSON", Toast.LENGTH_SHORT).show()
                         }
-                        showImportDialog = false
-                        Toast.makeText(context, "Imported \"${imported.name}\"", Toast.LENGTH_SHORT).show()
-                    } else {
-                        Toast.makeText(context, "Invalid profile JSON", Toast.LENGTH_SHORT).show()
-                    }
-                }) { Text("Import") }
+                    },
+                    colors = tunerPrimaryButtonColors()
+                ) { Text("Import") }
             },
             dismissButton = {
-                TextButton(onClick = { showImportDialog = false }) { Text("Cancel") }
+                TextButton(onClick = { showImportDialog = false }) {
+                    Text("Cancel", color = ToolboxPalette.TextSecondary)
+                }
             }
         )
     }
@@ -196,33 +215,76 @@ fun SystemUiTunerScreen(
     exportPreviewText?.let { exported ->
         AlertDialog(
             onDismissRequest = { exportPreviewText = null },
+            containerColor = ToolboxPalette.CardSurfaceElevated,
+            titleContentColor = ToolboxPalette.TextPrimary,
+            textContentColor = ToolboxPalette.TextSecondary,
             title = { Text("Exported Profile JSON") },
             text = {
-                OutlinedTextField(value = exported, onValueChange = {}, readOnly = true, maxLines = 10)
+                OutlinedTextField(
+                    value = exported,
+                    onValueChange = {},
+                    readOnly = true,
+                    maxLines = 10,
+                    colors = tunerTextFieldColors()
+                )
             },
             confirmButton = {
-                TextButton(onClick = { exportPreviewText = null }) { Text("Close") }
+                TextButton(onClick = { exportPreviewText = null }) {
+                    Text("Close", color = ToolboxPalette.ActivePillBg)
+                }
             }
         )
     }
 
-    LabToolScaffold(
-        title = "System UI Tuner",
-        description = "Customize status bar icons, animations, immersive display, and System UI profiles.",
-        onBack = onBack,
-        bottomPadding = bottomPadding,
-        actions = {
-            IconButton(onClick = { showHistory = true }) {
-                Icon(Icons.Outlined.History, contentDescription = "History")
-            }
-            IconButton(onClick = { refresh() }) {
-                Icon(Icons.Outlined.Refresh, contentDescription = "Refresh")
-            }
+    Scaffold(
+        containerColor = ToolboxPalette.BgCanvas,
+        topBar = {
+            TopAppBar(
+                title = {
+                    Column {
+                        Text(
+                            text = "System UI Tuner",
+                            color = ToolboxPalette.TextPrimary,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = "Status bar, animations & profiles",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = ToolboxPalette.TextSecondary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                },
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back")
+                    }
+                },
+                actions = {
+                    IconButton(onClick = { showHistory = true }) {
+                        Icon(Icons.Outlined.History, contentDescription = "History")
+                    }
+                    IconButton(onClick = { refresh() }) {
+                        Icon(Icons.Outlined.Refresh, contentDescription = "Refresh")
+                    }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = ToolboxPalette.BgCanvas,
+                    titleContentColor = ToolboxPalette.TextPrimary,
+                    navigationIconContentColor = ToolboxPalette.TextPrimary,
+                    actionIconContentColor = ToolboxPalette.TextPrimary
+                )
+            )
         }
-    ) {
+    ) { innerPadding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                .padding(innerPadding)
+                .padding(bottom = bottomPadding)
                 .padding(horizontal = 16.dp)
         ) {
             capability?.let { cap ->
@@ -234,13 +296,13 @@ fun SystemUiTunerScreen(
                 Spacer(Modifier.height(8.dp))
             }
 
-            SlidingPillTabBar(
-                tabs = listOf("Status Bar", "Display & Nav", "Quick Settings", "Profiles"),
+            ToolboxSegmentedRow(
+                options = listOf("Status", "Display", "QS Tiles", "Profiles"),
                 selectedIndex = selectedTab,
-                onTabSelected = { selectedTab = it },
+                onSelect = { selectedTab = it },
                 modifier = Modifier.fillMaxWidth()
             )
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(12.dp))
 
             when (selectedTab) {
                 0 -> StatusBarTab(
@@ -400,8 +462,9 @@ private fun StatusBarTab(
         Spacer(Modifier.height(4.dp))
         Text(
             "Status Bar Icons (OEMs like MIUI/OneUI may ignore icon_blacklist)",
-            style = MaterialTheme.typography.titleSmall,
-            fontWeight = FontWeight.Bold
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.SemiBold,
+            color = ToolboxPalette.TextSecondary
         )
         StatusBarIconSlot.entries.forEach { slot ->
             val visible = slot.allKeys.none { it in hidden }
@@ -435,40 +498,93 @@ private fun DisplayAndNavTab(
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         Card(
-            shape = RoundedCornerShape(14.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(18.dp),
+            colors = CardDefaults.cardColors(containerColor = ToolboxPalette.CardSurface),
+            border = BorderStroke(1.dp, ToolboxPalette.Divider)
         ) {
-            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("Navigation Mode: ${navInfo.label}", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                Text(navInfo.guidance, style = MaterialTheme.typography.bodySmall)
-                OutlinedButton(onClick = onOpenDisplaySettings) { Text("Open Display & Navigation Settings") }
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    "Navigation Mode: ${navInfo.label}",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = ToolboxPalette.TextPrimary
+                )
+                Text(navInfo.guidance, style = MaterialTheme.typography.bodySmall, color = ToolboxPalette.TextSecondary)
+                OutlinedButton(
+                    onClick = onOpenDisplaySettings,
+                    border = BorderStroke(1.dp, ToolboxPalette.Divider),
+                    colors = tunerOutlinedButtonColors()
+                ) { Text("Open Display & Navigation Settings") }
             }
         }
 
-        Text("Global Immersive Policy", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-        ImmersiveModeOption.entries.forEach { opt ->
-            val selected = (opt == ImmersiveModeOption.NONE && snapshot.policyControl.isBlank()) ||
-                snapshot.policyControl == opt.policyValue
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable { onApplyImmersive(opt) },
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                RadioButton(selected = selected, onClick = { onApplyImmersive(opt) })
-                Text(opt.label)
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(18.dp),
+            colors = CardDefaults.cardColors(containerColor = ToolboxPalette.CardSurface),
+            border = BorderStroke(1.dp, ToolboxPalette.Divider)
+        ) {
+            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    "Global Immersive Policy",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = ToolboxPalette.TextPrimary,
+                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                )
+                ImmersiveModeOption.entries.forEach { opt ->
+                    val selected = (opt == ImmersiveModeOption.NONE && snapshot.policyControl.isBlank()) ||
+                        snapshot.policyControl == opt.policyValue
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(if (selected) ToolboxPalette.CardSurfaceElevated else ToolboxPalette.CardSurface)
+                            .clickable { onApplyImmersive(opt) },
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        RadioButton(
+                            selected = selected,
+                            onClick = { onApplyImmersive(opt) },
+                            colors = RadioButtonDefaults.colors(
+                                selectedColor = ToolboxPalette.SwitchOrange,
+                                unselectedColor = ToolboxPalette.TextMuted
+                            )
+                        )
+                        Text(opt.label, color = if (selected) ToolboxPalette.TextPrimary else ToolboxPalette.TextSecondary)
+                    }
+                }
             }
         }
 
-        Text("Animation Scales", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-        Text("Window animation scale: ${"%.2f".format(winScale)}x")
-        Slider(value = winScale, onValueChange = { winScale = it }, valueRange = 0f..2f, steps = 7)
-        Text("Transition animation scale: ${"%.2f".format(transScale)}x")
-        Slider(value = transScale, onValueChange = { transScale = it }, valueRange = 0f..2f, steps = 7)
-        Text("Animator duration scale: ${"%.2f".format(animScale)}x")
-        Slider(value = animScale, onValueChange = { animScale = it }, valueRange = 0f..2f, steps = 7)
-        Button(onClick = { onApplyAnimations(winScale, transScale, animScale) }) {
-            Text("Apply Animation Scales")
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(18.dp),
+            colors = CardDefaults.cardColors(containerColor = ToolboxPalette.CardSurface),
+            border = BorderStroke(1.dp, ToolboxPalette.Divider)
+        ) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    "Animation Scales",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = ToolboxPalette.TextPrimary
+                )
+                Text("Window animation scale: ${"%.2f".format(winScale)}x", color = ToolboxPalette.TextSecondary, style = MaterialTheme.typography.bodySmall)
+                Slider(value = winScale, onValueChange = { winScale = it }, valueRange = 0f..2f, steps = 7, colors = tunerSliderColors())
+                Text("Transition animation scale: ${"%.2f".format(transScale)}x", color = ToolboxPalette.TextSecondary, style = MaterialTheme.typography.bodySmall)
+                Slider(value = transScale, onValueChange = { transScale = it }, valueRange = 0f..2f, steps = 7, colors = tunerSliderColors())
+                Text("Animator duration scale: ${"%.2f".format(animScale)}x", color = ToolboxPalette.TextSecondary, style = MaterialTheme.typography.bodySmall)
+                Slider(value = animScale, onValueChange = { animScale = it }, valueRange = 0f..2f, steps = 7, colors = tunerSliderColors())
+                Button(
+                    onClick = { onApplyAnimations(winScale, transScale, animScale) },
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = tunerPrimaryButtonColors()
+                ) {
+                    Text("Apply Animation Scales")
+                }
+            }
         }
     }
 }
@@ -620,7 +736,8 @@ private fun QuickSettingsGuidanceTab(
     ) {
         Card(
             shape = RoundedCornerShape(18.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+            colors = CardDefaults.cardColors(containerColor = ToolboxPalette.CardSurface),
+            border = BorderStroke(1.dp, ToolboxPalette.Divider),
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -633,24 +750,25 @@ private fun QuickSettingsGuidanceTab(
                         Text(
                             "Current Quick Settings Tiles",
                             style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.Bold
+                            fontWeight = FontWeight.SemiBold,
+                            color = ToolboxPalette.TextPrimary
                         )
                         Text(
                             "Order matches your active Quick Settings panel",
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = ToolboxPalette.TextSecondary
                         )
                     }
                     Surface(
                         shape = RoundedCornerShape(999.dp),
-                        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f)
+                        color = ToolboxPalette.ActivePillBg
                     ) {
                         Text(
                             text = parsedTiles.size.toString(),
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.primary
+                            color = ToolboxPalette.ActivePillText
                         )
                     }
                 }
@@ -659,7 +777,7 @@ private fun QuickSettingsGuidanceTab(
                     Text(
                         "No custom sysui_qs_tiles value set (using system default).",
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = ToolboxPalette.TextSecondary
                     )
                 } else {
                     FlowRow(
@@ -669,14 +787,11 @@ private fun QuickSettingsGuidanceTab(
                         parsedTiles.forEach { tile ->
                             Surface(
                                 shape = RoundedCornerShape(12.dp),
-                                color = if (tile.isCustom) {
-                                    MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.25f)
-                                } else {
-                                    MaterialTheme.colorScheme.surfaceContainerHigh
-                                },
-                                border = if (tile.isCustom) {
-                                    BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f))
-                                } else null
+                                color = if (tile.isCustom) ToolboxPalette.PlugActiveBlueGrey.copy(alpha = 0.25f) else ToolboxPalette.SocketHoleDark,
+                                border = BorderStroke(
+                                    1.dp,
+                                    if (tile.isCustom) ToolboxPalette.PlugActiveBlueGrey else ToolboxPalette.Divider
+                                )
                             ) {
                                 Row(
                                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
@@ -687,12 +802,12 @@ private fun QuickSettingsGuidanceTab(
                                         imageVector = tile.icon,
                                         contentDescription = null,
                                         modifier = Modifier.size(15.dp),
-                                        tint = if (tile.isCustom) MaterialTheme.colorScheme.primary
-                                        else MaterialTheme.colorScheme.onSurfaceVariant
+                                        tint = if (tile.isCustom) ToolboxPalette.PlugActiveLight else ToolboxPalette.TextSecondary
                                     )
                                     Text(
                                         text = tile.label,
                                         style = MaterialTheme.typography.labelMedium,
+                                        color = ToolboxPalette.TextPrimary,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
@@ -704,7 +819,8 @@ private fun QuickSettingsGuidanceTab(
 
                 Surface(
                     shape = RoundedCornerShape(12.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.6f),
+                    color = ToolboxPalette.SocketHoleDark,
+                    border = BorderStroke(1.dp, ToolboxPalette.Divider),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Row(
@@ -716,12 +832,12 @@ private fun QuickSettingsGuidanceTab(
                             imageVector = Icons.Outlined.Info,
                             contentDescription = null,
                             modifier = Modifier.size(16.dp).padding(top = 1.dp),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            tint = ToolboxPalette.TextSecondary
                         )
                         Text(
                             "Android 13+ and many OEMs require arranging or adding tiles manually via Quick Settings Edit mode.",
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = ToolboxPalette.TextSecondary
                         )
                     }
                 }
@@ -729,7 +845,9 @@ private fun QuickSettingsGuidanceTab(
                 OutlinedButton(
                     onClick = onResetTiles,
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(12.dp)
+                    shape = RoundedCornerShape(12.dp),
+                    border = BorderStroke(1.dp, ToolboxPalette.Divider),
+                    colors = tunerOutlinedButtonColors()
                 ) {
                     Icon(
                         imageVector = Icons.Outlined.Refresh,
@@ -769,14 +887,26 @@ private fun ProfilesTab(
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             if (hasPrevious) {
-                OutlinedButton(onClick = onResetPrevious) {
+                OutlinedButton(
+                    onClick = onResetPrevious,
+                    border = BorderStroke(1.dp, ToolboxPalette.Divider),
+                    colors = tunerOutlinedButtonColors()
+                ) {
                     Text("Reset to Previous", maxLines = 1, softWrap = false)
                 }
             }
-            OutlinedButton(onClick = onRestoreStock) {
+            OutlinedButton(
+                onClick = onRestoreStock,
+                border = BorderStroke(1.dp, ToolboxPalette.Divider),
+                colors = tunerOutlinedButtonColors()
+            ) {
                 Text("Restore Stock", maxLines = 1, softWrap = false)
             }
-            OutlinedButton(onClick = onOpenImport) {
+            OutlinedButton(
+                onClick = onOpenImport,
+                border = BorderStroke(1.dp, ToolboxPalette.Divider),
+                colors = tunerOutlinedButtonColors()
+            ) {
                 Text("Import JSON", maxLines = 1, softWrap = false)
             }
         }
@@ -787,30 +917,47 @@ private fun ProfilesTab(
                 onValueChange = { newName = it },
                 label = { Text("Save current as custom profile") },
                 singleLine = true,
-                modifier = Modifier.weight(1f)
+                modifier = Modifier.weight(1f),
+                colors = tunerTextFieldColors()
             )
             Button(
                 onClick = { onSaveCurrentAsCustom(newName.trim()); newName = "" },
-                enabled = newName.trim().isNotEmpty()
+                enabled = newName.trim().isNotEmpty(),
+                colors = tunerPrimaryButtonColors()
             ) { Text("Save") }
         }
 
         (builtIn + custom).forEach { profile ->
             val isActive = profile.id == activeProfileId
             Card(
-                shape = RoundedCornerShape(14.dp),
+                shape = RoundedCornerShape(16.dp),
                 colors = CardDefaults.cardColors(
-                    containerColor = if (isActive) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
-                    else MaterialTheme.colorScheme.surfaceContainerLow
+                    containerColor = if (isActive) ToolboxPalette.CardSurfaceElevated else ToolboxPalette.CardSurface
+                ),
+                border = BorderStroke(
+                    1.dp,
+                    if (isActive) ToolboxPalette.PlugActiveBlueGrey else ToolboxPalette.Divider
                 ),
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(profile.name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                    Text(profile.description, style = MaterialTheme.typography.bodySmall)
+                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(
+                        profile.name,
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = ToolboxPalette.TextPrimary
+                    )
+                    Text(profile.description, style = MaterialTheme.typography.bodySmall, color = ToolboxPalette.TextSecondary)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(onClick = { onApply(profile) }) { Text("Apply") }
-                        OutlinedButton(onClick = { onExport(profile) }) { Text("Export") }
+                        Button(
+                            onClick = { onApply(profile) },
+                            colors = tunerPrimaryButtonColors()
+                        ) { Text("Apply") }
+                        OutlinedButton(
+                            onClick = { onExport(profile) },
+                            border = BorderStroke(1.dp, ToolboxPalette.Divider),
+                            colors = tunerOutlinedButtonColors()
+                        ) { Text("Export") }
                     }
                 }
             }
@@ -846,38 +993,49 @@ private fun TunerSwitchRow(
     icon: ImageVector? = null,
     onCheckedChange: (Boolean) -> Unit
 ) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable { onCheckedChange(!checked) }
-            .padding(vertical = 2.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
+        color = ToolboxPalette.CardSurface,
+        border = BorderStroke(1.dp, if (checked) ToolboxPalette.PlugActiveBlueGrey else ToolboxPalette.Divider)
     ) {
-        if (icon != null) {
-            Box(
-                modifier = Modifier
-                    .size(36.dp)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(
-                        if (checked) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
-                        else MaterialTheme.colorScheme.surfaceContainerHigh
-                    ),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    modifier = Modifier.size(20.dp),
-                    tint = if (checked) MaterialTheme.colorScheme.primary
-                    else MaterialTheme.colorScheme.onSurfaceVariant
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable { onCheckedChange(!checked) }
+                .padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            if (icon != null) {
+                HexSocketBadge(
+                    icon = icon,
+                    size = 36.dp,
+                    containerColor = if (checked) ToolboxPalette.PlugActiveBlueGrey else ToolboxPalette.SocketHoleDark,
+                    contentColor = if (checked) ToolboxPalette.PlugActiveLight else ToolboxPalette.TextSecondary
                 )
+                Spacer(Modifier.width(12.dp))
             }
-            Spacer(Modifier.width(12.dp))
+            Text(
+                label,
+                modifier = Modifier.weight(1f),
+                color = ToolboxPalette.TextPrimary,
+                style = MaterialTheme.typography.bodyMedium
+            )
+            Spacer(Modifier.width(8.dp))
+            Switch(
+                checked = checked,
+                onCheckedChange = onCheckedChange,
+                colors = SwitchDefaults.colors(
+                    checkedThumbColor = ToolboxPalette.ActivePillBg,
+                    checkedTrackColor = ToolboxPalette.SwitchOrange,
+                    checkedBorderColor = ToolboxPalette.SwitchOrange,
+                    uncheckedThumbColor = ToolboxPalette.TextMuted,
+                    uncheckedTrackColor = ToolboxPalette.SwitchOff,
+                    uncheckedBorderColor = ToolboxPalette.Divider
+                )
+            )
         }
-        Text(label, modifier = Modifier.weight(1f))
-        Spacer(Modifier.width(8.dp))
-        Switch(checked = checked, onCheckedChange = onCheckedChange)
     }
 }
 
@@ -885,3 +1043,36 @@ private fun tunerMsg(res: LabOperationResult<*>): String = when (res) {
     is LabOperationResult.Success -> res.message
     is LabOperationResult.Failure -> res.message
 }
+
+@Composable
+private fun tunerSliderColors() = SliderDefaults.colors(
+    thumbColor = ToolboxPalette.ActivePillBg,
+    activeTrackColor = ToolboxPalette.SwitchOrange,
+    inactiveTrackColor = ToolboxPalette.SocketStripBg
+)
+
+@Composable
+private fun tunerPrimaryButtonColors() = ButtonDefaults.buttonColors(
+    containerColor = ToolboxPalette.ActivePillBg,
+    contentColor = ToolboxPalette.ActivePillText,
+    disabledContainerColor = ToolboxPalette.SocketStripBg,
+    disabledContentColor = ToolboxPalette.TextMuted
+)
+
+@Composable
+private fun tunerOutlinedButtonColors() = ButtonDefaults.outlinedButtonColors(
+    contentColor = ToolboxPalette.TextPrimary
+)
+
+@Composable
+private fun tunerTextFieldColors() = OutlinedTextFieldDefaults.colors(
+    focusedBorderColor = ToolboxPalette.PlugActiveBlueGrey,
+    unfocusedBorderColor = ToolboxPalette.Divider,
+    focusedTextColor = ToolboxPalette.TextPrimary,
+    unfocusedTextColor = ToolboxPalette.TextPrimary,
+    focusedLabelColor = ToolboxPalette.TextSecondary,
+    unfocusedLabelColor = ToolboxPalette.TextMuted,
+    cursorColor = ToolboxPalette.SwitchOrange,
+    focusedContainerColor = ToolboxPalette.SocketHoleDark,
+    unfocusedContainerColor = ToolboxPalette.SocketHoleDark
+)

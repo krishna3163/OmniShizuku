@@ -1,6 +1,7 @@
 package moe.shizuku.manager.ui.screen
 
 import moe.shizuku.manager.ktx.isUserUnlockedCompat
+import moe.shizuku.manager.labs.toolbox.ToolboxLabsHost
 
 import android.content.ActivityNotFoundException
 import android.content.Context
@@ -207,6 +208,15 @@ fun LabsScreen(
     onOpenDetail: (Detail) -> Unit,
     onOpenModuleWebUi: ((String) -> Unit)? = null,
 ) {
+    var useToolboxUi by rememberSaveable { mutableStateOf(true) }
+    if (useToolboxUi) {
+        ToolboxLabsHost(
+            bottomPadding = bottomPadding,
+            onOpenDetail = onOpenDetail,
+            onSwitchToClassicLabs = { useToolboxUi = false },
+        )
+        return
+    }
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val prefs = remember(context) {

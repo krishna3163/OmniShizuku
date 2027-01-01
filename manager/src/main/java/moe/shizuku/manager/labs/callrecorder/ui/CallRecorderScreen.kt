@@ -51,6 +51,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -61,6 +62,7 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -110,6 +112,7 @@ import moe.shizuku.manager.labs.callrecorder.ui.components.formatFileSize
 import moe.shizuku.manager.labs.callrecorder.viewmodel.CallRecorderTab
 import moe.shizuku.manager.labs.callrecorder.viewmodel.CallRecorderViewModel
 import moe.shizuku.manager.ui.component.LabToolScaffold
+import moe.shizuku.manager.labs.toolbox.ToolboxPalette
 import moe.shizuku.manager.ui.theme.LabsTuningTheme
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -179,7 +182,7 @@ fun CallRecorderScreen(
 
     LabsTuningTheme {
         Surface(
-            color = MaterialTheme.colorScheme.background,
+            color = ToolboxPalette.BgCanvas,
             modifier = Modifier.fillMaxSize()
         ) {
             LabToolScaffold(
@@ -195,8 +198,8 @@ fun CallRecorderScreen(
                 PrimaryScrollableTabRow(
                     selectedTabIndex = selectedTab.ordinal,
                     edgePadding = 12.dp,
-                    containerColor = MaterialTheme.colorScheme.background,
-                    contentColor = MaterialTheme.colorScheme.primary
+                    containerColor = ToolboxPalette.CardSurface,
+                    contentColor = ToolboxPalette.TextPrimary
                 ) {
                     CallRecorderTab.entries.forEach { tab ->
                         Tab(
@@ -361,11 +364,11 @@ private fun DashboardTabContent(
         item {
             Card(
                 shape = RoundedCornerShape(24.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+                colors = CardDefaults.cardColors(containerColor = ToolboxPalette.CardSurface, contentColor = ToolboxPalette.TextPrimary),
                 border = BorderStroke(
                     1.dp,
-                    if (active != null && !active.isPaused) MaterialTheme.colorScheme.primary
-                    else MaterialTheme.colorScheme.outlineVariant
+                    if (active != null && !active.isPaused) ToolboxPalette.SwitchOrange
+                    else ToolboxPalette.Divider
                 ),
                 modifier = Modifier.fillMaxWidth()
             ) {
@@ -381,7 +384,7 @@ private fun DashboardTabContent(
                         Icon(
                             imageVector = if (micGranted) Icons.Outlined.Mic else Icons.Outlined.MicOff,
                             contentDescription = null,
-                            tint = if (active != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                            tint = if (active != null) MaterialTheme.colorScheme.primary else ToolboxPalette.TextSecondary
                         )
                         Text(
                             text = when {
@@ -401,7 +404,7 @@ private fun DashboardTabContent(
                         text = formatDuration(active?.elapsedMs ?: 0L),
                         style = MaterialTheme.typography.displaySmall,
                         fontWeight = FontWeight.Bold,
-                        color = if (active != null && !active.isPaused) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+                        color = if (active != null && !active.isPaused) ToolboxPalette.SwitchOrange else ToolboxPalette.TextPrimary
                     )
 
                     AnimatedRecordingWaveform(
@@ -414,7 +417,7 @@ private fun DashboardTabContent(
                         Text(
                             text = "${active.format.displayName} · ${active.audioSource.displayName}",
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = ToolboxPalette.TextSecondary
                         )
                     }
 
@@ -481,8 +484,8 @@ private fun DashboardTabContent(
                             Button(
                                 onClick = onStop,
                                 colors = ButtonDefaults.buttonColors(
-                                    containerColor = MaterialTheme.colorScheme.error,
-                                    contentColor = MaterialTheme.colorScheme.onError
+                                    containerColor = ToolboxPalette.SwitchOrange,
+                                    contentColor = ToolboxPalette.TextPrimary
                                 ),
                                 shape = RoundedCornerShape(999.dp),
                                 modifier = Modifier.weight(1f).height(50.dp)
@@ -513,7 +516,8 @@ private fun DashboardTabContent(
         item {
             Card(
                 shape = RoundedCornerShape(20.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+                colors = CardDefaults.cardColors(containerColor = ToolboxPalette.CardSurface, contentColor = ToolboxPalette.TextPrimary),
+                border = BorderStroke(1.dp, ToolboxPalette.Divider),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -525,7 +529,7 @@ private fun DashboardTabContent(
                     Text(
                         "Local-only private storage. Shizuku does not bypass Android's CAPTURE_AUDIO_OUTPUT restriction for standard app processes.",
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = ToolboxPalette.TextSecondary
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedButton(onClick = onOpenPrivacy) { Text("Permissions & Privacy") }
@@ -539,7 +543,8 @@ private fun DashboardTabContent(
         item {
             Card(
                 shape = RoundedCornerShape(20.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+                colors = CardDefaults.cardColors(containerColor = ToolboxPalette.CardSurface, contentColor = ToolboxPalette.TextPrimary),
+                border = BorderStroke(1.dp, ToolboxPalette.Divider),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -555,14 +560,14 @@ private fun DashboardTabContent(
                         Text(
                             "No recordings yet. Tap Start Recording above to create your first local audio capture.",
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = ToolboxPalette.TextSecondary
                         )
                     } else {
                         Text(lastRecording.title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
                         Text(
                             "${formatDuration(lastRecording.durationMs)} · ${formatFileSize(lastRecording.sizeBytes)} · ${lastRecording.format.displayName}",
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = ToolboxPalette.TextSecondary
                         )
                     }
                 }
@@ -581,12 +586,12 @@ private fun MetricTile(
     Surface(
         onClick = onClick,
         shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        color = ToolboxPalette.CardSurface,
+        border = BorderStroke(1.dp, ToolboxPalette.Divider),
         modifier = modifier
     ) {
         Column(modifier = Modifier.padding(12.dp)) {
-            Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(label, style = MaterialTheme.typography.labelSmall, color = ToolboxPalette.TextSecondary)
             Spacer(Modifier.height(4.dp))
             Text(value, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 1)
         }
@@ -652,13 +657,13 @@ private fun HistoryTabContent(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            FilterChip(
+            FilterChip(colors = toolboxCallChipColors(), 
                 selected = directionFilter == null,
                 onClick = { onDirectionFilter(null) },
                 label = { Text("All") }
             )
             CallDirection.entries.forEach { dir ->
-                FilterChip(
+                FilterChip(colors = toolboxCallChipColors(), 
                     selected = directionFilter == dir,
                     onClick = { onDirectionFilter(if (directionFilter == dir) null else dir) },
                     label = { Text(dir.displayName) }
@@ -696,7 +701,8 @@ private fun HistoryTabContent(
         if (recordings.isEmpty()) {
             Card(
                 shape = RoundedCornerShape(20.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+                colors = CardDefaults.cardColors(containerColor = ToolboxPalette.CardSurface, contentColor = ToolboxPalette.TextPrimary),
+                border = BorderStroke(1.dp, ToolboxPalette.Divider),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(
@@ -704,7 +710,7 @@ private fun HistoryTabContent(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    Icon(Icons.Outlined.AudioFile, contentDescription = null, modifier = Modifier.size(36.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Icon(Icons.Outlined.AudioFile, contentDescription = null, modifier = Modifier.size(36.dp), tint = ToolboxPalette.TextSecondary)
                     Text(
                         if (allCount == 0) "No recordings yet" else "No matching recordings",
                         style = MaterialTheme.typography.titleSmall,
@@ -714,7 +720,7 @@ private fun HistoryTabContent(
                         if (allCount == 0) "Recordings stay private on your device and appear here after saving."
                         else "Try clearing the search query or direction filter.",
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = ToolboxPalette.TextSecondary
                     )
                 }
             }
@@ -729,10 +735,10 @@ private fun HistoryTabContent(
                     val isPlaying = playback.activeRecordingId == entry.id && playback.isPlaying
                     Card(
                         shape = RoundedCornerShape(18.dp),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-                        border = if (playback.activeRecordingId == entry.id) {
-                            BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.55f))
-                        } else null,
+                        colors = CardDefaults.cardColors(containerColor = ToolboxPalette.CardSurface, contentColor = ToolboxPalette.TextPrimary),
+                border = if (playback.activeRecordingId == entry.id) {
+                            BorderStroke(1.dp, ToolboxPalette.PlugActiveBlueGrey)
+                        } else BorderStroke(1.dp, ToolboxPalette.Divider),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -745,7 +751,7 @@ private fun HistoryTabContent(
                                     Icon(
                                         imageVector = if (isPlaying) Icons.Outlined.Pause else Icons.Outlined.PlayArrow,
                                         contentDescription = if (isPlaying) "Pause" else "Play",
-                                        tint = MaterialTheme.colorScheme.primary
+                                        tint = ToolboxPalette.BannerText
                                     )
                                 }
                                 Column(modifier = Modifier.weight(1f)) {
@@ -759,7 +765,7 @@ private fun HistoryTabContent(
                                     Text(
                                         "${dateFmt.format(Date(entry.createdAtMs))} · ${formatDuration(entry.durationMs)} · ${formatFileSize(entry.sizeBytes)}",
                                         style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        color = ToolboxPalette.TextSecondary,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
@@ -773,7 +779,7 @@ private fun HistoryTabContent(
                                 Text(
                                     "${entry.direction.displayName} · ${entry.format.extension.uppercase(Locale.US)}",
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.primary
+                                    color = ToolboxPalette.BannerText
                                 )
                                 Row {
                                     IconButton(onClick = { onDetails(entry) }, modifier = Modifier.size(36.dp)) {
@@ -792,7 +798,7 @@ private fun HistoryTabContent(
                                         Icon(
                                             Icons.Outlined.DeleteOutline,
                                             contentDescription = "Delete",
-                                            tint = MaterialTheme.colorScheme.error,
+                                            tint = ToolboxPalette.SwitchOrange,
                                             modifier = Modifier.size(18.dp)
                                         )
                                     }
@@ -828,7 +834,7 @@ private fun SettingsTabContent(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     RecordingFormat.entries.forEach { fmt ->
-                        FilterChip(
+                        FilterChip(colors = toolboxCallChipColors(), 
                             selected = settings.format == fmt,
                             onClick = { onUpdate { it.copy(format = fmt) } },
                             label = { Text(fmt.displayName) }
@@ -838,7 +844,7 @@ private fun SettingsTabContent(
                 Spacer(Modifier.height(6.dp))
                 Text("Quality", style = MaterialTheme.typography.labelLarge)
                 AudioQualityPreset.entries.forEach { preset ->
-                    FilterChip(
+                    FilterChip(colors = toolboxCallChipColors(), 
                         selected = settings.quality == preset,
                         onClick = { onUpdate { it.copy(quality = preset) } },
                         label = { Text(preset.displayName) },
@@ -855,14 +861,14 @@ private fun SettingsTabContent(
                         onClick = { onUpdate { it.copy(audioSource = source) } },
                         shape = RoundedCornerShape(14.dp),
                         color = if (settings.audioSource == source) {
-                            MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
+                            ToolboxPalette.CardSurfaceElevated
                         } else {
-                            MaterialTheme.colorScheme.surface
+                            ToolboxPalette.SocketHoleDark
                         },
                         border = BorderStroke(
                             1.dp,
-                            if (settings.audioSource == source) MaterialTheme.colorScheme.primary
-                            else MaterialTheme.colorScheme.outlineVariant
+                            if (settings.audioSource == source) ToolboxPalette.PlugActiveBlueGrey
+                            else ToolboxPalette.Divider
                         ),
                         modifier = Modifier.fillMaxWidth()
                     ) {
@@ -875,7 +881,7 @@ private fun SettingsTabContent(
                                 Text(source.displayName, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
                                 DiagnosticBadge(source.tier)
                             }
-                            Text(source.note, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(source.note, style = MaterialTheme.typography.bodySmall, color = ToolboxPalette.TextSecondary)
                         }
                     }
                 }
@@ -928,7 +934,7 @@ private fun SettingsTabContent(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     FileNamingTemplate.entries.forEach { tpl ->
-                        FilterChip(
+                        FilterChip(colors = toolboxCallChipColors(), 
                             selected = settings.namingTemplate == tpl,
                             onClick = { onUpdate { it.copy(namingTemplate = tpl) } },
                             label = { Text(tpl.displayName) }
@@ -942,7 +948,7 @@ private fun SettingsTabContent(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     RetentionPolicy.entries.forEach { policy ->
-                        FilterChip(
+                        FilterChip(colors = toolboxCallChipColors(), 
                             selected = settings.retentionPolicy == policy,
                             onClick = { onUpdate { it.copy(retentionPolicy = policy) } },
                             label = { Text(policy.displayName) }
@@ -982,19 +988,19 @@ private fun PrivacyTabContent(
         item {
             Card(
                 shape = RoundedCornerShape(20.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)),
+                colors = CardDefaults.cardColors(containerColor = ToolboxPalette.CardSurface, contentColor = ToolboxPalette.TextPrimary),
+                border = BorderStroke(1.dp, ToolboxPalette.PlugActiveBlueGrey),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Icon(Icons.Outlined.Shield, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                        Icon(Icons.Outlined.Shield, contentDescription = null, tint = ToolboxPalette.BannerText)
                         Text("Privacy Guarantees", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                     }
                     Text(
                         "• Stored strictly in app-private local storage.\n• No cloud uploads, no AI transcription, and no audio telemetry.\n• No hidden recording — ongoing notification is always shown.\n• Minimal permissions: no READ_CALL_LOG and no MANAGE_EXTERNAL_STORAGE.",
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = ToolboxPalette.TextSecondary
                     )
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Icon(
@@ -1021,7 +1027,8 @@ private fun PrivacyTabContent(
         items(permissions.filter { it.isApplicableOnDevice }, key = { it.id }) { item ->
             Card(
                 shape = RoundedCornerShape(18.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+                colors = CardDefaults.cardColors(containerColor = ToolboxPalette.CardSurface, contentColor = ToolboxPalette.TextPrimary),
+                border = BorderStroke(1.dp, ToolboxPalette.Divider),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -1040,11 +1047,11 @@ private fun PrivacyTabContent(
                     Text(
                         "${if (item.isMandatory) "Mandatory" else "Optional"} · Used by ${item.featureUsingIt}",
                         style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.primary
+                        color = ToolboxPalette.BannerText
                     )
                     Text(item.purpose, style = MaterialTheme.typography.bodySmall)
-                    Text("If denied: ${item.denialBehaviour}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text("Revoke: ${item.howToRevoke}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("If denied: ${item.denialBehaviour}", style = MaterialTheme.typography.bodySmall, color = ToolboxPalette.TextSecondary)
+                    Text("Revoke: ${item.howToRevoke}", style = MaterialTheme.typography.bodySmall, color = ToolboxPalette.TextSecondary)
                     if (!item.isGranted) {
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             if (item.androidPermission != null && !item.isPermanentlyDenied) {
@@ -1078,12 +1085,13 @@ private fun DiagnosticsTabContent(
         item {
             Card(
                 shape = RoundedCornerShape(20.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+                colors = CardDefaults.cardColors(containerColor = ToolboxPalette.CardSurface, contentColor = ToolboxPalette.TextPrimary),
+                border = BorderStroke(1.dp, ToolboxPalette.Divider),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text("${report.manufacturer} ${report.model}".trim().ifBlank { "Android Device" }, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                    Text("Android ${report.androidRelease} · API ${report.apiLevel}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("Android ${report.androidRelease} · API ${report.apiLevel}", style = MaterialTheme.typography.bodySmall, color = ToolboxPalette.TextSecondary)
                     Text(report.summary, style = MaterialTheme.typography.bodySmall)
                 }
             }
@@ -1092,7 +1100,8 @@ private fun DiagnosticsTabContent(
         items(report.checks, key = { it.label }) { check ->
             Card(
                 shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+                colors = CardDefaults.cardColors(containerColor = ToolboxPalette.CardSurface, contentColor = ToolboxPalette.TextPrimary),
+                border = BorderStroke(1.dp, ToolboxPalette.Divider),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -1104,8 +1113,8 @@ private fun DiagnosticsTabContent(
                         Text(check.label, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
                         DiagnosticBadge(check.level)
                     }
-                    Text(check.value, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
-                    Text(check.detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(check.value, style = MaterialTheme.typography.bodySmall, color = ToolboxPalette.BannerText)
+                    Text(check.detail, style = MaterialTheme.typography.bodySmall, color = ToolboxPalette.TextSecondary)
                 }
             }
         }
@@ -1113,16 +1122,17 @@ private fun DiagnosticsTabContent(
         item {
             Card(
                 shape = RoundedCornerShape(20.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+                colors = CardDefaults.cardColors(containerColor = ToolboxPalette.CardSurface, contentColor = ToolboxPalette.TextPrimary),
+                border = BorderStroke(1.dp, ToolboxPalette.Divider),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Icon(Icons.Outlined.PrivacyTip, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                        Icon(Icons.Outlined.PrivacyTip, contentDescription = null, tint = ToolboxPalette.BannerText)
                         Text("Known Limitations & Troubleshooting", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                     }
                     report.limitations.forEach { limit ->
-                        Text("• $limit", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("• $limit", style = MaterialTheme.typography.bodySmall, color = ToolboxPalette.TextSecondary)
                     }
                 }
             }
@@ -1137,7 +1147,8 @@ private fun SettingsCard(
 ) {
     Card(
         shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+        colors = CardDefaults.cardColors(containerColor = ToolboxPalette.CardSurface, contentColor = ToolboxPalette.TextPrimary),
+                border = BorderStroke(1.dp, ToolboxPalette.Divider),
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1169,8 +1180,26 @@ private fun ToggleRow(
     ) {
         Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
             Text(title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
-            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = ToolboxPalette.TextSecondary)
         }
-        Switch(checked = checked, onCheckedChange = null, enabled = enabled)
+        Switch(
+            checked = checked,
+            onCheckedChange = null,
+            enabled = enabled,
+            colors = SwitchDefaults.colors(
+                checkedThumbColor = ToolboxPalette.TextPrimary,
+                checkedTrackColor = ToolboxPalette.SwitchOrange,
+                uncheckedThumbColor = ToolboxPalette.TextSecondary,
+                uncheckedTrackColor = ToolboxPalette.SwitchOff
+            )
+        )
     }
 }
+
+@Composable
+private fun toolboxCallChipColors() = FilterChipDefaults.filterChipColors(
+    containerColor = ToolboxPalette.CardSurface,
+    labelColor = ToolboxPalette.TextSecondary,
+    selectedContainerColor = ToolboxPalette.ActivePillBg,
+    selectedLabelColor = ToolboxPalette.ActivePillText
+)

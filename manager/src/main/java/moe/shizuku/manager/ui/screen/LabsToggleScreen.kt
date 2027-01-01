@@ -12,10 +12,14 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -78,6 +82,37 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import moe.shizuku.manager.ui.component.televisionTextInput
 import moe.shizuku.manager.ui.theme.OmniTokens
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.outlined.GridView
+import androidx.compose.material.icons.outlined.LocalFireDepartment
+import androidx.compose.material.icons.outlined.StarBorder
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
+import moe.shizuku.manager.labs.toolbox.HexSocketBadge
+import moe.shizuku.manager.labs.toolbox.ToolboxActions
+import moe.shizuku.manager.labs.toolbox.ToolboxPalette
+import moe.shizuku.manager.labs.toolbox.ToolboxPermissionBanner
+import androidx.compose.material.icons.outlined.HourglassBottom
+import androidx.compose.material.icons.outlined.WarningAmber
+import androidx.compose.material.icons.outlined.Add
+import moe.shizuku.manager.labs.common.LabsShellHelper
+import moe.shizuku.manager.labs.toolbox.HowItWorksCard
+import moe.shizuku.manager.labs.toolbox.ToolboxSegmentedRow
 import moe.shizuku.manager.ui.component.PillButtonQuiet
 import moe.shizuku.manager.AppConstants
 import moe.shizuku.manager.R
@@ -596,64 +631,297 @@ fun LabsToggleScreen(
         )
     }
 
-    Column(modifier = Modifier.fillMaxSize()) {
-        TopAppBar(
-            title = {
-                Column {
-                    Text(stringResource(feature.titleRes))
-                    Text(
-                        text = when {
-                            feature == AppToggleFeature.FIREWALL && !running ->
-                                "$firewallConfiguredBlockedCount configured - Shizuku required"
-                            feature == AppToggleFeature.FIREWALL && firewallChainEnabled == false ->
-                                "$firewallConfiguredBlockedCount configured - backend inactive"
-                            feature == AppToggleFeature.FIREWALL && firewallChainEnabled == null ->
-                                "$firewallConfiguredBlockedCount configured - backend status unknown"
-                            feature == AppToggleFeature.FIREWALL ->
-                                "$firewallConfiguredBlockedCount configured"
-                            feature == AppToggleFeature.AUTOSTART && !gateOn ->
-                                "${blocked.size} saved background restrictions"
-                            feature == AppToggleFeature.AUTOSTART ->
-                                "${blocked.size} background restrictions"
-                            !gateOn -> stringResource(R.string.hiding_gate_kept, blocked.size)
-                            else -> stringResource(feature.countRes, blocked.size)
-                        },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            },
-            windowInsets = WindowInsets(0.dp, 0.dp, 0.dp, 0.dp),
-            navigationIcon = {
-                IconButton(onClick = onBack) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
-                }
-            },
-            actions = {
-                IconButton(onClick = { showInfoDialog = true }) {
-                    Icon(Icons.Outlined.Info, contentDescription = "Info")
-                }
-                TextButton(
-                    onClick = {
+    var favorites by remember { mutableStateOf(ToolboxActions.loadFavorites(context)) }
+    val favKey = if (feature == AppToggleFeature.FIREWALL) "app_firewall" else feature.name.lowercase()
+    val isFav = favKey in favorites
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(ToolboxPalette.BgCanvas)
+    ) {
+        // Minimal newui.zip Top Bar (Back, Info, Select pill, Star)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 8.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            IconButton(onClick = onBack) {
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = ToolboxPalette.TextPrimary)
+            }
+            Spacer(Modifier.weight(1f))
+            IconButton(onClick = { showInfoDialog = true }) {
+                Icon(Icons.Outlined.Info, contentDescription = "Info", tint = ToolboxPalette.TextSecondary)
+            }
+            Surface(
+                color = if (selectionMode) ToolboxPalette.ActivePillBg else ToolboxPalette.CardSurfaceElevated,
+                shape = CircleShape,
+                modifier = Modifier
+                    .padding(horizontal = 4.dp)
+                    .clickable(enabled = !batchRunning) {
                         selectionMode = !selectionMode
                         selectedPackages.clear()
                     },
-                    enabled = !batchRunning
-                ) { Text(if (selectionMode) "Cancel" else "Select") }
-                // In the header, where the whole screen is about it and one look at the title says
-                // which mode is being switched: on a card of its own it took the top of the list
-                // and said nothing the switch does not say itself.
-                // Every list here has a gate: the hiding ones had it already, and the two that are
-                // about an app op have one now, which keeps the list itself.
-                ExpressiveSwitch(
-                    checked = gateOn,
-                    onCheckedChange = { checked -> setGate(checked) },
-                    // Inset the way the title is, rather than hard against the edge: the bar has no
-                    // padding of its own, so a switch put in it lands on the glass.
-                    modifier = Modifier.padding(end = 16.dp)
+            ) {
+                Text(
+                    text = if (selectionMode) "Cancel" else "Select",
+                    color = if (selectionMode) ToolboxPalette.ActivePillText else ToolboxPalette.TextPrimary,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
                 )
             }
-        )
+            IconButton(onClick = { favorites = ToolboxActions.toggleFavorite(context, favKey) }) {
+                Icon(
+                    imageVector = if (isFav) Icons.Filled.Star else Icons.Outlined.StarBorder,
+                    contentDescription = "Favorite",
+                    tint = if (isFav) ToolboxPalette.AmberTint else ToolboxPalette.TextSecondary,
+                )
+            }
+        }
+
+        // newui.zip #100 Plug-In Socket Hero Card + Title + Primary Off/On Switch
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(104.dp)
+                    .clip(RoundedCornerShape(22.dp))
+                    .background(ToolboxPalette.SocketStripBg.copy(alpha = 0.55f)),
+            ) {
+                val cordColor = if (gateOn) ToolboxPalette.ActivePillBg else ToolboxPalette.TextMuted.copy(alpha = 0.65f)
+                val stripColor = ToolboxPalette.SocketStripBg.copy(alpha = 0.85f)
+                val holeColor = ToolboxPalette.SocketHoleDark
+                val pinDotColor = ToolboxPalette.TextSecondary.copy(alpha = 0.7f)
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    val cy = size.height / 2f
+                    val leftX = size.width * 0.25f
+                    val rightX = size.width * 0.72f
+                    val cord = Path().apply {
+                        moveTo(0f, size.height)
+                        cubicTo(size.width * 0.08f, size.height * 0.78f, size.width * 0.12f, cy, leftX, cy)
+                    }
+                    drawPath(
+                        path = cord,
+                        color = cordColor,
+                        style = Stroke(width = 10f, cap = StrokeCap.Round),
+                    )
+                    drawRoundRect(
+                        color = stripColor,
+                        topLeft = Offset(rightX - 80f, cy - 68f),
+                        size = Size(160f, 136f),
+                        cornerRadius = CornerRadius(34f, 34f),
+                    )
+                    drawCircle(holeColor, radius = 44f, center = Offset(rightX, cy))
+                    drawCircle(pinDotColor, radius = 6.5f, center = Offset(rightX - 16f, cy - 6f))
+                    drawCircle(pinDotColor, radius = 6.5f, center = Offset(rightX + 16f, cy - 6f))
+                    drawCircle(pinDotColor, radius = 7.5f, center = Offset(rightX, cy + 12f))
+                }
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(start = 56.dp),
+                    contentAlignment = Alignment.CenterStart,
+                ) {
+                    HexSocketBadge(
+                        icon = when (feature) {
+                            AppToggleFeature.FIREWALL -> Icons.Outlined.LocalFireDepartment
+                            AppToggleFeature.AUTOSTART -> Icons.Outlined.HourglassBottom
+                            else -> feature.icon
+                        },
+                        size = 52.dp,
+                        containerColor = if (gateOn) ToolboxPalette.ActivePillBg else ToolboxPalette.SocketStripBg,
+                        contentColor = if (gateOn) ToolboxPalette.ActivePillText else ToolboxPalette.TextPrimary,
+                    )
+                }
+            }
+
+            Column {
+                Text(
+                    text = when (feature) {
+                        AppToggleFeature.FIREWALL -> "App firewall"
+                        AppToggleFeature.AUTOSTART -> "Background limits"
+                        else -> stringResource(feature.titleRes)
+                    },
+                    color = ToolboxPalette.TextPrimary,
+                    fontSize = 24.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                )
+                Text(
+                    text = when {
+                        feature == AppToggleFeature.FIREWALL && !running ->
+                            "$firewallConfiguredBlockedCount configured · Shizuku required"
+                        feature == AppToggleFeature.FIREWALL && firewallChainEnabled == false ->
+                            "$firewallConfiguredBlockedCount configured · backend inactive"
+                        feature == AppToggleFeature.FIREWALL && firewallChainEnabled == null ->
+                            "$firewallConfiguredBlockedCount configured · backend status unknown"
+                        feature == AppToggleFeature.FIREWALL ->
+                            "Takes single apps offline ($firewallConfiguredBlockedCount picked)"
+                        feature == AppToggleFeature.AUTOSTART && !gateOn ->
+                            "${blocked.size} saved background restrictions"
+                        feature == AppToggleFeature.AUTOSTART ->
+                            "${blocked.size} background restrictions"
+                        !gateOn -> stringResource(R.string.hiding_gate_kept, blocked.size)
+                        else -> stringResource(feature.countRes, blocked.size)
+                    },
+                    color = ToolboxPalette.TextSecondary,
+                    fontSize = 12.5.sp,
+                )
+            }
+
+            if (feature == AppToggleFeature.FIREWALL && !running) {
+                ToolboxPermissionBanner(
+                    text = "Needs Shizuku running to filter network traffic",
+                    onClick = { showInfoDialog = true },
+                )
+            }
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(ToolboxPalette.CardSurface)
+                    .clickable { setGate(!gateOn) }
+                    .padding(horizontal = 18.dp, vertical = 10.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = if (gateOn) "On" else "Off",
+                    color = ToolboxPalette.TextPrimary,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                Switch(
+                    checked = gateOn,
+                    onCheckedChange = { checked -> setGate(checked) },
+                    colors = SwitchDefaults.colors(
+                        checkedThumbColor = ToolboxPalette.ActivePillText,
+                        checkedTrackColor = ToolboxPalette.ActivePillBg,
+                        uncheckedThumbColor = ToolboxPalette.TextSecondary,
+                        uncheckedTrackColor = ToolboxPalette.SocketHoleDark,
+                    ),
+                )
+            }
+            if (feature == AppToggleFeature.AUTOSTART) {
+                var bgLevelIdx by rememberSaveable { mutableIntStateOf(0) } // 0 = Limited, 1 = Strict
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(20.dp))
+                        .background(ToolboxPalette.CardSurface)
+                        .padding(14.dp),
+                ) {
+                    Text(
+                        text = "Level",
+                        color = ToolboxPalette.TextPrimary,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    ToolboxSegmentedRow(
+                        options = listOf("Limited", "Strict"),
+                        selectedIndex = bgLevelIdx,
+                        onSelect = { idx ->
+                            bgLevelIdx = idx
+                            if (idx == 1 && blocked.isNotEmpty() && running) {
+                                scope.launch(Dispatchers.IO) {
+                                    blocked.forEach { pkg ->
+                                        if (Regex("^[a-zA-Z0-9._]+$").matches(pkg)) {
+                                            LabsShellHelper.runShizukuShell("am set-standby-bucket $pkg restricted")
+                                        }
+                                    }
+                                }
+                            } else if (idx == 0 && blocked.isNotEmpty() && running) {
+                                scope.launch(Dispatchers.IO) {
+                                    blocked.forEach { pkg ->
+                                        if (Regex("^[a-zA-Z0-9._]+$").matches(pkg)) {
+                                            LabsShellHelper.runShizukuShell("am set-standby-bucket $pkg working_set")
+                                        }
+                                    }
+                                }
+                            }
+                        },
+                    )
+                }
+                Surface(
+                    color = ToolboxPalette.ActivePillBg,
+                    shape = CircleShape,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable {
+                            selectionMode = !selectionMode
+                            selectedPackages.clear()
+                        },
+                ) {
+                    Row(
+                        modifier = Modifier.padding(vertical = 12.dp),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Add,
+                            contentDescription = null,
+                            tint = ToolboxPalette.ActivePillText,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            text = if (selectionMode) "Done picking" else "Limit apps",
+                            color = ToolboxPalette.ActivePillText,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Bold,
+                        )
+                    }
+                }
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(ToolboxPalette.CardSurface)
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = if (blocked.isEmpty()) "No app is limited by OmniShizuku." else "${blocked.size} app(s) limited (${if (bgLevelIdx == 0) "Limited" else "Strict"}).",
+                        color = ToolboxPalette.TextSecondary,
+                        fontSize = 12.5.sp,
+                    )
+                }
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 4.dp),
+                    verticalAlignment = Alignment.Top,
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.WarningAmber,
+                        contentDescription = null,
+                        tint = ToolboxPalette.TextMuted,
+                        modifier = Modifier
+                            .padding(top = 2.dp)
+                            .size(16.dp),
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        text = "Limited apps can't start work after you leave them. Strict also lets them wake up only about once a day. Chats and alarms may come late, so leave those out.",
+                        color = ToolboxPalette.TextSecondary,
+                        fontSize = 12.sp,
+                        lineHeight = 17.sp,
+                    )
+                }
+                HowItWorksCard(
+                    text = "Limited sets RUN_ANY_IN_BACKGROUND to ignore via AppOps so closed apps cannot keep running services. Strict also moves them to the restricted standby bucket using Shizuku (am set-standby-bucket).",
+                )
+            }
+        }
+        Spacer(Modifier.height(6.dp))
 
         if (feature.needsShell && !running) {
             Text(

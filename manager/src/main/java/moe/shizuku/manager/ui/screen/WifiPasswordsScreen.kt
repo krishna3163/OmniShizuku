@@ -108,7 +108,16 @@ import moe.shizuku.manager.ui.component.SegmentedListItem
 import moe.shizuku.manager.ui.compose.BounceDefaults
 import moe.shizuku.manager.ui.compose.GlassPillDefaults
 import moe.shizuku.manager.ui.compose.GlassPillSurface
-import moe.shizuku.manager.ui.compose.SlidingPillFilterChipRow
+import androidx.compose.material3.Surface
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
+import moe.shizuku.manager.labs.toolbox.HexSocketBadge
+import moe.shizuku.manager.labs.toolbox.HowItWorksCard
+import moe.shizuku.manager.labs.toolbox.ToolboxPalette
+import moe.shizuku.manager.labs.toolbox.ToolboxPermissionBanner
+import moe.shizuku.manager.labs.toolbox.ToolboxSegmentedRow
+import moe.shizuku.manager.labs.toolbox.ToolboxTipRow
 import moe.shizuku.manager.ui.compose.bounceScale
 
 /**
@@ -348,10 +357,26 @@ fun WifiPasswordsScreen(bottomPadding: Dp, onBack: () -> Unit) {
         }
     }
 
-    Column(modifier = Modifier.fillMaxSize()) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(ToolboxPalette.BgCanvas)
+    ) {
         TopAppBar(
-            title = { Text(stringResource(R.string.tab_wifi_passwords)) },
+            title = {
+                Text(
+                    stringResource(R.string.tab_wifi_passwords),
+                    color = ToolboxPalette.TextPrimary,
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
+            },
             windowInsets = WindowInsets(0.dp, 0.dp, 0.dp, 0.dp),
+            colors = TopAppBarDefaults.topAppBarColors(
+                containerColor = ToolboxPalette.BgCanvas,
+                navigationIconContentColor = ToolboxPalette.TextPrimary,
+                actionIconContentColor = ToolboxPalette.TextSecondary
+            ),
             navigationIcon = {
                 IconButton(onClick = onBack) {
                     Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
@@ -427,11 +452,13 @@ fun WifiPasswordsScreen(bottomPadding: Dp, onBack: () -> Unit) {
         }
 
         when (current) {
-            is WifiPasswords.Outcome.NoServer -> CenteredMessage {
-                Text(
+            is WifiPasswords.Outcome.NoServer -> Box(
+                modifier = Modifier.fillMaxSize().padding(16.dp),
+                contentAlignment = Alignment.TopCenter
+            ) {
+                ToolboxPermissionBanner(
                     text = stringResource(R.string.wifi_passwords_needs_shizuku),
-                    style = MaterialTheme.typography.bodyMedium,
-                    textAlign = TextAlign.Center
+                    onClick = { version++ }
                 )
             }
 
@@ -516,13 +543,18 @@ fun WifiPasswordsScreen(bottomPadding: Dp, onBack: () -> Unit) {
                         item(key = "wifi_search_bar") {
                             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 SearchField(query = query, onQuery = { query = it })
-                                SlidingPillFilterChipRow(
-                                    chips = listOf("All", "Connected", "Secured", "Open / WEP"),
-                                    selectedIndex = filterIndex,
-                                    onChipSelected = { filterIndex = it },
-                                    contentPadding = PaddingValues(0.dp),
+                                Surface(
+                                    shape = RoundedCornerShape(20.dp),
+                                    color = ToolboxPalette.CardSurface,
                                     modifier = Modifier.fillMaxWidth()
-                                )
+                                ) {
+                                    ToolboxSegmentedRow(
+                                        options = listOf("All", "Connected", "Secured", "Open"),
+                                        selectedIndex = filterIndex,
+                                        onSelect = { filterIndex = it },
+                                        modifier = Modifier.padding(4.dp)
+                                    )
+                                }
                             }
                         }
 
@@ -579,19 +611,14 @@ fun WifiPasswordsScreen(bottomPadding: Dp, onBack: () -> Unit) {
                         val isRevealed = network.ssid in revealed
                         val rowBg by animateColorAsState(
                             targetValue = when {
-                                isConnected -> GlassPillDefaults.activePillColor(useSecondary = false, alpha = 0.22f)
-                                isRevealed -> GlassPillDefaults.activePillColor(useSecondary = true, alpha = 0.16f)
-                                else -> GlassPillDefaults.containerColor(alpha = 0.66f)
+                                isConnected || isRevealed -> ToolboxPalette.CardSurfaceElevated
+                                else -> ToolboxPalette.CardSurface
                             },
                             animationSpec = tween(durationMillis = 180),
                             label = "wifiRowBg"
                         )
                         val rowBorder by animateColorAsState(
-                            targetValue = if (isConnected) {
-                                GlassPillDefaults.activePillBorderColor(useSecondary = false, alpha = 0.60f)
-                            } else {
-                                GlassPillDefaults.containerBorderColor(alpha = 0.48f)
-                            },
+                            targetValue = if (isConnected) ToolboxPalette.ActivePillBg.copy(alpha = 0.55f) else Color.Transparent,
                             animationSpec = tween(durationMillis = 180),
                             label = "wifiRowBorder"
                         )
@@ -609,24 +636,12 @@ fun WifiPasswordsScreen(bottomPadding: Dp, onBack: () -> Unit) {
                             SegmentedListItem(
                                 headlineContent = { Text(network.ssid) },
                                 leadingContent = {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(38.dp)
-                                            .clip(CircleShape)
-                                            .background(
-                                                if (isConnected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f)
-                                                else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.85f)
-                                            ),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Icon(
-                                            Icons.Outlined.Wifi,
-                                            contentDescription = null,
-                                            modifier = Modifier.size(20.dp),
-                                            tint = if (isConnected) MaterialTheme.colorScheme.primary
-                                            else MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                    }
+                                    HexSocketBadge(
+                                        icon = Icons.Outlined.Wifi,
+                                        size = 40.dp,
+                                        containerColor = if (isConnected) ToolboxPalette.PlugActiveBlueGrey else ToolboxPalette.SocketHoleDark,
+                                        contentColor = ToolboxPalette.TextPrimary
+                                    )
                                 },
                                 // The actions share the line under the name rather than the
                                 // space beside it. Beside it they took a third of the card and a
@@ -791,6 +806,16 @@ fun WifiPasswordsScreen(bottomPadding: Dp, onBack: () -> Unit) {
                         }
                     }
                         }
+                        item(key = "wifi_how_it_works") {
+                            HowItWorksCard(
+                                text = "Saved Wi-Fi passwords are read through Shizuku's privileged shell access and stay masked by default. Reveal, Copy, and QR actions require device authentication."
+                            )
+                        }
+                        item(key = "wifi_tip_row") {
+                            ToolboxTipRow(
+                                text = "Copies are marked sensitive on Android's clipboard so previews stay hidden. Back up saved networks with an encrypted export password."
+                            )
+                        }
                 }
 
                     ScrollToTopButton(
@@ -805,6 +830,9 @@ fun WifiPasswordsScreen(bottomPadding: Dp, onBack: () -> Unit) {
 
     forgetting?.let { network ->
         AlertDialog(
+            containerColor = ToolboxPalette.CardSurfaceElevated,
+            titleContentColor = ToolboxPalette.TextPrimary,
+            textContentColor = ToolboxPalette.TextSecondary,
             onDismissRequest = { forgetting = null },
             title = { Text(stringResource(R.string.wifi_passwords_forget)) },
             text = {
@@ -836,6 +864,9 @@ fun WifiPasswordsScreen(bottomPadding: Dp, onBack: () -> Unit) {
 
     pendingRevealNetwork?.let { network ->
         AlertDialog(
+            containerColor = ToolboxPalette.CardSurfaceElevated,
+            titleContentColor = ToolboxPalette.TextPrimary,
+            textContentColor = ToolboxPalette.TextSecondary,
             onDismissRequest = { pendingRevealNetwork = null },
             title = { Text(stringResource(R.string.wifi_credentials_reveal_title)) },
             text = {
@@ -861,6 +892,9 @@ fun WifiPasswordsScreen(bottomPadding: Dp, onBack: () -> Unit) {
 
     pendingQrNetwork?.let { network ->
         AlertDialog(
+            containerColor = ToolboxPalette.CardSurfaceElevated,
+            titleContentColor = ToolboxPalette.TextPrimary,
+            textContentColor = ToolboxPalette.TextSecondary,
             onDismissRequest = { pendingQrNetwork = null },
             title = { Text(stringResource(R.string.wifi_credentials_qr_title)) },
             text = {
@@ -889,6 +923,9 @@ fun WifiPasswordsScreen(bottomPadding: Dp, onBack: () -> Unit) {
             value = withContext(Dispatchers.Default) { createWifiQrBitmap(network) }
         }
         AlertDialog(
+            containerColor = ToolboxPalette.CardSurfaceElevated,
+            titleContentColor = ToolboxPalette.TextPrimary,
+            textContentColor = ToolboxPalette.TextSecondary,
             onDismissRequest = { qrNetwork = null },
             title = { Text(network.ssid) },
             text = {
@@ -915,6 +952,9 @@ fun WifiPasswordsScreen(bottomPadding: Dp, onBack: () -> Unit) {
 
     if (forgettingAll) {
         AlertDialog(
+            containerColor = ToolboxPalette.CardSurfaceElevated,
+            titleContentColor = ToolboxPalette.TextPrimary,
+            textContentColor = ToolboxPalette.TextSecondary,
             onDismissRequest = { forgettingAll = false },
             title = { Text(stringResource(R.string.wifi_passwords_forget_all)) },
             text = {
@@ -942,6 +982,9 @@ fun WifiPasswordsScreen(bottomPadding: Dp, onBack: () -> Unit) {
 
     if (choosingExport) {
         AlertDialog(
+            containerColor = ToolboxPalette.CardSurfaceElevated,
+            titleContentColor = ToolboxPalette.TextPrimary,
+            textContentColor = ToolboxPalette.TextSecondary,
             onDismissRequest = {
                 choosingExport = false
                 exportPassword = ""
@@ -1017,6 +1060,9 @@ fun WifiPasswordsScreen(bottomPadding: Dp, onBack: () -> Unit) {
 
     if (confirmUnencryptedExport) {
         AlertDialog(
+            containerColor = ToolboxPalette.CardSurfaceElevated,
+            titleContentColor = ToolboxPalette.TextPrimary,
+            textContentColor = ToolboxPalette.TextSecondary,
             onDismissRequest = { confirmUnencryptedExport = false },
             title = { Text(stringResource(R.string.wifi_backup_unencrypted_title)) },
             text = {
@@ -1046,6 +1092,9 @@ fun WifiPasswordsScreen(bottomPadding: Dp, onBack: () -> Unit) {
 
     pendingImport?.let { bytes ->
         AlertDialog(
+            containerColor = ToolboxPalette.CardSurfaceElevated,
+            titleContentColor = ToolboxPalette.TextPrimary,
+            textContentColor = ToolboxPalette.TextSecondary,
             onDismissRequest = { pendingImport = null },
             title = { Text(stringResource(R.string.wifi_backup_password)) },
             text = {
@@ -1094,23 +1143,34 @@ private fun CurrentConnectionCard(
     details: WifiLinkDetails?,
     modifier: Modifier = Modifier
 ) {
-    GlassPillSurface(
+    Surface(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(22.dp),
-        containerColor = GlassPillDefaults.activePillColor(useSecondary = false, alpha = 0.24f),
-        borderBrush = GlassPillDefaults.containerBorderBrush(),
-        tonalElevation = 4.dp
+        shape = RoundedCornerShape(24.dp),
+        color = ToolboxPalette.CardSurface
     ) {
         Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
+            modifier = Modifier.padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Text(
-                stringResource(R.string.wifi_connection_details),
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onSecondaryContainer
-            )
-            Text(ssid, style = MaterialTheme.typography.titleMedium)
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                HexSocketBadge(
+                    icon = Icons.Outlined.Wifi,
+                    size = 46.dp,
+                    containerColor = ToolboxPalette.PlugActiveBlueGrey,
+                    contentColor = ToolboxPalette.TextPrimary
+                )
+                Column {
+                    Text(
+                        stringResource(R.string.wifi_connection_details),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = ToolboxPalette.TextSecondary
+                    )
+                    Text(ssid, color = ToolboxPalette.TextPrimary, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                }
+            }
             if (details == null) {
                 Text(
                     stringResource(R.string.wifi_connection_details_unavailable),
@@ -1225,14 +1285,12 @@ private fun createWifiQrBitmap(network: WifiRow): Bitmap? {
 /** The search box, the same shape the app's other lists use. */
 @Composable
 private fun SearchField(query: String, onQuery: (String) -> Unit) {
-    GlassPillSurface(
+    Surface(
         modifier = Modifier
             .fillMaxWidth()
             .padding(vertical = 4.dp),
         shape = CircleShape,
-        containerColor = GlassPillDefaults.containerColor(alpha = 0.68f),
-        borderBrush = GlassPillDefaults.containerBorderBrush(),
-        tonalElevation = 2.dp
+        color = ToolboxPalette.CardSurface
     ) {
         OutlinedTextField(
             value = query,
@@ -1314,7 +1372,7 @@ private fun PasswordLine(
                 Text(
                     text = stringResource(R.string.wifi_passwords_connected),
                     style = MaterialTheme.typography.labelSmall,
-                    color = OmniTokens.brandPrimary()
+                    color = ToolboxPalette.ActivePillBg
                 )
             }
         }

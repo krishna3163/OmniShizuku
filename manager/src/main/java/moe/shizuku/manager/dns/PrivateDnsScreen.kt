@@ -29,6 +29,12 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import moe.shizuku.manager.ui.component.SparklineCanvas
+import androidx.compose.ui.unit.sp
+import moe.shizuku.manager.labs.toolbox.HexSocketBadge
+import moe.shizuku.manager.labs.toolbox.HowItWorksCard
+import moe.shizuku.manager.labs.toolbox.ToolboxPalette
+import moe.shizuku.manager.labs.toolbox.ToolboxSegmentedRow
+import moe.shizuku.manager.labs.toolbox.ToolboxTipRow
 import moe.shizuku.manager.ui.theme.OmniTokens
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -92,20 +98,24 @@ fun PrivateDnsScreen(
     }
 
     Scaffold(
+        containerColor = ToolboxPalette.BgCanvas,
         topBar = {
             TopAppBar(
                 title = {
-                    Column {
-                        Text("Private DNS Controller", fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text(
-                            "Configure Private DNS mode and hostname",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
+                    Text(
+                        "Private DNS",
+                        color = ToolboxPalette.TextPrimary,
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = ToolboxPalette.BgCanvas,
+                    navigationIconContentColor = ToolboxPalette.TextPrimary,
+                    actionIconContentColor = ToolboxPalette.TextSecondary
+                ),
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back")
@@ -120,8 +130,8 @@ fun PrivateDnsScreen(
         },
         bottomBar = {
             Surface(
-                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f),
-                tonalElevation = 3.dp
+                color = ToolboxPalette.BgCanvas,
+                tonalElevation = 0.dp
             ) {
                 Box(
                     modifier = Modifier
@@ -137,10 +147,16 @@ fun PrivateDnsScreen(
                             )
                         },
                         enabled = !applying && (selectedMode != PrivateDnsManager.DnsMode.CUSTOM || customInput.isNotBlank()),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = ToolboxPalette.ActivePillBg,
+                            contentColor = ToolboxPalette.ActivePillText,
+                            disabledContainerColor = ToolboxPalette.CardSurfaceElevated,
+                            disabledContentColor = ToolboxPalette.TextMuted
+                        ),
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(50.dp),
-                        shape = RoundedCornerShape(999.dp)
+                        shape = CircleShape
                     ) {
                         if (applying) {
                             CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
@@ -157,10 +173,11 @@ fun PrivateDnsScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                .background(ToolboxPalette.BgCanvas)
                 .padding(insets)
         ) {
             if (loading) {
-                LinearWavyProgressIndicator(modifier = Modifier.fillMaxWidth())
+                LinearWavyProgressIndicator(color = ToolboxPalette.SwitchOrange, trackColor = ToolboxPalette.CardSurfaceElevated, modifier = Modifier.fillMaxWidth())
             }
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
@@ -215,57 +232,44 @@ fun PrivateDnsScreen(
 
                 // Combined Mode Selector + Hostname Input Card
                 item {
+                    val modes = PrivateDnsManager.DnsMode.entries
                     Surface(
-                        shape = RoundedCornerShape(20.dp),
-                        color = MaterialTheme.colorScheme.surfaceContainerLow,
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)),
+                        shape = RoundedCornerShape(24.dp),
+                        color = ToolboxPalette.CardSurface,
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            PrivateDnsManager.DnsMode.entries.forEach { mode ->
-                                val isSelected = selectedMode == mode
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .clip(RoundedCornerShape(12.dp))
-                                        .clickable { selectedMode = mode }
-                                        .padding(horizontal = 6.dp, vertical = 8.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    RadioButton(
-                                        selected = isSelected,
-                                        onClick = { selectedMode = mode }
-                                    )
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    Text(
-                                        text = mode.title,
-                                        style = MaterialTheme.typography.bodyLarge,
-                                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal
-                                    )
-                                }
-                            }
-
+                        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            ToolboxSegmentedRow(
+                                options = modes.map { it.title },
+                                selectedIndex = modes.indexOf(selectedMode).coerceAtLeast(0),
+                                onSelect = { idx -> selectedMode = modes[idx] }
+                            )
                             if (selectedMode == PrivateDnsManager.DnsMode.CUSTOM) {
-                                Spacer(Modifier.height(4.dp))
                                 OutlinedTextField(
                                     value = customInput,
                                     onValueChange = { customInput = it },
                                     modifier = Modifier.fillMaxWidth(),
-                                    label = { Text("DNS Provider Hostname") },
-                                    placeholder = { Text("e.g. one.one.one.one or profile-id.dns.nextdns.io") },
+                                    label = { Text("DNS Provider Hostname", color = ToolboxPalette.TextMuted) },
+                                    placeholder = { Text("e.g. one.one.one.one or profile-id.dns.nextdns.io", color = ToolboxPalette.TextMuted) },
                                     singleLine = true,
-                                    shape = RoundedCornerShape(14.dp)
+                                    shape = RoundedCornerShape(16.dp),
+                                    colors = OutlinedTextFieldDefaults.colors(
+                                        focusedContainerColor = ToolboxPalette.CardSurfaceElevated,
+                                        unfocusedContainerColor = ToolboxPalette.CardSurfaceElevated,
+                                        focusedBorderColor = ToolboxPalette.ActivePillBg,
+                                        unfocusedBorderColor = Color.Transparent,
+                                        focusedTextColor = ToolboxPalette.TextPrimary,
+                                        unfocusedTextColor = ToolboxPalette.TextPrimary,
+                                        cursorColor = ToolboxPalette.ActivePillBg
+                                    )
                                 )
                             }
                         }
                     }
                     if (selectedMode == PrivateDnsManager.DnsMode.CUSTOM) {
-                        Spacer(Modifier.height(6.dp))
-                        Text(
-                            text = "NextDNS requires the profile-specific hostname from your NextDNS setup.",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(horizontal = 4.dp)
+                        Spacer(Modifier.height(4.dp))
+                        ToolboxTipRow(
+                            text = "NextDNS requires the profile-specific hostname from your NextDNS setup."
                         )
                     }
                 }
@@ -291,14 +295,10 @@ fun PrivateDnsScreen(
                                 customInput = preset.hostname
                             },
                         shape = RoundedCornerShape(18.dp),
-                        color = if (isCurrent) {
-                            Color(0xFF1D3557).copy(alpha = 0.65f)
-                        } else {
-                            MaterialTheme.colorScheme.surfaceContainerLow
-                        },
+                        color = if (isCurrent) ToolboxPalette.CardSurfaceElevated else ToolboxPalette.CardSurface,
                         border = BorderStroke(
                             width = if (isCurrent) 1.5.dp else 1.dp,
-                            color = if (isCurrent) Color(0xFF60A5FA) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
+                            color = if (isCurrent) ToolboxPalette.ActivePillBg else Color.Transparent
                         )
                     ) {
                         Row(
@@ -371,10 +371,13 @@ fun PrivateDnsScreen(
                 }
 
                 item {
-                    Text(
-                        text = "Filter labels describe provider profiles; filtering is not independently verified by Android. DNS lookup latency is a system-resolver sample, not a provider speed ranking.",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    HowItWorksCard(
+                        text = "Private DNS writes Android's system DNS-over-TLS settings (private_dns_mode and private_dns_specifier) via Shizuku. No local VPN slot or root access is required."
+                    )
+                }
+                item {
+                    ToolboxTipRow(
+                        text = "Filter labels describe provider profiles; filtering is not independently verified by Android. DNS lookup latency is a system-resolver sample, not a provider speed ranking."
                     )
                 }
             }
@@ -397,42 +400,41 @@ private fun providerVisual(preset: DnsPreset): Pair<ImageVector, Color> {
 
 @Composable
 private fun DnsHealthCard(report: PrivateDnsManager.HealthReport?, loading: Boolean = false) {
+    val validCfg = report != null && report.configuration != null && report.configurationValid
     Surface(
-        shape = RoundedCornerShape(22.dp),
-        border = BorderStroke(1.dp, Color(0xFF60A5FA).copy(alpha = 0.45f)),
+        shape = RoundedCornerShape(24.dp),
+        color = ToolboxPalette.CardSurface,
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(
-                    Brush.linearGradient(
-                        colors = listOf(
-                            Color(0xFF1A2A52),
-                            Color(0xFF1E2238),
-                            Color(0xFF281E42)
-                        )
-                    )
-                )
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+                .padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Text(
-                    "DNS Health",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = Color.White
+                HexSocketBadge(
+                    icon = Icons.Outlined.Dns,
+                    size = 46.dp,
+                    containerColor = if (validCfg) ToolboxPalette.PlugActiveBlueGrey else ToolboxPalette.SocketHoleDark,
+                    contentColor = ToolboxPalette.TextPrimary
                 )
-                Icon(
-                    Icons.Outlined.Sensors,
-                    contentDescription = null,
-                    tint = Color(0xFF60A5FA),
-                    modifier = Modifier.size(18.dp)
-                )
+                Column {
+                    Text(
+                        "DNS Health",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = ToolboxPalette.TextPrimary
+                    )
+                    Text(
+                        if (report?.configuration != null) report.configuration.mode.title else "Inspecting system DNS",
+                        fontSize = 12.sp,
+                        color = ToolboxPalette.TextSecondary
+                    )
+                }
             }
 
             if (report == null && loading) {
@@ -595,7 +597,13 @@ private fun DnsBenchmarkSection(
             FilledTonalButton(
                 enabled = !benchmarking,
                 onClick = onRunBenchmark,
-                shape = RoundedCornerShape(999.dp)
+                shape = CircleShape,
+                colors = ButtonDefaults.filledTonalButtonColors(
+                    containerColor = ToolboxPalette.ActivePillBg,
+                    contentColor = ToolboxPalette.ActivePillText,
+                    disabledContainerColor = ToolboxPalette.CardSurfaceElevated,
+                    disabledContentColor = ToolboxPalette.TextMuted
+                )
             ) {
                 Icon(Icons.Outlined.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
                 Spacer(Modifier.width(6.dp))
@@ -604,7 +612,7 @@ private fun DnsBenchmarkSection(
         }
 
         if (benchmarking) {
-            LinearWavyProgressIndicator(modifier = Modifier.fillMaxWidth())
+            LinearWavyProgressIndicator(color = ToolboxPalette.SwitchOrange, trackColor = ToolboxPalette.CardSurfaceElevated, modifier = Modifier.fillMaxWidth())
         }
 
         if (results.isNotEmpty()) {
@@ -653,12 +661,8 @@ private fun BenchmarkGridCard(
     Surface(
         modifier = modifier.clickable(onClick = onSelect),
         shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        border = BorderStroke(
-            1.dp,
-            if (isCurrent) Color(0xFF60A5FA)
-            else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
-        )
+        color = if (isCurrent) ToolboxPalette.CardSurfaceElevated else ToolboxPalette.CardSurface,
+        border = if (isCurrent) BorderStroke(1.dp, ToolboxPalette.ActivePillBg) else null
     ) {
         Column(
             modifier = Modifier.padding(12.dp),
@@ -721,7 +725,7 @@ private fun BenchmarkGridCard(
                 Surface(
                     onClick = onApply,
                     shape = RoundedCornerShape(999.dp),
-                    color = if (res.recommended || isCurrent) Color(0xFF60A5FA) else MaterialTheme.colorScheme.surfaceContainerHighest
+                    color = if (res.recommended || isCurrent) ToolboxPalette.ActivePillBg else ToolboxPalette.SocketHoleDark
                 ) {
                     Text(
                         text = if (isCurrent) "✓ Apply" else "Apply",

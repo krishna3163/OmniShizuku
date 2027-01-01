@@ -52,16 +52,21 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
@@ -85,6 +90,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.serialization.json.Json
 import moe.shizuku.manager.ShizukuSettings
+import moe.shizuku.manager.labs.toolbox.HexSocketBadge
+import moe.shizuku.manager.labs.toolbox.ToolboxPalette
 import moe.shizuku.manager.ui.theme.ThemeConfig
 import moe.shizuku.manager.ui.theme.ThemeStore
 import kotlin.math.roundToInt
@@ -130,7 +137,7 @@ fun ThemeSettingsScreen(
     val previewElevationDp = getElevationDp(config.elevationLevel).dp
 
     Scaffold(
-        containerColor = MaterialTheme.colorScheme.surface,
+        containerColor = ToolboxPalette.BgCanvas,
         topBar = {
             TopAppBar(
                 title = {
@@ -161,7 +168,10 @@ fun ThemeSettingsScreen(
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surface
+                    containerColor = ToolboxPalette.BgCanvas,
+                    titleContentColor = ToolboxPalette.TextPrimary,
+                    navigationIconContentColor = ToolboxPalette.TextPrimary,
+                    actionIconContentColor = ToolboxPalette.TextPrimary
                 )
             )
         }
@@ -178,9 +188,9 @@ fun ThemeSettingsScreen(
             Surface(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(previewCornerDp),
-                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                color = ToolboxPalette.CardSurfaceElevated,
                 tonalElevation = previewElevationDp,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
+                border = BorderStroke(1.dp, ToolboxPalette.Divider)
             ) {
                 Column(
                     modifier = Modifier.padding(18.dp),
@@ -198,13 +208,14 @@ fun ThemeSettingsScreen(
                                     fontSize = (16f * config.fontScale).sp
                                 ),
                                 fontWeight = FontWeight.SemiBold,
+                                color = ToolboxPalette.TextPrimary,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
                             Text(
                                 text = "${config.paletteStyle} · ${config.cornerRadius} (${getCornerDp(config.cornerRadius)}dp) · ${config.elevationLevel}",
                                 style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                color = ToolboxPalette.TextSecondary,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
@@ -241,7 +252,8 @@ fun ThemeSettingsScreen(
                     Surface(
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape((previewCornerDp.value * 0.75f).dp),
-                        color = MaterialTheme.colorScheme.surfaceContainerHigh
+                        color = ToolboxPalette.SocketHoleDark,
+                        border = BorderStroke(1.dp, ToolboxPalette.Divider)
                     ) {
                         Row(
                             modifier = Modifier
@@ -264,20 +276,23 @@ fun ThemeSettingsScreen(
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis
                                         )
-                                    }
+                                    },
+                                    colors = toolboxThemeChipColors(),
+                                    border = toolboxThemeChipBorder(true)
                                 )
                                 Text(
                                     text = "Aa ${(config.fontScale * 100).roundToInt()}%",
                                     style = MaterialTheme.typography.bodyMedium.copy(
                                         fontSize = (14f * config.fontScale).sp
                                     ),
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    color = ToolboxPalette.TextSecondary,
                                     maxLines = 1
                                 )
                             }
                             Switch(
                                 checked = true,
-                                onCheckedChange = null
+                                onCheckedChange = null,
+                                colors = toolboxThemeSwitchColors()
                             )
                         }
                     }
@@ -303,7 +318,7 @@ fun ThemeSettingsScreen(
                     }
                 )
 
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                HorizontalDivider(color = ToolboxPalette.Divider)
 
                 ThemeToggleRow(
                     title = "AMOLED Black",
@@ -316,7 +331,7 @@ fun ThemeSettingsScreen(
 
                 AnimatedVisibility(visible = !config.useSystemColor) {
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                        HorizontalDivider(color = ToolboxPalette.Divider)
 
                         Row(
                             modifier = Modifier
@@ -335,18 +350,19 @@ fun ThemeSettingsScreen(
                                     .size(44.dp)
                                     .clip(CircleShape)
                                     .background(Color(config.seedColor))
-                                    .border(2.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.4f), CircleShape)
+                                    .border(2.dp, ToolboxPalette.Divider, CircleShape)
                             )
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     text = "Seed Color",
                                     style = MaterialTheme.typography.bodyLarge,
-                                    fontWeight = FontWeight.Medium
+                                    fontWeight = FontWeight.Medium,
+                                    color = ToolboxPalette.TextPrimary
                                 )
                                 Text(
                                     text = "#${"%06X".format(config.seedColor and 0xFFFFFF)}",
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    color = ToolboxPalette.TextSecondary
                                 )
                             }
                         }
@@ -380,12 +396,12 @@ fun ThemeSettingsScreen(
                             }
                         }
 
-                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                        HorizontalDivider(color = ToolboxPalette.Divider)
 
                         Text(
                             text = "Custom Color Roles (Optional)",
                             style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.primary
+                            color = ToolboxPalette.PlugActiveLight
                         )
 
                         ColorRoleField(
@@ -427,7 +443,7 @@ fun ThemeSettingsScreen(
                 Text(
                     text = "Choose how the color palette is generated from your seed",
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = ToolboxPalette.TextSecondary
                 )
                 FlowRow(
                     modifier = Modifier.fillMaxWidth(),
@@ -441,7 +457,9 @@ fun ThemeSettingsScreen(
                         FilterChip(
                             selected = config.paletteStyle == style,
                             onClick = { updateConfig(config.copy(paletteStyle = style)) },
-                            label = { Text(style, maxLines = 1) }
+                            label = { Text(style, maxLines = 1) },
+                            colors = toolboxThemeChipColors(),
+                            border = toolboxThemeChipBorder(config.paletteStyle == style)
                         )
                     }
                 }
@@ -452,7 +470,7 @@ fun ThemeSettingsScreen(
                 Text(
                     text = "Material Spec Version",
                     style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = ToolboxPalette.TextSecondary
                 )
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -462,17 +480,19 @@ fun ThemeSettingsScreen(
                         FilterChip(
                             selected = config.specVersion == version,
                             onClick = { updateConfig(config.copy(specVersion = version)) },
-                            label = { Text("Spec $version", maxLines = 1) }
+                            label = { Text("Spec $version", maxLines = 1) },
+                            colors = toolboxThemeChipColors(),
+                            border = toolboxThemeChipBorder(config.specVersion == version)
                         )
                     }
                 }
 
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                HorizontalDivider(color = ToolboxPalette.Divider)
 
                 Text(
                     text = "Elevation Level",
                     style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = ToolboxPalette.TextSecondary
                 )
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -482,7 +502,9 @@ fun ThemeSettingsScreen(
                         FilterChip(
                             selected = config.elevationLevel == level,
                             onClick = { updateConfig(config.copy(elevationLevel = level)) },
-                            label = { Text(level, maxLines = 1) }
+                            label = { Text(level, maxLines = 1) },
+                            colors = toolboxThemeChipColors(),
+                            border = toolboxThemeChipBorder(config.elevationLevel == level)
                         )
                     }
                 }
@@ -499,7 +521,9 @@ fun ThemeSettingsScreen(
                         FilterChip(
                             selected = config.cornerRadius == radius,
                             onClick = { updateConfig(config.copy(cornerRadius = radius)) },
-                            label = { Text("$radius (${getCornerDp(radius)}dp)", maxLines = 1) }
+                            label = { Text("$radius (${getCornerDp(radius)}dp)", maxLines = 1) },
+                            colors = toolboxThemeChipColors(),
+                            border = toolboxThemeChipBorder(config.cornerRadius == radius)
                         )
                     }
                 }
@@ -512,11 +536,11 @@ fun ThemeSettingsScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("Font Scale", style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
+                    Text("Font Scale", style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, color = ToolboxPalette.TextPrimary)
                     Text(
                         text = "${(config.fontScale * 100).roundToInt()}%",
                         style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.primary
+                        color = ToolboxPalette.SwitchOrange
                     )
                 }
                 Slider(
@@ -526,11 +550,17 @@ fun ThemeSettingsScreen(
                     },
                     valueRange = 0.8f..1.5f,
                     steps = 6,
+                    colors = SliderDefaults.colors(
+                        thumbColor = ToolboxPalette.ActivePillBg,
+                        activeTrackColor = ToolboxPalette.SwitchOrange,
+                        inactiveTrackColor = ToolboxPalette.SocketStripBg
+                    )
                 )
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(14.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainerLow
+                    color = ToolboxPalette.SocketHoleDark,
+                    border = BorderStroke(1.dp, ToolboxPalette.Divider)
                 ) {
                     Text(
                         text = "The quick brown fox jumps over the lazy dog",
@@ -538,6 +568,7 @@ fun ThemeSettingsScreen(
                             fontSize = (14f * config.fontScale).sp,
                             lineHeight = (20f * config.fontScale).sp
                         ),
+                        color = ToolboxPalette.TextPrimary,
                         modifier = Modifier.padding(12.dp)
                     )
                 }
@@ -563,7 +594,9 @@ fun ThemeSettingsScreen(
                                 ShizukuSettings.setNightMode(mode)
                             },
                             label = { Text(label, maxLines = 1) },
-                            modifier = Modifier.weight(1f)
+                            modifier = Modifier.weight(1f),
+                            colors = toolboxThemeChipColors(),
+                            border = toolboxThemeChipBorder(nightMode == mode)
                         )
                     }
                 }
@@ -662,13 +695,14 @@ private fun ThemeToggleRow(
                 text = title,
                 style = MaterialTheme.typography.bodyLarge,
                 fontWeight = FontWeight.Medium,
+                color = ToolboxPalette.TextPrimary,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
             Text(
                 text = subtitle,
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = ToolboxPalette.TextSecondary,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
@@ -676,7 +710,8 @@ private fun ThemeToggleRow(
         Switch(
             checked = checked,
             onCheckedChange = onCheckedChange,
-            enabled = enabled
+            enabled = enabled,
+            colors = toolboxThemeSwitchColors()
         )
     }
 }
@@ -691,8 +726,9 @@ private fun ThemeSettingsSection(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(24.dp),
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainer
-        )
+            containerColor = ToolboxPalette.CardSurface
+        ),
+        border = BorderStroke(1.dp, ToolboxPalette.Divider)
     ) {
         Column(
             modifier = Modifier.padding(18.dp),
@@ -704,17 +740,18 @@ private fun ThemeSettingsSection(
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 icon?.let {
-                    Icon(
-                        imageVector = it,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(20.dp)
+                    HexSocketBadge(
+                        icon = it,
+                        size = 34.dp,
+                        containerColor = ToolboxPalette.SocketHoleDark,
+                        contentColor = ToolboxPalette.PlugActiveLight
                     )
                 }
                 Text(
                     text = title,
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold,
+                    color = ToolboxPalette.TextPrimary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -745,8 +782,8 @@ private fun ColorRoleField(
             modifier = Modifier
                 .size(34.dp)
                 .clip(CircleShape)
-                .background(currentColor?.let { Color(it) } ?: MaterialTheme.colorScheme.surfaceContainerHighest)
-                .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.4f), CircleShape),
+                .background(currentColor?.let { Color(it) } ?: ToolboxPalette.SocketHoleDark)
+                .border(1.dp, ToolboxPalette.Divider, CircleShape),
             contentAlignment = Alignment.Center
         ) {
             if (currentColor == null) {
@@ -754,7 +791,7 @@ private fun ColorRoleField(
                     imageVector = Icons.Outlined.FormatColorFill,
                     contentDescription = null,
                     modifier = Modifier.size(16.dp),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    tint = ToolboxPalette.TextSecondary
                 )
             }
         }
@@ -763,13 +800,14 @@ private fun ColorRoleField(
                 text = label,
                 style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.Medium,
+                color = ToolboxPalette.TextPrimary,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
             Text(
                 text = currentColor?.let { "#${"%06X".format(it and 0xFFFFFF)}" } ?: "Not set",
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = ToolboxPalette.TextSecondary,
                 maxLines = 1
             )
         }
@@ -828,6 +866,9 @@ private fun ColorSwatchesPickerDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        containerColor = ToolboxPalette.CardSurfaceElevated,
+        titleContentColor = ToolboxPalette.TextPrimary,
+        textContentColor = ToolboxPalette.TextSecondary,
         title = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -847,8 +888,8 @@ private fun ColorSwatchesPickerDialog(
                                 .background(color)
                                 .border(
                                     width = if (isSelected) 2.5.dp else 1.dp,
-                                    color = if (isSelected) MaterialTheme.colorScheme.onSurface
-                                    else MaterialTheme.colorScheme.outline.copy(alpha = 0.25f),
+                                    color = if (isSelected) ToolboxPalette.ActivePillBg
+                                    else ToolboxPalette.Divider,
                                     shape = CircleShape
                                 )
                                 .clickable {
@@ -877,7 +918,7 @@ private fun ColorSwatchesPickerDialog(
                             .size(44.dp)
                             .clip(RoundedCornerShape(12.dp))
                             .background(Color(parsedColor ?: initialColor))
-                            .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f), RoundedCornerShape(12.dp))
+                            .border(1.dp, ToolboxPalette.Divider, RoundedCornerShape(12.dp))
                     )
                     OutlinedTextField(
                         value = hexInput,
@@ -887,9 +928,20 @@ private fun ColorSwatchesPickerDialog(
                                 .take(6)
                         },
                         label = { Text("Hex RRGGBB") },
-                        prefix = { Text("#") },
+                        prefix = { Text("#", color = ToolboxPalette.TextSecondary) },
                         singleLine = true,
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.weight(1f),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = ToolboxPalette.PlugActiveBlueGrey,
+                            unfocusedBorderColor = ToolboxPalette.Divider,
+                            focusedTextColor = ToolboxPalette.TextPrimary,
+                            unfocusedTextColor = ToolboxPalette.TextPrimary,
+                            focusedLabelColor = ToolboxPalette.TextSecondary,
+                            unfocusedLabelColor = ToolboxPalette.TextMuted,
+                            cursorColor = ToolboxPalette.SwitchOrange,
+                            focusedContainerColor = ToolboxPalette.SocketHoleDark,
+                            unfocusedContainerColor = ToolboxPalette.SocketHoleDark
+                        )
                     )
                 }
             }
@@ -938,3 +990,33 @@ private fun shareText(context: Context, text: String, filename: String) {
         Toast.makeText(context, "No app available to share theme config", Toast.LENGTH_SHORT).show()
     }
 }
+
+@Composable
+private fun toolboxThemeSwitchColors() = SwitchDefaults.colors(
+    checkedThumbColor = ToolboxPalette.ActivePillBg,
+    checkedTrackColor = ToolboxPalette.SwitchOrange,
+    checkedBorderColor = ToolboxPalette.SwitchOrange,
+    uncheckedThumbColor = ToolboxPalette.TextMuted,
+    uncheckedTrackColor = ToolboxPalette.SwitchOff,
+    uncheckedBorderColor = ToolboxPalette.Divider,
+    disabledCheckedTrackColor = ToolboxPalette.SwitchOrange.copy(alpha = 0.4f),
+    disabledUncheckedTrackColor = ToolboxPalette.SwitchOff.copy(alpha = 0.4f)
+)
+
+@Composable
+private fun toolboxThemeChipColors() = FilterChipDefaults.filterChipColors(
+    containerColor = ToolboxPalette.SocketHoleDark,
+    labelColor = ToolboxPalette.TextSecondary,
+    iconColor = ToolboxPalette.TextSecondary,
+    selectedContainerColor = ToolboxPalette.ActivePillBg,
+    selectedLabelColor = ToolboxPalette.ActivePillText,
+    selectedLeadingIconColor = ToolboxPalette.ActivePillText
+)
+
+@Composable
+private fun toolboxThemeChipBorder(selected: Boolean) = FilterChipDefaults.filterChipBorder(
+    enabled = true,
+    selected = selected,
+    borderColor = ToolboxPalette.Divider,
+    selectedBorderColor = ToolboxPalette.ActivePillBg
+)

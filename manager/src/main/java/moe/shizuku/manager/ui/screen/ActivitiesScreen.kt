@@ -3,7 +3,9 @@ package moe.shizuku.manager.ui.screen
 import android.content.pm.PackageInfo
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -19,6 +21,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Send
@@ -28,6 +31,7 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
@@ -36,10 +40,10 @@ import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
-import androidx.compose.material3.PrimaryTabRow
-import androidx.compose.material3.Tab
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -80,7 +84,8 @@ import moe.shizuku.manager.ui.component.IntentForm
 import moe.shizuku.manager.ui.component.SegmentedCard
 import moe.shizuku.manager.ui.component.StatusChip
 import moe.shizuku.manager.ui.component.appLabel
-import moe.shizuku.manager.ui.theme.OmniTokens
+import moe.shizuku.manager.labs.toolbox.ToolboxPalette
+import moe.shizuku.manager.labs.toolbox.ToolboxSegmentedRow
 import rikka.core.util.ClipboardUtils
 
 /**
@@ -263,7 +268,11 @@ fun ActivitiesScreen(bottomPadding: Dp, onBack: () -> Unit) {
             ?.let { appLabel(pm, it) } ?: packageName.orEmpty()
     }
 
-    Column(modifier = Modifier.fillMaxSize()) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(ToolboxPalette.BgCanvas)
+    ) {
         TopAppBar(
             title = {
                 Column {
@@ -286,12 +295,18 @@ fun ActivitiesScreen(bottomPadding: Dp, onBack: () -> Unit) {
                                 stringResource(R.string.activities_count, activities.size)
                             },
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = ToolboxPalette.TextSecondary
                         )
                     }
                 }
             },
             windowInsets = WindowInsets(0.dp, 0.dp, 0.dp, 0.dp),
+            colors = TopAppBarDefaults.topAppBarColors(
+                containerColor = ToolboxPalette.BgCanvas,
+                titleContentColor = ToolboxPalette.TextPrimary,
+                navigationIconContentColor = ToolboxPalette.TextPrimary,
+                actionIconContentColor = ToolboxPalette.TextPrimary
+            ),
             navigationIcon = {
                 IconButton(
                     onClick = {
@@ -331,23 +346,20 @@ fun ActivitiesScreen(bottomPadding: Dp, onBack: () -> Unit) {
 
         // Two halves of one question, so one screen with two tabs rather than two doors on the
         // grid: what this app can open, and what to open.
-        PrimaryTabRow(selectedTabIndex = tab) {
-            Tab(
-                selected = tab == 0,
-                onClick = { tab = 0 },
-                text = { Text(stringResource(R.string.tab_activities)) }
-            )
-            Tab(
-                selected = tab == 1,
-                onClick = {
-                    // Reached by hand, so the picker that may have been opened from the form is
-                    // no longer being waited on.
-                    picking = false
-                    tab = 1
-                },
-                text = { Text(stringResource(R.string.tab_intent_builder)) }
-            )
-        }
+        ToolboxSegmentedRow(
+            options = listOf(
+                stringResource(R.string.tab_activities),
+                stringResource(R.string.tab_intent_builder)
+            ),
+            selectedIndex = tab,
+            onSelect = { idx ->
+                if (idx == 1) picking = false
+                tab = idx
+            },
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 4.dp)
+        )
 
         if (tab == 1) {
             IntentForm(
@@ -370,8 +382,8 @@ fun ActivitiesScreen(bottomPadding: Dp, onBack: () -> Unit) {
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp, vertical = 8.dp)
                 .televisionTextInput(MaterialTheme.shapes.extraLarge),
-            placeholder = { Text(stringResource(R.string.app_management_search_hint)) },
-            leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
+            placeholder = { Text(stringResource(R.string.app_management_search_hint), color = ToolboxPalette.TextMuted) },
+            leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null, tint = ToolboxPalette.TextSecondary) },
             trailingIcon = {
                 if (query.isNotEmpty()) {
                     IconButton(onClick = { query = "" }) {
@@ -385,8 +397,13 @@ fun ActivitiesScreen(bottomPadding: Dp, onBack: () -> Unit) {
             singleLine = true,
             shape = MaterialTheme.shapes.extraLarge,
             colors = OutlinedTextFieldDefaults.colors(
-                unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
-                focusedBorderColor = OmniTokens.brandPrimary()
+                unfocusedBorderColor = ToolboxPalette.Divider,
+                focusedBorderColor = ToolboxPalette.PlugActiveBlueGrey,
+                focusedTextColor = ToolboxPalette.TextPrimary,
+                unfocusedTextColor = ToolboxPalette.TextPrimary,
+                cursorColor = ToolboxPalette.SwitchOrange,
+                focusedContainerColor = ToolboxPalette.SocketHoleDark,
+                unfocusedContainerColor = ToolboxPalette.SocketHoleDark
             )
         )
 
@@ -402,17 +419,23 @@ fun ActivitiesScreen(bottomPadding: Dp, onBack: () -> Unit) {
                 FilterChip(
                     selected = exportedFilter == 0,
                     onClick = { exportedFilter = 0 },
-                    label = { Text(stringResource(R.string.activities_filter_all)) }
+                    label = { Text(stringResource(R.string.activities_filter_all)) },
+                    colors = activitiesChipColors(),
+                    border = activitiesChipBorder(exportedFilter == 0)
                 )
                 FilterChip(
                     selected = exportedFilter == 1,
                     onClick = { exportedFilter = 1 },
-                    label = { Text(stringResource(R.string.activities_filter_exported)) }
+                    label = { Text(stringResource(R.string.activities_filter_exported)) },
+                    colors = activitiesChipColors(),
+                    border = activitiesChipBorder(exportedFilter == 1)
                 )
                 FilterChip(
                     selected = exportedFilter == 2,
                     onClick = { exportedFilter = 2 },
-                    label = { Text(stringResource(R.string.activities_filter_not_exported)) }
+                    label = { Text(stringResource(R.string.activities_filter_not_exported)) },
+                    colors = activitiesChipColors(),
+                    border = activitiesChipBorder(exportedFilter == 2)
                 )
             }
         }
@@ -432,7 +455,12 @@ fun ActivitiesScreen(bottomPadding: Dp, onBack: () -> Unit) {
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     items(shownApps, key = { it.rowKey() }) { pi ->
-                        SegmentedCard {
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(16.dp),
+                            color = ToolboxPalette.CardSurface,
+                            border = BorderStroke(1.dp, ToolboxPalette.Divider)
+                        ) {
                             ListItem(
                                 modifier = Modifier.clickable {
                                     query = ""
@@ -440,10 +468,11 @@ fun ActivitiesScreen(bottomPadding: Dp, onBack: () -> Unit) {
                                     chosen = pi.packageName
                                 },
                                 leadingContent = { AppIcon(pi) },
-                                headlineContent = { Text(appLabel(pm, pi)) },
+                                headlineContent = { Text(appLabel(pm, pi), color = ToolboxPalette.TextPrimary) },
                                 supportingContent = {
                                     Text(
                                         pi.packageName,
+                                        color = ToolboxPalette.TextSecondary,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
@@ -458,7 +487,7 @@ fun ActivitiesScreen(bottomPadding: Dp, onBack: () -> Unit) {
                                         StatusChip(
                                             text = (pi.activities?.size ?: 0).toString()
                                         )
-                                        Icon(Icons.Filled.ChevronRight, contentDescription = null)
+                                        Icon(Icons.Filled.ChevronRight, contentDescription = null, tint = ToolboxPalette.TextSecondary)
                                     }
                                 },
                                 colors = ListItemDefaults.colors(containerColor = Color.Transparent)
@@ -492,7 +521,12 @@ fun ActivitiesScreen(bottomPadding: Dp, onBack: () -> Unit) {
                     }
 
                     itemsIndexed(shownActivities, key = { index, activity -> "${activity.name}#$index" }) { _, activity ->
-                        SegmentedCard {
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(16.dp),
+                            color = ToolboxPalette.CardSurface,
+                            border = BorderStroke(1.dp, ToolboxPalette.Divider)
+                        ) {
                             ListItem(
                                 modifier = Modifier.combinedClickable(
                                     // While the builder is waiting for a component this list is
@@ -503,10 +537,11 @@ fun ActivitiesScreen(bottomPadding: Dp, onBack: () -> Unit) {
                                     },
                                     onLongClick = { details = activity }
                                 ),
-                                headlineContent = { Text(activity.title) },
+                                headlineContent = { Text(activity.title, color = ToolboxPalette.TextPrimary) },
                                 supportingContent = {
                                     Text(
                                         activity.name,
+                                        color = ToolboxPalette.TextSecondary,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
@@ -548,18 +583,21 @@ fun ActivitiesScreen(bottomPadding: Dp, onBack: () -> Unit) {
                             query.isNotBlank() -> Text(
                                 text = stringResource(R.string.apps_no_match),
                                 style = MaterialTheme.typography.bodyMedium,
+                                color = ToolboxPalette.TextSecondary,
                                 textAlign = TextAlign.Center
                             )
 
                             packageName == null -> Text(
                                 text = stringResource(R.string.apps_empty),
                                 style = MaterialTheme.typography.bodyMedium,
+                                color = ToolboxPalette.TextSecondary,
                                 textAlign = TextAlign.Center
                             )
 
                             else -> Text(
                                 text = stringResource(R.string.activities_empty),
                                 style = MaterialTheme.typography.bodyMedium,
+                                color = ToolboxPalette.TextSecondary,
                                 textAlign = TextAlign.Center
                             )
                         }
@@ -610,6 +648,9 @@ private fun ActivityDetailsDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
+        containerColor = ToolboxPalette.CardSurfaceElevated,
+        titleContentColor = ToolboxPalette.TextPrimary,
+        textContentColor = ToolboxPalette.TextSecondary,
         title = { Text(activity.title) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -653,9 +694,9 @@ private fun DetailLine(label: String, value: String) {
         Text(
             label,
             style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            color = ToolboxPalette.TextSecondary
         )
-        Text(value, style = MaterialTheme.typography.bodyMedium)
+        Text(value, style = MaterialTheme.typography.bodyMedium, color = ToolboxPalette.TextPrimary)
     }
 }
 
@@ -668,9 +709,27 @@ private fun Note(text: String, error: Boolean = false) {
             .padding(bottom = 4.dp),
         style = MaterialTheme.typography.bodySmall,
         color = if (error) {
-            MaterialTheme.colorScheme.error
+            ToolboxPalette.SwitchOrange
         } else {
-            MaterialTheme.colorScheme.onSurfaceVariant
+            ToolboxPalette.TextSecondary
         }
     )
 }
+
+@Composable
+private fun activitiesChipColors() = FilterChipDefaults.filterChipColors(
+    containerColor = ToolboxPalette.SocketHoleDark,
+    labelColor = ToolboxPalette.TextSecondary,
+    iconColor = ToolboxPalette.TextSecondary,
+    selectedContainerColor = ToolboxPalette.ActivePillBg,
+    selectedLabelColor = ToolboxPalette.ActivePillText,
+    selectedLeadingIconColor = ToolboxPalette.ActivePillText
+)
+
+@Composable
+private fun activitiesChipBorder(selected: Boolean) = FilterChipDefaults.filterChipBorder(
+    enabled = true,
+    selected = selected,
+    borderColor = ToolboxPalette.Divider,
+    selectedBorderColor = ToolboxPalette.ActivePillBg
+)

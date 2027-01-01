@@ -1038,6 +1038,14 @@
                 <action android:name="android.service.quicksettings.action.QS_TILE" />
             </intent-filter>
         </service>
+        <service
+            android:name="moe.shizuku.manager.labs.toolbox.engines.ToolboxOverlayService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="User-enabled screen filters, reading line, grid lines, and display overlays" />
+        </service>
 
         <!-- Defer ML Kit cold-start ContentProvider initialization until GeminiNanoAssistantEngine runs on Dispatchers.IO -->
         <provider

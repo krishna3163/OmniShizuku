@@ -11,7 +11,7 @@ package moe.shizuku.manager.shizuwall
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageInfo
 import android.widget.Toast
-import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -29,24 +29,19 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import moe.shizuku.manager.ui.component.CollapsingScrollHeader
-import moe.shizuku.manager.ui.component.rememberScrollHeaderExpanded
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.outlined.BugReport
-import androidx.compose.material.icons.outlined.Info
-import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Security
 import androidx.compose.material.icons.outlined.Shield
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -55,9 +50,11 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -84,12 +81,16 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
-import moe.shizuku.manager.R
-import moe.shizuku.manager.ui.component.rowKey
+import moe.shizuku.manager.labs.toolbox.HexSocketBadge
+import moe.shizuku.manager.labs.toolbox.ToolboxPalette
+import moe.shizuku.manager.labs.toolbox.ToolboxSegmentedRow
+import moe.shizuku.manager.labs.toolbox.ToolboxTipRow
 import moe.shizuku.manager.manage.InstalledPackages
 import moe.shizuku.manager.manage.PackageTools
 import moe.shizuku.manager.ui.component.AppIcon
-import moe.shizuku.manager.utils.ShizukuStateMachine
+import moe.shizuku.manager.ui.component.CollapsingScrollHeader
+import moe.shizuku.manager.ui.component.rememberScrollHeaderExpanded
+import moe.shizuku.manager.ui.component.rowKey
 
 private enum class ShizuWallFilter {
     ALL, BLOCKED, ALLOWED, TRACKERS, SYSTEM
@@ -179,22 +180,37 @@ fun ShizuWallScreen(
         }
     }
 
+    val filterTabs = listOf(
+        ShizuWallFilter.ALL,
+        ShizuWallFilter.BLOCKED,
+        ShizuWallFilter.ALLOWED,
+        ShizuWallFilter.SYSTEM
+    )
+    val selectedFilterIndex = filterTabs.indexOf(activeFilter).coerceAtLeast(0)
+
     Scaffold(
+        containerColor = ToolboxPalette.BgCanvas,
         topBar = {
             TopAppBar(
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = ToolboxPalette.BgCanvas,
+                    navigationIconContentColor = ToolboxPalette.TextPrimary,
+                    titleContentColor = ToolboxPalette.TextPrimary,
+                    actionIconContentColor = ToolboxPalette.TextPrimary
+                ),
                 title = {
                     Column {
-                        Text("ShizuWall Firewall", fontWeight = FontWeight.Bold, fontSize = 18.sp)
                         Text(
-                            if (isMasterActive) "Firewall Active · ${blockedSet.size} apps blocked"
-                            else "Firewall Inactive · Rules preserved",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            "ShizuWall Firewall",
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 18.sp,
+                            color = ToolboxPalette.TextPrimary
                         )
                         Text(
-                            "Tracker data: Exodus Privacy (ODbL v1.0) · ShizuWall (GPL-3.0)",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f)
+                            if (isMasterActive) "Active · ${blockedSet.size} apps blocked"
+                            else "Inactive · Rules preserved",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = ToolboxPalette.TextSecondary
                         )
                     }
                 },
@@ -218,6 +234,12 @@ fun ShizuWallScreen(
                                 }
                             }
                         },
+                        colors = SwitchDefaults.colors(
+                            checkedThumbColor = ToolboxPalette.TextPrimary,
+                            checkedTrackColor = ToolboxPalette.SwitchOrange,
+                            uncheckedThumbColor = ToolboxPalette.TextSecondary,
+                            uncheckedTrackColor = ToolboxPalette.SwitchOff
+                        ),
                         modifier = Modifier.padding(end = 12.dp)
                     )
                 },
@@ -231,15 +253,16 @@ fun ShizuWallScreen(
                 .padding(insets)
         ) {
             // Master banner / Mode Card
-            Card(
+            Surface(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp, vertical = 6.dp),
-                colors = CardDefaults.cardColors(
-                    containerColor = if (isMasterActive) MaterialTheme.colorScheme.primaryContainer
-                    else MaterialTheme.colorScheme.surfaceVariant
+                color = ToolboxPalette.CardSurface,
+                border = BorderStroke(
+                    1.dp,
+                    if (isMasterActive) ToolboxPalette.PlugActiveBlueGrey else ToolboxPalette.Divider
                 ),
-                shape = RoundedCornerShape(16.dp)
+                shape = RoundedCornerShape(24.dp)
             ) {
                 Row(
                     modifier = Modifier
@@ -247,28 +270,35 @@ fun ShizuWallScreen(
                         .padding(16.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Icon(
-                        if (isMasterActive) Icons.Outlined.Security else Icons.Outlined.Shield,
-                        contentDescription = null,
-                        tint = if (isMasterActive) MaterialTheme.colorScheme.onPrimaryContainer
-                        else MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(32.dp)
+                    HexSocketBadge(
+                        icon = if (isMasterActive) Icons.Outlined.Security else Icons.Outlined.Shield,
+                        size = 44.dp,
+                        containerColor = if (isMasterActive) {
+                            ToolboxPalette.PlugActiveBlueGrey
+                        } else {
+                            ToolboxPalette.SocketHoleDark
+                        },
+                        contentColor = ToolboxPalette.TextPrimary,
+                        showSocketPins = true
                     )
-                    Spacer(Modifier.width(16.dp))
-                    Column(Modifier.weight(1f)) {
+                    Spacer(Modifier.width(14.dp))
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(
                             if (isMasterActive) "Chain 3 Firewall Protection Enabled"
                             else "Firewall Protection Disabled",
-                            fontWeight = FontWeight.Bold,
-                            style = MaterialTheme.typography.titleMedium,
-                            color = if (isMasterActive) MaterialTheme.colorScheme.onPrimaryContainer
-                            else MaterialTheme.colorScheme.onSurfaceVariant
+                            fontWeight = FontWeight.SemiBold,
+                            style = MaterialTheme.typography.titleSmall,
+                            color = ToolboxPalette.TextPrimary
                         )
                         Text(
                             "Direct kernel/connectivity socket denial without battery-draining VPN loops.",
                             style = MaterialTheme.typography.bodySmall,
-                            color = if (isMasterActive) MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
-                            else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f)
+                            color = ToolboxPalette.TextSecondary
+                        )
+                        Text(
+                            "Tracker data: Exodus Privacy (ODbL v1.0) · ShizuWall (GPL-3.0)",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = ToolboxPalette.TextMuted
                         )
                     }
                 }
@@ -276,60 +306,62 @@ fun ShizuWallScreen(
 
             val headerExpanded = rememberScrollHeaderExpanded(listState = listState, forceExpanded = searchQuery.isNotBlank())
             CollapsingScrollHeader(visible = headerExpanded) {
-                Column {
-            // Search Bar
-            OutlinedTextField(
-                value = searchQuery,
-                onValueChange = { searchQuery = it },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 4.dp),
-                placeholder = { Text("Search apps or packages…") },
-                leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
-                trailingIcon = {
-                    if (searchQuery.isNotEmpty()) {
-                        IconButton(onClick = { searchQuery = "" }) {
-                            Icon(Icons.Filled.Clear, contentDescription = "Clear")
-                        }
+                Column(
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    // Search Bar
+                    OutlinedTextField(
+                        value = searchQuery,
+                        onValueChange = { searchQuery = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        placeholder = { Text("Search apps or packages…") },
+                        leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
+                        trailingIcon = {
+                            if (searchQuery.isNotEmpty()) {
+                                IconButton(onClick = { searchQuery = "" }) {
+                                    Icon(Icons.Filled.Clear, contentDescription = "Clear")
+                                }
+                            }
+                        },
+                        singleLine = true,
+                        shape = CircleShape,
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedTextColor = ToolboxPalette.TextPrimary,
+                            unfocusedTextColor = ToolboxPalette.TextPrimary,
+                            focusedBorderColor = ToolboxPalette.PlugActiveBlueGrey,
+                            unfocusedBorderColor = ToolboxPalette.Divider,
+                            focusedPlaceholderColor = ToolboxPalette.TextMuted,
+                            unfocusedPlaceholderColor = ToolboxPalette.TextMuted,
+                            focusedLeadingIconColor = ToolboxPalette.BannerText,
+                            unfocusedLeadingIconColor = ToolboxPalette.TextSecondary,
+                            focusedTrailingIconColor = ToolboxPalette.TextPrimary,
+                            unfocusedTrailingIconColor = ToolboxPalette.TextSecondary,
+                            cursorColor = ToolboxPalette.SwitchOrange,
+                            focusedContainerColor = ToolboxPalette.CardSurfaceElevated,
+                            unfocusedContainerColor = ToolboxPalette.SocketHoleDark
+                        )
+                    )
+
+                    // Filter Bar
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(20.dp),
+                        color = ToolboxPalette.CardSurface,
+                        border = BorderStroke(1.dp, ToolboxPalette.Divider)
+                    ) {
+                        ToolboxSegmentedRow(
+                            options = listOf(
+                                "All (${apps.size})",
+                                "Blocked (${blockedSet.size})",
+                                "Allowed (${apps.size - blockedSet.size})",
+                                "System"
+                            ),
+                            selectedIndex = selectedFilterIndex,
+                            onSelect = { idx -> activeFilter = filterTabs[idx] },
+                            modifier = Modifier.padding(6.dp)
+                        )
                     }
-                },
-                singleLine = true,
-                shape = CircleShape,
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = MaterialTheme.colorScheme.primary,
-                    unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant
-                )
-            )
-
-            // Filter Chips
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 4.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                FilterChip(
-                    selected = activeFilter == ShizuWallFilter.ALL,
-                    onClick = { activeFilter = ShizuWallFilter.ALL },
-                    label = { Text("All (${apps.size})") }
-                )
-                FilterChip(
-                    selected = activeFilter == ShizuWallFilter.BLOCKED,
-                    onClick = { activeFilter = ShizuWallFilter.BLOCKED },
-                    label = { Text("Blocked (${blockedSet.size})") }
-                )
-                FilterChip(
-                    selected = activeFilter == ShizuWallFilter.ALLOWED,
-                    onClick = { activeFilter = ShizuWallFilter.ALLOWED },
-                    label = { Text("Allowed (${apps.size - blockedSet.size})") }
-                )
-                FilterChip(
-                    selected = activeFilter == ShizuWallFilter.SYSTEM,
-                    onClick = { activeFilter = ShizuWallFilter.SYSTEM },
-                    label = { Text("System") }
-                )
-            }
-
                 }
             }
 
@@ -341,7 +373,7 @@ fun ShizuWallScreen(
                         .weight(1f),
                     contentAlignment = Alignment.Center
                 ) {
-                    CircularProgressIndicator()
+                    CircularProgressIndicator(color = ToolboxPalette.SwitchOrange)
                 }
             } else {
                 LazyColumn(
@@ -349,7 +381,13 @@ fun ShizuWallScreen(
                     modifier = Modifier
                         .fillMaxSize()
                         .weight(1f),
-                    contentPadding = PaddingValues(bottom = bottomPadding + 16.dp)
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    contentPadding = PaddingValues(
+                        start = 16.dp,
+                        end = 16.dp,
+                        top = 6.dp,
+                        bottom = bottomPadding + 16.dp
+                    )
                 ) {
                     items(filteredApps, key = { it.pkg.rowKey() }) { item ->
                         val pkg = item.pkg
@@ -359,13 +397,21 @@ fun ShizuWallScreen(
                         val isScanning = scanningTrackersFor == pkg.packageName
 
                         Surface(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 16.dp, vertical = 3.dp),
-                            shape = RoundedCornerShape(12.dp),
-                            color = if (isBlocked) MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.25f)
-                            else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
-                            tonalElevation = if (isBlocked) 2.dp else 0.dp
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(18.dp),
+                            color = if (isBlocked) {
+                                ToolboxPalette.CardSurfaceElevated
+                            } else {
+                                ToolboxPalette.CardSurface
+                            },
+                            border = BorderStroke(
+                                1.dp,
+                                if (isBlocked) {
+                                    ToolboxPalette.SwitchOrange.copy(alpha = 0.55f)
+                                } else {
+                                    ToolboxPalette.Divider
+                                }
+                            )
                         ) {
                             Row(
                                 modifier = Modifier
@@ -400,22 +446,23 @@ fun ShizuWallScreen(
                                         text = label,
                                         style = MaterialTheme.typography.bodyLarge,
                                         fontWeight = FontWeight.SemiBold,
+                                        color = ToolboxPalette.TextPrimary,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
                                     Text(
                                         text = pkg.packageName,
                                         style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        color = ToolboxPalette.TextSecondary,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
 
                                     if (detectedTrackers != null && detectedTrackers.isNotEmpty()) {
                                         Text(
-                                            text = "⚠️ ${detectedTrackers.size} trackers found",
+                                            text = "${detectedTrackers.size} trackers found",
                                             style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.error
+                                            color = ToolboxPalette.SwitchOrange
                                         )
                                     }
                                 }
@@ -441,13 +488,20 @@ fun ShizuWallScreen(
                                     }
                                 ) {
                                     if (isScanning) {
-                                        CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                                        CircularProgressIndicator(
+                                            modifier = Modifier.size(18.dp),
+                                            strokeWidth = 2.dp,
+                                            color = ToolboxPalette.SwitchOrange
+                                        )
                                     } else {
                                         Icon(
                                             Icons.Outlined.BugReport,
                                             contentDescription = "Scan Trackers",
-                                            tint = if (detectedTrackers?.isNotEmpty() == true) MaterialTheme.colorScheme.error
-                                            else MaterialTheme.colorScheme.onSurfaceVariant
+                                            tint = if (detectedTrackers?.isNotEmpty() == true) {
+                                                ToolboxPalette.SwitchOrange
+                                            } else {
+                                                ToolboxPalette.TextSecondary
+                                            }
                                         )
                                     }
                                 }
@@ -469,10 +523,23 @@ fun ShizuWallScreen(
                                                 Toast.makeText(context, "Failed to update ${pkg.packageName}", Toast.LENGTH_SHORT).show()
                                             }
                                         }
-                                    }
+                                    },
+                                    colors = SwitchDefaults.colors(
+                                        checkedThumbColor = ToolboxPalette.TextPrimary,
+                                        checkedTrackColor = ToolboxPalette.SwitchOrange,
+                                        uncheckedThumbColor = ToolboxPalette.TextSecondary,
+                                        uncheckedTrackColor = ToolboxPalette.SwitchOff
+                                    )
                                 )
                             }
                         }
+                    }
+
+                    item {
+                        Spacer(Modifier.height(4.dp))
+                        ToolboxTipRow(
+                            text = "Tap the bug icon on any app to scan for embedded Exodus Privacy tracker signatures before blocking its network access."
+                        )
                     }
                 }
             }
@@ -482,8 +549,11 @@ fun ShizuWallScreen(
     // Tracker details dialog
     selectedAppForTrackers?.let { appItem ->
         val trackers = trackersMap[appItem.pkg.packageName].orEmpty()
-        androidx.compose.material3.AlertDialog(
+        AlertDialog(
             onDismissRequest = { selectedAppForTrackers = null },
+            containerColor = ToolboxPalette.CardSurfaceElevated,
+            titleContentColor = ToolboxPalette.TextPrimary,
+            textContentColor = ToolboxPalette.TextSecondary,
             title = {
                 Text(
                     text = "${appItem.label} Trackers",
@@ -493,19 +563,33 @@ fun ShizuWallScreen(
             text = {
                 Column(modifier = Modifier.fillMaxWidth()) {
                     if (trackers.isEmpty()) {
-                        Text("No known advertising or telemetry trackers detected in this APK.")
+                        Text(
+                            "No known advertising or telemetry trackers detected in this APK.",
+                            color = ToolboxPalette.TextSecondary
+                        )
                     } else {
                         Text(
                             text = "Found ${trackers.size} tracker signatures embedded:",
                             fontWeight = FontWeight.Medium,
+                            color = ToolboxPalette.TextPrimary,
                             modifier = Modifier.padding(bottom = 8.dp)
                         )
+                        HorizontalDivider(color = ToolboxPalette.Divider)
                         LazyColumn(modifier = Modifier.height(200.dp)) {
                             items(trackers, key = { t -> t.name }) { t ->
-                                Column(modifier = Modifier.padding(vertical = 4.dp)) {
-                                    Text(t.name, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium)
+                                Column(modifier = Modifier.padding(vertical = 6.dp)) {
+                                    Text(
+                                        t.name,
+                                        fontWeight = FontWeight.SemiBold,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = ToolboxPalette.TextPrimary
+                                    )
                                     if (t.categories.isNotEmpty()) {
-                                        Text(t.categories.joinToString(", "), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        Text(
+                                            t.categories.joinToString(", "),
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = ToolboxPalette.TextSecondary
+                                        )
                                     }
                                 }
                             }
@@ -515,7 +599,11 @@ fun ShizuWallScreen(
             },
             confirmButton = {
                 TextButton(onClick = { selectedAppForTrackers = null }) {
-                    Text("Close")
+                    Text(
+                        "Close",
+                        color = ToolboxPalette.SwitchOrange,
+                        fontWeight = FontWeight.SemiBold
+                    )
                 }
             }
         )

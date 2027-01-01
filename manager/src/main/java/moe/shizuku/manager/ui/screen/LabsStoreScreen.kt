@@ -65,6 +65,10 @@ import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.material3.TopAppBarDefaults
+import moe.shizuku.manager.labs.toolbox.ToolboxPalette
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -280,10 +284,16 @@ fun LabsStoreScreen(
         }
     }
 
-    Column(modifier = Modifier.fillMaxSize()) {
+    Column(modifier = Modifier.fillMaxSize().background(ToolboxPalette.BgCanvas)) {
         TopAppBar(
             title = { Text("Labs Store") },
             windowInsets = WindowInsets(0.dp, 0.dp, 0.dp, 0.dp),
+            colors = TopAppBarDefaults.topAppBarColors(
+                containerColor = ToolboxPalette.BgCanvas,
+                titleContentColor = ToolboxPalette.TextPrimary,
+                navigationIconContentColor = ToolboxPalette.TextPrimary,
+                actionIconContentColor = ToolboxPalette.TextPrimary
+            ),
             navigationIcon = {
                 IconButton(onClick = onBack) {
                     Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
@@ -320,8 +330,8 @@ fun LabsStoreScreen(
             item(key = "store-safety-banner") {
                 GlassPillSurface(
                     shape = RoundedCornerShape(22.dp),
-                    containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.44f),
-                    borderBrush = GlassPillDefaults.containerBorderBrush(alpha = 0.48f),
+                    containerColor = ToolboxPalette.PlugActiveBlueGrey.copy(alpha = 0.44f),
+                    borderBrush = SolidColor(ToolboxPalette.Divider),
                     borderWidth = 0.85.dp,
                     modifier = Modifier.fillMaxWidth()
                 ) {
@@ -333,7 +343,7 @@ fun LabsStoreScreen(
                         Icon(
                             imageVector = Icons.Outlined.Security,
                             contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSecondaryContainer
+                            tint = ToolboxPalette.TextPrimary
                         )
                         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text(
@@ -344,7 +354,7 @@ fun LabsStoreScreen(
                             Text(
                                 text = "Store plugins are sorted by GitHub stars. Prefer most-starred plugins, download the ZIP first, and ask an AI agent to check it before installing.",
                                 style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSecondaryContainer
+                                color = ToolboxPalette.TextPrimary
                             )
                         }
                     }
@@ -415,15 +425,15 @@ fun LabsStoreScreen(
             statusBanner?.let { banner ->
                 item(key = "store-status") {
                     GlassPillSurface(
-                        containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.56f),
-                        borderBrush = SolidColor(MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)),
+                        containerColor = ToolboxPalette.ActivePillBg.copy(alpha = 0.56f),
+                        borderBrush = SolidColor(ToolboxPalette.PlugActiveLight.copy(alpha = 0.35f)),
                         shape = RoundedCornerShape(999.dp),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Text(
                             text = banner,
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            color = ToolboxPalette.ActivePillText,
                             modifier = Modifier.padding(10.dp)
                         )
                     }
@@ -438,10 +448,19 @@ fun LabsStoreScreen(
                     singleLine = true,
                     shape = RoundedCornerShape(999.dp),
                     colors = OutlinedTextFieldDefaults.colors(
-                        focusedContainerColor = GlassPillDefaults.containerColor(alpha = 0.68f),
-                        unfocusedContainerColor = GlassPillDefaults.containerColor(alpha = 0.50f),
-                        focusedBorderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.65f),
-                        unfocusedBorderColor = GlassPillDefaults.containerBorderColor(alpha = 0.45f)
+                        focusedContainerColor = ToolboxPalette.SocketHoleDark,
+                        unfocusedContainerColor = ToolboxPalette.SocketHoleDark,
+                        focusedBorderColor = ToolboxPalette.PlugActiveBlueGrey,
+                        unfocusedBorderColor = ToolboxPalette.Divider,
+                        focusedTextColor = ToolboxPalette.TextPrimary,
+                        unfocusedTextColor = ToolboxPalette.TextPrimary,
+                        focusedPlaceholderColor = ToolboxPalette.TextSecondary,
+                        unfocusedPlaceholderColor = ToolboxPalette.TextSecondary,
+                        focusedLeadingIconColor = ToolboxPalette.TextSecondary,
+                        unfocusedLeadingIconColor = ToolboxPalette.TextSecondary,
+                        focusedTrailingIconColor = ToolboxPalette.TextSecondary,
+                        unfocusedTrailingIconColor = ToolboxPalette.TextSecondary,
+                        cursorColor = ToolboxPalette.SwitchOrange
                     ),
                     placeholder = { Text("Search Labs plugins, repos, or Shizuku apps") },
                     leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
@@ -468,16 +487,16 @@ fun LabsStoreScreen(
                             onClick = { selectedFilter = filter },
                             shape = RoundedCornerShape(999.dp),
                             colors = FilterChipDefaults.filterChipColors(
-                                containerColor = GlassPillDefaults.containerColor(alpha = 0.45f),
-                                selectedContainerColor = GlassPillDefaults.activePillColor(alpha = 0.34f),
-                                labelColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                selectedLabelColor = MaterialTheme.colorScheme.primary
+                                containerColor = ToolboxPalette.SocketHoleDark,
+                                selectedContainerColor = ToolboxPalette.ActivePillBg,
+                                labelColor = ToolboxPalette.TextSecondary,
+                                selectedLabelColor = ToolboxPalette.ActivePillText
                             ),
                             border = FilterChipDefaults.filterChipBorder(
                                 enabled = true,
                                 selected = selectedFilter == filter,
-                                borderColor = GlassPillDefaults.containerBorderColor(alpha = 0.45f),
-                                selectedBorderColor = GlassPillDefaults.activePillBorderColor(alpha = 0.65f)
+                                borderColor = ToolboxPalette.Divider,
+                                selectedBorderColor = ToolboxPalette.ActivePillBg
                             ),
                             label = { Text(filter.label, maxLines = 1) }
                         )
@@ -553,7 +572,7 @@ fun LabsStoreScreen(
                         enableDismissFromStartToEnd = false,
                         backgroundContent = {
                             Surface(
-                                color = MaterialTheme.colorScheme.errorContainer,
+                                color = ToolboxPalette.SwitchOrange.copy(alpha = 0.22f),
                                 shape = MaterialTheme.shapes.medium,
                                 modifier = Modifier
                                     .fillMaxSize()
@@ -570,12 +589,12 @@ fun LabsStoreScreen(
                                     Icon(
                                         Icons.Outlined.Delete,
                                         contentDescription = "Uninstall",
-                                        tint = MaterialTheme.colorScheme.onErrorContainer
+                                        tint = ToolboxPalette.TextPrimary
                                     )
                                     Spacer(Modifier.width(8.dp))
                                     Text(
                                         text = "Uninstall",
-                                        color = MaterialTheme.colorScheme.onErrorContainer,
+                                        color = ToolboxPalette.TextPrimary,
                                         fontWeight = FontWeight.SemiBold
                                     )
                                 }
@@ -585,8 +604,8 @@ fun LabsStoreScreen(
                             GlassPillSurface(
                                 modifier = Modifier.fillMaxWidth(),
                                 shape = RoundedCornerShape(24.dp),
-                                containerColor = GlassPillDefaults.containerColor(alpha = 0.64f),
-                                borderBrush = GlassPillDefaults.containerBorderBrush(alpha = 0.48f),
+                                containerColor = ToolboxPalette.CardSurface,
+                                borderBrush = SolidColor(ToolboxPalette.Divider),
                                 borderWidth = 0.85.dp
                             ) {
                                 PluginCardContent(
@@ -622,8 +641,8 @@ fun LabsStoreScreen(
                     GlassPillSurface(
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(24.dp),
-                        containerColor = GlassPillDefaults.containerColor(alpha = 0.64f),
-                        borderBrush = GlassPillDefaults.containerBorderBrush(alpha = 0.48f),
+                        containerColor = ToolboxPalette.CardSurface,
+                        borderBrush = SolidColor(ToolboxPalette.Divider),
                         borderWidth = 0.85.dp
                     ) {
                         PluginCardContent(
@@ -736,6 +755,9 @@ fun LabsStoreScreen(
     updateMatches?.let { matches ->
         AlertDialog(
             onDismissRequest = { updateMatches = null },
+            containerColor = ToolboxPalette.CardSurfaceElevated,
+            titleContentColor = ToolboxPalette.TextPrimary,
+            textContentColor = ToolboxPalette.TextSecondary,
             title = { Text("App Updates (4 Sources)") },
             text = {
                 if (matches.isEmpty()) {
@@ -749,9 +771,9 @@ fun LabsStoreScreen(
                             Surface(
                                 shape = RoundedCornerShape(12.dp),
                                 color = if (match.isNewer) {
-                                    MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f)
+                                    ToolboxPalette.ActivePillBg.copy(alpha = 0.6f)
                                 } else {
-                                    MaterialTheme.colorScheme.surfaceContainerHigh
+                                    ToolboxPalette.SocketHoleDark
                                 },
                                 modifier = Modifier.fillMaxWidth()
                             ) {
@@ -771,7 +793,7 @@ fun LabsStoreScreen(
                                         Text(
                                             text = "${match.sourceName} · ${match.installedVersionName} → ${match.latestVersionLabel}",
                                             style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            color = ToolboxPalette.TextSecondary
                                         )
                                     }
                                     OmniTonalButton(
@@ -833,7 +855,7 @@ private fun PluginCardContent(
                             imageVector = Icons.Outlined.Verified,
                             contentDescription = "Verified",
                             modifier = Modifier.size(16.dp),
-                            tint = MaterialTheme.colorScheme.primary
+                            tint = ToolboxPalette.PlugActiveLight
                         )
                     }
                 }
@@ -842,21 +864,21 @@ private fun PluginCardContent(
                         if (entry.kind == PluginKind.ADB_MODULE) "ADB Module" else "Plugin APK"
                     }",
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = ToolboxPalette.TextSecondary
                 )
             }
 
             GlassPillSurface(
                 containerColor = if (entry.isHighTrustStars) {
-                    GlassPillDefaults.activePillColor(alpha = 0.32f)
+                    ToolboxPalette.ActivePillBg
                 } else {
-                    GlassPillDefaults.containerColor(alpha = 0.55f)
+                    ToolboxPalette.SocketHoleDark
                 },
                 borderBrush = SolidColor(
                     if (entry.isHighTrustStars) {
-                        GlassPillDefaults.activePillBorderColor(alpha = 0.50f)
+                        ToolboxPalette.ActivePillBg
                     } else {
-                        GlassPillDefaults.containerBorderColor(alpha = 0.40f)
+                        ToolboxPalette.Divider
                     }
                 ),
                 borderWidth = 0.75.dp,
@@ -871,7 +893,7 @@ private fun PluginCardContent(
                         imageVector = Icons.Rounded.Star,
                         contentDescription = null,
                         modifier = Modifier.size(14.dp),
-                        tint = MaterialTheme.colorScheme.primary
+                        tint = ToolboxPalette.PlugActiveLight
                     )
                     Text(
                         text = entry.stars.toString(),
@@ -886,7 +908,7 @@ private fun PluginCardContent(
             Text(
                 text = entry.description,
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = ToolboxPalette.TextSecondary
             )
         }
 
@@ -913,7 +935,7 @@ private fun PluginCardContent(
                         Text(
                             text = busyStatus ?: "Downloading...",
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.primary,
+                            color = ToolboxPalette.PlugActiveLight,
                             modifier = Modifier.weight(1f)
                         )
                         busyProgress?.let { prog ->
@@ -921,7 +943,7 @@ private fun PluginCardContent(
                                 text = "${(prog * 100).toInt().coerceIn(0, 100)}%",
                                 style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.primary
+                                color = ToolboxPalette.PlugActiveLight
                             )
                         }
                     }

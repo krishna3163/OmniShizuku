@@ -7,6 +7,26 @@ import android.content.pm.ApplicationInfo
 import android.util.Log
 import moe.shizuku.manager.ui.component.televisionTextInput
 import moe.shizuku.manager.ui.theme.OmniTokens
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.outlined.AdminPanelSettings
+import androidx.compose.material.icons.outlined.StarBorder
+import androidx.compose.material3.Surface
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
+import moe.shizuku.manager.labs.toolbox.HexSocketBadge
+import moe.shizuku.manager.labs.toolbox.HowItWorksCard
+import moe.shizuku.manager.labs.toolbox.ToolboxActions
+import moe.shizuku.manager.labs.toolbox.ToolboxPalette
+import moe.shizuku.manager.labs.toolbox.ToolboxSegmentedRow
 import moe.shizuku.manager.AppConstants
 import android.content.pm.PackageInfo
 import android.content.pm.PackageManager
@@ -375,72 +395,133 @@ fun ManageScreen(
         refreshKey++
     }
 
-    Column(modifier = Modifier.fillMaxSize()) {
-        TopAppBar(
-            title = {
-                Column {
-                    Text(stringResource(R.string.tab_manage))
-                    Text(
-                        text = stringResource(R.string.labs_app_ops_desc),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 2
-                    )
-                }
-            },
-            windowInsets = WindowInsets(0.dp, 0.dp, 0.dp, 0.dp),
-            // Shown when this is opened from the Labs list rather than being the page: it is a
-            // detail over the tabs then, with no bar underneath to go back to.
-            navigationIcon = {
-                if (onBack != null) {
-                    IconButton(onClick = onBack) {
-                        Icon(
-                            Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = null
-                        )
-                    }
-                }
-            },
-            actions = {
-                TelevisionRefreshButton(refreshing, refresh)
-                IconButton(onClick = { auditOpen = true }) {
-                    Icon(Icons.Outlined.Security, contentDescription = "Permission audit")
-                }
-                OmniTextButton(
-                    onClick = {
-                        selectionMode = !selectionMode
-                        selectedPackages.clear()
-                        batchMessage = null
-                    }
-                ) { Text(if (selectionMode) "Cancel" else "Select") }
-                IconButton(onClick = { sortMenu = true }) {
-                    Icon(Icons.Filled.Sort, contentDescription = "Sort")
-                }
-                DropdownMenu(expanded = sortMenu, onDismissRequest = { sortMenu = false }) {
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.app_management_sort_alphabetical)) },
-                        onClick = { sortOrder = SortOrder.ALPHABETICAL; sortMenu = false }
-                    )
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.app_management_sort_last_added)) },
-                        onClick = { sortOrder = SortOrder.RECENTLY_INSTALLED; sortMenu = false }
-                    )
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.app_management_sort_updated)) },
-                        onClick = { sortOrder = SortOrder.RECENTLY_UPDATED; sortMenu = false }
+    var favorites by remember { mutableStateOf(ToolboxActions.loadFavorites(context)) }
+    val isAppOpsFavorite = "app_ops" in favorites
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(ToolboxPalette.BgCanvas)
+    ) {
+        // Minimal newui.zip-style Top Bar
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 8.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (onBack != null) {
+                IconButton(onClick = onBack) {
+                    Icon(
+                        Icons.AutoMirrored.Filled.ArrowBack,
+                        contentDescription = "Back",
+                        tint = ToolboxPalette.TextPrimary,
                     )
                 }
             }
-        )
-
-        // Each chip is as wide as its own label needs and the row spans the width: the first
-        // sits against one edge, the last against the other, and what is left over is spent
-        // between them. It used to scroll, which meant the last filter was half off the screen
-        // on a phone and the row looked like it had more in it than it did.
-        PrimaryTabRow(selectedTabIndex = selectedTab) {
-            Tab(selected = selectedTab == 0, onClick = { selectedTab = 0 }, text = { Text("Per-app") })
-            Tab(selected = selectedTab == 1, onClick = { selectedTab = 1 }, text = { Text("Per-permission") })
+            Spacer(Modifier.weight(1f))
+            TelevisionRefreshButton(refreshing, refresh)
+            IconButton(onClick = { auditOpen = true }) {
+                Icon(
+                    Icons.Outlined.Security,
+                    contentDescription = "Permission audit",
+                    tint = ToolboxPalette.TextSecondary,
+                )
+            }
+            Surface(
+                color = if (selectionMode) ToolboxPalette.ActivePillBg else ToolboxPalette.CardSurfaceElevated,
+                shape = CircleShape,
+                modifier = Modifier
+                    .padding(horizontal = 4.dp)
+                    .clickable {
+                        selectionMode = !selectionMode
+                        selectedPackages.clear()
+                        batchMessage = null
+                    },
+            ) {
+                Text(
+                    text = if (selectionMode) "Cancel" else "Select",
+                    color = if (selectionMode) ToolboxPalette.ActivePillText else ToolboxPalette.TextPrimary,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                )
+            }
+            IconButton(onClick = { sortMenu = true }) {
+                Icon(
+                    Icons.Filled.Sort,
+                    contentDescription = "Sort",
+                    tint = ToolboxPalette.TextSecondary,
+                )
+            }
+            IconButton(onClick = { favorites = ToolboxActions.toggleFavorite(context, "app_ops") }) {
+                Icon(
+                    imageVector = if (isAppOpsFavorite) Icons.Filled.Star else Icons.Outlined.StarBorder,
+                    contentDescription = "Favorite",
+                    tint = if (isAppOpsFavorite) ToolboxPalette.AmberTint else ToolboxPalette.TextSecondary,
+                )
+            }
+            DropdownMenu(expanded = sortMenu, onDismissRequest = { sortMenu = false }) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.app_management_sort_alphabetical)) },
+                    onClick = { sortOrder = SortOrder.ALPHABETICAL; sortMenu = false }
+                )
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.app_management_sort_last_added)) },
+                    onClick = { sortOrder = SortOrder.RECENTLY_INSTALLED; sortMenu = false }
+                )
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.app_management_sort_updated)) },
+                    onClick = { sortOrder = SortOrder.RECENTLY_UPDATED; sortMenu = false }
+                )
+            }
         }
+
+        // newui.zip Hero Socket Header Card
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp)
+                .clip(RoundedCornerShape(22.dp))
+                .background(ToolboxPalette.CardSurface)
+                .padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            HexSocketBadge(
+                icon = Icons.Outlined.AdminPanelSettings,
+                size = 50.dp,
+                containerColor = ToolboxPalette.SocketStripBg.copy(alpha = 0.75f),
+                contentColor = ToolboxPalette.TextPrimary,
+            )
+            Spacer(Modifier.width(14.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = stringResource(R.string.tab_manage),
+                    color = ToolboxPalette.TextPrimary,
+                    fontSize = 22.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                )
+                Text(
+                    text = stringResource(R.string.labs_app_ops_desc),
+                    color = ToolboxPalette.TextSecondary,
+                    fontSize = 12.sp,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+
+        Spacer(Modifier.height(10.dp))
+
+        // Pill Segmented Tab Switcher (Per-app | Per-permission)
+        Box(modifier = Modifier.padding(horizontal = 16.dp)) {
+            ToolboxSegmentedRow(
+                options = listOf("Per-app", "Per-permission"),
+                selectedIndex = selectedTab,
+                onSelect = { selectedTab = it },
+            )
+        }
+        Spacer(Modifier.height(6.dp))
 
         if (selectedTab == 1) {
             AppOpsPerPermissionView(

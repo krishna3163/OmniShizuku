@@ -8,16 +8,18 @@ import android.content.pm.PackageInfo
 import android.content.pm.PackageManager
 import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -34,12 +36,12 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.CleaningServices
 import androidx.compose.material.icons.outlined.CloudDownload
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.Delete
@@ -47,6 +49,7 @@ import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Restore
 import androidx.compose.material.icons.outlined.SelectAll
+import androidx.compose.material.icons.outlined.UploadFile
 import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material.icons.rounded.Clear
 import androidx.compose.material.icons.rounded.Search
@@ -54,16 +57,16 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.ElevatedCard
+import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -71,9 +74,11 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -84,22 +89,26 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import moe.shizuku.manager.labs.toolbox.HexSocketBadge
+import moe.shizuku.manager.labs.toolbox.HowItWorksCard
+import moe.shizuku.manager.labs.toolbox.ToolboxPalette
+import moe.shizuku.manager.labs.toolbox.ToolboxPermissionBanner
+import moe.shizuku.manager.labs.toolbox.ToolboxSegmentedRow
+import moe.shizuku.manager.labs.toolbox.ToolboxTipRow
 import moe.shizuku.manager.manage.PackageTools
 import moe.shizuku.manager.ui.component.AppIcon
 import moe.shizuku.manager.ui.component.AppIconCache
 import moe.shizuku.manager.ui.component.rowKey
 import moe.shizuku.manager.ui.compose.BounceDefaults
-import moe.shizuku.manager.ui.compose.BouncyAssistChip
-import moe.shizuku.manager.ui.compose.GlassPillDefaults
-import moe.shizuku.manager.ui.compose.GlassPillSurface
-import moe.shizuku.manager.ui.compose.SlidingPillFilterChipRow
 import moe.shizuku.manager.ui.compose.bounceScale
-import moe.shizuku.manager.ui.theme.OmniTokens
 import moe.shizuku.manager.utils.ShizukuStateMachine
 import moe.shizuku.manager.utils.ShizukuSystemApis
 import moe.shizuku.manager.utils.UserHandleCompat
@@ -107,10 +116,10 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 private enum class DebloatStateFilter(val label: String) {
-    ALL("All"),
     INSTALLED("Installed"),
-    UNINSTALLED("Uninstalled"),
-    DISABLED("Disabled")
+    UNINSTALLED("Removed"),
+    DISABLED("Disabled"),
+    ALL("All")
 }
 
 private enum class DebloatOriginFilter(val label: String) {
@@ -143,7 +152,7 @@ private const val KEY_DEBLOATED_HISTORY = "debloated_packages"
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DebloaterScreen(
-    bottomPadding: androidx.compose.ui.unit.Dp = 0.dp,
+    bottomPadding: Dp = 0.dp,
     embedded: Boolean = false,
     defaultBatchAction: String = "Disable",
     onBack: () -> Unit
@@ -169,7 +178,7 @@ fun DebloaterScreen(
     var syncingDb by remember { mutableStateOf(false) }
     var syncProgress by remember { mutableStateOf<Float?>(null) }
     var dbSynced by remember { mutableStateOf(UadDatabase.hasSyncedDatabase(context)) }
-    var dbCount by remember { androidx.compose.runtime.mutableIntStateOf(0) }
+    var dbCount by remember { mutableIntStateOf(0) }
 
     var batchRunning by remember { mutableStateOf(false) }
     var batchProgress by remember { mutableStateOf(0f) }
@@ -373,18 +382,21 @@ fun DebloaterScreen(
         val hasUnsafe = targets.any { it.safety == UadSafety.UNSAFE || it.safety == UadSafety.EXPERT }
         AlertDialog(
             onDismissRequest = { confirmAction = null },
+            containerColor = ToolboxPalette.CardSurfaceElevated,
+            titleContentColor = ToolboxPalette.TextPrimary,
+            textContentColor = ToolboxPalette.TextSecondary,
             icon = {
                 Icon(
                     Icons.Outlined.WarningAmber,
                     contentDescription = null,
-                    tint = if (hasUnsafe) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
+                    tint = if (hasUnsafe) ToolboxPalette.SwitchOrange else ToolboxPalette.ActivePillBg
                 )
             },
             title = { Text("$action ${targets.size} app(s)?") },
             text = {
                 Text(
                     if (hasUnsafe) {
-                        "Warning: Selection includes Expert/Unsafe system packages. Removing them may break device features. You can restore system apps anytime from the Uninstalled tab."
+                        "Warning: Selection includes Expert/Unsafe system packages. Removing them may break device features. You can restore system apps anytime from the Removed tab."
                     } else {
                         "Proceed with $action on ${targets.size} selected package(s)? System packages can be restored anytime via Restore."
                     }
@@ -396,13 +408,19 @@ fun DebloaterScreen(
                         confirmAction = null
                         runBatch(action, targets)
                     },
-                    colors = if (hasUnsafe) ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error) else ButtonDefaults.buttonColors()
+                    shape = CircleShape,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = if (hasUnsafe) ToolboxPalette.SwitchOrange else ToolboxPalette.ActivePillBg,
+                        contentColor = if (hasUnsafe) ToolboxPalette.TextPrimary else ToolboxPalette.ActivePillText
+                    )
                 ) {
                     Text(action)
                 }
             },
             dismissButton = {
-                TextButton(onClick = { confirmAction = null }) { Text("Cancel") }
+                TextButton(onClick = { confirmAction = null }) {
+                    Text("Cancel", color = ToolboxPalette.TextSecondary)
+                }
             }
         )
     }
@@ -410,6 +428,9 @@ fun DebloaterScreen(
     if (showHistoryDialog) {
         AlertDialog(
             onDismissRequest = { showHistoryDialog = false },
+            containerColor = ToolboxPalette.CardSurfaceElevated,
+            titleContentColor = ToolboxPalette.TextPrimary,
+            textContentColor = ToolboxPalette.TextSecondary,
             title = { Text("Debloat Backup & History (${debloatedHistory.size})") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -417,34 +438,41 @@ fun DebloaterScreen(
                         Text(
                             "No packages have been uninstalled from Debloater yet.",
                             style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = ToolboxPalette.TextSecondary
                         )
                     } else {
                         Text(
                             "Previously uninstalled packages can be exported as JSON or restored in one tap.",
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = ToolboxPalette.TextSecondary
                         )
                         debloatedHistory.take(12).forEach { pkg ->
-                            Text("• $pkg", style = MaterialTheme.typography.bodySmall)
+                            Text("• $pkg", style = MaterialTheme.typography.bodySmall, color = ToolboxPalette.TextPrimary)
                         }
                         if (debloatedHistory.size > 12) {
-                            Text("...and ${debloatedHistory.size - 12} more", style = MaterialTheme.typography.labelSmall)
+                            Text("...and ${debloatedHistory.size - 12} more", style = MaterialTheme.typography.labelSmall, color = ToolboxPalette.TextMuted)
                         }
                     }
                 }
             },
             confirmButton = {
                 if (debloatedHistory.isNotEmpty()) {
-                    FilledTonalButton(onClick = {
-                        val restoreTargets = items.filter { it.packageInfo.packageName in debloatedHistory && !it.isInstalledForUser }
-                        showHistoryDialog = false
-                        if (restoreTargets.isEmpty()) {
-                            Toast.makeText(context, "All recorded packages are already installed.", Toast.LENGTH_SHORT).show()
-                        } else {
-                            runBatch("Restore", restoreTargets)
+                    FilledTonalButton(
+                        shape = CircleShape,
+                        colors = ButtonDefaults.filledTonalButtonColors(
+                            containerColor = ToolboxPalette.ActivePillBg,
+                            contentColor = ToolboxPalette.ActivePillText
+                        ),
+                        onClick = {
+                            val restoreTargets = items.filter { it.packageInfo.packageName in debloatedHistory && !it.isInstalledForUser }
+                            showHistoryDialog = false
+                            if (restoreTargets.isEmpty()) {
+                                Toast.makeText(context, "All recorded packages are already installed.", Toast.LENGTH_SHORT).show()
+                            } else {
+                                runBatch("Restore", restoreTargets)
+                            }
                         }
-                    }) {
+                    ) {
                         Icon(Icons.Outlined.Restore, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(4.dp))
                         Text("Restore All")
@@ -460,12 +488,14 @@ fun DebloaterScreen(
                             cm.setPrimaryClip(ClipData.newPlainText("UAD Debloat Backup", json))
                             Toast.makeText(context, "Backup JSON copied to clipboard", Toast.LENGTH_SHORT).show()
                         }) {
-                            Icon(Icons.Outlined.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Icon(Icons.Outlined.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp), tint = ToolboxPalette.TextPrimary)
                             Spacer(Modifier.width(4.dp))
-                            Text("Export JSON")
+                            Text("Export JSON", color = ToolboxPalette.TextPrimary)
                         }
                     }
-                    TextButton(onClick = { showHistoryDialog = false }) { Text("Close") }
+                    TextButton(onClick = { showHistoryDialog = false }) {
+                        Text("Close", color = ToolboxPalette.TextSecondary)
+                    }
                 }
             }
         )
@@ -474,38 +504,73 @@ fun DebloaterScreen(
     if (showImportDialog) {
         AlertDialog(
             onDismissRequest = { showImportDialog = false },
+            containerColor = ToolboxPalette.CardSurfaceElevated,
+            titleContentColor = ToolboxPalette.TextPrimary,
+            textContentColor = ToolboxPalette.TextSecondary,
             title = { Text("Import Debloat Package List") },
             text = {
                 OutlinedTextField(
                     value = importJsonText,
                     onValueChange = { importJsonText = it },
-                    label = { Text("Paste JSON array or { \"packages\": [...] }") },
+                    label = { Text("Paste JSON array or { \"packages\": [...] }", color = ToolboxPalette.TextMuted) },
+                    shape = RoundedCornerShape(16.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedTextColor = ToolboxPalette.TextPrimary,
+                        unfocusedTextColor = ToolboxPalette.TextPrimary,
+                        focusedBorderColor = ToolboxPalette.ActivePillBg,
+                        unfocusedBorderColor = ToolboxPalette.Divider,
+                        cursorColor = ToolboxPalette.ActivePillBg
+                    ),
                     modifier = Modifier.fillMaxWidth().height(160.dp)
                 )
             },
             confirmButton = {
-                Button(onClick = {
-                    val imported = UadDatabase.importListJson(importJsonText).toSet()
-                    val matched = items.filter {
-                        it.packageInfo.packageName in imported &&
-                            !UadDatabase.isEssentialProtected(it.packageInfo.packageName, it.safety)
-                    }.map { it.packageInfo.packageName }.toSet()
-                    selectedPackages = matched
-                    showImportDialog = false
-                    Toast.makeText(context, "Matched ${matched.size} safe packages from list", Toast.LENGTH_SHORT).show()
-                }) { Text("Select Matched") }
+                Button(
+                    shape = CircleShape,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = ToolboxPalette.ActivePillBg,
+                        contentColor = ToolboxPalette.ActivePillText
+                    ),
+                    onClick = {
+                        val imported = UadDatabase.importListJson(importJsonText).toSet()
+                        val matched = items.filter {
+                            it.packageInfo.packageName in imported &&
+                                !UadDatabase.isEssentialProtected(it.packageInfo.packageName, it.safety)
+                        }.map { it.packageInfo.packageName }.toSet()
+                        selectedPackages = matched
+                        showImportDialog = false
+                        Toast.makeText(context, "Matched ${matched.size} safe packages from list", Toast.LENGTH_SHORT).show()
+                    }
+                ) { Text("Select Matched") }
             },
             dismissButton = {
-                TextButton(onClick = { showImportDialog = false }) { Text("Cancel") }
+                TextButton(onClick = { showImportDialog = false }) {
+                    Text("Cancel", color = ToolboxPalette.TextSecondary)
+                }
             }
         )
     }
 
     Scaffold(
+        containerColor = ToolboxPalette.BgCanvas,
         topBar = {
             if (!embedded) TopAppBar(
-                title = { Text("Universal Debloater (UAD)") },
+                title = {
+                    Text(
+                        text = "Universal Debloater",
+                        color = ToolboxPalette.TextPrimary,
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                },
                 windowInsets = WindowInsets(0.dp, 0.dp, 0.dp, 0.dp),
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = ToolboxPalette.BgCanvas,
+                    navigationIconContentColor = ToolboxPalette.TextPrimary,
+                    actionIconContentColor = ToolboxPalette.TextSecondary
+                ),
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
@@ -525,6 +590,7 @@ fun DebloaterScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                .background(ToolboxPalette.BgCanvas)
                 .padding(innerPadding)
         ) {
             AnimatedVisibility(visible = loading || syncingDb || batchRunning, enter = fadeIn(), exit = fadeOut()) {
@@ -549,10 +615,12 @@ fun DebloaterScreen(
                         syncingDb -> syncProgress?.let { "Syncing UAD-NG database... ${(it * 100).toInt()}%" } ?: "Syncing UAD-NG database..."
                         else -> "Loading packages..."
                     }
-                    Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                    Text(label, fontSize = 12.sp, color = ToolboxPalette.ActivePillBg)
                     if (batchRunning || (syncingDb && syncProgress != null)) {
                         LinearWavyProgressIndicator(
                             progress = { animProg },
+                            color = ToolboxPalette.SwitchOrange,
+                            trackColor = ToolboxPalette.CardSurfaceElevated,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(6.dp)
@@ -560,6 +628,8 @@ fun DebloaterScreen(
                         )
                     } else {
                         LinearWavyProgressIndicator(
+                            color = ToolboxPalette.SwitchOrange,
+                            trackColor = ToolboxPalette.CardSurfaceElevated,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(6.dp)
@@ -575,45 +645,86 @@ fun DebloaterScreen(
                     start = 16.dp,
                     end = 16.dp,
                     top = 8.dp,
-                    bottom = bottomPadding + 16.dp
+                    bottom = bottomPadding + 20.dp
                 ),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                item(key = "uad-header-card") {
-                    GlassPillSurface(
+                // Hero socket banner matching newui.zip
+                item(key = "uad-hero-card") {
+                    Surface(
                         modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(22.dp),
-                        containerColor = GlassPillDefaults.containerColor(alpha = 0.72f),
-                        borderBrush = GlassPillDefaults.containerBorderBrush(),
-                        tonalElevation = 4.dp
+                        shape = RoundedCornerShape(24.dp),
+                        color = ToolboxPalette.CardSurface
                     ) {
                         Column(
-                            modifier = Modifier.padding(16.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 18.dp, vertical = 20.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
+                            HexSocketBadge(
+                                icon = Icons.Outlined.CleaningServices,
+                                size = 64.dp,
+                                containerColor = if (shizukuReady) ToolboxPalette.PlugActiveBlueGrey else ToolboxPalette.SocketHoleDark,
+                                contentColor = ToolboxPalette.TextPrimary
+                            )
+                            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                Text(
+                                    text = "Clean out bloatware",
+                                    color = ToolboxPalette.TextPrimary,
+                                    fontSize = 18.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    textAlign = TextAlign.Center
+                                )
+                                Text(
+                                    text = "${items.count { it.isInstalledForUser }} installed · ${items.count { !it.isInstalledForUser }} removed · $dbCount rules (${if (dbSynced) "Synced" else "Built-in"})",
+                                    color = ToolboxPalette.TextSecondary,
+                                    fontSize = 12.sp,
+                                    textAlign = TextAlign.Center
+                                )
+                            }
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = if (shizukuReady) "Built-in UAD-NG Ready" else "Shizuku Not Running",
-                                        style = MaterialTheme.typography.titleSmall,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = if (shizukuReady) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
-                                    )
-                                    Text(
-                                        text = "${items.count { it.isInstalledForUser }} installed · ${items.count { !it.isInstalledForUser }} uninstalled · $dbCount UAD rules (${if (dbSynced) "Synced" else "Built-in"})",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
+                                val selectInteraction = remember { MutableInteractionSource() }
+                                OutlinedButton(
+                                    onClick = {
+                                        val recKeys = filtered
+                                            .filter { it.safety == UadSafety.RECOMMENDED && it.isInstalledForUser }
+                                            .map { it.packageInfo.packageName }
+                                            .toSet()
+                                        selectedPackages = if (selectedPackages.containsAll(recKeys) && recKeys.isNotEmpty()) {
+                                            selectedPackages - recKeys
+                                        } else {
+                                            selectedPackages + recKeys
+                                        }
+                                    },
+                                    interactionSource = selectInteraction,
+                                    shape = CircleShape,
+                                    border = BorderStroke(1.dp, ToolboxPalette.Divider),
+                                    colors = ButtonDefaults.outlinedButtonColors(contentColor = ToolboxPalette.TextPrimary),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .bounceScale(selectInteraction, pressedScale = BounceDefaults.PillPressedScale)
+                                ) {
+                                    Icon(Icons.Outlined.SelectAll, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Spacer(Modifier.width(6.dp))
+                                    Text("Select Safe", maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 }
                                 val syncInteraction = remember { MutableInteractionSource() }
                                 FilledTonalButton(
                                     enabled = !syncingDb,
                                     interactionSource = syncInteraction,
                                     shape = CircleShape,
+                                    colors = ButtonDefaults.filledTonalButtonColors(
+                                        containerColor = ToolboxPalette.ActivePillBg,
+                                        contentColor = ToolboxPalette.ActivePillText,
+                                        disabledContainerColor = ToolboxPalette.CardSurfaceElevated,
+                                        disabledContentColor = ToolboxPalette.TextMuted
+                                    ),
                                     modifier = Modifier.bounceScale(syncInteraction, pressedScale = BounceDefaults.PillPressedScale),
                                     onClick = {
                                         syncingDb = true
@@ -638,69 +749,67 @@ fun DebloaterScreen(
                                 ) {
                                     Icon(Icons.Outlined.CloudDownload, contentDescription = null, modifier = Modifier.size(16.dp))
                                     Spacer(Modifier.width(6.dp))
-                                    Text(if (dbSynced) "Update DB" else "Sync Full DB", maxLines = 1)
+                                    Text(if (dbSynced) "Update DB" else "Sync DB", maxLines = 1)
                                 }
                             }
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                val selectInteraction = remember { MutableInteractionSource() }
-                                OutlinedButton(
-                                    onClick = {
-                                        val recKeys = filtered
-                                            .filter { it.safety == UadSafety.RECOMMENDED && it.isInstalledForUser }
-                                            .map { it.packageInfo.packageName }
-                                            .toSet()
-                                        selectedPackages = if (selectedPackages.containsAll(recKeys) && recKeys.isNotEmpty()) {
-                                            selectedPackages - recKeys
-                                        } else {
-                                            selectedPackages + recKeys
-                                        }
-                                    },
-                                    interactionSource = selectInteraction,
-                                    shape = CircleShape,
-                                    border = BorderStroke(1.dp, GlassPillDefaults.containerBorderColor(alpha = 0.55f)),
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .bounceScale(selectInteraction, pressedScale = BounceDefaults.PillPressedScale)
-                                ) {
-                                    Icon(Icons.Outlined.SelectAll, contentDescription = null, modifier = Modifier.size(16.dp))
-                                    Spacer(Modifier.width(6.dp))
-                                    Text("Select Recommended", maxLines = 1)
-                                }
-                                if (selectedPackages.isNotEmpty()) {
-                                    BouncyAssistChip(
-                                        onClick = { selectedPackages = emptySet() },
-                                        shape = CircleShape,
-                                        label = { Text("Clear (${selectedPackages.size})", maxLines = 1) }
-                                    )
+                            if (selectedPackages.isNotEmpty()) {
+                                TextButton(onClick = { selectedPackages = emptySet() }) {
+                                    Text("Clear selection (${selectedPackages.size})", color = ToolboxPalette.SwitchOrange, fontSize = 12.sp)
                                 }
                             }
                         }
                     }
                 }
 
+                if (!shizukuReady) {
+                    item(key = "uad-shizuku-banner") {
+                        ToolboxPermissionBanner(
+                            text = "Start Shizuku to disable, uninstall, or restore system apps.",
+                            onClick = { loadPackages() }
+                        )
+                    }
+                }
+
                 item(key = "uad-filters") {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        GlassPillSurface(
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        // State segmented pill bar matching newui.zip
+                        val stateEntries = DebloatStateFilter.entries
+                        Surface(
+                            shape = RoundedCornerShape(20.dp),
+                            color = ToolboxPalette.CardSurface,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            ToolboxSegmentedRow(
+                                options = stateEntries.map { it.label },
+                                selectedIndex = stateEntries.indexOf(stateFilter).coerceAtLeast(0),
+                                onSelect = { idx -> stateFilter = stateEntries[idx] },
+                                modifier = Modifier.padding(4.dp)
+                            )
+                        }
+
+                        // Rounded search field
+                        Surface(
                             modifier = Modifier.fillMaxWidth(),
                             shape = CircleShape,
-                            containerColor = GlassPillDefaults.containerColor(alpha = 0.68f),
-                            borderBrush = GlassPillDefaults.containerBorderBrush(),
-                            tonalElevation = 2.dp
+                            color = ToolboxPalette.CardSurface
                         ) {
                             TextField(
                                 value = searchQuery,
                                 onValueChange = { searchQuery = it },
                                 modifier = Modifier.fillMaxWidth(),
-                                placeholder = { Text("Search apps, packages, or UAD descriptions", maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                                leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
+                                placeholder = {
+                                    Text(
+                                        "Search apps, packages, or UAD descriptions",
+                                        color = ToolboxPalette.TextMuted,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                },
+                                leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null, tint = ToolboxPalette.TextSecondary) },
                                 trailingIcon = {
                                     if (searchQuery.isNotEmpty()) {
                                         IconButton(onClick = { searchQuery = "" }) {
-                                            Icon(Icons.Rounded.Clear, contentDescription = "Clear search")
+                                            Icon(Icons.Rounded.Clear, contentDescription = "Clear search", tint = ToolboxPalette.TextSecondary)
                                         }
                                     }
                                 },
@@ -710,82 +819,105 @@ fun DebloaterScreen(
                                     focusedContainerColor = Color.Transparent,
                                     unfocusedContainerColor = Color.Transparent,
                                     focusedIndicatorColor = Color.Transparent,
-                                    unfocusedIndicatorColor = Color.Transparent
+                                    unfocusedIndicatorColor = Color.Transparent,
+                                    focusedTextColor = ToolboxPalette.TextPrimary,
+                                    unfocusedTextColor = ToolboxPalette.TextPrimary,
+                                    cursorColor = ToolboxPalette.ActivePillBg
                                 )
                             )
                         }
 
+                        // Origin filter row + Import JSON
                         Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            val origins = DebloatOriginFilter.entries
-                            SlidingPillFilterChipRow(
-                                chips = origins.map { it.label },
-                                selectedIndex = origins.indexOf(originFilter).coerceAtLeast(0),
-                                onChipSelected = { idx -> originFilter = origins[idx] },
-                                contentPadding = PaddingValues(0.dp),
-                                modifier = Modifier.weight(1f)
-                            )
-                            BouncyAssistChip(
-                                onClick = { showImportDialog = true },
+                            DebloatOriginFilter.entries.forEach { origin ->
+                                ToolboxFilterPill(
+                                    label = origin.label,
+                                    selected = originFilter == origin,
+                                    onClick = { originFilter = origin }
+                                )
+                            }
+                            Surface(
                                 shape = CircleShape,
-                                label = { Text("Import JSON", maxLines = 1) }
-                            )
+                                color = ToolboxPalette.CardSurfaceElevated,
+                                border = BorderStroke(1.dp, ToolboxPalette.Divider),
+                                modifier = Modifier
+                                    .clip(CircleShape)
+                                    .clickable { showImportDialog = true }
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Icon(Icons.Outlined.UploadFile, contentDescription = null, tint = ToolboxPalette.TextSecondary, modifier = Modifier.size(14.dp))
+                                    Text("Import JSON", color = ToolboxPalette.TextPrimary, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                                }
+                            }
                         }
 
-                        val stateEntries = DebloatStateFilter.entries
-                        SlidingPillFilterChipRow(
-                            chips = stateEntries.map { it.label },
-                            selectedIndex = stateEntries.indexOf(stateFilter).coerceAtLeast(0),
-                            onChipSelected = { idx -> stateFilter = stateEntries[idx] },
-                            contentPadding = PaddingValues(0.dp),
-                            modifier = Modifier.fillMaxWidth()
-                        )
+                        // Safety filter pills with counts
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            ToolboxFilterPill(
+                                label = "All Safety",
+                                selected = safetyFilter == null,
+                                onClick = { safetyFilter = null }
+                            )
+                            UadSafety.entries.forEach { s ->
+                                ToolboxFilterPill(
+                                    label = "${s.label} (${safetyCounts[s] ?: 0})",
+                                    selected = safetyFilter == s,
+                                    onClick = { safetyFilter = s }
+                                )
+                            }
+                        }
 
-                        val safetyChips = listOf("All Safety") + UadSafety.entries.map { s -> "${s.label} (${safetyCounts[s] ?: 0})" }
-                        val safetySelectedIdx = safetyFilter?.let { UadSafety.entries.indexOf(it) + 1 } ?: 0
-                        SlidingPillFilterChipRow(
-                            chips = safetyChips,
-                            selectedIndex = safetySelectedIdx,
-                            onChipSelected = { idx ->
-                                safetyFilter = if (idx == 0) null else UadSafety.entries[idx - 1]
-                            },
-                            contentPadding = PaddingValues(0.dp),
-                            modifier = Modifier.fillMaxWidth()
-                        )
-
-                        SlidingPillFilterChipRow(
-                            chips = categories,
-                            selectedIndex = categories.indexOf(categoryFilter).coerceAtLeast(0),
-                            onChipSelected = { idx -> categoryFilter = categories[idx] },
-                            contentPadding = PaddingValues(0.dp),
-                            modifier = Modifier.fillMaxWidth()
-                        )
+                        // Category pills
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            categories.forEach { cat ->
+                                ToolboxFilterPill(
+                                    label = cat,
+                                    selected = categoryFilter == cat,
+                                    onClick = { categoryFilter = cat }
+                                )
+                            }
+                        }
                     }
                 }
 
                 if (!loading && filtered.isEmpty()) {
                     item(key = "uad-empty") {
-                        GlassPillSurface(
+                        Surface(
                             modifier = Modifier.fillMaxWidth(),
                             shape = RoundedCornerShape(22.dp),
-                            containerColor = GlassPillDefaults.containerColor(alpha = 0.66f),
-                            borderBrush = GlassPillDefaults.containerBorderBrush(),
-                            tonalElevation = 2.dp
+                            color = ToolboxPalette.CardSurface
                         ) {
                             Column(
                                 modifier = Modifier.padding(24.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
-                                Icon(Icons.Outlined.CheckCircle, contentDescription = null, modifier = Modifier.size(36.dp), tint = MaterialTheme.colorScheme.primary)
-                                Text("No matching packages", style = MaterialTheme.typography.titleMedium)
+                                Icon(Icons.Outlined.CheckCircle, contentDescription = null, modifier = Modifier.size(36.dp), tint = ToolboxPalette.TextMuted)
+                                Text("No matching packages", color = ToolboxPalette.TextPrimary, style = MaterialTheme.typography.titleMedium)
                                 Text(
                                     "Try switching the state or safety filter above.",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    color = ToolboxPalette.TextSecondary,
+                                    style = MaterialTheme.typography.bodySmall
                                 )
                             }
                         }
@@ -805,6 +937,19 @@ fun DebloaterScreen(
                         )
                     }
                 }
+
+                item(key = "uad-how-it-works") {
+                    Spacer(Modifier.height(4.dp))
+                    HowItWorksCard(
+                        text = "Uninstall removes system apps only for the current user (pm uninstall --user 0) without touching the read-only system partition. Removed system packages can be restored anytime from the Removed tab or Backup & History. Essential system packages are automatically protected."
+                    )
+                }
+
+                item(key = "uad-tip") {
+                    ToolboxTipRow(
+                        text = "Start with Recommended packages and prefer Disable before Uninstall if you aren't sure whether another feature depends on an app."
+                    )
+                }
             }
 
             AnimatedVisibility(
@@ -813,38 +958,49 @@ fun DebloaterScreen(
                 exit = slideOutVertically { it } + fadeOut()
             ) {
                 val selectedItems = items.filter { it.packageInfo.packageName in selectedPackages }.distinctBy { it.packageInfo.packageName }
-                GlassPillSurface(
+                Surface(
                     shape = RoundedCornerShape(24.dp),
-                    containerColor = GlassPillDefaults.containerColor(alpha = 0.86f),
-                    borderBrush = GlassPillDefaults.containerBorderBrush(),
-                    tonalElevation = 8.dp,
+                    color = ToolboxPalette.CardSurfaceElevated,
+                    border = BorderStroke(1.dp, ToolboxPalette.Divider),
                     shadowElevation = 10.dp,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 12.dp, vertical = 8.dp)
+                        .padding(horizontal = 12.dp, vertical = 10.dp)
                 ) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .horizontalScroll(rememberScrollState())
-                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                            .padding(horizontal = 14.dp, vertical = 10.dp),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
                             "${selectedItems.size} selected",
+                            color = ToolboxPalette.TextPrimary,
                             style = MaterialTheme.typography.labelLarge,
                             fontWeight = FontWeight.SemiBold,
                             modifier = Modifier.padding(end = 4.dp)
                         )
                         val preferFreeze = !defaultBatchAction.equals("Uninstall", ignoreCase = true)
                         if (preferFreeze) {
-                            FilledTonalButton(onClick = { runBatch("Disable", selectedItems) }) {
-                                Text("Disable (Default)")
+                            FilledTonalButton(
+                                shape = CircleShape,
+                                colors = ButtonDefaults.filledTonalButtonColors(
+                                    containerColor = ToolboxPalette.ActivePillBg,
+                                    contentColor = ToolboxPalette.ActivePillText
+                                ),
+                                onClick = { runBatch("Disable", selectedItems) }
+                            ) {
+                                Text("Disable")
                             }
-                            OutlinedButton(
+                            Button(
+                                shape = CircleShape,
                                 onClick = { confirmAction = "Uninstall" to selectedItems },
-                                colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error)
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = ToolboxPalette.SwitchOrange,
+                                    contentColor = ToolboxPalette.TextPrimary
+                                )
                             ) {
                                 Icon(Icons.Outlined.Delete, contentDescription = null, modifier = Modifier.size(16.dp))
                                 Spacer(Modifier.width(4.dp))
@@ -852,21 +1008,42 @@ fun DebloaterScreen(
                             }
                         } else {
                             Button(
+                                shape = CircleShape,
                                 onClick = { confirmAction = "Uninstall" to selectedItems },
-                                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = ToolboxPalette.SwitchOrange,
+                                    contentColor = ToolboxPalette.TextPrimary
+                                )
                             ) {
                                 Icon(Icons.Outlined.Delete, contentDescription = null, modifier = Modifier.size(16.dp))
                                 Spacer(Modifier.width(4.dp))
-                                Text("Uninstall (Default)")
+                                Text("Uninstall")
                             }
-                            FilledTonalButton(onClick = { runBatch("Disable", selectedItems) }) {
+                            FilledTonalButton(
+                                shape = CircleShape,
+                                colors = ButtonDefaults.filledTonalButtonColors(
+                                    containerColor = ToolboxPalette.ActivePillBg,
+                                    contentColor = ToolboxPalette.ActivePillText
+                                ),
+                                onClick = { runBatch("Disable", selectedItems) }
+                            ) {
                                 Text("Disable")
                             }
                         }
-                        FilledTonalButton(onClick = { runBatch("Enable", selectedItems) }) {
+                        OutlinedButton(
+                            shape = CircleShape,
+                            border = BorderStroke(1.dp, ToolboxPalette.Divider),
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = ToolboxPalette.TextPrimary),
+                            onClick = { runBatch("Enable", selectedItems) }
+                        ) {
                             Text("Enable")
                         }
-                        OutlinedButton(onClick = { runBatch("Restore", selectedItems) }) {
+                        OutlinedButton(
+                            shape = CircleShape,
+                            border = BorderStroke(1.dp, ToolboxPalette.Divider),
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = ToolboxPalette.TextPrimary),
+                            onClick = { runBatch("Restore", selectedItems) }
+                        ) {
                             Icon(Icons.Outlined.Restore, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(Modifier.width(4.dp))
                             Text("Restore")
@@ -875,6 +1052,30 @@ fun DebloaterScreen(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun ToolboxFilterPill(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit
+) {
+    Surface(
+        shape = CircleShape,
+        color = if (selected) ToolboxPalette.ActivePillBg else ToolboxPalette.CardSurface,
+        modifier = Modifier
+            .clip(CircleShape)
+            .clickable(onClick = onClick)
+    ) {
+        Text(
+            text = label,
+            color = if (selected) ToolboxPalette.ActivePillText else ToolboxPalette.TextSecondary,
+            fontSize = 12.sp,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+            maxLines = 1,
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
+        )
     }
 }
 
@@ -888,20 +1089,12 @@ private fun DebloatRow(
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val bgColor by animateColorAsState(
-        targetValue = if (checked) {
-            GlassPillDefaults.activePillColor(useSecondary = false, alpha = 0.24f)
-        } else {
-            GlassPillDefaults.containerColor(alpha = 0.66f)
-        },
+        targetValue = if (checked) ToolboxPalette.CardSurfaceElevated else ToolboxPalette.CardSurface,
         animationSpec = tween(durationMillis = 180),
         label = "uadRowBg"
     )
     val borderColor by animateColorAsState(
-        targetValue = if (checked) {
-            GlassPillDefaults.activePillBorderColor(useSecondary = false, alpha = 0.65f)
-        } else {
-            GlassPillDefaults.containerBorderColor(alpha = 0.48f)
-        },
+        targetValue = if (checked) ToolboxPalette.ActivePillBg.copy(alpha = 0.65f) else Color.Transparent,
         animationSpec = tween(durationMillis = 180),
         label = "uadRowBorder"
     )
@@ -909,26 +1102,35 @@ private fun DebloatRow(
         modifier = modifier
             .fillMaxWidth()
             .bounceScale(interactionSource, pressedScale = 0.985f)
-            .clip(RoundedCornerShape(18.dp))
+            .clip(RoundedCornerShape(20.dp))
             .clickable(
                 interactionSource = interactionSource,
                 indication = null,
                 onClick = onClick
             ),
-        shape = RoundedCornerShape(18.dp),
+        shape = RoundedCornerShape(20.dp),
         color = bgColor,
-        border = BorderStroke(1.dp, borderColor)
+        border = if (checked) BorderStroke(1.dp, borderColor) else null
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 11.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Checkbox(checked = checked, onCheckedChange = { onToggleCheck() })
+            Checkbox(
+                checked = checked,
+                onCheckedChange = { onToggleCheck() },
+                colors = CheckboxDefaults.colors(
+                    checkedColor = ToolboxPalette.ActivePillBg,
+                    uncheckedColor = ToolboxPalette.TextMuted,
+                    checkmarkColor = ToolboxPalette.ActivePillText
+                )
+            )
             AppIcon(pi = item.packageInfo, size = 40.dp)
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
                     text = item.label,
+                    color = ToolboxPalette.TextPrimary,
                     style = MaterialTheme.typography.bodyLarge,
                     fontWeight = FontWeight.Medium,
                     maxLines = 1,
@@ -936,22 +1138,23 @@ private fun DebloatRow(
                 )
                 Text(
                     text = item.packageInfo.packageName,
+                    color = ToolboxPalette.TextSecondary,
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
+                Spacer(Modifier.height(1.dp))
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     SafetyBadge(item.safety)
                     if (!item.isInstalledForUser) {
-                        SmallTag("Uninstalled", MaterialTheme.colorScheme.tertiaryContainer, MaterialTheme.colorScheme.onTertiaryContainer)
+                        SmallTag("Removed", ToolboxPalette.BannerBg, ToolboxPalette.BannerText)
                     } else if (!item.isEnabled) {
-                        SmallTag("Disabled", MaterialTheme.colorScheme.surfaceContainerHighest, MaterialTheme.colorScheme.onSurfaceVariant)
+                        SmallTag("Disabled", ToolboxPalette.SocketHoleDark, ToolboxPalette.TextSecondary)
                     }
-                    SmallTag(item.category, MaterialTheme.colorScheme.surfaceContainerHigh, MaterialTheme.colorScheme.onSurfaceVariant)
+                    SmallTag(item.category, ToolboxPalette.SocketHoleDark, ToolboxPalette.TextMuted)
                 }
             }
         }
@@ -964,8 +1167,8 @@ private fun SafetyBadge(safety: UadSafety) {
         UadSafety.RECOMMENDED -> Color(0x2E2E7D32) to Color(0xFF81C784)
         UadSafety.ADVANCED -> Color(0x2E1976D2) to Color(0xFF64B5F6)
         UadSafety.EXPERT -> Color(0x2EF57C00) to Color(0xFFFFB74D)
-        UadSafety.UNSAFE -> MaterialTheme.colorScheme.errorContainer to MaterialTheme.colorScheme.onErrorContainer
-        UadSafety.UNLISTED -> MaterialTheme.colorScheme.surfaceContainerHighest to MaterialTheme.colorScheme.onSurfaceVariant
+        UadSafety.UNSAFE -> ToolboxPalette.SwitchOrange.copy(alpha = 0.25f) to Color(0xFFFF9A80)
+        UadSafety.UNLISTED -> ToolboxPalette.SocketHoleDark to ToolboxPalette.TextSecondary
     }
     SmallTag(safety.label, bg, fg)
 }
@@ -977,7 +1180,7 @@ private fun SmallTag(text: String, bg: Color, fg: Color) {
             text = text,
             style = MaterialTheme.typography.labelSmall,
             color = fg,
-            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
             maxLines = 1
         )
     }
@@ -992,6 +1195,9 @@ private fun DebloatAppDetailDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
+        containerColor = ToolboxPalette.CardSurfaceElevated,
+        titleContentColor = ToolboxPalette.TextPrimary,
+        textContentColor = ToolboxPalette.TextSecondary,
         title = {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -999,8 +1205,18 @@ private fun DebloatAppDetailDialog(
             ) {
                 AppIcon(pi = item.packageInfo, size = 44.dp)
                 Column(modifier = Modifier.weight(1f)) {
-                    Text(item.label, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    Text(item.packageInfo.packageName, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(
+                        item.label,
+                        color = ToolboxPalette.TextPrimary,
+                        style = MaterialTheme.typography.titleMedium,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        item.packageInfo.packageName,
+                        color = ToolboxPalette.TextSecondary,
+                        style = MaterialTheme.typography.bodySmall
+                    )
                 }
             }
         },
@@ -1008,28 +1224,29 @@ private fun DebloatAppDetailDialog(
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     SafetyBadge(item.safety)
-                    SmallTag(item.category, MaterialTheme.colorScheme.surfaceContainerHigh, MaterialTheme.colorScheme.onSurfaceVariant)
+                    SmallTag(item.category, ToolboxPalette.SocketHoleDark, ToolboxPalette.TextSecondary)
                     if (item.isSystem) {
-                        SmallTag("System", MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.colorScheme.onSecondaryContainer)
+                        SmallTag("System", ToolboxPalette.BannerBg, ToolboxPalette.BannerText)
                     }
                 }
                 Text(
                     text = item.uadEntry?.description?.takeIf { it.isNotBlank() }
-                        ?: "No UAD-NG description available for this package yet. Tap 'Sync Full DB' at the top to fetch all community descriptions.",
+                        ?: "No UAD-NG description available for this package yet. Tap 'Sync DB' at the top to fetch all community descriptions.",
+                    color = ToolboxPalette.TextSecondary,
                     style = MaterialTheme.typography.bodyMedium
                 )
                 if (!item.uadEntry?.dependencies.isNullOrEmpty()) {
                     Text(
                         text = "Dependencies: ${item.uadEntry?.dependencies?.joinToString()}",
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = ToolboxPalette.TextMuted
                     )
                 }
                 if (!item.uadEntry?.neededBy.isNullOrEmpty()) {
                     Text(
                         text = "Needed by: ${item.uadEntry?.neededBy?.joinToString()}",
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error
+                        color = ToolboxPalette.SwitchOrange
                     )
                 }
             }
@@ -1037,23 +1254,49 @@ private fun DebloatAppDetailDialog(
         confirmButton = {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (!item.isInstalledForUser) {
-                    Button(enabled = shizukuReady, onClick = { onAction("Restore") }) {
+                    Button(
+                        enabled = shizukuReady,
+                        shape = CircleShape,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = ToolboxPalette.ActivePillBg,
+                            contentColor = ToolboxPalette.ActivePillText
+                        ),
+                        onClick = { onAction("Restore") }
+                    ) {
                         Text("Restore")
                     }
                 } else {
                     if (item.isEnabled) {
-                        OutlinedButton(enabled = shizukuReady, onClick = { onAction("Disable") }) {
+                        OutlinedButton(
+                            enabled = shizukuReady,
+                            shape = CircleShape,
+                            border = BorderStroke(1.dp, ToolboxPalette.Divider),
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = ToolboxPalette.TextPrimary),
+                            onClick = { onAction("Disable") }
+                        ) {
                             Text("Disable")
                         }
                     } else {
-                        FilledTonalButton(enabled = shizukuReady, onClick = { onAction("Enable") }) {
+                        FilledTonalButton(
+                            enabled = shizukuReady,
+                            shape = CircleShape,
+                            colors = ButtonDefaults.filledTonalButtonColors(
+                                containerColor = ToolboxPalette.ActivePillBg,
+                                contentColor = ToolboxPalette.ActivePillText
+                            ),
+                            onClick = { onAction("Enable") }
+                        ) {
                             Text("Enable")
                         }
                     }
                     Button(
                         enabled = shizukuReady,
+                        shape = CircleShape,
                         onClick = { onAction("Uninstall") },
-                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = ToolboxPalette.SwitchOrange,
+                            contentColor = ToolboxPalette.TextPrimary
+                        )
                     ) {
                         Text("Uninstall")
                     }
@@ -1061,7 +1304,9 @@ private fun DebloatAppDetailDialog(
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Close") }
+            TextButton(onClick = onDismiss) {
+                Text("Close", color = ToolboxPalette.TextSecondary)
+            }
         }
     )
 }

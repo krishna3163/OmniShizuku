@@ -4,6 +4,7 @@ import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -48,21 +49,30 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.ScrollableTabRow
 import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TabRowDefaults
+import androidx.compose.material3.TabRowDefaults.tabIndicatorOffset
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -99,6 +109,7 @@ import moe.shizuku.manager.labs.common.ExecutionMode
 import moe.shizuku.manager.labs.common.LabCapability
 import moe.shizuku.manager.labs.common.LabToolId
 import moe.shizuku.manager.labs.common.PermissionStatus
+import moe.shizuku.manager.labs.toolbox.ToolboxPalette
 import moe.shizuku.manager.ui.theme.OmniTokens
 import java.io.File
 import kotlin.math.abs
@@ -174,15 +185,22 @@ fun SoundMasterScreen(
     }
 
     Scaffold(
+        containerColor = ToolboxPalette.BgCanvas,
         topBar = {
             TopAppBar(
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = ToolboxPalette.BgCanvas,
+                    navigationIconContentColor = ToolboxPalette.TextPrimary,
+                    titleContentColor = ToolboxPalette.TextPrimary,
+                    actionIconContentColor = ToolboxPalette.TextPrimary
+                ),
                 title = {
                     Column {
-                        Text("SoundMaster DSP", fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                        Text("SoundMaster DSP", fontWeight = FontWeight.SemiBold, fontSize = 18.sp, color = ToolboxPalette.TextPrimary)
                         Text(
                             "${config.eqBandMode.label} • ${config.mode.label}",
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = ToolboxPalette.TextSecondary,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -198,7 +216,7 @@ fun SoundMasterScreen(
                         Icon(
                             if (isPlaying) Icons.Outlined.Stop else Icons.Outlined.PlayArrow,
                             contentDescription = if (isPlaying) "Stop Audition" else "Play DSP Audition",
-                            tint = if (isPlaying) OmniTokens.semanticError() else MaterialTheme.colorScheme.primary
+                            tint = if (isPlaying) ToolboxPalette.SwitchOrange else ToolboxPalette.ActivePillBg
                         )
                     }
                     Switch(
@@ -206,6 +224,7 @@ fun SoundMasterScreen(
                         onCheckedChange = { enabled ->
                             SoundMasterEngine.updateConfig(context) { it.copy(masterEnabled = enabled) }
                         },
+                        colors = toolboxSwitchColors(),
                         modifier = Modifier.padding(end = 8.dp)
                     )
                 },
@@ -229,6 +248,7 @@ fun SoundMasterScreen(
             ) {
                 SoundMasterMode.entries.forEach { mode ->
                     FilterChip(
+                        colors = toolboxChipColors(),
                         selected = config.mode == mode,
                         onClick = {
                             SoundMasterEngine.updateConfig(context) { it.copy(mode = mode) }
@@ -273,12 +293,25 @@ fun SoundMasterScreen(
             )
             ScrollableTabRow(
                 selectedTabIndex = selectedTab,
+                containerColor = ToolboxPalette.CardSurface,
+                contentColor = ToolboxPalette.TextPrimary,
+                indicator = { tabPositions ->
+                    if (selectedTab < tabPositions.size) {
+                        TabRowDefaults.SecondaryIndicator(
+                            modifier = Modifier.tabIndicatorOffset(tabPositions[selectedTab]),
+                            color = ToolboxPalette.SwitchOrange
+                        )
+                    }
+                },
+                divider = { HorizontalDivider(color = ToolboxPalette.Divider) },
                 edgePadding = 12.dp
             ) {
                 tabs.forEachIndexed { idx, (label, icon) ->
                     Tab(
                         selected = selectedTab == idx,
                         onClick = { selectedTab = idx },
+                        selectedContentColor = ToolboxPalette.TextPrimary,
+                        unselectedContentColor = ToolboxPalette.TextMuted,
                         text = { Text(label) },
                         icon = { Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp)) }
                     )
@@ -303,7 +336,7 @@ fun SoundMasterScreen(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 EqBandMode.entries.forEach { mode ->
-                                    FilterChip(
+                                    FilterChip(colors = toolboxChipColors(), 
                                         selected = config.eqBandMode == mode,
                                         onClick = { SoundMasterEngine.setBandMode(context, mode) },
                                         label = { Text(mode.label) }
@@ -325,7 +358,7 @@ fun SoundMasterScreen(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 SoundMasterPresets.ALL_PRESETS.forEach { preset ->
-                                    FilterChip(
+                                    FilterChip(colors = toolboxChipColors(), 
                                         selected = config.activePresetId == preset.id && config.activeAutoEqName == null,
                                         onClick = { SoundMasterEngine.applyPreset(context, preset) },
                                         label = { Text(preset.name) }
@@ -339,7 +372,8 @@ fun SoundMasterScreen(
                             Card(
                                 modifier = Modifier.fillMaxWidth(),
                                 shape = RoundedCornerShape(16.dp),
-                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
+                                colors = CardDefaults.cardColors(containerColor = ToolboxPalette.CardSurface, contentColor = ToolboxPalette.TextPrimary),
+                                border = BorderStroke(1.dp, ToolboxPalette.Divider)
                             ) {
                                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                     LabeledSliderRow(
@@ -377,12 +411,12 @@ fun SoundMasterScreen(
                                     fontWeight = FontWeight.SemiBold
                                 )
                                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    FilterChip(
+                                    FilterChip(colors = toolboxChipColors(), 
                                         selected = useGraphicFaders,
                                         onClick = { useGraphicFaders = true },
                                         label = { Text("Console", fontSize = 11.sp) }
                                     )
-                                    FilterChip(
+                                    FilterChip(colors = toolboxChipColors(), 
                                         selected = !useGraphicFaders,
                                         onClick = { useGraphicFaders = false },
                                         label = { Text("Sliders", fontSize = 11.sp) }
@@ -407,7 +441,8 @@ fun SoundMasterScreen(
                                     Card(
                                         modifier = Modifier.fillMaxWidth(),
                                         shape = RoundedCornerShape(14.dp),
-                                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
+                                        colors = CardDefaults.cardColors(containerColor = ToolboxPalette.CardSurface, contentColor = ToolboxPalette.TextPrimary),
+                                border = BorderStroke(1.dp, ToolboxPalette.Divider)
                                     ) {
                                         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                             Row(
@@ -424,13 +459,14 @@ fun SoundMasterScreen(
                                                     "${if (selectedBand.gainDb >= 0f) "+" else ""}${"%.1f".format(selectedBand.gainDb)} dB",
                                                     fontFamily = FontFamily.Monospace,
                                                     fontWeight = FontWeight.Bold,
-                                                    color = MaterialTheme.colorScheme.primary
+                                                    color = ToolboxPalette.SwitchOrange
                                                 )
                                             }
                                             Slider(
                                                 value = selectedBand.gainDb,
                                                 onValueChange = { g -> SoundMasterEngine.updateBand(context, selectedBand.index, g) },
-                                                valueRange = -15f..15f
+                                                valueRange = -15f..15f,
+                                                colors = toolboxSliderColors()
                                             )
                                             if (config.eqBandMode == EqBandMode.PARAMETRIC) {
                                                 Row(
@@ -445,7 +481,7 @@ fun SoundMasterScreen(
                                                         BiquadFilterType.HIGH_PASS,
                                                         BiquadFilterType.NOTCH
                                                     ).forEach { ft ->
-                                                        FilterChip(
+                                                        FilterChip(colors = toolboxChipColors(), 
                                                             selected = selectedBand.filterType == ft,
                                                             onClick = { SoundMasterEngine.updateBand(context, selectedBand.index, selectedBand.gainDb, filterType = ft) },
                                                             label = { Text(ft.label, fontSize = 11.sp) }
@@ -474,8 +510,8 @@ fun SoundMasterScreen(
                                     .clickable { selectedBandIndex = band.index },
                                 shape = RoundedCornerShape(12.dp),
                                 colors = CardDefaults.cardColors(
-                                    containerColor = if (isSelected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f)
-                                    else MaterialTheme.colorScheme.surfaceContainerLow
+                                    containerColor = if (isSelected) ToolboxPalette.CardSurfaceElevated
+                                    else ToolboxPalette.CardSurface
                                 )
                             ) {
                                 Column(Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
@@ -493,13 +529,14 @@ fun SoundMasterScreen(
                                             "${if (band.gainDb >= 0f) "+" else ""}${"%.1f".format(band.gainDb)} dB",
                                             fontFamily = FontFamily.Monospace,
                                             fontWeight = FontWeight.Bold,
-                                            color = MaterialTheme.colorScheme.primary
+                                            color = ToolboxPalette.SwitchOrange
                                         )
                                     }
                                     Slider(
                                         value = band.gainDb,
                                         onValueChange = { g -> SoundMasterEngine.updateBand(context, band.index, g) },
-                                        valueRange = -15f..15f
+                                        valueRange = -15f..15f,
+                                        colors = toolboxSliderColors()
                                     )
                                     if (config.eqBandMode == EqBandMode.PARAMETRIC && isSelected) {
                                         Row(
@@ -514,7 +551,7 @@ fun SoundMasterScreen(
                                                 BiquadFilterType.HIGH_PASS,
                                                 BiquadFilterType.NOTCH
                                             ).forEach { ft ->
-                                                FilterChip(
+                                                FilterChip(colors = toolboxChipColors(), 
                                                     selected = band.filterType == ft,
                                                     onClick = { SoundMasterEngine.updateBand(context, band.index, band.gainDb, filterType = ft) },
                                                     label = { Text(ft.label, fontSize = 11.sp) }
@@ -692,7 +729,8 @@ fun SoundMasterScreen(
                                         checked = config.spatial.crossfeedEnabled,
                                         onCheckedChange = { en ->
                                             SoundMasterEngine.updateConfig(context) { it.copy(spatial = it.spatial.copy(crossfeedEnabled = en)) }
-                                        }
+                                        },
+                                        colors = toolboxSwitchColors()
                                     )
                                 }
                                 LabeledSliderRow(
@@ -729,7 +767,7 @@ fun SoundMasterScreen(
                                     "Active IR: ${config.convolver.irName}" +
                                         if (config.convolver.tapCount > 0) " (${config.convolver.sampleRateHz} Hz • ${config.convolver.tapCount} taps)" else "",
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    color = ToolboxPalette.TextSecondary
                                 )
                                 LabeledSliderRow(
                                     label = "Wet / Dry Mix",
@@ -742,6 +780,11 @@ fun SoundMasterScreen(
                                 )
                                 Button(
                                     onClick = { wavPicker.launch(arrayOf("audio/wav", "audio/x-wav", "audio/*")) },
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = ToolboxPalette.ActivePillBg,
+                                        contentColor = ToolboxPalette.ActivePillText
+                                    ),
+                                    shape = RoundedCornerShape(999.dp),
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
                                     Icon(Icons.Outlined.AudioFile, contentDescription = null)
@@ -758,7 +801,8 @@ fun SoundMasterScreen(
                             Card(
                                 modifier = Modifier.fillMaxWidth(),
                                 shape = RoundedCornerShape(16.dp),
-                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
+                                colors = CardDefaults.cardColors(containerColor = ToolboxPalette.CardSurface, contentColor = ToolboxPalette.TextPrimary),
+                                border = BorderStroke(1.dp, ToolboxPalette.Divider)
                             ) {
                                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                     Row(
@@ -773,14 +817,14 @@ fun SoundMasterScreen(
                                         )
                                         Surface(
                                             shape = RoundedCornerShape(8.dp),
-                                            color = MaterialTheme.colorScheme.primaryContainer
+                                            color = ToolboxPalette.SwitchOrange
                                         ) {
                                             Text(
                                                 if (loadingAutoEqIndex) "Syncing..."
                                                 else "${AutoEqRepository.OFFLINE_PROFILES.size + autoEqIndex.size} Presets",
                                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
                                                 style = MaterialTheme.typography.labelSmall,
-                                                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                                color = ToolboxPalette.TextPrimary,
                                                 fontWeight = FontWeight.SemiBold
                                             )
                                         }
@@ -788,7 +832,7 @@ fun SoundMasterScreen(
                                     Text(
                                         "${AutoEqRepository.ATTRIBUTION_TEXT} Tap any preset for one-click automatic setup.",
                                         style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        color = ToolboxPalette.TextSecondary
                                     )
                                     if (config.activeAutoEqName != null) {
                                         Row(
@@ -799,7 +843,7 @@ fun SoundMasterScreen(
                                             Text(
                                                 "Active Target: ${config.activeAutoEqName}",
                                                 style = MaterialTheme.typography.labelMedium,
-                                                color = MaterialTheme.colorScheme.primary,
+                                                color = ToolboxPalette.SwitchOrange,
                                                 fontWeight = FontWeight.Bold,
                                                 modifier = Modifier.weight(1f)
                                             )
@@ -888,7 +932,7 @@ fun SoundMasterScreen(
                                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                                     ) {
                                         sources.forEach { src ->
-                                            FilterChip(
+                                            FilterChip(colors = toolboxChipColors(), 
                                                 selected = autoEqSourceFilter == src,
                                                 onClick = { autoEqSourceFilter = src },
                                                 label = { Text(src, fontSize = 11.sp) }
@@ -918,7 +962,8 @@ fun SoundMasterScreen(
                                     .fillMaxWidth()
                                     .clickable { applyOffline() },
                                 shape = RoundedCornerShape(12.dp),
-                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
+                                colors = CardDefaults.cardColors(containerColor = ToolboxPalette.CardSurface, contentColor = ToolboxPalette.TextPrimary),
+                                border = BorderStroke(1.dp, ToolboxPalette.Divider)
                             ) {
                                 Column(
                                     modifier = Modifier
@@ -936,7 +981,7 @@ fun SoundMasterScreen(
                                             Text(
                                                 "${target.source} • ${target.filters.size} filters • Preamp ${target.preampDb} dB",
                                                 style = MaterialTheme.typography.bodySmall,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                color = ToolboxPalette.TextSecondary
                                             )
                                         }
                                         TextButton(onClick = { applyOffline() }) {
@@ -983,7 +1028,8 @@ fun SoundMasterScreen(
                                     .fillMaxWidth()
                                     .clickable { applyEntry() },
                                 shape = RoundedCornerShape(12.dp),
-                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
+                                colors = CardDefaults.cardColors(containerColor = ToolboxPalette.CardSurface, contentColor = ToolboxPalette.TextPrimary),
+                                border = BorderStroke(1.dp, ToolboxPalette.Divider)
                             ) {
                                 Row(
                                     modifier = Modifier
@@ -997,7 +1043,7 @@ fun SoundMasterScreen(
                                         Text(
                                             "AutoEQ • ${entry.source}",
                                             style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            color = ToolboxPalette.TextSecondary
                                         )
                                     }
                                     TextButton(onClick = { applyEntry() }, enabled = !isApplying) {
@@ -1029,7 +1075,8 @@ fun SoundMasterScreen(
                             Card(
                                 modifier = Modifier.fillMaxWidth(),
                                 shape = RoundedCornerShape(16.dp),
-                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
+                                colors = CardDefaults.cardColors(containerColor = ToolboxPalette.CardSurface, contentColor = ToolboxPalette.TextPrimary),
+                                border = BorderStroke(1.dp, ToolboxPalette.Divider)
                             ) {
                                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                     Text("Per-Output Device Profiles", fontWeight = FontWeight.SemiBold)
@@ -1038,7 +1085,7 @@ fun SoundMasterScreen(
                                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                                     ) {
                                         OutputProfileType.entries.forEach { profile ->
-                                            FilterChip(
+                                            FilterChip(colors = toolboxChipColors(), 
                                                 selected = config.activeOutputProfile == profile,
                                                 onClick = { SoundMasterEngine.switchOutputProfile(context, profile) },
                                                 label = { Text(profile.label) }
@@ -1055,7 +1102,8 @@ fun SoundMasterScreen(
                                             checked = config.autoSwitchByOutput,
                                             onCheckedChange = { en ->
                                                 SoundMasterEngine.updateConfig(context) { it.copy(autoSwitchByOutput = en) }
-                                            }
+                                            },
+                                            colors = toolboxSwitchColors()
                                         )
                                     }
                                     OutlinedButton(
@@ -1075,7 +1123,8 @@ fun SoundMasterScreen(
                             Card(
                                 modifier = Modifier.fillMaxWidth(),
                                 shape = RoundedCornerShape(16.dp),
-                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
+                                colors = CardDefaults.cardColors(containerColor = ToolboxPalette.CardSurface, contentColor = ToolboxPalette.TextPrimary),
+                                border = BorderStroke(1.dp, ToolboxPalette.Divider)
                             ) {
                                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                     Text("DSP Engine Diagnostics", fontWeight = FontWeight.SemiBold)
@@ -1086,7 +1135,7 @@ fun SoundMasterScreen(
                                             Text(
                                                 log,
                                                 style = OmniTokens.terminalTypography(),
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                color = ToolboxPalette.TextSecondary
                                             )
                                         }
                                     }
@@ -1104,6 +1153,9 @@ fun SoundMasterScreen(
         var textInput by remember { mutableStateOf("") }
         AlertDialog(
             onDismissRequest = { showImportDialog = false },
+            containerColor = ToolboxPalette.CardSurfaceElevated,
+            titleContentColor = ToolboxPalette.TextPrimary,
+            textContentColor = ToolboxPalette.TextSecondary,
             title = { Text("Import ParametricEQ Text") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1144,6 +1196,9 @@ fun SoundMasterScreen(
         var modelName by remember { mutableStateOf("Sennheiser HD 650") }
         AlertDialog(
             onDismissRequest = { showGitHubDialog = false },
+            containerColor = ToolboxPalette.CardSurfaceElevated,
+            titleContentColor = ToolboxPalette.TextPrimary,
+            textContentColor = ToolboxPalette.TextSecondary,
             title = { Text("Fetch from AutoEQ GitHub") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1197,16 +1252,17 @@ private fun EqCurveAndSpectrumCard(
     val curvePoints = remember(config.bands, config.bassBoost, config.preampDb) {
         SoundMasterEngine.computeCombinedCurve(config.bands, config.bassBoost, config.preampDb)
     }
-    val primaryColor = MaterialTheme.colorScheme.primary
-    val gridColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
-    val barColor = primaryColor.copy(alpha = 0.28f)
+    val primaryColor = ToolboxPalette.SwitchOrange
+    val gridColor = ToolboxPalette.Divider
+    val barColor = primaryColor.copy(alpha = 0.30f)
 
     Card(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 4.dp),
         shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
+        colors = CardDefaults.cardColors(containerColor = ToolboxPalette.CardSurface, contentColor = ToolboxPalette.TextPrimary),
+                                border = BorderStroke(1.dp, ToolboxPalette.Divider)
     ) {
         Column(Modifier.padding(12.dp)) {
             Row(
@@ -1223,7 +1279,7 @@ private fun EqCurveAndSpectrumCard(
                     else "Tap ▶ to audition DSP",
                     style = MaterialTheme.typography.labelSmall,
                     fontFamily = FontFamily.Monospace,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = ToolboxPalette.TextSecondary
                 )
             }
             Spacer(Modifier.height(6.dp))
@@ -1231,7 +1287,7 @@ private fun EqCurveAndSpectrumCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(132.dp)
-                    .background(MaterialTheme.colorScheme.surface, RoundedCornerShape(10.dp))
+                    .background(ToolboxPalette.SocketHoleDark, RoundedCornerShape(12.dp))
                     .pointerInput(config.bands) {
                         detectDragGestures { change, _ ->
                             val w = size.width.toFloat().coerceAtLeast(1f)
@@ -1332,7 +1388,7 @@ private fun EqCurveAndSpectrumCard(
                         lbl,
                         style = MaterialTheme.typography.labelSmall,
                         fontSize = 10.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = ToolboxPalette.TextSecondary
                     )
                 }
             }
@@ -1348,15 +1404,16 @@ private fun GraphicEqConsoleCard(
     onSelectBand: (Int) -> Unit,
     onBandGainChange: (Int, Float) -> Unit
 ) {
-    val primaryColor = if (masterEnabled) MaterialTheme.colorScheme.primary else Color.Gray
-    val trackColor = MaterialTheme.colorScheme.surfaceVariant
-    val centerLineColor = MaterialTheme.colorScheme.outlineVariant
+    val primaryColor = if (masterEnabled) ToolboxPalette.SwitchOrange else ToolboxPalette.TextMuted
+    val trackColor = ToolboxPalette.SocketHoleDark
+    val centerLineColor = ToolboxPalette.Divider
     val faderWidth = if (bands.size <= 10) 44.dp else 38.dp
 
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
+        colors = CardDefaults.cardColors(containerColor = ToolboxPalette.CardSurface, contentColor = ToolboxPalette.TextPrimary),
+                                border = BorderStroke(1.dp, ToolboxPalette.Divider)
     ) {
         Column(Modifier.padding(12.dp)) {
             Row(
@@ -1372,7 +1429,7 @@ private fun GraphicEqConsoleCard(
                         modifier = Modifier
                             .width(faderWidth)
                             .background(
-                                if (isSelected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f)
+                                if (isSelected) ToolboxPalette.PlugActiveBlueGrey.copy(alpha = 0.40f)
                                 else Color.Transparent,
                                 RoundedCornerShape(10.dp)
                             )
@@ -1385,7 +1442,7 @@ private fun GraphicEqConsoleCard(
                             fontSize = 10.sp,
                             fontFamily = FontFamily.Monospace,
                             fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-                            color = if (abs(band.gainDb) > 0.1f) primaryColor else MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = if (abs(band.gainDb) > 0.1f) primaryColor else ToolboxPalette.TextSecondary,
                             maxLines = 1
                         )
                         Spacer(Modifier.height(4.dp))
@@ -1458,7 +1515,7 @@ private fun GraphicEqConsoleCard(
                             SoundMasterPresets.formatFreq(band.frequencyHz),
                             fontSize = 10.sp,
                             fontWeight = FontWeight.Medium,
-                            color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = if (isSelected) ToolboxPalette.SwitchOrange else ToolboxPalette.TextSecondary,
                             maxLines = 1
                         )
                     }
@@ -1478,7 +1535,8 @@ private fun DspSectionCard(
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
+        colors = CardDefaults.cardColors(containerColor = ToolboxPalette.CardSurface, contentColor = ToolboxPalette.TextPrimary),
+                                border = BorderStroke(1.dp, ToolboxPalette.Divider)
     ) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(
@@ -1487,7 +1545,7 @@ private fun DspSectionCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(title, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.titleSmall)
-                Switch(checked = enabled, onCheckedChange = onToggle)
+                Switch(checked = enabled, onCheckedChange = onToggle, colors = toolboxSwitchColors())
             }
             content()
         }
@@ -1512,13 +1570,14 @@ private fun LabeledSliderRow(
                 valueText,
                 style = MaterialTheme.typography.bodySmall,
                 fontFamily = FontFamily.Monospace,
-                color = MaterialTheme.colorScheme.primary
+                color = ToolboxPalette.SwitchOrange
             )
         }
         Slider(
             value = value.coerceIn(range.start, range.endInclusive),
             onValueChange = onValueChange,
-            valueRange = range
+            valueRange = range,
+            colors = toolboxSliderColors()
         )
     }
 }
@@ -1528,8 +1587,8 @@ private fun AutoEqPreviewCurve(
     bands: List<EqBand>,
     modifier: Modifier = Modifier
 ) {
-    val lineColor = MaterialTheme.colorScheme.primary
-    val zeroColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+    val lineColor = ToolboxPalette.SwitchOrange
+    val zeroColor = ToolboxPalette.Divider
     androidx.compose.foundation.Canvas(modifier = modifier) {
         val midY = size.height / 2f
         drawLine(
@@ -1583,3 +1642,26 @@ private fun AutoEqPreviewCurve(
 }
 
 private val SOUND_MASTER_WHITESPACE_REGEX by lazy(LazyThreadSafetyMode.PUBLICATION) { Regex("\\s+") }
+
+@Composable
+private fun toolboxSwitchColors() = SwitchDefaults.colors(
+    checkedThumbColor = ToolboxPalette.TextPrimary,
+    checkedTrackColor = ToolboxPalette.SwitchOrange,
+    uncheckedThumbColor = ToolboxPalette.TextSecondary,
+    uncheckedTrackColor = ToolboxPalette.SwitchOff
+)
+
+@Composable
+private fun toolboxSliderColors() = SliderDefaults.colors(
+    thumbColor = ToolboxPalette.SwitchOrange,
+    activeTrackColor = ToolboxPalette.SwitchOrange,
+    inactiveTrackColor = ToolboxPalette.Divider
+)
+
+@Composable
+private fun toolboxChipColors() = FilterChipDefaults.filterChipColors(
+    containerColor = ToolboxPalette.CardSurface,
+    labelColor = ToolboxPalette.TextSecondary,
+    selectedContainerColor = ToolboxPalette.ActivePillBg,
+    selectedLabelColor = ToolboxPalette.ActivePillText
+)

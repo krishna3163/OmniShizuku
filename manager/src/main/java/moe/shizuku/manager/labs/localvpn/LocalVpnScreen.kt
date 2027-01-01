@@ -72,7 +72,27 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import moe.shizuku.manager.ui.component.LabToolScaffold
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.sp
+import moe.shizuku.manager.labs.toolbox.HexSocketBadge
+import moe.shizuku.manager.labs.toolbox.HowItWorksCard
+import moe.shizuku.manager.labs.toolbox.ToolboxPalette
+import moe.shizuku.manager.labs.toolbox.ToolboxPermissionBanner
+import moe.shizuku.manager.labs.toolbox.ToolboxTipRow
 import moe.shizuku.manager.ui.component.LabToolStatus
 import moe.shizuku.manager.ui.theme.LocalAmoledTheme
 import moe.shizuku.manager.ui.theme.LocalTelevision
@@ -83,6 +103,7 @@ private enum class LocalVpnTab(val label: String) {
     OVERVIEW("Overview"), DNS("DNS"), PROTECTION("Protection"), APPS("Apps"), PROFILES("Profiles"), DIAGNOSTICS("Diagnostics"), ADVANCED("Advanced")
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LocalVpnScreen(bottomPadding: Dp = 0.dp, onBack: () -> Unit) {
     val context = LocalContext.current
@@ -128,33 +149,98 @@ fun LocalVpnScreen(bottomPadding: Dp = 0.dp, onBack: () -> Unit) {
         else -> null
     }
 
-    LabToolScaffold(
-        title = "Local VPN Lab",
-        onBack = onBack,
-        bottomPadding = bottomPadding,
-        description = "On-device DNS control, local ad/tracker filtering, per-app routing, and diagnostics.",
-        status = topBanner,
-        actions = {
-            if (runtime.tunnelState.isActive) {
-                IconButton(onClick = { LocalVpnService.stop(context) }) {
-                    Icon(Icons.Outlined.Stop, contentDescription = "Emergency Stop Local VPN", tint = OmniTokens.semanticError())
+    Scaffold(
+        containerColor = ToolboxPalette.BgCanvas,
+        topBar = {
+            TopAppBar(
+                title = {
+                    Text(
+                        "Local VPN Lab",
+                        color = ToolboxPalette.TextPrimary,
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                },
+                windowInsets = WindowInsets(0.dp, 0.dp, 0.dp, 0.dp),
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = ToolboxPalette.BgCanvas,
+                    navigationIconContentColor = ToolboxPalette.TextPrimary,
+                    actionIconContentColor = ToolboxPalette.TextSecondary
+                ),
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                    }
+                },
+                actions = {
+                    if (runtime.tunnelState.isActive) {
+                        IconButton(onClick = { LocalVpnService.stop(context) }) {
+                            Icon(Icons.Outlined.Stop, contentDescription = "Emergency Stop Local VPN", tint = ToolboxPalette.SwitchOrange)
+                        }
+                    }
                 }
-            }
+            )
         }
     ) { padding ->
-        Column(modifier = Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(OmniTokens.spaceM)) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(ToolboxPalette.BgCanvas)
+                .padding(padding)
+                .padding(horizontal = 16.dp)
+                .padding(bottom = bottomPadding + 16.dp)
+                .verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            if (runtime.tunnelState == TunnelState.PERMISSION_REQUIRED) {
+                ToolboxPermissionBanner(
+                    text = "Approve Android VPN consent to start the on-device Local VPN tunnel.",
+                    onClick = { requestConnect() }
+                )
+            } else if (runtime.tunnelState == TunnelState.ERROR && !runtime.lastError.isNullOrBlank()) {
+                Surface(
+                    color = ToolboxPalette.SwitchOrange.copy(alpha = 0.16f),
+                    shape = RoundedCornerShape(18.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        runtime.lastError.orEmpty(),
+                        color = ToolboxPalette.TextPrimary,
+                        fontSize = 13.sp,
+                        modifier = Modifier.padding(14.dp)
+                    )
+                }
+            } else if (otherVpnActive && !runtime.tunnelState.isActive) {
+                ToolboxTipRow(
+                    text = "Another VPN is active. Starting Local VPN may disconnect it because Android allows one active VPN per profile."
+                )
+            }
             ConnectionHeroCard(
                 runtime, config, amoled, isTv,
                 onConnect = { if (otherVpnActive && !runtime.tunnelState.isActive) showVpnConflictDialog = true else requestConnect() },
                 onStop = { LocalVpnService.stop(context) },
                 onPauseToggle = { if (runtime.tunnelState == TunnelState.PAUSED) LocalVpnService.resume(context) else LocalVpnService.pause(context) }
             )
-            Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, shape = OmniTokens.shapeLarge, border = if (amoled) BorderStroke(1.dp, OmniTokens.hairlineColor()) else null, modifier = Modifier.fillMaxWidth()) {
-                Text("On-device VPN only (${runtime.engineCapability.label}): does not provide remote servers, hide your public IP, or offer geo-spoofing.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(12.dp))
-            }
-            Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            ToolboxTipRow(
+                text = "On-device VPN only (${runtime.engineCapability.label}): no remote servers, IP hiding, or geo-spoofing."
+            )
+            Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 LocalVpnTab.entries.forEach { tab ->
-                    FilterChip(selected = selectedTab == tab, onClick = { selectedTab = tab }, label = { Text(tab.label, softWrap = false) })
+                    val selected = selectedTab == tab
+                    Surface(
+                        shape = CircleShape,
+                        color = if (selected) ToolboxPalette.ActivePillBg else ToolboxPalette.CardSurface,
+                        modifier = Modifier.clip(CircleShape).clickable { selectedTab = tab }
+                    ) {
+                        Text(
+                            tab.label,
+                            color = if (selected) ToolboxPalette.ActivePillText else ToolboxPalette.TextSecondary,
+                            fontSize = 12.sp,
+                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                            softWrap = false,
+                            modifier = Modifier.padding(horizontal = 13.dp, vertical = 8.dp)
+                        )
+                    }
                 }
             }
             when (selectedTab) {
@@ -223,6 +309,9 @@ fun LocalVpnScreen(bottomPadding: Dp = 0.dp, onBack: () -> Unit) {
         val diffs = remember(config, target) { LocalVpnRepository.computeProfileDiff(config, target) }
         AlertDialog(
             onDismissRequest = { pendingProfile = null },
+            containerColor = ToolboxPalette.CardSurfaceElevated,
+            titleContentColor = ToolboxPalette.TextPrimary,
+            textContentColor = ToolboxPalette.TextSecondary,
             title = { Text("Apply ${target.id.label} Mode?") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -244,6 +333,9 @@ fun LocalVpnScreen(bottomPadding: Dp = 0.dp, onBack: () -> Unit) {
     if (showVpnConflictDialog) {
         AlertDialog(
             onDismissRequest = { showVpnConflictDialog = false },
+            containerColor = ToolboxPalette.CardSurfaceElevated,
+            titleContentColor = ToolboxPalette.TextPrimary,
+            textContentColor = ToolboxPalette.TextSecondary,
             icon = { Icon(Icons.Outlined.WarningAmber, contentDescription = null) },
             title = { Text("Replace Active VPN?") },
             text = { Text("Another VPN is currently active on this device. Android allows only one VPN per user profile, so starting Local VPN Lab may disconnect your existing VPN.") },
@@ -255,6 +347,9 @@ fun LocalVpnScreen(bottomPadding: Dp = 0.dp, onBack: () -> Unit) {
     if (showResetDialog) {
         AlertDialog(
             onDismissRequest = { showResetDialog = false },
+            containerColor = ToolboxPalette.CardSurfaceElevated,
+            titleContentColor = ToolboxPalette.TextPrimary,
+            textContentColor = ToolboxPalette.TextSecondary,
             title = { Text("Reset Local VPN Lab?") },
             text = { Text("This clears all saved profiles, custom domain rules, app routing selections, and downloaded blocklists.") },
             confirmButton = {
@@ -277,36 +372,64 @@ private fun ConnectionHeroCard(runtime: LocalVpnRuntimeState, config: LocalVpnCo
         else -> OmniTokens.statusDisconnectedColor()
     }
     val uptimeMs = runtime.connectedSinceMs?.let { (System.currentTimeMillis() - it).coerceAtLeast(0L) } ?: 0L
-    Card(
+    Surface(
         modifier = Modifier.fillMaxWidth().animateContentSize(),
-        colors = CardDefaults.cardColors(containerColor = if (amoled) MaterialTheme.colorScheme.surfaceContainer else MaterialTheme.colorScheme.surfaceContainerHigh),
-        border = if (amoled) BorderStroke(1.dp, statusColor.copy(alpha = 0.4f)) else null
+        shape = RoundedCornerShape(24.dp),
+        color = ToolboxPalette.CardSurface
     ) {
-        Column(modifier = Modifier.fillMaxWidth().padding(if (isTv) 20.dp else 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Icon(if (runtime.tunnelState.isActive) Icons.Outlined.Shield else Icons.Outlined.Security, null, tint = statusColor, modifier = Modifier.size(28.dp))
+        Column(modifier = Modifier.fillMaxWidth().padding(if (isTv) 22.dp else 18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                HexSocketBadge(
+                    icon = if (runtime.tunnelState.isActive) Icons.Outlined.Shield else Icons.Outlined.Security,
+                    size = 54.dp,
+                    containerColor = if (runtime.tunnelState.isActive) ToolboxPalette.PlugActiveBlueGrey else ToolboxPalette.SocketHoleDark,
+                    contentColor = ToolboxPalette.TextPrimary
+                )
                 Column(modifier = Modifier.weight(1f)) {
-                    Text(runtime.tunnelState.label, style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold), color = statusColor)
-                    Text("${config.activeProfileId.label} · ${runtime.activeDnsLabel}" + if (runtime.encryptedDnsVerified) " · TLS verified" else "", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(runtime.tunnelState.label, style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold), color = ToolboxPalette.TextPrimary)
+                    Text("${config.activeProfileId.label} · ${runtime.activeDnsLabel}" + if (runtime.encryptedDnsVerified) " · TLS verified" else "", style = MaterialTheme.typography.bodySmall, color = ToolboxPalette.TextSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                 if (runtime.tunnelState.isActive) {
-                    OutlinedButton(onClick = onPauseToggle, modifier = Modifier.weight(1f)) {
+                    OutlinedButton(
+                        onClick = onPauseToggle,
+                        shape = CircleShape,
+                        border = BorderStroke(1.dp, ToolboxPalette.Divider),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = ToolboxPalette.TextPrimary),
+                        modifier = Modifier.weight(1f)
+                    ) {
                         Icon(if (runtime.tunnelState == TunnelState.PAUSED) Icons.Outlined.PlayArrow else Icons.Outlined.Pause, null)
                         Spacer(Modifier.width(6.dp))
                         Text(if (runtime.tunnelState == TunnelState.PAUSED) "Resume" else "Pause")
                     }
-                    Button(onClick = onStop, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = OmniTokens.semanticError())) {
+                    Button(
+                        onClick = onStop,
+                        shape = CircleShape,
+                        modifier = Modifier.weight(1f),
+                        colors = ButtonDefaults.buttonColors(containerColor = ToolboxPalette.SwitchOrange, contentColor = ToolboxPalette.TextPrimary)
+                    ) {
                         Icon(Icons.Outlined.Stop, null); Spacer(Modifier.width(6.dp)); Text("Stop")
                     }
                 } else {
-                    Button(onClick = onConnect, modifier = Modifier.fillMaxWidth()) {
-                        Icon(Icons.Outlined.PlayArrow, null); Spacer(Modifier.width(8.dp)); Text("Connect Local VPN")
+                    Button(
+                        onClick = onConnect,
+                        shape = CircleShape,
+                        colors = ButtonDefaults.buttonColors(containerColor = ToolboxPalette.ActivePillBg, contentColor = ToolboxPalette.ActivePillText),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Icon(Icons.Outlined.PlayArrow, null); Spacer(Modifier.width(8.dp)); Text("Connect Local VPN", fontWeight = FontWeight.SemiBold)
                     }
                 }
             }
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(ToolboxPalette.CardSurfaceElevated)
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
                 MetricPill("Uptime", LocalVpnDiagnostics.formatDuration(uptimeMs))
                 MetricPill("Blocked", runtime.counters.dnsQueriesBlocked.toString())
                 MetricPill("Allowed", runtime.counters.dnsQueriesAllowed.toString())
@@ -319,7 +442,7 @@ private fun ConnectionHeroCard(runtime: LocalVpnRuntimeState, config: LocalVpnCo
 @Composable
 private fun MetricPill(label: String, value: String) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(value, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold))
+        Text(value, color = ToolboxPalette.TextPrimary, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold))
         Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
@@ -333,13 +456,17 @@ private fun OverviewSection(config: LocalVpnConfig, runtime: LocalVpnRuntimeStat
         InfoRowCard("Filtering Categories", config.enabledCategories.joinToString(", ") { it.label }.ifBlank { "None enabled" }, amoled)
         InfoRowCard("Network Activity (actual)", "Packets: ${runtime.counters.packetsIn} in / ${runtime.counters.packetsOut} out · Data: ${LocalVpnDiagnostics.formatBytes(runtime.counters.bytesIn)} in / ${LocalVpnDiagnostics.formatBytes(runtime.counters.bytesOut)} out", amoled)
         if (conflicts.isNotEmpty()) {
-            Surface(color = MaterialTheme.colorScheme.errorContainer, shape = OmniTokens.shapeLarge, modifier = Modifier.fillMaxWidth()) {
+            Surface(color = ToolboxPalette.SwitchOrange.copy(alpha = 0.16f), shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("${conflicts.size} rule conflict(s) detected", fontWeight = FontWeight.SemiBold)
-                    conflicts.take(5).forEach { Text("• ${it.pattern}: ${it.description}", style = MaterialTheme.typography.bodySmall) }
+                    Text("${conflicts.size} rule conflict(s) detected", color = ToolboxPalette.TextPrimary, fontWeight = FontWeight.SemiBold)
+                    conflicts.take(5).forEach { Text("• ${it.pattern}: ${it.description}", color = ToolboxPalette.TextSecondary, style = MaterialTheme.typography.bodySmall) }
                 }
             }
         }
+        Spacer(Modifier.height(2.dp))
+        HowItWorksCard(
+            text = "Local VPN Lab creates a local on-device Android VpnService loop to intercept DNS queries, apply domain block/allow lists, route selected apps, and resolve via encrypted DoT when enabled."
+        )
     }
 }
 
@@ -354,7 +481,7 @@ private fun DnsSection(config: LocalVpnConfig, healthResult: DnsHealthResult?, c
         }
         Text("Selectable Public DNS Resolvers", style = MaterialTheme.typography.titleSmall)
         LocalVpnDnsResolver.BUILT_IN_ENDPOINTS.forEach { ep ->
-            Surface(color = if (config.selectedEndpointId == ep.id) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerLow, shape = OmniTokens.shapeLarge, modifier = Modifier.fillMaxWidth()) {
+            Surface(color = if (config.selectedEndpointId == ep.id) ToolboxPalette.CardSurfaceElevated else ToolboxPalette.CardSurface, shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()) {
                 Row(modifier = Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Outlined.Dns, null); Spacer(Modifier.width(10.dp))
                     Column(modifier = Modifier.weight(1f)) {
@@ -376,7 +503,7 @@ private fun DnsSection(config: LocalVpnConfig, healthResult: DnsHealthResult?, c
             Icon(Icons.Outlined.Refresh, null); Spacer(Modifier.width(8.dp)); Text(if (checking) "Testing DNS..." else "Test Resolver & Verify TLS")
         }
         healthResult?.let { res ->
-            Surface(color = if (res.reachable) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.errorContainer, shape = OmniTokens.shapeLarge, modifier = Modifier.fillMaxWidth()) {
+            Surface(color = if (res.reachable) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.errorContainer, shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(12.dp)) {
                     Text(if (res.reachable) "Reachable · ${res.endpointLabel}" else "Unreachable · ${res.endpointLabel}", fontWeight = FontWeight.SemiBold)
                     Text("TLS verified: ${res.encryptedVerified} · Latency: ${res.latencyMs?.let { "$it ms" } ?: "N/A"}", style = MaterialTheme.typography.bodySmall)
@@ -397,7 +524,7 @@ private fun ProtectionSection(config: LocalVpnConfig, sources: List<BlocklistSou
                     Text(cat.label, fontWeight = FontWeight.Medium)
                     Text(cat.description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                Switch(checked = cat in config.enabledCategories, onCheckedChange = { onToggleCategory(cat, it) })
+                Switch(checked = cat in config.enabledCategories, onCheckedChange = { onToggleCategory(cat, it) }, colors = SwitchDefaults.colors(checkedThumbColor = ToolboxPalette.TextPrimary, checkedTrackColor = ToolboxPalette.SwitchOrange, uncheckedThumbColor = ToolboxPalette.TextSecondary, uncheckedTrackColor = ToolboxPalette.SwitchOff))
             }
         }
         Text("Custom Domain Rules", style = MaterialTheme.typography.titleSmall)
@@ -408,7 +535,7 @@ private fun ProtectionSection(config: LocalVpnConfig, sources: List<BlocklistSou
             OutlinedButton(onClick = { onAddRule(DomainRuleType.TEMP_ALLOW) }, modifier = Modifier.weight(1f)) { Icon(Icons.Outlined.Add, null, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(4.dp)); Text("1h Allow") }
         }
         config.userRules.take(25).forEach { rule ->
-            Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, shape = OmniTokens.shapeLarge, modifier = Modifier.fillMaxWidth()) {
+            Surface(color = ToolboxPalette.CardSurface, shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()) {
                 Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(rule.pattern, fontWeight = FontWeight.Medium)
@@ -420,7 +547,7 @@ private fun ProtectionSection(config: LocalVpnConfig, sources: List<BlocklistSou
         }
         Text("Attributed Blocklists", style = MaterialTheme.typography.titleSmall)
         sources.forEach { src ->
-            Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, shape = OmniTokens.shapeLarge, modifier = Modifier.fillMaxWidth()) {
+            Surface(color = ToolboxPalette.CardSurface, shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text("${src.name} (${src.licence})", fontWeight = FontWeight.Medium)
                     Text("${src.category.label} · ${src.domainCount} domains · ${src.attribution}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -441,7 +568,7 @@ private fun ProfilesSection(config: LocalVpnConfig, onSelectProfile: (NetworkPro
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         LocalVpnRepository.BUILT_IN_PROFILES.forEach { profile ->
             val selected = config.activeProfileId == profile.id
-            Surface(color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerLow, shape = OmniTokens.shapeLarge, modifier = Modifier.fillMaxWidth()) {
+            Surface(color = if (selected) ToolboxPalette.CardSurfaceElevated else ToolboxPalette.CardSurface, shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()) {
                 Row(modifier = Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Outlined.Tune, null); Spacer(Modifier.width(10.dp))
                     Column(modifier = Modifier.weight(1f)) {
@@ -483,7 +610,7 @@ private fun AdvancedSection(config: LocalVpnConfig, onUpdateConfig: ((LocalVpnCo
         ToggleRow("Local Query Log (OFF by default)", "Stores recent domains only in memory; never exported.", config.queryLogEnabled) { v -> onUpdateConfig { it.copy(queryLogEnabled = v) } }
         Column {
             Text("TUN MTU: ${config.mtu}", style = MaterialTheme.typography.bodyMedium)
-            Slider(value = config.mtu.toFloat(), onValueChange = { value -> onUpdateConfig { it.copy(mtu = ((value / 20f).toInt() * 20).coerceIn(LocalVpnRepository.MIN_MTU, LocalVpnRepository.MAX_MTU)) } }, valueRange = LocalVpnRepository.MIN_MTU.toFloat()..LocalVpnRepository.MAX_MTU.toFloat())
+            Slider(value = config.mtu.toFloat(), onValueChange = { value -> onUpdateConfig { it.copy(mtu = ((value / 20f).toInt() * 20).coerceIn(LocalVpnRepository.MIN_MTU, LocalVpnRepository.MAX_MTU)) } }, valueRange = LocalVpnRepository.MIN_MTU.toFloat()..LocalVpnRepository.MAX_MTU.toFloat(), colors = SliderDefaults.colors(thumbColor = ToolboxPalette.ActivePillBg, activeTrackColor = ToolboxPalette.SwitchOrange, inactiveTrackColor = ToolboxPalette.CardSurfaceElevated))
         }
         OutlinedButton(onClick = onClearQueryLog, modifier = Modifier.fillMaxWidth()) { Text("Clear Local Query Log") }
         OutlinedButton(onClick = onRequestResetAll, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.outlinedButtonColors(contentColor = OmniTokens.semanticError())) { Text("Clear All Rules, Profiles & Lists") }
@@ -497,13 +624,13 @@ private fun ToggleRow(title: String, subtitle: String, checked: Boolean, onCheck
             Text(title, fontWeight = FontWeight.Medium)
             Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        Switch(checked = checked, onCheckedChange = onCheckedChange)
+        Switch(checked = checked, onCheckedChange = onCheckedChange, colors = SwitchDefaults.colors(checkedThumbColor = ToolboxPalette.TextPrimary, checkedTrackColor = ToolboxPalette.SwitchOrange, uncheckedThumbColor = ToolboxPalette.TextSecondary, uncheckedTrackColor = ToolboxPalette.SwitchOff))
     }
 }
 
 @Composable
 private fun InfoRowCard(title: String, value: String, amoled: Boolean) {
-    Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, shape = OmniTokens.shapeLarge, border = if (amoled) BorderStroke(1.dp, OmniTokens.hairlineColor()) else null, modifier = Modifier.fillMaxWidth()) {
+    Surface(color = ToolboxPalette.CardSurface, shape = RoundedCornerShape(20.dp), border = if (amoled) BorderStroke(1.dp, OmniTokens.hairlineColor()) else null, modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(12.dp)) {
             Text(title, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text(value, style = MaterialTheme.typography.bodyMedium)

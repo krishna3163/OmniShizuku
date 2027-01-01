@@ -65,6 +65,27 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import moe.shizuku.manager.R
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.outlined.StarBorder
+import androidx.compose.material.icons.outlined.VisibilityOff
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
+import moe.shizuku.manager.labs.toolbox.HexSocketBadge
+import moe.shizuku.manager.labs.toolbox.HowItWorksCard
+import moe.shizuku.manager.labs.toolbox.ToolboxActions
+import moe.shizuku.manager.labs.toolbox.ToolboxPalette
 import moe.shizuku.manager.manage.Hiding
 import moe.shizuku.manager.manage.HidingGrants
 import moe.shizuku.manager.manage.Signal
@@ -622,21 +643,108 @@ fun HidingScreen(
         )
     }
 
-    Column(modifier = Modifier.fillMaxSize()) {
-        TopAppBar(
-            title = { Text(stringResource(R.string.tab_hiding)) },
-            windowInsets = TopAppBarDefaults.windowInsets,
-            navigationIcon = {
-                IconButton(onClick = onBack) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+    var favorites by remember { mutableStateOf(ToolboxActions.loadFavorites(context)) }
+    val isFav = "hiding" in favorites
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(ToolboxPalette.BgCanvas)
+    ) {
+        // Minimal newui.zip Top Bar (Back, Info, Star)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 8.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            IconButton(onClick = onBack) {
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = ToolboxPalette.TextPrimary)
+            }
+            Spacer(Modifier.weight(1f))
+            IconButton(onClick = { showInfoDialog = true }) {
+                Icon(Icons.Outlined.Info, contentDescription = "Info", tint = ToolboxPalette.TextSecondary)
+            }
+            IconButton(onClick = { favorites = ToolboxActions.toggleFavorite(context, "hiding") }) {
+                Icon(
+                    imageVector = if (isFav) Icons.Filled.Star else Icons.Outlined.StarBorder,
+                    contentDescription = "Favorite",
+                    tint = if (isFav) ToolboxPalette.AmberTint else ToolboxPalette.TextSecondary,
+                )
+            }
+        }
+
+        // newui.zip Socket Plug-In Hero Card + Title
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(104.dp)
+                    .clip(RoundedCornerShape(22.dp))
+                    .background(ToolboxPalette.SocketStripBg.copy(alpha = 0.55f)),
+            ) {
+                val cordColor = ToolboxPalette.ActivePillBg
+                val stripColor = ToolboxPalette.SocketStripBg.copy(alpha = 0.85f)
+                val holeColor = ToolboxPalette.SocketHoleDark
+                val pinDotColor = ToolboxPalette.TextSecondary.copy(alpha = 0.7f)
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    val cy = size.height / 2f
+                    val leftX = size.width * 0.25f
+                    val rightX = size.width * 0.72f
+                    val cord = Path().apply {
+                        moveTo(0f, size.height)
+                        cubicTo(size.width * 0.08f, size.height * 0.78f, size.width * 0.12f, cy, leftX, cy)
+                    }
+                    drawPath(
+                        path = cord,
+                        color = cordColor,
+                        style = Stroke(width = 10f, cap = StrokeCap.Round),
+                    )
+                    drawRoundRect(
+                        color = stripColor,
+                        topLeft = Offset(rightX - 80f, cy - 68f),
+                        size = Size(160f, 136f),
+                        cornerRadius = CornerRadius(34f, 34f),
+                    )
+                    drawCircle(holeColor, radius = 44f, center = Offset(rightX, cy))
+                    drawCircle(pinDotColor, radius = 6.5f, center = Offset(rightX - 16f, cy - 6f))
+                    drawCircle(pinDotColor, radius = 6.5f, center = Offset(rightX + 16f, cy - 6f))
+                    drawCircle(pinDotColor, radius = 7.5f, center = Offset(rightX, cy + 12f))
                 }
-            },
-            actions = {
-                IconButton(onClick = { showInfoDialog = true }) {
-                    Icon(Icons.Outlined.Info, contentDescription = "Info")
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(start = 56.dp),
+                    contentAlignment = Alignment.CenterStart,
+                ) {
+                    HexSocketBadge(
+                        icon = Icons.Outlined.VisibilityOff,
+                        size = 52.dp,
+                        containerColor = ToolboxPalette.ActivePillBg,
+                        contentColor = ToolboxPalette.ActivePillText,
+                    )
                 }
             }
-        )
+            Column {
+                Text(
+                    text = stringResource(R.string.tab_hiding),
+                    color = ToolboxPalette.TextPrimary,
+                    fontSize = 24.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                )
+                Text(
+                    text = "Temporarily hide Developer, USB, Accessibility, DNS and VPN signals from selected apps",
+                    color = ToolboxPalette.TextSecondary,
+                    fontSize = 12.5.sp,
+                )
+            }
+        }
+        Spacer(Modifier.height(8.dp))
 
         Box(
             modifier = Modifier
