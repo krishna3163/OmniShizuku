@@ -68,7 +68,7 @@ class HidingWatchService : Service() {
         private const val CHANNEL_ID = "hiding"
         private const val NOTIFICATION_ID = 1452
 
-        private const val POLL_MS = 2000L
+        private const val POLL_MS = 350L
         private const val SCREEN_OFF_POLL_MS = 10_000L
 
         /** How often the state is looked at while hiding is paused and there is nothing to do. */
