@@ -70,6 +70,7 @@ import moe.shizuku.manager.receiver.ShizukuReceiverStarter
 import moe.shizuku.manager.ui.compose.ShizukuExpressiveTheme
 import moe.shizuku.manager.utils.AppLocale
 import moe.shizuku.manager.utils.CustomTabsHelper
+import moe.shizuku.manager.utils.DiagnosticBundleExporter
 import moe.shizuku.manager.utils.launchBugReportByGmail
 import moe.shizuku.manager.utils.launchBugReportByTelegram
 import moe.shizuku.manager.utils.shareAppLog
@@ -420,6 +421,38 @@ private fun BugReportDialogScreen(
                             softWrap = false
                         )
                     }
+                }
+
+                var isExportingBundle by remember { mutableStateOf(false) }
+
+                Spacer(modifier = Modifier.height(10.dp))
+
+                OmniOutlinedButton(
+                    onClick = {
+                        if (!isExportingBundle) {
+                            isExportingBundle = true
+                            scope.launch {
+                                val res = DiagnosticBundleExporter.exportAndShare(
+                                    context,
+                                    detailsInput.trim().ifEmpty { DEFAULT_DETAILS }
+                                )
+                                isExportingBundle = false
+                                res.onFailure { err ->
+                                    Toast.makeText(
+                                        context,
+                                        "Export failed: ${err.message ?: "unknown error"}",
+                                        Toast.LENGTH_SHORT
+                                    ).show()
+                                }
+                            }
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    enabled = !isExportingBundle
+                ) {
+                    Text(
+                        text = if (isExportingBundle) "Building Diagnostic ZIP..." else "Export Diagnostic Bundle (.zip)"
+                    )
                 }
 
                 // Bottom Cancel button
