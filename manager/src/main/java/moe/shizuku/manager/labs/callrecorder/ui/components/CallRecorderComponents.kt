@@ -47,7 +47,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -106,10 +105,10 @@ fun AnimatedRecordingWaveform(
 @Composable
 fun DiagnosticBadge(level: DiagnosticLevel, modifier: Modifier = Modifier) {
     val (bg, fg) = when (level) {
-        DiagnosticLevel.SUPPORTED -> Color(0xFF16A34A).copy(alpha = 0.14f) to Color(0xFF15803D)
+        DiagnosticLevel.SUPPORTED -> MaterialTheme.colorScheme.secondaryContainer to MaterialTheme.colorScheme.onSecondaryContainer
         DiagnosticLevel.BEST_EFFORT -> MaterialTheme.colorScheme.primary.copy(alpha = 0.16f) to MaterialTheme.colorScheme.primary
-        DiagnosticLevel.EXPERIMENTAL -> Color(0xFFD97706).copy(alpha = 0.16f) to Color(0xFFB45309)
-        DiagnosticLevel.ACTION_NEEDED -> Color(0xFFEAB308).copy(alpha = 0.20f) to Color(0xFF854D0E)
+        DiagnosticLevel.EXPERIMENTAL -> MaterialTheme.colorScheme.tertiaryContainer to MaterialTheme.colorScheme.onTertiaryContainer
+        DiagnosticLevel.ACTION_NEEDED -> MaterialTheme.colorScheme.primaryContainer to MaterialTheme.colorScheme.onPrimaryContainer
         DiagnosticLevel.UNAVAILABLE -> MaterialTheme.colorScheme.error.copy(alpha = 0.14f) to MaterialTheme.colorScheme.error
     }
     Surface(
