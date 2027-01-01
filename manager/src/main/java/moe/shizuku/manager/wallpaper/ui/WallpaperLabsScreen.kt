@@ -12,6 +12,7 @@ import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
+import android.media.MediaPlayer
 import android.net.Uri
 import android.os.Build
 import android.widget.VideoView
@@ -85,6 +86,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import coil.compose.AsyncImage
+import coil.imageLoader
+import coil.request.ImageRequest
+import coil.request.SuccessResult
 import kotlinx.coroutines.launch
 import moe.shizuku.manager.ui.compose.BouncyActionPill
 import moe.shizuku.manager.ui.compose.BouncyAssistChip
@@ -360,9 +364,22 @@ fun WallpaperLabsScreen(
             }
         }
 
+        // Home & Lock Screen Legibility Overlay Lab
+        if (labConfig.homeLockOverlayEnabled) {
+            item {
+                HomeLockOverlayExperimentCard(sample = activeSample)
+            }
+        }
+
         // Live Video / GIF Wallpaper Lab
         if (labConfig.liveMediaPreviewEnabled) {
             item {
+                var livePickerError by remember { mutableStateOf<String?>(null) }
+                var activePlayer by remember { mutableStateOf<MediaPlayer?>(null) }
+                LaunchedEffect(videoMuted, activePlayer) {
+                    val vol = if (videoMuted) 0f else 1f
+                    runCatching { activePlayer?.setVolume(vol, vol) }
+                }
                 Surface(
                     shape = RoundedCornerShape(20.dp),
                     color = MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -401,15 +418,26 @@ fun WallpaperLabsScreen(
                             if (compat.liveWallpaperSupported) {
                                 BouncyAssistChip(
                                     onClick = {
+                                        livePickerError = null
                                         runCatching {
                                             context.startActivity(
                                                 Intent(WallpaperManager.ACTION_LIVE_WALLPAPER_CHOOSER)
+                                                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                                             )
+                                        }.onFailure {
+                                            livePickerError = "System Live Wallpaper picker is unavailable on this ROM."
                                         }
                                     },
                                     label = { Text("System Live Picker") }
                                 )
                             }
+                        }
+                        livePickerError?.let { err ->
+                            Text(
+                                text = err,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.error
+                            )
                         }
                         selectedVideoUri?.let { uri ->
                             Box(
@@ -425,8 +453,10 @@ fun WallpaperLabsScreen(
                                             tag = uri
                                             setVideoURI(uri)
                                             setOnPreparedListener { mp ->
+                                                activePlayer = mp
                                                 mp.isLooping = true
-                                                if (videoMuted) mp.setVolume(0f, 0f)
+                                                val vol = if (videoMuted) 0f else 1f
+                                                mp.setVolume(vol, vol)
                                                 start()
                                             }
                                         }
@@ -437,7 +467,10 @@ fun WallpaperLabsScreen(
                                             vv.setVideoURI(uri)
                                         }
                                     },
-                                    onRelease = { it.stopPlayback() },
+                                    onRelease = {
+                                        activePlayer = null
+                                        it.stopPlayback()
+                                    },
                                     modifier = Modifier.fillMaxSize()
                                 )
                             }
@@ -512,21 +545,41 @@ private fun DynamicPaletteExperimentCard(
     sample: WallpaperItem?
 ) {
     var palette by remember { mutableStateOf<WallpaperPalette?>(null) }
+    var paletteSourceLabel by remember { mutableStateOf("Active System Wallpaper") }
 
-    LaunchedEffect(sample?.id) {
+    LaunchedEffect(sample?.id, sample?.previewUrl) {
         val wm = WallpaperManager.getInstance(context)
         val drawable = runCatching { wm.peekFastDrawable() ?: wm.peekDrawable() }.getOrNull()
-        val bmp = if (drawable is BitmapDrawable && drawable.bitmap != null) {
+        var createdTempBitmap: Bitmap? = null
+        val sysBmp = if (drawable is BitmapDrawable && drawable.bitmap != null) {
             drawable.bitmap
         } else if (drawable != null) {
             Bitmap.createBitmap(64, 64, Bitmap.Config.ARGB_8888).also { b ->
+                createdTempBitmap = b
                 val c = Canvas(b)
                 drawable.setBounds(0, 0, 64, 64)
                 drawable.draw(c)
             }
         } else null
-        if (bmp != null) {
-            palette = WallpaperImageProcessor.extractPalette(bmp)
+
+        if (sysBmp != null) {
+            paletteSourceLabel = "Active System Wallpaper"
+            palette = WallpaperImageProcessor.extractPalette(sysBmp)
+            createdTempBitmap?.recycle()
+        } else if (sample != null) {
+            paletteSourceLabel = "Sample: ${sample.title}"
+            val req = ImageRequest.Builder(context)
+                .data(sample.previewUrl)
+                .size(256)
+                .allowHardware(false)
+                .build()
+            val result = runCatching { context.imageLoader.execute(req) }.getOrNull()
+            val sampleBmp = (result as? SuccessResult)?.drawable?.let { d ->
+                (d as? BitmapDrawable)?.bitmap
+            }
+            if (sampleBmp != null) {
+                palette = WallpaperImageProcessor.extractPalette(sampleBmp)
+            }
         }
     }
 
@@ -538,7 +591,10 @@ private fun DynamicPaletteExperimentCard(
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Icon(Icons.Outlined.ColorLens, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                Text("Live System Wallpaper Palette", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                Column {
+                    Text("Dynamic Wallpaper Palette", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                    Text(paletteSourceLabel, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
             }
             val pal = palette
             if (pal == null) {
@@ -693,6 +749,79 @@ private fun BlurExperimentCard(
             }
             Text("Blur Radius: ${blurRadius.toInt()} px", style = MaterialTheme.typography.labelMedium)
             Slider(value = blurRadius, onValueChange = onRadiusChange, valueRange = 0f..25f)
+        }
+    }
+}
+
+@Composable
+private fun HomeLockOverlayExperimentCard(sample: WallpaperItem?) {
+    var showLockOverlay by remember { mutableStateOf(true) }
+    Surface(
+        shape = RoundedCornerShape(20.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Icon(Icons.Outlined.Smartphone, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                    Text("Legibility Overlay Preview", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                }
+                BouncyFilterChip(
+                    selected = showLockOverlay,
+                    onClick = { showLockOverlay = !showLockOverlay },
+                    label = { Text(if (showLockOverlay) "Lock" else "Home") }
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(150.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(MaterialTheme.colorScheme.surfaceContainerHighest),
+                contentAlignment = Alignment.Center
+            ) {
+                if (sample != null) {
+                    AsyncImage(
+                        model = sample.previewUrl,
+                        contentDescription = "Overlay preview",
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                } else {
+                    Text(
+                        "Load a wallpaper in Discover to preview",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                if (showLockOverlay) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text("09:41", style = MaterialTheme.typography.headlineLarge, color = Color.White, fontWeight = FontWeight.Light)
+                        Text("Fri, Jan 1", style = MaterialTheme.typography.labelMedium, color = Color.White.copy(alpha = 0.85f))
+                    }
+                } else {
+                    Row(
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .padding(12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        repeat(4) {
+                            Box(
+                                modifier = Modifier
+                                    .size(28.dp)
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(Color.White.copy(alpha = 0.35f))
+                            )
+                        }
+                    }
+                }
+            }
         }
     }
 }

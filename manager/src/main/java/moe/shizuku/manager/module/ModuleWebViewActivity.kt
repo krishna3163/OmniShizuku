@@ -8,6 +8,8 @@ import android.graphics.Canvas
 import android.graphics.drawable.BitmapDrawable
 import android.os.Build
 import android.os.Bundle
+import android.os.Looper
+import java.util.concurrent.atomic.AtomicBoolean
 import android.webkit.CookieManager
 import android.webkit.MimeTypeMap
 import android.webkit.WebResourceRequest
@@ -264,11 +266,11 @@ class ModuleWebViewActivity : AppActivity() {
                                             module = module,
                                             webView = this,
                                             commandReviewer = { request ->
-                                                if (isFinishing || isDestroyed) {
+                                                if (isFinishing || isDestroyed || Looper.myLooper() == Looper.getMainLooper()) {
                                                     false
                                                 } else {
                                                     runBlocking {
-                                                        kotlinx.coroutines.withTimeoutOrNull(15_000L) {
+                                                        kotlinx.coroutines.withTimeoutOrNull(COMMAND_REVIEW_TIMEOUT_MS) {
                                                             confirmCommand(request)
                                                         } ?: false
                                                     }
@@ -409,10 +411,30 @@ class ModuleWebViewActivity : AppActivity() {
     }
 
     private suspend fun confirmCommand(request: ModuleCommandRequest): Boolean = suspendCancellableCoroutine { continuation ->
+        val resumed = AtomicBoolean(false)
+        fun resumeOnce(value: Boolean) {
+            if (resumed.compareAndSet(false, true) && continuation.isActive) {
+                continuation.resume(value)
+            }
+        }
         runOnUiThread {
+            if (isFinishing || isDestroyed) {
+                resumeOnce(false)
+                return@runOnUiThread
+            }
+            val isDuplicate = pendingCommands.any {
+                it.request.module.id == request.module.id &&
+                    it.request.source == request.source &&
+                    it.request.command == request.command
+            }
+            if (isDuplicate) {
+                resumeOnce(false)
+                return@runOnUiThread
+            }
             val item = PendingCommand(request, continuation)
             pendingCommands.add(item)
             continuation.invokeOnCancellation {
+                resumed.set(true)
                 runOnUiThread {
                     pendingCommands.remove(item)
                 }
@@ -588,6 +610,7 @@ class ModuleWebViewActivity : AppActivity() {
     companion object {
         const val EXTRA_MODULE_ID = "module_id"
         private const val SHIZUKU_PERMISSION_REQUEST_CODE = 4201
+        private const val COMMAND_REVIEW_TIMEOUT_MS = 15_000L
     }
 }
 

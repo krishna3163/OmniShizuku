@@ -43,7 +43,8 @@ enum class WallpaperTargetScreen(val label: String) {
 
 enum class WallpaperFitMode(val label: String) {
     FILL("Fill Screen"),
-    FIT("Fit Center")
+    FIT("Fit Center"),
+    SCROLLABLE("Scrollable")
 }
 
 @Serializable
@@ -362,6 +363,7 @@ data class WallpaperSettings(
     val autoRotateEnabled: Boolean = false,
     val autoRotateIntervalHours: Int = 24,
     val autoRotateTarget: WallpaperTargetScreen = WallpaperTargetScreen.BOTH,
+    val autoRotateFitMode: WallpaperFitMode = WallpaperFitMode.FILL,
     val autoRotateSourceKey: String = "bing",
     val autoRotateCategory: String = "All",
     val autoRotateWifiOnly: Boolean = true,

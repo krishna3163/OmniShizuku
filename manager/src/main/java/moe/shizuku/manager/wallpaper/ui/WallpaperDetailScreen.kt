@@ -187,7 +187,7 @@ fun WallpaperDetailScreen(
                 AsyncImage(
                     model = pageItem.localPath ?: pageItem.imgSrc,
                     contentDescription = pageItem.title,
-                    contentScale = if (fitMode == WallpaperFitMode.FILL) ContentScale.Crop else ContentScale.Fit,
+                    contentScale = if (fitMode == WallpaperFitMode.FIT) ContentScale.Fit else ContentScale.Crop,
                     modifier = Modifier
                         .fillMaxSize()
                         .graphicsLayer {
@@ -235,13 +235,25 @@ fun WallpaperDetailScreen(
                 }
             }
 
-            BouncyFilledTonalIconButton(
+            BouncyFilterChip(
+                selected = fitMode == WallpaperFitMode.SCROLLABLE,
                 onClick = {
-                    fitMode = if (fitMode == WallpaperFitMode.FILL) WallpaperFitMode.FIT else WallpaperFitMode.FILL
+                    val next = when (fitMode) {
+                        WallpaperFitMode.FILL -> WallpaperFitMode.FIT
+                        WallpaperFitMode.FIT -> WallpaperFitMode.SCROLLABLE
+                        WallpaperFitMode.SCROLLABLE -> WallpaperFitMode.FILL
+                    }
+                    fitMode = next
+                },
+                label = { Text(fitMode.label, maxLines = 1) },
+                leadingIcon = {
+                    Icon(
+                        Icons.Rounded.AspectRatio,
+                        contentDescription = "Cycle Fit/Fill/Scrollable",
+                        modifier = Modifier.size(16.dp)
+                    )
                 }
-            ) {
-                Icon(Icons.Rounded.AspectRatio, contentDescription = "Toggle Fit/Fill")
-            }
+            )
         }
 
         // Bottom metadata + actions dock

@@ -28,9 +28,11 @@ import com.droid.dolphy.plugin.model.PluginBleModeContribution
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.BufferedReader
+import java.io.InputStream
 import java.io.InputStreamReader
 import java.io.File
 import java.security.MessageDigest
+import java.util.concurrent.TimeUnit
 
 class PythonPluginBridge(
     private val context: Context,
@@ -352,35 +354,107 @@ class PythonPluginBridge(
         return true
     }
 
+    private fun errorJson(via: String, message: String, code: Int = -1, out: String = ""): String {
+        return JSONObject()
+            .put("ok", false)
+            .put("code", code)
+            .put("out", out.take(MAX_OUTPUT_CHARS))
+            .put("err", message)
+            .put("via", via)
+            .toString()
+    }
+
+    private fun readStreamBounded(stream: InputStream, maxChars: Int = MAX_OUTPUT_CHARS): String {
+        return BufferedReader(InputStreamReader(stream)).use { reader ->
+            val sb = StringBuilder()
+            val buf = CharArray(1024)
+            while (sb.length < maxChars) {
+                val n = reader.read(buf, 0, minOf(buf.size, maxChars - sb.length))
+                if (n <= 0) break
+                sb.append(buf, 0, n)
+            }
+            sb.toString()
+        }
+    }
+
     fun shellExec(command: String): String {
+        val argv = validateAndTokenizeCommand(command)
+            ?: return errorJson("shell", "Command rejected by security policy (disallowed executable or shell syntax).")
         return try {
-            val process = ProcessBuilder("sh", "-c", command).redirectErrorStream(false).start()
-            val out = BufferedReader(InputStreamReader(process.inputStream)).use { it.readText() }
-            val err = BufferedReader(InputStreamReader(process.errorStream)).use { it.readText() }
-            val code = process.waitFor()
-            JSONObject().put("ok", code == 0).put("code", code).put("out", out).put("err", err).put("via", "shell").toString()
+            val process = ProcessBuilder(argv).redirectErrorStream(false).start()
+            try {
+                runCatching { process.outputStream.close() }
+                var out = ""
+                var err = ""
+                val stdoutThread = Thread {
+                    out = runCatching { readStreamBounded(process.inputStream) }.getOrDefault("")
+                }.apply { isDaemon = true }
+                val stderrThread = Thread {
+                    err = runCatching { readStreamBounded(process.errorStream) }.getOrDefault("")
+                }.apply { isDaemon = true }
+                stdoutThread.start()
+                stderrThread.start()
+
+                val finished = process.waitFor(EXEC_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+                if (!finished) {
+                    runCatching { process.destroyForcibly() }
+                    return errorJson("shell", "Command timed out after ${EXEC_TIMEOUT_SECONDS}s", code = -124, out = out)
+                }
+                stdoutThread.join(STREAM_JOIN_TIMEOUT_MS)
+                stderrThread.join(STREAM_JOIN_TIMEOUT_MS)
+                val code = process.exitValue()
+                JSONObject()
+                    .put("ok", code == 0)
+                    .put("code", code)
+                    .put("out", out)
+                    .put("err", err)
+                    .put("via", "shell")
+                    .toString()
+            } finally {
+                if (process.isAlive) runCatching { process.destroyForcibly() }
+            }
         } catch (t: Throwable) {
-            JSONObject().put("ok", false).put("code", -1).put("out", "").put("err", t.message ?: t.javaClass.simpleName).put("via", "shell").toString()
+            errorJson("shell", t.message ?: t.javaClass.simpleName)
         }
     }
 
     fun rootExec(command: String): String {
+        val argv = validateAndTokenizeCommand(command)
+            ?: return errorJson("root", "Privileged command rejected by security policy (disallowed executable or shell syntax).")
         return try {
-            val result = RootUtils.executeRootCommand(command)
-            JSONObject().put("ok", result.first == 0).put("code", result.first).put("out", result.second).put("err", "").put("via", "root").toString()
+            val safeCmd = argv.joinToString(" ")
+            val result = RootUtils.executeRootCommand(safeCmd)
+            JSONObject()
+                .put("ok", result.first == 0)
+                .put("code", result.first)
+                .put("out", result.second.take(MAX_OUTPUT_CHARS))
+                .put("err", "")
+                .put("via", "root")
+                .toString()
         } catch (t: Throwable) {
-            JSONObject().put("ok", false).put("code", -1).put("out", "").put("err", t.message ?: t.javaClass.simpleName).put("via", "root").toString()
+            errorJson("root", t.message ?: t.javaClass.simpleName)
         }
     }
 
-    fun shizukuExec(command: String): String = ShizukuHelper.runShellCommandWithOutput(command)
+    fun shizukuExec(command: String): String {
+        val argv = validateAndTokenizeCommand(command)
+            ?: return errorJson("shizuku", "Shizuku command rejected by security policy (disallowed executable or shell syntax).")
+        return ShizukuHelper.runShellCommandWithOutput(argv.joinToString(" "))
+    }
 
+    /**
+     * Executes via Shizuku when authorized without silently escalating to root.
+     * Falls back only to constrained unprivileged shell execution if Shizuku is unavailable.
+     */
     fun smartExec(command: String): String {
-        val shizuku = runCatching { JSONObject(shizukuExec(command)) }.getOrNull()
+        val argv = validateAndTokenizeCommand(command)
+            ?: return errorJson("policy", "Command rejected by security policy (disallowed executable or shell syntax).")
+        val safeCmd = argv.joinToString(" ")
+        val shizuku = runCatching { JSONObject(shizukuExec(safeCmd)) }.getOrNull()
         if (shizuku?.optInt("code", -1) == 0) return shizuku.put("via", "shizuku").toString()
-        val root = JSONObject(rootExec(command))
-        if (root.optBoolean("ok")) return root.toString()
-        return JSONObject(shellExec(command)).put("shizukuError", shizuku?.optString("err")).put("rootError", root.optString("err")).toString()
+        return JSONObject(shellExec(safeCmd))
+            .put("shizukuError", shizuku?.optString("err"))
+            .toString()
     }
 
     fun bleStartScan(scanId: String, callback: PyObject, batchMs: Long = 350L, maxDevices: Int = 128): Boolean {
@@ -394,5 +468,37 @@ class PythonPluginBridge(
     fun release() {
         deviceApis.stopAllBleScans()
         androidApis.release()
+    }
+
+    companion object {
+        internal const val EXEC_TIMEOUT_SECONDS = 15L
+        internal const val STREAM_JOIN_TIMEOUT_MS = 2_000L
+        internal const val MAX_OUTPUT_CHARS = 65_536
+
+        internal val ALLOWED_EXECUTABLES = setOf(
+            "id", "whoami", "uname", "getprop", "date", "uptime",
+            "df", "free", "cat", "ls", "echo", "pwd", "ps", "ip",
+            "dumpsys", "pm", "settings", "cmd",
+        )
+
+        private val FORBIDDEN_SHELL_META = Regex("[;|&`><\r\n\u0000]|\\$\\(")
+        private val SAFE_ARG_REGEX = Regex("^[A-Za-z0-9._:/=,+-]+$")
+
+        /**
+         * Validates and splits a command into an argv list for direct ProcessBuilder execution.
+         * Returns null when empty, containing shell metacharacters/chaining, or using a non-allowlisted binary.
+         */
+        internal fun validateAndTokenizeCommand(raw: String): List<String>? {
+            val trimmed = raw.trim()
+            if (trimmed.isEmpty() || FORBIDDEN_SHELL_META.containsMatchIn(trimmed)) {
+                return null
+            }
+            val tokens = trimmed.split(Regex("\\s+")).filter { it.isNotEmpty() }
+            if (tokens.isEmpty()) return null
+            val executable = tokens.first()
+            if (executable !in ALLOWED_EXECUTABLES) return null
+            if (tokens.drop(1).any { !SAFE_ARG_REGEX.matches(it) }) return null
+            return tokens
+        }
     }
 }

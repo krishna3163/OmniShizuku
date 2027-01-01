@@ -156,22 +156,61 @@ object RootDetector {
  */
 object RootUtils {
     private const val TAG = "RootUtils"
+    private const val EXEC_TIMEOUT_SECONDS = 15L
+    private const val STREAM_JOIN_TIMEOUT_MS = 2_000L
+    private const val MAX_OUTPUT_CHARS = 65_536
 
     fun isRooted(): Boolean = RootDetector.status().rooted
 
     fun status(): RootStatus = RootDetector.status()
 
-    fun executeRootCommand(command: String): Pair<Int, String> {
-        return try {
-            val process = Runtime.getRuntime().exec(arrayOf("su", "-c", command))
-            val output = process.inputStream.bufferedReader().readText()
-            val error = process.errorStream.bufferedReader().readText()
-            val exitCode = process.waitFor()
+    private fun readBounded(stream: java.io.InputStream, maxChars: Int = MAX_OUTPUT_CHARS): String {
+        return stream.bufferedReader().use { reader ->
+            val sb = StringBuilder()
+            val buf = CharArray(1024)
+            while (sb.length < maxChars) {
+                val n = reader.read(buf, 0, minOf(buf.size, maxChars - sb.length))
+                if (n <= 0) break
+                sb.append(buf, 0, n)
+            }
+            sb.toString()
+        }
+    }
 
-            val result = if (error.isNotEmpty()) "$output\n$error" else output
-            Pair(exitCode, result)
+    fun executeRootCommand(command: String): Pair<Int, String> {
+        if (command.isBlank() || '\u0000' in command) {
+            return Pair(-1, "Invalid root command")
+        }
+        return try {
+            val process = ProcessBuilder("su", "-c", command).start()
+            try {
+                runCatching { process.outputStream.close() }
+                var output = ""
+                var error = ""
+                val stdoutThread = Thread {
+                    output = runCatching { readBounded(process.inputStream) }.getOrDefault("")
+                }.apply { isDaemon = true }
+                val stderrThread = Thread {
+                    error = runCatching { readBounded(process.errorStream) }.getOrDefault("")
+                }.apply { isDaemon = true }
+                stdoutThread.start()
+                stderrThread.start()
+
+                val finished = process.waitFor(EXEC_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+                if (!finished) {
+                    runCatching { process.destroyForcibly() }
+                    return Pair(-124, "Root command timed out after ${EXEC_TIMEOUT_SECONDS}s")
+                }
+                stdoutThread.join(STREAM_JOIN_TIMEOUT_MS)
+                stderrThread.join(STREAM_JOIN_TIMEOUT_MS)
+                val exitCode = process.exitValue()
+                val result = if (error.isNotEmpty()) "$output\n$error" else output
+                Pair(exitCode, result)
+            } finally {
+                if (process.isAlive) runCatching { process.destroyForcibly() }
+            }
         } catch (e: Exception) {
-            Log.e(TAG, "Failed to execute root command: $command", e)
+            Log.e(TAG, "Failed to execute root command (length=${command.length})", e)
             Pair(-1, e.message ?: "Unknown error")
         }
     }

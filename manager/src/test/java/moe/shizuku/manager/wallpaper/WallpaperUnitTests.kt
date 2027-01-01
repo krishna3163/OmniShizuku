@@ -5,6 +5,7 @@ import moe.shizuku.manager.wallpaper.data.WallpaperApiRegistry
 import moe.shizuku.manager.wallpaper.model.ExperimentSupportStatus
 import moe.shizuku.manager.wallpaper.model.WallpaperEditorState
 import moe.shizuku.manager.wallpaper.model.WallpaperFilterState
+import moe.shizuku.manager.wallpaper.model.WallpaperFitMode
 import moe.shizuku.manager.wallpaper.model.WallpaperItem
 import moe.shizuku.manager.wallpaper.model.WallpaperLabConfig
 import moe.shizuku.manager.wallpaper.model.WallpaperLabExperiment
@@ -155,5 +156,12 @@ class WallpaperUnitTests {
             availabilityReason = "Available"
         )
         assertEquals("Experimental", exp.status.label)
+    }
+
+    @Test
+    fun `WallpaperFitMode includes Scrollable and WallpaperSettings defaults to Fill`() {
+        assertEquals(listOf(WallpaperFitMode.FILL, WallpaperFitMode.FIT, WallpaperFitMode.SCROLLABLE), WallpaperFitMode.entries)
+        assertEquals("Scrollable", WallpaperFitMode.SCROLLABLE.label)
+        assertEquals(WallpaperFitMode.FILL, WallpaperSettings().autoRotateFitMode)
     }
 }

@@ -107,6 +107,7 @@ import moe.shizuku.manager.ui.compose.bounceClickable
 import moe.shizuku.manager.wallpaper.model.BUILTIN_WALLPAPER_CATEGORIES
 import moe.shizuku.manager.wallpaper.model.DownloadStatus
 import moe.shizuku.manager.wallpaper.model.WallpaperDownloadItem
+import moe.shizuku.manager.wallpaper.model.WallpaperFitMode
 import moe.shizuku.manager.wallpaper.model.WallpaperItem
 import moe.shizuku.manager.wallpaper.model.WallpaperOrientation
 import moe.shizuku.manager.wallpaper.model.WallpaperQuality
@@ -1156,6 +1157,22 @@ private fun WallpaperSettingsContent(
                         }
                     }
 
+                    Text("Source", style = MaterialTheme.typography.labelLarge)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        vm.sources.take(8).forEach { src ->
+                            BouncyFilterChip(
+                                selected = settings.autoRotateSourceKey == src.key,
+                                onClick = { vm.updateSettings { it.copy(autoRotateSourceKey = src.key) } },
+                                label = { Text(src.name) }
+                            )
+                        }
+                    }
+
                     Text("Target Screen", style = MaterialTheme.typography.labelLarge)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         WallpaperTargetScreen.entries.forEach { target ->
@@ -1163,6 +1180,17 @@ private fun WallpaperSettingsContent(
                                 selected = settings.autoRotateTarget == target,
                                 onClick = { vm.updateSettings { it.copy(autoRotateTarget = target) } },
                                 label = { Text(target.label) }
+                            )
+                        }
+                    }
+
+                    Text("Fit Mode", style = MaterialTheme.typography.labelLarge)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        WallpaperFitMode.entries.forEach { mode ->
+                            BouncyFilterChip(
+                                selected = settings.autoRotateFitMode == mode,
+                                onClick = { vm.updateSettings { it.copy(autoRotateFitMode = mode) } },
+                                label = { Text(mode.label) }
                             )
                         }
                     }
@@ -1182,6 +1210,15 @@ private fun WallpaperSettingsContent(
                         checked = settings.timeOfDayAware,
                         onCheckedChange = { v -> vm.updateSettings { it.copy(timeOfDayAware = v) } }
                     )
+
+                    BouncyActionPill(
+                        onClick = { vm.runAutoChangeNow() },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Icon(Icons.Outlined.AutoAwesome, contentDescription = null)
+                        Spacer(Modifier.width(8.dp))
+                        Text("Change Wallpaper Now")
+                    }
                 }
             }
         }

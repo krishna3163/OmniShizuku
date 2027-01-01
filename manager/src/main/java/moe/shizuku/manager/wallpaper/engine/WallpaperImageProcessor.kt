@@ -204,7 +204,7 @@ object WallpaperImageProcessor {
     ): Bitmap {
         if (targetW <= 0 || targetH <= 0) return source
         return when (fitMode) {
-            WallpaperFitMode.FILL -> {
+            WallpaperFitMode.FILL, WallpaperFitMode.SCROLLABLE -> {
                 val scale = maxOf(
                     targetW.toFloat() / source.width,
                     targetH.toFloat() / source.height

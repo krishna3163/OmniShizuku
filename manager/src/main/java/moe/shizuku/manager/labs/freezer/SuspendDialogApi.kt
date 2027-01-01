@@ -42,14 +42,14 @@ internal object SuspendDialogApi {
         builderClass.getMethod("setNeutralButtonText", String::class.java).invoke(builder, buttonLabel)
         builderClass.getMethod("setNeutralButtonAction", Int::class.javaPrimitiveType)
             .invoke(builder, BUTTON_ACTION_UNSUSPEND)
-        return builderClass.getMethod("build").invoke(builder)!!
+        return builderClass.getMethod("build").invoke(builder) ?: error("SuspendDialogInfo.Builder.build() returned null")
     }
 
     /** Returns the packages that could not be (un)suspended, or null if the call returned nothing. */
     private fun invoke(packages: Array<String>, suspended: Boolean, info: Any?): Array<String>? {
         val stub = Class.forName("android.content.pm.IPackageManager\$Stub")
         val binder: IBinder = ShizukuBinderWrapper(ServiceManager.getService("package"))
-        val pm = stub.getDeclaredMethod("asInterface", IBinder::class.java).invoke(null, binder)!!
+        val pm = stub.getDeclaredMethod("asInterface", IBinder::class.java).invoke(null, binder) ?: error("IPackageManager.Stub.asInterface() returned null")
         val method = pm.javaClass.methods
             .filter { it.name == "setPackagesSuspendedAsUser" }
             .maxByOrNull { it.parameterTypes.size }
