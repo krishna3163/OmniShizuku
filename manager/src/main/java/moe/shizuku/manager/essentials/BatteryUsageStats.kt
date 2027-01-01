@@ -71,6 +71,11 @@ object BatteryUsageReader {
     private val UID_APK_OR_PROC_REGEX = Regex("""^\s*(?:Proc|Apk)\s+([A-Za-z0-9_]+(?:\.[A-Za-z0-9_]+)+)(?:[:\s]|$)""")
     private val UID_SERVICE_REGEX = Regex("""^\s*Service\s+([A-Za-z0-9_]+(?:\.[A-Za-z0-9_]+)+)/""")
     private val UID_USER_APP_REGEX = Regex("""^u(\d+)([ai])(\d+)$""", RegexOption.IGNORE_CASE)
+    private val DUR_DAY_REGEX = Regex("""(\d+)d""")
+    private val DUR_HOUR_REGEX = Regex("""(\d+)h""")
+    private val DUR_MIN_REGEX = Regex("""(\d+)m(?!s)""")
+    private val DUR_SEC_REGEX = Regex("""(\d+)s""")
+    private val DUR_MS_REGEX = Regex("""(\d+)ms""")
     private val SYSTEM_UID_LABELS = mapOf(
         "1000" to "Android System",
         "1001" to "Phone & Radio",
@@ -165,11 +170,11 @@ object BatteryUsageReader {
         if (cleaned.isEmpty() || cleaned == "0") return 0L
         var total = 0L
         var matchedAny = false
-        val day = Regex("""(\d+)d""").find(cleaned)?.groupValues?.get(1)?.toLongOrNull()
-        val hour = Regex("""(\d+)h""").find(cleaned)?.groupValues?.get(1)?.toLongOrNull()
-        val min = Regex("""(\d+)m(?!s)""").find(cleaned)?.groupValues?.get(1)?.toLongOrNull()
-        val sec = Regex("""(\d+)s""").find(cleaned)?.groupValues?.get(1)?.toLongOrNull()
-        val ms = Regex("""(\d+)ms""").find(cleaned)?.groupValues?.get(1)?.toLongOrNull()
+        val day = DUR_DAY_REGEX.find(cleaned)?.groupValues?.get(1)?.toLongOrNull()
+        val hour = DUR_HOUR_REGEX.find(cleaned)?.groupValues?.get(1)?.toLongOrNull()
+        val min = DUR_MIN_REGEX.find(cleaned)?.groupValues?.get(1)?.toLongOrNull()
+        val sec = DUR_SEC_REGEX.find(cleaned)?.groupValues?.get(1)?.toLongOrNull()
+        val ms = DUR_MS_REGEX.find(cleaned)?.groupValues?.get(1)?.toLongOrNull()
         if (day != null) { total += day * 86_400_000L; matchedAny = true }
         if (hour != null) { total += hour * 3_600_000L; matchedAny = true }
         if (min != null) { total += min * 60_000L; matchedAny = true }

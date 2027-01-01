@@ -110,24 +110,33 @@ object DeviceInfo {
             get() = asocPercent != null || bsohPercent != null || cycles != null
     }
 
+    private val SAMSUNG_FIRST_USE = Regex("""battery FirstUseDate:\s*\[(\d{8})]""")
+    private val SAMSUNG_ASOC = Regex("""mSavedBatteryAsoc:\s*\[(\d+)]""")
+    private val SAMSUNG_BSOH = Regex("""mSavedBatteryBsoh:\s*([0-9.]+)""")
+    private val SAMSUNG_CYCLES = Regex("""mSavedBatteryUsage:\s*\[(\d+)]""")
+    private val SAMSUNG_MAX_TEMP = Regex("""mSavedBatteryMaxTemp:\s*(\d+)""")
+    private val SAMSUNG_MAX_CURRENT = Regex("""mSavedBatteryMaxCurrent:\s*(-?\d+)""")
+    private val CAPACITY_MAH_REGEX = Regex("""(\d+)\s*mAh""")
+    private val KERNEL_RELEASE_REGEX = Regex("""^\d+(\.\d+)+""")
+
     fun samsung(dumpText: String? = null): Samsung {
         val dump = dumpText ?: runShellCommand("dumpsys battery")
             ?: return Samsung(null, null, null, null, null, null)
 
         fun first(pattern: Regex): String? = pattern.find(dump)?.groupValues?.get(1)
 
-        val firstUse = first(Regex("""battery FirstUseDate:\s*\[(\d{8})]"""))
+        val firstUse = first(SAMSUNG_FIRST_USE)
 
         return Samsung(
-            asocPercent = first(Regex("""mSavedBatteryAsoc:\s*\[(\d+)]"""))?.toIntOrNull(),
-            bsohPercent = first(Regex("""mSavedBatteryBsoh:\s*([0-9.]+)"""))
+            asocPercent = first(SAMSUNG_ASOC)?.toIntOrNull(),
+            bsohPercent = first(SAMSUNG_BSOH)
                 ?.toDoubleOrNull()?.roundToInt(),
-            cycles = first(Regex("""mSavedBatteryUsage:\s*\[(\d+)]"""))
+            cycles = first(SAMSUNG_CYCLES)
                 ?.toDoubleOrNull()?.div(100.0),
             firstUse = firstUse?.let { "${it.take(4)}-${it.substring(4, 6)}-${it.substring(6)}" },
-            maxTemperatureC = first(Regex("""mSavedBatteryMaxTemp:\s*(\d+)"""))
+            maxTemperatureC = first(SAMSUNG_MAX_TEMP)
                 ?.toDoubleOrNull()?.div(10.0),
-            maxCurrentMa = first(Regex("""mSavedBatteryMaxCurrent:\s*(-?\d+)"""))
+            maxCurrentMa = first(SAMSUNG_MAX_CURRENT)
                 ?.toIntOrNull()?.div(1000)
         )
     }
@@ -365,7 +374,7 @@ object DeviceInfo {
             ?: return Capacity(null, null, null, null)
         fun capacityOf(label: String): Int? = dump.lineSequence()
             .firstOrNull { it.contains(label, ignoreCase = true) }
-            ?.let { Regex("""(\d+)\s*mAh""").find(it)?.groupValues?.get(1)?.toIntOrNull() }
+            ?.let { CAPACITY_MAH_REGEX.find(it)?.groupValues?.get(1)?.toIntOrNull() }
 
         // "Capacity: 5000, Rated: 4855, Typical: 5000" on one line, and the rated figure is the
         // closest thing to a design capacity the platform ever prints.
@@ -525,7 +534,7 @@ object DeviceInfo {
      * with a number is handed back whole rather than mangled into an empty string.
      */
     private fun kernelRelease(build: String): String =
-        Regex("""^\d+(\.\d+)+""").find(build)?.value ?: build
+        KERNEL_RELEASE_REGEX.find(build)?.value ?: build
 
     // ---- how warm, and how busy ---------------------------------------------------
 

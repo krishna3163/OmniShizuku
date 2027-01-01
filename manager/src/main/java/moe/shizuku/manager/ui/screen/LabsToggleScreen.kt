@@ -26,12 +26,14 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.outlined.AccessibilityNew
 import androidx.compose.material.icons.outlined.DeveloperMode
 import androidx.compose.material.icons.outlined.Dns
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.OpenInNew
+import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material.icons.outlined.RestartAlt
 import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.material.icons.outlined.Usb
@@ -238,6 +240,9 @@ fun LabsToggleScreen(
 
     var apps by remember { mutableStateOf<List<PackageInfo>>(emptyList()) }
     var blocked by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var pinned by remember(feature) {
+        mutableStateOf(if (feature.signal != null) Hiding.pinnedApps() else emptySet())
+    }
     var loading by remember { mutableStateOf(true) }
     var query by remember { mutableStateOf("") }
     var filter by remember { mutableStateOf(ToggleFilter.ALL) }
@@ -443,7 +448,7 @@ fun LabsToggleScreen(
         }
     }
 
-    val shown = remember(apps, blocked, launcherless, systemPackages, userPackages, disabledPackages, query, filter, kind) {
+    val shown = remember(apps, blocked, pinned, launcherless, systemPackages, userPackages, disabledPackages, query, filter, kind) {
         val byKind = if (feature.userAppsOnly) {
             apps.filter { it.packageName in userPackages }
         } else when (kind) {
@@ -479,7 +484,11 @@ fun LabsToggleScreen(
         searched
             .map { app -> app to appLabel(pm, app).lowercase() }
             .sortedWith(
-                compareBy({ (app, _) -> app.packageName !in blocked }, { (_, label) -> label })
+                compareBy(
+                    { (app, _) -> feature.signal != null && app.packageName !in pinned },
+                    { (app, _) -> app.packageName !in blocked },
+                    { (_, label) -> label }
+                )
             )
             .map { (app, _) -> app }
     }
@@ -935,6 +944,31 @@ fun LabsToggleScreen(
                                     // The chips the other app lists carry, so an app says the
                                     // same things about itself wherever it is listed.
                                     AppStatusChips(pi, hidden = pi.packageName in launcherless)
+                                    if (feature.signal != null) {
+                                        val isPinned = pi.packageName in pinned
+                                        IconButton(
+                                            enabled = !selectionMode && !batchRunning,
+                                            onClick = {
+                                                val nextPinned = !isPinned
+                                                Hiding.setPinned(pi.packageName, nextPinned)
+                                                pinned = if (nextPinned) {
+                                                    pinned + pi.packageName
+                                                } else {
+                                                    pinned - pi.packageName
+                                                }
+                                            }
+                                        ) {
+                                            Icon(
+                                                imageVector = if (isPinned) Icons.Filled.PushPin else Icons.Outlined.PushPin,
+                                                contentDescription = if (isPinned) "Unpin app" else "Pin app to top",
+                                                tint = if (isPinned) {
+                                                    MaterialTheme.colorScheme.primary
+                                                } else {
+                                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                                }
+                                            )
+                                        }
+                                    }
                                     ExpressiveSwitch(
                                         checked = isBlocked,
                                         // The gate off means the list is not being applied, and a
