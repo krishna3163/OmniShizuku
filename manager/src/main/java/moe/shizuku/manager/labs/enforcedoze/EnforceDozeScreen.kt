@@ -53,7 +53,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -513,12 +512,12 @@ private fun DozeDashboardTab(
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Icon(Icons.Outlined.Shield, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(15.dp))
                     Text("Deep Doze:", style = MaterialTheme.typography.bodySmall)
-                    Surface(shape = RoundedCornerShape(999.dp), color = Color(0xFF166534)) {
-                        Text(deep, style = MaterialTheme.typography.labelSmall, color = Color(0xFFDCFCE7), modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp))
+                    Surface(shape = RoundedCornerShape(999.dp), color = MaterialTheme.colorScheme.primaryContainer) {
+                        Text(deep, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp))
                     }
                     Text("· Light Doze:", style = MaterialTheme.typography.bodySmall)
-                    Surface(shape = RoundedCornerShape(999.dp), color = Color(0xFF78350F)) {
-                        Text(light, style = MaterialTheme.typography.labelSmall, color = Color(0xFFFEF3C7), modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp))
+                    Surface(shape = RoundedCornerShape(999.dp), color = MaterialTheme.colorScheme.secondaryContainer) {
+                        Text(light, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSecondaryContainer, modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp))
                     }
                 }
                 status?.nextMaintenanceWindow?.let { Text("Next maintenance window: $it", style = MaterialTheme.typography.bodySmall) }

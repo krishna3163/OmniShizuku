@@ -43,7 +43,6 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.ui.graphics.Color
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -193,15 +192,15 @@ fun MixedAudioFocusScreen(
                             }
                             Surface(
                                 shape = RoundedCornerShape(999.dp),
-                                color = Color(0xFF78350F).copy(alpha = 0.45f)
+                                color = MaterialTheme.colorScheme.tertiaryContainer
                             ) {
                                 Row(
                                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                                 ) {
-                                    Icon(Icons.Outlined.DoNotDisturbOn, contentDescription = null, tint = Color(0xFFFCD34D), modifier = Modifier.size(14.dp))
-                                    Text(focusState, style = MaterialTheme.typography.labelMedium, color = Color(0xFFFEF3C7))
+                                    Icon(Icons.Outlined.DoNotDisturbOn, contentDescription = null, tint = MaterialTheme.colorScheme.onTertiaryContainer, modifier = Modifier.size(14.dp))
+                                    Text(focusState, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onTertiaryContainer)
                                 }
                             }
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
