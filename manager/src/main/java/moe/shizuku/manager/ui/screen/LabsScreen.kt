@@ -1539,16 +1539,15 @@ fun LabsScreen(
                                         val dismissState = rememberSwipeToDismissBoxState()
                                         LaunchedEffect(dismissState.currentValue) {
                                             if (dismissState.currentValue == SwipeToDismissBoxValue.EndToStart) {
-                                                val targetPlugin = plugin ?: return@LaunchedEffect
                                                 hapticView.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
                                                 val undo = snackbarHostState.showSnackbar(
-                                                    message = "Uninstall ${targetPlugin.name}?",
+                                                    message = "Uninstall ${plugin.name}?",
                                                     actionLabel = "Undo",
                                                     withDismissAction = false,
                                                     duration = SnackbarDuration.Short
                                                 )
                                                 if (undo != SnackbarResult.ActionPerformed) {
-                                                    runUninstallPlugin(targetPlugin)
+                                                    runUninstallPlugin(plugin)
                                                 }
                                                 dismissState.reset()
                                             }
@@ -1603,9 +1602,7 @@ fun LabsScreen(
                                                     leadingContent = {
                                                         Box {
                                                             FeaturePlateIcon(entry.icon)
-                                                            if ((entry.detail?.let { it in active } == true) ||
-                                                                (plugin?.installed == true && plugin.enabled)
-                                                            ) {
+                                                            if ((entry.detail?.let { it in active } == true) || plugin.enabled) {
                                                                 Box(
                                                                     modifier = Modifier
                                                                         .align(Alignment.BottomEnd)
@@ -1632,34 +1629,23 @@ fun LabsScreen(
                                                             }
                                                         }
                                                     },
-                                                    supportingContent = if (plugin != null) {
-                                                        {
-                                                            Text(
-                                                                text = if (plugin.installed) {
-                                                                    "Installed • Tap to open • Hold to uninstall"
-                                                                } else {
-                                                                    "Plugin available • Tap to install"
-                                                                },
-                                                                maxLines = 1,
-                                                                overflow = TextOverflow.Ellipsis
-                                                            )
-                                                        }
-                                                    } else null,
+                                                    supportingContent = {
+                                                        Text(
+                                                            text = "Installed • Tap to open • Hold to uninstall",
+                                                            maxLines = 1,
+                                                            overflow = TextOverflow.Ellipsis
+                                                        )
+                                                    },
                                                     trailingContent = {
-                                                        if (plugin != null && busyPluginId == plugin.id) {
+                                                        if (busyPluginId == plugin.id) {
                                                             OmniCircularProgress(
                                                                 modifier = Modifier.size(18.dp)
                                                             )
-                                                        } else if (plugin?.installed == true) {
+                                                        } else {
                                                             Icon(
                                                                 Icons.AutoMirrored.Filled.OpenInNew,
                                                                 contentDescription = "Open",
                                                                 tint = MaterialTheme.colorScheme.primary
-                                                            )
-                                                        } else {
-                                                            Icon(
-                                                                Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                                                                contentDescription = null
                                                             )
                                                         }
                                                     },

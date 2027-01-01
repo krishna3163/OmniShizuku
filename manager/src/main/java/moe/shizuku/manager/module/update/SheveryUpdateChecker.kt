@@ -72,18 +72,7 @@ class SheveryUpdateChecker private constructor() {
                     )
                 }
 
-                val body = resp.body?.string() ?: return@withContext SheveryAppUpdateResult(
-                    hasUpdate = false,
-                    currentVersion = currentVersion,
-                    latestVersion = null,
-                    releaseTitle = null,
-                    releaseNotes = null,
-                    downloadUrl = null,
-                    htmlUrl = null,
-                    isPreRelease = false,
-                    publishedAt = null,
-                    error = "Empty response"
-                )
+                val body = resp.body.string()
 
                 val releases = json.decodeFromString<List<GitHubRelease>>(body)
                 val targetComparator = compareBy<GitHubRelease>(

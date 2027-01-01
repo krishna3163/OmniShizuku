@@ -8,6 +8,7 @@ import android.provider.Settings
 import androidx.core.content.ContextCompat
 import org.json.JSONArray
 import org.json.JSONObject
+import moe.shizuku.manager.utils.RootBinaryDetector
 import rikka.shizuku.Shizuku
 import java.io.File
 
@@ -150,7 +151,7 @@ object SystemUiTunerSuiteEngine {
             Manifest.permission.DUMP
         ) == PackageManager.PERMISSION_GRANTED
         val hasWriteSettings = runCatching { Settings.System.canWrite(context) }.getOrDefault(false)
-        val rootPresent = listOf("/system/bin/su", "/system/xbin/su", "/sbin/su").any { File(it).exists() }
+        val rootPresent = RootBinaryDetector.isSuBinaryPresent()
 
         return SystemUiDiagnosticsReport(
             androidVersion = Build.VERSION.RELEASE ?: "Unknown",

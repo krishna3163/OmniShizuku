@@ -43,6 +43,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import moe.shizuku.manager.utils.RootBinaryDetector
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -118,16 +119,26 @@ fun DFRootScreen(
                                 val res = withContext(Dispatchers.IO) {
                                     val shizukuRunning = ShizukuStateMachine.isRunning()
                                     val uid = if (shizukuRunning) runCatching { Shizuku.getUid() }.getOrDefault(-1) else -1
-                                    val suPaths = listOf("/system/bin/su", "/system/xbin/su", "/sbin/su", "/su/bin/su")
-                                        .filter { File(it).exists() }
+                                    val suPaths = RootBinaryDetector.findSuBinaryPaths()
+                                    val hasRootShell = uid == 0 || suPaths.isNotEmpty()
                                     val mode = if (uid == 0) "Root (UID 0)" else if (uid >= 0) "ADB (UID $uid)" else "Unprivileged"
+                                    val suLabel = when {
+                                        suPaths.isNotEmpty() -> suPaths.joinToString()
+                                        uid == 0 -> "Root shell (UID 0)"
+                                        else -> "None"
+                                    }
                                     val summary = buildString {
                                         append("Shizuku: ${if (shizukuRunning) "Running" else "Stopped"}")
                                         if (uid >= 0) append(" (UID $uid)")
-                                        append(" · su: ${if (suPaths.isEmpty()) "None" else suPaths.joinToString()}")
+                                        append(" · su: $suLabel")
+                                    }
+                                    val badge = when {
+                                        suPaths.isNotEmpty() -> "Found (${suPaths.size})"
+                                        uid == 0 -> "Root shell"
+                                        else -> "Not found"
                                     }
                                     Triple(
-                                        suPaths.isNotEmpty() to if (suPaths.isEmpty()) "Not found" else "Found (${suPaths.size})",
+                                        hasRootShell to badge,
                                         shizukuRunning to if (shizukuRunning) "Running" else "Stopped",
                                         mode to summary
                                     )
