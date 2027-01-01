@@ -8,13 +8,16 @@ import androidx.core.app.NotificationCompat
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType
+import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import kotlinx.coroutines.flow.first
 import moe.shizuku.manager.ktx.isUserUnlockedCompat
 import moe.shizuku.manager.R
+import moe.shizuku.manager.wallpaper.data.WallpaperApiRegistry
 import moe.shizuku.manager.wallpaper.data.WallpaperPreferences
 import moe.shizuku.manager.wallpaper.data.WallpaperRepository
 import moe.shizuku.manager.wallpaper.engine.WallpaperApplyManager
@@ -30,32 +33,53 @@ class WallpaperAutoWorker(
     override suspend fun doWork(): Result {
         val prefs = WallpaperPreferences(applicationContext)
         val settings = prefs.settingsFlow.first()
-        if (!settings.autoRotateEnabled) return Result.success()
+        val isManualRun = inputData.getBoolean(KEY_MANUAL_RUN, false)
+        if (!settings.autoRotateEnabled && !isManualRun) return Result.success()
 
         val repo = WallpaperRepository(applicationContext)
-        val tags = buildList {
-            if (settings.autoRotateCategory != "All") {
-                add(settings.autoRotateCategory)
+        val descriptor = WallpaperApiRegistry.descriptors.firstOrNull { it.key == settings.autoRotateSourceKey }
+        val tags = if (descriptor?.supportsTags == true) {
+            buildList {
+                if (settings.autoRotateCategory != "All") {
+                    add(settings.autoRotateCategory)
+                }
+                if (settings.timeOfDayAware) {
+                    add(timeOfDayTag())
+                }
             }
-            if (settings.timeOfDayAware) {
-                add(timeOfDayTag())
-            }
+        } else {
+            emptyList()
         }
 
-        val pageResult = repo.loadPage(
+        val lastAppliedId = repo.appliedHistoryFlow.first().firstOrNull()?.id
+        val taggedItems = repo.loadPage(
             sourceKey = settings.autoRotateSourceKey,
             page = 1,
             tags = tags,
+            communityName = descriptor?.defaultCommunity,
             maxRetries = 1
-        )
-        val candidate = pageResult.getOrNull()?.randomOrNull()
+        ).getOrNull().orEmpty()
+
+        val pool = taggedItems.ifEmpty {
+            repo.loadPage(
+                sourceKey = settings.autoRotateSourceKey,
+                page = 1,
+                tags = emptyList(),
+                communityName = descriptor?.defaultCommunity,
+                maxRetries = 1
+            ).getOrNull().orEmpty()
+        }
+
+        val candidate = pool.filter { it.id != lastAppliedId }.randomOrNull()
+            ?: pool.randomOrNull()
             ?: repo.fetchRandomWallpaper(settings.autoRotateSourceKey).getOrNull()
             ?: return Result.retry()
 
         val applyResult = WallpaperApplyManager.applyFromUrlOrFile(
             context = applicationContext,
             urlOrPath = candidate.imgSrc,
-            target = settings.autoRotateTarget
+            target = settings.autoRotateTarget,
+            fitMode = settings.autoRotateFitMode
         )
 
         return if (applyResult.isSuccess) {
@@ -104,6 +128,8 @@ class WallpaperAutoWorker(
 
     companion object {
         private const val WORK_NAME = "omnishizuku_auto_wallpaper"
+        private const val MANUAL_WORK_NAME = "omnishizuku_auto_wallpaper_now"
+        const val KEY_MANUAL_RUN = "manual_run"
 
         fun buildConstraints(settings: WallpaperSettings): Constraints {
             return Constraints.Builder()
@@ -128,6 +154,24 @@ class WallpaperAutoWorker(
             wm.enqueueUniquePeriodicWork(
                 WORK_NAME,
                 ExistingPeriodicWorkPolicy.UPDATE,
+                request
+            )
+        }
+
+        fun runNow(context: Context) {
+            if (!context.isUserUnlockedCompat()) return
+            val wm = WorkManager.getInstance(context)
+            val request = OneTimeWorkRequestBuilder<WallpaperAutoWorker>()
+                .setInputData(androidx.work.workDataOf(KEY_MANUAL_RUN to true))
+                .setConstraints(
+                    Constraints.Builder()
+                        .setRequiredNetworkType(NetworkType.CONNECTED)
+                        .build()
+                )
+                .build()
+            wm.enqueueUniqueWork(
+                MANUAL_WORK_NAME,
+                ExistingWorkPolicy.REPLACE,
                 request
             )
         }

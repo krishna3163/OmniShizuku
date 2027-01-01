@@ -11,6 +11,7 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import moe.shizuku.manager.wallpaper.model.WallpaperFitMode
 import moe.shizuku.manager.wallpaper.model.WallpaperLabConfig
 import moe.shizuku.manager.wallpaper.model.WallpaperQuality
 import moe.shizuku.manager.wallpaper.model.WallpaperSettings
@@ -33,6 +34,7 @@ class WallpaperPreferences(private val context: Context) {
         val AUTO_ROTATE_ENABLED = booleanPreferencesKey("auto_rotate_enabled")
         val AUTO_ROTATE_INTERVAL = intPreferencesKey("auto_rotate_interval_hours")
         val AUTO_ROTATE_TARGET = stringPreferencesKey("auto_rotate_target")
+        val AUTO_ROTATE_FIT_MODE = stringPreferencesKey("auto_rotate_fit_mode")
         val AUTO_ROTATE_SOURCE = stringPreferencesKey("auto_rotate_source")
         val AUTO_ROTATE_CATEGORY = stringPreferencesKey("auto_rotate_category")
         val AUTO_ROTATE_WIFI_ONLY = booleanPreferencesKey("auto_rotate_wifi_only")
@@ -66,6 +68,8 @@ class WallpaperPreferences(private val context: Context) {
             autoRotateIntervalHours = prefs[Keys.AUTO_ROTATE_INTERVAL] ?: 24,
             autoRotateTarget = prefs[Keys.AUTO_ROTATE_TARGET]?.let { runCatching { WallpaperTargetScreen.valueOf(it) }.getOrNull() }
                 ?: WallpaperTargetScreen.BOTH,
+            autoRotateFitMode = prefs[Keys.AUTO_ROTATE_FIT_MODE]?.let { runCatching { WallpaperFitMode.valueOf(it) }.getOrNull() }
+                ?: WallpaperFitMode.FILL,
             autoRotateSourceKey = prefs[Keys.AUTO_ROTATE_SOURCE] ?: "bing",
             autoRotateCategory = prefs[Keys.AUTO_ROTATE_CATEGORY] ?: "All",
             autoRotateWifiOnly = prefs[Keys.AUTO_ROTATE_WIFI_ONLY] ?: true,
@@ -89,7 +93,8 @@ class WallpaperPreferences(private val context: Context) {
         )
     }
 
-    suspend fun updateSettings(transform: (WallpaperSettings) -> WallpaperSettings) {
+    suspend fun updateSettings(transform: (WallpaperSettings) -> WallpaperSettings): WallpaperSettings {
+        var updated = WallpaperSettings()
         context.wallpaperDataStore.edit { prefs ->
             val current = WallpaperSettings(
                 themeMode = prefs[Keys.THEME_MODE]?.let { runCatching { WallpaperThemeMode.valueOf(it) }.getOrNull() }
@@ -104,6 +109,8 @@ class WallpaperPreferences(private val context: Context) {
                 autoRotateIntervalHours = prefs[Keys.AUTO_ROTATE_INTERVAL] ?: 24,
                 autoRotateTarget = prefs[Keys.AUTO_ROTATE_TARGET]?.let { runCatching { WallpaperTargetScreen.valueOf(it) }.getOrNull() }
                     ?: WallpaperTargetScreen.BOTH,
+                autoRotateFitMode = prefs[Keys.AUTO_ROTATE_FIT_MODE]?.let { runCatching { WallpaperFitMode.valueOf(it) }.getOrNull() }
+                    ?: WallpaperFitMode.FILL,
                 autoRotateSourceKey = prefs[Keys.AUTO_ROTATE_SOURCE] ?: "bing",
                 autoRotateCategory = prefs[Keys.AUTO_ROTATE_CATEGORY] ?: "All",
                 autoRotateWifiOnly = prefs[Keys.AUTO_ROTATE_WIFI_ONLY] ?: true,
@@ -114,6 +121,7 @@ class WallpaperPreferences(private val context: Context) {
                 autoChangeNotifications = prefs[Keys.AUTO_CHANGE_NOTIFICATIONS] ?: true
             )
             val next = transform(current)
+            updated = next
             prefs[Keys.THEME_MODE] = next.themeMode.name
             prefs[Keys.DYNAMIC_COLORS] = next.dynamicColors
             prefs[Keys.GRID_COLUMNS] = next.gridColumns
@@ -123,6 +131,7 @@ class WallpaperPreferences(private val context: Context) {
             prefs[Keys.AUTO_ROTATE_ENABLED] = next.autoRotateEnabled
             prefs[Keys.AUTO_ROTATE_INTERVAL] = next.autoRotateIntervalHours
             prefs[Keys.AUTO_ROTATE_TARGET] = next.autoRotateTarget.name
+            prefs[Keys.AUTO_ROTATE_FIT_MODE] = next.autoRotateFitMode.name
             prefs[Keys.AUTO_ROTATE_SOURCE] = next.autoRotateSourceKey
             prefs[Keys.AUTO_ROTATE_CATEGORY] = next.autoRotateCategory
             prefs[Keys.AUTO_ROTATE_WIFI_ONLY] = next.autoRotateWifiOnly
@@ -132,6 +141,7 @@ class WallpaperPreferences(private val context: Context) {
             prefs[Keys.DOWNLOAD_NOTIFICATIONS] = next.downloadNotifications
             prefs[Keys.AUTO_CHANGE_NOTIFICATIONS] = next.autoChangeNotifications
         }
+        return updated
     }
 
     suspend fun updateLabConfig(transform: (WallpaperLabConfig) -> WallpaperLabConfig) {

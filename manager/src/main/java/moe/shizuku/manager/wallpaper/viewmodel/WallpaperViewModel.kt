@@ -476,10 +476,14 @@ class WallpaperViewModel(application: Application) : AndroidViewModel(applicatio
 
     fun updateSettings(transform: (WallpaperSettings) -> WallpaperSettings) {
         viewModelScope.launch {
-            prefs.updateSettings(transform)
-            val updated = transform(settings.value)
+            val updated = prefs.updateSettings(transform)
             WallpaperAutoWorker.syncSchedule(getApplication(), updated)
         }
+    }
+
+    fun runAutoChangeNow() {
+        WallpaperAutoWorker.runNow(getApplication())
+        _feedState.update { it.copy(statusMessage = "Auto wallpaper change queued") }
     }
 
     fun setExperimentEnabled(id: String, enabled: Boolean) {

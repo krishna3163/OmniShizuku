@@ -386,12 +386,12 @@ fun NfcResultScreen(navController: NavController, viewModel: NfcViewModel, scanI
 
                 Spacer(modifier = Modifier.height(12.dp))
 
-                if(scan == null) {
+                val currentScan = scan ?: run {
                     Text(stringResource(R.string.nfc_loading), color = MaterialTheme.colorScheme.onBackground)
                     return@MaterialBackground
                 }
-                val link = extractFirstUrl(scan!!.ndefContent)
-                val canCopyForEmulation = isEmulationSupported(scan!!)
+                val link = extractFirstUrl(currentScan.ndefContent)
+                val canCopyForEmulation = isEmulationSupported(currentScan)
 
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
@@ -400,18 +400,18 @@ fun NfcResultScreen(navController: NavController, viewModel: NfcViewModel, scanI
                 ) {
                     item {
                         SectionCard(title = stringResource(R.string.nfc_section_main)) {
-                            KeyValue("UID (hex)", scan!!.uidHex)
-                            KeyValue(stringResource(R.string.nfc_technologies), scan!!.techListCsv)
-                            KeyValue("Writable", scan!!.writable?.let { if(it) stringResource(R.string.common_yes) else stringResource(R.string.common_no) } ?: "—")
-                            KeyValue(stringResource(R.string.nfc_memory_size), scan!!.maxSizeBytes?.let { "$it bytes" } ?: "—")
+                            KeyValue("UID (hex)", currentScan.uidHex)
+                            KeyValue(stringResource(R.string.nfc_technologies), currentScan.techListCsv)
+                            KeyValue("Writable", currentScan.writable?.let { if(it) stringResource(R.string.common_yes) else stringResource(R.string.common_no) } ?: "—")
+                            KeyValue(stringResource(R.string.nfc_memory_size), currentScan.maxSizeBytes?.let { "$it bytes" } ?: "—")
                         }
                     }
 
-                    if(!scan!!.ndefRecordType.isNullOrBlank()) {
+                    if(!currentScan.ndefRecordType.isNullOrBlank()) {
                         item {
                             SectionCard(title = stringResource(R.string.nfc_section_ndef)) {
-                                KeyValue(stringResource(R.string.nfc_record_type), scan!!.ndefRecordType ?: "—")
-                                KeyValue(stringResource(R.string.nfc_content), scan!!.ndefContent ?: "—")
+                                KeyValue(stringResource(R.string.nfc_record_type), currentScan.ndefRecordType ?: "—")
+                                KeyValue(stringResource(R.string.nfc_content), currentScan.ndefContent ?: "—")
                                 Spacer(modifier = Modifier.height(8.dp))
                                 Row(
                                     modifier = Modifier
@@ -428,7 +428,7 @@ fun NfcResultScreen(navController: NavController, viewModel: NfcViewModel, scanI
                                     )
                                 }
                                 if(showHex) {
-                                    KeyValue("HEX", scan!!.ndefHex ?: "—")
+                                    KeyValue("HEX", currentScan.ndefHex ?: "—")
                                 }
                             }
                         }
@@ -436,26 +436,26 @@ fun NfcResultScreen(navController: NavController, viewModel: NfcViewModel, scanI
 
                     item {
                         SectionCard(title = stringResource(R.string.nfc_section_analysis)) {
-                            KeyValue("NTAG", scan!!.ntagType ?: "—")
-                            KeyValue("Read-only", scan!!.isReadOnly?.let { if(it) stringResource(R.string.common_yes) else stringResource(R.string.common_no) } ?: "—")
+                            KeyValue("NTAG", currentScan.ntagType ?: "—")
+                            KeyValue("Read-only", currentScan.isReadOnly?.let { if(it) stringResource(R.string.common_yes) else stringResource(R.string.common_no) } ?: "—")
                             KeyValue(
                                 "Password protection",
                                 when {
-                                    scan!!.passwordProtectionSupported != true -> "—"
-                                    scan!!.passwordProtectionEnabled == true -> stringResource(R.string.common_enabled)
-                                    scan!!.passwordProtectionEnabled == false -> stringResource(R.string.common_disabled)
+                                    currentScan.passwordProtectionSupported != true -> "—"
+                                    currentScan.passwordProtectionEnabled == true -> stringResource(R.string.common_enabled)
+                                    currentScan.passwordProtectionEnabled == false -> stringResource(R.string.common_disabled)
                                     else -> stringResource(R.string.common_unknown)
                                 },
                             )
                             Spacer(modifier = Modifier.height(8.dp))
-                            KeyValue(stringResource(R.string.nfc_verdict), scan!!.analysisVerdict)
+                            KeyValue(stringResource(R.string.nfc_verdict), currentScan.analysisVerdict)
                         }
                     }
 
-                    if(scan!!.emvDetected) {
+                    if(currentScan.emvDetected) {
                         item {
                             SectionCard(title = stringResource(R.string.nfc_section_emv)) {
-                                val lines = scan!!.emvInfo.orEmpty()
+                                val lines = currentScan.emvInfo.orEmpty()
                                     .lineSequence()
                                     .map { it.trim() }
                                     .filter { it.isNotEmpty() }
@@ -506,7 +506,7 @@ fun NfcResultScreen(navController: NavController, viewModel: NfcViewModel, scanI
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clickable {
-                                        emulationName = context.getString(R.string.nfc_tag_copy_prefix, scan!!.type.ifBlank { context.getString(R.string.nfc_tag_word) })
+                                        emulationName = context.getString(R.string.nfc_tag_copy_prefix, currentScan.type.ifBlank { context.getString(R.string.nfc_tag_word) })
                                         showCopyDialog = true
                                     },
                                 accentColor = accent,
