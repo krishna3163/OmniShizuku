@@ -67,9 +67,24 @@ private fun buildDefaultReleases(): List<ChangelogRelease> {
     return listOf(
         ChangelogRelease(
             version = currentVersion,
-            title = "Audio DSP, Auto-Pair & Polish",
+            title = "Local VPN Lab, Rhino JS & Diagnostics",
             installed = true,
             preRelease = isPreRelease,
+            timestampOrder = 5,
+            items = listOf(
+                ChangelogItem(ChangelogCategory.FEATURES, "Local VPN Lab with DoH/DoT/UDP DNS resolver, TUN engine & per-app routing"),
+                ChangelogItem(ChangelogCategory.FEATURES, "Dolphy Rhino 1.7.15.1 JS plugin runtime, UI builder & Russian string extraction"),
+                ChangelogItem(ChangelogCategory.FEATURES, "One-tap redacted diagnostic ZIP bundle exporter & GlitchTip release tagging"),
+                ChangelogItem(ChangelogCategory.FIXES, "Offloaded main-thread I/O in Modules & Catalog screens to prevent ANRs"),
+                ChangelogItem(ChangelogCategory.FIXES, "SoundMaster DSP disabled by default on fresh install & BatteryUsageStats fix"),
+                ChangelogItem(ChangelogCategory.UI, "Complete Brazilian Portuguese (pt-BR) translation & LanguageCatalog support")
+            )
+        ),
+        ChangelogRelease(
+            version = "3.0.0-rc",
+            title = "Audio DSP, Auto-Pair & Polish",
+            installed = false,
+            preRelease = false,
             timestampOrder = 4,
             items = listOf(
                 ChangelogItem(ChangelogCategory.FIXES, "SoundMaster, Bass Booster & Volume Booster now attach to per-app media sessions (deep_buffer)"),

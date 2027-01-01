@@ -9,6 +9,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -391,7 +392,9 @@ fun UnifiedTerminalScreen(
                             containerColor = GlassPillDefaults.containerColor(alpha = 0.56f),
                             borderBrush = GlassPillDefaults.containerBorderBrush(alpha = 0.42f),
                             borderWidth = 0.75.dp,
-                            modifier = Modifier.clickable {
+                            modifier = Modifier
+                                .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                                .clickable {
                                 if (token == "clear") {
                                     lines.clear()
                                 } else if (token.startsWith("ls") || token.startsWith("pwd") ||
@@ -404,13 +407,19 @@ fun UnifiedTerminalScreen(
                                 }
                             }
                         ) {
-                            Text(
-                                text = label,
-                                fontFamily = FontFamily.Monospace,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurface,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
-                            )
+                            Box(
+                                modifier = Modifier
+                                    .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                                    .padding(horizontal = 12.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = label,
+                                    fontFamily = FontFamily.Monospace,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                            }
                         }
                     }
                 }
