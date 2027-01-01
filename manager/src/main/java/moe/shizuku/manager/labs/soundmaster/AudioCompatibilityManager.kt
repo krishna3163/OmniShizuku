@@ -7,6 +7,7 @@ import android.media.AudioManager
 import android.media.audiofx.AudioEffect
 import android.os.Build
 import androidx.core.content.ContextCompat
+import moe.shizuku.manager.utils.RootBinaryDetector
 import rikka.shizuku.Shizuku
 import java.io.File
 
@@ -88,7 +89,7 @@ object AudioCompatibilityManager {
         val shizukuAlive = isShizukuAlive()
         val shizukuGranted = hasShizukuPermission()
         val hasVolKeyPerm = hasVolumeKeyLongPressPermission(context)
-        val rootPresent = listOf("/system/bin/su", "/system/xbin/su", "/sbin/su").any { File(it).exists() }
+        val rootPresent = RootBinaryDetector.isSuBinaryPresent()
 
         val perSessionEq = if (effects.any { it.contains("Equalizer", ignoreCase = true) }) {
             AudioFeatureSupport.SUPPORTED

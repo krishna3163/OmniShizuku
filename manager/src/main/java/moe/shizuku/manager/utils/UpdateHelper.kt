@@ -214,7 +214,7 @@ object UpdateHelper {
             ).show()
 
         val apk =
-            latestRelease.download()?.run {
+            latestRelease.download().run {
                 val pm = appContext.packageManager
                 val apkPackageName = pm.getPackageArchiveInfo(
                     this.path, 0
@@ -319,7 +319,7 @@ object UpdateHelper {
                 .build()
 
         client.newCall(request).execute().use { response ->
-            val body = response.body?.string().orEmpty()
+            val body = response.body.string()
 
             if (!response.isSuccessful) {
                 // An exhausted rate limit comes back as 403 (or 429) with a JSON object
@@ -402,7 +402,7 @@ object UpdateHelper {
                 if (!response.isSuccessful) {
                     throw IOException("Download of $filename failed: HTTP ${response.code}")
                 }
-                val body = response.body ?: throw IOException("Download of $filename returned an empty body")
+                val body = response.body
                 apkFile.outputStream().use { out ->
                     body.byteStream().use { it.copyTo(out) }
                 }
