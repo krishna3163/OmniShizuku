@@ -68,9 +68,11 @@ object AiProviderRepository {
             // A flat gemini slug is only valid on Google's own OpenAI-compatible
             // endpoint; on any other host (OpenRouter/Groq/...) it 404s as
             // "model not found". Guard on the provider's own base URL so a real
-            // Google Gemini provider keeps its picked model.
-            val onGoogle = p.baseUrl.contains("generativelanguage.googleapis.com")
-            if (!onGoogle && p.model.startsWith("gemini") && !p.model.contains("/")) {
+            // Google Gemini provider keeps its picked model. AI API also lists
+            // Gemini models under flat names, so its picks are kept too.
+            val flatGeminiOk = p.baseUrl.contains("generativelanguage.googleapis.com") ||
+                p.baseUrl.contains("api.aiapi.network")
+            if (!flatGeminiOk && p.model.startsWith("gemini") && !p.model.contains("/")) {
                 changed = true
                 p.copy(model = "")
             } else p
