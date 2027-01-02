@@ -20,6 +20,10 @@ class CommandiumPresetsTest {
 
         assertEquals("OpenRouter", matchPresetName("", ""))
         assertEquals("OpenAI", matchPresetName("OpenAI", "https://api.openai.com/v1"))
+        assertEquals(
+            "AI API (aiapi.network)",
+            matchPresetName("AI API (aiapi.network)", "https://api.aiapi.network/v1"),
+        )
         assertEquals("Custom", matchPresetName("MyServer", "https://example.invalid/v1"))
     }
 }

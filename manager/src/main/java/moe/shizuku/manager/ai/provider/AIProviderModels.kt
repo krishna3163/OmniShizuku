@@ -79,6 +79,13 @@ enum class AIProviderType(
         defaultRequestFormat = AIRequestFormat.COHERE_V2,
         setupHint = "Create an API key in the Cohere Dashboard.",
     ),
+    AIAPI_NETWORK(
+        displayName = "AI API (aiapi.network)",
+        defaultBaseUrl = "https://api.aiapi.network/v1",
+        defaultAuthFormat = AIAuthFormat.BEARER,
+        defaultRequestFormat = AIRequestFormat.OPENAI_COMPATIBLE,
+        setupHint = "Create an API key at aiapi.network/keys.",
+    ),
     OLLAMA(
         displayName = "Ollama (Local)",
         defaultBaseUrl = "http://127.0.0.1:11434/v1",
