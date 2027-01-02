@@ -22,6 +22,7 @@ val aiProviderPresets = listOf(
     AiProviderPreset("Mistral", "https://api.mistral.ai/v1"),
     AiProviderPreset("Google Gemini", "https://generativelanguage.googleapis.com/v1beta/openai"),
     AiProviderPreset("xAI", "https://api.x.ai/v1"),
+    AiProviderPreset("AI API (aiapi.network)", "https://api.aiapi.network/v1"),
     AiProviderPreset("", "", R.string.comput_ai_preset_custom),
 )
 
